@@ -4,6 +4,7 @@ import { mkdir } from "node:fs/promises";
 test("starts, selects, orders, produces, pauses, and resets a real skirmish", async ({
   page,
 }, testInfo) => {
+  test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
@@ -51,7 +52,8 @@ test("starts, selects, orders, produces, pauses, and resets a real skirmish", as
         page.evaluate(
           () => window.__BAC__!.snapshot().state.players[0].produced,
         ),
-      { timeout: 10000 },
+      // Software-rendered CI can advance the real-time simulation slowly.
+      { timeout: 60000 },
     )
     .toBe(1);
   await page.getByRole("button", { name: "Select all Sentinels" }).click();
