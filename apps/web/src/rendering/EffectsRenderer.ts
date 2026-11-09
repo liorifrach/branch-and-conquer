@@ -1,0 +1,45 @@
+import type Phaser from "phaser";
+import type { GameState } from "@bac/shared";
+import { view } from "../game/session";
+import { sound } from "../audio";
+import { WORLD_TO_SCREEN as scale } from "./metrics";
+export class EffectsRenderer {
+  private lastEvent = "";
+  render(state: GameState, g: Phaser.GameObjects.Graphics): void {
+    const reduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    for (const event of state.events) {
+      const age = state.tick - event.tick;
+      const x = event.to.x * scale,
+        y = event.to.y * scale;
+      if (event.type === "shot" && age < 3) {
+        g.lineStyle(
+          1.7,
+          event.owner === 0 ? 0xe3f6cf : 0xffc89e,
+          (3 - age) / 3,
+        );
+        g.lineBetween(event.from.x * scale, event.from.y * scale, x, y);
+        g.fillStyle(0xffe5aa, (3 - age) / 3);
+        g.fillCircle(x, y, 3);
+      }
+      if (event.type === "destroyed" && age < 18 && !reduced) {
+        g.fillStyle(age < 5 ? 0xffd095 : 0x27352d, (18 - age) / 22);
+        g.fillCircle(x, y, 7 + age * 1.2);
+      }
+      const key = `${event.tick}-${event.entityId}-${event.type}`;
+      if (age === 0 && key !== this.lastEvent && view.started && !view.paused) {
+        if (
+          event.type === "shot" ||
+          event.type === "destroyed" ||
+          event.type === "produced"
+        )
+          sound(event.type);
+        this.lastEvent = key;
+      }
+    }
+  }
+  reset(): void {
+    this.lastEvent = "";
+  }
+}

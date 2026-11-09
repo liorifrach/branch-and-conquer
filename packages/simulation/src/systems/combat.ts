@@ -1,0 +1,65 @@
+import type { Entity, GameState } from "@bac/shared";
+import { DEFINITIONS } from "@bac/content";
+import { distance } from "../geometry";
+import { event } from "../events";
+import { setOrder } from "../orders";
+import { move } from "./movement";
+
+export function inRange(
+  entity: Entity,
+  target: Entity,
+  range: number,
+): boolean {
+  return distance(entity, target) <= range + DEFINITIONS[target.kind].radius;
+}
+
+export function nearestEnemy(
+  state: GameState,
+  entity: Entity,
+  range: number,
+): Entity | undefined {
+  return state.entities
+    .filter(
+      (e) =>
+        e.owner !== entity.owner && e.health > 0 && inRange(entity, e, range),
+    )
+    .sort(
+      (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
+    )[0];
+}
+
+export function updateCombatUnit(state: GameState, entity: Entity): void {
+  const def = DEFINITIONS[entity.kind];
+  let target: Entity | undefined;
+  if (entity.order.type === "attack") {
+    target = state.entities.find(
+      (e) =>
+        entity.order.type === "attack" &&
+        e.id === entity.order.targetId &&
+        e.owner !== entity.owner &&
+        e.health > 0,
+    );
+    if (!target) setOrder(entity, { type: "idle" });
+  } else if (entity.order.type !== "move")
+    target = nearestEnemy(
+      state,
+      entity,
+      def.range + (entity.order.type === "attack-move" ? 2000 : 0),
+    );
+  if (target) {
+    if (inRange(entity, target, def.range)) {
+      entity.facing = Math.atan2(target.y - entity.y, target.x - entity.x);
+      if (entity.nextAttack <= state.tick) {
+        target.health -= def.damage;
+        entity.nextAttack = state.tick + def.cooldown;
+        event(state, "shot", entity, target);
+      }
+    } else move(state, entity, target);
+  } else if (
+    entity.order.type === "move" ||
+    entity.order.type === "attack-move"
+  ) {
+    if (move(state, entity, entity.order.destination))
+      setOrder(entity, { type: "idle" });
+  }
+}

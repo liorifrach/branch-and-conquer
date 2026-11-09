@@ -1,0 +1,58 @@
+import type {
+  Entity,
+  EntityKind,
+  GameState,
+  PlayerId,
+  Point,
+} from "@bac/shared";
+import { DEFINITIONS, tileCenter } from "@bac/content";
+import { distance } from "./geometry";
+
+export function spawnEntity(
+  state: GameState,
+  kind: EntityKind,
+  owner: PlayerId,
+  position: Point,
+): Entity {
+  const def = DEFINITIONS[kind];
+  const entity: Entity = {
+    id: state.nextId++,
+    kind,
+    owner,
+    ...position,
+    health: def.health,
+    maxHealth: def.health,
+    order:
+      kind === "harvester"
+        ? { type: "harvest", depositId: null }
+        : { type: "idle" },
+    path: [],
+    pathGoal: "",
+    blockedTicks: 0,
+    nextAttack: 0,
+    facing: owner === 0 ? 0 : Math.PI,
+    cargo: 0,
+    harvestProgress: 0,
+    queue: [],
+    rally: tileCenter(owner === 0 ? 9 : 30, 14),
+  };
+  state.entities.push(entity);
+  return entity;
+}
+
+export function headquarters(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+): Entity | undefined {
+  return state.entities.find(
+    (e) => e.owner === owner && e.kind === "headquarters",
+  );
+}
+
+export function closestDeposit(state: GameState, position: Point) {
+  return state.map.deposits
+    .filter((d) => d.amount > 0)
+    .sort(
+      (a, b) => distance(a, position) - distance(b, position) || a.id - b.id,
+    )[0];
+}

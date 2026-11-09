@@ -1,0 +1,128 @@
+.topbar {
+  height: 76px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 25px;
+  gap: 32px;
+  border-bottom: 1px solid var(--line);
+  background: #121b16;
+}
+.brand {
+  text-decoration: none;
+  color: #e2e7d9;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+  font-family: "Barlow Condensed", Arial, sans-serif;
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: 0.9px;
+}
+.brand i {
+  font-style: normal;
+  color: #a6b990;
+}
+.brand small {
+  display: block;
+  font-family: "Barlow", Arial, sans-serif;
+  font-size: 8px;
+  letter-spacing: 2px;
+  margin-top: 3px;
+  color: #869a88;
+  font-weight: 500;
+}
+.brand-mark {
+  height: 37px;
+  width: 37px;
+  border: 1px solid #a3bb7b55;
+  color: var(--accent);
+  font-size: 28px;
+  line-height: 35px;
+  text-align: center;
+  position: relative;
+}
+.brand-mark span {
+  font-size: 20px;
+  position: absolute;
+  right: -6px;
+  top: -7px;
+  background: #121b16;
+  height: 20px;
+  line-height: 20px;
+}
+.operation {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 10px;
+  letter-spacing: 1.4px;
+  color: #adbcac;
+}
+.divider {
+  color: #506052;
+  margin: 0 4px;
+}
+.live-dot,
+.status-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  background: var(--accent);
+  border-radius: 50%;
+}
+.resources {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+}
+.resources strong {
+  font-size: 23px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  color: #e1ecbf;
+}
+.resources > span:last-child {
+  font-size: 9px;
+  letter-spacing: 1.4px;
+  color: #869a88;
+}
+.credit-icon {
+  font-size: 18px;
+  color: var(--accent);
+}
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.icon-button {
+  background: transparent;
+  border: 1px solid var(--line);
+  width: 30px;
+  height: 30px;
+  border-radius: 3px;
+  color: #a7b8a6;
+}
+.small-button {
+  border: 1px solid #ffffff22;
+  background: #1f2b23;
+  border-radius: 3px;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 11px;
+}
+.small-button kbd {
+  margin-left: 12px;
+}
+kbd {
+  font:
+    8px "Barlow",
+    Arial,
+    sans-serif;
+  color: #8b9d8a;
+  letter-spacing: 0.6px;
+}

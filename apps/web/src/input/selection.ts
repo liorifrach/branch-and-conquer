@@ -1,0 +1,23 @@
+import type { Entity } from "@bac/shared";
+import { headquarters } from "@bac/simulation";
+import { view, issue } from "../game/session";
+export function stopSelected(): void {
+  const ids = selectedUnits().map((e) => e.id);
+  if (ids.length) issue({ type: "stop", entityIds: ids });
+}
+
+export function selectedUnits(): Entity[] {
+  return view.state.entities.filter(
+    (e) => view.selected.includes(e.id) && e.kind !== "headquarters",
+  );
+}
+
+export function selectArmy(): void {
+  view.selected = view.state.entities
+    .filter((e) => e.owner === 0 && e.kind === "soldier")
+    .map((e) => e.id);
+}
+export function selectHeadquarters(): void {
+  const hq = headquarters(view.state, 0);
+  view.selected = hq ? [hq.id] : [];
+}

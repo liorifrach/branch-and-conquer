@@ -1,0 +1,27 @@
+import type { PlayerId, Point } from "./world";
+import type { UnitKind } from "./entities";
+
+export interface CommandBase {
+  playerId: PlayerId;
+  tick: number;
+}
+
+export type GameCommand =
+  | (CommandBase & {
+      type: "move" | "attack-move";
+      entityIds: number[];
+      destination: Point;
+    })
+  | (CommandBase & { type: "attack"; entityIds: number[]; targetId: number })
+  | (CommandBase & { type: "harvest"; entityIds: number[]; depositId: number })
+  | (CommandBase & { type: "stop"; entityIds: number[] })
+  | (CommandBase & { type: "produce"; headquartersId: number; kind: UnitKind })
+  | (CommandBase & { type: "cancel"; headquartersId: number });
+
+export type CommandResult = { ok: true } | { ok: false; reason: string };
+
+export type WithoutMetadata<C> = C extends unknown
+  ? Omit<C, "playerId" | "tick">
+  : never;
+
+export type PlayerCommand = WithoutMetadata<GameCommand>;

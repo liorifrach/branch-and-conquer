@@ -1,0 +1,24 @@
+import type { GameState } from "@bac/shared";
+
+export function serialize(state: GameState): string {
+  return JSON.stringify(state);
+}
+
+export function restore(snapshot: string): GameState {
+  const state = JSON.parse(snapshot) as GameState;
+  if (
+    state.version !== 1 ||
+    !Array.isArray(state.entities) ||
+    !Array.isArray(state.commands) ||
+    !Number.isSafeInteger(state.tick)
+  )
+    throw new Error("Unsupported or invalid snapshot");
+  return state;
+}
+
+export function hashState(state: GameState): string {
+  let hash = 2166136261;
+  for (const char of serialize(state))
+    hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0;
+  return hash.toString(16).padStart(8, "0");
+}

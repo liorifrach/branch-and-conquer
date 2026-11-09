@@ -1,0 +1,58 @@
+import type { BattleScene } from "../game/BattleScene";
+import { headquarters } from "@bac/simulation";
+import { view, issue } from "../game/session";
+import { enableAudio } from "../audio";
+import { $ } from "./dom";
+export function bindControls(battle: BattleScene): void {
+  $("start").addEventListener("click", () => {
+    $("start-screen").hidden = true;
+    battle.start();
+  });
+  $("restart").addEventListener("click", () => {
+    $("result-screen").hidden = true;
+    battle.restart();
+  });
+  $("restart-match").addEventListener("click", () => battle.restart());
+  $("pause").addEventListener("click", () => {
+    if (view.started && view.state.outcome === "playing")
+      view.paused = !view.paused;
+  });
+  $("home").addEventListener("click", () => battle.selectHeadquarters());
+  $("select-army").addEventListener("click", () => battle.selectArmy());
+  $("stop").addEventListener("click", () => battle.stopSelected());
+  $("attack-move").addEventListener("click", () => {
+    view.attackMode = !view.attackMode;
+  });
+  let soundEnabled = localStorage.getItem("bac-sound") !== "off";
+  enableAudio(soundEnabled);
+  function updateSound() {
+    $("audio").setAttribute("aria-pressed", String(soundEnabled));
+    $("audio").textContent = soundEnabled ? "♪" : "♩";
+    $("audio").title = soundEnabled ? "Sound on" : "Sound off";
+  }
+  updateSound();
+  $("audio").addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    enableAudio(soundEnabled);
+    localStorage.setItem("bac-sound", soundEnabled ? "on" : "off");
+    updateSound();
+  });
+  let pausedBeforeHelp = false;
+  $("help").addEventListener("click", () => {
+    pausedBeforeHelp = view.paused;
+    view.paused = true;
+    $<HTMLDialogElement>("help-dialog").showModal();
+  });
+  $("help-dialog").addEventListener("close", () => {
+    view.paused = pausedBeforeHelp;
+  });
+  for (const kind of ["soldier", "harvester"] as const)
+    $(`produce-${kind}`).addEventListener("click", () => {
+      const hq = headquarters(view.state, 0);
+      if (hq) issue({ type: "produce", headquartersId: hq.id, kind });
+    });
+  $("cancel-production").addEventListener("click", () => {
+    const hq = headquarters(view.state, 0);
+    if (hq) issue({ type: "cancel", headquartersId: hq.id });
+  });
+}

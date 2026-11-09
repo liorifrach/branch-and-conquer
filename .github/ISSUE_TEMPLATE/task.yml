@@ -1,0 +1,51 @@
+name: Propose a contribution
+description: Propose a feature, repair, integration, or improvement to the shared game.
+title: "[Proposal] "
+body:
+  - type: markdown
+    attributes:
+      value: Check related issues and open PRs before proposing work. Agree on scope and confirm your claim before starting substantial implementation.
+  - type: textarea
+    id: objective
+    attributes:
+      label: What should change, and why?
+      description: Describe the current behavior and the result you want players or contributors to have.
+    validations:
+      required: true
+  - type: dropdown
+    id: type
+    attributes:
+      label: Contribution type
+      options:
+        - Feature
+        - Repair
+        - Integration
+        - Improvement
+        - Testing
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Related work and affected systems
+      description: Link related issues and PRs. Identify dependencies, shared-contract changes, and earlier student work you will build on.
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: State the observable behavior that will establish completion.
+    validations:
+      required: true
+  - type: textarea
+    id: validation
+    attributes:
+      label: How will you validate it?
+      description: Describe relevant scenarios, gameplay checks, or measurements, including interactions with existing behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: decisions
+    attributes:
+      label: Open decisions and estimated scope
+      description: Note questions for maintainers or classmates, likely effort, and anything that could block the work.

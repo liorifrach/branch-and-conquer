@@ -1,0 +1,11 @@
+{
+  "name": "@bac/simulation",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@bac/shared": "workspace:*",
+    "@bac/content": "workspace:*"
+  }
+}

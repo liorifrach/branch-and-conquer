@@ -1,0 +1,148 @@
+import {
+  TILE,
+  type CommandResult,
+  type GameCommand,
+  type GameState,
+  type Point,
+} from "@bac/shared";
+import { DEFINITIONS, POPULATION_LIMIT, QUEUE_LIMIT } from "@bac/content";
+
+export function validateCommand(
+  state: GameState,
+  input: unknown,
+): CommandResult {
+  if (state.outcome !== "playing")
+    return { ok: false, reason: "The match has ended." };
+  if (!input || typeof input !== "object")
+    return { ok: false, reason: "Invalid command." };
+  const c = input as Record<string, unknown>;
+  const fields: Record<string, string[]> = {
+    produce: ["headquartersId", "kind"],
+    cancel: ["headquartersId"],
+    move: ["entityIds", "destination"],
+    "attack-move": ["entityIds", "destination"],
+    attack: ["entityIds", "targetId"],
+    harvest: ["entityIds", "depositId"],
+    stop: ["entityIds"],
+  };
+  if (
+    typeof c.type !== "string" ||
+    !Object.hasOwn(fields, c.type) ||
+    Object.keys(c).some(
+      (key) =>
+        !["type", "playerId", "tick", ...fields[c.type as string]!].includes(
+          key,
+        ),
+    )
+  ) {
+    return { ok: false, reason: "Unknown command or unexpected fields." };
+  }
+  if (
+    (c.playerId !== 0 && c.playerId !== 1) ||
+    !Number.isSafeInteger(c.tick) ||
+    (c.tick as number) < state.tick ||
+    (c.tick as number) > state.tick + 1200
+  )
+    return { ok: false, reason: "Invalid player or command tick." };
+  if (state.commands.length >= 512)
+    return { ok: false, reason: "Command queue is full." };
+  if (c.type === "produce" || c.type === "cancel") {
+    const hq = state.entities.find((e) => e.id === c.headquartersId);
+    if (!hq || hq.owner !== c.playerId || hq.kind !== "headquarters")
+      return { ok: false, reason: "Select your headquarters." };
+    if (c.type === "cancel")
+      return hq.queue.length
+        ? { ok: true }
+        : { ok: false, reason: "Production queue is empty." };
+    if (c.kind !== "soldier" && c.kind !== "harvester")
+      return { ok: false, reason: "Unknown unit type." };
+    const pending = state.commands.filter(
+      (cmd) => cmd.type === "produce" && cmd.playerId === c.playerId,
+    );
+    const reserved = pending.reduce(
+      (sum, cmd) =>
+        sum + (cmd.type === "produce" ? DEFINITIONS[cmd.kind].cost : 0),
+      0,
+    );
+    if (hq.queue.length + pending.length >= QUEUE_LIMIT)
+      return { ok: false, reason: "Production queue is full." };
+    if (state.players[c.playerId].credits - reserved < DEFINITIONS[c.kind].cost)
+      return { ok: false, reason: "Not enough credits." };
+    if (
+      state.entities.filter(
+        (e) => e.owner === c.playerId && e.kind !== "headquarters",
+      ).length +
+        hq.queue.length +
+        pending.length >=
+      POPULATION_LIMIT
+    )
+      return { ok: false, reason: "Unit capacity reached." };
+    return { ok: true };
+  }
+  if (
+    !["move", "attack-move", "attack", "harvest", "stop"].includes(
+      c.type as string,
+    )
+  )
+    return { ok: false, reason: "Unknown order." };
+  if (
+    !Array.isArray(c.entityIds) ||
+    c.entityIds.length < 1 ||
+    c.entityIds.length > 200 ||
+    c.entityIds.some((id) => !Number.isSafeInteger(id))
+  )
+    return { ok: false, reason: "Select at least one unit." };
+  const units = c.entityIds.map((id) =>
+    state.entities.find((e) => e.id === id),
+  );
+  if (
+    units.some((e) => !e || e.owner !== c.playerId || e.kind === "headquarters")
+  )
+    return { ok: false, reason: "Orders require your own units." };
+  if (c.type === "move" || c.type === "attack-move") {
+    const p = c.destination as Point | undefined;
+    if (
+      !p ||
+      !Number.isSafeInteger(p.x) ||
+      !Number.isSafeInteger(p.y) ||
+      p.x < 0 ||
+      p.y < 0 ||
+      p.x >= state.map.width * TILE ||
+      p.y >= state.map.height * TILE
+    )
+      return { ok: false, reason: "Destination is outside the battlefield." };
+  }
+  if (
+    c.type === "attack" &&
+    !state.entities.some((e) => e.id === c.targetId && e.owner !== c.playerId)
+  )
+    return { ok: false, reason: "Choose an enemy target." };
+  if (c.type === "attack" && units.some((e) => e!.kind !== "soldier"))
+    return { ok: false, reason: "Only Sentinels can attack." };
+  if (
+    c.type === "harvest" &&
+    (units.some((e) => e!.kind !== "harvester") ||
+      !state.map.deposits.some((d) => d.id === c.depositId && d.amount > 0))
+  )
+    return {
+      ok: false,
+      reason: "Choose a harvester and an active resource deposit.",
+    };
+  return { ok: true };
+}
+
+/** Accepts unknown input so malformed browser/replay commands cannot enter state. */
+export function submitCommand(state: GameState, input: unknown): CommandResult {
+  const result = validateCommand(state, input);
+  if (result.ok) {
+    try {
+      const command = structuredClone(input) as GameCommand;
+      // Command inputs must remain safe to serialize, including unusual JS callers.
+      JSON.stringify(command);
+      state.commands.push(command);
+    } catch {
+      return { ok: false, reason: "Command cannot be serialized." };
+    }
+  }
+  return result;
+}

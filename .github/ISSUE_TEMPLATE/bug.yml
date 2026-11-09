@@ -1,0 +1,30 @@
+name: Report a gameplay or development bug
+description: Give classmates enough evidence to reproduce and investigate a problem.
+title: "[Bug] "
+body:
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and observed behavior
+      description: Describe what you expected and what happened instead. Mark an unverified suspicion as an investigation.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include the starting state, orders, and timing. Add the map or seed if relevant and known.
+    validations:
+      required: true
+  - type: textarea
+    id: version
+    attributes:
+      label: Version and environment
+      description: Include the commit or PR, browser, operating system, and runtime versions where relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Supporting evidence and related work
+      description: Attach screenshots, errors, traces, a failing scenario, or measurements. Link the related feature PR if known.

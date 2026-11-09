@@ -1,0 +1,196 @@
+import Phaser from "phaser";
+import type { Point } from "@bac/shared";
+import { distance } from "@bac/simulation";
+import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
+import { view, issue } from "../game/session";
+import { sound } from "../audio";
+import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
+import { selectedUnits, stopSelected } from "./selection";
+export class BattlefieldInput {
+  keys!: Record<string, Phaser.Input.Keyboard.Key>;
+  pointerStart: {
+    x: number;
+    y: number;
+    world: Point;
+    button: number;
+  } | null = null;
+  box: { x: number; y: number; width: number; height: number } | null = null;
+  marker: { x: number; y: number; tick: number } | null = null;
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly camera: BattlefieldCamera,
+  ) {
+    this.bind();
+  }
+  private bind(): void {
+    this.scene.input.mouse?.disableContextMenu();
+    this.keys = this.scene.input.keyboard!.addKeys(
+      "W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,ESC,Q,H,F",
+    ) as Record<string, Phaser.Input.Keyboard.Key>;
+    this.scene.input.keyboard!.on("keydown-SPACE", (event: KeyboardEvent) => {
+      if ((event.target as HTMLElement)?.closest("button,dialog")) return;
+      event.preventDefault();
+      if (view.started && view.state.outcome === "playing")
+        view.paused = !view.paused;
+    });
+    this.scene.input.keyboard!.on("keydown-E", (event: KeyboardEvent) => {
+      if (!event.repeat) view.attackMode = !view.attackMode;
+    });
+    this.scene.input.keyboard!.on("keydown-X", () => stopSelected());
+    this.scene.input.keyboard!.on("keydown-H", () =>
+      this.camera.focusHeadquarters(),
+    );
+    this.scene.input.keyboard!.on("keydown-ESC", () => {
+      view.attackMode = false;
+      view.selected = [];
+    });
+    this.scene.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
+      if (!view.started || view.paused || view.state.outcome !== "playing")
+        return;
+      const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
+      this.pointerStart = {
+        x: p.x,
+        y: p.y,
+        world: { x: world.x, y: world.y },
+        button: p.button,
+      };
+    });
+    this.scene.input.on("pointermove", (p: Phaser.Input.Pointer) => {
+      const start = this.pointerStart;
+      if (
+        !start ||
+        start.button !== 0 ||
+        Math.hypot(p.x - start.x, p.y - start.y) < 5
+      )
+        return;
+      const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
+      this.box = {
+        x: Math.min(start.world.x, world.x),
+        y: Math.min(start.world.y, world.y),
+        width: Math.abs(world.x - start.world.x),
+        height: Math.abs(world.y - start.world.y),
+      };
+    });
+    this.scene.input.on("pointerup", (p: Phaser.Input.Pointer) =>
+      this.pointerUp(p),
+    );
+    this.scene.input.on(
+      "wheel",
+      (
+        _p: Phaser.Input.Pointer,
+        _objects: unknown,
+        _dx: number,
+        dy: number,
+      ) => {
+        this.scene.cameras.main.setZoom(
+          Phaser.Math.Clamp(
+            this.scene.cameras.main.zoom * (dy > 0 ? 0.9 : 1.1),
+            0.42,
+            1.6,
+          ),
+        );
+      },
+    );
+  }
+  reset(): void {
+    this.pointerStart = null;
+    this.box = null;
+    this.marker = null;
+  }
+  private pointerUp(p: Phaser.Input.Pointer): void {
+    const start = this.pointerStart;
+    this.pointerStart = null;
+    if (
+      !start ||
+      !view.started ||
+      view.paused ||
+      view.state.outcome !== "playing"
+    ) {
+      this.box = null;
+      return;
+    }
+    const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
+    const destination = {
+      x: Math.round(world.x / scale),
+      y: Math.round(world.y / scale),
+    };
+    if (this.box && start.button === 0) {
+      const box = this.box;
+      const ids = view.state.entities
+        .filter(
+          (e) =>
+            e.owner === 0 &&
+            e.kind !== "headquarters" &&
+            e.x * scale >= box.x &&
+            e.x * scale <= box.x + box.width &&
+            e.y * scale >= box.y &&
+            e.y * scale <= box.y + box.height,
+        )
+        .map((e) => e.id);
+      view.selected = p.event.shiftKey
+        ? [...new Set([...view.selected, ...ids])]
+        : ids;
+      this.box = null;
+      return;
+    }
+    this.box = null;
+    const target = [...view.state.entities]
+      .sort((a, b) => distance(a, destination) - distance(b, destination))
+      .find(
+        (e) =>
+          distance(e, destination) <
+          (e.kind === "headquarters"
+            ? 1650
+            : e.kind === "harvester"
+              ? 650
+              : 500),
+      );
+    if (start.button === 0 && !view.attackMode) {
+      if (target?.owner === 0) {
+        view.selected = p.event.shiftKey
+          ? [...new Set([...view.selected, target.id])]
+          : [target.id];
+        sound("order");
+      } else view.selected = [];
+      return;
+    }
+    const units = selectedUnits(),
+      soldiers = units.filter((e) => e.kind === "soldier"),
+      harvesters = units.filter((e) => e.kind === "harvester");
+    if (!units.length) {
+      view.message = "Select units before issuing an order.";
+      return;
+    }
+    if (target && target.owner !== 0 && soldiers.length) {
+      issue({
+        type: "attack",
+        entityIds: soldiers.map((e) => e.id),
+        targetId: target.id,
+      });
+    } else {
+      const deposit = view.state.map.deposits.find(
+        (d) => distance(d, destination) < 1600 && d.amount > 0,
+      );
+      if (deposit && harvesters.length && !view.attackMode) {
+        issue({
+          type: "harvest",
+          entityIds: harvesters.map((e) => e.id),
+          depositId: deposit.id,
+        });
+        if (soldiers.length)
+          issue({
+            type: "move",
+            entityIds: soldiers.map((e) => e.id),
+            destination,
+          });
+      } else
+        issue({
+          type: view.attackMode ? "attack-move" : "move",
+          entityIds: units.map((e) => e.id),
+          destination,
+        });
+    }
+    this.marker = { x: world.x, y: world.y, tick: view.state.tick };
+    view.attackMode = false;
+  }
+}

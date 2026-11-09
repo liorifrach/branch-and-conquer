@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import {
+  createGame,
+  distance,
+  findPath,
+  spawnEntity,
+  submitCommand,
+  walkable,
+} from "@bac/simulation";
+import { tileCenter } from "@bac/content";
+import { advance } from "./index";
+describe("movement scenarios", () => {
+  it("moves around rock obstacles and separates a group destination", () => {
+    const state = createGame();
+    const soldiers = state.entities.filter(
+      (e) => e.owner === 0 && e.kind === "soldier",
+    );
+    const path = findPath(state, tileCenter(15, 11), tileCenter(20, 11));
+    expect(path.length).toBeGreaterThan(5);
+    for (const p of path)
+      expect(
+        walkable(state, Math.floor(p.x / 1000), Math.floor(p.y / 1000)),
+      ).toBe(true);
+    const target = tileCenter(14, 13);
+    submitCommand(state, {
+      type: "move",
+      playerId: 0,
+      tick: 0,
+      entityIds: soldiers.map((e) => e.id),
+      destination: target,
+    });
+    advance(state, 500);
+    for (const soldier of soldiers)
+      expect(distance(soldier, target)).toBeLessThan(1800);
+    expect(new Set(soldiers.map((e) => `${e.x},${e.y}`)).size).toBe(3);
+  });
+
+  it("recovers from opposing friendly traffic in an ordinary corridor", () => {
+    const state = createGame();
+    state.entities = state.entities.filter((e) => e.kind === "headquarters");
+    const a = spawnEntity(state, "soldier", 0, tileCenter(10, 10)),
+      b = spawnEntity(state, "soldier", 0, tileCenter(14, 10));
+    submitCommand(state, {
+      type: "move",
+      playerId: 0,
+      tick: 0,
+      entityIds: [a.id],
+      destination: tileCenter(14, 10),
+    });
+    submitCommand(state, {
+      type: "move",
+      playerId: 0,
+      tick: 0,
+      entityIds: [b.id],
+      destination: tileCenter(10, 10),
+    });
+    advance(state, 400);
+    expect(distance(a, tileCenter(14, 10))).toBeLessThan(200);
+    expect(distance(b, tileCenter(10, 10))).toBeLessThan(200);
+  });
+});

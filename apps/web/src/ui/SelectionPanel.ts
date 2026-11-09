@@ -1,0 +1,50 @@
+import type Phaser from "phaser";
+import type { Entity } from "@bac/shared";
+import { view } from "../game/session";
+import { describeOrder, unitName } from "./labels";
+import { $ } from "./dom";
+export class SelectionPanel {
+  private portraitKey = "";
+  constructor(private readonly scene: Phaser.Scene) {}
+  update(selected: Entity[]): void {
+    const first = selected[0];
+    $("selection-title").textContent =
+      selected.length > 1
+        ? `${selected.length} units selected`
+        : first
+          ? unitName(first)
+          : "Your forces";
+    $("selection-count").textContent = String(selected.length).padStart(2, "0");
+    $("selection-description").textContent = first
+      ? selected.length > 1
+        ? "Move together. Right click an enemy to engage."
+        : describeOrder(first)
+      : "Select a unit on the battlefield, or return to your headquarters.";
+    const health = selected.reduce((sum, e) => sum + e.health, 0),
+      maxHealth = selected.reduce((sum, e) => sum + e.maxHealth, 0);
+    $("health-label").textContent = first ? "INTEGRITY" : "NO SELECTION";
+    $("health-value").textContent = first ? `${health} / ${maxHealth}` : "—";
+    $("health-fill").style.width =
+      `${maxHealth ? (health / maxHealth) * 100 : 0}%`;
+    const key = first ? `${first.kind}-${first.owner}` : "";
+    if (key !== this.portraitKey && this.scene?.textures?.exists(key)) {
+      const source = this.scene.textures
+        .get(key)
+        .getSourceImage() as HTMLCanvasElement;
+      $<HTMLImageElement>("portrait").src = source.toDataURL();
+      this.portraitKey = key;
+    }
+    $("portrait").hidden = !first;
+    $("portrait-placeholder").hidden = !!first;
+    $<HTMLButtonElement>("attack-move").disabled =
+      !selected.some((e) => e.kind === "soldier") ||
+      view.paused ||
+      !view.started;
+    $<HTMLButtonElement>("stop").disabled =
+      !selected.some((e) => e.kind !== "headquarters") ||
+      view.paused ||
+      !view.started;
+    $("attack-move").classList.toggle("active", view.attackMode);
+    $("game").classList.toggle("attack-cursor", view.attackMode);
+  }
+}

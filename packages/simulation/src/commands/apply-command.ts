@@ -1,0 +1,86 @@
+import {
+  TILE,
+  type Entity,
+  type GameCommand,
+  type GameState,
+} from "@bac/shared";
+import { DEFINITIONS, POPULATION_LIMIT, QUEUE_LIMIT } from "@bac/content";
+import { headquarters } from "../entities";
+import { setOrder } from "../orders";
+
+export function applyCommand(state: GameState, command: GameCommand): void {
+  if (command.type === "produce" || command.type === "cancel") {
+    const hq = headquarters(state, command.playerId);
+    if (!hq || hq.id !== command.headquartersId) return;
+    if (command.type === "cancel") {
+      const last = hq.queue.pop();
+      if (last)
+        state.players[command.playerId].credits += Math.floor(
+          (DEFINITIONS[last.kind].cost * last.remaining) / last.total,
+        );
+      return;
+    }
+    const def = DEFINITIONS[command.kind];
+    const population = state.entities.filter(
+      (e) => e.owner === command.playerId && e.kind !== "headquarters",
+    ).length;
+    if (
+      state.players[command.playerId].credits < def.cost ||
+      hq.queue.length >= QUEUE_LIMIT ||
+      population + hq.queue.length >= POPULATION_LIMIT
+    )
+      return;
+    state.players[command.playerId].credits -= def.cost;
+    hq.queue.push({
+      kind: command.kind,
+      total: def.buildTicks,
+      remaining: def.buildTicks,
+    });
+    return;
+  }
+  const entities = [...new Set(command.entityIds)]
+    .map((id) => state.entities.find((e) => e.id === id))
+    .filter(
+      (e): e is Entity =>
+        !!e && e.owner === command.playerId && e.kind !== "headquarters",
+    );
+  const columns = Math.ceil(Math.sqrt(entities.length));
+  entities.forEach((entity, index) => {
+    switch (command.type) {
+      case "move":
+      case "attack-move": {
+        const destination = {
+          x: Math.max(
+            0,
+            Math.min(
+              state.map.width * TILE - 1,
+              command.destination.x +
+                ((index % columns) - (columns - 1) / 2) * 650,
+            ),
+          ),
+          y: Math.max(
+            0,
+            Math.min(
+              state.map.height * TILE - 1,
+              command.destination.y +
+                (Math.floor(index / columns) - (columns - 1) / 2) * 650,
+            ),
+          ),
+        };
+        setOrder(entity, { type: command.type, destination });
+        break;
+      }
+      case "stop":
+        setOrder(entity, { type: "idle" });
+        break;
+      case "attack":
+        if (entity.kind === "soldier")
+          setOrder(entity, { type: "attack", targetId: command.targetId });
+        break;
+      case "harvest":
+        if (entity.kind === "harvester")
+          setOrder(entity, { type: "harvest", depositId: command.depositId });
+        break;
+    }
+  });
+}

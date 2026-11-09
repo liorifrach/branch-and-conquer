@@ -1,0 +1,146 @@
+.screen-overlay {
+  position: fixed;
+  inset: 76px 0 35px;
+  background: #08110b8c;
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+}
+.start-card {
+  width: 430px;
+  padding: 37px 39px;
+  background: #17221bef;
+  border: 1px solid #a7bc813b;
+  box-shadow: 0 24px 100px #0006;
+  border-radius: 4px;
+}
+.start-card h2 {
+  font-family: "Barlow Condensed", Arial, sans-serif;
+  font-size: 64px;
+  font-weight: 600;
+  line-height: 1.05;
+  margin: 15px 0 17px;
+  letter-spacing: -1px;
+}
+.start-intro,
+#result-description {
+  font-size: 14px;
+  line-height: 1.65;
+  color: #a8b69e;
+  margin: 0;
+}
+.briefing {
+  border-top: 1px solid #ffffff12;
+  margin: 24px 0;
+  padding-top: 12px;
+}
+.briefing p {
+  font-size: 11px;
+  color: #c4cebb;
+  display: flex;
+  gap: 15px;
+  margin: 13px 0;
+}
+.briefing p span {
+  font-size: 9px;
+  color: #83996b;
+}
+.primary-button {
+  width: 100%;
+  background: #bdd68c;
+  border: 1px solid #c9dfaa;
+  border-radius: 3px;
+  color: #192616;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 14px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.primary-button span {
+  font-size: 21px;
+  line-height: 14px;
+}
+.start-footnote {
+  text-align: center;
+  font-size: 9px;
+  color: #899e7d;
+  margin: 15px 0 0;
+}
+.paused-banner {
+  pointer-events: none;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: #121d15ed;
+  border: 1px solid #b6c99544;
+  padding: 22px 38px;
+  text-align: center;
+  letter-spacing: 3px;
+  font-size: 16px;
+}
+.paused-banner span {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.3px;
+  color: #a8b996;
+  margin-top: 10px;
+}
+.result-stats {
+  display: flex;
+  gap: 32px;
+  margin: 25px 0;
+}
+.result-stats strong {
+  display: block;
+  font-size: 26px;
+  color: #d5e5b8;
+  font-weight: 500;
+}
+.result-stats span {
+  display: block;
+  font-size: 10px;
+  color: #94a785;
+  margin-top: 5px;
+}
+dialog {
+  width: 490px;
+  max-height: 85dvh;
+  overflow: auto;
+  background: #19251d;
+  color: #dce3d5;
+  border: 1px solid #8da37666;
+  border-radius: 4px;
+  padding: 25px;
+}
+dialog::backdrop {
+  background: #08110b99;
+  backdrop-filter: blur(3px);
+}
+dialog .section-heading h2 {
+  font-size: 25px;
+  font-family: "Barlow Condensed", Arial, sans-serif;
+}
+dialog p {
+  font-size: 12px;
+  line-height: 1.7;
+  color: #aabb9f;
+}
+dialog dl {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  font-size: 11px;
+  row-gap: 12px;
+  margin: 22px 0;
+}
+dialog dt {
+  color: #d0dfb8;
+}
+dialog dd {
+  margin: 0;
+  color: #91a785;
+}

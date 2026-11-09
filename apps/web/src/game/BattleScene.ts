@@ -1,0 +1,71 @@
+import Phaser from "phaser";
+import { createGame } from "@bac/simulation";
+import { BattlefieldRenderer } from "../rendering/BattlefieldRenderer";
+import { BattlefieldInput } from "../input/BattlefieldInput";
+import { BattlefieldCamera } from "../camera/BattlefieldCamera";
+import * as selection from "../input/selection";
+import { sound } from "../audio";
+import { MatchLoop } from "./MatchLoop";
+import { view } from "./session";
+export class BattleScene extends Phaser.Scene {
+  private battlefieldRenderer!: BattlefieldRenderer;
+  private controls!: BattlefieldInput;
+  private cameraController!: BattlefieldCamera;
+  private readonly loop = new MatchLoop();
+  constructor() {
+    super("battlefield");
+  }
+  create(): void {
+    this.battlefieldRenderer = new BattlefieldRenderer(this);
+    this.cameraController = new BattlefieldCamera(this);
+    this.fitCamera();
+    this.scale.on("resize", () => this.fitCamera());
+    this.controls = new BattlefieldInput(this, this.cameraController);
+  }
+  fitCamera(): void {
+    this.cameraController.fit();
+  }
+  focusHeadquarters(): void {
+    this.cameraController.focusHeadquarters();
+  }
+  selectedUnits() {
+    return selection.selectedUnits();
+  }
+  stopSelected(): void {
+    selection.stopSelected();
+  }
+  selectArmy(): void {
+    selection.selectArmy();
+  }
+  selectHeadquarters(): void {
+    selection.selectHeadquarters();
+    this.focusHeadquarters();
+  }
+  start(): void {
+    view.started = true;
+    view.paused = false;
+    view.message = "Harvest. Reinforce. Destroy the enemy headquarters.";
+    sound("order");
+  }
+  restart(): void {
+    view.state = createGame();
+    view.selected = [];
+    view.paused = false;
+    view.attackMode = false;
+    this.loop.reset();
+    this.controls.reset();
+    this.battlefieldRenderer.reset();
+    this.fitCamera();
+    this.start();
+  }
+  update(_time: number, delta: number): void {
+    if (!this.battlefieldRenderer || !this.loop.advance(delta)) return;
+    if (view.started && !view.paused && view.state.outcome === "playing")
+      this.cameraController.pan(this.controls.keys, delta);
+    this.battlefieldRenderer.render(
+      this.loop.previousPositions,
+      this.loop.interpolation,
+      this.controls,
+    );
+  }
+}
