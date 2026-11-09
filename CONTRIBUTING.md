@@ -27,7 +27,7 @@ Start from an up-to-date `main`, then work in a branch or fork. Use your AI codi
 
 Keep the PR focused on its agreed objective. Include all affected consumers when changing a shared contract. Changes to the interface, architecture, controls, or assets should include the relevant documentation and attribution.
 
-Place behavior in the relevant system, class, or feature file. Create new modules when they give work a clear responsibility, and split large changes into reviewable steps. See [working together](docs/collaboration.md) for the source layout and coordination practices.
+Create new files, folders, classes, interfaces, packages, or entire systems whenever your idea calls for them. You are not limited to editing existing files or preserving the current structure. You can reorganize, replace, or remove code as part of your contribution. Keep responsibilities clear, coordinate affected integrations, and split large changes into reviewable steps. See [working together](docs/collaboration.md) for the current source layout and coordination practices.
 
 ## 3. Validate the result
 

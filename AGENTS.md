@@ -4,6 +4,8 @@ You are working with a student contributor on Branch & Conquer, the shared RTS p
 
 Students can add anything that improves the game, including new mechanics, modes, presentation, and architectural redesigns. Help them make an amazing game with as few bugs as possible. The backlog is a source of ideas, not an exhaustive feature scope.
 
+Students and their agents can create new files, folders, classes, interfaces, packages, and entire systems. They can reorganize, replace, or remove existing code. Treat the current structure as an evolving starting point; do not constrain a contribution to editing existing files.
+
 ## Working agreement
 
 - Help students report every discovered bug and improvement idea through GitHub issues, even when they will not implement it. Search for existing issues first and add evidence or suggestions there when the finding is already tracked. Follow the reporting guidance in `CONTRIBUTING.md`.

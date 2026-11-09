@@ -24,7 +24,9 @@ Whenever you discover a bug or think of an improvement, create a GitHub issue so
 | Interface styling                                      | Separate files in `apps/web/src/styles/`                                                           |
 | Behavioral regression scenarios                        | Separate command, economy, movement, combat, replay, and opponent files in `packages/testing/src/` |
 
-Entrypoints connect these modules and expose package APIs. Put new behavior in its own relevant module, and keep entrypoints focused on composition. A new feature may require coordinated changes across multiple areas; it does not need to fit within one existing file.
+This source map describes the current structure, which you are free to extend or redesign. Create new files, folders, classes, interfaces, packages, or entire systems as needed. You can move, replace, or remove existing code too; your ideas do not have to fit into the files listed here.
+
+Entrypoints connect these modules and expose package APIs. Put new behavior in its own relevant module, and keep entrypoints focused on composition. A new feature may require coordinated changes across multiple areas.
 
 ## Coordinate shared changes
 

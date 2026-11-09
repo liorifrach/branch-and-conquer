@@ -4,6 +4,8 @@ Your first goal is to run the game, understand the shared codebase, and choose w
 
 The shared goal is to make an amazing game with as few bugs as possible. You can propose anything that improves it, including entirely new features and changes to the architecture. Bring your own ideas and coordinate with your classmates so they fit together.
 
+You can create new files, folders, classes, interfaces, packages, and entire systems. You do not have to work only within the existing files. Add or reorganize whatever your contribution needs; the project's current structure can evolve with your ideas.
+
 ## Set up your working copy
 
 Clone the repository linked in the course and open its folder in your editor or AI coding agent. Install Node.js 24 and pnpm 11.25.0 if needed. The exact Node version is recorded in `.nvmrc`; if you use nvm, run `nvm install` followed by `nvm use`.

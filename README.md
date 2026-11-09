@@ -6,6 +6,8 @@ Branch & Conquer is the shared development project for **Advanced Systems Develo
 
 **Your goal is to make this an amazing game with as few bugs as possible.** You can add anything that improves it: new mechanics, units, buildings, maps, modes, visual design, sound, accessibility, opponent strategies, or entirely new ideas. You can also redesign existing systems and change the architecture.
 
+**You are free to create new files, folders, classes, interfaces, packages, and entire systems.** You do not have to fit your ideas into the existing files. Add, reorganize, replace, or remove code as your contribution requires. The current project structure is a starting point that the class can evolve together.
+
 The current game is a playable starting point: gather crystals, produce an army, protect your base, and destroy the computer opponent's headquarters. Take it further, coordinate with your classmates, and keep the whole game working as it grows.
 
 [Play the current game](https://branch-and-conquer.david-kalmanson.workers.dev) · [Private course repository](https://github.com/dk8827/branch-and-conquer)
