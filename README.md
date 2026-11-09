@@ -8,6 +8,8 @@ Branch & Conquer is the shared development project for **Advanced Systems Develo
 
 The current game is a playable starting point: gather crystals, produce an army, protect your base, and destroy the computer opponent's headquarters. Take it further, coordinate with your classmates, and keep the whole game working as it grows.
 
+[Play the current game](https://branch-and-conquer.david-kalmanson.workers.dev) · [Private course repository](https://github.com/dk8827/branch-and-conquer)
+
 ![A skirmish on Verdant Divide, with the battlefield and unit command panel](docs/images/battlefield.png)
 
 ## Get the game running
