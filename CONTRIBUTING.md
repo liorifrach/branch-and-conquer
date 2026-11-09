@@ -45,8 +45,10 @@ Use a draft PR when you need early feedback or have an unresolved dependency. Ma
 
 ## 5. Review and integrate
 
+Maintainers review open PRs periodically. If everything looks good and the required checks pass, your PR will be merged. If changes are needed, reviewers will leave comments and change requests explaining what you should fix. There is no fixed review schedule.
+
 Ask a classmate for a review. As a reviewer, inspect the diff and relevant behavior, assess integration risks, and check whether the evidence supports the claimed result. AI-assisted analysis is welcome; you remain accountable for the review you submit. Give specific feedback and explain the basis for approval.
 
-Respond to feedback, update your branch when needed, and resolve review conversations. Changes go through CI and human review. Shared-contract, CI, and deployment changes also need the designated maintainer's review. Follow the repository's merge process; do not merge your own PR or bypass checks.
+Read the review comments, make the requested fixes, and push them to the same PR branch. Reply to explain what changed or ask for clarification when needed, rerun the relevant checks, and mark the PR ready for another review. Resolve review conversations once the concern has been addressed. Changes go through CI and human review. Shared-contract, CI, and deployment changes also need the designated maintainer's review. Follow the repository's merge process; do not merge your own PR or bypass checks.
 
 Once merged, your implementation belongs to the shared project. Classmates may extend, repair, optimize, or replace it. Help them understand the work and update related issues when an integration changes the plan.

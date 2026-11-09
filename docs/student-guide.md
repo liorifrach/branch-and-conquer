@@ -52,6 +52,12 @@ You can improve or integrate another student's merged work. Read the earlier PR,
 
 Review classmates' PRs as the game evolves. Keep related issues, PRs, and validation evidence linked so other contributors can follow your reasoning.
 
+## After you open a PR
+
+Maintainers review open PRs periodically, with no fixed review schedule. If everything looks good and the required checks pass, your PR will be merged into the shared game. If something needs fixing, the review will include comments and change requests explaining what to address.
+
+Make the fixes on the same PR branch, rerun the relevant checks, and respond to the comments so the PR can be reviewed again. Ask for clarification on the PR if a request is unclear. See [review and integration](../CONTRIBUTING.md#5-review-and-integrate) for the full process.
+
 ## Common setup problems
 
 | Problem                           | What to check                                                                                                                          |

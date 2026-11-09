@@ -37,6 +37,8 @@ AI agents are part of the course workflow. You are responsible for what your PR 
 
 Choose or propose work through the course's GitHub issues. Follow [the contribution workflow](CONTRIBUTING.md) from claim to merge. The [development directions](docs/backlog.md) outline areas the class can build on.
 
+Maintainers review open PRs periodically. If everything looks good and the required checks pass, your PR will be merged. If changes are needed, reviewers will leave comments and requests explaining what to fix. Update the same PR and respond to the feedback so it can be reviewed again.
+
 About 70 students will work on this codebase. Read [working together](docs/collaboration.md) for coordinating shared changes and finding the relevant module. The ideas in the backlog are suggestions; your proposals can go beyond them.
 
 ## Find your way around

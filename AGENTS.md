@@ -26,6 +26,7 @@ Students and their agents can create new files, folders, classes, interfaces, pa
 
 ## Validation and review
 
+- Explain that maintainers review PRs periodically, with no fixed schedule. Ready PRs can be merged after review and passing checks; requested fixes belong on the same PR, with replies explaining how the feedback was addressed.
 - Run `pnpm check` before handoff. Run `pnpm test:browser` and inspect the game for gameplay or interface changes. The longer `pnpm test:match` is available when validating a complete match is relevant.
 - Add meaningful scenarios for new behavior and regression tests for repaired defects. Exercise interactions with existing systems.
 - For performance changes, measure before and after under comparable conditions using `pnpm benchmark` or a documented workload.
