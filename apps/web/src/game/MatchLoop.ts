@@ -2,6 +2,7 @@ import { TICKS_PER_SECOND, type Point } from "@bac/shared";
 import { step, submitCommand } from "@bac/simulation";
 import { SkirmishOpponent } from "@bac/computer-ai";
 import { view } from "./session";
+import { recordCommand } from "../diagnostics";
 export class MatchLoop {
   private accumulator = 0;
   private readonly opponent = new SkirmishOpponent();
@@ -20,8 +21,9 @@ export class MatchLoop {
         this.previousPositions = new Map(
           view.state.entities.map((e) => [e.id, { x: e.x, y: e.y }]),
         );
-        for (const command of this.opponent.commands(view.state, 1))
-          submitCommand(view.state, command);
+        for (const command of this.opponent.commands(view.state, 1)) {
+          if (submitCommand(view.state, command).ok) recordCommand(command);
+        }
         step(view.state);
         this.accumulator -= 1000 / TICKS_PER_SECOND;
       }

@@ -5,7 +5,12 @@ import {
   type GameState,
   type Point,
 } from "@bac/shared";
-import { DEFINITIONS, POPULATION_LIMIT, QUEUE_LIMIT } from "@bac/content";
+import {
+  DEFINITIONS,
+  POPULATION_LIMIT,
+  QUEUE_LIMIT,
+  isUnitKind,
+} from "@bac/content";
 
 export function validateCommand(
   state: GameState,
@@ -54,8 +59,7 @@ export function validateCommand(
       return hq.queue.length
         ? { ok: true }
         : { ok: false, reason: "Production queue is empty." };
-    if (c.kind !== "soldier" && c.kind !== "harvester")
-      return { ok: false, reason: "Unknown unit type." };
+    if (!isUnitKind(c.kind)) return { ok: false, reason: "Unknown unit type." };
     const pending = state.commands.filter(
       (cmd) => cmd.type === "produce" && cmd.playerId === c.playerId,
     );
@@ -117,11 +121,14 @@ export function validateCommand(
     !state.entities.some((e) => e.id === c.targetId && e.owner !== c.playerId)
   )
     return { ok: false, reason: "Choose an enemy target." };
-  if (c.type === "attack" && units.some((e) => e!.kind !== "soldier"))
-    return { ok: false, reason: "Only Sentinels can attack." };
+  if (
+    c.type === "attack" &&
+    units.some((e) => DEFINITIONS[e!.kind].damage <= 0)
+  )
+    return { ok: false, reason: "Selected units cannot attack." };
   if (
     c.type === "harvest" &&
-    (units.some((e) => e!.kind !== "harvester") ||
+    (units.some((e) => DEFINITIONS[e!.kind].behavior !== "harvest") ||
       !state.map.deposits.some((d) => d.id === c.depositId && d.amount > 0))
   )
     return {

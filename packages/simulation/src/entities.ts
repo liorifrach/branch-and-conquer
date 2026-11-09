@@ -23,7 +23,7 @@ export function spawnEntity(
     health: def.health,
     maxHealth: def.health,
     order:
-      kind === "harvester"
+      def.behavior === "harvest"
         ? { type: "harvest", depositId: null }
         : { type: "idle" },
     path: [],

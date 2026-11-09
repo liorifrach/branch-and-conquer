@@ -1,7 +1,35 @@
 import { describe, expect, it } from "vitest";
 import { createGame, serialize, submitCommand } from "@bac/simulation";
+import { step } from "@bac/simulation";
 import { DEFINITIONS, tileCenter, validateDefinitions } from "@bac/content";
 describe("commands scenarios", () => {
+  it("applies overlapping same-tick orders in submission order", () => {
+    const state = createGame();
+    expect(
+      submitCommand(state, {
+        type: "move",
+        playerId: 0,
+        tick: 0,
+        entityIds: [3],
+        destination: tileCenter(14, 13),
+      }).ok,
+    ).toBe(true);
+    expect(
+      submitCommand(state, {
+        type: "stop",
+        playerId: 0,
+        tick: 0,
+        entityIds: [3],
+      }).ok,
+    ).toBe(true);
+    const before = { x: state.entities[2]!.x, y: state.entities[2]!.y };
+    step(state);
+    expect(state.entities[2]!.order.type).toBe("idle");
+    expect({ x: state.entities[2]!.x, y: state.entities[2]!.y }).toEqual(
+      before,
+    );
+    expect(state.commands).toHaveLength(0);
+  });
   it("rejects extra command fields and circular payloads without corrupting replay state", () => {
     const state = createGame(),
       before = serialize(state);

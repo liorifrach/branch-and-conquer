@@ -3,6 +3,22 @@ import { createGame, headquarters, step, submitCommand } from "@bac/simulation";
 import { SkirmishOpponent } from "@bac/computer-ai";
 import { advance } from "./index";
 describe("economy scenarios", () => {
+  it("delivers partial cargo after depletion and resumes when another deposit becomes available", () => {
+    const state = createGame();
+    state.entities = state.entities.filter(
+      (entity) => entity.kind === "headquarters" || entity.id === 2,
+    );
+    for (const deposit of state.map.deposits) deposit.amount = 0;
+    state.map.deposits[0]!.amount = 35;
+    advance(state, 500);
+    expect(state.players[0].gathered).toBe(35);
+    expect(state.players[0].credits).toBe(395);
+    expect(state.entities.find((entity) => entity.id === 2)!.cargo).toBe(0);
+    state.map.deposits[0]!.amount = 20;
+    advance(state, 500);
+    expect(state.players[0].gathered).toBe(55);
+    expect(state.map.deposits[0]!.amount).toBe(0);
+  });
   it("harvests a deposit and delivers credits without browser code", () => {
     const state = createGame();
     const initial = state.players[0].credits;

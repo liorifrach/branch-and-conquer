@@ -7,6 +7,7 @@ import {
 import { DEFINITIONS, POPULATION_LIMIT, QUEUE_LIMIT } from "@bac/content";
 import { headquarters } from "../entities";
 import { setOrder } from "../orders";
+import { nearestWalkable, walkable } from "../pathfinding";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "produce" || command.type === "cancel") {
@@ -67,18 +68,25 @@ export function applyCommand(state: GameState, command: GameCommand): void {
             ),
           ),
         };
-        setOrder(entity, { type: command.type, destination });
+        const goal = walkable(
+          state,
+          Math.floor(destination.x / TILE),
+          Math.floor(destination.y / TILE),
+        )
+          ? destination
+          : nearestWalkable(state, destination);
+        if (goal) setOrder(entity, { type: command.type, destination: goal });
         break;
       }
       case "stop":
         setOrder(entity, { type: "idle" });
         break;
       case "attack":
-        if (entity.kind === "soldier")
+        if (DEFINITIONS[entity.kind].damage > 0)
           setOrder(entity, { type: "attack", targetId: command.targetId });
         break;
       case "harvest":
-        if (entity.kind === "harvester")
+        if (DEFINITIONS[entity.kind].behavior === "harvest")
           setOrder(entity, { type: "harvest", depositId: command.depositId });
         break;
     }

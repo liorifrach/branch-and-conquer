@@ -1,6 +1,8 @@
 import type Phaser from "phaser";
 import type { GameState, Point } from "@bac/shared";
 import { entityTexture } from "../art";
+import { DEFINITIONS, HARVEST_CAPACITY } from "@bac/content";
+import { PRESENTATION } from "../art/presentation";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 export class EntityRenderer {
   private sprites = new Map<number, Phaser.GameObjects.Image>();
@@ -31,21 +33,11 @@ export class EntityRenderer {
       const previous = previousPositions.get(entity.id) ?? entity;
       const x = (previous.x + (entity.x - previous.x) * interpolation) * scale,
         y = (previous.y + (entity.y - previous.y) * interpolation) * scale;
-      const size =
-        entity.kind === "headquarters"
-          ? 164
-          : entity.kind === "harvester"
-            ? 46
-            : 42;
+      const size = PRESENTATION[entity.kind].displaySize;
       sprite.setPosition(x, y).setDisplaySize(size, size).setDepth(y);
       if (entity.kind !== "headquarters") sprite.setRotation(entity.facing);
       const selected = selectedIds.includes(entity.id);
-      const radius =
-        entity.kind === "headquarters"
-          ? 64
-          : entity.kind === "harvester"
-            ? 24
-            : 17;
+      const radius = PRESENTATION[entity.kind].selectionRadius;
       if (selected) {
         g.lineStyle(1.5, 0xbad787, 0.9);
         g.strokeEllipse(x, y + radius * 0.35, radius * 2, radius * 0.85);
@@ -81,9 +73,9 @@ export class EntityRenderer {
           3,
         );
       }
-      if (entity.kind === "harvester" && entity.cargo > 0) {
+      if (DEFINITIONS[entity.kind].behavior === "harvest" && entity.cargo > 0) {
         g.fillStyle(0xd9e895);
-        g.fillRect(x - 12, y + 23, (24 * entity.cargo) / 100, 2);
+        g.fillRect(x - 12, y + 23, (24 * entity.cargo) / HARVEST_CAPACITY, 2);
       }
     }
   }

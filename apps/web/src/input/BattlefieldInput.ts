@@ -1,5 +1,7 @@
 import Phaser from "phaser";
 import type { Point } from "@bac/shared";
+import { DEFINITIONS } from "@bac/content";
+import { PRESENTATION } from "../art/presentation";
 import { distance } from "@bac/simulation";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { view, issue } from "../game/session";
@@ -136,15 +138,7 @@ export class BattlefieldInput {
     this.box = null;
     const target = [...view.state.entities]
       .sort((a, b) => distance(a, destination) - distance(b, destination))
-      .find(
-        (e) =>
-          distance(e, destination) <
-          (e.kind === "headquarters"
-            ? 1650
-            : e.kind === "harvester"
-              ? 650
-              : 500),
-      );
+      .find((e) => distance(e, destination) < PRESENTATION[e.kind].hitRadius);
     if (start.button === 0 && !view.attackMode) {
       if (target?.owner === 0) {
         view.selected = p.event.shiftKey
@@ -155,8 +149,10 @@ export class BattlefieldInput {
       return;
     }
     const units = selectedUnits(),
-      soldiers = units.filter((e) => e.kind === "soldier"),
-      harvesters = units.filter((e) => e.kind === "harvester");
+      soldiers = units.filter((e) => DEFINITIONS[e.kind].damage > 0),
+      harvesters = units.filter(
+        (e) => DEFINITIONS[e.kind].behavior === "harvest",
+      );
     if (!units.length) {
       view.message = "Select units before issuing an order.";
       return;

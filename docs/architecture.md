@@ -51,7 +51,15 @@ Destroying the opposing headquarters ends the match. If both headquarters are re
 
 The 40×28 map uses deterministic breadth-first shortest paths on a uniform-cost grid. Rocks and headquarters footprints block movement. Mobile units use circular occupancy, deterministic sidesteps, and periodic rerouting around occupied tiles. Group orders spread destinations.
 
-This implementation has limits worth considering when proposing navigation work: it has no formation planner, routes can be inefficient in dense traffic, and an unreachable order stays pending until replaced or stopped. Establish a reproducible scenario before treating a particular interaction as a confirmed defect.
+This implementation has limits worth considering when proposing navigation work: it has no formation planner, routes can be inefficient in dense traffic, and an open tile in a disconnected area can remain unreachable until the order is replaced or stopped. Move and attack-move orders aimed at rock or a building footprint resolve to a nearby open tile and complete there. Establish a reproducible scenario before treating a particular interaction as a confirmed defect.
+
+## Content and presentation
+
+Unit definitions are the source of names, descriptions, costs, production times, categories, and behavior selection. Production buttons, availability validation, and controls use that catalog. Commands check attack/harvest capabilities instead of a particular unit name. `systems/units.ts` dispatches the existing combat, harvesting, and stationary behaviors; new mechanics can introduce new systems or change these contracts.
+
+Artwork metadata lives in `apps/web/src/art/presentation.ts`: each entity has its drawing function, texture/display size, selection/hit radius, and UI symbol. A new entity still needs a typed kind, definition, presentation, and meaningful interaction tests. This is an ordinary TypeScript design, not a fixed plugin API.
+
+The build emits `build-info.json` and displays its source commit in the Field manual. Diagnostic command history is bounded and belongs to the browser; it does not change simulation state or determinism.
 
 ## Evolving the systems
 

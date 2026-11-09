@@ -7,7 +7,12 @@ import * as selection from "../input/selection";
 import { sound } from "../audio";
 import { MatchLoop } from "./MatchLoop";
 import { view } from "./session";
+import { resetDiagnostics } from "../diagnostics";
 export class BattleScene extends Phaser.Scene {
+  private markReady!: () => void;
+  readonly ready = new Promise<void>((resolve) => {
+    this.markReady = resolve;
+  });
   private battlefieldRenderer!: BattlefieldRenderer;
   private controls!: BattlefieldInput;
   private cameraController!: BattlefieldCamera;
@@ -21,6 +26,7 @@ export class BattleScene extends Phaser.Scene {
     this.fitCamera();
     this.scale.on("resize", () => this.fitCamera());
     this.controls = new BattlefieldInput(this, this.cameraController);
+    this.markReady();
   }
   fitCamera(): void {
     this.cameraController.fit();
@@ -53,6 +59,7 @@ export class BattleScene extends Phaser.Scene {
     view.paused = false;
     view.attackMode = false;
     this.loop.reset();
+    resetDiagnostics();
     this.controls.reset();
     this.battlefieldRenderer.reset();
     this.fitCamera();

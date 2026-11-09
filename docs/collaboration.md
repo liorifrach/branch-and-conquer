@@ -2,7 +2,7 @@
 
 About 70 students will develop this game together. Every part of the game is open to improvement. Coordinate changes through issues and PRs, divide large ideas into reviewable steps, and keep the combined result fun and reliable.
 
-Whenever you discover a bug or think of an improvement, create a GitHub issue so the whole class can act on it. Search first and add to an existing issue when it already covers the finding. You can report something without taking on its implementation; see [reporting bugs and ideas](../CONTRIBUTING.md#report-every-bug-and-improvement-idea).
+Follow [CONTRIBUTING](../CONTRIBUTING.md) for reporting findings, recording claims, coordinating dependencies, and responding to PR reviews.
 
 ## Find the relevant module
 

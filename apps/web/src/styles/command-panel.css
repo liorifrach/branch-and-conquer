@@ -298,3 +298,9 @@
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
+
+.production-button small.production-reason {
+  color: #e0c7a1;
+  font-size: 11px;
+  white-space: normal;
+}

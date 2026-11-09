@@ -1,6 +1,9 @@
 import type { UnitDefinition } from "@bac/shared";
 export const soldierDefinition: UnitDefinition = {
   name: "Sentinel",
+  description: "Basic combat unit",
+  category: "unit",
+  behavior: "combat",
   health: 110,
   cost: 90,
   buildTicks: 100,

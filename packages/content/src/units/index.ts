@@ -1,4 +1,4 @@
-import type { EntityKind, UnitDefinition } from "@bac/shared";
+import type { EntityKind, UnitDefinition, UnitKind } from "@bac/shared";
 import { headquartersDefinition } from "./headquarters";
 import { soldierDefinition } from "./soldier";
 import { harvesterDefinition } from "./harvester";
@@ -7,3 +7,11 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   soldier: soldierDefinition,
   harvester: harvesterDefinition,
 };
+
+export const UNIT_KINDS = (Object.keys(DEFINITIONS) as EntityKind[]).filter(
+  (kind): kind is UnitKind => DEFINITIONS[kind].category === "unit",
+);
+
+export function isUnitKind(value: unknown): value is UnitKind {
+  return typeof value === "string" && UNIT_KINDS.includes(value as UnitKind);
+}

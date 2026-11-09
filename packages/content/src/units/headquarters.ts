@@ -1,6 +1,9 @@
 import type { UnitDefinition } from "@bac/shared";
 export const headquartersDefinition: UnitDefinition = {
   name: "Headquarters",
+  description: "Resource delivery and unit production",
+  category: "building",
+  behavior: "stationary",
   health: 2400,
   cost: 0,
   buildTicks: 0,

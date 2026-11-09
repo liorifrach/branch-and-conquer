@@ -6,6 +6,9 @@ export type UnitKind = Exclude<EntityKind, "headquarters">;
 
 export interface UnitDefinition {
   name: string;
+  description: string;
+  category: "unit" | "building";
+  behavior: "combat" | "harvest" | "stationary";
   health: number;
   cost: number;
   buildTicks: number;

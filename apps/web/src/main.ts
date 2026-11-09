@@ -13,6 +13,10 @@ import { installObservations } from "./debug/observations";
 import { $ } from "./ui/dom";
 mountLayout(document.querySelector<HTMLDivElement>("#app")!);
 const game = startRenderer($("game"));
+void battle.ready.then(() => {
+  $<HTMLButtonElement>("start").disabled = false;
+  $<HTMLButtonElement>("home").disabled = false;
+});
 $("game").querySelector("canvas")?.setAttribute("aria-label", "Battlefield");
 bindControls(battle);
 const panel = new CommandPanel(battle);

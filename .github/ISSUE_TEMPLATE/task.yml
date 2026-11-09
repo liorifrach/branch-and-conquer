@@ -1,10 +1,10 @@
-name: Propose a contribution
+name: Implementation proposal
 description: Propose a feature, repair, integration, or improvement to the shared game.
 title: "[Proposal] "
 body:
   - type: markdown
     attributes:
-      value: Check related issues and open PRs before proposing work. Agree on scope and confirm your claim before starting substantial implementation.
+      value: For an early suggestion, use Improvement idea instead. For planned implementation, check related work and record your claim through an issue assignment or comment, following CONTRIBUTING.md.
   - type: textarea
     id: objective
     attributes:
@@ -47,5 +47,5 @@ body:
   - type: textarea
     id: decisions
     attributes:
-      label: Open decisions and estimated scope
-      description: Note questions for maintainers or classmates, likely effort, and anything that could block the work.
+      label: Open decisions
+      description: Note questions for maintainers or classmates and anything that could block the work.

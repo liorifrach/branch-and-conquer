@@ -1,6 +1,9 @@
 import type { UnitDefinition } from "@bac/shared";
 export const harvesterDefinition: UnitDefinition = {
   name: "Harvester",
+  description: "Resource collection",
+  category: "unit",
+  behavior: "harvest",
   health: 280,
   cost: 220,
   buildTicks: 180,

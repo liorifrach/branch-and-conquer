@@ -10,6 +10,24 @@ import {
 import { tileCenter } from "@bac/content";
 import { advance } from "./index";
 describe("movement scenarios", () => {
+  it("finishes a move to the nearest open tile when the destination is rock", () => {
+    const state = createGame();
+    expect(
+      submitCommand(state, {
+        type: "move",
+        playerId: 0,
+        tick: 0,
+        entityIds: [3],
+        destination: tileCenter(17, 11),
+      }).ok,
+    ).toBe(true);
+    advance(state, 1000);
+    const unit = state.entities.find((entity) => entity.id === 3)!;
+    expect(unit.order.type).toBe("idle");
+    expect(
+      walkable(state, Math.floor(unit.x / 1000), Math.floor(unit.y / 1000)),
+    ).toBe(true);
+  });
   it("moves around rock obstacles and separates a group destination", () => {
     const state = createGame();
     const soldiers = state.entities.filter(

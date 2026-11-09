@@ -1,0 +1,20 @@
+name: Improvement idea
+description: Share a quick idea; no finished design or implementation commitment needed.
+title: "[Idea] "
+labels: [idea]
+body:
+  - type: markdown
+    attributes:
+      value: Search existing issues first. Ideas can involve any part of the game, new files, or entirely new systems. You do not need to implement the idea yourself.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you improve, and why?
+      description: Describe the idea and how it would make the game or development experience better. Open questions are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Examples or related work (optional)
+      description: Add screenshots, related issues, or other context if helpful.

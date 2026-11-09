@@ -20,7 +20,8 @@
     "test:browser": "playwright test",
     "test:match": "node scripts/test-match.mjs",
     "benchmark": "tsx packages/testing/src/benchmark.ts",
-    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm build"
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm build",
+    "test:production": "playwright test --config playwright.production.config.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

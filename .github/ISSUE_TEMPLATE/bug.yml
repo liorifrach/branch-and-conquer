@@ -1,4 +1,5 @@
-name: Report a gameplay or development bug
+name: Bug report
+labels: [bug]
 description: Give classmates enough evidence to reproduce and investigate a problem.
 title: "[Bug] "
 body:
@@ -20,9 +21,7 @@ body:
     id: version
     attributes:
       label: Version and environment
-      description: Include the commit or PR, browser, operating system, and runtime versions where relevant.
-    validations:
-      required: true
+      description: Use the Field manual's Report a bug link to prefill build and browser details. Add runtime versions for development bugs, or say if the version is unknown.
   - type: textarea
     id: evidence
     attributes:

@@ -4,8 +4,17 @@ export function validateDefinitions(
   definitions: Record<EntityKind, UnitDefinition>,
 ): void {
   for (const [kind, definition] of Object.entries(definitions)) {
-    for (const [key, value] of Object.entries(definition)) {
-      if (key === "name") continue;
+    for (const key of [
+      "health",
+      "cost",
+      "buildTicks",
+      "speed",
+      "radius",
+      "damage",
+      "range",
+      "cooldown",
+    ] as const) {
+      const value = definition[key];
       if (
         typeof value !== "number" ||
         !Number.isFinite(value) ||
@@ -17,10 +26,17 @@ export function validateDefinitions(
         );
       }
     }
-    if (!definition.name || definition.health <= 0 || definition.radius <= 0)
+    if (
+      !definition.name ||
+      !definition.description ||
+      definition.health <= 0 ||
+      definition.radius <= 0 ||
+      !["unit", "building"].includes(definition.category) ||
+      !["combat", "harvest", "stationary"].includes(definition.behavior)
+    )
       throw new Error(`Invalid ${kind} definition`);
     if (
-      kind !== "headquarters" &&
+      definition.category === "unit" &&
       (definition.speed <= 0 || definition.buildTicks <= 0)
     )
       throw new Error(`Invalid ${kind} movement/production`);

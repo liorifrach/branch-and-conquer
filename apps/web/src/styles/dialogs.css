@@ -144,3 +144,22 @@ dialog dd {
   margin: 0;
   color: #91a785;
 }
+
+.support-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 20px;
+  align-items: center;
+}
+.support-actions a {
+  color: var(--accent);
+  font-size: 12px;
+}
+.support-actions button {
+  margin: 0;
+}
+.build-information {
+  font-family: monospace;
+  overflow-wrap: anywhere;
+}

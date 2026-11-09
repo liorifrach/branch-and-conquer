@@ -1,13 +1,10 @@
 import type { Entity, GameState } from "@bac/shared";
+import { DEFINITIONS } from "@bac/content";
 import { setOrder } from "../orders";
 import { harvesting } from "./harvesting";
 import { move } from "./movement";
 import { updateCombatUnit } from "./combat";
-export function updateUnit(state: GameState, entity: Entity): void {
-  if (entity.kind !== "harvester") {
-    updateCombatUnit(state, entity);
-    return;
-  }
+function updateHarvester(state: GameState, entity: Entity): void {
   if (entity.order.type === "harvest") harvesting(state, entity);
   else if (
     entity.order.type === "move" ||
@@ -16,4 +13,17 @@ export function updateUnit(state: GameState, entity: Entity): void {
     if (move(state, entity, entity.order.destination))
       setOrder(entity, { type: "idle" });
   }
+}
+
+type UnitSystem = (state: GameState, entity: Entity) => void;
+const behaviors: Record<
+  (typeof DEFINITIONS)[keyof typeof DEFINITIONS]["behavior"],
+  UnitSystem
+> = {
+  combat: updateCombatUnit,
+  harvest: updateHarvester,
+  stationary: () => {},
+};
+export function updateUnit(state: GameState, entity: Entity): void {
+  behaviors[DEFINITIONS[entity.kind].behavior](state, entity);
 }

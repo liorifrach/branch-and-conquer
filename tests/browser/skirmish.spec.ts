@@ -56,16 +56,16 @@ test("starts, selects, orders, produces, pauses, and resets a real skirmish", as
       { timeout: 60000 },
     )
     .toBe(1);
-  await page.getByRole("button", { name: "Select all Sentinels" }).click();
+  await page.getByRole("button", { name: "Select combat units" }).click();
   await expect(page.locator("#selection-title")).toHaveText("4 units selected");
-  await page.getByRole("button", { name: /Pause/ }).click();
+  await page.getByRole("button", { name: /^Pause/ }).click();
   await expect(page.getByText("MATCH PAUSED", { exact: false })).toBeVisible();
   const tick = await page.evaluate(() => window.__BAC__!.snapshot().state.tick);
   await page.waitForTimeout(200);
   expect(await page.evaluate(() => window.__BAC__!.snapshot().state.tick)).toBe(
     tick,
   );
-  await page.getByRole("button", { name: /Resume/ }).click();
+  await page.getByRole("button", { name: /^Resume/ }).click();
   await page.getByRole("button", { name: "How to play" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button", { name: "Close field manual" }).click();
@@ -74,7 +74,7 @@ test("starts, selects, orders, produces, pauses, and resets a real skirmish", as
     path: `output/playwright/skirmish-${testInfo.project.name}.png`,
     fullPage: true,
   });
-  await page.getByRole("button", { name: /Pause/ }).click();
+  await page.getByRole("button", { name: /^Pause/ }).click();
   await page.getByRole("button", { name: "Restart skirmish" }).click();
   await expect
     .poll(() =>

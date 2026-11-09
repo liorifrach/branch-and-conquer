@@ -29,17 +29,11 @@ If you use nvm, `nvm install` and `nvm use` select the version recorded in `.nvm
 
 ## Contributing
 
-**Whenever you find a bug or have an idea to improve the game, [create a GitHub issue](https://github.com/dk8827/branch-and-conquer/issues/new/choose).** Report it even if you do not plan to implement it yourself. Search existing issues first; if someone has already reported it, add your evidence or suggestions there.
+**Whenever you find a bug or have an improvement idea, [create a GitHub issue](https://github.com/dk8827/branch-and-conquer/issues/new/choose).** Search first and add to an existing issue when appropriate. You can report something without implementing it.
 
-Contribute new features, improve existing systems, integrate classmates' work, and review pull requests. Explain your decisions, tests, and how you validated the AI-generated implementation.
+About 70 students will develop this game using AI coding agents. Follow [CONTRIBUTING](CONTRIBUTING.md) for the working issue-claim process, validation, and PR review. Maintainers review periodically and merge ready contributions or request fixes on the same PR. You are responsible for understanding and validating your agent's work.
 
-AI agents are part of the course workflow. You are responsible for what your PR does and how it affects the shared game. You can change architecture and shared interfaces when your proposal calls for it; include the affected integrations and tests in the same change.
-
-Choose or propose work through the course's GitHub issues. Follow [the contribution workflow](CONTRIBUTING.md) from claim to merge. The [development directions](docs/backlog.md) outline areas the class can build on.
-
-Maintainers review open PRs periodically. If everything looks good and the required checks pass, your PR will be merged. If changes are needed, reviewers will leave comments and requests explaining what to fix. Update the same PR and respond to the feedback so it can be reviewed again.
-
-About 70 students will work on this codebase. Read [working together](docs/collaboration.md) for coordinating shared changes and finding the relevant module. The ideas in the backlog are suggestions; your proposals can go beyond them.
+See [the source map](docs/collaboration.md) to find a system and [development directions](docs/backlog.md) for possible contributions. Those ideas are suggestions; the game and its structure are yours to evolve.
 
 ## Find your way around
 
@@ -65,6 +59,7 @@ This runs type checking, linting, formatting checks, simulation tests, and a pro
 ```sh
 pnpm exec playwright install chromium
 pnpm test:browser
+pnpm test:production
 ```
 
 Play your change as well. Use `pnpm benchmark` for performance work and `pnpm test:match` for the longer, real-time match check. Build and testing details are in [the testing guide](docs/testing.md).

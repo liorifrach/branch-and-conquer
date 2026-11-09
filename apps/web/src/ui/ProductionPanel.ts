@@ -1,37 +1,42 @@
-import type { GameState, Entity } from "@bac/shared";
-import { DEFINITIONS, POPULATION_LIMIT, QUEUE_LIMIT } from "@bac/content";
+import { TICKS_PER_SECOND, type GameState, type Entity } from "@bac/shared";
+import { validateCommand } from "@bac/simulation";
+import { DEFINITIONS, UNIT_KINDS, QUEUE_LIMIT } from "@bac/content";
 import { view } from "../game/session";
-import { $ } from "./dom";
+import { $, escapeHtml } from "./dom";
 export class ProductionPanel {
-  update(state: GameState, hq: Entity | undefined, units: Entity[]): void {
-    const pending = state.commands.filter(
-      (c) => c.playerId === 0 && c.type === "produce",
-    );
-    const reserved = pending.reduce(
-      (sum, c) => sum + (c.type === "produce" ? DEFINITIONS[c.kind].cost : 0),
-      0,
-    );
-    for (const kind of ["soldier", "harvester"] as const) {
-      const disabled =
-        !view.started ||
-        view.paused ||
-        state.outcome !== "playing" ||
-        !hq ||
-        hq.queue.length + pending.length >= QUEUE_LIMIT ||
-        state.players[0].credits - reserved < DEFINITIONS[kind].cost ||
-        units.length + (hq?.queue.length ?? 0) + pending.length >=
-          POPULATION_LIMIT;
-      $<HTMLButtonElement>(`produce-${kind}`).disabled = disabled;
-      $(`produce-${kind}`).title = disabled
-        ? "Requires credits, unit capacity, and an available production slot."
-        : `Produce ${DEFINITIONS[kind].name}`;
+  update(state: GameState, hq: Entity | undefined): void {
+    for (const kind of UNIT_KINDS) {
+      const validation = validateCommand(state, {
+        type: "produce",
+        playerId: 0,
+        tick: state.tick,
+        headquartersId: hq?.id,
+        kind,
+      });
+      const reason = !view.started
+        ? "Start the match to produce units."
+        : view.paused
+          ? "Resume the match to produce units."
+          : validation.ok
+            ? ""
+            : validation.reason;
+      const button = $<HTMLButtonElement>(`produce-${kind}`);
+      button.disabled = !!reason;
+      button.title = reason || `Produce ${DEFINITIONS[kind].name}`;
+      button.setAttribute(
+        "aria-description",
+        reason || `Produce ${DEFINITIONS[kind].name}`,
+      );
+      const feedback = $(`unavailable-${kind}`);
+      feedback.textContent = reason;
+      feedback.hidden = !reason;
     }
     $("queue-count").textContent = `${hq?.queue.length ?? 0} / ${QUEUE_LIMIT}`;
     $("queue").innerHTML = hq?.queue.length
       ? hq.queue
           .map(
             (p, i) =>
-              `<div class="queue-item"><span>${String(i + 1).padStart(2, "0")}</span><strong>${DEFINITIONS[p.kind].name}</strong><small>${i === 0 ? `${Math.ceil(p.remaining / 20)}s` : "Queued"}</small><div style="width:${(1 - p.remaining / p.total) * 100}%"></div></div>`,
+              `<div class="queue-item"><span>${String(i + 1).padStart(2, "0")}</span><strong>${escapeHtml(DEFINITIONS[p.kind].name)}</strong><small>${i === 0 ? (p.remaining === 0 ? "Exit blocked" : `${Math.ceil(p.remaining / TICKS_PER_SECOND)}s`) : "Queued"}</small><div style="width:${(1 - p.remaining / p.total) * 100}%"></div></div>`,
           )
           .join("")
       : '<p class="empty-queue">Queue a unit to reinforce your base.</p>';

@@ -2,13 +2,11 @@
 
 You are working with a student contributor on Branch & Conquer, the shared RTS project for **Advanced Systems Development Using AI**. Read the issue, `CONTRIBUTING.md`, and relevant architecture before making changes. The game is expected to grow substantially; the current feature set is a starting point.
 
-Students can add anything that improves the game, including new mechanics, modes, presentation, and architectural redesigns. Help them make an amazing game with as few bugs as possible. The backlog is a source of ideas, not an exhaustive feature scope.
-
-Students and their agents can create new files, folders, classes, interfaces, packages, and entire systems. They can reorganize, replace, or remove existing code. Treat the current structure as an evolving starting point; do not constrain a contribution to editing existing files.
+Help students build an amazing game with as few bugs as possible. They can add files, classes, interfaces, packages, and entire systems, or redesign existing code. Follow `CONTRIBUTING.md` as the authoritative collaboration workflow; there is no active coordinator bot or fixed review schedule.
 
 ## Working agreement
 
-- Help students report every discovered bug and improvement idea through GitHub issues, even when they will not implement it. Search for existing issues first and add evidence or suggestions there when the finding is already tracked. Follow the reporting guidance in `CONTRIBUTING.md`.
+- Follow the issue-reporting and assignment/comment claim process in `CONTRIBUTING.md`. Do not wait for bot confirmation or invent contribution quotas.
 - Implement the agreed issue and acceptance criteria. Identify dependencies and overlapping work before changing shared contracts.
 - Architecture, interfaces, and existing implementations can change. Update affected packages, consumers, tests, and documentation together, and explain the tradeoff in the PR.
 - Use ordinary TypeScript modules, interfaces, composition, and focused inheritance as appropriate. Add abstractions to support actual behavior.
@@ -26,8 +24,7 @@ Students and their agents can create new files, folders, classes, interfaces, pa
 
 ## Validation and review
 
-- Explain that maintainers review PRs periodically, with no fixed schedule. Ready PRs can be merged after review and passing checks; requested fixes belong on the same PR, with replies explaining how the feedback was addressed.
-- Run `pnpm check` before handoff. Run `pnpm test:browser` and inspect the game for gameplay or interface changes. The longer `pnpm test:match` is available when validating a complete match is relevant.
+- Run `pnpm check` before handoff. Run `pnpm test:browser` and `pnpm test:production` after building, and inspect the game for gameplay or interface changes. The longer `pnpm test:match` is available when validating a complete match is relevant.
 - Add meaningful scenarios for new behavior and regression tests for repaired defects. Exercise interactions with existing systems.
 - For performance changes, measure before and after under comparable conditions using `pnpm benchmark` or a documented workload.
 - Report what changed, why it changed, checks performed, and remaining limitations. Do not claim checks that were not run.

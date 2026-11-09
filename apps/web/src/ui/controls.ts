@@ -1,9 +1,14 @@
 import type { BattleScene } from "../game/BattleScene";
 import { headquarters } from "@bac/simulation";
+import { UNIT_KINDS } from "@bac/content";
 import { view, issue } from "../game/session";
 import { enableAudio } from "../audio";
 import { $ } from "./dom";
+import { downloadDiagnostics } from "../diagnostics";
 export function bindControls(battle: BattleScene): void {
+  $("download-diagnostics").addEventListener("click", () =>
+    downloadDiagnostics(view.state),
+  );
   $("start").addEventListener("click", () => {
     $("start-screen").hidden = true;
     battle.start();
@@ -46,7 +51,7 @@ export function bindControls(battle: BattleScene): void {
   $("help-dialog").addEventListener("close", () => {
     view.paused = pausedBeforeHelp;
   });
-  for (const kind of ["soldier", "harvester"] as const)
+  for (const kind of UNIT_KINDS)
     $(`produce-${kind}`).addEventListener("click", () => {
       const hq = headquarters(view.state, 0);
       if (hq) issue({ type: "produce", headquartersId: hq.id, kind });

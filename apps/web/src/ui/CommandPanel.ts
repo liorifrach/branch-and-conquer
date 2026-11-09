@@ -21,6 +21,6 @@ export class CommandPanel {
     this.selection.update(
       state.entities.filter((e) => view.selected.includes(e.id)),
     );
-    this.production.update(state, hq, units);
+    this.production.update(state, hq);
   }
 }

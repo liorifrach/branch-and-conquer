@@ -1,6 +1,6 @@
 import type { GameState, Entity } from "@bac/shared";
 import { TICKS_PER_SECOND } from "@bac/shared";
-import { POPULATION_LIMIT } from "@bac/content";
+import { DEFINITIONS, POPULATION_LIMIT } from "@bac/content";
 import { view } from "../game/session";
 import { $ } from "./dom";
 const formatTime = (tick: number) => {
@@ -13,7 +13,7 @@ export class MatchPanel {
     $("match-time").textContent = formatTime(state.tick);
     $("population").textContent = `${units.length} / ${POPULATION_LIMIT}`;
     $("army-count").textContent = String(
-      units.filter((e) => e.kind === "soldier").length,
+      units.filter((e) => DEFINITIONS[e.kind].damage > 0).length,
     ).padStart(2, "0");
 
     $("paused-banner").hidden =
