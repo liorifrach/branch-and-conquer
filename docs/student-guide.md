@@ -21,6 +21,8 @@ Open the URL printed by Vite. Keep the development server running while you play
 
 Start a skirmish and use the Field manual to learn the controls. Observe resource delivery, unit production, movement, combat, and the match outcome. Make sure you can distinguish the existing behavior from the behavior your change will introduce.
 
+Whenever you find a bug or have an idea to improve the game, [create a GitHub issue](https://github.com/dk8827/branch-and-conquer/issues/new/choose), even if you do not plan to work on it. Search first and contribute to the existing issue if it is already tracked. See [reporting bugs and ideas](../CONTRIBUTING.md#report-every-bug-and-improvement-idea) for what to include.
+
 Run `pnpm check` to establish a passing baseline. Then read [the architecture](architecture.md) and [the contribution workflow](../CONTRIBUTING.md).
 
 ## Choose and coordinate work

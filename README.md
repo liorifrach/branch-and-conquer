@@ -27,6 +27,8 @@ If you use nvm, `nvm install` and `nvm use` select the version recorded in `.nvm
 
 ## Contributing
 
+**Whenever you find a bug or have an idea to improve the game, [create a GitHub issue](https://github.com/dk8827/branch-and-conquer/issues/new/choose).** Report it even if you do not plan to implement it yourself. Search existing issues first; if someone has already reported it, add your evidence or suggestions there.
+
 Contribute new features, improve existing systems, integrate classmates' work, and review pull requests. Explain your decisions, tests, and how you validated the AI-generated implementation.
 
 AI agents are part of the course workflow. You are responsible for what your PR does and how it affects the shared game. You can change architecture and shared interfaces when your proposal calls for it; include the affected integrations and tests in the same change.

@@ -4,6 +4,15 @@ Your PR joins a game that the whole class is changing. Coordinate the work, make
 
 You can propose any addition or change. The goal is an amazing, enjoyable game with as few bugs as possible. New ideas, ambitious redesigns, careful repairs, and visual polish all help. Use issues and PRs to coordinate implementation and demonstrate that the result integrates with the game.
 
+## Report every bug and improvement idea
+
+Whenever you find a bug or have an idea to improve the game, [create a GitHub issue](https://github.com/dk8827/branch-and-conquer/issues/new/choose), even if you will not implement it yourself. Search existing issues first. If the same bug or idea is already tracked, add your evidence or suggestions to that issue.
+
+- For a bug, use the bug report form. Describe what you expected, what happened, and how to reproduce it. Include screenshots, errors, and your browser or game version when useful. If reproduction is uncertain, say what you observed and what remains unknown.
+- For an idea, use the contribution proposal form. Explain the change and how it would improve the game. Early ideas are welcome: describe open questions when the design, acceptance criteria, or validation approach is not yet settled.
+
+Opening an issue does not claim the work or commit you to implementing it. It makes the finding available for classmates to discuss, investigate, and build on.
+
 ## 1. Agree on the work
 
 Choose an available GitHub issue or propose a change. Describe the objective, affected systems, dependencies, acceptance criteria, and how you will test it. Confirm the claim using the process announced in class before starting substantial work. The default is one active claim per student.

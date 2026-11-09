@@ -6,6 +6,7 @@ Students can add anything that improves the game, including new mechanics, modes
 
 ## Working agreement
 
+- Help students report every discovered bug and improvement idea through GitHub issues, even when they will not implement it. Search for existing issues first and add evidence or suggestions there when the finding is already tracked. Follow the reporting guidance in `CONTRIBUTING.md`.
 - Implement the agreed issue and acceptance criteria. Identify dependencies and overlapping work before changing shared contracts.
 - Architecture, interfaces, and existing implementations can change. Update affected packages, consumers, tests, and documentation together, and explain the tradeoff in the PR.
 - Use ordinary TypeScript modules, interfaces, composition, and focused inheritance as appropriate. Add abstractions to support actual behavior.
