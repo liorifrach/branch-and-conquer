@@ -73,6 +73,8 @@ Every verification runs `pnpm check`, the archive tests, maintainer tests, both 
 
 The required GitHub `validate` check stays bound to GitHub Actions. A small `pull_request_target`/maintainer-comment job reads only trusted `main` scripts and GitHub metadata. It does not execute PR code or install project dependencies. It accepts complete matching receipts authored by the instructor's numeric GitHub identity, and creates checks on both the head and synthetic merge commit. Receipt bodies and edit metadata are read together through GraphQL; edited or unverifiable receipts are rejected even when their original author is the instructor. Post a new receipt after fresh verification instead of editing one. Student-authored, incomplete, stale, draft, and failed receipts cannot pass.
 
+After a gate update, an owner-only workflow dispatch on `main` against a completed maintenance PR can smoke-check the Actions token's receipt-metadata access. For closed PRs this reads an unedited owner receipt and creates no commit checks. It does not substitute for the required open-PR verification gate or need a dummy student account/contribution.
+
 ## Publish and recover
 
 `publish-main` verifies the current merged `main` again, because its final commit identifier differs from the synthetic PR merge. It publishes that exact tested artifact with pinned Wrangler and the personal Cloudflare account, verifies production's full revision and hosted production browser assertions, takes an isolated-browser screenshot, and archives it on protected `game-history`. The same completed revision is not redeployed or recaptured when production and gallery are current. The first run records the current verified production baseline and Cloudflare version for recovery.
