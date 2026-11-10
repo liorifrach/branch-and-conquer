@@ -45,9 +45,11 @@ export function pruneSnapshots(
 ) {
   if (!directDirectory(directory)) return { dryRun, pruned: [], protected: [] };
   const root = realpathSync(directory);
-  activeSources = activeSources.map((source) =>
-    existsSync(source) ? realpathSync(source) : resolve(source),
-  );
+  activeSources = activeSources.map((source) => {
+    for (const prefix of ["/host_mnt/", "/run/desktop/mnt/host/"])
+      if (source.startsWith(prefix)) source = "/" + source.slice(prefix.length);
+    return existsSync(source) ? realpathSync(source) : resolve(source);
+  });
   const protectedRevisions = new Set(pinned);
   for (const source of activeSources) {
     const rel = relative(root, resolve(source));

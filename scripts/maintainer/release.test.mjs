@@ -184,4 +184,9 @@ test("manual freezes survive restart and cannot be bypassed by ordinary publicat
   const ledger = new ReleaseLedger(f.directory);
   assert.equal((await publishRelease({ ...f.io, ledger })).status, "frozen");
   assert.deepEqual(f.calls, []);
+  assert.throws(() => assertMayMerge(ledger.state, true), /operator hold/);
+  assert.throws(
+    () => assertMayPublish(ledger.state, next, true),
+    /operator hold/,
+  );
 });

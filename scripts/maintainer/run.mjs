@@ -44,6 +44,7 @@ import { ensureHistoryProtection } from "./history-protection.mjs";
 import { pruneSnapshots } from "./retention.mjs";
 import { staticPublisherConfig } from "./publisher-config.mjs";
 import { matchEvidence } from "./match-evidence.mjs";
+import { readArtifact } from "./artifacts.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const STATE = resolve(ROOT, "output/maintainer");
@@ -117,6 +118,10 @@ function docker(args, options) {
 }
 function digestBuild(work) {
   const root = resolve(work, "apps/web/dist");
+  if (lstatSync(root).isSymbolicLink() || !lstatSync(root).isDirectory())
+    throw new Error(
+      "Build root must be a regular directory in the tested snapshot",
+    );
   const digest = createHash("sha256");
   let count = 0;
   function walk(path) {
@@ -216,9 +221,8 @@ async function verify(sha, ref, metadata, requirements = requirementsFor([])) {
     try {
       return (
         cached.matchEvidence?.reportDigest ===
-        matchEvidence(
-          readFileSync(resolve(work, "output/full-match-report.json")),
-        ).reportDigest
+        matchEvidence(readArtifact(work, "output/full-match-report.json"))
+          .reportDigest
       );
     } catch {
       return false;
@@ -305,7 +309,7 @@ async function verify(sha, ref, metadata, requirements = requirementsFor([])) {
           fd,
         );
         result.matchEvidence = matchEvidence(
-          readFileSync(resolve(work, "output/full-match-report.json")),
+          readArtifact(work, "output/full-match-report.json"),
         );
       } else container(work, command, "none", fd);
       result.checks.push({
@@ -316,7 +320,7 @@ async function verify(sha, ref, metadata, requirements = requirementsFor([])) {
     }
     clean(work);
     const build = JSON.parse(
-      readFileSync(resolve(work, "apps/web/dist/build-info.json"), "utf8"),
+      readArtifact(work, "apps/web/dist/build-info.json", 65536).toString(),
     );
     if (build.revision !== sha)
       throw new Error("Build does not identify tested revision");
@@ -537,6 +541,12 @@ function releaseIO() {
         `node scripts/capture-production.mjs ${production} ${sha} output/production-capture`,
         "bridge",
       );
+      readArtifact(
+        result.work,
+        "output/production-capture/capture.json",
+        65536,
+      );
+      readArtifact(result.work, "output/production-capture/game.jpg");
     },
     async archive(result) {
       run(
@@ -978,6 +988,7 @@ try {
     ledger.save("operator-resume", {
       ...ledger.state,
       mode: "active",
+      freezeKind: null,
       reason: null,
       frozenAt: null,
     });

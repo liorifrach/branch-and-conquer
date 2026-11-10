@@ -28,6 +28,10 @@ export function assertMayPublish(state, revision, recovery = false) {
     );
   if (state.mode === "frozen" && !recovery)
     throw new Error("Releases are frozen; use a verified recovery release");
+  if (state.mode === "frozen" && state.freezeKind === "operator")
+    throw new Error(
+      "A deliberate operator hold must be explicitly resumed; recovery cannot override it",
+    );
   if (
     state.mode === "frozen" &&
     recovery &&
@@ -47,6 +51,10 @@ export function assertMayPublish(state, revision, recovery = false) {
     );
 }
 export function assertMayMerge(state, recovery = false) {
+  if (state.mode === "frozen" && state.freezeKind === "operator")
+    throw new Error(
+      "A deliberate operator hold blocks all merging until explicitly resumed",
+    );
   const pending =
     state.mode === "frozen" ||
     (state.attempt && state.attempt.phase !== "complete");
@@ -62,6 +70,7 @@ export function freezeRelease(state, revision, reason, quarantine = false) {
   return {
     ...state,
     mode: "frozen",
+    freezeKind: quarantine ? "incident" : "operator",
     reason,
     frozenAt: new Date().toISOString(),
     quarantined: [
@@ -95,6 +104,7 @@ export function completeRelease(state, release) {
   return {
     ...state,
     mode: "active",
+    freezeKind: null,
     reason: null,
     frozenAt: null,
     previousGood:

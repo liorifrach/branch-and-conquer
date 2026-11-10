@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { REPOSITORY, MAINTAINER_ID } from "./receipt.mjs";
+import { REPOSITORY, MAINTAINER_ID, MARKER } from "./receipt.mjs";
 
 export function personalEnvironment(source, token) {
   const env = { ...source };
@@ -78,8 +78,43 @@ export async function commentsFor(api, number) {
       `${repoPath}/issues/${number}/comments?per_page=100&page=${page}`,
     );
     result.push(...comments);
-    if (comments.length < 100) return result;
+    if (comments.length < 100) break;
   }
+  // Writers can edit other people's comments while preserving the original
+  // author. Read the receipt body and its immutable edit metadata together.
+  const receipts = result.filter(
+    (comment) =>
+      comment.user?.id === MAINTAINER_ID && comment.body?.startsWith(MARKER),
+  );
+  for (let start = 0; start < receipts.length; start += 100) {
+    const batch = receipts.slice(start, start + 100);
+    const ids = batch.map((comment) => comment.node_id).filter(Boolean);
+    const response = ids.length
+      ? await api("/graphql", "POST", {
+          query:
+            "query($ids:[ID!]!){nodes(ids:$ids){... on IssueComment{id body lastEditedAt author{... on User{databaseId}}}}}",
+          variables: { ids },
+        })
+      : null;
+    if (response?.errors?.length)
+      throw new Error("Cannot verify receipt edit metadata");
+    const nodes = new Map(
+      (response?.data?.nodes ?? [])
+        .filter(Boolean)
+        .map((node) => [node.id, node]),
+    );
+    for (const comment of batch) {
+      const node = nodes.get(comment.node_id);
+      comment.unedited = Boolean(
+        node &&
+        node.lastEditedAt === null &&
+        node.author?.databaseId === MAINTAINER_ID &&
+        typeof node.body === "string",
+      );
+      if (node && typeof node.body === "string") comment.body = node.body;
+    }
+  }
+  return result;
 }
 
 export async function filesFor(api, number) {

@@ -100,6 +100,16 @@ test("pinned, active, incomplete and mounted-parent snapshots are never cleaned"
     }).pruned.length,
     0,
   );
+  for (const prefix of ["/host_mnt", "/run/desktop/mnt/host"])
+    assert.equal(
+      pruneSnapshots(f.runs, {
+        activeSources: [prefix + f.root],
+        keepSuccessful: 0,
+        keepFailed: 0,
+        dryRun: false,
+      }).pruned.length,
+      0,
+    );
 });
 test("old failures lose only dependencies and keep their failed build and diagnostics", (t) => {
   const f = fixture(t),

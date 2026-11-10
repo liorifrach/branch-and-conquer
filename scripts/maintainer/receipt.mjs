@@ -16,7 +16,11 @@ export function matchingReceipt(
 ) {
   if (pr.state !== "open" || pr.draft || pr.base.ref !== "main") return null;
   for (const comment of [...comments].reverse()) {
-    if (comment.user?.id !== MAINTAINER_ID || !comment.body?.startsWith(MARKER))
+    if (
+      comment.user?.id !== MAINTAINER_ID ||
+      comment.unedited !== true ||
+      !comment.body?.startsWith(MARKER)
+    )
       continue;
     const json = comment.body.match(/```json\n([\s\S]*?)\n```/);
     if (!json) continue;

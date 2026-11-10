@@ -37,6 +37,7 @@ const receipt = {
 function comment(value = receipt, user = MAINTAINER_ID) {
   return {
     user: { id: user },
+    unedited: true,
     body: `${MARKER}\n\n\`\`\`json\n${JSON.stringify(value)}\n\`\`\``,
   };
 }
@@ -134,6 +135,14 @@ test("control review must identify the exact current head, base, merge, tree and
   );
 });
 test("missing, failed, or unreviewed checks fail closed", () => {
+  assert.equal(
+    matchingReceipt(pr, tree, [{ ...comment(), unedited: false }]),
+    null,
+  );
+  assert.equal(
+    matchingReceipt(pr, tree, [{ ...comment(), unedited: undefined }]),
+    null,
+  );
   assert.equal(
     matchingReceipt(pr, tree, [
       comment({ ...receipt, checks: receipt.checks.slice(1) }),
