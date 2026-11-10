@@ -45,6 +45,7 @@ import { pruneSnapshots } from "./retention.mjs";
 import { staticPublisherConfig } from "./publisher-config.mjs";
 import { matchEvidence } from "./match-evidence.mjs";
 import { readArtifact } from "./artifacts.mjs";
+import { storagePath, workspaceStorage } from "./storage.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const STATE = resolve(ROOT, "output/maintainer");
@@ -110,6 +111,7 @@ function git(args, cwd, authenticated = false) {
   });
 }
 function docker(args, options) {
+  workspaceStorage(STATE);
   return run(
     DOCKER,
     ["--config", dockerConfig, "--host", SOCKET, ...args],
@@ -185,7 +187,7 @@ function container(work, command, network, log) {
   docker(args, log ? { stdio: ["ignore", log, log] } : {});
 }
 function prepare(sha, ref) {
-  const mirror = resolve(STATE, "mirror.git");
+  const mirror = storagePath(STATE, "mirror.git");
   if (!existsSync(mirror)) {
     git(["init", "--bare", mirror], ROOT);
     git(
@@ -197,7 +199,7 @@ function prepare(sha, ref) {
   if (git(["rev-parse", "FETCH_HEAD"], mirror) !== sha)
     throw new Error("Source changed during fetch");
   git(["update-ref", "refs/heads/review-source", sha], mirror);
-  const dir = resolve(STATE, "runs", sha);
+  const dir = resolve(storagePath(STATE, "runs"), sha);
   mkdirSync(dir, { recursive: true });
   const work = resolve(dir, "source");
   if (!existsSync(work)) {
@@ -417,7 +419,7 @@ async function checkOwnerReview(pr) {
 const production = "https://branch-and-conquer.david-kalmanson.workers.dev";
 function wrangler(args, capture = false) {
   staticPublisherConfig(readFileSync(resolve(ROOT, "wrangler.jsonc"), "utf8"));
-  const tools = resolve(STATE, "tools");
+  const tools = storagePath(STATE, "tools");
   mkdirSync(tools, { recursive: true });
   return run(
     "npx",
@@ -433,7 +435,7 @@ function wrangler(args, capture = false) {
       env: {
         ...personalEnvironment(process.env),
         CLOUDFLARE_ACCOUNT_ID: "c15ce659bfc8573f3523e537ae533b52",
-        NPM_CONFIG_CACHE: resolve(STATE, "npm-cache"),
+        NPM_CONFIG_CACHE: storagePath(STATE, "npm-cache"),
       },
       ...(capture ? { stdio: ["ignore", "pipe", "pipe"] } : {}),
     },
@@ -642,7 +644,7 @@ async function cleanup() {
         .split("\n")
         .flatMap((line) => JSON.parse(line).map((m) => m.Source))
     : [];
-  const report = pruneSnapshots(resolve(STATE, "runs"), {
+  const report = pruneSnapshots(storagePath(STATE, "runs"), {
     pinned: [...pinned],
     activeSources,
     dryRun: !args.includes("--apply"),
@@ -1004,6 +1006,14 @@ try {
         }),
       ),
     );
+  } else if (action === "storage-status") {
+    console.log(
+      JSON.stringify(
+        { state: STATE, workspace: workspaceStorage(STATE) },
+        null,
+        2,
+      ),
+    );
   } else if (action === "cleanup") await cleanup();
   else if (action === "sync-main") {
     if (
@@ -1022,7 +1032,7 @@ try {
   else if (action === "preview") await publish(true);
   else
     throw new Error(
-      "Usage: scan | test-pr N [--full-match] | review-controls N --review-file FILE [--recovery] | review N --head SHA --event EVENT --review-file FILE | attest N --review-file FILE | note-review N | update-branch N | retry-gate N | merge N [--recovery] | publish-main [--recovery] | release-status | freeze --reason-file FILE | resume --reason-file FILE | rollback --reason-file FILE [--revision SHA] | protect-history | cleanup [--apply] | sync-main | preview N",
+      "Usage: scan | test-pr N [--full-match] | review-controls N --review-file FILE [--recovery] | review N --head SHA --event EVENT --review-file FILE | attest N --review-file FILE | note-review N | update-branch N | retry-gate N | merge N [--recovery] | publish-main [--recovery] | release-status | storage-status | freeze --reason-file FILE | resume --reason-file FILE | rollback --reason-file FILE [--revision SHA] | protect-history | cleanup [--apply] | sync-main | preview N",
     );
 } finally {
   rmSync(lock, { recursive: true, force: true });
