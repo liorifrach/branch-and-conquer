@@ -13,7 +13,13 @@ import {
 } from "node:fs";
 import { resolve, dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { personalClient, repoPath, candidate, commentsFor } from "./github.mjs";
+import {
+  personalClient,
+  repoPath,
+  candidate,
+  commentsFor,
+  personalEnvironment,
+} from "./github.mjs";
 import {
   REPOSITORY,
   MAINTAINER_ID,
@@ -52,6 +58,7 @@ function run(command, args, options = {}) {
     cwd: ROOT,
     encoding: "utf8",
     stdio: "inherit",
+    env: personalEnvironment(process.env),
     ...options,
   });
   if (result.error) throw result.error;
@@ -185,12 +192,27 @@ async function verify(sha, ref, metadata) {
   const resultPath = resolve(dir, "result.json");
   const cached = load(resultPath);
   const fullMatch = flags.includes("--full-match");
+  const harnessDigest = hash(
+    Buffer.concat(
+      ["run.mjs", "github.mjs", "receipt.mjs", "policy.mjs", "Dockerfile"].map(
+        (name) => readFileSync(resolve(ROOT, "scripts/maintainer", name)),
+      ),
+    ),
+  );
   const imageId = docker(["image", "inspect", IMAGE, "--format", "{{.Id}}"], {
     stdio: ["ignore", "pipe", "pipe"],
   });
   if (
     cached?.passed &&
     cached.imageId === imageId &&
+    cached.harnessDigest === harnessDigest &&
+    REQUIRED.every((command) =>
+      cached.checks?.some(
+        (check) => check.command === command && check.exitCode === 0,
+      ),
+    ) &&
+    existsSync(resolve(dir, "checks.log")) &&
+    cached.logDigest === hash(readFileSync(resolve(dir, "checks.log"))) &&
     (!fullMatch || cached.fullMatch)
   ) {
     clean(work);
@@ -208,6 +230,7 @@ async function verify(sha, ref, metadata) {
     repository: REPOSITORY,
     ...metadata,
     imageId,
+    harnessDigest,
     fullMatch,
     checks: [],
     passed: false,
@@ -257,6 +280,13 @@ async function verify(sha, ref, metadata) {
 async function checkedPr() {
   const current = await candidate(api, number);
   const { pr, tree } = current;
+  const compared = await api(
+    `${repoPath}/compare/${pr.base.sha}...${pr.head.sha}`,
+  );
+  if (compared.behind_by)
+    throw new Error(
+      "PR branch is behind main; update the branch before reviewing and testing",
+    );
   const result = await verify(
     pr.merge_commit_sha,
     `refs/pull/${number}/merge`,
@@ -355,7 +385,7 @@ async function publish(preview = false) {
     run("npx", args, {
       cwd: tools,
       env: {
-        ...process.env,
+        ...personalEnvironment(process.env),
         CLOUDFLARE_ACCOUNT_ID: "c15ce659bfc8573f3523e537ae533b52",
         NPM_CONFIG_CACHE: resolve(STATE, "npm-cache"),
       },
@@ -384,7 +414,10 @@ async function publish(preview = false) {
         resolve(result.work, "output/production-capture"),
       ],
       {
-        env: { ...process.env, GH_TOKEN: token, GITHUB_REPOSITORY: REPOSITORY },
+        env: {
+          ...personalEnvironment(process.env, token),
+          GITHUB_REPOSITORY: REPOSITORY,
+        },
       },
     );
   }
@@ -472,6 +505,26 @@ try {
   } else if (action === "note-review") {
     await saveReviewed(number);
     console.log("Recorded review progress without approving or attesting");
+  } else if (action === "retry-gate") {
+    const { pr, tree } = await candidate(api, number);
+    if (!matchingReceipt(pr, tree, await commentsFor(api, number)))
+      throw new Error("A retry cannot substitute for current local evidence");
+    await api(
+      `${repoPath}/actions/workflows/local-verification.yml/dispatches`,
+      "POST",
+      { ref: "main", inputs: { pull_request: String(pr.number) } },
+    );
+    console.log(
+      "Requested a fresh metadata check of the existing receipt; no tests were waived",
+    );
+  } else if (action === "update-branch") {
+    const { pr } = await candidate(api, number);
+    await api(`${repoPath}/pulls/${number}/update-branch`, "PUT", {
+      expected_head_sha: pr.head.sha,
+    });
+    console.log(
+      "Requested a normal merge of current main into the PR branch. Fetch and review its new head before testing or approval.",
+    );
   } else if (action === "review") {
     if (!/^[1-9][0-9]*$/.test(number ?? ""))
       throw new Error("Invalid PR number");
@@ -498,7 +551,8 @@ try {
     const body = readFileSync(resolve(file), "utf8").trim();
     if (body.length < 80)
       throw new Error("Review must explain substantive findings");
-    if (event === "APPROVE") await checkedPr();
+    if (event === "APPROVE" && (await checkedPr()).pr.head.sha !== head)
+      throw new Error("Head changed; review its new diff before approving");
     await api(`${repoPath}/pulls/${number}/reviews`, "POST", {
       commit_id: head,
       event,
@@ -528,6 +582,13 @@ try {
     const matched = matchingReceipt(pr, tree, await commentsFor(api, number));
     if (!matched) throw new Error("No valid current maintainer receipt");
     await checkOwnerReview(pr);
+    const compared = await api(
+      `${repoPath}/compare/${pr.base.sha}...${pr.head.sha}`,
+    );
+    if (compared.behind_by)
+      throw new Error(
+        "Branch is behind main; required up-to-date checks must not be bypassed",
+      );
     for (const sha of [pr.head.sha, pr.merge_commit_sha]) {
       const checks = await api(
         `${repoPath}/commits/${sha}/check-runs?check_name=validate&filter=latest`,
@@ -559,7 +620,7 @@ try {
   else if (action === "preview") await publish(true);
   else
     throw new Error(
-      "Usage: node scripts/maintainer/run.mjs scan | test-pr N [--full-match] | attest N --review-file path | note-review N | merge N | publish-main | preview N",
+      "Usage: node scripts/maintainer/run.mjs scan | test-pr N [--full-match] | review N --head SHA --event APPROVE|REQUEST_CHANGES|COMMENT --review-file path | attest N --review-file path | note-review N | update-branch N | retry-gate N | merge N | publish-main | preview N",
     );
 } finally {
   rmSync(lock, { recursive: true, force: true });
