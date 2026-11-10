@@ -1,18 +1,26 @@
+import {
+  POLICY_VERSION,
+  requirementsFor,
+  requirementsDigest,
+  matchingControlReview,
+} from "./policy.mjs";
+export { REQUIRED } from "./policy.mjs";
 export const REPOSITORY = "dk8827/branch-and-conquer";
 export const MAINTAINER_ID = 121302433;
 export const MARKER = "<!-- bac-local-verification:v1 -->";
-export const REQUIRED = [
-  "pnpm check",
-  "node --test scripts/game-history.test.mjs",
-  "node --test scripts/maintainer/*.test.mjs",
-  "pnpm test:browser",
-  "pnpm test:production",
-];
-
-export function matchingReceipt(pr, tree, comments) {
+export function matchingReceipt(
+  pr,
+  tree,
+  comments,
+  requirements = requirementsFor([]),
+) {
   if (pr.state !== "open" || pr.draft || pr.base.ref !== "main") return null;
   for (const comment of [...comments].reverse()) {
-    if (comment.user?.id !== MAINTAINER_ID || !comment.body?.startsWith(MARKER))
+    if (
+      comment.user?.id !== MAINTAINER_ID ||
+      comment.unedited !== true ||
+      !comment.body?.startsWith(MARKER)
+    )
       continue;
     const json = comment.body.match(/```json\n([\s\S]*?)\n```/);
     if (!json) continue;
@@ -21,6 +29,8 @@ export function matchingReceipt(pr, tree, comments) {
       if (
         receipt.schema === 1 &&
         receipt.repository === REPOSITORY &&
+        receipt.policyVersion === POLICY_VERSION &&
+        receipt.requirementsDigest === requirementsDigest(requirements) &&
         receipt.pr === pr.number &&
         receipt.head === pr.head.sha &&
         receipt.base === pr.base.sha &&
@@ -34,11 +44,18 @@ export function matchingReceipt(pr, tree, comments) {
         receipt.checks.every(
           (check) => check.exitCode === 0 && typeof check.command === "string",
         ) &&
-        REQUIRED.every((command) =>
+        requirements.commands.every((command) =>
           receipt.checks?.some(
             (check) => check.command === command && check.exitCode === 0,
           ),
-        )
+        ) &&
+        (!requirements.fullMatch ||
+          (receipt.fullMatch === true &&
+            Number.isSafeInteger(receipt.matchEvidence?.passedTests) &&
+            receipt.matchEvidence.passedTests > 0 &&
+            /^[a-f0-9]{64}$/.test(receipt.matchEvidence.reportDigest ?? ""))) &&
+        (!requirements.controls.length ||
+          matchingControlReview(receipt.controlReview, pr, tree, requirements))
       )
         return { receipt, comment };
     } catch {

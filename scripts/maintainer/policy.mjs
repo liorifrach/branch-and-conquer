@@ -1,38 +1,97 @@
-const protectedPaths = [
-  ".github/",
-  "scripts/maintainer/",
+import { createHash } from "node:crypto";
+
+export const POLICY_VERSION = 2;
+export const REQUIRED = [
+  "pnpm check",
+  "node --test scripts/game-history.test.mjs",
+  "node --test scripts/maintainer/*.test.mjs",
+  "pnpm test:browser",
+  "pnpm test:production",
+];
+const controlFiles = new Set([
   "AGENTS.md",
   "CONTRIBUTING.md",
   "docs/maintainer-workflow.md",
-  "wrangler.jsonc",
   ".npmrc",
   ".nvmrc",
-  "package.json",
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
-  "playwright.config.ts",
-  "playwright.production.config.ts",
-  "vitest.config.ts",
-  "eslint.config.js",
-  "tsconfig.json",
   ".prettierignore",
   "scripts/capture-production.mjs",
   "scripts/publish-game-history.mjs",
   "scripts/game-history.mjs",
   "scripts/verify-deployment.mjs",
-];
-export function instructorChanges(files) {
-  return files
-    .filter((file) =>
-      [file.filename, file.previous_filename].some(
-        (path) =>
-          path &&
-          protectedPaths.some((protectedPath) =>
-            protectedPath.endsWith("/")
-              ? path.startsWith(protectedPath)
-              : path === protectedPath,
-          ),
+  "scripts/test-match.mjs",
+]);
+function pathsFor(files) {
+  return [
+    ...new Set(
+      files.flatMap((file) =>
+        [file.filename, file.previous_filename].filter(Boolean),
       ),
+    ),
+  ].sort();
+}
+export function isControl(path) {
+  return (
+    controlFiles.has(path) ||
+    path.startsWith(".github/") ||
+    path.startsWith("scripts/maintainer/") ||
+    /(^|\/)(package\.json|wrangler\.(jsonc?|toml)|(?:vite|vitest|playwright|eslint)\.config\.[^/]+|playwright\.[^/]+\.config\.[^/]+|tsconfig(?:\.[^/]+)?\.json|\.npmrc|\.nvmrc)$/.test(
+      path,
     )
-    .map((file) => file.filename);
+  );
+}
+export function controlChanges(files) {
+  return pathsFor(files).filter(isControl);
+}
+export function requirementsFor(files) {
+  const paths = pathsFor(files);
+  const fullMatch = paths.some(
+    (path) =>
+      path.startsWith("packages/") ||
+      (path.startsWith("apps/web/src/") && /\.[cm]?[jt]sx?$/.test(path)) ||
+      path === "apps/web/index.html" ||
+      path === "tests/browser/full-match.spec.ts" ||
+      path === "scripts/test-match.mjs" ||
+      /(^|\/)(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|(?:vite|vitest|playwright)\.[^/]*config\.[^/]+|tsconfig(?:\.[^/]+)?\.json)$/.test(
+        path,
+      ),
+  );
+  return {
+    policyVersion: POLICY_VERSION,
+    fullMatch,
+    controls: controlChanges(files),
+    commands: [...REQUIRED, ...(fullMatch ? ["pnpm test:match"] : [])],
+  };
+}
+export function requirementsDigest(requirements) {
+  return createHash("sha256")
+    .update(JSON.stringify(requirements))
+    .digest("hex");
+}
+export function maintenanceOnly(files) {
+  const paths = pathsFor(files);
+  return (
+    paths.length > 0 &&
+    paths.every(
+      (path) =>
+        isControl(path) ||
+        /^(docs\/|scripts\/|tests\/)/.test(path) ||
+        ["README.md", "LICENSE", "ASSETS.md", ".gitignore"].includes(path),
+    )
+  );
+}
+export function matchingControlReview(review, pr, tree, requirements) {
+  return Boolean(
+    review &&
+    review.head === pr.head.sha &&
+    review.base === pr.base.sha &&
+    review.merge === pr.merge_commit_sha &&
+    review.tree === tree &&
+    review.requirementsDigest === requirementsDigest(requirements) &&
+    /^[a-f0-9]{64}$/.test(review.reviewDigest ?? "") &&
+    Number.isFinite(Date.parse(review.reviewedAt)) &&
+    review.authority === "existing-project-maintenance",
+  );
 }

@@ -7,6 +7,7 @@ import {
   REQUIRED,
   REPOSITORY,
 } from "./receipt.mjs";
+import { requirementsFor, requirementsDigest } from "./policy.mjs";
 
 const pr = {
   number: 20,
@@ -19,6 +20,8 @@ const pr = {
 const tree = "d".repeat(40);
 const receipt = {
   schema: 1,
+  policyVersion: 2,
+  requirementsDigest: requirementsDigest(requirementsFor([])),
   repository: REPOSITORY,
   pr: 20,
   head: pr.head.sha,
@@ -34,6 +37,7 @@ const receipt = {
 function comment(value = receipt, user = MAINTAINER_ID) {
   return {
     user: { id: user },
+    unedited: true,
     body: `${MARKER}\n\n\`\`\`json\n${JSON.stringify(value)}\n\`\`\``,
   };
 }
@@ -54,7 +58,91 @@ test("only the complete maintainer receipt for the current merge passes", () => 
     );
   }
 });
+
+test("an ordinary green suite cannot replace a required complete match, including skipped matches", () => {
+  const requirements = requirementsFor([
+    { filename: "packages/simulation/src/systems/combat.ts" },
+  ]);
+  const value = {
+    ...receipt,
+    requirementsDigest: requirementsDigest(requirements),
+  };
+  assert.equal(matchingReceipt(pr, tree, [comment(value)], requirements), null);
+  value.checks = requirements.commands.map((command) => ({
+    command,
+    exitCode: 0,
+  }));
+  value.fullMatch = true;
+  assert.equal(matchingReceipt(pr, tree, [comment(value)], requirements), null);
+  value.matchEvidence = { passedTests: 1, reportDigest: "1".repeat(64) };
+  assert.ok(matchingReceipt(pr, tree, [comment(value)], requirements));
+  value.matchEvidence.passedTests = 0;
+  assert.equal(matchingReceipt(pr, tree, [comment(value)], requirements), null);
+});
+test("control review must identify the exact current head, base, merge, tree and policy", () => {
+  const requirements = requirementsFor([
+    { filename: "apps/web/vite.config.ts" },
+  ]);
+  const proof = {
+    head: pr.head.sha,
+    base: pr.base.sha,
+    merge: pr.merge_commit_sha,
+    tree,
+    requirementsDigest: requirementsDigest(requirements),
+    reviewDigest: "2".repeat(64),
+    reviewedAt: "2026-11-10T12:00:00Z",
+    authority: "existing-project-maintenance",
+  };
+  const value = {
+    ...receipt,
+    requirementsDigest: requirementsDigest(requirements),
+    fullMatch: true,
+    checks: requirements.commands.map((command) => ({ command, exitCode: 0 })),
+    matchEvidence: { passedTests: 1, reportDigest: "3".repeat(64) },
+  };
+  assert.equal(matchingReceipt(pr, tree, [comment(value)], requirements), null);
+  assert.ok(
+    matchingReceipt(
+      pr,
+      tree,
+      [comment({ ...value, controlReview: proof })],
+      requirements,
+    ),
+  );
+  for (const field of ["head", "base", "merge", "tree", "requirementsDigest"])
+    assert.equal(
+      matchingReceipt(
+        pr,
+        tree,
+        [
+          comment({
+            ...value,
+            controlReview: { ...proof, [field]: "0".repeat(40) },
+          }),
+        ],
+        requirements,
+      ),
+      null,
+    );
+  assert.equal(
+    matchingReceipt(
+      pr,
+      tree,
+      [comment({ ...value, policyVersion: 1, controlReview: proof })],
+      requirements,
+    ),
+    null,
+  );
+});
 test("missing, failed, or unreviewed checks fail closed", () => {
+  assert.equal(
+    matchingReceipt(pr, tree, [{ ...comment(), unedited: false }]),
+    null,
+  );
+  assert.equal(
+    matchingReceipt(pr, tree, [{ ...comment(), unedited: undefined }]),
+    null,
+  );
   assert.equal(
     matchingReceipt(pr, tree, [
       comment({ ...receipt, checks: receipt.checks.slice(1) }),

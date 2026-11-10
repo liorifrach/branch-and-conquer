@@ -1,6 +1,55 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { client, personalEnvironment } from "./github.mjs";
+import { client, personalEnvironment, commentsFor } from "./github.mjs";
+import { MARKER, MAINTAINER_ID } from "./receipt.mjs";
+
+test("receipt author alone is insufficient after a collaborator edits the comment", async () => {
+  const comments = [
+    {
+      node_id: "good",
+      user: { id: MAINTAINER_ID },
+      body: MARKER + " original",
+    },
+    {
+      node_id: "edited",
+      user: { id: MAINTAINER_ID },
+      body: MARKER + " forged",
+    },
+    {
+      node_id: "missing",
+      user: { id: MAINTAINER_ID },
+      body: MARKER + " unknown",
+    },
+  ];
+  const api = async (path, method) =>
+    path === "/graphql"
+      ? (assert.equal(method, "POST"),
+        {
+          data: {
+            nodes: [
+              {
+                id: "good",
+                body: MARKER + " original",
+                lastEditedAt: null,
+                author: { databaseId: MAINTAINER_ID },
+              },
+              {
+                id: "edited",
+                body: MARKER + " forged",
+                lastEditedAt: "2026-11-10T12:00:00Z",
+                author: { databaseId: MAINTAINER_ID },
+              },
+              null,
+            ],
+          },
+        })
+      : comments;
+  const result = await commentsFor(api, 10);
+  assert.deepEqual(
+    result.map((comment) => comment.unedited),
+    [true, false, false],
+  );
+});
 
 test("an inherited work token or host cannot override personal account selection", () => {
   const source = {
