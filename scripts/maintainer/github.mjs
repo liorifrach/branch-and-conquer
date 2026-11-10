@@ -82,6 +82,21 @@ export async function commentsFor(api, number) {
   }
 }
 
+export async function filesFor(api, number) {
+  const result = [];
+  for (let page = 1; ; page++) {
+    const files = await api(
+      `${repoPath}/pulls/${number}/files?per_page=100&page=${page}`,
+    );
+    result.push(...files);
+    if (result.length >= 3000)
+      throw new Error(
+        "PR exceeds complete file-list verification limits; split it into reviewable steps",
+      );
+    if (files.length < 100) return result;
+  }
+}
+
 export async function candidate(api, number) {
   if (!/^[1-9][0-9]*$/.test(String(number)))
     throw new Error("Invalid PR number");

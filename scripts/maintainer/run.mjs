@@ -18,6 +18,7 @@ import {
   repoPath,
   candidate,
   commentsFor,
+  filesFor,
   personalEnvironment,
 } from "./github.mjs";
 import {
@@ -27,7 +28,22 @@ import {
   REQUIRED,
   matchingReceipt,
 } from "./receipt.mjs";
-import { instructorChanges } from "./policy.mjs";
+import {
+  requirementsFor,
+  requirementsDigest,
+  matchingControlReview,
+  maintenanceOnly,
+} from "./policy.mjs";
+import {
+  ReleaseLedger,
+  assertMayMerge,
+  freezeRelease,
+} from "./release-state.mjs";
+import { publishRelease, rollbackRelease } from "./release.mjs";
+import { ensureHistoryProtection } from "./history-protection.mjs";
+import { pruneSnapshots } from "./retention.mjs";
+import { staticPublisherConfig } from "./publisher-config.mjs";
+import { matchEvidence } from "./match-evidence.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const STATE = resolve(ROOT, "output/maintainer");
@@ -45,7 +61,11 @@ writeFileSync(
     ],
   }),
 );
-const [action, number, ...flags] = process.argv.slice(2);
+const [action, ...args] = process.argv.slice(2);
+const [number, ...flags] = args;
+const option = (name) =>
+  args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
+let ledger;
 const { api, token } = await personalClient();
 const hash = (data) => createHash("sha256").update(data).digest("hex");
 const load = (path) =>
@@ -187,16 +207,33 @@ function prepare(sha, ref) {
     throw new Error("Wrong local revision");
   return { dir, work };
 }
-async function verify(sha, ref, metadata) {
+async function verify(sha, ref, metadata, requirements = requirementsFor([])) {
   const { dir, work } = prepare(sha, ref);
   const resultPath = resolve(dir, "result.json");
   const cached = load(resultPath);
-  const fullMatch = flags.includes("--full-match");
+  const fullMatch = requirements.fullMatch || flags.includes("--full-match");
+  function cachedMatch() {
+    try {
+      return (
+        cached.matchEvidence?.reportDigest ===
+        matchEvidence(
+          readFileSync(resolve(work, "output/full-match-report.json")),
+        ).reportDigest
+      );
+    } catch {
+      return false;
+    }
+  }
   const harnessDigest = hash(
     Buffer.concat(
-      ["run.mjs", "github.mjs", "receipt.mjs", "policy.mjs", "Dockerfile"].map(
-        (name) => readFileSync(resolve(ROOT, "scripts/maintainer", name)),
-      ),
+      [
+        ...readdirSync(resolve(ROOT, "scripts/maintainer")).filter(
+          (name) => name.endsWith(".mjs") && !name.endsWith(".test.mjs"),
+        ),
+        "Dockerfile",
+      ]
+        .sort()
+        .map((name) => readFileSync(resolve(ROOT, "scripts/maintainer", name))),
     ),
   );
   const imageId = docker(["image", "inspect", IMAGE, "--format", "{{.Id}}"], {
@@ -204,6 +241,10 @@ async function verify(sha, ref, metadata) {
   });
   if (
     cached?.passed &&
+    cached.requirementsDigest === requirementsDigest(requirements) &&
+    Object.entries(metadata).every(([key, value]) => cached[key] === value) &&
+    existsSync(resolve(work, "node_modules")) &&
+    existsSync(resolve(work, "apps/web/dist/build-info.json")) &&
     cached.imageId === imageId &&
     cached.harnessDigest === harnessDigest &&
     REQUIRED.every((command) =>
@@ -213,7 +254,7 @@ async function verify(sha, ref, metadata) {
     ) &&
     existsSync(resolve(dir, "checks.log")) &&
     cached.logDigest === hash(readFileSync(resolve(dir, "checks.log"))) &&
-    (!fullMatch || cached.fullMatch)
+    (!fullMatch || (cached.fullMatch && cachedMatch()))
   ) {
     clean(work);
     if (digestBuild(work) === cached.buildDigest) {
@@ -228,6 +269,8 @@ async function verify(sha, ref, metadata) {
   const result = {
     schema: 1,
     repository: REPOSITORY,
+    policyVersion: requirements.policyVersion,
+    requirementsDigest: requirementsDigest(requirements),
     ...metadata,
     imageId,
     harnessDigest,
@@ -253,7 +296,18 @@ async function verify(sha, ref, metadata) {
         `Running ${command} (container has no external network or host credentials)`,
       );
       const started = Date.now();
-      container(work, command, "none", fd);
+      if (command === "pnpm test:match") {
+        rmSync(resolve(work, "output/full-match-report.json"), { force: true });
+        container(
+          work,
+          "PLAYWRIGHT_JSON_OUTPUT_NAME=output/full-match-report.json pnpm test:match --reporter=json",
+          "none",
+          fd,
+        );
+        result.matchEvidence = matchEvidence(
+          readFileSync(resolve(work, "output/full-match-report.json")),
+        );
+      } else container(work, command, "none", fd);
       result.checks.push({
         command,
         exitCode: 0,
@@ -271,6 +325,7 @@ async function verify(sha, ref, metadata) {
     result.passed = true;
   } finally {
     closeSync(fd);
+    result.finishedAt = new Date().toISOString();
     result.logDigest = hash(readFileSync(logPath));
     save(resultPath, result);
     console.log(`Evidence: ${resultPath}`);
@@ -280,6 +335,8 @@ async function verify(sha, ref, metadata) {
 async function checkedPr() {
   const current = await candidate(api, number);
   const { pr, tree } = current;
+  const files = await filesFor(api, number);
+  const requirements = requirementsFor(files);
   const compared = await api(
     `${repoPath}/compare/${pr.base.sha}...${pr.head.sha}`,
   );
@@ -297,6 +354,7 @@ async function checkedPr() {
       merge: pr.merge_commit_sha,
       tree,
     },
+    requirements,
   );
   const fresh = await candidate(api, number);
   if (
@@ -305,7 +363,25 @@ async function checkedPr() {
     fresh.pr.merge_commit_sha !== pr.merge_commit_sha
   )
     throw new Error("PR changed while testing; evidence is stale");
-  return { ...fresh, result };
+  return { ...fresh, result, requirements, files };
+}
+
+function checkedControlReview(checked) {
+  const proof = load(resolve(checked.result.dir, "control-review.json"));
+  if (
+    (checked.requirements.controls.length ||
+      checked.pr.user.id === MAINTAINER_ID) &&
+    !matchingControlReview(
+      proof,
+      checked.pr,
+      checked.tree,
+      checked.requirements,
+    )
+  )
+    throw new Error(
+      "An additional control review is required: run review-controls on this exact tested candidate",
+    );
+  return proof;
 }
 async function saveReviewed(number) {
   const pr = await api(`${repoPath}/pulls/${number}`);
@@ -334,94 +410,238 @@ async function checkOwnerReview(pr) {
       "Approval or resolved review conversations are still required",
     );
 }
-async function publish(preview = false) {
-  let checked;
-  if (preview) checked = await checkedPr();
-  const sha = preview ? checked.pr.merge_commit_sha : await mainRef();
-  const production = "https://branch-and-conquer.david-kalmanson.workers.dev";
-  const live = await fetch(
-    `${production}/build-info.json?verify=${Date.now()}`,
-    { cache: "no-store" },
-  )
-    .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null);
-  if (!preview && live?.revision === sha) {
-    const index = await api(
-      `${repoPath}/contents/releases.json?ref=game-history`,
-    );
-    if (
-      JSON.parse(Buffer.from(index.content, "base64")).some(
-        (r) => r.revision === sha,
-      )
-    ) {
-      console.log(`Production and gallery already current at ${sha}`);
-      return;
-    }
-  }
-  const result = preview
-    ? checked.result
-    : await verify(sha, "refs/heads/main", { main: sha });
-  if (!preview && (await mainRef()) !== sha)
-    throw new Error("Main changed before publishing");
-  clean(result.work);
-  if (digestBuild(result.work) !== result.buildDigest)
-    throw new Error("Verified build changed");
+const production = "https://branch-and-conquer.david-kalmanson.workers.dev";
+function wrangler(args, capture = false) {
+  staticPublisherConfig(readFileSync(resolve(ROOT, "wrangler.jsonc"), "utf8"));
   const tools = resolve(STATE, "tools");
   mkdirSync(tools, { recursive: true });
-  const common = ["--yes", "wrangler@4.159.0", preview ? "versions" : "deploy"];
-  if (preview) common.push("upload");
-  const args = [
-    ...common,
-    "--config",
-    resolve(ROOT, "wrangler.jsonc"),
-    "--assets",
-    resolve(result.work, "apps/web/dist"),
-    "--message",
-    `Locally verified ${sha}`,
-  ];
-  if (preview) args.push("--preview-alias", `pr-${number}`);
-  else args.push("--no-autoconfig");
-  if (preview || live?.revision !== sha)
-    run("npx", args, {
+  return run(
+    "npx",
+    [
+      "--yes",
+      "wrangler@4.159.0",
+      ...args,
+      "--config",
+      resolve(ROOT, "wrangler.jsonc"),
+    ],
+    {
       cwd: tools,
       env: {
         ...personalEnvironment(process.env),
         CLOUDFLARE_ACCOUNT_ID: "c15ce659bfc8573f3523e537ae533b52",
         NPM_CONFIG_CACHE: resolve(STATE, "npm-cache"),
       },
-    });
-  const url = preview
-    ? `https://pr-${number}-branch-and-conquer.david-kalmanson.workers.dev`
-    : production;
-  run(process.execPath, [
-    resolve(ROOT, "scripts/verify-deployment.mjs"),
-    url,
-    sha,
-  ]);
+      ...(capture ? { stdio: ["ignore", "pipe", "pipe"] } : {}),
+    },
+  );
+}
+async function currentVersion() {
+  const response = JSON.parse(
+    wrangler(["deployments", "list", "--json"], true),
+  );
+  const deployments = Array.isArray(response) ? response : response.deployments;
+  const latest = [...deployments].sort((a, b) =>
+    b.created_on.localeCompare(a.created_on),
+  )[0];
+  if (latest?.versions?.length !== 1 || latest.versions[0].percentage !== 100)
+    throw new Error(
+      "A single production version is required for recorded recovery",
+    );
+  return latest.versions[0].version_id;
+}
+async function commitRequirements(sha) {
+  const files = [];
+  for (let page = 1; ; page++) {
+    const commit = await api(
+      `${repoPath}/commits/${sha}?per_page=100&page=${page}`,
+    );
+    files.push(...commit.files);
+    if (commit.files.length < 100) break;
+    if (page >= 30)
+      throw new Error(
+        "Release diff is too large for complete verification policy; split it into reviewed steps",
+      );
+  }
+  return requirementsFor(files);
+}
+function releaseIO() {
+  return {
+    ledger,
+    main: mainRef,
+    async live() {
+      const response = await fetch(
+        `${production}/build-info.json?verify=${Date.now()}`,
+        { cache: "no-store" },
+      );
+      if (!response.ok)
+        throw new Error(
+          "Production metadata unavailable; no deployment attempted",
+        );
+      return response.json();
+    },
+    async archived(sha) {
+      const file = await api(
+        `${repoPath}/contents/releases.json?ref=game-history`,
+      );
+      return JSON.parse(Buffer.from(file.content, "base64")).some(
+        (r) => r.revision === sha,
+      );
+    },
+    async verify(sha) {
+      const requirements = await commitRequirements(sha);
+      const result = await verify(
+        sha,
+        "refs/heads/main",
+        { main: sha },
+        requirements,
+      );
+      return { ...result, requirements };
+    },
+    async deploy(result) {
+      clean(result.work);
+      if (digestBuild(result.work) !== result.buildDigest)
+        throw new Error("Verified build changed");
+      if (
+        hash(readFileSync(resolve(ROOT, "wrangler.jsonc"))) !==
+        hash(readFileSync(resolve(result.work, "wrangler.jsonc")))
+      )
+        throw new Error(
+          "Synchronize the reviewed publishing configuration before deployment",
+        );
+      wrangler([
+        "deploy",
+        "--assets",
+        resolve(result.work, "apps/web/dist"),
+        "--message",
+        `Locally verified ${result.main}`,
+        "--no-autoconfig",
+      ]);
+    },
+    version: currentVersion,
+    async verifyLive(sha, result) {
+      run(process.execPath, [
+        resolve(ROOT, "scripts/verify-deployment.mjs"),
+        production,
+        sha,
+      ]);
+      // Real hosted assets get the same production assertions, with no credentials.
+      container(
+        result.work,
+        `BAC_BASE_URL=${production} pnpm test:production`,
+        "bridge",
+      );
+    },
+    async capture(sha, result) {
+      container(
+        result.work,
+        `node scripts/capture-production.mjs ${production} ${sha} output/production-capture`,
+        "bridge",
+      );
+    },
+    async archive(result) {
+      run(
+        process.execPath,
+        [
+          resolve(ROOT, "scripts/publish-game-history.mjs"),
+          resolve(result.work, "output/production-capture"),
+        ],
+        {
+          env: {
+            ...personalEnvironment(process.env, token),
+            GITHUB_REPOSITORY: REPOSITORY,
+          },
+        },
+      );
+    },
+    async rollback(target) {
+      wrangler([
+        "rollback",
+        target.versionId,
+        "--yes",
+        "--message",
+        `Recover verified ${target.revision}`,
+      ]);
+      run(process.execPath, [
+        resolve(ROOT, "scripts/verify-deployment.mjs"),
+        production,
+        target.revision,
+      ]);
+    },
+  };
+}
+async function publish(preview = false) {
+  await ensureHistoryProtection(api, repoPath, true);
   if (!preview) {
     console.log(
-      "Capturing the actual production revision in an isolated browser",
+      JSON.stringify(
+        await publishRelease(releaseIO(), {
+          recovery: args.includes("--recovery"),
+        }),
+      ),
     );
-    container(
-      result.work,
-      `node scripts/capture-production.mjs ${production} ${sha} output/production-capture`,
-      "bridge",
-    );
-    run(
-      process.execPath,
-      [
-        resolve(ROOT, "scripts/publish-game-history.mjs"),
-        resolve(result.work, "output/production-capture"),
-      ],
-      {
-        env: {
-          ...personalEnvironment(process.env, token),
-          GITHUB_REPOSITORY: REPOSITORY,
-        },
-      },
-    );
+    return;
   }
-  console.log(`Verified ${url} at ${sha}`);
+  const checked = await checkedPr();
+  checkedControlReview(checked);
+  const result = checked.result;
+  clean(result.work);
+  if (digestBuild(result.work) !== result.buildDigest)
+    throw new Error("Verified preview changed");
+  wrangler([
+    "versions",
+    "upload",
+    "--assets",
+    resolve(result.work, "apps/web/dist"),
+    "--message",
+    `Locally verified ${checked.pr.merge_commit_sha}`,
+    "--preview-alias",
+    `pr-${number}`,
+  ]);
+  run(process.execPath, [
+    resolve(ROOT, "scripts/verify-deployment.mjs"),
+    `https://pr-${number}-branch-and-conquer.david-kalmanson.workers.dev`,
+    checked.pr.merge_commit_sha,
+  ]);
+}
+async function cleanup() {
+  const pinned = new Set(
+    [
+      await mainRef(),
+      ledger.state.lastGood?.revision,
+      ledger.state.previousGood?.revision,
+      ledger.state.attempt?.revision,
+      ledger.state.attempt?.previousGood?.revision,
+      ledger.state.rollback?.revision,
+    ].filter(Boolean),
+  );
+  for (let page = 1; ; page++) {
+    const prs = await api(
+      `${repoPath}/pulls?state=open&base=main&per_page=100&page=${page}`,
+    );
+    for (const pr of prs)
+      if (pr.merge_commit_sha) pinned.add(pr.merge_commit_sha);
+    if (prs.length < 100) break;
+  }
+  const ids = docker(["ps", "--format", "{{.ID}}"], {
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const activeSources = ids
+    ? docker(["inspect", "--format", "{{json .Mounts}}", ...ids.split(/\s+/)], {
+        stdio: ["ignore", "pipe", "pipe"],
+      })
+        .split("\n")
+        .flatMap((line) => JSON.parse(line).map((m) => m.Source))
+    : [];
+  const report = pruneSnapshots(resolve(STATE, "runs"), {
+    pinned: [...pinned],
+    activeSources,
+    dryRun: !args.includes("--apply"),
+  });
+  save(resolve(STATE, "cleanup-last.json"), {
+    ...report,
+    completedAt: new Date().toISOString(),
+  });
+  console.log(JSON.stringify(report, null, 2));
 }
 
 const lock = resolve(STATE, "command.lock");
@@ -443,6 +663,7 @@ save(resolve(lock, "owner.json"), {
   startedAt: new Date().toISOString(),
 });
 try {
+  ledger = new ReleaseLedger(STATE);
   if (action === "scan") {
     const queue = [];
     for (let page = 1; ; page++) {
@@ -470,6 +691,26 @@ try {
       if (prs.length < 100) break;
     }
     console.log(JSON.stringify({ queue }, null, 2));
+  } else if (action === "inspect") {
+    const { pr } = await candidate(api, number);
+    const files = await filesFor(api, number);
+    console.log(
+      JSON.stringify(
+        {
+          pr: pr.number,
+          head: pr.head.sha,
+          base: pr.base.sha,
+          requirements: requirementsFor(files),
+          files: files.map((file) => ({
+            filename: file.filename,
+            previous_filename: file.previous_filename,
+            status: file.status,
+          })),
+        },
+        null,
+        2,
+      ),
+    );
   } else if (action === "test-pr") {
     const { pr, result } = await checkedPr();
     console.log(
@@ -478,10 +719,48 @@ try {
         passed: result.passed,
         merge: result.merge,
         evidence: resolve(result.dir, "result.json"),
+        fullMatch: result.fullMatch,
       }),
     );
+  } else if (action === "review-controls") {
+    const checked = await checkedPr();
+    const file = option("--review-file");
+    const review = file ? readFileSync(resolve(file), "utf8").trim() : "";
+    if (
+      review.length < 160 ||
+      !["Changes", "Verification", "Authority"].every((section) =>
+        review.includes(section),
+      )
+    )
+      throw new Error(
+        "Control review must explain Changes, Verification, and Authority within the existing project",
+      );
+    const recovery = args.includes("--recovery");
+    if (
+      recovery &&
+      ledger.state.mode !== "frozen" &&
+      (!ledger.state.attempt || ledger.state.attempt.phase === "complete")
+    )
+      throw new Error("A recovery review requires a pending release problem");
+    const proof = {
+      head: checked.pr.head.sha,
+      base: checked.pr.base.sha,
+      merge: checked.pr.merge_commit_sha,
+      tree: checked.tree,
+      requirementsDigest: requirementsDigest(checked.requirements),
+      reviewDigest: hash(review),
+      reviewedAt: new Date().toISOString(),
+      authority: "existing-project-maintenance",
+      purpose: recovery ? "recovery" : "maintenance",
+    };
+    save(resolve(checked.result.dir, "control-review.json"), proof);
+    console.log(
+      "Additional control review recorded for this exact verified candidate; no instructor click is needed for authorized maintenance",
+    );
   } else if (action === "attest") {
-    const { pr, result, tree } = await checkedPr();
+    const checked = await checkedPr();
+    const { pr, result, tree, requirements } = checked;
+    const controlReview = checkedControlReview(checked);
     const reviewIndex = flags.indexOf("--review-file");
     const review =
       reviewIndex >= 0
@@ -490,14 +769,19 @@ try {
     if (review.length < 80)
       throw new Error("Provide a substantive review using --review-file");
     if (pr.user.id !== MAINTAINER_ID) await checkOwnerReview(pr);
-    const existing = matchingReceipt(pr, tree, await commentsFor(api, number));
+    const existing = matchingReceipt(
+      pr,
+      tree,
+      await commentsFor(api, number),
+      requirements,
+    );
     if (!existing) {
       const { dir, work, passed, imageId, ...receipt } = result;
       void dir;
       void work;
       void passed;
       await api(`${repoPath}/issues/${number}/comments`, "POST", {
-        body: `${MARKER}\n\nFull verification ran locally in disposable Docker containers (${imageId}).\n\n${review}\n\n\`\`\`json\n${JSON.stringify({ ...receipt, reviewed: true }, null, 2)}\n\`\`\``,
+        body: `${MARKER}\n\nFull verification ran locally in disposable Docker containers (${imageId}).\n\n${review}\n\n\`\`\`json\n${JSON.stringify({ ...receipt, reviewed: true, ...(controlReview ? { controlReview } : {}) }, null, 2)}\n\`\`\``,
       });
     }
     await saveReviewed(number);
@@ -507,7 +791,14 @@ try {
     console.log("Recorded review progress without approving or attesting");
   } else if (action === "retry-gate") {
     const { pr, tree } = await candidate(api, number);
-    if (!matchingReceipt(pr, tree, await commentsFor(api, number)))
+    if (
+      !matchingReceipt(
+        pr,
+        tree,
+        await commentsFor(api, number),
+        requirementsFor(await filesFor(api, number)),
+      )
+    )
       throw new Error("A retry cannot substitute for current local evidence");
     await api(
       `${repoPath}/actions/workflows/local-verification.yml/dispatches`,
@@ -551,8 +842,12 @@ try {
     const body = readFileSync(resolve(file), "utf8").trim();
     if (body.length < 80)
       throw new Error("Review must explain substantive findings");
-    if (event === "APPROVE" && (await checkedPr()).pr.head.sha !== head)
-      throw new Error("Head changed; review its new diff before approving");
+    if (event === "APPROVE") {
+      const checked = await checkedPr();
+      if (checked.pr.head.sha !== head)
+        throw new Error("Head changed; review its new diff before approving");
+      checkedControlReview(checked);
+    }
     await api(`${repoPath}/pulls/${number}/reviews`, "POST", {
       commit_id: head,
       event,
@@ -561,27 +856,47 @@ try {
     await saveReviewed(number);
     console.log(`Submitted ${event} review on ${head} as dk8827`);
   } else if (action === "merge") {
+    const recovery = args.includes("--recovery");
+    assertMayMerge(ledger.state, recovery);
+    if (!ledger.state.lastGood)
+      throw new Error(
+        "Initialize the current known-good production baseline with publish-main before merging",
+      );
+    await ensureHistoryProtection(api, repoPath, true);
     const { pr, tree } = await candidate(api, number);
-    const changedFiles = [];
-    for (let page = 1; ; page++) {
-      const files = await api(
-        `${repoPath}/pulls/${number}/files?per_page=100&page=${page}`,
-      );
-      changedFiles.push(...files);
-      if (files.length < 100) break;
-    }
-    const protectedFiles = instructorChanges(changedFiles);
-    if (protectedFiles.length)
+    if (pr.base.sha !== ledger.state.lastGood.revision && !recovery)
       throw new Error(
-        `Instructor review required for maintainer controls: ${protectedFiles.join(", ")}`,
+        "Current main has not completed release verification; publish or recover it before another merge",
       );
-    if (pr.user.id === MAINTAINER_ID)
-      throw new Error(
-        "Instructor-authored maintenance needs an explicit manual merge",
-      );
-    const matched = matchingReceipt(pr, tree, await commentsFor(api, number));
+    const changedFiles = await filesFor(api, number);
+    const requirements = requirementsFor(changedFiles);
+    const matched = matchingReceipt(
+      pr,
+      tree,
+      await commentsFor(api, number),
+      requirements,
+    );
     if (!matched) throw new Error("No valid current maintainer receipt");
-    await checkOwnerReview(pr);
+    if (pr.user.id === MAINTAINER_ID) {
+      if (
+        !matchingControlReview(
+          matched.receipt.controlReview,
+          pr,
+          tree,
+          requirements,
+        )
+      )
+        throw new Error(
+          "Maintainer-authored work needs a separate recorded control review; never use another reviewer identity",
+        );
+      if (
+        !maintenanceOnly(changedFiles) &&
+        !(recovery && matched.receipt.controlReview.purpose === "recovery")
+      )
+        throw new Error(
+          "Maintainer-authored unattended work must be maintenance or verified release recovery",
+        );
+    } else await checkOwnerReview(pr);
     const compared = await api(
       `${repoPath}/compare/${pr.base.sha}...${pr.head.sha}`,
     );
@@ -611,16 +926,92 @@ try {
     });
     if (!merged.merged) throw new Error("GitHub declined the merge");
     const actual = await api(`${repoPath}/git/commits/${merged.sha}`);
-    if (actual.tree.sha !== tree)
-      throw new Error(
-        "Merged tree differs from tested tree; stop and investigate before publishing",
+    if (actual.tree.sha !== tree) {
+      ledger.save(
+        "merged-tree-mismatch",
+        freezeRelease(
+          ledger.state,
+          merged.sha,
+          "Merged tree differs from the reviewed and tested tree",
+          true,
+        ),
       );
+      throw new Error(
+        "Merged tree differs from tested tree; publication is frozen pending verified repair",
+      );
+    }
     console.log(`Merged verified PR #${number}: ${merged.sha}`);
+  } else if (action === "release-status")
+    console.log(JSON.stringify(ledger.state, null, 2));
+  else if (action === "protect-history") {
+    await ensureHistoryProtection(api, repoPath, true);
+    console.log(
+      "History writes are limited to the personal publisher; deletion and force pushes are blocked",
+    );
+  } else if (action === "freeze") {
+    const file = option("--reason-file");
+    if (!file) throw new Error("Provide --reason-file explaining the freeze");
+    ledger.save(
+      "operator-freeze",
+      freezeRelease(
+        ledger.state,
+        await mainRef(),
+        readFileSync(resolve(file), "utf8").trim(),
+      ),
+    );
+    console.log("Ordinary merges and publication are frozen");
+  } else if (action === "resume") {
+    const file = option("--reason-file");
+    if (!file || readFileSync(resolve(file), "utf8").trim().length < 20)
+      throw new Error("Provide a substantive --reason-file");
+    const sha = await mainRef();
+    const live = await releaseIO().live();
+    if (
+      ledger.state.quarantined.includes(sha) ||
+      ledger.state.lastGood?.revision !== sha ||
+      live.revision !== sha ||
+      ledger.state.attempt?.phase !== "complete"
+    )
+      throw new Error(
+        "A failed or quarantined main needs a new verified recovery release, not resume",
+      );
+    ledger.save("operator-resume", {
+      ...ledger.state,
+      mode: "active",
+      reason: null,
+      frozenAt: null,
+    });
+    console.log("Verified known-good release resumed");
+  } else if (action === "rollback") {
+    const file = option("--reason-file");
+    if (!file) throw new Error("Provide --reason-file explaining the recovery");
+    console.log(
+      JSON.stringify(
+        await rollbackRelease(releaseIO(), {
+          reason: readFileSync(resolve(file), "utf8").trim(),
+          revision: option("--revision"),
+        }),
+      ),
+    );
+  } else if (action === "cleanup") await cleanup();
+  else if (action === "sync-main") {
+    if (
+      git(["branch", "--show-current"], ROOT) !== "main" ||
+      git(["status", "--porcelain", "--untracked-files=no"], ROOT)
+    )
+      throw new Error(
+        "Preserve the instructor's active checkout; synchronization needs clean tracked files on main",
+      );
+    git(["fetch", "origin", "main"], ROOT, true);
+    git(["merge", "--ff-only", "origin/main"], ROOT);
+    console.log(
+      "Trusted maintainer checkout advanced to reviewed main without discarding files",
+    );
   } else if (action === "publish-main") await publish();
   else if (action === "preview") await publish(true);
   else
     throw new Error(
-      "Usage: node scripts/maintainer/run.mjs scan | test-pr N [--full-match] | review N --head SHA --event APPROVE|REQUEST_CHANGES|COMMENT --review-file path | attest N --review-file path | note-review N | update-branch N | retry-gate N | merge N | publish-main | preview N",
+      "Usage: scan | test-pr N [--full-match] | review-controls N --review-file FILE [--recovery] | review N --head SHA --event EVENT --review-file FILE | attest N --review-file FILE | note-review N | update-branch N | retry-gate N | merge N [--recovery] | publish-main [--recovery] | release-status | freeze --reason-file FILE | resume --reason-file FILE | rollback --reason-file FILE [--revision SHA] | protect-history | cleanup [--apply] | sync-main | preview N",
     );
 } finally {
   rmSync(lock, { recursive: true, force: true });

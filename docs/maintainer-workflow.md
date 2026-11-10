@@ -8,6 +8,10 @@ The instructor's Codex task checks approximately every 30 minutes while this Mac
 
 Use only the personal GitHub account `dk8827` for this university repository. Never borrow work-account credentials, organization access, or another identity for reviews. The helper explicitly retrieves and verifies the personal account rather than switching the global GitHub login.
 
+Codex has delegated authority to handle routine code, configuration, dependency, workflow, and publishing maintenance in the existing project. Sensitive files receive an additional focused control review, not a routine instructor approval request. Ask the instructor only for exceptional decisions: unavailable credentials/MFA or access only they can grant; new spending/accounts; changes to assessment criteria; or an irreversible or ambiguous authority decision that cannot be resolved within the existing project. Request fixes from students when their PR needs work.
+
+Before host execution, check tracked and untracked maintainer controls against the trusted checkout. Preserve instructor edits. When clean on `main`, use `sync-main` to fetch with the personal account and fast-forward to reviewed `main`; never reset or overwrite files. After a merge that changes controls, synchronize before the next publisher invocation so it uses the newly reviewed configuration. Defer quietly during known active foreground maintenance rather than asking the instructor to approve their own unfinished edits.
+
 ### Check issue ownership
 
 During each cycle, inspect open issues and new or updated claim discussions, including linked PRs and assignment history when needed. Follow the self-assignment and scope-comment agreement in [CONTRIBUTING](../CONTRIBUTING.md#1-claim-and-coordinate). Check existing owners and competing claims, missing or unclear scope/completion/validation, one primary owner per issue, and more than one active implementation by the same student. Draft PRs count as active implementation; tested PRs ready for review do not, but their authors still own feedback and fixes.
@@ -22,8 +26,10 @@ Run trusted maintainer commands from the instructor checkout, not scripts suppli
 
 ```sh
 node scripts/maintainer/run.mjs scan
+node scripts/maintainer/run.mjs release-status
+node scripts/maintainer/run.mjs inspect 123
 node scripts/maintainer/run.mjs test-pr 123
-# Add --full-match for economy, combat, navigation, outcomes, or full-match changes.
+# Required full-match checks are selected automatically. This flag can add one.
 node scripts/maintainer/run.mjs test-pr 123 --full-match
 ```
 
@@ -34,16 +40,22 @@ If a clean PR branch is behind `main`, use `node scripts/maintainer/run.mjs upda
 For suitable student contributions, write a substantive review summary to a local file, submit an approving GitHub review on the tested head, and record the evidence:
 
 ```sh
+# For control changes, first inspect every changed control and write a focused
+# review explaining Changes, Verification, and Authority within this project.
+node scripts/maintainer/run.mjs review-controls 123 --review-file output/maintainer/controls-123.md
 node scripts/maintainer/run.mjs review 123 --head FULL_HEAD_SHA --event APPROVE --review-file output/maintainer/review-123.md
 node scripts/maintainer/run.mjs attest 123 --review-file output/maintainer/review-123.md
 # Wait for the GitHub validate gate to pass before merging.
 node scripts/maintainer/run.mjs merge 123
+node scripts/maintainer/run.mjs sync-main
 node scripts/maintainer/run.mjs publish-main
 ```
 
 Use `REQUEST_CHANGES` instead of `APPROVE` for specific required repairs, or `COMMENT` for discussion. Reviews are pinned to the supplied current head and use only the personal account. After a transient GitHub gate failure, `retry-gate 123` rechecks an existing current receipt without repeating a comment or waiving any local check.
 
-`merge` requires the current receipt, native approval, resolved conversations, successful GitHub gate checks, and an unchanged base. It compares the actual merged tree with the tested tree. Instructor-authored maintenance PRs require an explicit manual merge; the background task must not approve its own work or use another account as reviewer. Changes to CI, access, credentials, maintainer scripts, publishing, and course policy need instructor review rather than unattended integration.
+`inspect` derives requirements from new, modified, deleted, and renamed paths, including workspace manifests and build configurations. `test-pr`, `attest`, the trusted GitHub gate, and `merge` enforce the same policy digest. A required complete match needs a real passing Playwright report; a skipped or empty run cannot pass. `review-controls` records an additional review tied to the exact head, base, synthetic merge, tree, and policy; it explains execution, dependencies, credentials, permissions, costs, and verification implications. An ordinary green suite cannot substitute for this review. Never weaken tests or execute PR build hooks on the host to make a configuration change pass.
+
+Student PRs still require native code-owner approval, resolved conversations, successful GitHub gate checks, an up-to-date base, and a valid current receipt. The merge helper compares the actual merged tree with the tested tree and freezes publication on a mismatch. Routine maintainer-authored infrastructure repairs can use the existing owner's merge authority after a separate recorded control review and all required checks. GitHub does not support self-approval; do not fabricate a review or use another identity. The helper permits owner-authored work only when its diff is maintenance, or when it is an explicitly marked, fully checked repair for recorded release recovery. These narrow owner merges do not waive student PR approval requirements.
 
 ## Isolation and evidence
 
@@ -57,16 +69,32 @@ The image contains Node 24.14.0, pnpm 11.25.0, and Playwright 1.65.0's headless 
 
 Dependency installation has network access inside the container and a package-cache volume. Tests run with external networking disabled, limited CPU/memory/processes, a read-only root filesystem, and only their source/build directory mounted. No host home, Docker socket, GitHub token, Cloudflare credential, SSH agent, or other project is mounted or forwarded. Local Vite servers and browsers communicate inside the container. Future features that require a new test service or network fixture need a reviewed harness change.
 
-Every verification runs `pnpm check`, the archive tests, maintainer gate tests, both development browser sizes, and both production browser sizes. Relevant changes also run the longer real-time match. Source modifications during checks invalidate the result. Receipts record the PR head/base/merge/tree, command results, image identifier, and hashes of the log and exact built assets. Evidence is reusable only for an unchanged revision, image, clean source, and unchanged build; no successful test result is inferred from a dependency cache.
+Every verification runs `pnpm check`, the archive tests, maintainer tests, both development browser sizes, and both production browser sizes. Changed gameplay code, shared packages, and relevant test/build controls automatically add the longer real-time match, including a report proving tests actually passed. Source modifications during checks invalidate the result. Receipts record the PR head/base/merge/tree, policy digest, command results, additional control review when required, image identifier, and hashes of the log and exact built assets. Evidence is reusable only for an unchanged revision, policy, image, harness, clean source, and unchanged build; missing pruned dependencies or assets cause reinstallation and fresh verification.
 
 The required GitHub `validate` check stays bound to GitHub Actions. A small `pull_request_target`/maintainer-comment job reads only trusted `main` scripts and GitHub metadata. It does not execute PR code or install project dependencies. It accepts complete matching receipts authored by the instructor's numeric GitHub identity, and creates checks on both the head and synthetic merge commit. Student-authored, incomplete, stale, draft, and failed receipts cannot pass.
 
 ## Publish and recover
 
-`publish-main` verifies the current merged `main` again, because its final commit identifier differs from the synthetic PR merge. It publishes that exact tested artifact with the pinned Wrangler and personal Cloudflare account, verifies production's full revision, takes an isolated-browser screenshot of production, and archives it on `game-history`. The same source revision is not redeployed or recaptured when production and gallery are already current.
+`publish-main` verifies the current merged `main` again, because its final commit identifier differs from the synthetic PR merge. It publishes that exact tested artifact with pinned Wrangler and the personal Cloudflare account, verifies production's full revision and hosted production browser assertions, takes an isolated-browser screenshot, and archives it on protected `game-history`. The same completed revision is not redeployed or recaptured when production and gallery are current. The first run records the current verified production baseline and Cloudflare version for recovery.
 
-If publishing succeeds but later capture fails, the next run repairs the missing gallery entry. If tests, credentials, Docker, or metadata checks fail, leave the merge gate closed and report the concrete blocker. Do not waive tests, remove a protection, fabricate a receipt, or install an unattended GitHub runner as a workaround.
+The host publisher accepts only the current static game configuration and exact tested assets. Runtime code, host build hooks, other deployment targets, and new resources require an independently reviewed extension of the isolated pipeline before enabling them. Codex can prepare and review that maintenance; an instructor click is needed only when an exceptional authority/access/spending decision applies.
+
+If publishing succeeds but later capture/archive fails, the next run repairs the missing gallery entry without redeploying. Ordinary merges remain blocked while a release is pending or `main` differs from the last completed verified release. If checks or publication fail, keep the guards closed, investigate, request student fixes or prepare a focused maintainer repair, and retry transient failures safely. Do not waive tests, remove protection, fabricate receipts, or install an unattended GitHub runner as a workaround.
 
 For a locally verified review preview, `node scripts/maintainer/run.mjs preview 123` publishes a version alias without changing production. Root publishing configuration must remain the instructor-reviewed configuration. An out-of-band Cloudflare deployment bypasses this loop; reconcile production with verified `main` before resuming ordinary releases.
 
-Local evidence persists in `output/maintainer`; retain records needed for review and diagnostics. Do not delete evidence for a running command. A command lock prevents concurrent local test/publish processes. The Codex task must finish an active cycle before starting another. An unchanged or already reviewed queue does not need another test run or repeated comments.
+Local evidence persists in `output/maintainer`. A command lock prevents overlapping tests, publishing, recovery, and cleanup. Finish an active cycle before another begins; unchanged work does not need repeated tests or comments.
+
+## Release freeze and recovery
+
+`release-state.json` and `release-events.jsonl` persist known-good revisions and Cloudflare version IDs, publication phases, quarantined revisions, freezes, and verified rollbacks outside test snapshots. `release-status` exposes this state without credentials. A process restart cannot clear a freeze or quarantine.
+
+For an incident, write a reason file and run `freeze --reason-file FILE` or `rollback --reason-file FILE`. Rollback freezes before the external operation, quarantines rejected `main`, restores a recorded known-good version, and verifies its full revision. A failed rollback stays frozen. Live verification failures attempt this recovery automatically when a prior known-good target exists. Unexpected out-of-band production changes are preserved and freeze the publisher for investigation.
+
+Codex diagnoses the failure and coordinates a small repair PR. Run all required verification, record `review-controls N --review-file FILE --recovery`, submit the normal native review for student-authored work, attest, wait for the gate, then `merge N --recovery`. Synchronize reviewed `main` and run `publish-main --recovery`. Only a new, non-quarantined verified revision can complete recovery and resume ordinary releases. `resume --reason-file FILE` is limited to a deliberate pause while current main and production are still the recorded known-good completed release; it cannot clear a quarantined revision. Do not undo an instructor's deliberate freeze or an unexplained external rollback without understanding its intent.
+
+## Safe workspace retention
+
+Run `cleanup` to preview retention and `cleanup --apply` after cycles that created verification material, or at most once daily when idle. It shares the command lock, checks live Docker bind mounts, and pins current main, open PR candidates, known-good/recovery targets, pending releases, six recent successes, and four recent completed failures. Incomplete or actively mounted snapshots stay untouched; inability to inspect Docker means cleanup stops safely.
+
+Only obsolete snapshots' `node_modules` directories and successful build copies are removed. Source, Git metadata, receipts, logs, screenshots, browser traces/reports, and failed builds remain. Symlinks cannot redirect deletion outside a snapshot. Cleared material is reinstalled and reverified when needed; a cached successful result alone never substitutes for missing dependencies or assets. Local cleanup never deletes gallery history or instructor working files.

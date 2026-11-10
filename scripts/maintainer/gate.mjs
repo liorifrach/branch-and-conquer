@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
-import { client, commentsFor, repoPath } from "./github.mjs";
+import { client, commentsFor, filesFor, repoPath } from "./github.mjs";
 import { matchingReceipt, REPOSITORY } from "./receipt.mjs";
+import { requirementsFor } from "./policy.mjs";
 
 if (process.env.GITHUB_REPOSITORY !== REPOSITORY)
   throw new Error("Unexpected repository");
@@ -20,9 +21,15 @@ const parentsMatch =
   merge?.parents.length === 2 &&
   merge.parents[0].sha === pr.base.sha &&
   merge.parents[1].sha === pr.head.sha;
+const requirements = requirementsFor(await filesFor(api, number));
 const matched =
   parentsMatch && pr.mergeable === true
-    ? matchingReceipt(pr, merge.tree.sha, await commentsFor(api, number))
+    ? matchingReceipt(
+        pr,
+        merge.tree.sha,
+        await commentsFor(api, number),
+        requirements,
+      )
     : null;
 // Always fetch current PR metadata; webhook payloads may describe an older head.
 const fresh = await api(`${repoPath}/pulls/${number}`);
