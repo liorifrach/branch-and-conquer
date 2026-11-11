@@ -77,6 +77,7 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | Left click / drag                      | Select one / multiple units                    |
 | Shift + select                         | Add to your selection                          |
 | Right click ground, enemy, or crystals | Move, attack, or harvest                       |
+| Headquarters selected + right click    | Set the rally point for new Sentinels          |
 | E, then click / X                      | Attack move / stop                             |
 | WASD or arrows / mouse wheel           | Pan / zoom                                     |
 | H / Escape                             | Focus headquarters / clear selection           |

@@ -16,7 +16,12 @@ export type GameCommand =
   | (CommandBase & { type: "harvest"; entityIds: number[]; depositId: number })
   | (CommandBase & { type: "stop"; entityIds: number[] })
   | (CommandBase & { type: "produce"; headquartersId: number; kind: UnitKind })
-  | (CommandBase & { type: "cancel"; headquartersId: number });
+  | (CommandBase & { type: "cancel"; headquartersId: number })
+  | (CommandBase & {
+      type: "set-rally";
+      headquartersId: number;
+      destination: Point;
+    });
 
 export type CommandResult = { ok: true } | { ok: false; reason: string };
 

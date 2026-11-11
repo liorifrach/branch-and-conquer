@@ -3,8 +3,8 @@ import { DEFINITIONS, HARVEST_CAPACITY } from "@bac/content";
 export function describeOrder(entity: Entity): string {
   if (entity.kind === "headquarters")
     return entity.queue.length
-      ? "Production active"
-      : "Awaiting production orders";
+      ? "Production active · Right click ground to set rally"
+      : "Awaiting production orders · Right click ground to set rally";
   if (entity.order.type === "harvest")
     return entity.cargo >= HARVEST_CAPACITY
       ? "Returning resources"
