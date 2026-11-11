@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { clickMatchControl } from "./match-controls";
 
 test("completes a skirmish through the real interface", async ({
   page,
@@ -14,16 +15,25 @@ test("completes a skirmish through the real interface", async ({
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.locator("#produce-harvester").click();
+  const result = page.locator("#result-screen");
   for (let turn = 0; turn < 32; turn++) {
-    if (await page.locator("#result-screen").isVisible()) break;
+    if (await result.isVisible()) break;
     for (let i = 0; i < 5; i++) {
-      if (!(await page.locator("#produce-soldier").isEnabled())) break;
-      await page.locator("#produce-soldier").click();
+      if (!(await clickMatchControl(page.locator("#produce-soldier"), result)))
+        break;
       await page.waitForTimeout(100);
     }
-    await page.locator("#select-army").click();
-    const target = await page.evaluate(() => window.__BAC__!.screenPoint(6));
-    if (target) await page.mouse.click(target.x, target.y, { button: "right" });
+    if (await result.isVisible()) break;
+    const selected = await clickMatchControl(
+      page.locator("#select-army"),
+      result,
+    );
+    if (await result.isVisible()) break;
+    if (selected) {
+      const target = await page.evaluate(() => window.__BAC__!.screenPoint(6));
+      if (target)
+        await page.mouse.click(target.x, target.y, { button: "right" });
+    }
     await page.waitForTimeout(20000);
   }
   await expect(page.locator("#result-screen")).toBeVisible();
