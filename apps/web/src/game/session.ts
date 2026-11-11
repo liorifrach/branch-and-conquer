@@ -18,8 +18,10 @@ export const view: GameView = {
   attackMode: false,
   message: "Select your headquarters to produce units.",
 };
-export function issue(command: PlayerCommand): void {
-  if (!view.started || view.paused || view.state.outcome !== "playing") return;
+/** Submits a player command; returns whether it was accepted. */
+export function issue(command: PlayerCommand): boolean {
+  if (!view.started || view.paused || view.state.outcome !== "playing")
+    return false;
   const input = {
     ...command,
     playerId: 0 as const,
@@ -32,4 +34,5 @@ export function issue(command: PlayerCommand): void {
     view.message = "Order acknowledged.";
     sound("order");
   }
+  return result.ok;
 }

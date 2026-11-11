@@ -8,8 +8,10 @@ import { DEFINITIONS, POPULATION_LIMIT, QUEUE_LIMIT } from "@bac/content";
 import { headquarters } from "../entities";
 import { setOrder } from "../orders";
 import { nearestWalkable, walkable } from "../pathfinding";
+import { applyRally } from "./rally";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
+  if (command.type === "set-rally") return applyRally(state, command);
   if (command.type === "produce" || command.type === "cancel") {
     const hq = headquarters(state, command.playerId);
     if (!hq || hq.id !== command.headquartersId) return;

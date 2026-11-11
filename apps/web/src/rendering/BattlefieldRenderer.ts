@@ -5,12 +5,14 @@ import { view } from "../game/session";
 import { createEntityTextures, createGround } from "../art";
 import { EntityRenderer } from "./EntityRenderer";
 import { EffectsRenderer } from "./EffectsRenderer";
+import { RallyRenderer } from "./RallyRenderer";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 export class BattlefieldRenderer {
   private ground: Phaser.GameObjects.Image;
   private readonly overlays: Phaser.GameObjects.Graphics;
   private readonly entities: EntityRenderer;
   private readonly effects = new EffectsRenderer();
+  private readonly rally = new RallyRenderer();
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
     createGround(scene, view.state.map, view.state.seed);
@@ -49,6 +51,7 @@ export class BattlefieldRenderer {
         3,
       );
     }
+    this.rally.render(g);
     if (feedback.box) {
       g.fillStyle(0xbad787, 0.12);
       g.fillRect(
