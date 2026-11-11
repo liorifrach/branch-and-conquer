@@ -79,6 +79,7 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | Right click ground, enemy, or crystals | Move, attack, or harvest                       |
 | E, then click / X                      | Attack move / stop                             |
 | WASD or arrows / mouse wheel           | Pan / zoom                                     |
+| Click or drag the minimap              | Move the camera                                |
 | H / Escape                             | Focus headquarters / clear selection           |
 | Space                                  | Pause; restart is available in the pause panel |
 

@@ -10,6 +10,9 @@ import { mountLayout } from "./ui/layout";
 import { bindControls } from "./ui/controls";
 import { CommandPanel } from "./ui/CommandPanel";
 import { installObservations } from "./debug/observations";
+import { Minimap } from "./ui/Minimap";
+import type { BattlefieldCamera } from "./camera/BattlefieldCamera";
+import { view } from "./game/session";
 import { $ } from "./ui/dom";
 mountLayout(document.querySelector<HTMLDivElement>("#app")!);
 const game = startRenderer($("game"));
@@ -21,10 +24,21 @@ $("game").querySelector("canvas")?.setAttribute("aria-label", "Battlefield");
 bindControls(battle);
 const panel = new CommandPanel(battle);
 const uiTimer = window.setInterval(() => panel.update(), 100);
+const minimap = new Minimap(
+  $<HTMLCanvasElement>("minimap"),
+  () => battle.camera as BattlefieldCamera | undefined,
+);
+let minimapFrame = 0;
+const drawMinimap = (now: number) => {
+  minimap.render(view.state, now);
+  minimapFrame = window.requestAnimationFrame(drawMinimap);
+};
+minimapFrame = window.requestAnimationFrame(drawMinimap);
 window.addEventListener(
   "pagehide",
   () => {
     window.clearInterval(uiTimer);
+    window.cancelAnimationFrame(minimapFrame);
     game.destroy(true);
   },
   { once: true },

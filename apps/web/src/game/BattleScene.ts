@@ -23,13 +23,13 @@ export class BattleScene extends Phaser.Scene {
   create(): void {
     this.battlefieldRenderer = new BattlefieldRenderer(this);
     this.cameraController = new BattlefieldCamera(this);
-    this.fitCamera();
-    this.scale.on("resize", () => this.fitCamera());
+    this.cameraController.reset();
+    this.scale.on("resize", () => this.cameraController.resize());
     this.controls = new BattlefieldInput(this, this.cameraController);
     this.markReady();
   }
-  fitCamera(): void {
-    this.cameraController.fit();
+  get camera(): BattlefieldCamera {
+    return this.cameraController;
   }
   focusHeadquarters(): void {
     this.cameraController.focusHeadquarters();
@@ -62,10 +62,11 @@ export class BattleScene extends Phaser.Scene {
     resetDiagnostics();
     this.controls.reset();
     this.battlefieldRenderer.reset();
-    this.fitCamera();
+    this.cameraController.reset();
     this.start();
   }
   update(_time: number, delta: number): void {
+    this.cameraController?.remember();
     if (!this.battlefieldRenderer || !this.loop.advance(delta)) return;
     if (view.started && !view.paused && view.state.outcome === "playing")
       this.cameraController.pan(this.controls.keys, delta);

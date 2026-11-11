@@ -22,6 +22,24 @@ test("completes a skirmish through the real interface", async ({
       await page.waitForTimeout(100);
     }
     await page.locator("#select-army").click();
+    // Bring the enemy headquarters into view with the minimap, as a player would.
+    const enemy = await page.evaluate(() => {
+      const state = window.__BAC__!.snapshot().state;
+      const hq = state.entities.find((e) => e.id === 6);
+      return hq
+        ? {
+            x: hq.x / (state.map.width * 1000),
+            y: hq.y / (state.map.height * 1000),
+          }
+        : null;
+    });
+    if (enemy) {
+      const box = (await page.locator("#minimap").boundingBox())!;
+      await page.locator("#minimap").click({
+        position: { x: enemy.x * box.width, y: enemy.y * box.height },
+      });
+      await page.waitForTimeout(100);
+    }
     const target = await page.evaluate(() => window.__BAC__!.screenPoint(6));
     if (target) await page.mouse.click(target.x, target.y, { button: "right" });
     await page.waitForTimeout(20000);

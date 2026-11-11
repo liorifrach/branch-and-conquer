@@ -84,13 +84,7 @@ export class BattlefieldInput {
         _dx: number,
         dy: number,
       ) => {
-        this.scene.cameras.main.setZoom(
-          Phaser.Math.Clamp(
-            this.scene.cameras.main.zoom * (dy > 0 ? 0.9 : 1.1),
-            0.42,
-            1.6,
-          ),
-        );
+        this.camera.zoomBy(dy > 0 ? 0.9 : 1.1);
       },
     );
   }
