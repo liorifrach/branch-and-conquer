@@ -41,7 +41,7 @@ Keep authoritative state as serializable data. Interfaces, composition, and focu
 
 ## Current gameplay
 
-Both sides begin with a headquarters, one harvester, three Sentinels, and 360 credits. Harvesters collect crystals, carry up to 100, and return them automatically. Headquarters accepts deliveries and produces units. Its queue holds five units, and each side can have 60 mobile units. A completed unit waits if production exits are blocked. Canceling production refunds its unbuilt fraction.
+Both sides begin with a headquarters, one harvester, three Sentinels, and 360 credits. Harvesters collect crystals, carry up to 100, and return them automatically. Headquarters accepts deliveries and produces units. Its queue holds five units, and each side can have 60 mobile units. Newly produced Sentinels gather at their headquarters flag in ranks of three. They use distinct reachable destinations, including when earlier recruits are still on their way. A completed unit waits if production exits are blocked. Canceling production refunds its unbuilt fraction.
 
 Sentinels engage nearby enemies while holding position, pursue an explicit attack target, and engage enemies during attack move. Ordinary movement suppresses automatic combat. Harvesters have no weapon. The computer uses the same commands, costs, and unit rules as the player.
 
