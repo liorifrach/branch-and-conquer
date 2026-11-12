@@ -38,6 +38,17 @@ After a production build, run `pnpm test:production`. This starts Vite preview o
 
 The development smoke checks cover match startup, canvas selection and orders, production, pause, help, restart, and unexpected JavaScript exceptions at 1366×768 and 1920×1080. They observe state through a development-only read-only hook; that hook is absent from production builds.
 
+### Deterministic stepping
+
+Real-time browser checks advance the simulation from frame time. For scenarios that need game time to pass, the development hook `window.__BAC__.advance(ticks)` runs exactly `ticks` simulation ticks through the same per-tick path as normal play (opponent commands, command validation, and system order) and returns `{ advanced, tick, outcome }`.
+
+- `ticks` must be an integer from 1 to 12000 (ten minutes of game time); other values throw `RangeError` without changing state.
+- Before the match starts it advances nothing.
+- While paused it still advances. Pause stops only the real-time clock, so a test can pause and then step an exact number of ticks.
+- It stops at the tick where the match ends and advances nothing afterwards.
+
+Use it alongside the real-time checks, not instead of them. `tests/browser/deterministic.spec.ts` shows the pattern: issue orders through the real interface, pause, step, then assert the resulting state. It also checks that stepping reaches the identical serialized state as real-time play. Like the rest of `__BAC__`, the hook exists only in development builds; `pnpm test:production` asserts it is absent.
+
 `pnpm test:match` runs the longer match through real controls and checks the outcome and result-screen restart. Allow several minutes for it to finish. Normal browser smoke runs skip this longer check. The maintainer helper automatically requires it for gameplay, shared-contract, and relevant test/build changes; a skipped or empty run does not satisfy the release gate. Use `pnpm test:match --list` to inspect the selected case without running it.
 
 The Field manual shows the build revision and can download a diagnostic JSON with the current snapshot and up to 200 recent accepted commands. Review it before attaching it to a bug report. The file supports investigation and trusted snapshot continuation; it is not a complete match replay or a validated upload format.

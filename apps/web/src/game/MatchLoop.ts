@@ -3,6 +3,16 @@ import { step, submitCommand } from "@bac/simulation";
 import { SkirmishOpponent } from "@bac/computer-ai";
 import { view } from "./session";
 import { recordCommand } from "../diagnostics";
+
+/** Largest synthetic advance in one call: ten minutes of game time. */
+export const MAX_STEP_TICKS = 10 * 60 * TICKS_PER_SECOND;
+
+export interface StepResult {
+  advanced: number;
+  tick: number;
+  outcome: typeof view.state.outcome;
+}
+
 export class MatchLoop {
   private accumulator = 0;
   private readonly opponent = new SkirmishOpponent();
@@ -10,6 +20,19 @@ export class MatchLoop {
   get interpolation(): number {
     return view.paused ? 1 : this.accumulator / (1000 / TICKS_PER_SECOND);
   }
+
+  /** One simulation tick, shared by real-time play and synthetic stepping. */
+  private tick(): void {
+    this.previousPositions = new Map(
+      view.state.entities.map((e) => [e.id, { x: e.x, y: e.y }]),
+    );
+    for (const command of this.opponent.commands(view.state, 1)) {
+      if (submitCommand(view.state, command).ok) recordCommand(command);
+    }
+    step(view.state);
+  }
+
+  /** Real-time play: runs as many ticks as the elapsed frame time allows. */
   advance(delta: number): boolean {
     if (view.started && !view.paused && view.state.outcome === "playing") {
       if (document.hidden) {
@@ -18,18 +41,36 @@ export class MatchLoop {
       }
       this.accumulator += Math.min(delta, 250);
       while (this.accumulator >= 1000 / TICKS_PER_SECOND) {
-        this.previousPositions = new Map(
-          view.state.entities.map((e) => [e.id, { x: e.x, y: e.y }]),
-        );
-        for (const command of this.opponent.commands(view.state, 1)) {
-          if (submitCommand(view.state, command).ok) recordCommand(command);
-        }
-        step(view.state);
+        this.tick();
         this.accumulator -= 1000 / TICKS_PER_SECOND;
       }
     }
     return true;
   }
+
+  /**
+   * Synthetic stepping for development tests. Runs exactly `count` ticks
+   * through the same path as real-time play, independent of frame timing.
+   * Works while paused (pause only stops the real-time clock), does nothing
+   * before the match starts, and stops at the tick where the match ends.
+   */
+  stepTicks(count: number): StepResult {
+    if (!Number.isSafeInteger(count) || count < 1 || count > MAX_STEP_TICKS)
+      throw new RangeError(
+        `ticks must be an integer from 1 to ${MAX_STEP_TICKS}`,
+      );
+    let advanced = 0;
+    while (
+      advanced < count &&
+      view.started &&
+      view.state.outcome === "playing"
+    ) {
+      this.tick();
+      advanced++;
+    }
+    return { advanced, tick: view.state.tick, outcome: view.state.outcome };
+  }
+
   reset(): void {
     this.accumulator = 0;
     this.previousPositions.clear();

@@ -5,7 +5,7 @@ import { BattlefieldInput } from "../input/BattlefieldInput";
 import { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import * as selection from "../input/selection";
 import { sound } from "../audio";
-import { MatchLoop } from "./MatchLoop";
+import { MatchLoop, type StepResult } from "./MatchLoop";
 import { view } from "./session";
 import { resetDiagnostics } from "../diagnostics";
 export class BattleScene extends Phaser.Scene {
@@ -46,6 +46,10 @@ export class BattleScene extends Phaser.Scene {
   selectHeadquarters(): void {
     selection.selectHeadquarters();
     this.focusHeadquarters();
+  }
+  /** Development test hook: advances the match by exact ticks. */
+  stepTicks(count: number): StepResult {
+    return this.loop.stepTicks(count);
   }
   start(): void {
     view.started = true;
