@@ -3,6 +3,7 @@ import { applyCommand } from "./commands/apply-command";
 import { production } from "./systems/production";
 import { updateUnit } from "./systems/units";
 import { resolveOutcome } from "./systems/outcome";
+import { resolveMines } from "./systems/mines";
 
 export function step(state: GameState): void {
   if (state.outcome !== "playing") return;
@@ -14,6 +15,7 @@ export function step(state: GameState): void {
   for (const entity of state.entities)
     if (entity.kind !== "headquarters" && entity.health > 0)
       updateUnit(state, entity);
+  resolveMines(state);
   resolveOutcome(state);
   state.events = state.events.filter((e) => state.tick - e.tick < 40);
   state.tick++;

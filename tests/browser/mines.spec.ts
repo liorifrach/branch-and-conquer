@@ -1,0 +1,28 @@
+import { expect, test } from "@playwright/test";
+test("places a mine from the Sentinel panel, spends once, and clears it on restart", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__BAC__?.screenPoint(3));
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  const button = page.getByRole("button", { name: /Place mine/ });
+  await expect(button).toBeHidden();
+  const at = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
+  await page.mouse.click(at.x, at.y);
+  await expect(button).toBeEnabled();
+  const credits = Number(await page.locator("#credits").innerText());
+  await button.click();
+  await expect(button).toBeDisabled();
+  await expect(button).toHaveAttribute(
+    "title",
+    "This tile already has a mine.",
+  );
+  const state = await page.evaluate(() => window.__BAC__!.snapshot().state);
+  expect(state.players[0].credits).toBe(credits - 50);
+  expect(state.mines).toEqual([{ owner: 0, tileX: 8, tileY: 12 }]);
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  expect(
+    await page.evaluate(() => window.__BAC__!.snapshot().state.mines),
+  ).toEqual([]);
+});
