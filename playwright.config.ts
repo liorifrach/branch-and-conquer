@@ -8,6 +8,10 @@ export default defineConfig({
   workers: 2,
   use: {
     baseURL: "http://127.0.0.1:5173",
+    // Exercise the supported GPU API in isolated/headless environments too.
+    launchOptions: {
+      args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+    },
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
