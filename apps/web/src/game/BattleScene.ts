@@ -4,6 +4,7 @@ import { BattlefieldRenderer } from "../rendering/BattlefieldRenderer";
 import { BattlefieldInput } from "../input/BattlefieldInput";
 import { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import * as selection from "../input/selection";
+import { clearControlGroups } from "../input/control-groups";
 import { sound } from "../audio";
 import { MatchLoop, type StepResult } from "./MatchLoop";
 import { view } from "./session";
@@ -60,6 +61,7 @@ export class BattleScene extends Phaser.Scene {
   restart(): void {
     view.state = createGame();
     view.selected = [];
+    clearControlGroups();
     view.paused = false;
     view.attackMode = false;
     this.loop.reset();

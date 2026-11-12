@@ -4,10 +4,12 @@ import { view } from "../game/session";
 import { MatchPanel } from "./MatchPanel";
 import { SelectionPanel } from "./SelectionPanel";
 import { ProductionPanel } from "./ProductionPanel";
+import { ControlGroupPanel } from "./ControlGroupPanel";
 export class CommandPanel {
   private readonly match = new MatchPanel();
   private readonly selection: SelectionPanel;
   private readonly production = new ProductionPanel();
+  private readonly controlGroups = new ControlGroupPanel();
   constructor(scene: Phaser.Scene) {
     this.selection = new SelectionPanel(scene);
   }
@@ -22,5 +24,6 @@ export class CommandPanel {
       state.entities.filter((e) => view.selected.includes(e.id)),
     );
     this.production.update(state, hq);
+    this.controlGroups.update();
   }
 }
