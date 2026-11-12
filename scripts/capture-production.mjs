@@ -46,7 +46,7 @@ try {
   }
   await page.getByRole("button", { name: "Close field manual" }).click();
   await page.getByRole("button", { name: "Start skirmish" }).click();
-  await page.locator("canvas").waitFor({ state: "visible" });
+  await page.locator("#game canvas").waitFor({ state: "visible" });
   // Wait for actual gameplay, rather than capturing a loading or start overlay.
   await page.waitForFunction(() => {
     const clock = document.querySelector("#match-time")?.textContent;
