@@ -16,26 +16,39 @@ const entities = (page: Page) =>
   );
 const selected = (page: Page) =>
   page.evaluate(() => window.__BAC__!.snapshot().selected);
-const screen = async (page: Page, id: number) =>
-  (await page.evaluate((id) => window.__BAC__!.screenPoint(id), id))!;
-
-/** Current camera zoom, from how far apart two entities are drawn. */
-async function zoom(page: Page): Promise<number> {
-  const all = await entities(page),
-    hq = all.find((e) => e.id === PLAYER_HQ)!,
-    other = all.find((e) => e.owner === 0 && e.kind === "soldier")!;
-  const a = await screen(page, hq.id),
-    b = await screen(page, other.id);
-  return (a.x - b.x) / ((hq.x - other.x) * 0.04);
-}
-
-async function feet(page: Page, id: number) {
-  return screen(page, id);
+/**
+ * Where to click each Sentinel: its feet and a point on its body. One page
+ * read returns all of them with the current zoom, instead of several reads
+ * per click.
+ */
+async function targets(page: Page, ids: number[]) {
+  return page.evaluate(
+    ([ids, hqId, offset]) => {
+      const bac = window.__BAC__!,
+        all = bac.snapshot().state.entities,
+        hq = all.find((e) => e.id === hqId)!,
+        other = all.find((e) => e.owner === 0 && e.kind === "soldier")!,
+        zoom =
+          (bac.screenPoint(hq.id)!.x - bac.screenPoint(other.id)!.x) /
+          ((hq.x - other.x) * 0.04);
+      return {
+        zoom,
+        points: ids.map((id) => {
+          const feet = bac.screenPoint(id)!;
+          return {
+            id,
+            feet,
+            body: { x: feet.x, y: feet.y - offset * zoom },
+          };
+        }),
+      };
+    },
+    [ids, PLAYER_HQ, BODY_OFFSET] as const,
+  );
 }
 
 async function body(page: Page, id: number) {
-  const point = await screen(page, id);
-  return { x: point.x, y: point.y - BODY_OFFSET * (await zoom(page)) };
+  return (await targets(page, [id])).points[0]!.body;
 }
 
 async function start(page: Page) {
@@ -45,60 +58,68 @@ async function start(page: Page) {
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
 }
 
-async function expectSelectableByFeetAndBody(page: Page, ids: number[]) {
-  for (const id of ids)
-    for (const point of [feet, body]) {
-      await page.keyboard.press("Escape");
-      await expect.poll(() => selected(page)).toEqual([]);
-      const at = await point(page, id);
-      await page.mouse.click(at.x, at.y);
-      // Neighbours stand close together: the click must pick this one.
-      await expect.poll(() => selected(page)).toEqual([id]);
-    }
-}
-
-test("selects a standing Sentinel by its feet or its body at three zoom levels", async ({
-  page,
-}) => {
-  // Many real clicks, each followed by a polled check.
-  test.setTimeout(120000);
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await start(page);
-  const sentinels = (await entities(page))
+const ownSentinels = async (page: Page) =>
+  (await entities(page))
     .filter((e) => e.owner === 0 && e.kind === "soldier")
     .map((e) => e.id);
-  expect(sentinels.length).toBeGreaterThanOrEqual(3);
 
-  const startZoom = await zoom(page);
-  await expectSelectableByFeetAndBody(page, sentinels);
+/**
+ * One scenario per zoom level, so each has its own time budget. Every
+ * scenario makes seven real clicks, each followed by a polled check; 60 s is
+ * several times the 10 s the slowest one took on the large-desktop project.
+ */
+for (const [name, wheelSteps] of [
+  ["the starting zoom", 0],
+  ["a zoomed-out view", 4],
+  ["a zoomed-in view", -3],
+] as const)
+  test(`selects each standing Sentinel by its feet or its body at ${name}`, async ({
+    page,
+  }) => {
+    test.setTimeout(60000);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await start(page);
+    const sentinels = await ownSentinels(page);
+    expect(sentinels.length).toBeGreaterThanOrEqual(3);
 
-  // Zoom out by four wheel steps and repeat at the new scale.
-  const at = await feet(page, sentinels[0]!);
-  await page.mouse.move(at.x, at.y);
-  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 200);
-  await expect.poll(() => zoom(page)).toBeLessThan(startZoom * 0.75);
-  await expectSelectableByFeetAndBody(page, sentinels);
+    if (wheelSteps) {
+      const before = await targets(page, sentinels);
+      await page.mouse.move(before.points[0]!.feet.x, before.points[0]!.feet.y);
+      for (let i = 0; i < Math.abs(wheelSteps); i++)
+        await page.mouse.wheel(0, wheelSteps > 0 ? 200 : -200);
+      // Each wheel step changes the zoom by a tenth.
+      const changed = async () => (await targets(page, sentinels)).zoom;
+      if (wheelSteps > 0)
+        await expect.poll(changed).toBeLessThan(before.zoom * 0.75);
+      else await expect.poll(changed).toBeGreaterThan(before.zoom * 1.2);
+    }
 
-  // Zoom in past the starting zoom and repeat once more.
-  for (let i = 0; i < 7; i++) await page.mouse.wheel(0, -200);
-  await expect.poll(() => zoom(page)).toBeGreaterThan(startZoom * 1.2);
-  await expectSelectableByFeetAndBody(page, sentinels);
+    const { zoom: scale, points } = await targets(page, sentinels);
+    for (const point of points)
+      for (const at of [point.feet, point.body]) {
+        await page.keyboard.press("Escape");
+        await expect.poll(() => selected(page)).toEqual([]);
+        await page.mouse.click(at.x, at.y);
+        // Neighbours stand close together: the click must pick this one.
+        await expect.poll(() => selected(page)).toEqual([point.id]);
+      }
 
-  // A click above the head, outside both targets, selects nothing.
-  await page.keyboard.press("Escape");
-  const top = await feet(page, sentinels[0]!),
-    scale = await zoom(page);
-  await page.mouse.click(top.x, top.y - 75 * scale);
-  await expect.poll(() => selected(page)).toEqual([]);
-  expect(errors).toEqual([]);
-});
+    // A click above the head, outside both targets, selects nothing.
+    await page.keyboard.press("Escape");
+    await expect.poll(() => selected(page)).toEqual([]);
+    const top = points[0]!.feet;
+    await page.mouse.click(top.x, top.y - 75 * scale);
+    await page.waitForTimeout(150);
+    expect(await selected(page)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
 
 test("an attack click on an enemy Sentinel's body targets that enemy", async ({
   page,
 }) => {
-  // Many real clicks, each followed by a polled check.
-  test.setTimeout(120000);
+  // Up to three right-clicks, each followed by a polled check of the orders.
+  test.setTimeout(60000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await start(page);

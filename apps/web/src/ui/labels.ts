@@ -9,6 +9,8 @@ export function describeOrder(entity: Entity): string {
     return entity.cargo >= HARVEST_CAPACITY
       ? "Returning resources"
       : `Harvesting · ${entity.cargo}/${HARVEST_CAPACITY} carried`;
+  if (entity.order.type === "escort")
+    return `Escorting Harvester #${entity.order.targetId}`;
   if (entity.order.type === "attack") return "Engaging enemy";
   if (entity.order.type === "attack-move")
     return "Advancing · engage on contact";

@@ -49,6 +49,16 @@ export function headquarters(
   );
 }
 
+export function escortTarget(state: GameState, owner: PlayerId, id: unknown) {
+  return state.entities.find(
+    (entity) =>
+      entity.id === id &&
+      entity.owner === owner &&
+      entity.kind === "harvester" &&
+      entity.health > 0,
+  );
+}
+
 export function closestDeposit(state: GameState, position: Point) {
   return state.map.deposits
     .filter((d) => d.amount > 0)

@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { createServer } from "vite";
+import { decodePng, encodePng } from "./png.mjs";
 import { MODELS, SHEETS } from "./sheets.js";
 
 /**
@@ -37,6 +38,47 @@ for (const [name, recorded] of Object.entries(MODELS)) {
     );
 }
 
+/** Puts an image on the game's ground color, for review. */
+function onGround(rgba) {
+  const ground = [0x3d, 0x56, 0x38],
+    out = Buffer.alloc(rgba.length);
+  for (let i = 0; i < rgba.length; i += 4) {
+    const alpha = rgba[i + 3] / 255;
+    for (let k = 0; k < 3; k++)
+      out[i + k] = Math.round(rgba[i + k] * alpha + ground[k] * (1 - alpha));
+    out[i + 3] = 255;
+  }
+  return out;
+}
+
+/** Compares baked pixels with a committed PNG; returns a report line. */
+function compare(file, width, height, rgba) {
+  const committed = decodePng(file);
+  if (committed.width !== width || committed.height !== height)
+    return { within: false, report: "DIFFERS in size" };
+  let differing = 0,
+    largest = 0;
+  for (let i = 0; i < rgba.length; i += 4) {
+    let delta = 0;
+    for (let k = 0; k < 4; k++)
+      delta = Math.max(delta, Math.abs(rgba[i + k] - committed.rgba[i + k]));
+    if (delta) differing++;
+    largest = Math.max(largest, delta);
+  }
+  if (!differing)
+    return {
+      within: true,
+      report: "has identical pixels (the PNG compression differs)",
+    };
+  const total = width * height,
+    within =
+      largest <= TOLERANCE.largest && differing / total <= TOLERANCE.share;
+  return {
+    within,
+    report: `${within ? "within tolerance" : "DIFFERS"}: ${differing} of ${total} pixels differ, largest channel difference ${largest}`,
+  };
+}
+
 const server = await createServer({
   root: here,
   configFile: false,
@@ -59,24 +101,29 @@ try {
   page.on("pageerror", (e) => console.error("page error:", e.message));
   await page.goto("http://localhost:5180/");
   await page.waitForFunction(() => typeof window.bake === "function");
-  const png = (dataUrl) => Buffer.from(dataUrl.split(",")[1], "base64");
   for (const [name, sheet] of Object.entries(SHEETS)) {
     if (args.only && args.only !== name) continue;
+    const started = Date.now();
     const result = await page.evaluate((name) => window.bake(name), name);
     console.log(
       JSON.stringify({
         sheet: name,
+        seconds: (Date.now() - started) / 1000,
+        renderer: result.renderer,
         frame: result.frame,
         frames: result.frames,
         origin: result.origin,
       }),
     );
+    const { width, height } = result;
+    const contact = [];
     for (const [i, image] of result.images.entries()) {
       const file = sheet.teams ? `${name}-${i}.png` : `${name}.png`;
-      const baked = png(image);
+      const rgba = Buffer.from(image, "base64");
+      contact.push(onGround(rgba));
+      const baked = encodePng(width, height, rgba);
       if (!check) {
         await mkdir(game, { recursive: true });
-        await mkdir(review, { recursive: true });
         await writeFile(path.join(game, file), baked);
         console.log(`${file} ${(baked.length / 1024).toFixed(0)} KB`);
         continue;
@@ -86,19 +133,17 @@ try {
         console.log(`${file} identical to the committed sheet`);
         continue;
       }
-      const diff = await page.evaluate(
-        ([a, b]) => window.compare(a, b),
-        [image, `data:image/png;base64,${committed.toString("base64")}`],
-      );
-      const within =
-        diff.sameSize &&
-        diff.largest <= TOLERANCE.largest &&
-        diff.differing / diff.total <= TOLERANCE.share;
-      console.log(
-        `${file} ${within ? "within tolerance" : "DIFFERS"}: ` +
-          `${diff.differing} of ${diff.total} pixels differ, largest channel difference ${diff.largest}`,
-      );
+      const { within, report } = compare(committed, width, height, rgba);
+      console.log(`${file} ${report}`);
       failed ||= !within;
+    }
+    if (!check) {
+      // Contact sheet: every team's row on the game's ground color.
+      await mkdir(review, { recursive: true });
+      await writeFile(
+        path.join(review, `${name}-contact.png`),
+        encodePng(width, height * contact.length, Buffer.concat(contact)),
+      );
     }
   }
 } finally {

@@ -3,6 +3,15 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import {
+  composite,
+  createImage,
+  downsample,
+  ellipse,
+  outlined,
+  paste,
+  recolor,
+} from "./pixels.js";
 import { SHEETS, TEAMS } from "./sheets.js";
 
 const SUPERSAMPLE = 4;
@@ -45,7 +54,9 @@ async function loadModel(frame) {
 function createStage(sheet) {
   const renderer = new THREE.WebGLRenderer({
     alpha: true,
-    antialias: true,
+    // Edges are smoothed by rendering large and averaging (see capture), not
+    // by the graphics driver.
+    antialias: false,
     preserveDrawingBuffer: true,
   });
   const pixels = sheet.frame * SUPERSAMPLE;
@@ -90,66 +101,29 @@ function yawForFacing(facing, forward = 0) {
   return Math.PI / 2 - ground + forward;
 }
 
-function blank(width, height = width) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  return canvas;
+/** Renders the scene and returns it as a frame-sized straight-alpha image. */
+function capture(renderer, scene, camera, size) {
+  renderer.render(scene, camera);
+  const gl = renderer.getContext(),
+    wide = size * SUPERSAMPLE,
+    pixels = new Uint8Array(wide * wide * 4);
+  gl.readPixels(0, 0, wide, wide, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+  return downsample(pixels, size, SUPERSAMPLE);
 }
 
-const RECOLOR = {
-  /** A muted crystal green, like the crystals drawn by hand before. */
-  green(color) {
-    const hsl = color.getHSL({});
-    color.setHSL(0.22, hsl.s * 0.62, hsl.l * 0.84);
-  },
-  /** Grey-green stone, like the rocks drawn by hand before. */
-  stone(color) {
-    const light = 0.3 * color.r + 0.59 * color.g + 0.11 * color.b;
-    color.setRGB(light * 0.92, light, light * 0.9);
-  },
+const toBase64 = (bytes) => {
+  let text = "";
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(text);
 };
 
-function recolored(figure, rule) {
-  const c = figure.getContext("2d", { willReadFrequently: true });
-  const image = c.getImageData(0, 0, figure.width, figure.height),
-    d = image.data,
-    color = new THREE.Color();
-  for (let i = 0; i < d.length; i += 4) {
-    if (!d[i + 3]) continue;
-    color.setRGB(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255);
-    RECOLOR[rule](color);
-    d[i] = Math.round(color.r * 255);
-    d[i + 1] = Math.round(color.g * 255);
-    d[i + 2] = Math.round(color.b * 255);
-  }
-  c.putImageData(image, 0, 0);
-  return figure;
-}
-
-/** Adds a one-pixel dark outline so the figure reads against the ground. */
-function outlined(figure) {
-  const size = figure.width;
-  const silhouette = blank(size);
-  const s = silhouette.getContext("2d");
-  s.drawImage(figure, 0, 0);
-  s.globalCompositeOperation = "source-in";
-  s.fillStyle = "#0b1513";
-  s.fillRect(0, 0, size, size);
-  const canvas = blank(size);
-  const c = canvas.getContext("2d");
-  for (const [dx, dy] of [
-    [-1, 0],
-    [1, 0],
-    [0, -1],
-    [0, 1],
-  ])
-    c.drawImage(silhouette, dx, dy);
-  c.drawImage(figure, 0, 0);
-  return canvas;
-}
-
-/** Renders one sheet: one image per team, or a single image. */
+/**
+ * Renders one sheet and returns one image per team (or a single image) as
+ * straight RGBA bytes. Everything after the WebGL render is plain arithmetic
+ * (pixels.js), not the 2D canvas, so the result does not depend on the
+ * platform's canvas scaling or antialiasing.
+ */
 window.bake = async (name) => {
   const sheet = SHEETS[name];
   const size = sheet.frame;
@@ -165,8 +139,7 @@ window.bake = async (name) => {
   const loaded = new Map();
   const images = [];
   for (const team of sheet.teams ? TEAMS : [null]) {
-    const image = blank(size * sheet.frames.length, size);
-    const c = image.getContext("2d");
+    const image = createImage(size * sheet.frames.length, size);
     for (const [i, frame] of sheet.frames.entries()) {
       if (!loaded.has(frame.model))
         loaded.set(frame.model, await loadModel(frame));
@@ -182,75 +155,40 @@ window.bake = async (name) => {
         }
       pivot.rotation.y = frame.yaw ?? yawForFacing(frame.facing, frame.forward);
       scene.add(pivot);
-      renderer.render(scene, camera);
+      const figure = capture(renderer, scene, camera, size);
       scene.remove(pivot);
-      let figure = blank(size);
-      const f = figure.getContext("2d");
-      f.imageSmoothingQuality = "high";
-      f.drawImage(renderer.domElement, 0, 0, size, size);
-      if (frame.recolor) figure = recolored(figure, frame.recolor);
-      c.save();
-      c.translate(i * size, 0);
-      // Soft contact shadow, then the team ring, then the model.
-      if (sheet.shadow) {
-        c.fillStyle = "#09100e55";
-        c.beginPath();
-        c.ellipse(
+      if (frame.recolor) recolor(figure, frame.recolor);
+      // Soft contact shadow, then the team ring, then the outlined model.
+      const cell = createImage(size);
+      if (sheet.shadow)
+        ellipse(
+          cell,
           x + 3,
           y + 2,
           sheet.shadow,
           sheet.shadow * squash,
-          0,
-          0,
-          Math.PI * 2,
+          "#09100e55",
         );
-        c.fill();
-      }
-      if (team && sheet.ring) {
-        c.strokeStyle = team.ring;
-        c.lineWidth = 3;
-        c.beginPath();
-        c.ellipse(x, y, sheet.ring, sheet.ring * squash, 0, 0, Math.PI * 2);
-        c.stroke();
-      }
-      c.drawImage(outlined(figure), 0, 0);
-      c.restore();
+      if (team && sheet.ring)
+        ellipse(cell, x, y, sheet.ring, sheet.ring * squash, team.ring, 3);
+      composite(cell, outlined(figure, "#0b1513"));
+      paste(image, cell, i * size);
     }
-    images.push(image.toDataURL("image/png"));
+    images.push(toBase64(image.data));
   }
-  const triangles = renderer.info.render.triangles;
-  renderer.dispose();
-  return {
+
+  const gl = renderer.getContext(),
+    info = gl.getExtension("WEBGL_debug_renderer_info");
+  const result = {
     origin,
     frame: size,
     frames: sheet.frames.length,
-    triangles,
+    width: size * sheet.frames.length,
+    height: size,
+    triangles: renderer.info.render.triangles,
+    renderer: info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "unknown",
     images,
   };
-};
-
-/** Compares a baked sheet with a committed one, pixel by pixel. */
-window.compare = async (baked, committed) => {
-  const pixels = async (url) => {
-    const image = new Image();
-    image.src = url;
-    await image.decode();
-    const canvas = blank(image.width, image.height);
-    const c = canvas.getContext("2d", { willReadFrequently: true });
-    c.drawImage(image, 0, 0);
-    return c.getImageData(0, 0, image.width, image.height);
-  };
-  const [a, b] = await Promise.all([pixels(baked), pixels(committed)]);
-  if (a.width !== b.width || a.height !== b.height)
-    return { sameSize: false, differing: -1, largest: 255 };
-  let differing = 0,
-    largest = 0;
-  for (let i = 0; i < a.data.length; i += 4) {
-    let delta = 0;
-    for (let j = 0; j < 4; j++)
-      delta = Math.max(delta, Math.abs(a.data[i + j] - b.data[i + j]));
-    if (delta) differing++;
-    largest = Math.max(largest, delta);
-  }
-  return { sameSize: true, differing, largest, total: a.data.length / 4 };
+  renderer.dispose();
+  return result;
 };

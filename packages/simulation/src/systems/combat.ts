@@ -1,4 +1,5 @@
-import type { Entity, GameState } from "@bac/shared";
+import { TILE, type Entity, type GameState } from "@bac/shared";
+import { escortTarget } from "../entities";
 import { DEFINITIONS } from "@bac/content";
 import { distance } from "../geometry";
 import { event } from "../events";
@@ -31,7 +32,19 @@ export function nearestEnemy(
 export function updateCombatUnit(state: GameState, entity: Entity): void {
   const def = DEFINITIONS[entity.kind];
   let target: Entity | undefined;
-  if (entity.order.type === "attack") {
+  if (entity.order.type === "escort") {
+    const harvester = escortTarget(state, entity.owner, entity.order.targetId);
+    if (!harvester) {
+      setOrder(entity, { type: "idle" });
+      return;
+    }
+    // Leave room to turn at the deposit and headquarters. Regroup before firing.
+    if (distance(entity, harvester) > 2 * TILE) {
+      move(state, entity, harvester);
+      return;
+    }
+    target = nearestEnemy(state, entity, def.range);
+  } else if (entity.order.type === "attack") {
     target = state.entities.find(
       (e) =>
         entity.order.type === "attack" &&

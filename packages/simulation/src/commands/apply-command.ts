@@ -5,7 +5,7 @@ import {
   type GameState,
 } from "@bac/shared";
 import { DEFINITIONS, POPULATION_LIMIT, QUEUE_LIMIT } from "@bac/content";
-import { headquarters } from "../entities";
+import { escortTarget, headquarters } from "../entities";
 import { setOrder } from "../orders";
 import { nearestWalkable, walkable } from "../pathfinding";
 import { applyRally } from "./rally";
@@ -41,6 +41,11 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     });
     return;
   }
+  if (
+    command.type === "escort" &&
+    !escortTarget(state, command.playerId, command.targetId)
+  )
+    return;
   const entities = [...new Set(command.entityIds)]
     .map((id) => state.entities.find((e) => e.id === id))
     .filter(
@@ -86,6 +91,9 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       case "attack":
         if (DEFINITIONS[entity.kind].damage > 0)
           setOrder(entity, { type: "attack", targetId: command.targetId });
+        break;
+      case "escort":
+        setOrder(entity, { type: "escort", targetId: command.targetId });
         break;
       case "harvest":
         if (DEFINITIONS[entity.kind].behavior === "harvest")
