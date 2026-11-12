@@ -6,6 +6,7 @@ import { createEntityTextures, createGround } from "../art";
 import { EntityRenderer } from "./EntityRenderer";
 import { EffectsRenderer } from "./EffectsRenderer";
 import { RallyRenderer } from "./RallyRenderer";
+import { drawMines } from "./mines";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 export class BattlefieldRenderer {
   private ground: Phaser.GameObjects.Image;
@@ -51,6 +52,7 @@ export class BattlefieldRenderer {
         3,
       );
     }
+    drawMines(g, state.mines);
     this.rally.render(g);
     if (feedback.box) {
       g.fillStyle(0xbad787, 0.12);

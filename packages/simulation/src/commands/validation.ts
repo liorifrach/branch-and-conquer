@@ -12,6 +12,8 @@ import {
   isUnitKind,
 } from "@bac/content";
 import { validateRally } from "./rally";
+import { availableCredits } from "./available-credits";
+import { validateMine } from "../systems/mines";
 import { escortTarget } from "../entities";
 
 export function validateCommand(
@@ -25,6 +27,7 @@ export function validateCommand(
   const c = input as Record<string, unknown>;
   const fields: Record<string, string[]> = {
     produce: ["headquartersId", "kind"],
+    "place-mine": ["sentinelId"],
     cancel: ["headquartersId"],
     "set-rally": ["headquartersId", "destination"],
     move: ["entityIds", "destination"],
@@ -56,6 +59,8 @@ export function validateCommand(
   if (state.commands.length >= 512)
     return { ok: false, reason: "Command queue is full." };
   if (c.type === "set-rally") return validateRally(state, c);
+  if (c.type === "place-mine")
+    return validateMine(state, c.playerId, c.sentinelId);
   if (c.type === "produce" || c.type === "cancel") {
     const hq = state.entities.find((e) => e.id === c.headquartersId);
     if (!hq || hq.owner !== c.playerId || hq.kind !== "headquarters")
@@ -68,14 +73,9 @@ export function validateCommand(
     const pending = state.commands.filter(
       (cmd) => cmd.type === "produce" && cmd.playerId === c.playerId,
     );
-    const reserved = pending.reduce(
-      (sum, cmd) =>
-        sum + (cmd.type === "produce" ? DEFINITIONS[cmd.kind].cost : 0),
-      0,
-    );
     if (hq.queue.length + pending.length >= QUEUE_LIMIT)
       return { ok: false, reason: "Production queue is full." };
-    if (state.players[c.playerId].credits - reserved < DEFINITIONS[c.kind].cost)
+    if (availableCredits(state, c.playerId) < DEFINITIONS[c.kind].cost)
       return { ok: false, reason: "Not enough credits." };
     if (
       state.entities.filter(

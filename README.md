@@ -78,6 +78,7 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | Shift + select                         | Add to your selection                          |
 | Right click ground, enemy, or crystals | Move, attack, or harvest                       |
 | Right click a friendly Harvester       | Escort it with selected Sentinels              |
+| Place mine (one Sentinel selected)     | Spend 50 credits to mark its current tile      |
 | Headquarters selected + right click    | Set the rally point for new Sentinels          |
 | E, then click / X                      | Attack move / stop                             |
 | Shift + 1–9 / 1–9                      | Save / select a control group                  |

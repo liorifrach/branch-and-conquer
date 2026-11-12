@@ -9,8 +9,11 @@ import { escortTarget, headquarters } from "../entities";
 import { setOrder } from "../orders";
 import { nearestWalkable, walkable } from "../pathfinding";
 import { applyRally } from "./rally";
+import { placeMine } from "../systems/mines";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
+  if (command.type === "place-mine")
+    return placeMine(state, command.playerId, command.sentinelId);
   if (command.type === "set-rally") return applyRally(state, command);
   if (command.type === "produce" || command.type === "cancel") {
     const hq = headquarters(state, command.playerId);

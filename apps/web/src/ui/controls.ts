@@ -25,6 +25,15 @@ export function bindControls(battle: BattleScene): void {
   $("home").addEventListener("click", () => battle.selectHeadquarters());
   $("select-army").addEventListener("click", () => battle.selectArmy());
   $("stop").addEventListener("click", () => battle.stopSelected());
+  $("place-mine").addEventListener("click", () => {
+    const [sentinelId] = view.selected;
+    if (
+      view.selected.length === 1 &&
+      sentinelId !== undefined &&
+      issue({ type: "place-mine", sentinelId })
+    )
+      view.message = "Mine placement ordered.";
+  });
   $("attack-move").addEventListener("click", () => {
     view.attackMode = !view.attackMode;
   });

@@ -13,6 +13,9 @@ export function restore(snapshot: string): GameState {
     !Number.isSafeInteger(state.tick)
   )
     throw new Error("Unsupported or invalid snapshot");
+  // Version 1 snapshots made before mine placement have no mine list.
+  if (!Object.hasOwn(state, "mines")) state.mines = [];
+  if (!Array.isArray(state.mines)) throw new Error("Invalid mine list");
   return state;
 }
 
