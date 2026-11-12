@@ -30,6 +30,36 @@ test("completes a skirmish through the real interface", async ({
     );
     if (await result.isVisible()) break;
     if (selected) {
+      // Bring the enemy headquarters into view with the minimap, as a player would.
+      const enemy = await page.evaluate(() => {
+        const state = window.__BAC__!.snapshot().state;
+        const hq = state.entities.find((e) => e.id === 6);
+        return hq
+          ? {
+              x: hq.x / (state.map.width * 1000),
+              y: hq.y / (state.map.height * 1000),
+            }
+          : null;
+      });
+      if (enemy) {
+        const minimap = page.locator("#minimap");
+        const box = (await minimap.boundingBox())!;
+        // Bounded like the other optional controls: the result screen can
+        // cover the minimap if the match ends between observation and click.
+        await clickMatchControl(
+          {
+            isEnabled: () => minimap.isVisible(),
+            click: (options) =>
+              minimap.click({
+                ...options,
+                position: { x: enemy.x * box.width, y: enemy.y * box.height },
+              }),
+          },
+          result,
+        );
+        await page.waitForTimeout(100);
+      }
+      if (await result.isVisible()) break;
       const target = await page.evaluate(() => window.__BAC__!.screenPoint(6));
       if (target)
         await page.mouse.click(target.x, target.y, { button: "right" });

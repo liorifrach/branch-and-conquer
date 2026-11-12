@@ -37,13 +37,16 @@ test("starts, selects, orders, produces, pauses, and resets a real skirmish", as
     button: "right",
   });
   await expect
-    .poll(() =>
-      page.evaluate((old) => {
-        const e = window
-          .__BAC__!.snapshot()
-          .state.entities.find((e) => e.id === 3)!;
-        return Math.hypot(e.x - old.x, e.y - old.y);
-      }, unit.entity),
+    .poll(
+      () =>
+        page.evaluate((old) => {
+          const e = window
+            .__BAC__!.snapshot()
+            .state.entities.find((e) => e.id === 3)!;
+          return Math.hypot(e.x - old.x, e.y - old.y);
+        }, unit.entity),
+      // Software-rendered CI can advance the real-time simulation slowly.
+      { timeout: 30000 },
     )
     .toBeGreaterThan(500);
   await expect
