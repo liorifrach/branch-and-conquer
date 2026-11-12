@@ -48,7 +48,7 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
   },
   harvester: {
     urls: { 0: harvester0, 1: harvester1 },
-    frame: 96,
+    frame: 80,
     directional: true,
     standing: false,
     displaySize: 84,
@@ -89,9 +89,9 @@ export const TERRAIN_SHEET = {
   displaySize: 84,
   origin: { x: 0.5, y: 0.619 },
   frames: {
-    rocks: [0, 1, 2, 3, 4, 5],
-    largeCrystals: [6, 7],
-    smallCrystals: [8, 9],
+    rocks: [0, 1, 2, 3],
+    largeCrystals: [4, 5],
+    smallCrystals: [6, 7],
   },
 } as const;
 

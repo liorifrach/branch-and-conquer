@@ -20,11 +20,8 @@ export const MODELS = {
   "rock-1": "2d2f7f1a682e3d139f62f1587a21b2b85804beab2e4b3944fa91472c69ca95b6",
   "rock-2": "58c49713fbcc54c659b332f2570d54ee05ee0c08da62791f7f2fb6aedd2011de",
   "rock-3": "c9504983124efc901f5009d52244299bfd30e9f696cf85abcb3729598fd0a325",
-  "rock-4": "db46be2ca4d9ee4da80651b2bdeca70b9021b9890981dc1288ecd4fae9f03d67",
   "rock-large-1":
     "a67266c78c6a1c76c2355a00642ed2d4bf829ecda2972cdf708c744de79e50fc",
-  "rock-large-3":
-    "722e0054c260ab17a364bceaf4d938b0de969f29a76666698ddd360fe345d199",
 };
 
 /** Sixteen frames of one model, frame i facing the screen angle i × 22.5°. */
@@ -85,13 +82,13 @@ export const SHEETS = {
     }),
   },
   harvester: {
-    frame: 96,
+    frame: 80,
     half: 0.72,
     lookAt: 0.3,
     teams: true,
-    tint: 0.8,
-    ring: 24,
-    shadow: 26,
+    tint: 0.7,
+    ring: 20,
+    shadow: 22,
     frames: directions({ model: "harvester", fit: "footprint", size: 0.95 }),
   },
   headquarters: {
@@ -112,20 +109,20 @@ export const SHEETS = {
     ring: 0,
     shadow: 0,
     frames: [
-      ...["rock-1", "rock-2", "rock-3", "rock-4"].map((model) => ({
+      ...["rock-1", "rock-2", "rock-3"].map((model) => ({
         model,
         fit: "footprint",
         size: 0.8,
         yaw: 0.6,
         recolor: "stone",
       })),
-      ...["rock-large-1", "rock-large-3"].map((model) => ({
-        model,
+      {
+        model: "rock-large-1",
         fit: "footprint",
         size: 0.95,
         yaw: 0.6,
         recolor: "stone",
-      })),
+      },
       {
         model: "crystal-big",
         fit: "footprint",

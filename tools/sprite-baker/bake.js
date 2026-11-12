@@ -98,10 +98,10 @@ function blank(width, height = width) {
 }
 
 const RECOLOR = {
-  /** Moves every hue to the game's crystal green and keeps the shading. */
+  /** A muted crystal green, like the crystals drawn by hand before. */
   green(color) {
     const hsl = color.getHSL({});
-    color.setHSL(0.22, Math.min(1, hsl.s * 1.1), hsl.l);
+    color.setHSL(0.22, hsl.s * 0.62, hsl.l * 0.84);
   },
   /** Grey-green stone, like the rocks drawn by hand before. */
   stone(color) {
@@ -178,7 +178,7 @@ window.bake = async (name) => {
           else if (sheet.tint)
             material.color
               .copy(material.userData.base)
-              .lerp(new THREE.Color(team.ring), sheet.tint);
+              .lerp(new THREE.Color(team.paint), sheet.tint);
         }
       pivot.rotation.y = frame.yaw ?? yawForFacing(frame.facing, frame.forward);
       scene.add(pivot);
