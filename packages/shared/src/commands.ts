@@ -13,6 +13,7 @@ export type GameCommand =
       destination: Point;
     })
   | (CommandBase & { type: "attack"; entityIds: number[]; targetId: number })
+  | (CommandBase & { type: "escort"; entityIds: number[]; targetId: number })
   | (CommandBase & { type: "harvest"; entityIds: number[]; depositId: number })
   | (CommandBase & { type: "stop"; entityIds: number[] })
   | (CommandBase & { type: "produce"; headquartersId: number; kind: UnitKind })

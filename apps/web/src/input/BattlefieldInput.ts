@@ -197,7 +197,19 @@ export class BattlefieldInput {
       view.message = "Select units before issuing an order.";
       return;
     }
-    if (target && target.owner !== 0 && soldiers.length) {
+    if (
+      start.button === 2 &&
+      !view.attackMode &&
+      target?.owner === 0 &&
+      target.kind === "harvester" &&
+      soldiers.length
+    ) {
+      issue({
+        type: "escort",
+        entityIds: soldiers.map((e) => e.id),
+        targetId: target.id,
+      });
+    } else if (target && target.owner !== 0 && soldiers.length) {
       issue({
         type: "attack",
         entityIds: soldiers.map((e) => e.id),

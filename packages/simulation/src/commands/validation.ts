@@ -12,6 +12,7 @@ import {
   isUnitKind,
 } from "@bac/content";
 import { validateRally } from "./rally";
+import { escortTarget } from "../entities";
 
 export function validateCommand(
   state: GameState,
@@ -29,6 +30,7 @@ export function validateCommand(
     move: ["entityIds", "destination"],
     "attack-move": ["entityIds", "destination"],
     attack: ["entityIds", "targetId"],
+    escort: ["entityIds", "targetId"],
     harvest: ["entityIds", "depositId"],
     stop: ["entityIds"],
   };
@@ -87,7 +89,7 @@ export function validateCommand(
     return { ok: true };
   }
   if (
-    !["move", "attack-move", "attack", "harvest", "stop"].includes(
+    !["move", "attack-move", "attack", "escort", "harvest", "stop"].includes(
       c.type as string,
     )
   )
@@ -106,6 +108,20 @@ export function validateCommand(
     units.some((e) => !e || e.owner !== c.playerId || e.kind === "headquarters")
   )
     return { ok: false, reason: "Orders require your own units." };
+  if (
+    c.type === "escort" &&
+    (!escortTarget(state, c.playerId, c.targetId) ||
+      units.some(
+        (entity) =>
+          !entity ||
+          entity.health <= 0 ||
+          DEFINITIONS[entity.kind].behavior !== "combat",
+      ))
+  )
+    return {
+      ok: false,
+      reason: "Select Sentinels and a friendly Harvester to escort.",
+    };
   if (c.type === "move" || c.type === "attack-move") {
     const p = c.destination as Point | undefined;
     if (
