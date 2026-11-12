@@ -60,6 +60,8 @@ async function expectSelectableByFeetAndBody(page: Page, ids: number[]) {
 test("selects a standing Sentinel by its feet or its body at three zoom levels", async ({
   page,
 }) => {
+  // Many real clicks, each followed by a polled check.
+  test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await start(page);
@@ -95,6 +97,8 @@ test("selects a standing Sentinel by its feet or its body at three zoom levels",
 test("an attack click on an enemy Sentinel's body targets that enemy", async ({
   page,
 }) => {
+  // Many real clicks, each followed by a polled check.
+  test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await start(page);
