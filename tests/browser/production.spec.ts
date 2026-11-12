@@ -19,6 +19,13 @@ test("the production build plays, explains unavailable actions, and exports issu
   await page.goto("/");
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await expect(page.locator("#game canvas")).toBeVisible();
+  expect(
+    await page
+      .locator("#game canvas")
+      .evaluate(
+        (canvas) => !!(canvas as HTMLCanvasElement).getContext("webgl"),
+      ),
+  ).toBe(true);
   expect(await page.evaluate(() => typeof window.__BAC__)).toBe("undefined");
   await page.locator("#produce-soldier").click();
   await page.locator("#produce-harvester").click();
