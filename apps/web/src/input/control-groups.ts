@@ -52,12 +52,16 @@ export function controlGroupMembers(slot: number): Entity[] {
   return members;
 }
 
-const active = () =>
+/**
+ * Groups respond only during a running match, the same rule the battlefield
+ * applies to pointer orders. Keys and the group bar both go through this.
+ */
+export const controlGroupsActive = (): boolean =>
   view.started && !view.paused && view.state.outcome === "playing";
 
 /** Saves the current selection in a slot, or clears it when nothing is selected. */
 export function assignControlGroup(slot: number): void {
-  if (!active()) return;
+  if (!controlGroupsActive()) return;
   const members = ownedEntities(view.selected);
   if (!members.length) {
     view.message = groups.delete(slot)
@@ -74,7 +78,7 @@ export function assignControlGroup(slot: number): void {
 
 /** Selects a group's surviving members; an empty group leaves the selection alone. */
 export function recallControlGroup(slot: number): void {
-  if (!active()) return;
+  if (!controlGroupsActive()) return;
   const members = controlGroupMembers(slot);
   if (!members.length) {
     view.message = `Group ${slot} is empty. Select units and press Shift+${slot} to set it.`;

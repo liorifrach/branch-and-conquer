@@ -1,10 +1,18 @@
+/*
+ * The bar fills the gap between the Headquarters button (left) and the
+ * minimap (right). When the gap is too narrow for every group, extra groups
+ * wrap onto rows above instead of covering either control.
+ */
 .control-groups {
   position: absolute;
   bottom: 22px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 184px;
+  right: 224px;
   display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: center;
   gap: 6px;
+  pointer-events: none;
 }
 .control-group {
   min-width: 46px;
@@ -19,6 +27,7 @@
   border-radius: 3px;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
+  pointer-events: auto;
 }
 .control-group kbd {
   font-size: 10px;

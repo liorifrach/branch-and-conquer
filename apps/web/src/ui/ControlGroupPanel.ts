@@ -1,6 +1,7 @@
 import {
   CONTROL_GROUP_SLOTS,
   controlGroupSummaries,
+  controlGroupsActive,
   recallControlGroup,
 } from "../input/control-groups";
 import { $ } from "./dom";
@@ -26,8 +27,10 @@ export class ControlGroupPanel {
   }
   update(): void {
     const groups = controlGroupSummaries();
+    // Clicks follow the keyboard rule: no effect unless the match is running.
+    const active = controlGroupsActive();
     // Rebuilding labels every frame is unnecessary; update only on change.
-    const key = JSON.stringify(groups);
+    const key = JSON.stringify([groups, active]);
     if (key === this.rendered) return;
     this.rendered = key;
     $("control-groups").hidden = groups.length === 0;
@@ -35,6 +38,7 @@ export class ControlGroupPanel {
       const group = groups.find((g) => g.slot === slot);
       const button = $<HTMLButtonElement>(`control-group-${slot}`);
       button.hidden = !group;
+      button.disabled = !active;
       if (!group) continue;
       const label = `Group ${slot}: ${group.description}. Press ${slot} to select.`;
       button.querySelector("strong")!.textContent = String(group.count);
