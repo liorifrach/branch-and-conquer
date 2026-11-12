@@ -1,0 +1,159 @@
+// What the baker renders: one entry per sprite sheet. Imported by the page
+// that renders (bake.js) and by the runner that writes files (run.mjs).
+
+/** Ring colors match the game's TEAM_COLORS; `paint` is a deeper shade. */
+export const TEAMS = [
+  { ring: "#73c8f5", paint: "#2f8fdc" },
+  { ring: "#f57d68", paint: "#dc4a34" },
+];
+
+/** SHA-256 of each unmodified source model in models/. */
+export const MODELS = {
+  soldier: "d1395255f7cfa8f766369e37e724fa44e2895a46a719d17f720c9c78b014a901",
+  harvester: "45851ac7cb29e01f68b6d70b1bb14767ba6ea0920c2eae6b4a19fcea57d1f805",
+  headquarters:
+    "d1bb55a3c13c1d10d67449e5562d8dcadffcf48cd661961f3850b6910fb6ddc7",
+  "crystal-big":
+    "f59b61527ad1596811cfc5082ba74c2af15aca1f30eb6e6cd5b35a3a09d9d49d",
+  "crystal-small":
+    "5ba846a8688282c80563c196ffd32f8e4c82f8c0635b1ca708ec065798fa08c0",
+  "rock-1": "2d2f7f1a682e3d139f62f1587a21b2b85804beab2e4b3944fa91472c69ca95b6",
+  "rock-2": "58c49713fbcc54c659b332f2570d54ee05ee0c08da62791f7f2fb6aedd2011de",
+  "rock-3": "c9504983124efc901f5009d52244299bfd30e9f696cf85abcb3729598fd0a325",
+  "rock-4": "db46be2ca4d9ee4da80651b2bdeca70b9021b9890981dc1288ecd4fae9f03d67",
+  "rock-large-1":
+    "a67266c78c6a1c76c2355a00642ed2d4bf829ecda2972cdf708c744de79e50fc",
+  "rock-large-3":
+    "722e0054c260ab17a364bceaf4d938b0de969f29a76666698ddd360fe345d199",
+};
+
+/** Sixteen frames of one model, frame i facing the screen angle i × 22.5°. */
+const directions = (frame) =>
+  Array.from({ length: 16 }, (_, i) => ({
+    ...frame,
+    facing: (i * Math.PI * 2) / 16,
+  }));
+
+const SOLDIER_WEAPONS = [
+  "GrenadeLauncher",
+  "Knife_1",
+  "Knife_2",
+  "Pistol",
+  "Revolver",
+  "Revolver_Small",
+  "RocketLauncher",
+  "ShortCannon",
+  "Shotgun",
+  "Shovel",
+  "SMG",
+  "Sniper",
+  "Sniper_2",
+];
+
+/**
+ * Sheet fields:
+ * - `frame`: frame size in pixels; `half`: half of the visible height in
+ *   scene units; `lookAt`: height the camera aims at.
+ * - `teams`: one file per team (`name-0.png`, `name-1.png`) instead of one.
+ * - `paint`: material painted in the team color; `tint`: how strongly every
+ *   other material is tinted toward it (0..1).
+ * - `ring`, `shadow`: radii in pixels of the team ring and the ground shadow.
+ * Frame fields:
+ * - `model`: file in models/ without the extension.
+ * - `fit`: "height" scales the model to `size` units tall and keeps its own
+ *   origin; "footprint" scales its longest side to `size` and centers it.
+ * - `facing`: screen angle the model's front points at; `forward`: extra yaw
+ *   if the model's front is not +Z; `yaw`: a fixed yaw instead of `facing`.
+ * - `pose`: animation clip and moment (0..1); `hide`: node names not drawn.
+ * - `recolor`: "green" or "stone", applied to the rendered pixels.
+ */
+export const SHEETS = {
+  soldier: {
+    frame: 96,
+    half: 0.72,
+    lookAt: 0.5,
+    teams: true,
+    paint: "Character_Main",
+    ring: 17,
+    shadow: 19,
+    frames: directions({
+      model: "soldier",
+      fit: "height",
+      size: 1,
+      pose: { clip: "Idle_Shoot", time: 0 },
+      hide: SOLDIER_WEAPONS,
+    }),
+  },
+  harvester: {
+    frame: 96,
+    half: 0.72,
+    lookAt: 0.3,
+    teams: true,
+    tint: 0.8,
+    ring: 24,
+    shadow: 26,
+    frames: directions({ model: "harvester", fit: "footprint", size: 0.95 }),
+  },
+  headquarters: {
+    frame: 256,
+    half: 0.9,
+    lookAt: 0.55,
+    teams: true,
+    paint: "Blue",
+    ring: 0,
+    shadow: 72,
+    frames: [{ model: "headquarters", fit: "footprint", size: 1.1, yaw: 0.6 }],
+  },
+  terrain: {
+    frame: 96,
+    half: 0.72,
+    lookAt: 0.3,
+    teams: false,
+    ring: 0,
+    shadow: 0,
+    frames: [
+      ...["rock-1", "rock-2", "rock-3", "rock-4"].map((model) => ({
+        model,
+        fit: "footprint",
+        size: 0.8,
+        yaw: 0.6,
+        recolor: "stone",
+      })),
+      ...["rock-large-1", "rock-large-3"].map((model) => ({
+        model,
+        fit: "footprint",
+        size: 0.95,
+        yaw: 0.6,
+        recolor: "stone",
+      })),
+      {
+        model: "crystal-big",
+        fit: "footprint",
+        size: 0.75,
+        yaw: 0.6,
+        recolor: "green",
+      },
+      {
+        model: "crystal-big",
+        fit: "footprint",
+        size: 0.75,
+        yaw: 2.4,
+        recolor: "green",
+      },
+      {
+        model: "crystal-small",
+        fit: "footprint",
+        size: 0.45,
+        yaw: 0.6,
+        recolor: "green",
+      },
+      {
+        model: "crystal-small",
+        fit: "footprint",
+        size: 0.45,
+        yaw: 2.4,
+        recolor: "green",
+      },
+    ],
+  },
+};

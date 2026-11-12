@@ -1,0 +1,97 @@
+import type Phaser from "phaser";
+import type { Battlefield, GameState } from "@bac/shared";
+import { TERRAIN_SHEET } from "../art/units3d";
+import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
+
+/** Crystals drawn on each deposit, spread inside this many screen pixels. */
+const CRYSTALS_PER_DEPOSIT = 7;
+const DEPOSIT_SPREAD = { x: 34, y: 22 };
+/** Rocks are drawn a little smaller than a frame so each stays near its tile. */
+const ROCK_SCALE = 0.86;
+/** Tint of a deposit with nothing left to harvest. */
+const DEPLETED_TINT = 0x6f7a6a;
+
+/**
+ * Draws rocks and crystals as baked sprites standing on the ground. Each one
+ * is depth-sorted by its base like a unit, so a unit behind a rock is covered
+ * by it. This is drawing only: obstacles and deposits come from the map.
+ */
+export class TerrainRenderer {
+  private rocks: Phaser.GameObjects.Image[] = [];
+  private crystals = new Map<number, Phaser.GameObjects.Image[]>();
+  private depleted = new Map<number, boolean>();
+
+  constructor(
+    private readonly scene: Phaser.Scene,
+    map: Battlefield,
+    seed: number,
+  ) {
+    this.build(map, seed);
+  }
+
+  private build(map: Battlefield, seed: number): void {
+    // Seeded so a match always looks the same; it never affects the simulation.
+    let value = (seed ^ 0x9e3779b9) >>> 0;
+    const random = () => {
+      value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
+      return value / 4294967296;
+    };
+    const pick = (frames: readonly number[]) =>
+      frames[Math.floor(random() * frames.length)]!;
+    const place = (x: number, y: number, frame: number, size: number) =>
+      this.scene.add
+        .image(x, y, TERRAIN_SHEET.texture, frame)
+        .setOrigin(TERRAIN_SHEET.origin.x, TERRAIN_SHEET.origin.y)
+        .setDisplaySize(size, size)
+        .setDepth(y);
+    const { frames, displaySize } = TERRAIN_SHEET;
+    for (let y = 0; y < map.height; y++)
+      for (let x = 0; x < map.width; x++)
+        if (map.terrain[y * map.width + x] === 1)
+          this.rocks.push(
+            place(
+              (x + 0.5) * TILE_PIXELS,
+              (y + 0.6) * TILE_PIXELS,
+              pick(frames.rocks),
+              displaySize * ROCK_SCALE,
+            ),
+          );
+    for (const deposit of map.deposits) {
+      const images: Phaser.GameObjects.Image[] = [];
+      for (let i = 0; i < CRYSTALS_PER_DEPOSIT; i++) {
+        const large = i % 3 !== 2;
+        images.push(
+          place(
+            deposit.x * scale + (random() * 2 - 1) * DEPOSIT_SPREAD.x,
+            deposit.y * scale + (random() * 2 - 1) * DEPOSIT_SPREAD.y,
+            pick(large ? frames.largeCrystals : frames.smallCrystals),
+            displaySize * (0.7 + random() * 0.25),
+          ),
+        );
+      }
+      this.crystals.set(deposit.id, images);
+    }
+  }
+
+  /** Greys out the crystals of deposits that have run out. */
+  render(state: GameState): void {
+    for (const deposit of state.map.deposits) {
+      const depleted = deposit.amount <= 0;
+      if (this.depleted.get(deposit.id) === depleted) continue;
+      this.depleted.set(deposit.id, depleted);
+      for (const image of this.crystals.get(deposit.id) ?? [])
+        if (depleted) image.setTint(DEPLETED_TINT);
+        else image.clearTint();
+    }
+  }
+
+  reset(map: Battlefield, seed: number): void {
+    for (const image of this.rocks) image.destroy();
+    for (const images of this.crystals.values())
+      for (const image of images) image.destroy();
+    this.rocks = [];
+    this.crystals.clear();
+    this.depleted.clear();
+    this.build(map, seed);
+  }
+}
