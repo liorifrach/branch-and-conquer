@@ -3,14 +3,15 @@ import { BattleScene } from "./BattleScene";
 import { createWebGLCanvas, showWebGLUnavailable } from "./renderer-support";
 export const battle = new BattleScene();
 export function startRenderer(parent: HTMLElement): Phaser.Game | null {
-  const graphics = createWebGLCanvas();
-  if (!graphics) {
+  const canvas = createWebGLCanvas();
+  if (!canvas) {
     showWebGLUnavailable();
     return null;
   }
   return new Phaser.Game({
     type: Phaser.WEBGL,
-    ...graphics,
+    // Phaser reuses the validated WebGL context already held by this canvas.
+    canvas,
     parent,
     backgroundColor: "#25382a",
     antialias: true,

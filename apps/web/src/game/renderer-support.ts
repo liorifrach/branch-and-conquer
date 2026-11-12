@@ -1,8 +1,5 @@
 /** Acquire the exact WebGL context Phaser will use before starting any game. */
-export function createWebGLCanvas(): {
-  canvas: HTMLCanvasElement;
-  context: WebGLRenderingContext;
-} | null {
+export function createWebGLCanvas(): HTMLCanvasElement | null {
   const canvas = document.createElement("canvas");
   try {
     // Match the existing opaque, antialiased Phaser renderer settings.
@@ -17,7 +14,7 @@ export function createWebGLCanvas(): {
       powerPreference: "default",
     });
     if (!context || context.isContextLost()) return null;
-    return { canvas, context };
+    return canvas;
   } catch {
     // Browsers may reject graphics creation by returning null or throwing.
     return null;
