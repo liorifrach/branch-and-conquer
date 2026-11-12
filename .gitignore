@@ -9,4 +9,3 @@ output/
 .DS_Store
 .wrangler/
 .playwright-cli/
-tools/sprite-baker/models/

@@ -1,16 +1,17 @@
 import type Phaser from "phaser";
 import type { EntityKind, PlayerId, Point } from "@bac/shared";
 import { WORLD_TO_SCREEN } from "../../rendering/metrics";
+import { DIRECTIONS, directionFrame } from "./direction";
 import soldier0 from "./soldier-0.png";
 import soldier1 from "./soldier-1.png";
 
 /**
  * Pre-rendered 3D unit sprites. Sheets are baked offline by tools/sprite-baker
- * from a GLB model: one row of frames per team, frame 0 facing right and
+ * from a glTF model: one row of frames per team, frame 0 facing right and
  * turning clockwise on screen. See tools/sprite-baker/README.md.
  */
 const FRAME = 96;
-const DIRECTIONS = 16;
+export { DIRECTIONS, directionFrame };
 
 interface DirectionalSheet {
   urls: Record<PlayerId, string>;
@@ -25,9 +26,9 @@ interface DirectionalSheet {
 const SHEETS: Partial<Record<EntityKind, DirectionalSheet>> = {
   soldier: {
     urls: { 0: soldier0, 1: soldier1 },
-    displaySize: 68,
-    origin: { x: 0.5, y: 0.731 },
-    height: 46,
+    displaySize: 80,
+    origin: { x: 0.5, y: 0.699 },
+    height: 37,
   },
 };
 
@@ -40,12 +41,6 @@ export function directionalSheet(
 export const sheetTexture = (kind: EntityKind, owner: PlayerId): string =>
   `${kind}-3d-${owner}`;
 
-/** Frame whose baked direction is closest to a simulation facing angle. */
-export function directionFrame(facing: number): number {
-  const step = (Math.PI * 2) / DIRECTIONS;
-  return ((Math.round(facing / step) % DIRECTIONS) + DIRECTIONS) % DIRECTIONS;
-}
-
 export function preloadUnitSheets(scene: Phaser.Scene): void {
   for (const [kind, sheet] of Object.entries(SHEETS))
     for (const owner of [0, 1] as const)
@@ -56,15 +51,23 @@ export function preloadUnitSheets(scene: Phaser.Scene): void {
       );
 }
 
+/** Share of a figure's height, from the feet up, that counts as its body. */
+const BODY_SHARE = 0.7;
+
 /**
- * Middle of a standing figure's body in simulation units. Its position is at
- * its feet, so clicks on the body land above that point.
+ * Distance in simulation units from a clicked point to an entity. A standing
+ * figure's position is at its feet and its body rises above them on screen, so
+ * it is measured to the line from its feet to its chest. A click on the body
+ * is then closer to that figure than to the feet of one standing behind it.
  */
-export function bodyCenter(entity: Point & { kind: EntityKind }): Point {
+export function clickDistance(
+  entity: Point & { kind: EntityKind },
+  point: Point,
+): number {
   const sheet = SHEETS[entity.kind];
-  return sheet
-    ? { x: entity.x, y: entity.y - sheet.height / 2 / WORLD_TO_SCREEN }
-    : entity;
+  const body = sheet ? (sheet.height * BODY_SHARE) / WORLD_TO_SCREEN : 0;
+  const above = Math.max(0, Math.min(body, entity.y - point.y));
+  return Math.hypot(point.x - entity.x, point.y - (entity.y - above));
 }
 
 /** A single frame facing the viewer, for the selection portrait. */

@@ -5,7 +5,7 @@ import { PRESENTATION } from "../art/presentation";
 import { distance } from "@bac/simulation";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { view, issue } from "../game/session";
-import { bodyCenter } from "../art/units3d";
+import { clickDistance } from "../art/units3d";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
 import { selectedUnits, stopSelected } from "./selection";
@@ -165,9 +165,9 @@ export class BattlefieldInput {
       return;
     }
     this.box = null;
-    // Standing figures can be clicked at their feet or on their body.
+    // The nearest entity wins; standing figures are measured along their body.
     const reach = (e: (typeof view.state.entities)[number]) =>
-      Math.min(distance(e, destination), distance(bodyCenter(e), destination));
+      clickDistance(e, destination);
     const target = [...view.state.entities]
       .sort((a, b) => reach(a) - reach(b))
       .find((e) => reach(e) < PRESENTATION[e.kind].hitRadius);
