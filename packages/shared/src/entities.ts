@@ -23,6 +23,7 @@ export type Order =
   | { type: "idle" }
   | { type: "move" | "attack-move"; destination: Point }
   | { type: "attack"; targetId: number }
+  | { type: "escort"; targetId: number }
   | { type: "harvest"; depositId: number | null };
 
 export interface Production {
