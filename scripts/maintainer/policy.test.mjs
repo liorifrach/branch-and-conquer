@@ -80,3 +80,40 @@ test("workspace manifests and configuration require additional control review wi
   );
   assert.equal(maintenanceOnly([]), false);
 });
+
+test("renderer startup maintenance stays narrow and retains all verification", () => {
+  for (const filename of [
+    "apps/web/src/main.ts",
+    "apps/web/src/game/create-renderer.ts",
+    "apps/web/src/game/renderer-support.ts",
+  ]) {
+    const files = [{ filename }];
+    assert.deepEqual(controlChanges(files), [filename]);
+    assert.equal(maintenanceOnly(files), true);
+    assert.equal(requirementsFor(files).fullMatch, true);
+    assert.ok(requirementsFor(files).commands.includes("pnpm test:match"));
+  }
+  for (const filename of [
+    "apps/web/src/game/BattleScene.ts",
+    "apps/web/src/game/MatchLoop.ts",
+    "apps/web/src/ui/SelectionPanel.ts",
+    "packages/simulation/src/systems/mines.ts",
+  ])
+    assert.equal(maintenanceOnly([{ filename }]), false);
+  assert.equal(
+    maintenanceOnly([
+      {
+        filename: "apps/web/src/game/renderer-support.ts",
+        previous_filename: "packages/simulation/src/systems/mines.ts",
+      },
+    ]),
+    false,
+  );
+  assert.equal(
+    maintenanceOnly([
+      { filename: "apps/web/src/game/create-renderer.ts" },
+      { filename: "apps/web/src/input/BattlefieldInput.ts" },
+    ]),
+    false,
+  );
+});

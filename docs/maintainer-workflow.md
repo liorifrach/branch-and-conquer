@@ -57,6 +57,8 @@ Use `REQUEST_CHANGES` instead of `APPROVE` for specific required repairs, or `CO
 
 Student PRs still require native code-owner approval, resolved conversations, successful GitHub gate checks, an up-to-date base, and a valid current receipt. The merge helper compares the actual merged tree with the tested tree and freezes publication on a mismatch. Routine maintainer-authored infrastructure repairs can use the existing owner's merge authority after a separate recorded control review and all required checks. GitHub does not support self-approval; do not fabricate a review or use another identity. The helper permits owner-authored work only when its diff is maintenance, or when it is an explicitly marked, fully checked repair for recorded release recovery. These narrow owner merges do not waive student PR approval requirements.
 
+Platform startup maintenance is limited to `apps/web/src/main.ts`, `apps/web/src/game/create-renderer.ts` and the dedicated `apps/web/src/game/renderer-support.ts`. These paths govern application boot, the supported renderer and unavailable-device handling; they are controls requiring the additional focused review and a real complete match. The instructor may direct such platform-support changes through the existing owner-maintenance path. This classification does not authorize owner-authored gameplay features: battle scenes, match loops, input, feature UI and shared simulation remain outside that exception. Renames and mixed changes retain the stricter path requirements.
+
 ## Isolation and evidence
 
 Docker Desktop is used locally, not registered as a GitHub runner. Build the trusted image once, and rebuild it when intentionally updating the pinned runtime/browser:

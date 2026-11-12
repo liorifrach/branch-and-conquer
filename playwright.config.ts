@@ -6,8 +6,15 @@ export default defineConfig({
   fullyParallel: false,
   // Match the isolated maintainer container's two-CPU allocation.
   workers: 2,
+  // Software WebGL can stall an evaluation beyond the default five seconds.
+  // Retain exact assertions and scenario timeouts while allowing that reply.
+  expect: { timeout: 15000 },
   use: {
     baseURL: "http://127.0.0.1:5173",
+    // Exercise the supported GPU API in isolated/headless environments too.
+    launchOptions: {
+      args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+    },
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
