@@ -529,11 +529,12 @@ function releaseIO() {
         resolve(ROOT, "scripts/verify-deployment.mjs"),
         production,
         sha,
+        result.work,
       ]);
       // Real hosted assets get the same production assertions, with no credentials.
       container(
         result.work,
-        `BAC_BASE_URL=${production} pnpm test:production`,
+        `BAC_BASE_URL=${production} BAC_EXPECTED_REVISION=${sha} pnpm test:production`,
         "bridge",
       );
     },
