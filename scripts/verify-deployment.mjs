@@ -1,7 +1,19 @@
-const [baseUrl, expectedRevision] = process.argv.slice(2);
+import {
+  deploymentManifest,
+  waitForDeploymentAssets,
+} from "./maintainer/deployed-assets.mjs";
+
+const [baseUrl, expectedRevision, testedWork] = process.argv.slice(2);
 if (!baseUrl || !/^[a-f0-9]{40}$/.test(expectedRevision ?? "")) {
   throw new Error(
-    "Usage: node scripts/verify-deployment.mjs <url> <commit SHA>",
+    "Usage: node scripts/verify-deployment.mjs <url> <commit SHA> [tested snapshot]",
+  );
+}
+if (testedWork) {
+  const manifest = deploymentManifest(testedWork, expectedRevision);
+  await waitForDeploymentAssets(baseUrl, manifest);
+  console.log(
+    `Verified ordinary entry page and ${manifest.length} exact deployed assets`,
   );
 }
 let observed;

@@ -12,6 +12,10 @@ test("the production build plays, explains unavailable actions, and exports issu
   expect(response.ok()).toBe(true);
   const build = await response.json();
   expect(build.revision).toMatch(/^[a-f0-9]{40}$/);
+  if (process.env.BAC_EXPECTED_REVISION) {
+    expect(process.env.BAC_EXPECTED_REVISION).toMatch(/^[a-f0-9]{40}$/);
+    expect(build.revision).toBe(process.env.BAC_EXPECTED_REVISION);
+  }
   await page.goto("/");
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await expect(page.locator("#game canvas")).toBeVisible();
