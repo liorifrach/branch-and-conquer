@@ -87,7 +87,7 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | H / Escape                             | Focus headquarters / clear selection           |
 | Space                                  | Pause; restart is available in the pause panel |
 
-The in-game **Field manual** has the full controls. Current play targets desktop keyboard and mouse.
+The in-game **Field manual** has the full controls. Current play targets desktop keyboard and mouse in a modern browser with WebGL graphics available. The Canvas battlefield renderer is not supported. If graphics cannot start, the game shows browser/acceleration guidance and a Retry action.
 
 ## License and assets
 
