@@ -11,6 +11,7 @@ import {
   QUEUE_LIMIT,
   isUnitKind,
 } from "@bac/content";
+import { validateRally } from "./rally";
 
 export function validateCommand(
   state: GameState,
@@ -24,6 +25,7 @@ export function validateCommand(
   const fields: Record<string, string[]> = {
     produce: ["headquartersId", "kind"],
     cancel: ["headquartersId"],
+    "set-rally": ["headquartersId", "destination"],
     move: ["entityIds", "destination"],
     "attack-move": ["entityIds", "destination"],
     attack: ["entityIds", "targetId"],
@@ -51,6 +53,7 @@ export function validateCommand(
     return { ok: false, reason: "Invalid player or command tick." };
   if (state.commands.length >= 512)
     return { ok: false, reason: "Command queue is full." };
+  if (c.type === "set-rally") return validateRally(state, c);
   if (c.type === "produce" || c.type === "cancel") {
     const hq = state.entities.find((e) => e.id === c.headquartersId);
     if (!hq || hq.owner !== c.playerId || hq.kind !== "headquarters")

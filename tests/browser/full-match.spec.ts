@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { clickMatchControl } from "./match-controls";
 
 test("completes a skirmish through the real interface", async ({
   page,
@@ -14,34 +15,55 @@ test("completes a skirmish through the real interface", async ({
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.locator("#produce-harvester").click();
+  const result = page.locator("#result-screen");
   for (let turn = 0; turn < 32; turn++) {
-    if (await page.locator("#result-screen").isVisible()) break;
+    if (await result.isVisible()) break;
     for (let i = 0; i < 5; i++) {
-      if (!(await page.locator("#produce-soldier").isEnabled())) break;
-      await page.locator("#produce-soldier").click();
+      if (!(await clickMatchControl(page.locator("#produce-soldier"), result)))
+        break;
       await page.waitForTimeout(100);
     }
-    await page.locator("#select-army").click();
-    // Bring the enemy headquarters into view with the minimap, as a player would.
-    const enemy = await page.evaluate(() => {
-      const state = window.__BAC__!.snapshot().state;
-      const hq = state.entities.find((e) => e.id === 6);
-      return hq
-        ? {
-            x: hq.x / (state.map.width * 1000),
-            y: hq.y / (state.map.height * 1000),
-          }
-        : null;
-    });
-    if (enemy) {
-      const box = (await page.locator("#minimap").boundingBox())!;
-      await page.locator("#minimap").click({
-        position: { x: enemy.x * box.width, y: enemy.y * box.height },
+    if (await result.isVisible()) break;
+    const selected = await clickMatchControl(
+      page.locator("#select-army"),
+      result,
+    );
+    if (await result.isVisible()) break;
+    if (selected) {
+      // Bring the enemy headquarters into view with the minimap, as a player would.
+      const enemy = await page.evaluate(() => {
+        const state = window.__BAC__!.snapshot().state;
+        const hq = state.entities.find((e) => e.id === 6);
+        return hq
+          ? {
+              x: hq.x / (state.map.width * 1000),
+              y: hq.y / (state.map.height * 1000),
+            }
+          : null;
       });
-      await page.waitForTimeout(100);
+      if (enemy) {
+        const minimap = page.locator("#minimap");
+        const box = (await minimap.boundingBox())!;
+        // Bounded like the other optional controls: the result screen can
+        // cover the minimap if the match ends between observation and click.
+        await clickMatchControl(
+          {
+            isEnabled: () => minimap.isVisible(),
+            click: (options) =>
+              minimap.click({
+                ...options,
+                position: { x: enemy.x * box.width, y: enemy.y * box.height },
+              }),
+          },
+          result,
+        );
+        await page.waitForTimeout(100);
+      }
+      if (await result.isVisible()) break;
+      const target = await page.evaluate(() => window.__BAC__!.screenPoint(6));
+      if (target)
+        await page.mouse.click(target.x, target.y, { button: "right" });
     }
-    const target = await page.evaluate(() => window.__BAC__!.screenPoint(6));
-    if (target) await page.mouse.click(target.x, target.y, { button: "right" });
     await page.waitForTimeout(20000);
   }
   await expect(page.locator("#result-screen")).toBeVisible();

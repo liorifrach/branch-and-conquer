@@ -8,6 +8,7 @@ import { view, issue } from "../game/session";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
 import { selectedUnits, stopSelected } from "./selection";
+import { rallySelectedHeadquarters } from "./rally";
 export class BattlefieldInput {
   keys!: Record<string, Phaser.Input.Keyboard.Key>;
   pointerStart: {
@@ -148,6 +149,14 @@ export class BattlefieldInput {
         (e) => DEFINITIONS[e.kind].behavior === "harvest",
       );
     if (!units.length) {
+      const rally = view.attackMode
+        ? undefined
+        : rallySelectedHeadquarters(destination);
+      if (rally !== undefined) {
+        if (rally)
+          this.marker = { x: world.x, y: world.y, tick: view.state.tick };
+        return;
+      }
       view.message = "Select units before issuing an order.";
       return;
     }
