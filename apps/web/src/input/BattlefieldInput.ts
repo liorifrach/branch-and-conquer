@@ -15,6 +15,11 @@ import {
   controlGroupSlot,
   recallControlGroup,
 } from "./control-groups";
+import {
+  cancelAirstrike,
+  handleAirstrikeClick,
+  targetingAirstrike,
+} from "./airstrike";
 export class BattlefieldInput {
   keys!: Record<string, Phaser.Input.Keyboard.Key>;
   pointerStart: {
@@ -48,7 +53,10 @@ export class BattlefieldInput {
         view.paused = !view.paused;
     });
     this.scene.input.keyboard!.on("keydown-E", (event: KeyboardEvent) => {
-      if (!event.repeat) view.attackMode = !view.attackMode;
+      if (!event.repeat) {
+        cancelAirstrike();
+        view.attackMode = !view.attackMode;
+      }
     });
     this.scene.input.keyboard!.on("keydown-X", () => stopSelected());
     this.scene.input.keyboard!.on("keydown-H", () =>
@@ -57,6 +65,11 @@ export class BattlefieldInput {
     this.scene.input.keyboard!.on("keydown-ESC", (event: KeyboardEvent) => {
       // A repeated delivery must not clear a group selected just afterwards.
       if (!this.firstDelivery(event)) return;
+      if (targetingAirstrike()) {
+        cancelAirstrike();
+        view.message = "Airstrike cancelled.";
+        return;
+      }
       view.attackMode = false;
       view.selected = [];
     });
@@ -124,6 +137,7 @@ export class BattlefieldInput {
     else recallControlGroup(slot);
   }
   reset(): void {
+    cancelAirstrike();
     this.pointerStart = null;
     this.box = null;
     this.marker = null;
@@ -145,6 +159,10 @@ export class BattlefieldInput {
       x: Math.round(world.x / scale),
       y: Math.round(world.y / scale),
     };
+    if (handleAirstrikeClick(start.button, Boolean(this.box), destination)) {
+      this.box = null;
+      return;
+    }
     if (this.box && start.button === 0) {
       const box = this.box;
       const ids = view.state.entities

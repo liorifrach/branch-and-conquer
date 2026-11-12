@@ -1,0 +1,68 @@
+import { expect, test } from "@playwright/test";
+
+test("aims from headquarters, cancels for free and flies a three-missile pass", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  const airstrike = page.getByRole("button", { name: /Airstrike/ });
+  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  const target = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
+  await page.mouse.click(target.x, target.y);
+  await expect(airstrike).toBeHidden();
+  await page.mouse.click(hq.x, hq.y);
+  await expect(airstrike).toBeEnabled();
+  const before = await page.evaluate(() => window.__BAC__!.snapshot().state);
+  await airstrike.click();
+  await page.keyboard.press("Escape");
+  await expect(airstrike).toHaveAttribute("aria-pressed", "false");
+  await airstrike.click();
+  await page.mouse.click(target.x, target.y, { button: "right" });
+  await expect(airstrike).toHaveAttribute("aria-pressed", "false");
+  const cancelled = await page.evaluate(() => window.__BAC__!.snapshot().state);
+  expect(cancelled.airstrikes).toEqual([]);
+  expect(cancelled.entities[0]!.rally).toEqual(before.entities[0]!.rally);
+  expect(cancelled.players[0].credits - cancelled.players[0].gathered).toBe(
+    before.players[0].credits - before.players[0].gathered,
+  );
+  await airstrike.click();
+  await page.mouse.click(target.x, target.y);
+  await expect(airstrike).toBeDisabled();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  const hits = await page.evaluate(() => {
+    const game = window.__BAC__!;
+    const s = game.snapshot().state;
+    const flight = s.airstrikes[0]!;
+    const events: number[] = [];
+    while (game.snapshot().state.airstrikes.length) {
+      game.advance(1);
+      const current = game.snapshot().state;
+      for (const e of current.events.filter(
+        (e) => e.type === "airstrike-impact" && e.tick === current.tick - 1,
+      ))
+        events.push(Math.floor(e.to.x / 1000));
+    }
+    return {
+      spent: s.players[0].credits - s.players[0].gathered,
+      x: flight.tileX,
+      events,
+    };
+  });
+  expect(hits.spent).toBe(
+    before.players[0].credits - before.players[0].gathered - 150,
+  );
+  expect(hits.events).toEqual([hits.x - 1, hits.x, hits.x + 1]);
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  await airstrike.click();
+  await page.mouse.click(target.x, target.y);
+  await expect(airstrike).toBeDisabled();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  expect(
+    await page.evaluate(() => window.__BAC__!.snapshot().state.airstrikes),
+  ).toEqual([]);
+  expect(errors).toEqual([]);
+});

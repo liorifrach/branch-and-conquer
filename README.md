@@ -79,6 +79,7 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | Right click ground, enemy, or crystals | Move, attack, or harvest                       |
 | Right click a friendly Harvester       | Escort it with selected Sentinels              |
 | Place mine (one Sentinel selected)     | Spend 50 credits to mark its current tile      |
+| Headquarters → Airstrike → left click  | Call a three-missile flyover (150 credits)     |
 | Headquarters selected + right click    | Set the rally point for new Sentinels          |
 | E, then click / X                      | Attack move / stop                             |
 | Shift + 1–9 / 1–9                      | Save / select a control group                  |
@@ -86,6 +87,8 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | Click or drag the minimap              | Move the camera                                |
 | H / Escape                             | Focus headquarters / clear selection           |
 | Space                                  | Pause; restart is available in the pause panel |
+
+The plane drops on the selected tile and each horizontal neighbor. Each missile deals 35 damage to friendly and enemy mobile units on its tile at impact. Escape or right click cancels targeting before purchase.
 
 The in-game **Field manual** has the full controls. Current play targets desktop keyboard and mouse in a modern browser with WebGL graphics available. The Canvas battlefield renderer is not supported. If graphics cannot start, the game shows browser/acceleration guidance and a Retry action.
 
