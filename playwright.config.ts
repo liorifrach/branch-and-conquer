@@ -4,6 +4,8 @@ export default defineConfig({
   outputDir: "test-results/development",
   testIgnore: "**/production.spec.ts",
   fullyParallel: false,
+  // Match the isolated maintainer container's two-CPU allocation.
+  workers: 2,
   use: {
     baseURL: "http://127.0.0.1:5173",
     trace: "retain-on-failure",
