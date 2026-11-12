@@ -1,0 +1,33 @@
+.control-groups {
+  position: absolute;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+}
+.control-group {
+  min-width: 46px;
+  padding: 7px 10px;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 7px;
+  color: #ced9c4;
+  border: 1px solid #d0dec52a;
+  background: #14251dde;
+  border-radius: 3px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.control-group kbd {
+  font-size: 10px;
+  color: var(--accent);
+}
+.control-group strong {
+  font-weight: 600;
+}
+.control-group[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: #2a3d28e6;
+}

@@ -1,4 +1,5 @@
 import { helpDialog } from "./help-dialog";
+import { controlGroupBar } from "./ControlGroupPanel";
 export function mountLayout(root: HTMLElement): void {
   root.innerHTML = `
   <header class="topbar">
@@ -12,6 +13,7 @@ export function mountLayout(root: HTMLElement): void {
       <div id="game" aria-label="Real-time strategy battlefield"></div>
       <div class="map-heading"><span class="live-dot"></span><span>VERDANT DIVIDE<small>40 × 28 · FULL VISIBILITY</small></span></div>
       <button class="map-home" id="home" title="Focus headquarters (H)" disabled>⌖ <span>Headquarters</span> <kbd>H</kbd></button>
+      ${controlGroupBar()}
       <div class="minimap-panel"><div class="camera-guide">WASD <span>Pan</span> · SCROLL <span>Zoom</span></div><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the whole battlefield. Click or drag to move the camera."></canvas></div>
       <div id="paused-banner" class="paused-banner" hidden>MATCH PAUSED<span>Press Space to resume</span><button id="restart-match" class="text-button">Restart skirmish</button></div>
     </section>

@@ -9,6 +9,11 @@ import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
 import { selectedUnits, stopSelected } from "./selection";
 import { rallySelectedHeadquarters } from "./rally";
+import {
+  assignControlGroup,
+  controlGroupSlot,
+  recallControlGroup,
+} from "./control-groups";
 export class BattlefieldInput {
   keys!: Record<string, Phaser.Input.Keyboard.Key>;
   pointerStart: {
@@ -19,6 +24,11 @@ export class BattlefieldInput {
   } | null = null;
   box: { x: number; y: number; width: number; height: number } | null = null;
   marker: { x: number; y: number; tick: number } | null = null;
+  /**
+   * Phaser re-dispatches every queued key event on each key press or release
+   * until its next frame, so one physical press can arrive more than once.
+   */
+  private readonly handledKeys = new WeakSet<KeyboardEvent>();
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly camera: BattlefieldCamera,
@@ -43,10 +53,15 @@ export class BattlefieldInput {
     this.scene.input.keyboard!.on("keydown-H", () =>
       this.camera.focusHeadquarters(),
     );
-    this.scene.input.keyboard!.on("keydown-ESC", () => {
+    this.scene.input.keyboard!.on("keydown-ESC", (event: KeyboardEvent) => {
+      // A repeated delivery must not clear a group selected just afterwards.
+      if (!this.firstDelivery(event)) return;
       view.attackMode = false;
       view.selected = [];
     });
+    this.scene.input.keyboard!.on("keydown", (event: KeyboardEvent) =>
+      this.controlGroupKey(event),
+    );
     this.scene.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
       if (!view.started || view.paused || view.state.outcome !== "playing")
         return;
@@ -88,6 +103,24 @@ export class BattlefieldInput {
         this.camera.zoomBy(dy > 0 ? 0.9 : 1.1);
       },
     );
+  }
+  /** True only the first time Phaser delivers this event to a handler. */
+  private firstDelivery(event: KeyboardEvent): boolean {
+    if (this.handledKeys.has(event)) return false;
+    this.handledKeys.add(event);
+    return true;
+  }
+  /** Shift+1–9 saves the selection as a group; 1–9 selects that group. */
+  private controlGroupKey(event: KeyboardEvent): void {
+    const slot = controlGroupSlot(event);
+    // Leave Ctrl/Cmd/Alt + number to the browser, which uses them for tabs.
+    if (slot === null || event.ctrlKey || event.metaKey || event.altKey) return;
+    if ((event.target as HTMLElement)?.closest?.("dialog,input,textarea"))
+      return;
+    event.preventDefault();
+    if (event.repeat || !this.firstDelivery(event)) return;
+    if (event.shiftKey) assignControlGroup(slot);
+    else recallControlGroup(slot);
   }
   reset(): void {
     this.pointerStart = null;
