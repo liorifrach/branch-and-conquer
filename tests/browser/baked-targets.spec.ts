@@ -61,6 +61,8 @@ async function inView(page: Page, point: { x: number; y: number }) {
 test("selects the baked headquarters and harvester and orders a harvest on baked crystals", async ({
   page,
 }) => {
+  // Many real clicks, each followed by a polled check.
+  test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await start(page);
@@ -124,6 +126,8 @@ test("selects the baked headquarters and harvester and orders a harvest on baked
 test("an attack click on the enemy headquarters' walls targets it", async ({
   page,
 }) => {
+  // Many real clicks, each followed by a polled check.
+  test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await start(page);
