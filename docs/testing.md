@@ -36,7 +36,7 @@ On Linux, `pnpm exec playwright install --with-deps chromium` also installs requ
 
 After a production build, run `pnpm test:production`. This starts Vite preview on port 4173 and tests the actual bundled assets at both desktop resolutions, including production controls, precise unavailable-action feedback, build information, issue links, diagnostic download, and restart. It verifies the development hook is absent. Set `BAC_BASE_URL` to a deployed game URL to run the same checks against hosting.
 
-The browser projects and isolated production capture select Chromium's SwiftShader WebGL implementation, so verification exercises WebGL without requiring host GPU access. These launch flags affect test/capture Chromium only; they do not change players' browser settings or container isolation. Both viewport projects and every existing interaction check remain required.
+The browser projects and isolated production capture select Chromium's SwiftShader WebGL implementation, so verification exercises WebGL without requiring host GPU access. These launch flags affect test/capture Chromium only; they do not change players' browser settings or container isolation. Both viewport projects and every existing interaction check remain required. Functional assertions allow 15 seconds for software-renderer responses; scenario timeouts and exact expected results are unchanged. Performance must still be measured separately with a documented comparable workload.
 
 The development smoke checks cover match startup, canvas selection and orders, production, pause, help, restart, and unexpected JavaScript exceptions at 1366×768 and 1920×1080. They observe state through a development-only read-only hook; that hook is absent from production builds.
 
