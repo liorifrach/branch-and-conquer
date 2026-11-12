@@ -1,0 +1,120 @@
+import type { Entity } from "@bac/shared";
+import { DEFINITIONS } from "@bac/content";
+import { view } from "../game/session";
+
+/** Number keys 1–9 each hold one control group. */
+export const CONTROL_GROUP_SLOTS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+
+/**
+ * Saved selections by slot. These are browser interface state, like
+ * `view.selected`: they hold entity IDs only and never affect the simulation.
+ */
+const groups = new Map<number, number[]>();
+
+export interface ControlGroupSummary {
+  slot: number;
+  count: number;
+  description: string;
+  selected: boolean;
+}
+
+/** Returns the slot for keys 1–9 by physical key, independent of layout. */
+export function controlGroupSlot(event: KeyboardEvent): number | null {
+  const match = /^Digit([1-9])$/.exec(event.code);
+  return match ? Number(match[1]) : null;
+}
+
+const plural = (count: number, word: string) =>
+  `${count} ${word}${count === 1 || word.endsWith("s") ? "" : "s"}`;
+
+function ownedEntities(ids: readonly number[]): Entity[] {
+  const byId = new Map(view.state.entities.map((e) => [e.id, e]));
+  return ids
+    .map((id) => byId.get(id))
+    .filter((e): e is Entity => !!e && e.owner === 0 && e.health > 0);
+}
+
+/**
+ * Living members of a group. Destroyed units are dropped from the stored
+ * group, and a group with no survivors is removed.
+ */
+export function controlGroupMembers(slot: number): Entity[] {
+  const ids = groups.get(slot) ?? [];
+  const members = ownedEntities(ids);
+  if (members.length !== ids.length) {
+    if (members.length)
+      groups.set(
+        slot,
+        members.map((e) => e.id),
+      );
+    else groups.delete(slot);
+  }
+  return members;
+}
+
+/**
+ * Groups respond only during a running match, the same rule the battlefield
+ * applies to pointer orders. Keys and the group bar both go through this.
+ */
+export const controlGroupsActive = (): boolean =>
+  view.started && !view.paused && view.state.outcome === "playing";
+
+/** Saves the current selection in a slot, or clears it when nothing is selected. */
+export function assignControlGroup(slot: number): void {
+  if (!controlGroupsActive()) return;
+  const members = ownedEntities(view.selected);
+  if (!members.length) {
+    view.message = groups.delete(slot)
+      ? `Group ${slot} cleared.`
+      : `Group ${slot} is already empty.`;
+    return;
+  }
+  groups.set(
+    slot,
+    members.map((e) => e.id),
+  );
+  view.message = `Group ${slot} set: ${plural(members.length, "unit")}.`;
+}
+
+/** Selects a group's surviving members; an empty group leaves the selection alone. */
+export function recallControlGroup(slot: number): void {
+  if (!controlGroupsActive()) return;
+  const members = controlGroupMembers(slot);
+  if (!members.length) {
+    view.message = `Group ${slot} is empty. Select units and press Shift+${slot} to set it.`;
+    return;
+  }
+  view.selected = members.map((e) => e.id);
+  view.message = `Group ${slot} selected: ${plural(members.length, "unit")}.`;
+}
+
+/** Removes every group, for example when a new match starts. */
+export function clearControlGroups(): void {
+  groups.clear();
+}
+
+/** Current non-empty groups for the interface, in slot order. */
+export function controlGroupSummaries(): ControlGroupSummary[] {
+  const selected = new Set(view.selected);
+  return CONTROL_GROUP_SLOTS.flatMap((slot) => {
+    const members = controlGroupMembers(slot);
+    if (!members.length) return [];
+    const counts = new Map<string, number>();
+    for (const e of members) {
+      const name = DEFINITIONS[e.kind].name;
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    return [
+      {
+        slot,
+        count: members.length,
+        description: [...counts]
+          .map(([name, count]) => plural(count, name))
+          .join(", "),
+        selected:
+          members.length === selected.size &&
+          members.every((e) => selected.has(e.id)),
+      },
+    ];
+  });
+}
