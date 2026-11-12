@@ -3,12 +3,22 @@ import type { GameState } from "@bac/shared";
 import { view } from "../game/session";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
+import { DEFINITIONS } from "@bac/content";
+
+/** Damage per shot from which a shot gets the heavy effect and sound. */
+const HEAVY_DAMAGE = 40;
 export class EffectsRenderer {
   private nextSoundTick = 0;
   render(state: GameState, g: Phaser.GameObjects.Graphics): void {
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
+    // Shots from units with a heavy weapon (tanks) are drawn and heard larger.
+    const heavyShooters = new Set(
+      state.entities
+        .filter((e) => DEFINITIONS[e.kind].damage >= HEAVY_DAMAGE)
+        .map((e) => e.id),
+    );
     for (const event of state.events) {
       const age = state.tick - event.tick;
       const x = event.to.x * scale,
@@ -17,15 +27,17 @@ export class EffectsRenderer {
         g.fillStyle(0xffcf72, (12 - age) / 16);
         g.fillCircle(x, y, reduced ? 13 : 8 + age);
       }
-      if (event.type === "shot" && age < 3) {
+      const heavy = event.type === "shot" && heavyShooters.has(event.entityId);
+      if (event.type === "shot" && age < (heavy ? 5 : 3)) {
+        const fade = heavy ? (5 - age) / 5 : (3 - age) / 3;
         g.lineStyle(
-          1.7,
+          heavy ? 3.4 : 1.7,
           event.owner === 0 ? 0xe3f6cf : 0xffc89e,
-          (3 - age) / 3,
+          fade,
         );
         g.lineBetween(event.from.x * scale, event.from.y * scale, x, y);
-        g.fillStyle(0xffe5aa, (3 - age) / 3);
-        g.fillCircle(x, y, 3);
+        g.fillStyle(0xffe5aa, fade);
+        g.fillCircle(x, y, heavy ? 7 : 3);
       }
       if (event.type === "destroyed" && age < 18 && !reduced) {
         g.fillStyle(age < 5 ? 0xffd095 : 0x27352d, (18 - age) / 22);
@@ -39,7 +51,11 @@ export class EffectsRenderer {
           event.type === "destroyed" ||
           event.type === "produced")
       )
-        sound(event.type);
+        sound(
+          event.type === "shot" && heavyShooters.has(event.entityId)
+            ? "heavy-shot"
+            : event.type,
+        );
     }
     // step() has finished every tick before state.tick when rendering begins.
     this.nextSoundTick = state.tick;

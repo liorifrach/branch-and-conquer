@@ -1,6 +1,7 @@
 import type { EntityKind } from "@bac/shared";
 import { drawSoldier } from "./units/soldier";
 import { drawHarvester } from "./units/harvester";
+import { drawTank } from "./units/tank";
 import { drawHeadquarters } from "./units/headquarters";
 import { drawTurret } from "./units/turret";
 
@@ -21,6 +22,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 19,
     hitRadius: 500,
     symbol: "↗",
+  },
+  tank: {
+    draw: drawTank,
+    textureSize: 96,
+    displaySize: 54,
+    selectionRadius: 27,
+    hitRadius: 700,
+    symbol: "▣",
   },
   harvester: {
     draw: drawHarvester,

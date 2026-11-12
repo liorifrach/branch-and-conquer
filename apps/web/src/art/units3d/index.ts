@@ -8,6 +8,8 @@ import headquarters0 from "./headquarters-0.png";
 import headquarters1 from "./headquarters-1.png";
 import soldier0 from "./soldier-0.png";
 import soldier1 from "./soldier-1.png";
+import tank0 from "./tank-0.png";
+import tank1 from "./tank-1.png";
 import terrain from "./terrain.png";
 
 /**
@@ -51,6 +53,15 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     displaySize: 80,
     origin: { x: 0.5, y: 0.699 },
     height: 37,
+  },
+  tank: {
+    urls: { 0: tank0, 1: tank1 },
+    frame: 96,
+    directional: true,
+    standing: false,
+    displaySize: 84,
+    origin: { x: 0.5, y: 0.619 },
+    height: 32,
   },
   harvester: {
     urls: { 0: harvester0, 1: harvester1 },

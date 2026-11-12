@@ -44,6 +44,7 @@ export interface AlmanacEntry {
 const ROLES: Partial<Record<EntityKind, string>> = {
   soldier:
     "Your core fighter. Cheap and quick to build: mass them to attack, hold ground or escort Harvesters.",
+  tank: "Your heavy hitter. Costs and takes three times as long as a Sentinel, but takes much more damage and lands far heavier shots: lead an assault with it, or break a turret.",
   harvester:
     "Your income. Gathers crystals and delivers them automatically, so each extra Harvester raises your credits per minute. It cannot fight, so protect it.",
   headquarters:

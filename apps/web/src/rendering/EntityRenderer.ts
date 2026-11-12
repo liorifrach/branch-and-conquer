@@ -74,7 +74,13 @@ export class EntityRenderer {
       }
       if (selected || entity.health < entity.maxHealth || isBuilding(entity)) {
         const width =
-            entity.kind === "headquarters" ? 58 : isBuilding(entity) ? 32 : 27,
+            entity.kind === "headquarters"
+              ? 58
+              : isBuilding(entity)
+                ? 32
+                : entity.kind === "tank"
+                  ? 36
+                  : 27,
           barY =
             y -
             (sheet

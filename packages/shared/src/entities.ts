@@ -1,6 +1,7 @@
 import type { PlayerId, Point } from "./world";
 
-export type EntityKind = "headquarters" | "soldier" | "harvester" | "turret";
+export type EntityKind =
+  "headquarters" | "soldier" | "tank" | "harvester" | "turret";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind = "headquarters" | "turret";
