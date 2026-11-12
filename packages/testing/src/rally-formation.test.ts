@@ -74,14 +74,14 @@ it("reserves in-flight destinations, skips a blocked slot at a new edge flag, an
       destination: target,
     }).ok,
   ).toBe(true);
-  state.map.terrain[state.map.width] = 1;
+  state.map.terrain[1] = 1;
   for (let i = 0; i < 3; i++) queueSentinel(state, 0);
   advance(state, 200);
   const recruits = state.entities.filter((e) => e.id > 10);
   expect(recruits).toHaveLength(2);
   expect(recruits.map((e) => e.order)).toEqual([
     { type: "attack-move", destination: target },
-    { type: "attack-move", destination: tileCenter(0, 2) },
+    { type: "attack-move", destination: tileCenter(2, 0) },
   ]);
   const resumed = restore(serialize(state));
   advance(state, 1000);

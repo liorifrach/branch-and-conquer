@@ -3,7 +3,7 @@ import { DEFINITIONS } from "@bac/content";
 import { distance } from "../geometry";
 import { findPath, walkable } from "../pathfinding";
 
-/** Keep three abreast facing the enemy. Fill toward the field before folding back at an edge. */
+/** Lay out rows of three, keeping later rows close to the flag. */
 export function rallyPosition(
   state: GameState,
   hq: Entity,
@@ -23,13 +23,16 @@ export function rallyPosition(
     );
   });
   const rows = Array.from({ length: state.map.height }, (_, y) => y);
-  rows.sort((a, b) => Math.abs(a - row) - Math.abs(b - row) || a - b);
+  rows.sort(
+    (a, b) => Math.abs(a - row) - Math.abs(b - row) || (b - a) * facing,
+  );
   const others = state.entities.filter(
     (e) => e.id !== unit.id && e.kind !== "headquarters" && e.health > 0,
   );
-  for (let band = 0; band < rows.length; band += 3) {
-    for (const x of columns) {
-      for (const y of rows.slice(band, band + 3)) {
+  for (let band = 0; band < columns.length; band += 3) {
+    const files = columns.slice(band, band + 3);
+    for (const y of rows) {
+      for (const x of files) {
         if (!walkable(state, x, y)) continue;
         const slot = {
           x: origin.x + (x - column) * TILE,
