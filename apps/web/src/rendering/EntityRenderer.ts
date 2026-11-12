@@ -4,6 +4,7 @@ import { entityTexture } from "../art";
 import { DEFINITIONS, HARVEST_CAPACITY } from "@bac/content";
 import { PRESENTATION } from "../art/presentation";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
+import { directionFrame, directionalSheet, sheetTexture } from "../art/units3d";
 export class EntityRenderer {
   private sprites = new Map<number, Phaser.GameObjects.Image>();
   constructor(private readonly scene: Phaser.Scene) {}
@@ -21,28 +22,37 @@ export class EntityRenderer {
         this.sprites.delete(id);
       }
     for (const entity of state.entities) {
+      // Pre-rendered 3D units use one frame per direction instead of rotating.
+      const sheet = directionalSheet(entity.kind);
       let sprite = this.sprites.get(entity.id);
       if (!sprite) {
         sprite = this.scene.add.image(
           0,
           0,
-          entityTexture(entity.kind, entity.owner),
+          sheet
+            ? sheetTexture(entity.kind, entity.owner)
+            : entityTexture(entity.kind, entity.owner),
         );
+        if (sheet) sprite.setOrigin(sheet.origin.x, sheet.origin.y);
         this.sprites.set(entity.id, sprite);
       }
       const previous = previousPositions.get(entity.id) ?? entity;
       const x = (previous.x + (entity.x - previous.x) * interpolation) * scale,
         y = (previous.y + (entity.y - previous.y) * interpolation) * scale;
-      const size = PRESENTATION[entity.kind].displaySize;
+      const size = sheet?.displaySize ?? PRESENTATION[entity.kind].displaySize;
       sprite.setPosition(x, y).setDisplaySize(size, size).setDepth(y);
-      if (entity.kind !== "headquarters") sprite.setRotation(entity.facing);
+      if (sheet) sprite.setFrame(directionFrame(entity.facing));
+      else if (entity.kind !== "headquarters")
+        sprite.setRotation(entity.facing);
       const selected = selectedIds.includes(entity.id);
       const radius = PRESENTATION[entity.kind].selectionRadius;
       if (selected) {
         g.lineStyle(1.5, 0xbad787, 0.9);
-        g.strokeEllipse(x, y + radius * 0.35, radius * 2, radius * 0.85);
+        // A 3D unit's feet are at its position; flat sprites are centered on it.
+        const ringY = sheet ? y : y + radius * 0.35;
+        g.strokeEllipse(x, ringY, radius * 2, radius * 0.85);
         g.fillStyle(0xd1e6a4, 0.9);
-        g.fillCircle(x, y + radius * 0.35 + radius * 0.43, 2);
+        g.fillCircle(x, ringY + radius * 0.43, 2);
         if (
           entity.order.type === "move" ||
           entity.order.type === "attack-move"
@@ -62,7 +72,13 @@ export class EntityRenderer {
         entity.kind === "headquarters"
       ) {
         const width = entity.kind === "headquarters" ? 58 : 27,
-          barY = y - (entity.kind === "headquarters" ? 53 : 20);
+          barY =
+            y -
+            (sheet
+              ? sheet.height + 6
+              : entity.kind === "headquarters"
+                ? 53
+                : 20);
         g.fillStyle(0x0a1715, 0.9);
         g.fillRect(x - width / 2 - 1, barY - 1, width + 2, 5);
         g.fillStyle(entity.owner === 0 ? 0x89c9de : 0xf18c78);

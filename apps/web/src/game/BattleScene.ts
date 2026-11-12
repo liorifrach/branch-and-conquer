@@ -7,6 +7,7 @@ import * as selection from "../input/selection";
 import { sound } from "../audio";
 import { MatchLoop } from "./MatchLoop";
 import { view } from "./session";
+import { preloadUnitSheets } from "../art/units3d";
 import { resetDiagnostics } from "../diagnostics";
 export class BattleScene extends Phaser.Scene {
   private markReady!: () => void;
@@ -19,6 +20,9 @@ export class BattleScene extends Phaser.Scene {
   private readonly loop = new MatchLoop();
   constructor() {
     super("battlefield");
+  }
+  preload(): void {
+    preloadUnitSheets(this);
   }
   create(): void {
     this.battlefieldRenderer = new BattlefieldRenderer(this);
