@@ -4,7 +4,7 @@ import { view } from "../game/session";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 export class EffectsRenderer {
-  private lastEvent = "";
+  private nextSoundTick = 0;
   render(state: GameState, g: Phaser.GameObjects.Graphics): void {
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
@@ -27,19 +27,20 @@ export class EffectsRenderer {
         g.fillStyle(age < 5 ? 0xffd095 : 0x27352d, (18 - age) / 22);
         g.fillCircle(x, y, 7 + age * 1.2);
       }
-      const key = `${event.tick}-${event.entityId}-${event.type}`;
-      if (age === 0 && key !== this.lastEvent && view.started && !view.paused) {
-        if (
-          event.type === "shot" ||
+      if (
+        event.tick >= this.nextSoundTick &&
+        view.started &&
+        !view.paused &&
+        (event.type === "shot" ||
           event.type === "destroyed" ||
-          event.type === "produced"
-        )
-          sound(event.type);
-        this.lastEvent = key;
-      }
+          event.type === "produced")
+      )
+        sound(event.type);
     }
+    // step() has finished every tick before state.tick when rendering begins.
+    this.nextSoundTick = state.tick;
   }
   reset(): void {
-    this.lastEvent = "";
+    this.nextSoundTick = 0;
   }
 }
