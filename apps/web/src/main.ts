@@ -16,31 +16,33 @@ import { view } from "./game/session";
 import { $ } from "./ui/dom";
 mountLayout(document.querySelector<HTMLDivElement>("#app")!);
 const game = startRenderer($("game"));
-void battle.ready.then(() => {
-  $<HTMLButtonElement>("start").disabled = false;
-  $<HTMLButtonElement>("home").disabled = false;
-});
-$("game").querySelector("canvas")?.setAttribute("aria-label", "Battlefield");
-bindControls(battle);
-const panel = new CommandPanel(battle);
-const uiTimer = window.setInterval(() => panel.update(), 100);
-const minimap = new Minimap(
-  $<HTMLCanvasElement>("minimap"),
-  () => battle.camera as BattlefieldCamera | undefined,
-);
-let minimapFrame = 0;
-const drawMinimap = (now: number) => {
-  minimap.render(view.state, now);
+if (game) {
+  void battle.ready.then(() => {
+    $<HTMLButtonElement>("start").disabled = false;
+    $<HTMLButtonElement>("home").disabled = false;
+  });
+  $("game").querySelector("canvas")?.setAttribute("aria-label", "Battlefield");
+  bindControls(battle);
+  const panel = new CommandPanel(battle);
+  const uiTimer = window.setInterval(() => panel.update(), 100);
+  const minimap = new Minimap(
+    $<HTMLCanvasElement>("minimap"),
+    () => battle.camera as BattlefieldCamera | undefined,
+  );
+  let minimapFrame = 0;
+  const drawMinimap = (now: number) => {
+    minimap.render(view.state, now);
+    minimapFrame = window.requestAnimationFrame(drawMinimap);
+  };
   minimapFrame = window.requestAnimationFrame(drawMinimap);
-};
-minimapFrame = window.requestAnimationFrame(drawMinimap);
-window.addEventListener(
-  "pagehide",
-  () => {
-    window.clearInterval(uiTimer);
-    window.cancelAnimationFrame(minimapFrame);
-    game.destroy(true);
-  },
-  { once: true },
-);
-if (import.meta.env.DEV) installObservations(battle);
+  window.addEventListener(
+    "pagehide",
+    () => {
+      window.clearInterval(uiTimer);
+      window.cancelAnimationFrame(minimapFrame);
+      game.destroy(true);
+    },
+    { once: true },
+  );
+  if (import.meta.env.DEV) installObservations(battle);
+}

@@ -1,0 +1,93 @@
+import {
+  TILE,
+  type CommandResult,
+  type GameState,
+  type PlayerId,
+  type Point,
+} from "@bac/shared";
+import { MINE_COST, MINE_DAMAGE, MINE_LIMIT } from "@bac/content";
+import { availableCredits } from "../commands/available-credits";
+
+function sameTile(position: Point, tileX: number, tileY: number): boolean {
+  return (
+    Math.floor(position.x / TILE) === tileX &&
+    Math.floor(position.y / TILE) === tileY
+  );
+}
+
+function placement(
+  state: GameState,
+  owner: PlayerId,
+  sentinelId: unknown,
+  queued: boolean,
+) {
+  const sentinel = state.entities.find(
+    (e) =>
+      e.id === sentinelId &&
+      e.owner === owner &&
+      e.kind === "soldier" &&
+      e.health > 0,
+  );
+  if (!sentinel)
+    return { ok: false, reason: "Select one of your Sentinels." } as const;
+  const tileX = Math.floor(sentinel.x / TILE),
+    tileY = Math.floor(sentinel.y / TILE);
+  if (state.mines.some((m) => m.tileX === tileX && m.tileY === tileY))
+    return { ok: false, reason: "This tile already has a mine." } as const;
+  const pending = queued
+    ? state.commands.filter(
+        (c) => c.playerId === owner && c.type === "place-mine",
+      )
+    : [];
+  if (
+    pending.some((c) => c.type === "place-mine" && c.sentinelId === sentinelId)
+  )
+    return { ok: false, reason: "Mine placement is already queued." } as const;
+  if (
+    pending.length + state.mines.filter((m) => m.owner === owner).length >=
+    MINE_LIMIT
+  )
+    return { ok: false, reason: "Active mine limit reached." } as const;
+  const credits = queued
+    ? availableCredits(state, owner)
+    : state.players[owner].credits;
+  if (credits < MINE_COST)
+    return { ok: false, reason: "Not enough credits." } as const;
+  return { ok: true, mine: { owner, tileX, tileY } } as const;
+}
+
+export function validateMine(
+  state: GameState,
+  owner: PlayerId,
+  sentinelId: unknown,
+): CommandResult {
+  const result = placement(state, owner, sentinelId, true);
+  return result.ok ? { ok: true } : result;
+}
+
+export function placeMine(
+  state: GameState,
+  owner: PlayerId,
+  sentinelId: number,
+): void {
+  const result = placement(state, owner, sentinelId, false);
+  if (!result.ok) return;
+  state.players[owner].credits -= MINE_COST;
+  state.mines.push(result.mine);
+}
+
+export function resolveMines(state: GameState): void {
+  if (!state.mines.length) return;
+  state.mines = state.mines.filter((mine) => {
+    const target = state.entities.find(
+      (e) =>
+        e.owner !== mine.owner &&
+        e.kind !== "headquarters" &&
+        e.health > 0 &&
+        sameTile(e, mine.tileX, mine.tileY),
+    );
+    if (!target) return true;
+    target.health -= MINE_DAMAGE;
+    return false;
+  });
+}

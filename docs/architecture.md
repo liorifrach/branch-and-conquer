@@ -53,6 +53,10 @@ The 40×28 map uses deterministic breadth-first shortest paths on a uniform-cost
 
 This implementation has limits worth considering when proposing navigation work: it has no formation planner, routes can be inefficient in dense traffic, and an open tile in a disconnected area can remain unreachable until the order is replaced or stopped. Move and attack-move orders aimed at rock or a building footprint resolve to a nearby open tile and complete there. Establish a reproducible scenario before treating a particular interaction as a confirmed defect.
 
+## Browser graphics support
+
+The battlefield requires WebGL. Renderer startup acquires the context that Phaser will use and selects `Phaser.WEBGL` explicitly; there is no Canvas fallback. Null, rejected or already-lost contexts show an accessible support message with a full-page Retry before match controls, UI timers, the minimap loop or development observations are installed. The existing Phaser handling of context loss during a running match is unchanged. Headless verification uses software WebGL, while the unavailable-device scenarios deliberately disable or reject context creation. Canvas feature parity is outside the supported platform contract.
+
 ## Content and presentation
 
 Unit definitions are the source of names, descriptions, costs, production times, categories, and behavior selection. Production buttons, availability validation, and controls use that catalog. Commands check attack/harvest capabilities instead of a particular unit name. `systems/units.ts` dispatches the existing combat, harvesting, and stationary behaviors; new mechanics can introduce new systems or change these contracts.

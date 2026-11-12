@@ -83,8 +83,8 @@ export function sheetFrame(kind: EntityKind, facing: number): number {
  * Rocks and crystals share one sheet. `frames` lists where each group is, and
  * `origin` is the middle of an object's base inside a frame. Each crystal
  * frame has an exhausted version `depletedOffset` frames later, drawn when its
- * deposit is empty. It is a separate image rather than a tint, because the
- * Canvas renderer (used when WebGL is unavailable) ignores tints.
+ * deposit is empty. It is a separate baked image rather than a runtime tint,
+ * so the exhausted look comes from the same reproducible bake as the rest.
  */
 export const TERRAIN_SHEET = {
   texture: "terrain-3d",

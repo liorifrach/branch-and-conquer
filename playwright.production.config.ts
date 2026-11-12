@@ -5,7 +5,7 @@ export default defineConfig({
   ...base,
   testIgnore: [],
   outputDir: "test-results/production",
-  testMatch: "**/production.spec.ts",
+  testMatch: ["**/production.spec.ts", "**/renderer-support.spec.ts"],
   use: {
     ...base.use,
     baseURL: process.env.BAC_BASE_URL || "http://127.0.0.1:4173",

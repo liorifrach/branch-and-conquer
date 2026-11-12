@@ -4,10 +4,15 @@ export default defineConfig({
   outputDir: "test-results/development",
   testIgnore: "**/production.spec.ts",
   fullyParallel: false,
-  // Match the isolated maintainer container's two-CPU allocation.
-  workers: 2,
+  // One software WebGL browser plus its driver shares the two-CPU container.
+  // Run both viewport projects sequentially; retain original assertion budgets.
+  workers: 1,
   use: {
     baseURL: "http://127.0.0.1:5173",
+    // Exercise the supported GPU API in isolated/headless environments too.
+    launchOptions: {
+      args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+    },
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },

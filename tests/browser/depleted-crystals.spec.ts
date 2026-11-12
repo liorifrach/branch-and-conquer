@@ -1,8 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// A deposit's crystals must look exhausted once it is empty, with both of
-// Phaser's renderers. Phaser.AUTO falls back to the Canvas renderer when WebGL
-// is unavailable, and that renderer ignores sprite tints (#35 review).
+// A deposit's crystals must look exhausted once it is empty, and full again
+// after a restart. Measured from the pixels the game actually draws.
 
 const PLAYER_HQ = 1;
 /** The deposit next to the player's base, in view at the starting camera. */
@@ -81,62 +80,38 @@ const exhaust = (page: Page) =>
     view.state.map.deposits.find((d) => d.id === id)!.amount = 0;
   }, DEPOSIT);
 
-for (const renderer of ["Canvas", "WebGL"] as const)
-  test(`an exhausted deposit's crystals look exhausted (${renderer} renderer)`, async ({
-    playwright,
-    baseURL,
-    viewport,
-  }) => {
-    test.setTimeout(60000);
-    // A separate browser, so WebGL can be switched off for the Canvas case.
-    const browser = await playwright.chromium.launch({
-      args:
-        renderer === "Canvas" ? ["--disable-webgl", "--disable-3d-apis"] : [],
-    });
-    const page = await browser.newPage({
-      baseURL,
-      viewport: viewport ?? undefined,
-    });
-    const errors: string[] = [];
-    page.on("pageerror", (error) => errors.push(error.message));
-    await page.goto("/");
-    await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
-    // A 2D context on the game canvas means Phaser chose the Canvas renderer.
-    const canvas = await page.evaluate(
-      () =>
-        !!document
-          .querySelector<HTMLCanvasElement>("#game canvas")!
-          .getContext("2d"),
-    );
-    expect(canvas).toBe(renderer === "Canvas");
-    await page.getByRole("button", { name: "Start skirmish" }).click();
-    await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
-    // Paused, nothing moves; frames are still drawn.
-    await page.getByRole("button", { name: /^Pause/ }).click();
+test("an exhausted deposit's crystals look exhausted", async ({ page }) => {
+  test.setTimeout(60000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+  // Paused, nothing moves; frames are still drawn.
+  await page.getByRole("button", { name: /^Pause/ }).click();
 
-    const full = await crystalPixels(page);
-    expect(full, "full crystals are visible").toBeGreaterThan(300);
+  const full = await crystalPixels(page);
+  expect(full, "full crystals are visible").toBeGreaterThan(300);
 
-    await exhaust(page);
-    expect(
-      (await state(page)).map.deposits.find((d) => d.id === DEPOSIT)!.amount,
-    ).toBe(0);
-    await expect
-      .poll(() => crystalPixels(page), {
-        message: "bright crystals disappear once the deposit is empty",
-      })
-      .toBeLessThan(full / 10);
+  await exhaust(page);
+  expect(
+    (await state(page)).map.deposits.find((d) => d.id === DEPOSIT)!.amount,
+  ).toBe(0);
+  await expect
+    .poll(() => crystalPixels(page), {
+      message: "bright crystals disappear once the deposit is empty",
+    })
+    .toBeLessThan(full / 10);
 
-    // A restart brings back full deposits, and their full crystals.
-    await page.getByRole("button", { name: "Restart skirmish" }).click();
-    await expect
-      .poll(
-        async () =>
-          (await state(page)).map.deposits.find((d) => d.id === DEPOSIT)!
-            .amount,
-      )
-      .toBeGreaterThan(0);
-    await expect.poll(() => crystalPixels(page)).toBeGreaterThan(full * 0.9);
-    expect(errors).toEqual([]);
-    await browser.close();
-  });
+  // A restart brings back full deposits, and their full crystals.
+  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  await expect
+    .poll(
+      async () =>
+        (await state(page)).map.deposits.find((d) => d.id === DEPOSIT)!.amount,
+    )
+    .toBeGreaterThan(0);
+  await expect.poll(() => crystalPixels(page)).toBeGreaterThan(full * 0.9);
+  expect(errors).toEqual([]);
+});

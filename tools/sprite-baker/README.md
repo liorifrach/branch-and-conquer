@@ -60,7 +60,7 @@ Frame `i` shows the unit facing the screen angle `i × 22.5°`, measured like th
 - **Sentinel.** The model is animated, but the game shows one still pose per direction: the first moment of `Idle_Shoot`, with the rifle raised. The model carries every weapon of its kit, and all but one are hidden. Its helmet and vest share one material, `Character_Main`, which is painted in a deep shade of the team color.
 - **Headquarters.** The main container's material, `Blue`, is painted in the team color.
 - **Harvester.** The rover has one textured material and no separate part for a team color, so the whole model is tinted toward the team color and stands on a team ring.
-- **Rocks and crystals.** The rendered pixels are recolored (`recolor` in `pixels.js`): rocks to a grey-green stone and crystals to a muted green, to match the map's earlier look. The crystals are baked a second time in a dark, dull green (`depleted`) for empty deposits. The game switches to those frames rather than tinting the sprites, because Phaser's Canvas renderer, used when WebGL is unavailable, does not draw tints.
+- **Rocks and crystals.** The rendered pixels are recolored (`recolor` in `pixels.js`): rocks to a grey-green stone and crystals to a muted green, to match the map's earlier look. The crystals are baked a second time in a dark, dull green (`depleted`) for empty deposits. The game switches to those frames rather than tinting the sprites at runtime.
 - Every figure gets a one-pixel dark outline. Units also get a ground shadow and, where set, a ring in the game's team color.
 
 ## Adding another sprite

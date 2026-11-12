@@ -134,6 +134,9 @@
   border-radius: 2px;
   font-size: 10px;
 }
+#place-mine {
+  grid-column: 1 / -1;
+}
 .order-actions button.active {
   border-color: var(--accent);
   color: var(--accent);

@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import type { Entity } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
+import { validateCommand } from "@bac/simulation";
 import { view } from "../game/session";
 import { describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
@@ -37,6 +38,23 @@ export class SelectionPanel {
         portraitImage(this.scene, first!.kind, first!.owner) ??
         source.toDataURL();
       this.portraitKey = key;
+    }
+    const mine = $<HTMLButtonElement>("place-mine");
+    mine.hidden = selected.length !== 1 || first?.kind !== "soldier";
+    if (!mine.hidden && first) {
+      const result = validateCommand(view.state, {
+        type: "place-mine",
+        playerId: 0,
+        tick: view.state.tick,
+        sentinelId: first.id,
+      });
+      mine.disabled = !view.started || view.paused || !result.ok;
+      mine.title = view.paused
+        ? "Resume the match to place a mine."
+        : result.ok
+          ? "Place a visible crystal mine on this tile."
+          : result.reason;
+      mine.setAttribute("aria-description", mine.title);
     }
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;

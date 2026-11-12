@@ -18,7 +18,14 @@ export interface BattleEvent {
   owner: PlayerId;
 }
 
+export interface CrystalMine {
+  owner: PlayerId;
+  tileX: number;
+  tileY: number;
+}
+
 export interface GameState {
+  mines: CrystalMine[];
   version: 1;
   seed: number;
   randomState: number;

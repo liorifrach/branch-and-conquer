@@ -12,6 +12,10 @@ const controlFiles = new Set([
   "AGENTS.md",
   "CONTRIBUTING.md",
   "docs/maintainer-workflow.md",
+  // Platform startup/support only. Gameplay remains student-owned.
+  "apps/web/src/main.ts",
+  "apps/web/src/game/create-renderer.ts",
+  "apps/web/src/game/renderer-support.ts",
   ".npmrc",
   ".nvmrc",
   "pnpm-lock.yaml",
