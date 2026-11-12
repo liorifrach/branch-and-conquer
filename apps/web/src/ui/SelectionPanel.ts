@@ -4,6 +4,7 @@ import { DEFINITIONS } from "@bac/content";
 import { view } from "../game/session";
 import { describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
+import { portraitImage } from "../art/units3d";
 export class SelectionPanel {
   private portraitKey = "";
   constructor(private readonly scene: Phaser.Scene) {}
@@ -32,7 +33,9 @@ export class SelectionPanel {
       const source = this.scene.textures
         .get(key)
         .getSourceImage() as HTMLCanvasElement;
-      $<HTMLImageElement>("portrait").src = source.toDataURL();
+      $<HTMLImageElement>("portrait").src =
+        portraitImage(this.scene, first!.kind, first!.owner) ??
+        source.toDataURL();
       this.portraitKey = key;
     }
     $("portrait").hidden = !first;

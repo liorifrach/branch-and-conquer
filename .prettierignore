@@ -4,3 +4,5 @@ node_modules
 output
 test-results
 playwright-report
+# Third-party source model, kept byte for byte (its checksum is verified).
+tools/sprite-baker/models/*.gltf
