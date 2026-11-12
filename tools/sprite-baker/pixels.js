@@ -181,6 +181,14 @@ const RECOLOR = {
     const [, s, l] = toHsl(r, g, b);
     return fromHsl(0.22, s * 0.62, l * 0.84);
   },
+  /**
+   * An exhausted crystal: the crystal green darkened toward a dull grey-green
+   * (0x6f7a6a), the tint the game used for an empty deposit.
+   */
+  depleted(r, g, b) {
+    const [gr, gg, gb] = RECOLOR.green(r, g, b);
+    return [(gr * 0x6f) / 255, (gg * 0x7a) / 255, (gb * 0x6a) / 255];
+  },
   /** Grey-green stone, like the rocks drawn by hand before. */
   stone(r, g, b) {
     const light = 0.3 * r + 0.59 * g + 0.11 * b;

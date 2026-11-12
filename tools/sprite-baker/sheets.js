@@ -62,7 +62,8 @@ const SOLDIER_WEAPONS = [
  * - `facing`: screen angle the model's front points at; `forward`: extra yaw
  *   if the model's front is not +Z; `yaw`: a fixed yaw instead of `facing`.
  * - `pose`: animation clip and moment (0..1); `hide`: node names not drawn.
- * - `recolor`: "green" or "stone", applied to the rendered pixels.
+ * - `recolor`: "green", "depleted" or "stone", applied to the rendered
+ *   pixels.
  */
 export const SHEETS = {
   soldier: {
@@ -150,6 +151,35 @@ export const SHEETS = {
         size: 0.45,
         yaw: 2.4,
         recolor: "green",
+      },
+      // The same four crystals again, as they look once a deposit is empty.
+      {
+        model: "crystal-big",
+        fit: "footprint",
+        size: 0.75,
+        yaw: 0.6,
+        recolor: "depleted",
+      },
+      {
+        model: "crystal-big",
+        fit: "footprint",
+        size: 0.75,
+        yaw: 2.4,
+        recolor: "depleted",
+      },
+      {
+        model: "crystal-small",
+        fit: "footprint",
+        size: 0.45,
+        yaw: 0.6,
+        recolor: "depleted",
+      },
+      {
+        model: "crystal-small",
+        fit: "footprint",
+        size: 0.45,
+        yaw: 2.4,
+        recolor: "depleted",
       },
     ],
   },

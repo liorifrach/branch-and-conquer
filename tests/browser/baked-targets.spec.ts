@@ -58,24 +58,36 @@ async function inView(page: Page, point: { x: number; y: number }) {
   );
 }
 
-test("selects the baked headquarters and harvester and orders a harvest on baked crystals", async ({
-  page,
-}) => {
-  // Many real clicks, each followed by a polled check.
-  test.setTimeout(120000);
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await start(page);
-  const all = await entities(page),
-    harvester = all.find((e) => e.owner === 0 && e.kind === "harvester")!;
+/**
+ * One scenario per zoom level, each with its own time budget and an explicit
+ * check that the camera really is farther out or closer in than at the start.
+ * Each wheel step changes the zoom by a tenth.
+ */
+for (const [name, wheelSteps] of [
+  ["the starting zoom", 0],
+  ["a zoomed-out view", 4],
+  ["a zoomed-in view", -3],
+] as const)
+  test(`selects the baked headquarters and harvester at ${name}`, async ({
+    page,
+  }) => {
+    // Several real clicks, each followed by a polled check.
+    test.setTimeout(60000);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await start(page);
+    const all = await entities(page),
+      harvester = all.find((e) => e.owner === 0 && e.kind === "harvester")!;
 
-  for (const wheel of [0, 200, -200]) {
-    if (wheel) {
+    if (wheelSteps) {
       const before = await zoom(page),
         at = await screen(page, PLAYER_HQ);
       await page.mouse.move(at.x, at.y);
-      for (let i = 0; i < 3; i++) await page.mouse.wheel(0, wheel);
-      await expect.poll(() => zoom(page)).not.toBeCloseTo(before, 2);
+      for (let i = 0; i < Math.abs(wheelSteps); i++)
+        await page.mouse.wheel(0, wheelSteps > 0 ? 200 : -200);
+      if (wheelSteps > 0)
+        await expect.poll(() => zoom(page)).toBeLessThan(before * 0.75);
+      else await expect.poll(() => zoom(page)).toBeGreaterThan(before * 1.2);
     }
     const scale = await zoom(page);
     // The headquarters: its position, and a point on its walls above it.
@@ -97,7 +109,26 @@ test("selects the baked headquarters and harvester and orders a harvest on baked
       })
       .toEqual([harvester.id]);
     await expect(page.locator("#selection-title")).toHaveText("Harvester");
-  }
+    expect(errors).toEqual([]);
+  });
+
+test("a right-click on another deposit's baked crystals orders a harvest there", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await start(page);
+  const harvester = (await entities(page)).find(
+    (e) => e.owner === 0 && e.kind === "harvester",
+  )!;
+  await expect
+    .poll(async () => {
+      const at = await screen(page, harvester.id);
+      await page.mouse.click(at.x, at.y);
+      return selected(page);
+    })
+    .toEqual([harvester.id]);
 
   // With the harvester selected, a right-click on another deposit's crystals
   // orders a harvest there.

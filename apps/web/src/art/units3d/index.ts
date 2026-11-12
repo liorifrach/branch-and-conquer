@@ -81,7 +81,10 @@ export function sheetFrame(kind: EntityKind, facing: number): number {
 
 /**
  * Rocks and crystals share one sheet. `frames` lists where each group is, and
- * `origin` is the middle of an object's base inside a frame.
+ * `origin` is the middle of an object's base inside a frame. Each crystal
+ * frame has an exhausted version `depletedOffset` frames later, drawn when its
+ * deposit is empty. It is a separate image rather than a tint, because the
+ * Canvas renderer (used when WebGL is unavailable) ignores tints.
  */
 export const TERRAIN_SHEET = {
   texture: "terrain-3d",
@@ -93,6 +96,7 @@ export const TERRAIN_SHEET = {
     largeCrystals: [4, 5],
     smallCrystals: [6, 7],
   },
+  depletedOffset: 4,
 } as const;
 
 export function preloadSheets(scene: Phaser.Scene): void {

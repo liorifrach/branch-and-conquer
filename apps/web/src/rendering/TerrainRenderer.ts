@@ -8,8 +8,6 @@ const CRYSTALS_PER_DEPOSIT = 7;
 const DEPOSIT_SPREAD = { x: 34, y: 22 };
 /** Rocks are drawn a little smaller than a frame so each stays near its tile. */
 const ROCK_SCALE = 0.86;
-/** Tint of a deposit with nothing left to harvest. */
-const DEPLETED_TINT = 0x6f7a6a;
 
 /**
  * Draws rocks and crystals as baked sprites standing on the ground. Each one
@@ -18,7 +16,11 @@ const DEPLETED_TINT = 0x6f7a6a;
  */
 export class TerrainRenderer {
   private rocks: Phaser.GameObjects.Image[] = [];
-  private crystals = new Map<number, Phaser.GameObjects.Image[]>();
+  /** Crystal images of each deposit, with the frame each shows while full. */
+  private crystals = new Map<
+    number,
+    { image: Phaser.GameObjects.Image; frame: number }[]
+  >();
   private depleted = new Map<number, boolean>();
 
   constructor(
@@ -57,38 +59,39 @@ export class TerrainRenderer {
             ),
           );
     for (const deposit of map.deposits) {
-      const images: Phaser.GameObjects.Image[] = [];
+      const crystals: { image: Phaser.GameObjects.Image; frame: number }[] = [];
       for (let i = 0; i < CRYSTALS_PER_DEPOSIT; i++) {
         const large = i % 3 !== 2;
-        images.push(
-          place(
+        const frame = pick(large ? frames.largeCrystals : frames.smallCrystals);
+        crystals.push({
+          frame,
+          image: place(
             deposit.x * scale + (random() * 2 - 1) * DEPOSIT_SPREAD.x,
             deposit.y * scale + (random() * 2 - 1) * DEPOSIT_SPREAD.y,
-            pick(large ? frames.largeCrystals : frames.smallCrystals),
+            frame,
             displaySize * (0.7 + random() * 0.25),
           ),
-        );
+        });
       }
-      this.crystals.set(deposit.id, images);
+      this.crystals.set(deposit.id, crystals);
     }
   }
 
-  /** Greys out the crystals of deposits that have run out. */
+  /** Shows exhausted crystals on deposits that have run out. */
   render(state: GameState): void {
     for (const deposit of state.map.deposits) {
       const depleted = deposit.amount <= 0;
       if (this.depleted.get(deposit.id) === depleted) continue;
       this.depleted.set(deposit.id, depleted);
-      for (const image of this.crystals.get(deposit.id) ?? [])
-        if (depleted) image.setTint(DEPLETED_TINT);
-        else image.clearTint();
+      for (const { image, frame } of this.crystals.get(deposit.id) ?? [])
+        image.setFrame(depleted ? frame + TERRAIN_SHEET.depletedOffset : frame);
     }
   }
 
   reset(map: Battlefield, seed: number): void {
     for (const image of this.rocks) image.destroy();
-    for (const images of this.crystals.values())
-      for (const image of images) image.destroy();
+    for (const crystals of this.crystals.values())
+      for (const { image } of crystals) image.destroy();
     this.rocks = [];
     this.crystals.clear();
     this.depleted.clear();
