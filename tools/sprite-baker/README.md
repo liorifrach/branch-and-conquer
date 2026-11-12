@@ -22,12 +22,19 @@ It prints the `origin` (where the feet are inside a frame). Copy it into `apps/w
 
 ## Reproducing the committed sheets
 
-Chromium renders with SwiftShader, its built-in software renderer, on every platform (`--use-angle=swiftshader`). No GPU or display is needed, so the tool also runs in a container.
+The tool is built so that the same inputs give the same pixels on any machine:
 
-- On the same platform, a bake is byte-for-byte repeatable: `--check` reports `identical to the committed sheet`.
-- On a different CPU architecture, software rendering can round a few edge pixels differently. `--check` then reports how many pixels differ and by how much, and passes when at most 2% of pixels differ and no color channel differs by more than 24 of 255. Larger differences fail with exit code 1.
+- **Rendering.** Chromium renders with SwiftShader, its built-in software renderer (`--use-angle=swiftshader`), on every platform. No GPU or display is needed, so the tool also runs in a container. The driver's own antialiasing is off; edges are smoothed by rendering each frame at 4× size and averaging.
+- **Everything after rendering** is plain arithmetic in `pixels.js`: the 4× averaging, the ground shadow, the team ring, the outline, and the layering. The 2D canvas is not used, because its scaling and antialiasing differ between platforms.
+- **The PNG files** are written by `png.mjs` (8-bit RGBA, no row filtering), not by the browser.
 
-The committed sheets were baked on macOS (arm64) with the Chromium that the pinned `@playwright/test` installs.
+`--check` bakes again and compares with the committed sheets:
+
+- identical bytes pass;
+- identical pixels with different PNG compression pass, and the output says so;
+- otherwise it prints how many pixels differ and by how much, and fails (exit code 1) unless at most 2% of pixels differ and no color channel differs by more than 24 of 255.
+
+The committed sheets were baked on macOS (arm64) with the Chromium that the pinned `@playwright/test` installs. An earlier version of this tool used the 2D canvas for scaling and drawing, and its sheets did not reproduce on Linux arm64 (about 12.6% of pixels differed). The canvas steps were replaced for that reason. **The current pipeline has been verified on macOS only**; if a Linux bake still differs, the remaining cause would be SwiftShader's rendering itself, and `--check` prints the renderer name and the measured difference.
 
 ## Options
 

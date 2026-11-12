@@ -9,6 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { createServer } from "vite";
+import { decodePng, encodePng } from "./png.mjs";
 
 /** SHA-256 of the unmodified source model recorded in ASSETS.md. */
 const MODEL_SHA256 =
@@ -65,43 +66,65 @@ try {
   await page.waitForFunction(() => typeof window.bake === "function");
   const started = Date.now();
   const result = await page.evaluate(() => window.bake());
-  const png = (dataUrl) => Buffer.from(dataUrl.split(",")[1], "base64");
   console.log(
     JSON.stringify({
       seconds: (Date.now() - started) / 1000,
+      renderer: result.renderer,
       triangles: result.triangles,
       frame: result.frame,
       directions: result.directions,
       origin: result.origin,
     }),
   );
+  const { width, height } = result;
+  const ground = [0x3d, 0x56, 0x38];
+  const contact = Buffer.alloc(width * height * 2 * 4);
   for (const team of [0, 1]) {
-    const baked = png(result.sheets[team]);
+    const rgba = Buffer.from(result.sheets[team], "base64");
+    // Contact sheet: both teams on the game's ground color, for review.
+    for (let i = 0; i < rgba.length; i += 4) {
+      const alpha = rgba[i + 3] / 255,
+        o = team * rgba.length + i;
+      for (let k = 0; k < 3; k++)
+        contact[o + k] = Math.round(
+          rgba[i + k] * alpha + ground[k] * (1 - alpha),
+        );
+      contact[o + 3] = 255;
+    }
+    const baked = encodePng(width, height, rgba);
     if (!check) {
       await mkdir(game, { recursive: true });
       await writeFile(sheetPath(team), baked);
       console.log(`soldier-${team}.png ${(baked.length / 1024).toFixed(0)} KB`);
       continue;
     }
-    const committed = await readFile(sheetPath(team));
-    if (baked.equals(committed)) {
+    const file = await readFile(sheetPath(team));
+    if (baked.equals(file)) {
       console.log(`soldier-${team}.png identical to the committed sheet`);
       continue;
     }
-    const diff = await page.evaluate(
-      ([a, b]) => window.compare(a, b),
-      [
-        result.sheets[team],
-        `data:image/png;base64,${committed.toString("base64")}`,
-      ],
-    );
+    const committed = decodePng(file);
+    let differing = 0,
+      largest = 0;
+    const sameSize = committed.width === width && committed.height === height;
+    if (sameSize)
+      for (let i = 0; i < rgba.length; i += 4) {
+        let delta = 0;
+        for (let k = 0; k < 4; k++)
+          delta = Math.max(
+            delta,
+            Math.abs(rgba[i + k] - committed.rgba[i + k]),
+          );
+        if (delta) differing++;
+        largest = Math.max(largest, delta);
+      }
+    const total = width * height;
     const within =
-      diff.sameSize &&
-      diff.largest <= TOLERANCE.largest &&
-      diff.differing / diff.total <= TOLERANCE.share;
+      sameSize &&
+      largest <= TOLERANCE.largest &&
+      differing / total <= TOLERANCE.share;
     console.log(
-      `soldier-${team}.png ${within ? "within tolerance" : "DIFFERS"}: ` +
-        `${diff.differing} of ${diff.total} pixels differ, largest channel difference ${diff.largest}`,
+      `soldier-${team}.png ${!sameSize ? "DIFFERS in size" : differing === 0 ? "has identical pixels (the PNG compression differs)" : `${within ? "within tolerance" : "DIFFERS"}: ${differing} of ${total} pixels differ, largest channel difference ${largest}`}`,
     );
     failed ||= !within;
   }
@@ -110,7 +133,7 @@ try {
     await mkdir(review, { recursive: true });
     await writeFile(
       path.join(review, "contact-sheet.png"),
-      png(result.contact),
+      encodePng(width, height * 2, contact),
     );
   }
 } finally {
