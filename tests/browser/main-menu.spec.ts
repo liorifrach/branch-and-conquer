@@ -284,9 +284,16 @@ test("a pause toggle right after a dialog closes is not overwritten by the late 
     openPausingDialog("help-dialog");
     const dialog = document.getElementById("help-dialog") as HTMLDialogElement;
     let closeEventSeen = false;
-    dialog.addEventListener("close", () => (closeEventSeen = true), {
-      once: true,
-    });
+    const closed = new Promise<void>((resolve) =>
+      dialog.addEventListener(
+        "close",
+        () => {
+          closeEventSeen = true;
+          resolve();
+        },
+        { once: true },
+      ),
+    );
     dialog.close();
     // The queued close event has not run yet, but the state is restored.
     await Promise.resolve();
@@ -301,12 +308,22 @@ test("a pause toggle right after a dialog closes is not overwritten by the late 
     };
     document.body.dispatchEvent(new KeyboardEvent("keydown", key));
     document.body.dispatchEvent(new KeyboardEvent("keyup", key));
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    return { before, restoredEarly, closeEventSeen, after: view.paused };
+    // Wait for the queued close event itself, not a fixed delay: on a slow
+    // machine it can arrive later than any chosen wait.
+    await closed;
+    return { before, restoredEarly, closeEventSeen };
   });
   expect(result.before).toBe(false);
   expect(result.restoredEarly).toBe(true);
   expect(result.closeEventSeen).toBe(true);
   // Space paused the match after closing, and the close event kept it.
-  expect(result.after).toBe(true);
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const sessionModule = "/src/game/session.ts";
+        const { view } = await import(/* @vite-ignore */ sessionModule);
+        return view.paused;
+      }),
+    )
+    .toBe(true);
 });
