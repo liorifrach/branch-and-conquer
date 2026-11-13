@@ -4,6 +4,7 @@ import { production } from "./systems/production";
 import { updateUnit } from "./systems/units";
 import { resolveOutcome } from "./systems/outcome";
 import { resolveMines } from "./systems/mines";
+import { resolveAirstrikes } from "./systems/airstrikes";
 
 export function step(state: GameState): void {
   if (state.outcome !== "playing") return;
@@ -16,6 +17,7 @@ export function step(state: GameState): void {
     if (entity.kind !== "headquarters" && entity.health > 0)
       updateUnit(state, entity);
   resolveMines(state);
+  resolveAirstrikes(state);
   resolveOutcome(state);
   state.events = state.events.filter((e) => state.tick - e.tick < 40);
   state.tick++;

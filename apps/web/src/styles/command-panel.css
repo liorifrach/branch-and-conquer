@@ -134,7 +134,8 @@
   border-radius: 2px;
   font-size: 10px;
 }
-#place-mine {
+#place-mine,
+#airstrike {
   grid-column: 1 / -1;
 }
 .order-actions button.active {

@@ -9,6 +9,12 @@ export interface CommandBase {
 export type GameCommand =
   | (CommandBase & { type: "place-mine"; sentinelId: number })
   | (CommandBase & {
+      type: "airstrike";
+      headquartersId: number;
+      tileX: number;
+      tileY: number;
+    })
+  | (CommandBase & {
       type: "move" | "attack-move";
       entityIds: number[];
       destination: Point;

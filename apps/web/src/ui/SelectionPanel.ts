@@ -1,7 +1,8 @@
 import type Phaser from "phaser";
 import type { Entity } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { validateCommand } from "@bac/simulation";
+import { airstrikeAvailability, validateCommand } from "@bac/simulation";
+import { targetingAirstrike } from "../input/airstrike";
 import { view } from "../game/session";
 import { describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
@@ -56,6 +57,23 @@ export class SelectionPanel {
           : result.reason;
       mine.setAttribute("aria-description", mine.title);
     }
+    const airstrike = $<HTMLButtonElement>("airstrike");
+    airstrike.hidden = selected.length !== 1 || first?.kind !== "headquarters";
+    const targeting = targetingAirstrike();
+    airstrike.setAttribute("aria-pressed", String(targeting));
+    airstrike.classList.toggle("active", targeting);
+    if (!airstrike.hidden && first) {
+      const ready = airstrikeAvailability(view.state, 0, first.id);
+      airstrike.disabled =
+        !view.started ||
+        view.paused ||
+        view.state.outcome !== "playing" ||
+        (!targeting && !ready.ok);
+      airstrike.title = ready.ok
+        ? "Choose the center of a three-tile flyover."
+        : ready.reason;
+      airstrike.setAttribute("aria-description", airstrike.title);
+    }
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
     $<HTMLButtonElement>("attack-move").disabled =
@@ -67,6 +85,6 @@ export class SelectionPanel {
       view.paused ||
       !view.started;
     $("attack-move").classList.toggle("active", view.attackMode);
-    $("game").classList.toggle("attack-cursor", view.attackMode);
+    $("game").classList.toggle("attack-cursor", view.attackMode || targeting);
   }
 }
