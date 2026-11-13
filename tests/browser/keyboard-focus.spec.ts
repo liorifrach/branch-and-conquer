@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   acceptedCommands,
   clickCounts,
+  closeManual,
   countClicks,
   focusBody,
   focusedTag,
@@ -93,21 +94,33 @@ test("only Space leaves keyboard capture: focused buttons get it, the page does 
 
 test("Space on the page pauses once per press and never scrolls, even when held", async ({
   page,
+  browser,
 }) => {
   test.setTimeout(120000);
-  // Positive control, before the game opens: the same fixture without the
-  // game scrolls on Space.
-  const control = await page.context().newPage();
-  await control.setContent(
-    '<body style="margin:0"><div style="height:3000px">Scroll fixture</div></body>',
-  );
+  const fixture =
+    '<body style="margin:0"><div style="height:3000px">Scroll fixture</div></body>';
+  // Positive control: the same fixture without the game scrolls on Space. It
+  // runs in its own browser context, so it is the active page of its window.
+  // A second page in the game's context can stay a background tab whose
+  // scrolling never runs, which made this check depend on page order.
+  const controlContext = await browser.newContext();
+  const control = await controlContext.newPage();
+  await control.setContent(fixture);
   await control.keyboard.press("Space");
   await expect
     .poll(() => control.evaluate(() => window.scrollY))
     .toBeGreaterThan(0);
-  await control.close();
+  await controlContext.close();
+
   const errors = await startRunning(page);
+  await page.bringToFront();
   const scrollY = () => page.evaluate(() => window.scrollY);
+  // Scrolling would start after the key event, so wait before concluding
+  // that nothing scrolled.
+  const expectNoScroll = async () => {
+    await page.waitForTimeout(300);
+    expect(await scrollY()).toBe(0);
+  };
 
   // A deliberately scrollable page: the game layout itself does not scroll.
   await page.addStyleTag({
@@ -125,14 +138,20 @@ test("Space on the page pauses once per press and never scrolls, even when held"
       document.scrollingElement!.clientHeight,
   );
   expect(range).toBeGreaterThan(0);
+  // Same-page positive control: keyboard scrolling works on this page.
+  // PageDown is not a game key, so it scrolls natively.
+  await focusBody(page);
+  await page.keyboard.press("PageDown");
+  await expect.poll(scrollY).toBeGreaterThan(0);
   await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(scrollY).toBe(0);
 
   await recordKeydowns(page);
   await focusBody(page);
   for (const expected of [true, false, true]) {
     await page.keyboard.press("Space");
     expect(await paused(page)).toBe(expected);
-    expect(await scrollY()).toBe(0);
+    await expectNoScroll();
   }
   expect(await takeKeydowns(page)).toEqual(
     [1, 2, 3].map(() => ({ code: "Space", repeat: false, prevented: true })),
@@ -145,7 +164,7 @@ test("Space on the page pauses once per press and never scrolls, even when held"
   expect(held.map((k) => k.repeat)).toEqual([false, true, true, true, true]);
   expect(held.every((k) => k.prevented)).toBe(true);
   expect(await paused(page)).toBe(false);
-  expect(await scrollY()).toBe(0);
+  await expectNoScroll();
 
   // A focused button still activates once, without scrolling.
   await countClicks(page, ["pause"]);
@@ -153,7 +172,7 @@ test("Space on the page pauses once per press and never scrolls, even when held"
   await page.keyboard.press("Space");
   expect((await clickCounts(page)).pause).toBe(1);
   expect(await paused(page)).toBe(true);
-  expect(await scrollY()).toBe(0);
+  await expectNoScroll();
   expect(errors).toEqual([]);
 });
 
@@ -211,9 +230,12 @@ test("the Field manual closes with Space or Enter and restores the earlier pause
       await ui(manual).toBeVisible();
       await ui(close).toBeFocused();
       expect(await paused(page)).toBe(true);
-      await page.keyboard.press(key);
-      await ui(manual).toBeHidden();
-      await expect.poll(() => paused(page)).toBe(startPaused);
+      await closeManual(page, () => page.keyboard.press(key));
+      await expect(manual).toBeHidden();
+      expect(
+        await paused(page),
+        `${key} from ${startPaused ? "paused" : "running"} play`,
+      ).toBe(startPaused);
       if (startPaused) {
         await focusBody(page);
         await page.keyboard.press("Space");

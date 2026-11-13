@@ -118,3 +118,24 @@ export const focusBody = (page: Page) =>
 /** The tag name of the focused element, for recording focus fixup. */
 export const focusedTag = (page: Page) =>
   page.evaluate(() => document.activeElement?.tagName ?? "none");
+
+/**
+ * Runs an action that closes the Field manual and waits for the dialog's
+ * close event, which restores the earlier pause state. The event is queued
+ * after the dialog hides; until it runs, the pause state is not final.
+ */
+export async function closeManual(page: Page, action: () => Promise<unknown>) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __manualClosed: boolean };
+    w.__manualClosed = false;
+    document
+      .getElementById("help-dialog")!
+      .addEventListener("close", () => (w.__manualClosed = true), {
+        once: true,
+      });
+  });
+  await action();
+  await page.waitForFunction(
+    () => (window as unknown as { __manualClosed: boolean }).__manualClosed,
+  );
+}

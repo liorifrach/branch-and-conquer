@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   clickCounts,
+  closeManual,
   countClicks,
   openGame,
   startMatch,
@@ -225,16 +226,15 @@ test("Space closing the Field manual restores the pause state when more keys fol
     if (startPaused) await page.getByRole("button", { name: /^Pause/ }).click();
     await page.getByRole("button", { name: "How to play" }).click();
     await ui(manual).toBeVisible();
-    await activateWithinOneFrame(
-      page,
-      '#help-dialog button[aria-label="Close field manual"]',
+    await closeManual(page, () =>
+      activateWithinOneFrame(
+        page,
+        '#help-dialog button[aria-label="Close field manual"]',
+      ),
     );
     await settle(page);
-    await ui(manual).toBeHidden();
-    // The dialog's close event restores the earlier pause state.
-    await expect
-      .poll(async () => (await viewFlags(page)).paused)
-      .toBe(startPaused);
+    await expect(manual).toBeHidden();
+    expect((await viewFlags(page)).paused).toBe(startPaused);
   }
   expect(errors).toEqual([]);
 });
