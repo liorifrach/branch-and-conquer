@@ -82,24 +82,35 @@ export function startRepair(state: GameState, command: RepairCommand): void {
   const building = state.entities.find((e) => e.id === buildingId)!;
   const missing = building.maxHealth - building.health;
   state.players[owner].credits -= repairPrice(building);
-  building.repair = {
-    remaining: REPAIR_TICKS,
-    perTick: Math.ceil(missing / REPAIR_TICKS),
-  };
+  building.repair = { remaining: REPAIR_TICKS, amount: missing };
   building.nextRepairTick = state.tick + REPAIR_COOLDOWN_TICKS;
 }
 
-/** Restores health on buildings under repair; damage still applies meanwhile. */
+/** Health restored on the given tick (1-based) of a repair of `amount`. */
+export function repairStep(amount: number, tick: number): number {
+  // Integer shares of the paid amount that sum exactly to it over the
+  // fixed duration, so no rounding speeds up or inflates the repair.
+  return (
+    Math.floor((amount * tick) / REPAIR_TICKS) -
+    Math.floor((amount * (tick - 1)) / REPAIR_TICKS)
+  );
+}
+
+/**
+ * Restores the paid amount evenly over exactly REPAIR_TICKS. Damage still
+ * applies meanwhile; healing never exceeds full health, and health lost to
+ * incoming fire is not covered by the repair already bought.
+ */
 export function resolveRepairs(state: GameState): void {
   for (const building of state.entities) {
     const repair = building.repair;
     if (!repair || building.health <= 0) continue;
+    const tick = REPAIR_TICKS - repair.remaining + 1;
     building.health = Math.min(
       building.maxHealth,
-      building.health + repair.perTick,
+      building.health + repairStep(repair.amount, tick),
     );
     repair.remaining--;
-    if (repair.remaining <= 0 || building.health >= building.maxHealth)
-      building.repair = null;
+    if (repair.remaining <= 0) building.repair = null;
   }
 }

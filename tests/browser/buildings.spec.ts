@@ -162,3 +162,79 @@ test("a finished turret guards the base and is cleared on restart", async ({
   );
   expect((await state(page)).players[0].nextBuildTick).toBe(0);
 });
+
+test("Build and Airstrike targeting cancel each other; the last choice decides the click", async ({
+  page,
+}) => {
+  const build = page.getByRole("button", { name: /Build Turret/ });
+  const airstrike = page.getByRole("button", { name: /Airstrike/ });
+  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  await page.mouse.click(hq.x, hq.y);
+  const site = await tilePoint(page, 10, 13);
+  const spent = async () => {
+    const s = await state(page);
+    return 360 + s.players[0].gathered - s.players[0].credits;
+  };
+
+  // Build → Airstrike: only Airstrike stays armed, and the click buys a flight.
+  await build.click();
+  await airstrike.click();
+  await expect(build).toHaveAttribute("aria-pressed", "false");
+  await expect(airstrike).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.click(site.x, site.y);
+  await expect.poll(spent).toBe(150);
+  const s = await state(page);
+  expect(s.entities.some((e) => e.kind === "turret")).toBe(false);
+  expect(
+    s.airstrikes.length +
+      s.commands.filter((c) => c.type === "airstrike").length,
+  ).toBe(1);
+  await expect(airstrike).toHaveAttribute("aria-pressed", "false");
+  await expect(build).toHaveAttribute("aria-pressed", "false");
+});
+
+test("Airstrike → Build switches to placement, and cancelling leaves no hidden mode", async ({
+  page,
+}) => {
+  const build = page.getByRole("button", { name: /Build Turret/ });
+  const airstrike = page.getByRole("button", { name: /Airstrike/ });
+  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  await page.mouse.click(hq.x, hq.y);
+  const site = await tilePoint(page, 10, 13);
+  const empty = await tilePoint(page, 9, 15);
+  const spent = async () => {
+    const s = await state(page);
+    return 360 + s.players[0].gathered - s.players[0].credits;
+  };
+
+  // Escape after each mode: the next click buys nothing.
+  for (const mode of [build, airstrike]) {
+    await page.mouse.click(hq.x, hq.y);
+    await mode.click();
+    await page.keyboard.press("Escape");
+    await expect(mode).toHaveAttribute("aria-pressed", "false");
+    await page.mouse.click(site.x, site.y);
+  }
+  // Right click after each mode: the next click buys nothing.
+  for (const mode of [build, airstrike]) {
+    await page.mouse.click(hq.x, hq.y);
+    await mode.click();
+    await page.mouse.click(empty.x, empty.y, { button: "right" });
+    await expect(mode).toHaveAttribute("aria-pressed", "false");
+    await page.mouse.click(site.x, site.y);
+  }
+  await page.waitForTimeout(300);
+  expect(await spent()).toBe(0);
+
+  // Airstrike → Build: only placement stays armed, and the click builds.
+  await page.mouse.click(hq.x, hq.y);
+  await airstrike.click();
+  await build.click();
+  await expect(airstrike).toHaveAttribute("aria-pressed", "false");
+  await expect(build).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.click(site.x, site.y);
+  await expect.poll(spent).toBe(270);
+  const s = await state(page);
+  expect(s.entities.filter((e) => e.kind === "turret")).toHaveLength(1);
+  expect(s.airstrikes).toEqual([]);
+});

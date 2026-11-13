@@ -26,4 +26,5 @@ export {
   repairCheck,
   repairCooldownRemaining,
   repairPrice,
+  repairStep,
 } from "./buildings/repair";

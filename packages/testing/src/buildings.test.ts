@@ -13,6 +13,7 @@ import {
   findPath,
   hashState,
   occupiesTile,
+  repairStep,
   restore,
   serialize,
   spawnEntity,
@@ -476,20 +477,82 @@ describe("repair", () => {
     }
   });
 
-  it("restores health over time, not instantly, and stops at full health", () => {
-    const start = 100,
-      missing = TURRET.health - start;
-    const { s, turret } = damagedTurret(start);
+  it("restores exactly the missing health over exactly 10 seconds", () => {
+    // Small, round and non-divisible amounts, including the review's cases.
+    for (const missing of [1, 7, 100, 201, 300, 399]) {
+      const { s, turret } = damagedTurret(TURRET.health - missing);
+      expect(repair(s, turret.id)).toEqual({ ok: true });
+      const healthAt: number[] = [];
+      for (let i = 0; i < REPAIR_TICKS; i++) {
+        step(s);
+        healthAt.push(turret.health);
+      }
+      // Never complete early, never overshoot, finish on the last tick.
+      expect(healthAt[REPAIR_TICKS - 2], `missing ${missing}`).toBeLessThan(
+        TURRET.health,
+      );
+      expect(healthAt[REPAIR_TICKS - 1], `missing ${missing}`).toBe(
+        TURRET.health,
+      );
+      expect(Math.max(...healthAt)).toBe(TURRET.health);
+      expect(turret.repair).toBeNull();
+      // Health rises steadily: about half restored at the halfway point.
+      expect(healthAt[REPAIR_TICKS / 2 - 1]! - (TURRET.health - missing)).toBe(
+        Math.floor(missing / 2),
+      );
+    }
+  });
+
+  it("splits the paid amount into whole steps that sum to it exactly", () => {
+    for (const amount of [1, 3, 199, 200, 201, 399, 400]) {
+      let total = 0;
+      for (let tick = 1; tick <= REPAIR_TICKS; tick++) {
+        const stepHeal = repairStep(amount, tick);
+        expect(stepHeal).toBeGreaterThanOrEqual(0);
+        total += stepHeal;
+      }
+      expect(total, `amount ${amount}`).toBe(amount);
+    }
+  });
+
+  it("under fire restores only what was paid for", () => {
+    // Fixture: one point of damage every tick, isolating the repair budget.
+    const { s, turret } = damagedTurret(TURRET.health - 1);
+    expect(repair(s, turret.id)).toEqual({ ok: true });
+    const paid = repairCost("turret", 1);
+    let damage = 0;
+    for (let i = 0; i < REPAIR_TICKS; i++) {
+      step(s);
+      turret.health -= 1;
+      damage++;
+    }
+    expect(paid).toBe(1);
+    // Started 1 below full, took 200 damage, was restored by exactly 1.
+    expect(turret.health).toBe(TURRET.health - 1 - damage + 1);
+  });
+
+  it("never heals above full health when damage stops mid-repair", () => {
+    const { s, turret } = damagedTurret(TURRET.health - 100);
     repair(s, turret.id);
-    step(s);
-    expect(turret.health).toBeGreaterThan(start);
-    expect(turret.health).toBeLessThan(start + missing / 10);
-    advance(s, REPAIR_TICKS / 2);
-    expect(turret.health).toBeGreaterThan(start + missing * 0.4);
-    expect(turret.health).toBeLessThan(TURRET.health);
-    advance(s, REPAIR_TICKS);
+    for (let i = 0; i < REPAIR_TICKS; i++) {
+      step(s);
+      expect(turret.health).toBeLessThanOrEqual(TURRET.health);
+    }
     expect(turret.health).toBe(TURRET.health);
-    expect(turret.repair).toBeNull();
+  });
+
+  it("continues identically from a snapshot taken during a repair", () => {
+    const { s, turret } = damagedTurret(TURRET.health - 201);
+    repair(s, turret.id);
+    advance(s, 73);
+    expect(turret.repair).not.toBeNull();
+    const copy = restore(serialize(s));
+    advance(s, REPAIR_TICKS);
+    advance(copy, REPAIR_TICKS);
+    expect(hashState(copy)).toBe(hashState(s));
+    expect(copy.entities.find((e) => e.id === turret.id)!.health).toBe(
+      TURRET.health,
+    );
   });
 
   it("enforces a per-building cooldown after a repair starts", () => {

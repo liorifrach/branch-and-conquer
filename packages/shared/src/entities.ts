@@ -58,8 +58,11 @@ export interface Entity extends Point {
   rally: Point;
   /** Construction ticks left; a building is inactive until this reaches 0. */
   construction: number;
-  /** An ongoing repair, restoring `perTick` health for `remaining` ticks. */
-  repair: { remaining: number; perTick: number } | null;
+  /**
+   * An ongoing repair: `amount` health was paid for and is restored evenly
+   * over the repair's fixed duration; `remaining` ticks are left.
+   */
+  repair: { remaining: number; amount: number } | null;
   /** First tick at which this building may start another repair. */
   nextRepairTick: number;
 }

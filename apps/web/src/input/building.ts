@@ -2,7 +2,7 @@ import { TILE, type ConstructibleKind, type Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { buildReadiness, siteCheck } from "@bac/simulation";
 import { issue, view } from "../game/session";
-import { cancelAirstrike } from "./airstrike";
+import { enterTargeting, registerTargeting } from "./targeting";
 
 /** Building being placed, if the player is choosing a site. */
 let placing: ConstructibleKind | undefined;
@@ -25,6 +25,7 @@ export function hoveredTile(): { tileX: number; tileY: number } | undefined {
 export function cancelPlacement(): void {
   placing = undefined;
 }
+registerTargeting("placement", cancelPlacement);
 
 /** Starts or stops choosing a site for `kind`. */
 export function togglePlacement(kind: ConstructibleKind): void {
@@ -40,7 +41,7 @@ export function togglePlacement(kind: ConstructibleKind): void {
     view.message = ready.reason;
     return;
   }
-  cancelAirstrike();
+  enterTargeting("placement");
   view.attackMode = false;
   placing = kind;
   view.message = `Choose a site for the ${DEFINITIONS[kind].name} near your headquarters. Escape or right click cancels.`;
