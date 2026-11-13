@@ -42,7 +42,6 @@ export function togglePlacement(kind: ConstructibleKind): void {
     return;
   }
   enterTargeting("placement");
-  view.attackMode = false;
   placing = kind;
   view.message = `Choose a site for the ${DEFINITIONS[kind].name} near your headquarters. Escape or right click cancels.`;
 }

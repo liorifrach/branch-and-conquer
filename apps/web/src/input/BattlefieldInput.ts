@@ -16,6 +16,7 @@ import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
 import { selectedUnits, stopSelected } from "./selection";
 import { rallySelectedHeadquarters } from "./rally";
+import { toggleAttackMove } from "./attack-move";
 import {
   assignControlGroup,
   controlGroupSlot,
@@ -59,11 +60,7 @@ export class BattlefieldInput {
         view.paused = !view.paused;
     });
     this.scene.input.keyboard!.on("keydown-E", (event: KeyboardEvent) => {
-      if (!event.repeat) {
-        cancelAirstrike();
-        cancelPlacement();
-        view.attackMode = !view.attackMode;
-      }
+      if (!event.repeat) toggleAttackMove();
     });
     this.scene.input.keyboard!.on("keydown-X", () => stopSelected());
     this.scene.input.keyboard!.on("keydown-H", () =>

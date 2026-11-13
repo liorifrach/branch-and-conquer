@@ -42,7 +42,6 @@ export function toggleAirstrike(): void {
   }
   enterTargeting("airstrike");
   targetingHQ = hq.id;
-  view.attackMode = false;
   view.message = "Click the center of the run. Escape or right click cancels.";
 }
 

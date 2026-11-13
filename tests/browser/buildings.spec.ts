@@ -112,9 +112,8 @@ test("builds a turret from the headquarters with preview, cancel and cooldown", 
   expect(errors).toEqual([]);
 });
 
-test("a finished turret guards the base and is cleared on restart", async ({
-  page,
-}, testInfo) => {
+/** Builds a turret at (10,13) through the UI and finishes its construction. */
+async function finishedTurret(page: Page) {
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
   await page.getByRole("button", { name: /Build Turret/ }).click();
@@ -123,9 +122,13 @@ test("a finished turret guards the base and is cleared on restart", async ({
   await page.mouse.click(site.x, site.y);
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.evaluate(() => window.__BAC__!.advance(260));
-  const built = await state(page);
-  const turret = built.entities.find((e) => e.kind === "turret")!;
+  const turret = (await state(page)).entities.find((e) => e.kind === "turret")!;
   expect(turret.construction).toBe(0);
+  return turret;
+}
+
+test("a finished turret guards the base", async ({ page }, testInfo) => {
+  const turret = await finishedTurret(page);
   // Battlefield clicks are ignored while paused.
   await page.getByRole("button", { name: /^Resume/ }).click();
   // The pause banner hides on the next panel update; wait so it cannot catch the click.
@@ -155,7 +158,18 @@ test("a finished turret guards the base and is cleared on restart", async ({
   await page.screenshot({
     path: `output/playwright/turret-built-${testInfo.project.name}.png`,
   });
-  await page.getByRole("button", { name: /^Pause/ }).click();
+});
+
+test("restart clears a finished turret and the build cooldown", async ({
+  page,
+}) => {
+  // Restart rebuilds the whole battlefield. In the maintainer's isolated
+  // 2-CPU container at 1920×1080 the trace measured ~12.4 s of game load
+  // before the test body and ~9.7 s for the Restart click and reset alone,
+  // so this scenario does nothing else and gets a bounded 60 s budget.
+  test.setTimeout(60_000);
+  await finishedTurret(page);
+  expect((await state(page)).players[0].nextBuildTick).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Restart skirmish" }).click();
   expect((await state(page)).entities.some((e) => e.kind === "turret")).toBe(
     false,
@@ -237,4 +251,73 @@ test("Airstrike → Build switches to placement, and cancelling leaves no hidden
   const s = await state(page);
   expect(s.entities.filter((e) => e.kind === "turret")).toHaveLength(1);
   expect(s.airstrikes).toEqual([]);
+});
+
+test("Attack move after Build issues the attack move instead of buying a turret", async ({
+  page,
+}) => {
+  const build = page.getByRole("button", { name: /Build Turret/ });
+  const attackMove = page.getByRole("button", { name: /Attack move/ });
+  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  const site = await tilePoint(page, 10, 13);
+  await page.mouse.click(hq.x, hq.y);
+  await build.click();
+  await expect(build).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: /Select combat units/ }).click();
+  await attackMove.click();
+  await expect(attackMove).toHaveClass(/active/);
+  await expect(page.locator("#message")).toHaveText(
+    "Attack move: click a destination on the battlefield.",
+  );
+  const before = await state(page);
+  const army = before.entities
+    .filter((e) => e.owner === 0 && e.kind === "soldier")
+    .map((e) => e.id);
+  expect(army).toHaveLength(3);
+  await page.mouse.click(site.x, site.y);
+  await expect
+    .poll(async () =>
+      (await state(page)).entities
+        .filter((e) => army.includes(e.id))
+        .map((e) => e.order.type),
+    )
+    .toEqual(["attack-move", "attack-move", "attack-move"]);
+  const after = await state(page);
+  expect(after.entities.some((e) => e.kind === "turret")).toBe(false);
+  expect(after.players[0].credits - after.players[0].gathered).toBe(
+    before.players[0].credits - before.players[0].gathered,
+  );
+  await expect(attackMove).not.toHaveClass(/active/);
+});
+
+test("Build after Attack move switches to placement, and the click builds", async ({
+  page,
+}) => {
+  const build = page.getByRole("button", { name: /Build Turret/ });
+  const attackMove = page.getByRole("button", { name: /Attack move/ });
+  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  const site = await tilePoint(page, 10, 13);
+  // While attack move is armed a battlefield click is its destination, so
+  // select the headquarters first and arm attack move with its E shortcut.
+  await page.mouse.click(hq.x, hq.y);
+  await expect(build).toBeEnabled();
+  await page.keyboard.press("e");
+  await expect(page.locator("#message")).toHaveText(
+    "Attack move: click a destination on the battlefield.",
+  );
+  await build.click();
+  await expect(build).toHaveAttribute("aria-pressed", "true");
+  await expect(attackMove).not.toHaveClass(/active/);
+  await page.mouse.click(site.x, site.y);
+  await expect
+    .poll(async () =>
+      (await state(page)).entities.filter((e) => e.kind === "turret"),
+    )
+    .toHaveLength(1);
+  const s = await state(page);
+  expect(
+    s.entities.filter(
+      (e) => e.owner === 0 && e.kind === "soldier" && e.order.type !== "idle",
+    ),
+  ).toEqual([]);
 });

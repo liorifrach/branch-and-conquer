@@ -2,19 +2,19 @@ import type { BattleScene } from "../game/BattleScene";
 import { headquarters } from "@bac/simulation";
 import { UNIT_KINDS } from "@bac/content";
 import { view, issue } from "../game/session";
-import { enableAudio } from "../audio";
 import { toggleAirstrike } from "../input/airstrike";
+import { toggleAttackMove } from "../input/attack-move";
 import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
 import { bindBuildButtons } from "./build-buttons";
+import { bindMainMenu } from "./main-menu";
+import { bindSettings, openPausingDialog } from "./settings-dialog";
 export function bindControls(battle: BattleScene): void {
   $("download-diagnostics").addEventListener("click", () =>
     downloadDiagnostics(view.state),
   );
-  $("start").addEventListener("click", () => {
-    $("start-screen").hidden = true;
-    battle.start();
-  });
+  bindSettings();
+  bindMainMenu(battle);
   $("restart").addEventListener("click", () => {
     $("result-screen").hidden = true;
     battle.restart();
@@ -38,32 +38,8 @@ export function bindControls(battle: BattleScene): void {
   });
   $("airstrike").addEventListener("click", toggleAirstrike);
   bindBuildButtons();
-  $("attack-move").addEventListener("click", () => {
-    view.attackMode = !view.attackMode;
-  });
-  let soundEnabled = localStorage.getItem("bac-sound") !== "off";
-  enableAudio(soundEnabled);
-  function updateSound() {
-    $("audio").setAttribute("aria-pressed", String(soundEnabled));
-    $("audio").textContent = soundEnabled ? "♪" : "♩";
-    $("audio").title = soundEnabled ? "Sound on" : "Sound off";
-  }
-  updateSound();
-  $("audio").addEventListener("click", () => {
-    soundEnabled = !soundEnabled;
-    enableAudio(soundEnabled);
-    localStorage.setItem("bac-sound", soundEnabled ? "on" : "off");
-    updateSound();
-  });
-  let pausedBeforeHelp = false;
-  $("help").addEventListener("click", () => {
-    pausedBeforeHelp = view.paused;
-    view.paused = true;
-    $<HTMLDialogElement>("help-dialog").showModal();
-  });
-  $("help-dialog").addEventListener("close", () => {
-    view.paused = pausedBeforeHelp;
-  });
+  $("attack-move").addEventListener("click", toggleAttackMove);
+  $("help").addEventListener("click", () => openPausingDialog("help-dialog"));
   for (const kind of UNIT_KINDS)
     $(`produce-${kind}`).addEventListener("click", () => {
       const hq = headquarters(view.state, 0);
