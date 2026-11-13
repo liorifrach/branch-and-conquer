@@ -6,23 +6,24 @@ Follow [CONTRIBUTING](../CONTRIBUTING.md) for reporting findings, recording clai
 
 ## Find the relevant module
 
-| Work area                                              | Source location                                                                                    |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| New unit definitions and balance                       | `packages/content/src/units/` and `rules.ts`                                                       |
-| Maps and terrain layout                                | `packages/content/src/maps/`                                                                       |
-| Input command validation and execution                 | `packages/simulation/src/commands/`                                                                |
-| Movement, harvesting, combat, production, and outcomes | Separate files in `packages/simulation/src/systems/`                                               |
-| Match initialization and tick order                    | `packages/simulation/src/create-game.ts` and `step.ts`                                             |
-| Entity, command, world, and state contracts            | Separate files in `packages/shared/src/`                                                           |
-| Opponent decisions                                     | `packages/computer-ai/src/`                                                                        |
-| Browser match lifecycle and simulation loop            | `apps/web/src/game/`                                                                               |
-| Selection, orders, keyboard, and pointer input         | `apps/web/src/input/`                                                                              |
-| Camera behavior                                        | `apps/web/src/camera/`                                                                             |
-| Entity drawing, feedback, and combat effects           | `apps/web/src/rendering/`                                                                          |
-| Unit artwork and terrain textures                      | `apps/web/src/art/`                                                                                |
-| Interface panels, controls, and layout                 | `apps/web/src/ui/`                                                                                 |
-| Interface styling                                      | Separate files in `apps/web/src/styles/`                                                           |
-| Behavioral regression scenarios                        | Separate command, economy, movement, combat, replay, and opponent files in `packages/testing/src/` |
+| Work area                                              | Source location                                                                                                                |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| New unit definitions and balance                       | `packages/content/src/units/` and `rules.ts`                                                                                   |
+| Maps and terrain layout                                | `packages/content/src/maps/`                                                                                                   |
+| Input command validation and execution                 | `packages/simulation/src/commands/`                                                                                            |
+| Movement, harvesting, combat, production, and outcomes | Separate files in `packages/simulation/src/systems/`                                                                           |
+| Match initialization and tick order                    | `packages/simulation/src/create-game.ts` and `step.ts`                                                                         |
+| Entity, command, world, and state contracts            | Separate files in `packages/shared/src/`                                                                                       |
+| Opponent decisions                                     | `packages/computer-ai/src/`                                                                                                    |
+| Browser match lifecycle and simulation loop            | `apps/web/src/game/`                                                                                                           |
+| Selection, orders, keyboard, and pointer input         | `apps/web/src/input/`                                                                                                          |
+| Camera behavior                                        | `apps/web/src/camera/`                                                                                                         |
+| Entity drawing, feedback, and combat effects           | `apps/web/src/rendering/`                                                                                                      |
+| Unit artwork and terrain textures                      | `apps/web/src/art/`                                                                                                            |
+| Interface panels, controls, and layout                 | `apps/web/src/ui/`                                                                                                             |
+| Almanac (troop and building guide)                     | `apps/web/src/ui/almanac-data.ts` reads stats from `DEFINITIONS` and `rules.ts`; add a role sentence to `ROLES` for a new kind |
+| Interface styling                                      | Separate files in `apps/web/src/styles/`                                                                                       |
+| Behavioral regression scenarios                        | Separate command, economy, movement, combat, replay, and opponent files in `packages/testing/src/`                             |
 
 This source map describes the current structure, which you are free to extend or redesign. Create new files, folders, classes, interfaces, packages, or entire systems as needed. You can move, replace, or remove existing code too; your ideas do not have to fit into the files listed here.
 
