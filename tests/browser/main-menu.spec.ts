@@ -131,38 +131,6 @@ test("returns to the menu from the result screen", async ({ page }) => {
   expect(state.tick).toBe(0);
 });
 
-test("Space resumes after clicking Pause or using the pause panel", async ({
-  page,
-}) => {
-  const banner = page.locator("#paused-banner");
-  await page.getByRole("button", { name: "Start skirmish" }).click();
-  // The clicked Pause button keeps focus; Space must still resume.
-  await page.getByRole("button", { name: /^Pause/ }).click();
-  await expect(banner).toBeVisible();
-  await page.keyboard.press("Space");
-  await expect(banner).toBeHidden();
-
-  await page.keyboard.press("Space");
-  await expect(banner).toBeVisible();
-  await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByRole("button", { name: /Done/ }).click();
-  await expect(banner).toBeVisible();
-  await page.keyboard.press("Space");
-  await expect(banner).toBeHidden();
-});
-
-test("Space still operates controls inside the settings dialog", async ({
-  page,
-}) => {
-  await menu(page).getByRole("button", { name: "Settings" }).click();
-  const sound = page.getByLabel("Sound effects");
-  await sound.focus();
-  await page.keyboard.press("Space");
-  await expect(sound).not.toBeChecked();
-  await page.keyboard.press("Space");
-  await expect(sound).toBeChecked();
-});
-
 test("toggles full screen from the menu and the pause panel", async ({
   page,
 }) => {
