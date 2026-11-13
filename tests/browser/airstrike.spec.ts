@@ -89,28 +89,35 @@ test("applies an airstrike queued immediately before a paused execution tick", a
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   const before = await page.evaluate(() => window.__BAC__!.snapshot().state);
-  // A development fixture holds the precise command/step boundary. The real
-  // pointer scenario above still covers aiming, cancellation and purchasing.
+  // The root-relative session module works from any checkout. Temporarily
+  // permit its legal UI command synchronously, then restore pause in the same
+  // JavaScript turn, before a simulation tick can consume the queued command.
+  // The pointer scenario above still covers aiming, cancellation and purchase.
   const queued = await page.evaluate(async () => {
     const session = "/src/game/session.ts";
-    const simulation = "/@fs/work/packages/simulation/src/index.ts";
-    const { view } = (await import(/* @vite-ignore */ session)) as {
-      view: { state: unknown };
+    const { view, issue } = (await import(/* @vite-ignore */ session)) as {
+      view: { paused: boolean };
+      issue: (command: unknown) => boolean;
     };
-    const { submitCommand } = (await import(/* @vite-ignore */ simulation)) as {
-      submitCommand: (state: unknown, command: unknown) => { ok: boolean };
-    };
-    return submitCommand(view.state, {
-      type: "airstrike",
-      playerId: 0,
-      tick: window.__BAC__!.snapshot().state.tick,
-      headquartersId: 1,
-      tileX: 20,
-      tileY: 8,
-    });
+    const paused = view.paused;
+    let ok = false;
+    try {
+      view.paused = false;
+      ok = issue({
+        type: "airstrike",
+        headquartersId: 1,
+        tileX: 20,
+        tileY: 8,
+      });
+    } finally {
+      view.paused = paused;
+    }
+    return { ok, paused: view.paused };
   });
   expect(queued.ok).toBe(true);
+  expect(queued.paused).toBe(true);
   const pending = await page.evaluate(() => window.__BAC__!.snapshot().state);
+  expect(pending.tick).toBe(before.tick);
   expect(pending.airstrikes).toEqual([]);
   expect(pending.commands.filter((c) => c.type === "airstrike")).toHaveLength(
     1,
