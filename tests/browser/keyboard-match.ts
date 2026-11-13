@@ -1,13 +1,30 @@
 import { expect, type CDPSession, type Page } from "@playwright/test";
 
 /**
- * Under SwiftShader WebGL, the first unit selection of a match blocks the main
- * thread for several seconds while the selection portrait is read back with
- * `toDataURL` (2.6 s at 1366×768 and 7.2 s at 1920×1080 in a CPU profile on
- * the two-CPU container). Interface timers cannot run meanwhile, so interface
- * assertions in keyboard tests allow for it.
+ * Timing budgets, from a traced run of every keyboard test at both viewport
+ * sizes (one worker, two-CPU container, SwiftShader WebGL, 2026-11-13) and an
+ * untraced full run the same day. The slow steps are:
+ * - loading the page and starting a match: up to 13.3 s at 1920×1080;
+ * - the first selection of a match, whose portrait readback blocks the main
+ *   thread for 2.6 s at 1366×768 and 7.2 s at 1920×1080 (issue #68);
+ * - a restart, which blocks it for 6.7–11.9 s at 1920×1080;
+ * - the result screen after a forced win: up to 4.6 s at 1920×1080.
+ *
+ * `ui` is only for an interface assertion straight after a first selection
+ * (measured waits up to 9.7 s) or for the result screen; other assertions
+ * keep the 5 s default.
  */
 export const ui = expect.configure({ timeout: 15000 });
+
+/**
+ * For keyboard tests whose longest run exceeded 20 s, all at 1920×1080
+ * (longest 31.6 s). The same test varied by up to 20 % between runs, so this
+ * is about twice the longest. Tests at or below 20 s keep the 30 s default.
+ */
+export const KEYBOARD_TEST_BUDGET = 60_000;
+
+/** For the one test with two restarts (longest run 36.8 s). */
+export const TWO_RESTART_BUDGET = 80_000;
 
 /** Opens the page and collects uncaught page errors. */
 export async function openGame(page: Page): Promise<string[]> {

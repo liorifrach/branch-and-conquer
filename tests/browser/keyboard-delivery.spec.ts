@@ -3,6 +3,7 @@ import {
   clickCounts,
   closeManual,
   countClicks,
+  KEYBOARD_TEST_BUDGET,
   openGame,
   startMatch,
   ui,
@@ -71,6 +72,7 @@ function pressWithinOneFrame(page: Page, keys: KeyName[], probe: Probe) {
 test("one E press toggles attack-move once when more keys follow in the same frame", async ({
   page,
 }) => {
+  test.setTimeout(KEYBOARD_TEST_BUDGET);
   const errors = await startMatch(page);
   // E down, E up, Q down, Q up: attack-move turns on and stays on.
   expect(await pressWithinOneFrame(page, ["E", "Q"], "attackMode")).toEqual([
@@ -82,13 +84,14 @@ test("one E press toggles attack-move once when more keys follow in the same fra
   await ui(page.locator("#game")).toHaveClass(/attack-cursor/);
   // Escape still clears the mode.
   await page.keyboard.press("Escape");
-  await ui(page.locator("#game")).not.toHaveClass(/attack-cursor/);
+  await expect(page.locator("#game")).not.toHaveClass(/attack-cursor/);
   expect(errors).toEqual([]);
 });
 
 test("one Space press toggles pause once when more keys follow in the same frame", async ({
   page,
 }) => {
+  test.setTimeout(KEYBOARD_TEST_BUDGET);
   const errors = await startMatch(page);
   // Space down, Space up, Q down, Q up: the match pauses and stays paused.
   expect(await pressWithinOneFrame(page, ["Space", "Q"], "paused")).toEqual([
@@ -104,6 +107,7 @@ test("one Space press toggles pause once when more keys follow in the same frame
 test("one X press issues one stop order when more keys follow in the same frame", async ({
   page,
 }) => {
+  test.setTimeout(KEYBOARD_TEST_BUDGET);
   const errors = await startMatch(page);
   // X down, X up, Q down, Q up: exactly one stop command is accepted.
   expect(await pressWithinOneFrame(page, ["X", "Q"], "stopCommands")).toEqual([
@@ -115,7 +119,7 @@ test("one X press issues one stop order when more keys follow in the same frame"
 test("real keyboard E then Q enters attack-move every time and Escape clears it", async ({
   page,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(KEYBOARD_TEST_BUDGET);
   const errors = await startMatch(page);
   const game = page.locator("#game");
   // The sequence from issue #31. Timing-dependent before the fix, so this
@@ -127,7 +131,7 @@ test("real keyboard E then Q enters attack-move every time and Escape clears it"
     await page.keyboard.press("KeyE");
     await page.keyboard.press("KeyQ");
     await page.waitForTimeout(200);
-    await ui(game).toHaveClass(/attack-cursor/);
+    await expect(game).toHaveClass(/attack-cursor/);
   }
   expect(errors).toEqual([]);
 });
@@ -176,7 +180,6 @@ const settle = (page: Page) => page.waitForTimeout(300);
 test("Space activating Start does not also pause when more keys follow in the same frame", async ({
   page,
 }) => {
-  test.setTimeout(120000);
   const errors = await openGame(page);
   await countClicks(page, ["start"]);
   await activateWithinOneFrame(page, "#start");
@@ -192,7 +195,7 @@ test("Space activating Start does not also pause when more keys follow in the sa
 test("Space activating the result Restart does not also pause in the same frame", async ({
   page,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(KEYBOARD_TEST_BUDGET);
   const errors = await openGame(page);
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
@@ -208,7 +211,7 @@ test("Space activating the result Restart does not also pause in the same frame"
   await countClicks(page, ["restart"]);
   await activateWithinOneFrame(page, "#restart");
   await settle(page);
-  await ui(page.locator("#result-screen")).toBeHidden();
+  await expect(page.locator("#result-screen")).toBeHidden();
   expect((await viewFlags(page)).paused).toBe(false);
   expect(await clickCounts(page)).toEqual({ restart: 1 });
   expect(errors).toEqual([]);
@@ -217,7 +220,7 @@ test("Space activating the result Restart does not also pause in the same frame"
 test("Space closing the Field manual restores the pause state when more keys follow in the same frame", async ({
   page,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(KEYBOARD_TEST_BUDGET);
   const errors = await openGame(page);
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
@@ -225,7 +228,7 @@ test("Space closing the Field manual restores the pause state when more keys fol
   for (const startPaused of [false, true]) {
     if (startPaused) await page.getByRole("button", { name: /^Pause/ }).click();
     await page.getByRole("button", { name: "How to play" }).click();
-    await ui(manual).toBeVisible();
+    await expect(manual).toBeVisible();
     await closeManual(page, () =>
       activateWithinOneFrame(
         page,

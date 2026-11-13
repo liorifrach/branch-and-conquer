@@ -11,6 +11,8 @@ import {
   recordKeydowns,
   startMatch,
   takeKeydowns,
+  KEYBOARD_TEST_BUDGET,
+  TWO_RESTART_BUDGET,
   ui,
   viewFlags,
   type BackToBackKey,
@@ -98,7 +100,7 @@ test("Space on the page pauses once per press and never scrolls, even when held"
   page,
   browser,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(KEYBOARD_TEST_BUDGET);
   const fixture =
     '<body style="margin:0"><div style="height:3000px">Scroll fixture</div></body>';
   // Positive control: the same fixture without the game scrolls on Space. It
@@ -181,7 +183,7 @@ test("Space on the page pauses once per press and never scrolls, even when held"
 test("Space and Enter activate a focused button exactly once and do nothing on the page", async ({
   page,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(KEYBOARD_TEST_BUDGET);
   const errors = await startRunning(page);
   await countClicks(page, ["pause", "select-army"]);
 
@@ -217,7 +219,7 @@ test("Space and Enter activate a focused button exactly once and do nothing on t
 test("the Field manual closes with Space or Enter and restores the earlier pause state", async ({
   page,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(KEYBOARD_TEST_BUDGET);
   const errors = await startRunning(page);
   const manual = page.locator("#help-dialog");
   const close = page.getByRole("button", { name: "Close field manual" });
@@ -229,8 +231,8 @@ test("the Field manual closes with Space or Enter and restores the earlier pause
         expect(await paused(page)).toBe(true);
       }
       await page.getByRole("button", { name: "How to play" }).click();
-      await ui(manual).toBeVisible();
-      await ui(close).toBeFocused();
+      await expect(manual).toBeVisible();
+      await expect(close).toBeFocused();
       expect(await paused(page)).toBe(true);
       await closeManual(page, () => page.keyboard.press(key));
       await expect(manual).toBeHidden();
@@ -250,7 +252,7 @@ test("the Field manual closes with Space or Enter and restores the earlier pause
 test("Start and Restart buttons hidden by their own activation are never activated again", async ({
   page,
 }) => {
-  test.setTimeout(180000);
+  test.setTimeout(TWO_RESTART_BUDGET);
   const errors = await openGame(page);
   await countClicks(page, ["start", "restart", "restart-match"]);
   const banner = page.locator("#paused-banner");
@@ -260,7 +262,7 @@ test("Start and Restart buttons hidden by their own activation are never activat
   // start. Presses inside those milliseconds are tested further below.
   await page.locator("#start").focus();
   await page.keyboard.press("Space");
-  await ui(page.locator("#start-screen")).toBeHidden();
+  await expect(page.locator("#start-screen")).toBeHidden();
   await expect.poll(() => focusedTag(page)).toBe("BODY");
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
   await page.keyboard.press("Enter");
@@ -269,10 +271,10 @@ test("Start and Restart buttons hidden by their own activation are never activat
   expect((await clickCounts(page)).start).toBe(1);
 
   // Space activates the pause banner's Restart skirmish, which then hides.
-  await ui(banner).toBeVisible();
+  await expect(banner).toBeVisible();
   await page.locator("#restart-match").focus();
   await page.keyboard.press("Space");
-  await ui(banner).toBeHidden();
+  await expect(banner).toBeHidden();
   expect(await paused(page)).toBe(false);
   await expect.poll(() => focusedTag(page)).toBe("BODY");
   await page.keyboard.press("Enter");
@@ -295,7 +297,7 @@ test("Start and Restart buttons hidden by their own activation are never activat
   await ui(result).toBeVisible();
   await page.locator("#restart").focus();
   await page.keyboard.press("Enter");
-  await ui(result).toBeHidden();
+  await expect(result).toBeHidden();
   await expect.poll(() => focusedTag(page)).toBe("BODY");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Space");
@@ -324,15 +326,6 @@ const pausedAfter = (second: BackToBackKey) => second === "Space";
 /** Without this precondition a case would pass with focus already moved. */
 const STALE = "the second key reached the hidden, still-focused control";
 
-/**
- * Activating a Restart blocks the main thread for the whole restart under
- * SwiftShader: 5.2–6.1 s at 1366×768 and 6.7–11.9 s at 1920×1080, measured as
- * the time until the activating key press is acknowledged. With loading and
- * starting a match (up to 13.3 s at 1920×1080), one restart case measured up
- * to 27 s, too close to the 30 s default, so these cases have 60 s.
- */
-const ONE_RESTART_BUDGET = 60_000;
-
 /** Ends the running match with a player victory. */
 const defeatEnemy = (page: Page) =>
   page.evaluate(async () => {
@@ -352,7 +345,7 @@ for (const [first, second] of BACK_TO_BACK)
     await countClicks(page, ["start"]);
     await page.locator("#start").focus();
     const keys = await pressBackToBack(page, first, second);
-    await ui(page.locator("#start-screen")).toBeHidden();
+    await expect(page.locator("#start-screen")).toBeHidden();
     expect(keys.secondTarget, STALE).toBe("BUTTON#start");
     expect((await clickCounts(page)).start).toBe(1);
     expect(await paused(page)).toBe(pausedAfter(second));
@@ -365,10 +358,10 @@ for (const second of ["Enter", "Space"] as const) {
   test(`Restart skirmish activated by Enter ignores ${second} pressed straight after it`, async ({
     page,
   }) => {
-    test.setTimeout(ONE_RESTART_BUDGET);
+    test.setTimeout(KEYBOARD_TEST_BUDGET);
     const errors = await startRunning(page);
     await page.keyboard.press("Space");
-    await ui(page.locator("#paused-banner")).toBeVisible();
+    await expect(page.locator("#paused-banner")).toBeVisible();
     await countClicks(page, ["restart-match"]);
     await page.locator("#restart-match").focus();
     const keys = await pressBackToBack(page, "Enter", second);
@@ -381,7 +374,7 @@ for (const second of ["Enter", "Space"] as const) {
   test(`Play again activated by Enter ignores ${second} pressed straight after it`, async ({
     page,
   }) => {
-    test.setTimeout(ONE_RESTART_BUDGET);
+    test.setTimeout(KEYBOARD_TEST_BUDGET);
     const errors = await startRunning(page);
     await defeatEnemy(page);
     const result = page.locator("#result-screen");
@@ -389,7 +382,7 @@ for (const second of ["Enter", "Space"] as const) {
     await countClicks(page, ["restart"]);
     await page.locator("#restart").focus();
     const keys = await pressBackToBack(page, "Enter", second);
-    await ui(result).toBeHidden();
+    await expect(result).toBeHidden();
     expect(keys.secondTarget, STALE).toBe("BUTTON#restart");
     expect((await clickCounts(page)).restart).toBe(1);
     expect(await paused(page)).toBe(pausedAfter(second));
@@ -400,7 +393,7 @@ for (const second of ["Enter", "Space"] as const) {
 test("controls hidden or disabled while focused submit nothing", async ({
   page,
 }) => {
-  test.setTimeout(180000);
+  test.setTimeout(KEYBOARD_TEST_BUDGET);
   const errors = await startRunning(page);
   await countClicks(page, ["airstrike", "attack-move"]);
 
@@ -412,7 +405,7 @@ test("controls hidden or disabled while focused submit nothing", async ({
   const before = await page.evaluate(() => window.__BAC__!.snapshot().state);
   await airstrike.focus();
   await page.keyboard.press("Escape");
-  await ui(airstrike).toBeHidden();
+  await expect(airstrike).toBeHidden();
   await expect.poll(() => focusedTag(page)).toBe("BODY");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Space");
@@ -431,7 +424,7 @@ test("controls hidden or disabled while focused submit nothing", async ({
   await ui(attackMove).toBeEnabled();
   await attackMove.focus();
   await page.keyboard.press("Escape");
-  await ui(attackMove).toBeDisabled();
+  await expect(attackMove).toBeDisabled();
   await expect.poll(() => focusedTag(page)).toBe("BODY");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Space");
@@ -454,7 +447,7 @@ test("held Space on a focused button activates it once", async ({ page }) => {
 });
 
 test("held E and X act once on the battlefield", async ({ page }) => {
-  test.setTimeout(120000);
+  test.setTimeout(KEYBOARD_TEST_BUDGET);
   const errors = await startMatch(page);
 
   // Held E toggles attack-move once.

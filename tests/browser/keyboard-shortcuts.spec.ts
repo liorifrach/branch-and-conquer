@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openGame, ui, viewFlags } from "./keyboard-match";
+import {
+  KEYBOARD_TEST_BUDGET,
+  openGame,
+  ui,
+  viewFlags,
+} from "./keyboard-match";
 
 const blur = (page: Page) =>
   page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -7,6 +12,7 @@ const blur = (page: Page) =>
 test("E cancels airstrike targeting for free and enters attack-move", async ({
   page,
 }) => {
+  test.setTimeout(KEYBOARD_TEST_BUDGET);
   const errors = await openGame(page);
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
@@ -15,11 +21,11 @@ test("E cancels airstrike targeting for free and enters attack-move", async ({
   const airstrike = page.getByRole("button", { name: /Airstrike/ });
   await ui(airstrike).toBeEnabled();
   await airstrike.click();
-  await ui(airstrike).toHaveAttribute("aria-pressed", "true");
+  await expect(airstrike).toHaveAttribute("aria-pressed", "true");
   const before = await page.evaluate(() => window.__BAC__!.snapshot().state);
 
   await page.keyboard.press("KeyE");
-  await ui(airstrike).toHaveAttribute("aria-pressed", "false");
+  await expect(airstrike).toHaveAttribute("aria-pressed", "false");
   expect((await viewFlags(page)).attackMode).toBe(true);
   // Cancelling spends nothing and launches nothing, now or later.
   await page.evaluate(() => window.__BAC__!.advance(40));
@@ -34,6 +40,7 @@ test("E cancels airstrike targeting for free and enters attack-move", async ({
 test("Space pauses and resumes a running match, but not before start or after the end", async ({
   page,
 }) => {
+  test.setTimeout(KEYBOARD_TEST_BUDGET);
   const errors = await openGame(page);
   const banner = page.locator("#paused-banner");
 
@@ -41,14 +48,14 @@ test("Space pauses and resumes a running match, but not before start or after th
   await blur(page);
   await page.keyboard.press("Space");
   expect(await viewFlags(page)).toEqual({ paused: false, attackMode: false });
-  await ui(page.locator("#start-screen")).toBeVisible();
+  await expect(page.locator("#start-screen")).toBeVisible();
 
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
   // Keyboard focus would otherwise stay on the hidden Start button.
   await blur(page);
   await page.keyboard.press("Space");
-  await ui(banner).toBeVisible();
+  await expect(banner).toBeVisible();
   const pausedAt = (await page.evaluate(() => window.__BAC__!.snapshot())).state
     .tick;
   await page.waitForTimeout(500);
@@ -56,7 +63,7 @@ test("Space pauses and resumes a running match, but not before start or after th
     (await page.evaluate(() => window.__BAC__!.snapshot())).state.tick,
   ).toBe(pausedAt);
   await page.keyboard.press("Space");
-  await ui(banner).toBeHidden();
+  await expect(banner).toBeHidden();
   await page.waitForFunction(
     (tick) => window.__BAC__!.snapshot().state.tick > tick,
     pausedAt,
@@ -76,6 +83,6 @@ test("Space pauses and resumes a running match, but not before start or after th
   await blur(page);
   await page.keyboard.press("Space");
   expect((await viewFlags(page)).paused).toBe(false);
-  await ui(banner).toBeHidden();
+  await expect(banner).toBeHidden();
   expect(errors).toEqual([]);
 });
