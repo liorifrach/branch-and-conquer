@@ -10,8 +10,10 @@
 
 /**
  * The button, disclosure summary or dialog that a key event's target belongs
- * to, if any. These handle Space and Enter natively. Links and form inputs are
- * not included: the page has none outside dialogs.
+ * to, if any. These handle Space and Enter natively. Links are not included:
+ * Space does not activate a link, so on the header's home link it stays the
+ * pause shortcut, and Enter still follows the link. Form inputs outside
+ * dialogs are not included either; the page has none.
  */
 export function focusedControl(target: EventTarget | null): HTMLElement | null {
   return (
