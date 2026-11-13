@@ -207,8 +207,10 @@ export async function pressBackToBack(
 
 /**
  * Runs an action that closes the Field manual and waits for the dialog's
- * close event, which restores the earlier pause state. The event is queued
- * after the dialog hides; until it runs, the pause state is not final.
+ * close event. `openPausingDialog` restores the earlier pause state as soon
+ * as the dialog's `open` attribute is removed (#59), and the close event is
+ * queued after that, so once it has run every close handler has finished
+ * and the pause state is final.
  */
 export async function closeManual(page: Page, action: () => Promise<unknown>) {
   await page.evaluate(() => {
