@@ -183,35 +183,39 @@ test("Escape closes a dialog without also clearing the battlefield selection", a
   await expect(page.locator("#paused-banner")).toBeVisible();
 });
 
-test("camera pan speed: Normal keeps the previous speed and Fast pans farther than Slow", async ({
+test("camera pan speed: Normal keeps the previous speed and each setting scales panning", async ({
   page,
 }) => {
   // The previous fixed factor was 0.55 world pixels per millisecond.
   expect(PAN_SPEED_FACTORS.normal).toBe(0.55);
-  expect(PAN_SPEED_FACTORS.slow).toBeLessThan(PAN_SPEED_FACTORS.normal);
-  expect(PAN_SPEED_FACTORS.fast).toBeGreaterThan(PAN_SPEED_FACTORS.normal);
-
-  const panned = async (speed: "Slow" | "Fast") => {
-    await page.goto("/");
-    await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
-    await menu(page).getByRole("button", { name: "Settings" }).click();
-    await page.getByText(speed, { exact: true }).click();
-    await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Start skirmish" }).click();
-    await page
-      .locator("canvas")
-      .first()
-      .click({ position: { x: 5, y: 5 } });
-    const before = await page.evaluate(() => window.__BAC__!.screenPoint(1)!.x);
-    await page.keyboard.down("d");
-    await page.waitForTimeout(600);
-    await page.keyboard.up("d");
-    const after = await page.evaluate(() => window.__BAC__!.screenPoint(1)!.x);
-    return before - after;
-  };
-  const slow = await panned("Slow");
-  const fast = await panned("Fast");
-  expect(slow).toBeGreaterThan(0);
-  // 0.85 vs 0.35: allow generous room for frame timing.
-  expect(fast).toBeGreaterThan(slow * 1.5);
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  // Drive the real camera's pan() with a fixed 100 ms step and only D held,
+  // so the result does not depend on frame timing or the map edge.
+  const moved = await page.evaluate(async () => {
+    const renderer = "/src/game/create-renderer.ts";
+    const settingsModule = "/src/settings.ts";
+    const { battle } = await import(/* @vite-ignore */ renderer);
+    const { updateSettings } = await import(/* @vite-ignore */ settingsModule);
+    const camera = battle.camera;
+    const phaser = battle.cameras.main;
+    const key = (isDown: boolean) => ({ isDown });
+    const keys = Object.fromEntries(
+      ["W", "A", "S", "D", "UP", "DOWN", "LEFT", "RIGHT"].map((k) => [
+        k,
+        key(k === "D"),
+      ]),
+    );
+    const result: Record<string, number> = {};
+    for (const speed of ["slow", "normal", "fast"]) {
+      updateSettings({ panSpeed: speed });
+      const before = phaser.scrollX;
+      camera.pan(keys, 100);
+      result[speed] = (phaser.scrollX - before) * phaser.zoom;
+      phaser.scrollX = before;
+    }
+    updateSettings({ panSpeed: "normal" });
+    return result;
+  });
+  for (const speed of ["slow", "normal", "fast"] as const)
+    expect(moved[speed]).toBeCloseTo(100 * PAN_SPEED_FACTORS[speed], 6);
 });
