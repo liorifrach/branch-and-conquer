@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { PAN_SPEED_FACTORS } from "../../apps/web/src/settings";
 
 const menu = (page: Page) =>
   page.getByRole("navigation", { name: "Main menu" });
@@ -153,4 +154,64 @@ test("toggles full screen from the menu and the pause panel", async ({
   await expect(pauseButton).toHaveText("Full screen");
   // Toggling full screen leaves the match paused.
   await expect(page.locator("#paused-banner")).toBeVisible();
+});
+
+test("Escape closes a dialog without also clearing the battlefield selection", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.getByRole("button", { name: /Select combat units/ }).click();
+  const selected = async () =>
+    (await page.evaluate(() => window.__BAC__!.snapshot().selected)).length;
+  await expect.poll(selected).toBe(3);
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  for (const open of ["Settings", "Field manual"] as const) {
+    if (open === "Settings")
+      await page
+        .locator("#paused-banner")
+        .getByRole("button", { name: "Settings" })
+        .click();
+    else await page.getByRole("button", { name: "How to play" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    if (open === "Settings")
+      await page.getByRole("slider", { name: "Volume" }).focus();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    expect(await selected()).toBe(3);
+  }
+  await expect(page.locator("#paused-banner")).toBeVisible();
+});
+
+test("camera pan speed: Normal keeps the previous speed and Fast pans farther than Slow", async ({
+  page,
+}) => {
+  // The previous fixed factor was 0.55 world pixels per millisecond.
+  expect(PAN_SPEED_FACTORS.normal).toBe(0.55);
+  expect(PAN_SPEED_FACTORS.slow).toBeLessThan(PAN_SPEED_FACTORS.normal);
+  expect(PAN_SPEED_FACTORS.fast).toBeGreaterThan(PAN_SPEED_FACTORS.normal);
+
+  const panned = async (speed: "Slow" | "Fast") => {
+    await page.goto("/");
+    await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
+    await menu(page).getByRole("button", { name: "Settings" }).click();
+    await page.getByText(speed, { exact: true }).click();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Start skirmish" }).click();
+    await page
+      .locator("canvas")
+      .first()
+      .click({ position: { x: 5, y: 5 } });
+    const before = await page.evaluate(() => window.__BAC__!.screenPoint(1)!.x);
+    await page.keyboard.down("d");
+    await page.waitForTimeout(600);
+    await page.keyboard.up("d");
+    const after = await page.evaluate(() => window.__BAC__!.screenPoint(1)!.x);
+    return before - after;
+  };
+  const slow = await panned("Slow");
+  const fast = await panned("Fast");
+  expect(slow).toBeGreaterThan(0);
+  // 0.85 vs 0.35: allow generous room for frame timing.
+  expect(fast).toBeGreaterThan(slow * 1.5);
 });

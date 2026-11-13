@@ -49,7 +49,11 @@ export function closeDialogsOnEscape(ids: string[]): void {
   for (const id of ids) {
     const dialog = $<HTMLDialogElement>(id);
     dialog.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && dialog.open) dialog.close();
+      if (event.key !== "Escape" || !dialog.open) return;
+      dialog.close();
+      // The dialog consumed this Escape: keep it from also reaching the
+      // battlefield's window listener (clear selection, cancel targeting).
+      event.stopPropagation();
     });
   }
 }
