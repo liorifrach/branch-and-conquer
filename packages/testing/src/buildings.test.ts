@@ -147,12 +147,36 @@ describe("placement integrity", () => {
       if (y !== 13) s.map.terrain[y * s.map.width + 11] = 1;
     const sealed = {
       ok: false,
-      reason: "That would seal off the route between the bases.",
+      reason: "That would wall off part of the map.",
     };
     expect(build(s, 11, 13)).toEqual(sealed);
     expect(build(s, 10, 13)).toEqual(sealed);
     // Narrowing the approach without closing it is allowed.
     expect(build(s, 9, 13)).toEqual({ ok: true });
+  });
+
+  it("never traps a pocket of open ground, even with two placements", () => {
+    // Pockets against rocks found in review: blue (11,18)+(10,19) would trap
+    // (11,19); red (29,8)+(28,9) would trap (28,8).
+    for (const [owner, first, second, pocket] of [
+      [0, [11, 18], [10, 19], [11, 19]],
+      [1, [29, 8], [28, 9], [28, 8]],
+    ] as const) {
+      const s = createGame();
+      s.players[owner].credits = 10_000;
+      expect(walkable(s, pocket[0], pocket[1])).toBe(true);
+      expect(build(s, first[0], first[1], owner)).toEqual({ ok: true });
+      step(s);
+      s.players[owner].nextBuildTick = 0;
+      expect(build(s, second[0], second[1], owner)).toEqual({
+        ok: false,
+        reason: "That would wall off part of the map.",
+      });
+      // The pocket stays reachable from the open map.
+      expect(
+        findPath(s, tileCenter(9, 13), tileCenter(pocket[0], pocket[1])).at(-1),
+      ).toEqual(tileCenter(pocket[0], pocket[1]));
+    }
   });
 
   it("cannot overspend through same-tick orders of every kind", () => {

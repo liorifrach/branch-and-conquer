@@ -100,53 +100,41 @@ export function siteCheck(
     )
       return { ok: false, reason: "Units are in the way." };
   }
-  if (!basesStayConnected(state, footprintTiles(kind, tileX, tileY)))
-    return {
-      ok: false,
-      reason: "That would seal off the route between the bases.",
-    };
+  if (!keepsMapConnected(state, footprintTiles(kind, tileX, tileY)))
+    return { ok: false, reason: "That would wall off part of the map." };
   return { ok: true };
 }
 
-/**
- * Sealing every route is not allowed: after blocking `extra` tiles, every
- * headquarters must still be reachable on foot from every other one. Search
- * starts from the open tiles around the first headquarters' footprint.
- */
-export function basesStayConnected(
+/** Tiles reachable on foot from the first headquarters' exits. */
+function reachableTiles(
   state: Readonly<GameState>,
-  extra: readonly { x: number; y: number }[],
-): boolean {
+  blocked: ReadonlySet<number>,
+): Uint8Array {
   const { width, height } = state.map;
-  const blocked = new Set(extra.map(({ x, y }) => y * width + x));
+  const seen = new Uint8Array(width * height);
   const open = (x: number, y: number) =>
     !blocked.has(y * width + x) && walkable(state as GameState, x, y);
-  const bases = state.entities.filter(
+  const hq = state.entities.find(
     (e): e is typeof e & { kind: "headquarters" } =>
       isBuilding(e) && e.kind === "headquarters",
   );
-  if (bases.length < 2) return true;
-  // Open tiles touching each headquarters' footprint.
-  const exits = bases.map((hq) => {
-    const { tileX, tileY } = tileOf(hq);
-    const ring = FOOTPRINT.headquarters + 1;
-    const tiles = new Set<number>();
-    for (let y = tileY - ring; y <= tileY + ring; y++)
-      for (let x = tileX - ring; x <= tileX + ring; x++)
-        if (
-          Math.max(Math.abs(x - tileX), Math.abs(y - tileY)) === ring &&
-          x >= 0 &&
-          y >= 0 &&
-          x < width &&
-          y < height &&
-          open(x, y)
-        )
-          tiles.add(y * width + x);
-    return tiles;
-  });
-  const seen = new Uint8Array(width * height);
-  const queue = [...exits[0]!];
-  for (const tile of queue) seen[tile] = 1;
+  if (!hq) return seen;
+  const { tileX, tileY } = tileOf(hq);
+  const ring = FOOTPRINT.headquarters + 1;
+  const queue: number[] = [];
+  for (let y = tileY - ring; y <= tileY + ring; y++)
+    for (let x = tileX - ring; x <= tileX + ring; x++)
+      if (
+        Math.max(Math.abs(x - tileX), Math.abs(y - tileY)) === ring &&
+        x >= 0 &&
+        y >= 0 &&
+        x < width &&
+        y < height &&
+        open(x, y)
+      ) {
+        seen[y * width + x] = 1;
+        queue.push(y * width + x);
+      }
   for (let read = 0; read < queue.length; read++) {
     const tile = queue[read]!;
     const x = tile % width,
@@ -166,7 +154,26 @@ export function basesStayConnected(
       queue.push(next);
     }
   }
-  return exits.slice(1).every((tiles) => [...tiles].some((t) => seen[t]));
+  return seen;
+}
+
+/**
+ * Walling off is not allowed: after blocking `extra` tiles, every tile that
+ * was reachable on foot must stay reachable (apart from the blocked tiles
+ * themselves). This keeps every route between the headquarters open and
+ * prevents trapping a pocket against rocks, for any footprint size.
+ */
+export function keepsMapConnected(
+  state: Readonly<GameState>,
+  extra: readonly { x: number; y: number }[],
+): boolean {
+  const width = state.map.width;
+  const blocked = new Set(extra.map(({ x, y }) => y * width + x));
+  const before = reachableTiles(state, new Set());
+  const after = reachableTiles(state, blocked);
+  for (let tile = 0; tile < before.length; tile++)
+    if (before[tile] && !after[tile] && !blocked.has(tile)) return false;
+  return true;
 }
 
 /** Full placement rules shared by validation, execution, the preview and the opponent. */

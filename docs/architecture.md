@@ -62,7 +62,7 @@ Buildings are entities whose definition has `category: "building"`. They occupy 
 
 The browser preview and the build buttons call the same `buildReadiness` and `siteCheck` functions as command validation, so they always agree with the simulation; an opponent strategy should use them too.
 
-A construction site blocks its tiles from the moment it is placed, and routes that cross it are re-planned. Placement never seals every route: `basesStayConnected` rejects a site if no path would remain between the headquarters. Sites must also leave units, crystals and the headquarters' exit ring free.
+A construction site blocks its tiles from the moment it is placed, and routes that cross it are re-planned. Placement never walls anything off: `keepsMapConnected` rejects a site if any tile reachable on foot before the placement (apart from the site itself) would become unreachable, which keeps every route between the headquarters open and prevents trapping a pocket against rocks. Sites must also leave units, crystals and the headquarters' exit ring free.
 
 To add a building: add its kind to `EntityKind` and `BuildingKind` in `shared/src/entities.ts`, write its definition in `content/src/units/`, register it in `DEFINITIONS`, and declare its footprint in `FOOTPRINT` (TypeScript requires one). It then gets placement, construction, cancel, the cooldown, blocking and a Build button automatically. Give it an existing behavior (`defense`, `stationary`) or add one in `simulation/src/systems/units.ts`, and add its artwork to `apps/web/src/art/presentation.ts`. Features that block tiles without being entities (walls, gates, destructible routes) should extend `blockedByStructure` so pathfinding and placement pick them up.
 
