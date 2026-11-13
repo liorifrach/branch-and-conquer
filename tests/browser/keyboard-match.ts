@@ -1,10 +1,11 @@
 import { expect, type Page } from "@playwright/test";
 
 /**
- * A one-time main-thread task of about five seconds follows the start of each
- * match in the two-CPU software-WebGL container (measured with a longtask
- * observer, with or without input). The interface timers cannot run during
- * it, so interface assertions in keyboard tests allow for it.
+ * Under SwiftShader WebGL, the first unit selection of a match blocks the main
+ * thread for several seconds while the selection portrait is read back with
+ * `toDataURL` (2.6 s at 1366×768 and 7.2 s at 1920×1080 in a CPU profile on
+ * the two-CPU container). Interface timers cannot run meanwhile, so interface
+ * assertions in keyboard tests allow for it.
  */
 export const ui = expect.configure({ timeout: 15000 });
 
