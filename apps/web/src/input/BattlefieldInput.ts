@@ -46,8 +46,16 @@ export class BattlefieldInput {
     this.keys = this.scene.input.keyboard!.addKeys(
       "W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,ESC,Q,H,F",
     ) as Record<string, Phaser.Input.Keyboard.Key>;
+    // Space is handled below. Phaser's global capture would also block Space
+    // inside dialogs (checkboxes, buttons), so prevent its default ourselves.
+    this.scene.input.keyboard!.removeCapture(
+      Phaser.Input.Keyboard.KeyCodes.SPACE,
+    );
     this.scene.input.keyboard!.on("keydown-SPACE", (event: KeyboardEvent) => {
-      if ((event.target as HTMLElement)?.closest("button,dialog")) return;
+      // Dialogs keep the browser's own Space behavior.
+      if ((event.target as HTMLElement)?.closest?.("dialog")) return;
+      // Elsewhere Space always pauses or resumes, even while a just-clicked
+      // button (such as Pause) still has focus, and must not also press it.
       event.preventDefault();
       if (view.started && view.state.outcome === "playing")
         view.paused = !view.paused;
