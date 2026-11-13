@@ -6,7 +6,7 @@ import { targetingAirstrike } from "../input/airstrike";
 import { view } from "../game/session";
 import { describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
-import { portraitImage } from "../art/units3d";
+import { unitPortrait } from "./production-portraits";
 export class SelectionPanel {
   private portraitKey = "";
   constructor(private readonly scene: Phaser.Scene) {}
@@ -32,12 +32,11 @@ export class SelectionPanel {
       `${maxHealth ? (health / maxHealth) * 100 : 0}%`;
     const key = first ? `${first.kind}-${first.owner}` : "";
     if (key !== this.portraitKey && this.scene?.textures?.exists(key)) {
-      const source = this.scene.textures
-        .get(key)
-        .getSourceImage() as HTMLCanvasElement;
-      $<HTMLImageElement>("portrait").src =
-        portraitImage(this.scene, first!.kind, first!.owner) ??
-        source.toDataURL();
+      $<HTMLImageElement>("portrait").src = unitPortrait(
+        this.scene,
+        first!.kind,
+        first!.owner,
+      );
       this.portraitKey = key;
     }
     const mine = $<HTMLButtonElement>("place-mine");

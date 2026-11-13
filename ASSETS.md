@@ -1,6 +1,7 @@
 # Asset attribution
 
 - Entity sprites, battlefield texture, crystal artwork, UI marks, and generated audio: original project code, MIT license. No Command & Conquer/Red Alert assets are used.
+- Verdant Divide meadow (`apps/web/src/art/verdant-meadow.webp`): original AI-generated overhead ground artwork created with OpenAI ImageGen for this project, distributed under the project MIT license. The road, base pads and markings are drawn by the game.
 - Sentinel sprite sheets (`apps/web/src/art/units3d/soldier-*.png`): rendered by `tools/sprite-baker` from `tools/sprite-baker/models/soldier.gltf`, which is the unmodified `Character_Soldier.gltf` from the Toon Shooter Game Kit by Quaternius (https://quaternius.com/packs/toonshootergamekit.html), released under CC0 1.0 (public domain, https://creativecommons.org/publicdomain/zero/1.0/). CC0 permits redistributing the model and the sprites derived from it. Checksum and download details: `tools/sprite-baker/models/README.md`. Rebuild with `pnpm bake:sprites`; verify with `pnpm bake:sprites --check`.
 - three.js (development tool only, not shipped with the game): MIT license, https://github.com/mrdoob/three.js
 - Barlow and Barlow Condensed: Jeremy Tribby and contributors, SIL Open Font License 1.1. Bundled through `@fontsource/barlow` and `@fontsource/barlow-condensed`; license texts are included in the public `licenses/` directory and production build. https://github.com/jpt/barlow

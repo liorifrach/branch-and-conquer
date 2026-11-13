@@ -6,6 +6,7 @@ import "@fontsource/barlow-condensed/600.css";
 import "@fontsource/barlow-condensed/700.css";
 import "./style.css";
 import { battle, startRenderer } from "./game/create-renderer";
+import { showProductionPortraits } from "./ui/production-portraits";
 import { mountLayout } from "./ui/layout";
 import { bindControls } from "./ui/controls";
 import { CommandPanel } from "./ui/CommandPanel";
@@ -18,6 +19,7 @@ mountLayout(document.querySelector<HTMLDivElement>("#app")!);
 const game = startRenderer($("game"));
 if (game) {
   void battle.ready.then(() => {
+    showProductionPortraits(battle);
     $<HTMLButtonElement>("start").disabled = false;
     $<HTMLButtonElement>("home").disabled = false;
   });
