@@ -112,8 +112,10 @@ test("lists every troop and building with stats taken from the game data", async
       // An economic unit shows its income from the harvesting rules.
       expect(headline).toContain(`Load${HARVEST_CAPACITY}`);
       expect(headline).toContain(
-        `Rate${decimal((HARVEST_AMOUNT * TICKS_PER_SECOND) / HARVEST_TICKS)}/s`,
+        `Gather rate${decimal((HARVEST_AMOUNT * TICKS_PER_SECOND) / HARVEST_TICKS)}/s`,
       );
+      // It explains that travel and delivery are not in the gather rate.
+      expect(text).toContain("Travel and delivery");
     }
   }
 

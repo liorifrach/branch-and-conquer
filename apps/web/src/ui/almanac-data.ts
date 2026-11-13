@@ -27,6 +27,8 @@ export interface AlmanacEntry {
   headline: AlmanacStat[];
   /** The remaining figures, for players who want to compare closely. */
   details: AlmanacStat[];
+  /** How to read a figure that could mislead, shown with the details. */
+  note?: string;
 }
 
 /**
@@ -68,6 +70,7 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
     { label: "Health", value: String(def.health) },
   ];
   const details: AlmanacStat[] = [];
+  let note: string | undefined;
   const dps = damagePerSecond(kind);
 
   if (dps !== undefined) {
@@ -84,7 +87,7 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
     headline.push(
       { label: "Load", value: String(HARVEST_CAPACITY) },
       {
-        label: "Rate",
+        label: "Gather rate",
         value: `${oneDecimal((HARVEST_AMOUNT * TICKS_PER_SECOND) / HARVEST_TICKS)}/s`,
       },
     );
@@ -92,6 +95,8 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       label: "Fills a load in",
       value: seconds((HARVEST_CAPACITY / HARVEST_AMOUNT) * HARVEST_TICKS),
     });
+    note =
+      "Gather rate counts only time spent at a deposit. Travel and delivery to your headquarters take extra, so income is lower the farther the crystals are.";
   }
 
   if (isUnit) {
@@ -111,6 +116,7 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
     role: ROLES[kind] ?? `${def.description}.`,
     headline,
     details,
+    ...(note ? { note } : {}),
   };
 }
 
