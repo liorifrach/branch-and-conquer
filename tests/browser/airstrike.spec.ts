@@ -1,4 +1,16 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+/**
+ * A disabled ability can mean that its command is queued, before the next
+ * simulation tick creates the flight. Pausing freezes that boundary. Advance
+ * one exact tick before reading the pass, whether it was queued or active.
+ */
+async function applyPausedAirstrike(page: Page): Promise<void> {
+  await page.evaluate(() => window.__BAC__!.advance(1));
+  expect(
+    await page.evaluate(() => window.__BAC__!.snapshot().state.airstrikes),
+  ).toHaveLength(1);
+}
 
 test("aims from headquarters, cancels for free and flies a three-missile pass", async ({
   page,
@@ -32,6 +44,7 @@ test("aims from headquarters, cancels for free and flies a three-missile pass", 
   await page.mouse.click(target.x, target.y);
   await expect(airstrike).toBeDisabled();
   await page.getByRole("button", { name: /^Pause/ }).click();
+  await applyPausedAirstrike(page);
   const hits = await page.evaluate(() => {
     const game = window.__BAC__!;
     const s = game.snapshot().state;
@@ -60,9 +73,68 @@ test("aims from headquarters, cancels for free and flies a three-missile pass", 
   await page.mouse.click(target.x, target.y);
   await expect(airstrike).toBeDisabled();
   await page.getByRole("button", { name: /^Pause/ }).click();
+  await applyPausedAirstrike(page);
   await page.getByRole("button", { name: "Restart skirmish" }).click();
-  expect(
-    await page.evaluate(() => window.__BAC__!.snapshot().state.airstrikes),
-  ).toEqual([]);
+  const restarted = await page.evaluate(() => window.__BAC__!.snapshot().state);
+  expect(restarted.airstrikes).toEqual([]);
+  expect(restarted.commands.filter((c) => c.type === "airstrike")).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test("applies an airstrike queued immediately before a paused execution tick", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  const before = await page.evaluate(() => window.__BAC__!.snapshot().state);
+  // The root-relative session module works from any checkout. Temporarily
+  // permit its legal UI command synchronously, then restore pause in the same
+  // JavaScript turn, before a simulation tick can consume the queued command.
+  // The pointer scenario above still covers aiming, cancellation and purchase.
+  const queued = await page.evaluate(async () => {
+    const session = "/src/game/session.ts";
+    const { view, issue } = (await import(/* @vite-ignore */ session)) as {
+      view: { paused: boolean };
+      issue: (command: unknown) => boolean;
+    };
+    const paused = view.paused;
+    let ok = false;
+    try {
+      view.paused = false;
+      ok = issue({
+        type: "airstrike",
+        headquartersId: 1,
+        tileX: 20,
+        tileY: 8,
+      });
+    } finally {
+      view.paused = paused;
+    }
+    return { ok, paused: view.paused };
+  });
+  expect(queued.ok).toBe(true);
+  expect(queued.paused).toBe(true);
+  const pending = await page.evaluate(() => window.__BAC__!.snapshot().state);
+  expect(pending.tick).toBe(before.tick);
+  expect(pending.airstrikes).toEqual([]);
+  expect(pending.commands.filter((c) => c.type === "airstrike")).toHaveLength(
+    1,
+  );
+  await applyPausedAirstrike(page);
+  const active = await page.evaluate(() => window.__BAC__!.snapshot().state);
+  expect(active.airstrikes).toEqual([
+    {
+      owner: 0,
+      headquartersId: 1,
+      tileX: 20,
+      tileY: 8,
+      startTick: before.tick,
+    },
+  ]);
+  expect(active.commands.filter((c) => c.type === "airstrike")).toEqual([]);
+  expect(active.players[0].credits - active.players[0].gathered).toBe(
+    before.players[0].credits - before.players[0].gathered - 150,
+  );
 });
