@@ -63,6 +63,16 @@ export class BattleScene extends Phaser.Scene {
     sound("order");
   }
   restart(): void {
+    this.reset();
+    this.start();
+  }
+  /** Discards the current match and waits on the main menu. */
+  returnToMenu(): void {
+    this.reset();
+    view.started = false;
+    view.message = "Ready to take the field.";
+  }
+  private reset(): void {
     view.state = createGame();
     view.selected = [];
     clearControlGroups();
@@ -73,7 +83,6 @@ export class BattleScene extends Phaser.Scene {
     this.controls.reset();
     this.battlefieldRenderer.reset();
     this.cameraController.reset();
-    this.start();
   }
   update(_time: number, delta: number): void {
     this.cameraController?.remember();
