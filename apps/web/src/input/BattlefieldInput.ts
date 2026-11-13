@@ -49,16 +49,19 @@ export class BattlefieldInput {
     this.scene.input.keyboard!.on("keydown-SPACE", (event: KeyboardEvent) => {
       if ((event.target as HTMLElement)?.closest("button,dialog")) return;
       event.preventDefault();
+      // Toggles and orders act once per press, however often it is delivered.
+      if (!this.firstDelivery(event)) return;
       if (view.started && view.state.outcome === "playing")
         view.paused = !view.paused;
     });
     this.scene.input.keyboard!.on("keydown-E", (event: KeyboardEvent) => {
-      if (!event.repeat) {
-        cancelAirstrike();
-        view.attackMode = !view.attackMode;
-      }
+      if (event.repeat || !this.firstDelivery(event)) return;
+      cancelAirstrike();
+      view.attackMode = !view.attackMode;
     });
-    this.scene.input.keyboard!.on("keydown-X", () => stopSelected());
+    this.scene.input.keyboard!.on("keydown-X", (event: KeyboardEvent) => {
+      if (this.firstDelivery(event)) stopSelected();
+    });
     this.scene.input.keyboard!.on("keydown-H", () =>
       this.camera.focusHeadquarters(),
     );
@@ -118,7 +121,10 @@ export class BattlefieldInput {
       },
     );
   }
-  /** True only the first time Phaser delivers this event to a handler. */
+  /**
+   * True only the first time Phaser delivers this event to a guarded handler.
+   * The record is shared, so guard at most one handler per key.
+   */
   private firstDelivery(event: KeyboardEvent): boolean {
     if (this.handledKeys.has(event)) return false;
     this.handledKeys.add(event);
