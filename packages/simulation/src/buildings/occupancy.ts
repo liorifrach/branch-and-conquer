@@ -1,0 +1,60 @@
+import { TILE, type Entity, type GameState } from "@bac/shared";
+import { FOOTPRINT, isBuildingKind } from "@bac/content";
+import type { BuildingKind } from "@bac/shared";
+
+/** True for stationary entities that occupy tiles (headquarters, turrets, …). */
+export function isBuilding(
+  entity: Entity,
+): entity is Entity & { kind: BuildingKind } {
+  return isBuildingKind(entity.kind);
+}
+
+/** True for mobile units: everything that is not a building. */
+export function isUnit(entity: Entity): boolean {
+  return !isBuildingKind(entity.kind);
+}
+
+export function tileOf(entity: Entity): { tileX: number; tileY: number } {
+  return {
+    tileX: Math.floor(entity.x / TILE),
+    tileY: Math.floor(entity.y / TILE),
+  };
+}
+
+/** Whether `building`'s square footprint, grown by `margin` tiles, covers a tile. */
+export function footprintCovers(
+  building: Entity & { kind: BuildingKind },
+  x: number,
+  y: number,
+  margin = 0,
+): boolean {
+  const { tileX, tileY } = tileOf(building);
+  const half = FOOTPRINT[building.kind] + margin;
+  return Math.abs(tileX - x) <= half && Math.abs(tileY - y) <= half;
+}
+
+/**
+ * Whether an entity stands on a tile: a unit on the tile it occupies, a
+ * building anywhere in its footprint. Area effects (airstrikes, future
+ * splash damage) use this so multi-tile buildings are hit on every tile.
+ */
+export function occupiesTile(entity: Entity, x: number, y: number): boolean {
+  if (isBuilding(entity)) return footprintCovers(entity, x, y);
+  const tile = tileOf(entity);
+  return tile.tileX === x && tile.tileY === y;
+}
+
+/**
+ * The single source of truth for tiles blocked by structures. Pathfinding,
+ * movement and placement all ask this, so new blocking features (walls,
+ * gates, destructible routes) only need to extend this function.
+ */
+export function blockedByStructure(
+  state: Readonly<GameState>,
+  x: number,
+  y: number,
+): boolean {
+  for (const entity of state.entities)
+    if (isBuilding(entity) && footprintCovers(entity, x, y)) return true;
+  return false;
+}

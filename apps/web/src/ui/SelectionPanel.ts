@@ -1,7 +1,13 @@
 import type Phaser from "phaser";
 import type { Entity } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { airstrikeAvailability, validateCommand } from "@bac/simulation";
+import {
+  airstrikeAvailability,
+  isUnit,
+  validateCommand,
+} from "@bac/simulation";
+import { updateBuildButtons } from "./build-buttons";
+import { placingBuilding } from "../input/building";
 import { targetingAirstrike } from "../input/airstrike";
 import { view } from "../game/session";
 import { describeOrder, unitName } from "./labels";
@@ -74,17 +80,19 @@ export class SelectionPanel {
         : ready.reason;
       airstrike.setAttribute("aria-description", airstrike.title);
     }
+    updateBuildButtons(selected);
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
     $<HTMLButtonElement>("attack-move").disabled =
-      !selected.some((e) => DEFINITIONS[e.kind].damage > 0) ||
+      !selected.some((e) => isUnit(e) && DEFINITIONS[e.kind].damage > 0) ||
       view.paused ||
       !view.started;
     $<HTMLButtonElement>("stop").disabled =
-      !selected.some((e) => e.kind !== "headquarters") ||
-      view.paused ||
-      !view.started;
+      !selected.some(isUnit) || view.paused || !view.started;
     $("attack-move").classList.toggle("active", view.attackMode);
-    $("game").classList.toggle("attack-cursor", view.attackMode || targeting);
+    $("game").classList.toggle(
+      "attack-cursor",
+      view.attackMode || targeting || !!placingBuilding(),
+    );
   }
 }

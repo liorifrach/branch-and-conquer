@@ -1,0 +1,598 @@
+import { describe, expect, it } from "vitest";
+import {
+  AIRSTRIKE_DAMAGE,
+  BUILD_COOLDOWN_TICKS,
+  REPAIR_COOLDOWN_TICKS,
+  REPAIR_TICKS,
+  repairCost,
+  DEFINITIONS,
+  tileCenter,
+} from "@bac/content";
+import {
+  createGame,
+  findPath,
+  hashState,
+  occupiesTile,
+  restore,
+  serialize,
+  spawnEntity,
+  step,
+  submitCommand,
+  walkable,
+} from "@bac/simulation";
+import { TILE, type GameState, type PlayerId } from "@bac/shared";
+import { advance } from "./index";
+
+const TURRET = DEFINITIONS.turret;
+// Blue headquarters stands on tile (5, 13); (10, 13) is open ground in range.
+const SITE = { x: 10, y: 13 };
+
+const build = (
+  s: GameState,
+  tileX = SITE.x,
+  tileY = SITE.y,
+  playerId: PlayerId = 0,
+) =>
+  submitCommand(s, {
+    type: "build",
+    playerId,
+    tick: s.tick,
+    buildingKind: "turret",
+    tileX,
+    tileY,
+  });
+
+const turrets = (s: GameState, owner?: PlayerId) =>
+  s.entities.filter(
+    (e) => e.kind === "turret" && (owner === undefined || e.owner === owner),
+  );
+
+/** A battlefield with only the two headquarters, for isolated scenarios. */
+function emptyGame(): GameState {
+  const s = createGame();
+  s.entities = s.entities.filter((e) => e.kind === "headquarters");
+  return s;
+}
+
+describe("building placement", () => {
+  it("charges once, starts the cooldown and blocks the tile", () => {
+    const s = createGame(),
+      credits = s.players[0].credits;
+    expect(walkable(s, SITE.x, SITE.y)).toBe(true);
+    expect(build(s)).toEqual({ ok: true });
+    // A second order in the same tick cannot double-spend.
+    expect(build(s, 11, 13)).toEqual({
+      ok: false,
+      reason: "Construction is already ordered.",
+    });
+    step(s);
+    const [turret] = turrets(s, 0);
+    expect(turret).toMatchObject({ x: 10500, y: 13500 });
+    // Construction counts down from the placement tick: active 240 ticks later.
+    expect(turret!.construction).toBe(TURRET.buildTicks - 1);
+    expect(s.players[0].credits).toBe(credits - TURRET.cost);
+    expect(s.players[0].nextBuildTick).toBe(BUILD_COOLDOWN_TICKS);
+    expect(walkable(s, SITE.x, SITE.y)).toBe(false);
+  });
+
+  it("rejects illegal sites with a reason and spends nothing", () => {
+    const s = createGame();
+    s.map.terrain[13 * s.map.width + 11] = 1;
+    spawnEntity(s, "soldier", 0, tileCenter(10, 16));
+    const cases: [number, number, string][] = [
+      [14, 13, "Too far from your headquarters."],
+      [11, 13, "Terrain blocks construction there."],
+      [7, 13, "Keep the headquarters exits clear."],
+      [8, 8, "Crystals are in the way."],
+      [10, 16, "Units are in the way."],
+      [-1, 13, "Choose a tile inside the battlefield."],
+    ];
+    for (const [x, y, reason] of cases)
+      expect(build(s, x, y), `${x},${y}`).toEqual({ ok: false, reason });
+    expect(
+      submitCommand(s, {
+        type: "build",
+        playerId: 0,
+        tick: 0,
+        buildingKind: "headquarters" as "turret",
+        tileX: 10,
+        tileY: 13,
+      }),
+    ).toEqual({ ok: false, reason: "Unknown building type." });
+    expect(build(s, 10.5, 13).ok).toBe(false);
+    s.players[0].credits = TURRET.cost - 1;
+    expect(build(s)).toEqual({ ok: false, reason: "Not enough credits." });
+    // Red cannot build in range of the blue headquarters.
+    expect(build(s, 10, 13, 1)).toEqual({
+      ok: false,
+      reason: "Too far from your headquarters.",
+    });
+    expect(s.commands).toEqual([]);
+  });
+
+  it("enforces the cooldown per player and reports the time left", () => {
+    const s = createGame();
+    s.players[0].credits = 10_000;
+    build(s);
+    step(s);
+    expect(build(s, 10, 15)).toEqual({
+      ok: false,
+      reason: `Next building in ${BUILD_COOLDOWN_TICKS / 20} s.`,
+    });
+    expect(build(s, 30, 14, 1).ok).toBe(true);
+    advance(s, BUILD_COOLDOWN_TICKS - 2);
+    expect(build(s, 10, 15).ok).toBe(false);
+    step(s);
+    expect(build(s, 10, 15).ok).toBe(true);
+  });
+
+  it("rejects a placement that became illegal before it ran", () => {
+    const s = createGame();
+    expect(build(s)).toEqual({ ok: true });
+    spawnEntity(s, "soldier", 0, tileCenter(SITE.x, SITE.y));
+    step(s);
+    expect(turrets(s)).toEqual([]);
+    expect(s.players[0].credits).toBe(360);
+    expect(s.players[0].nextBuildTick).toBe(0);
+  });
+});
+
+describe("placement integrity", () => {
+  it("never allows sealing every route between the bases", () => {
+    const s = createGame();
+    s.players[0].credits = 10_000;
+    // A rock wall down column 11 with a single gap at (11, 13).
+    for (let y = 0; y < s.map.height; y++)
+      if (y !== 13) s.map.terrain[y * s.map.width + 11] = 1;
+    const sealed = {
+      ok: false,
+      reason: "That would seal off the route between the bases.",
+    };
+    expect(build(s, 11, 13)).toEqual(sealed);
+    expect(build(s, 10, 13)).toEqual(sealed);
+    // Narrowing the approach without closing it is allowed.
+    expect(build(s, 9, 13)).toEqual({ ok: true });
+  });
+
+  it("cannot overspend through same-tick orders of every kind", () => {
+    const s = createGame();
+    s.players[0].credits = TURRET.cost + 50;
+    expect(build(s)).toEqual({ ok: true });
+    const order = (command: Record<string, unknown>) =>
+      submitCommand(s, { playerId: 0, tick: s.tick, ...command });
+    expect(
+      order({ type: "produce", headquartersId: 1, kind: "soldier" }),
+    ).toEqual({ ok: false, reason: "Not enough credits." });
+    expect(
+      order({ type: "airstrike", headquartersId: 1, tileX: 20, tileY: 13 }),
+    ).toEqual({ ok: false, reason: "Not enough credits." });
+    expect(order({ type: "place-mine", sentinelId: 3 })).toEqual({
+      ok: true,
+    });
+    expect(
+      order({ type: "produce", headquartersId: 1, kind: "soldier" }),
+    ).toEqual({ ok: false, reason: "Not enough credits." });
+    step(s);
+    expect(s.players[0].credits).toBe(0);
+    expect(turrets(s, 0)).toHaveLength(1);
+    expect(s.mines).toHaveLength(1);
+  });
+
+  it("lets the red player use the same build command near its own base", () => {
+    const s = createGame();
+    s.players[1].credits = TURRET.cost;
+    // Red headquarters stands on (34, 14).
+    expect(build(s, 34, 14, 1)).toEqual({
+      ok: false,
+      reason: "Keep the headquarters exits clear.",
+    });
+    expect(build(s, 29, 14, 1)).toEqual({ ok: true });
+    step(s);
+    const [red] = turrets(s, 1);
+    expect(red).toMatchObject({ owner: 1, x: 29500, y: 14500 });
+    expect(s.players[1].credits).toBe(0);
+    expect(s.players[1].nextBuildTick).toBe(BUILD_COOLDOWN_TICKS);
+    expect(s.players[0].nextBuildTick).toBe(0);
+  });
+});
+
+describe("construction", () => {
+  it("does not fire until built, then fires without moving", () => {
+    const s = emptyGame();
+    build(s);
+    step(s);
+    const turret = turrets(s, 0)[0]!;
+    const enemy = spawnEntity(s, "soldier", 1, tileCenter(13, 13));
+    enemy.health = 10_000;
+    const position = { x: turret.x, y: turret.y };
+    advance(s, TURRET.buildTicks - 2);
+    expect(turret.construction).toBe(1);
+    expect(enemy.health).toBe(10_000);
+    advance(s, 2);
+    expect(turret.construction).toBe(0);
+    expect(enemy.health).toBe(10_000 - TURRET.damage);
+    advance(s, TURRET.cooldown);
+    expect(enemy.health).toBe(10_000 - 2 * TURRET.damage);
+    expect({ x: turret.x, y: turret.y }).toEqual(position);
+    expect(
+      s.events.some((e) => e.type === "shot" && e.entityId === turret.id),
+    ).toBe(true);
+  });
+
+  it("ignores enemies outside its range", () => {
+    const s = emptyGame();
+    build(s);
+    step(s);
+    const enemy = spawnEntity(s, "soldier", 1, tileCenter(16, 13));
+    advance(s, TURRET.buildTicks + 40);
+    expect(enemy.health).toBe(DEFINITIONS.soldier.health);
+  });
+
+  it("refunds the unbuilt part on cancel and keeps the cooldown", () => {
+    const s = createGame();
+    build(s);
+    step(s);
+    const turret = turrets(s, 0)[0]!;
+    advance(s, TURRET.buildTicks / 4 - 1);
+    const remaining = turret.construction;
+    const before = s.players[0].credits;
+    expect(
+      submitCommand(s, {
+        type: "cancel-build",
+        playerId: 1,
+        tick: s.tick,
+        buildingId: turret.id,
+      }).ok,
+    ).toBe(false);
+    expect(
+      submitCommand(s, {
+        type: "cancel-build",
+        playerId: 0,
+        tick: s.tick,
+        buildingId: turret.id,
+      }),
+    ).toEqual({ ok: true });
+    step(s);
+    expect(turrets(s)).toEqual([]);
+    expect(s.players[0].credits).toBe(
+      before + Math.floor((TURRET.cost * remaining) / TURRET.buildTicks),
+    );
+    expect(walkable(s, SITE.x, SITE.y)).toBe(true);
+    expect(s.players[0].nextBuildTick).toBeGreaterThan(s.tick);
+  });
+
+  it("cannot cancel a finished building or the headquarters", () => {
+    const s = createGame();
+    build(s);
+    step(s);
+    const turret = turrets(s, 0)[0]!;
+    turret.construction = 0;
+    for (const buildingId of [turret.id, 1])
+      expect(
+        submitCommand(s, {
+          type: "cancel-build",
+          playerId: 0,
+          tick: s.tick,
+          buildingId,
+        }).ok,
+      ).toBe(false);
+  });
+});
+
+describe("buildings in the world", () => {
+  it("makes units route around new buildings and frees the tile when destroyed", () => {
+    const s = emptyGame();
+    const from = tileCenter(9, 13),
+      to = tileCenter(11, 13);
+    expect(findPath(s, from, to)).toHaveLength(2);
+    build(s);
+    step(s);
+    const detour = findPath(s, from, to);
+    expect(detour.length).toBeGreaterThan(2);
+    expect(
+      detour.some(
+        (p) =>
+          Math.floor(p.x / TILE) === SITE.x &&
+          Math.floor(p.y / TILE) === SITE.y,
+      ),
+    ).toBe(false);
+    const turret = turrets(s, 0)[0]!;
+    turret.health = 0;
+    step(s);
+    expect(walkable(s, SITE.x, SITE.y)).toBe(true);
+    expect(findPath(s, from, to)).toHaveLength(2);
+  });
+
+  it("clears planned routes that cross a new building", () => {
+    const s = emptyGame();
+    const unit = spawnEntity(s, "soldier", 0, tileCenter(12, 7));
+    submitCommand(s, {
+      type: "move",
+      playerId: 0,
+      tick: 0,
+      entityIds: [unit.id],
+      destination: tileCenter(12, 17),
+    });
+    step(s);
+    expect(unit.path.some((p) => Math.floor(p.y / TILE) === 13)).toBe(true);
+    build(s, 12, 13);
+    step(s);
+    advance(s, 400);
+    expect(Math.floor(unit.y / TILE)).toBe(17);
+    expect(turrets(s, 0)).toHaveLength(1);
+  });
+
+  it("is not a unit: no orders, no population, does not trigger mines", () => {
+    const s = createGame();
+    s.players[0].credits = 10_000;
+    s.players[1].credits = 10_000;
+    build(s);
+    step(s);
+    const turret = turrets(s, 0)[0]!;
+    expect(
+      submitCommand(s, {
+        type: "move",
+        playerId: 0,
+        tick: s.tick,
+        entityIds: [turret.id],
+        destination: tileCenter(12, 13),
+      }),
+    ).toEqual({ ok: false, reason: "Orders require your own units." });
+    s.mines.push({ owner: 1, tileX: SITE.x, tileY: SITE.y });
+    advance(s, 400);
+    expect(turret.health).toBe(TURRET.health);
+    // The enemy mine stays armed: buildings do not trigger it.
+    expect(s.mines).toHaveLength(1);
+    // Population counts mobile units only: 59 units plus a turret may still produce.
+    const units = s.entities.filter(
+      (e) => e.owner === 0 && e.kind !== "headquarters" && e.kind !== "turret",
+    ).length;
+    for (let i = 0; i < 60 - units - 1; i++)
+      spawnEntity(
+        s,
+        "harvester",
+        0,
+        tileCenter(1 + (i % 6), 6 + Math.floor(i / 6)),
+      );
+    expect(
+      submitCommand(s, {
+        type: "produce",
+        playerId: 0,
+        tick: s.tick,
+        headquartersId: 1,
+        kind: "soldier",
+      }).ok,
+    ).toBe(true);
+  });
+
+  it("takes airstrike damage, even under construction; the headquarters does not", () => {
+    const s = emptyGame();
+    build(s);
+    step(s);
+    const turret = turrets(s, 0)[0]!;
+    const hq = s.entities.find((e) => e.id === 1)!;
+    expect(turret.construction).toBeGreaterThan(0);
+    // Red flies over row 13: tiles 9–11 hit the turret once; 4–6 cover the headquarters.
+    for (const tileX of [SITE.x, 5])
+      s.airstrikes.push({
+        owner: 1,
+        headquartersId: 8,
+        tileX,
+        tileY: SITE.y,
+        startTick: s.tick,
+      });
+    advance(s, 400);
+    expect(turret.health).toBe(TURRET.health - AIRSTRIKE_DAMAGE);
+    expect(hq.health).toBe(DEFINITIONS.headquarters.health);
+  });
+
+  it("hits multi-tile buildings on every tile of their footprint", () => {
+    const s = createGame();
+    const hq = s.entities.find((e) => e.id === 1)!;
+    // The headquarters stands on (5, 13) with a 3×3 footprint.
+    expect(occupiesTile(hq, 4, 12)).toBe(true);
+    expect(occupiesTile(hq, 6, 14)).toBe(true);
+    expect(occupiesTile(hq, 7, 13)).toBe(false);
+    const sentinel = s.entities.find((e) => e.id === 3)!;
+    expect(occupiesTile(sentinel, 8, 12)).toBe(true);
+    expect(occupiesTile(sentinel, 8, 13)).toBe(false);
+  });
+
+  it("can be overwhelmed by 3–5 Sentinels but holds against 2", () => {
+    const results = [2, 3, 4, 5].map((count) => {
+      const s = emptyGame();
+      const turret = spawnEntity(s, "turret", 0, tileCenter(12, 13));
+      const ids = Array.from(
+        { length: count },
+        (_, i) => spawnEntity(s, "soldier", 1, tileCenter(19, 11 + i)).id,
+      );
+      submitCommand(s, {
+        type: "attack",
+        playerId: 1,
+        tick: 0,
+        entityIds: ids,
+        targetId: turret.id,
+      });
+      advance(s, 1500);
+      return {
+        destroyed: !s.entities.includes(turret),
+        lost: count - s.entities.filter((e) => ids.includes(e.id)).length,
+      };
+    });
+    expect(results.map((r) => r.destroyed)).toEqual([false, true, true, true]);
+    // A small group pays for it; a larger one overwhelms it cheaply.
+    expect(results[1]!.lost).toBeGreaterThanOrEqual(2);
+    expect(results[3]!.lost).toBeLessThanOrEqual(1);
+  });
+
+  it("is a target: enemies can destroy it", () => {
+    const s = emptyGame();
+    build(s);
+    step(s);
+    const turret = turrets(s, 0)[0]!;
+    const attackers = [12, 13, 14].map((y) =>
+      spawnEntity(s, "soldier", 1, tileCenter(13, y)),
+    );
+    for (const a of attackers) a.health = 100_000;
+    submitCommand(s, {
+      type: "attack",
+      playerId: 1,
+      tick: s.tick,
+      entityIds: attackers.map((a) => a.id),
+      targetId: turret.id,
+    });
+    advance(s, 1200);
+    expect(s.entities.includes(turret)).toBe(false);
+    expect(s.players[0].lost).toBe(1);
+  });
+});
+
+describe("repair", () => {
+  /** A finished blue turret at SITE with the given health. */
+  function damagedTurret(health: number) {
+    const s = emptyGame();
+    build(s);
+    step(s);
+    const turret = turrets(s, 0)[0]!;
+    turret.construction = 0;
+    turret.health = health;
+    s.players[0].credits = 1_000;
+    return { s, turret };
+  }
+  const repair = (s: GameState, buildingId: number, playerId: PlayerId = 0) =>
+    submitCommand(s, { type: "repair", playerId, tick: s.tick, buildingId });
+
+  it("costs in proportion to the damage taken", () => {
+    expect(repairCost("turret", TURRET.health)).toBe(TURRET.cost / 2);
+    expect(repairCost("turret", TURRET.health / 2)).toBe(
+      Math.ceil(TURRET.cost / 4),
+    );
+    expect(repairCost("turret", 0)).toBe(0);
+    for (const missing of [TURRET.health / 2, TURRET.health / 4]) {
+      const { s, turret } = damagedTurret(TURRET.health - missing);
+      expect(repair(s, turret.id)).toEqual({ ok: true });
+      step(s);
+      expect(s.players[0].credits).toBe(1_000 - repairCost("turret", missing));
+    }
+  });
+
+  it("restores health over time, not instantly, and stops at full health", () => {
+    const start = 100,
+      missing = TURRET.health - start;
+    const { s, turret } = damagedTurret(start);
+    repair(s, turret.id);
+    step(s);
+    expect(turret.health).toBeGreaterThan(start);
+    expect(turret.health).toBeLessThan(start + missing / 10);
+    advance(s, REPAIR_TICKS / 2);
+    expect(turret.health).toBeGreaterThan(start + missing * 0.4);
+    expect(turret.health).toBeLessThan(TURRET.health);
+    advance(s, REPAIR_TICKS);
+    expect(turret.health).toBe(TURRET.health);
+    expect(turret.repair).toBeNull();
+  });
+
+  it("enforces a per-building cooldown after a repair starts", () => {
+    const { s, turret } = damagedTurret(300);
+    repair(s, turret.id);
+    step(s);
+    expect(repair(s, turret.id)).toEqual({
+      ok: false,
+      reason: "Already being repaired.",
+    });
+    advance(s, REPAIR_TICKS + 5);
+    turret.health = 300;
+    expect(repair(s, turret.id).ok).toBe(false);
+    expect(repair(s, turret.id)).toMatchObject({
+      reason: expect.stringMatching(/^Repair available in \d+ s\.$/),
+    });
+    advance(s, REPAIR_COOLDOWN_TICKS);
+    expect(repair(s, turret.id)).toEqual({ ok: true });
+  });
+
+  it("rejects invalid repairs with a reason and spends nothing", () => {
+    const { s, turret } = damagedTurret(TURRET.health);
+    expect(repair(s, turret.id)).toEqual({
+      ok: false,
+      reason: "Already at full health.",
+    });
+    turret.health = 100;
+    expect(repair(s, turret.id, 1)).toEqual({
+      ok: false,
+      reason: "Select one of your buildings.",
+    });
+    s.entities.find((e) => e.id === 1)!.health = 1000;
+    expect(repair(s, 1)).toEqual({
+      ok: false,
+      reason: "Select one of your buildings.",
+    });
+    turret.construction = 5;
+    expect(repair(s, turret.id)).toEqual({
+      ok: false,
+      reason: "Finish construction first.",
+    });
+    turret.construction = 0;
+    s.players[0].credits = repairCost("turret", TURRET.health - 100) - 1;
+    expect(repair(s, turret.id)).toEqual({
+      ok: false,
+      reason: "Not enough credits.",
+    });
+    expect(s.commands).toEqual([]);
+  });
+
+  it("reserves repair credits against other queued spending", () => {
+    const { s, turret } = damagedTurret(0 + 1);
+    const price = repairCost("turret", TURRET.health - 1);
+    s.players[0].credits = price + DEFINITIONS.soldier.cost - 1;
+    expect(repair(s, turret.id)).toEqual({ ok: true });
+    expect(repair(s, turret.id).ok).toBe(false);
+    expect(
+      submitCommand(s, {
+        type: "produce",
+        playerId: 0,
+        tick: s.tick,
+        headquartersId: 1,
+        kind: "soldier",
+      }),
+    ).toEqual({ ok: false, reason: "Not enough credits." });
+  });
+
+  it("keeps fighting and taking damage while it repairs", () => {
+    const { s, turret } = damagedTurret(300);
+    const enemy = spawnEntity(s, "soldier", 1, tileCenter(13, 13));
+    enemy.health = 100_000;
+    repair(s, turret.id);
+    advance(s, 40);
+    expect(enemy.health).toBeLessThan(100_000);
+    expect(turret.repair).not.toBeNull();
+  });
+});
+
+describe("building state", () => {
+  it("continues identically from a snapshot mid-construction", () => {
+    const s = createGame();
+    build(s);
+    advance(s, 120, [1]);
+    const copy = restore(serialize(s));
+    advance(s, 500, [1]);
+    advance(copy, 500, [1]);
+    expect(hashState(copy)).toBe(hashState(s));
+    expect(turrets(copy, 0)).toHaveLength(1);
+  });
+
+  it("restores snapshots made before buildings existed", () => {
+    const s = createGame();
+    const old = JSON.parse(serialize(s));
+    for (const e of old.entities) {
+      delete e.construction;
+      delete e.repair;
+      delete e.nextRepairTick;
+    }
+    for (const p of old.players) delete p.nextBuildTick;
+    const restored = restore(JSON.stringify(old));
+    expect(restored.entities.every((e) => e.construction === 0)).toBe(true);
+    expect(restored.entities.every((e) => e.repair === null)).toBe(true);
+    expect(restored.players.map((p) => p.nextBuildTick)).toEqual([0, 0]);
+    expect(build(restored).ok).toBe(true);
+  });
+});

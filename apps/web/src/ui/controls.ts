@@ -6,6 +6,7 @@ import { enableAudio } from "../audio";
 import { toggleAirstrike } from "../input/airstrike";
 import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
+import { bindBuildButtons } from "./build-buttons";
 export function bindControls(battle: BattleScene): void {
   $("download-diagnostics").addEventListener("click", () =>
     downloadDiagnostics(view.state),
@@ -36,6 +37,7 @@ export function bindControls(battle: BattleScene): void {
       view.message = "Mine placement ordered.";
   });
   $("airstrike").addEventListener("click", toggleAirstrike);
+  bindBuildButtons();
   $("attack-move").addEventListener("click", () => {
     view.attackMode = !view.attackMode;
   });

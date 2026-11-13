@@ -5,6 +5,7 @@ import { spawnEntity } from "../entities";
 import { event } from "../events";
 import { setOrder } from "../orders";
 import { walkable } from "../pathfinding";
+import { isUnit } from "../buildings/occupancy";
 
 export function production(state: GameState, hq: Entity): void {
   const item = hq.queue[0];
@@ -27,7 +28,7 @@ export function production(state: GameState, hq: Entity): void {
         ) &&
         !state.entities.some(
           (e) =>
-            e.kind !== "headquarters" &&
+            isUnit(e) &&
             distance(e, candidate) <
               DEFINITIONS[e.kind].radius + DEFINITIONS[item.kind].radius,
         )

@@ -7,6 +7,8 @@ export interface PlayerState {
   gathered: number;
   lost: number;
   produced: number;
+  /** First tick at which this player may place another building. */
+  nextBuildTick: number;
 }
 
 export interface BattleEvent {

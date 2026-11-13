@@ -1,0 +1,231 @@
+import {
+  TICKS_PER_SECOND,
+  TILE,
+  type CommandResult,
+  type ConstructibleKind,
+  type GameState,
+  type PlayerId,
+} from "@bac/shared";
+import {
+  BUILD_RADIUS_TILES,
+  DEFINITIONS,
+  FOOTPRINT,
+  HEADQUARTERS_CLEARANCE_TILES,
+  isConstructibleKind,
+} from "@bac/content";
+import { headquarters } from "../entities";
+import { walkable } from "../pathfinding";
+import { availableCredits } from "../commands/available-credits";
+import {
+  blockedByStructure,
+  footprintCovers,
+  isBuilding,
+  isUnit,
+  tileOf,
+} from "./occupancy";
+
+export interface PlacementOptions {
+  /** Count commands already queued this tick (validation), or not (execution). */
+  includeQueued?: boolean;
+}
+
+/** Ticks until `owner` may place another building (0 when ready). */
+export function buildCooldownRemaining(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+): number {
+  return Math.max(0, state.players[owner].nextBuildTick - state.tick);
+}
+
+/** Every tile a building of `kind` would cover if placed on (tileX, tileY). */
+export function footprintTiles(
+  kind: ConstructibleKind,
+  tileX: number,
+  tileY: number,
+): { x: number; y: number }[] {
+  const half = FOOTPRINT[kind];
+  const tiles = [];
+  for (let y = tileY - half; y <= tileY + half; y++)
+    for (let x = tileX - half; x <= tileX + half; x++) tiles.push({ x, y });
+  return tiles;
+}
+
+/**
+ * Whether the tile itself is a legal site, independent of credits and the
+ * cooldown. The placement preview uses this to colour the ghost.
+ */
+export function siteCheck(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+  kind: ConstructibleKind,
+  tileX: number,
+  tileY: number,
+): CommandResult {
+  const { width, height, terrain } = state.map;
+  const hq = headquarters(state, owner);
+  if (!hq) return { ok: false, reason: "Your headquarters is required." };
+  const home = tileOf(hq);
+  if (Math.hypot(tileX - home.tileX, tileY - home.tileY) > BUILD_RADIUS_TILES)
+    return { ok: false, reason: "Too far from your headquarters." };
+  for (const { x, y } of footprintTiles(kind, tileX, tileY)) {
+    if (x < 0 || y < 0 || x >= width || y >= height)
+      return { ok: false, reason: "Choose a tile inside the battlefield." };
+    if (terrain[y * width + x] !== 0)
+      return { ok: false, reason: "Terrain blocks construction there." };
+    for (const entity of state.entities) {
+      if (
+        isBuilding(entity) &&
+        entity.kind === "headquarters" &&
+        footprintCovers(entity, x, y, HEADQUARTERS_CLEARANCE_TILES)
+      )
+        return { ok: false, reason: "Keep the headquarters exits clear." };
+    }
+    if (blockedByStructure(state, x, y))
+      return { ok: false, reason: "Another building is in the way." };
+    if (
+      state.map.deposits.some(
+        (d) =>
+          d.amount > 0 &&
+          Math.floor(d.x / TILE) === x &&
+          Math.floor(d.y / TILE) === y,
+      )
+    )
+      return { ok: false, reason: "Crystals are in the way." };
+    if (
+      state.entities.some((e) => {
+        if (!isUnit(e) || e.health <= 0) return false;
+        const t = tileOf(e);
+        return t.tileX === x && t.tileY === y;
+      })
+    )
+      return { ok: false, reason: "Units are in the way." };
+  }
+  if (!basesStayConnected(state, footprintTiles(kind, tileX, tileY)))
+    return {
+      ok: false,
+      reason: "That would seal off the route between the bases.",
+    };
+  return { ok: true };
+}
+
+/**
+ * Sealing every route is not allowed: after blocking `extra` tiles, every
+ * headquarters must still be reachable on foot from every other one. Search
+ * starts from the open tiles around the first headquarters' footprint.
+ */
+export function basesStayConnected(
+  state: Readonly<GameState>,
+  extra: readonly { x: number; y: number }[],
+): boolean {
+  const { width, height } = state.map;
+  const blocked = new Set(extra.map(({ x, y }) => y * width + x));
+  const open = (x: number, y: number) =>
+    !blocked.has(y * width + x) && walkable(state as GameState, x, y);
+  const bases = state.entities.filter(
+    (e): e is typeof e & { kind: "headquarters" } =>
+      isBuilding(e) && e.kind === "headquarters",
+  );
+  if (bases.length < 2) return true;
+  // Open tiles touching each headquarters' footprint.
+  const exits = bases.map((hq) => {
+    const { tileX, tileY } = tileOf(hq);
+    const ring = FOOTPRINT.headquarters + 1;
+    const tiles = new Set<number>();
+    for (let y = tileY - ring; y <= tileY + ring; y++)
+      for (let x = tileX - ring; x <= tileX + ring; x++)
+        if (
+          Math.max(Math.abs(x - tileX), Math.abs(y - tileY)) === ring &&
+          x >= 0 &&
+          y >= 0 &&
+          x < width &&
+          y < height &&
+          open(x, y)
+        )
+          tiles.add(y * width + x);
+    return tiles;
+  });
+  const seen = new Uint8Array(width * height);
+  const queue = [...exits[0]!];
+  for (const tile of queue) seen[tile] = 1;
+  for (let read = 0; read < queue.length; read++) {
+    const tile = queue[read]!;
+    const x = tile % width,
+      y = Math.floor(tile / width);
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const nx = x + dx,
+        ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+      const next = ny * width + nx;
+      if (seen[next] || !open(nx, ny)) continue;
+      seen[next] = 1;
+      queue.push(next);
+    }
+  }
+  return exits.slice(1).every((tiles) => [...tiles].some((t) => seen[t]));
+}
+
+/** Full placement rules shared by validation, execution, the preview and the opponent. */
+export function placementCheck(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+  kind: unknown,
+  tileX: unknown,
+  tileY: unknown,
+  { includeQueued = true }: PlacementOptions = {},
+): CommandResult {
+  const ready = buildReadiness(state, owner, kind, { includeQueued });
+  if (!ready.ok) return ready;
+  if (!Number.isSafeInteger(tileX) || !Number.isSafeInteger(tileY))
+    return { ok: false, reason: "Choose a tile inside the battlefield." };
+  return siteCheck(
+    state,
+    owner,
+    kind as ConstructibleKind,
+    tileX as number,
+    tileY as number,
+  );
+}
+
+/**
+ * Whether `owner` can start placing `kind` at all: known type, headquarters
+ * standing, cooldown over, nothing already ordered, and enough credits.
+ * The build button uses this before a site is chosen.
+ */
+export function buildReadiness(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+  kind: unknown,
+  { includeQueued = true }: PlacementOptions = {},
+): CommandResult {
+  if (!isConstructibleKind(kind))
+    return { ok: false, reason: "Unknown building type." };
+  if (!headquarters(state, owner))
+    return { ok: false, reason: "Your headquarters is required." };
+  const cooldown = buildCooldownRemaining(state, owner);
+  if (cooldown > 0)
+    return {
+      ok: false,
+      reason: `Next building in ${Math.ceil(cooldown / TICKS_PER_SECOND)} s.`,
+    };
+  if (
+    includeQueued &&
+    state.commands.some((c) => c.type === "build" && c.playerId === owner)
+  )
+    return { ok: false, reason: "Construction is already ordered." };
+  const credits = includeQueued
+    ? availableCredits(state, owner)
+    : state.players[owner].credits;
+  if (credits < DEFINITIONS[kind].cost)
+    return { ok: false, reason: "Not enough credits." };
+  return { ok: true };
+}
+
+/** Whether a building is still being constructed (and therefore inactive). */
+export function underConstruction(entity: { construction: number }): boolean {
+  return entity.construction > 0;
+}

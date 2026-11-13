@@ -1,0 +1,130 @@
+import { TICKS_PER_SECOND, type Entity } from "@bac/shared";
+import {
+  BUILD_COOLDOWN_TICKS,
+  CONSTRUCTIBLE_KINDS,
+  DEFINITIONS,
+  REPAIR_COOLDOWN_TICKS,
+  REPAIR_TICKS,
+  isConstructibleKind,
+} from "@bac/content";
+import {
+  buildCooldownRemaining,
+  buildReadiness,
+  isBuilding,
+  repairCheck,
+  repairCooldownRemaining,
+  repairPrice,
+} from "@bac/simulation";
+import { issue, view } from "../game/session";
+import { placingBuilding, togglePlacement } from "../input/building";
+import { $ } from "./dom";
+
+/** One Build button per constructible kind, plus Cancel construction. */
+export function buildButtons(): string {
+  return (
+    CONSTRUCTIBLE_KINDS.map(
+      (kind) =>
+        `<button id="build-${kind}" class="build-button" aria-pressed="false" hidden><span>Build ${DEFINITIONS[kind].name}</span><span id="build-${kind}-cost">◆ ${DEFINITIONS[kind].cost}</span></button>`,
+    ).join("") +
+    `<button id="cancel-build" hidden><span>Cancel construction</span><span id="cancel-build-refund"></span></button>` +
+    `<button id="repair" hidden><span>Repair</span><span id="repair-cost"></span></button>`
+  );
+}
+
+/** The single selected finished building the player can repair, if any. */
+function selectedOwnBuilding(): Entity | undefined {
+  if (view.selected.length !== 1) return undefined;
+  return view.state.entities.find(
+    (e) =>
+      e.id === view.selected[0] &&
+      e.owner === 0 &&
+      isConstructibleKind(e.kind) &&
+      e.construction === 0,
+  );
+}
+
+function selectedSite(): Entity | undefined {
+  if (view.selected.length !== 1) return undefined;
+  return view.state.entities.find(
+    (e) =>
+      e.id === view.selected[0] &&
+      e.owner === 0 &&
+      isBuilding(e) &&
+      e.construction > 0,
+  );
+}
+
+export function bindBuildButtons(): void {
+  for (const kind of CONSTRUCTIBLE_KINDS)
+    $(`build-${kind}`).addEventListener("click", () => togglePlacement(kind));
+  $("repair").addEventListener("click", () => {
+    const building = selectedOwnBuilding();
+    if (building && issue({ type: "repair", buildingId: building.id }))
+      view.message = "Repair started.";
+  });
+  $("cancel-build").addEventListener("click", () => {
+    const site = selectedSite();
+    if (site && issue({ type: "cancel-build", buildingId: site.id }))
+      view.message = "Construction cancelled. Unbuilt part refunded.";
+  });
+}
+
+export function updateBuildButtons(selected: Entity[]): void {
+  const first = selected[0];
+  const hqSelected =
+    selected.length === 1 &&
+    first?.kind === "headquarters" &&
+    first.owner === 0;
+  const active =
+    view.started && !view.paused && view.state.outcome === "playing";
+  const placing = placingBuilding();
+  const cooldown = buildCooldownRemaining(view.state, 0);
+  for (const kind of CONSTRUCTIBLE_KINDS) {
+    const button = $<HTMLButtonElement>(`build-${kind}`);
+    button.hidden = !hqSelected;
+    if (button.hidden) continue;
+    const ready = buildReadiness(view.state, 0, kind);
+    const pressed = placing === kind;
+    button.disabled = !active || (!pressed && !ready.ok);
+    button.setAttribute("aria-pressed", String(pressed));
+    button.classList.toggle("active", pressed);
+    $(`build-${kind}-cost`).textContent =
+      cooldown > 0
+        ? `${Math.ceil(cooldown / TICKS_PER_SECOND)} s`
+        : `◆ ${DEFINITIONS[kind].cost}`;
+    button.title = view.paused
+      ? "Resume the match to build."
+      : ready.ok
+        ? `${DEFINITIONS[kind].description}. Builds in ${DEFINITIONS[kind].buildTicks / TICKS_PER_SECOND} s; next building ${BUILD_COOLDOWN_TICKS / TICKS_PER_SECOND} s after placing.`
+        : ready.reason;
+    button.setAttribute("aria-description", button.title);
+  }
+  const site = selectedSite();
+  const cancel = $<HTMLButtonElement>("cancel-build");
+  cancel.hidden = !site;
+  if (site) {
+    const def = DEFINITIONS[site.kind];
+    cancel.disabled = !active;
+    $("cancel-build-refund").textContent =
+      `+◆ ${Math.floor((def.cost * site.construction) / def.buildTicks)}`;
+  }
+  const building = selectedOwnBuilding();
+  const repair = $<HTMLButtonElement>("repair");
+  repair.hidden = !building;
+  if (building) {
+    const check = repairCheck(view.state, 0, building.id);
+    const cooldown = repairCooldownRemaining(view.state, building);
+    repair.disabled = !active || !check.ok;
+    $("repair-cost").textContent = building.repair
+      ? "Repairing"
+      : cooldown > 0
+        ? `${Math.ceil(cooldown / TICKS_PER_SECOND)} s`
+        : building.health >= building.maxHealth
+          ? "Full"
+          : `◆ ${repairPrice(building)}`;
+    repair.title = check.ok
+      ? `Restore ${building.maxHealth - building.health} health over ${REPAIR_TICKS / TICKS_PER_SECOND} s. This building can be repaired again ${REPAIR_COOLDOWN_TICKS / TICKS_PER_SECOND} s after starting.`
+      : check.reason;
+    repair.setAttribute("aria-description", repair.title);
+  }
+}

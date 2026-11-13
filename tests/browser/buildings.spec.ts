@@ -1,0 +1,164 @@
+import { expect, test, type Page } from "@playwright/test";
+import { mkdir } from "node:fs/promises";
+
+/** Screen position of a tile centre, derived from two known entity positions. */
+async function tilePoint(page: Page, tileX: number, tileY: number) {
+  return page.evaluate(
+    ([tx, ty]) => {
+      const game = window.__BAC__!;
+      const s = game.snapshot().state;
+      const a = s.entities.find((e) => e.id === 1)!; // blue headquarters
+      const b = s.entities.find((e) => e.id === 3)!; // a blue Sentinel
+      const pa = game.screenPoint(1)!,
+        pb = game.screenPoint(3)!;
+      const sx = (pb.x - pa.x) / (b.x - a.x),
+        sy = (pb.y - pa.y) / (b.y - a.y);
+      return {
+        x: pa.x + ((tx! + 0.5) * 1000 - a.x) * sx,
+        y: pa.y + ((ty! + 0.5) * 1000 - a.y) * sy,
+      };
+    },
+    [tileX, tileY],
+  );
+}
+
+const state = (page: Page) =>
+  page.evaluate(() => window.__BAC__!.snapshot().state);
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await page.getByRole("button", { name: /^Resume/ }).click();
+});
+
+test("builds a turret from the headquarters with preview, cancel and cooldown", async ({
+  page,
+}, testInfo) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const build = page.getByRole("button", { name: /Build Turret/ });
+  await expect(build).toBeHidden();
+  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  await page.mouse.click(hq.x, hq.y);
+  await expect(build).toBeEnabled();
+
+  // Escape and right click both leave placement without spending.
+  await build.click();
+  await expect(build).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(build).toHaveAttribute("aria-pressed", "false");
+  await build.click();
+  const site = await tilePoint(page, 10, 13);
+  await page.mouse.click(site.x, site.y, { button: "right" });
+  await expect(build).toHaveAttribute("aria-pressed", "false");
+  expect((await state(page)).entities.some((e) => e.kind === "turret")).toBe(
+    false,
+  );
+
+  // An illegal site explains itself and keeps placement open.
+  await build.click();
+  const far = await tilePoint(page, 15, 13);
+  await page.mouse.move(far.x, far.y);
+  await expect(page.locator("#message")).toHaveText(
+    "Too far from your headquarters.",
+  );
+  await page.mouse.move(site.x, site.y);
+  await expect(page.locator("#message")).toHaveText(
+    "Left click to build the Turret.",
+  );
+  await mkdir("output/playwright", { recursive: true });
+  await page.screenshot({
+    path: `output/playwright/turret-preview-${testInfo.project.name}.png`,
+  });
+  const credits = (await state(page)).players[0].credits;
+  await page.mouse.click(site.x, site.y);
+  await expect(build).toHaveAttribute("aria-pressed", "false");
+  await expect
+    .poll(async () =>
+      (await state(page)).entities.filter((e) => e.kind === "turret"),
+    )
+    .toHaveLength(1);
+  const after = await state(page);
+  const turret = after.entities.find((e) => e.kind === "turret")!;
+  expect(turret.construction).toBeGreaterThan(0);
+  expect(after.players[0].credits).toBeLessThanOrEqual(credits - 270 + 40);
+  // The cooldown shows on the button and blocks a second placement.
+  await expect(build).toBeDisabled();
+  await expect(page.locator("#build-turret-cost")).toHaveText(/^\d+ s$/);
+
+  // Selecting the site offers a refund while it is under construction.
+  const point = await page.evaluate(
+    (id) => window.__BAC__!.screenPoint(id)!,
+    turret.id,
+  );
+  await page.mouse.click(point.x, point.y);
+  await expect(page.locator("#selection-title")).toHaveText("Turret");
+  await expect(page.locator("#selection-description")).toContainText(
+    "Under construction",
+  );
+  await page.screenshot({
+    path: `output/playwright/turret-construction-${testInfo.project.name}.png`,
+  });
+  const cancel = page.getByRole("button", { name: /Cancel construction/ });
+  await expect(cancel).toBeVisible();
+  await cancel.click();
+  await expect
+    .poll(async () =>
+      (await state(page)).entities.some((e) => e.kind === "turret"),
+    )
+    .toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test("a finished turret guards the base and is cleared on restart", async ({
+  page,
+}, testInfo) => {
+  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  await page.mouse.click(hq.x, hq.y);
+  await page.getByRole("button", { name: /Build Turret/ }).click();
+  const site = await tilePoint(page, 10, 13);
+  await page.mouse.move(site.x, site.y);
+  await page.mouse.click(site.x, site.y);
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await page.evaluate(() => window.__BAC__!.advance(260));
+  const built = await state(page);
+  const turret = built.entities.find((e) => e.kind === "turret")!;
+  expect(turret.construction).toBe(0);
+  // Battlefield clicks are ignored while paused.
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  // The pause banner hides on the next panel update; wait so it cannot catch the click.
+  await expect(page.locator("#paused-banner")).toBeHidden();
+  const point = await page.evaluate(
+    (id) => window.__BAC__!.screenPoint(id)!,
+    turret.id,
+  );
+  await page.mouse.click(point.x, point.y);
+  await expect(page.locator("#selection-description")).toHaveText(
+    "Guarding · fires at enemies in range",
+  );
+  // An undamaged turret offers Repair but explains why it is unavailable.
+  const repair = page.getByRole("button", { name: /^Repair/ });
+  await expect(repair).toBeVisible();
+  await expect(repair).toBeDisabled();
+  await expect(repair).toHaveAttribute("title", "Already at full health.");
+  await expect(page.locator("#repair-cost")).toHaveText("Full");
+  // Buildings cannot take movement orders.
+  await expect(
+    page.getByRole("button", { name: /Attack move/ }),
+  ).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^Stop/ })).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: /Cancel construction/ }),
+  ).toBeHidden();
+  await page.screenshot({
+    path: `output/playwright/turret-built-${testInfo.project.name}.png`,
+  });
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  expect((await state(page)).entities.some((e) => e.kind === "turret")).toBe(
+    false,
+  );
+  expect((await state(page)).players[0].nextBuildTick).toBe(0);
+});

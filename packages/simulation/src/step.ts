@@ -5,6 +5,7 @@ import { updateUnit } from "./systems/units";
 import { resolveOutcome } from "./systems/outcome";
 import { resolveMines } from "./systems/mines";
 import { resolveAirstrikes } from "./systems/airstrikes";
+import { resolveRepairs } from "./buildings/repair";
 
 export function step(state: GameState): void {
   if (state.outcome !== "playing") return;
@@ -16,6 +17,7 @@ export function step(state: GameState): void {
   for (const entity of state.entities)
     if (entity.kind !== "headquarters" && entity.health > 0)
       updateUnit(state, entity);
+  resolveRepairs(state);
   resolveMines(state);
   resolveAirstrikes(state);
   resolveOutcome(state);

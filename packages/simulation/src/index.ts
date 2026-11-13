@@ -6,3 +6,24 @@ export { step } from "./step";
 export { airstrikeAvailability } from "./systems/airstrikes";
 export { serialize, restore, hashState } from "./serialization";
 export { findPath, nearestWalkable, walkable } from "./pathfinding";
+export {
+  blockedByStructure,
+  footprintCovers,
+  isBuilding,
+  isUnit,
+  occupiesTile,
+  tileOf,
+} from "./buildings/occupancy";
+export {
+  buildCooldownRemaining,
+  buildReadiness,
+  footprintTiles,
+  placementCheck,
+  siteCheck,
+  underConstruction,
+} from "./buildings/placement";
+export {
+  repairCheck,
+  repairCooldownRemaining,
+  repairPrice,
+} from "./buildings/repair";

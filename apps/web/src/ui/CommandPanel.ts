@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import { headquarters } from "@bac/simulation";
+import { headquarters, isUnit } from "@bac/simulation";
 import { view } from "../game/session";
 import { MatchPanel } from "./MatchPanel";
 import { SelectionPanel } from "./SelectionPanel";
@@ -16,9 +16,7 @@ export class CommandPanel {
   update(): void {
     const state = view.state,
       hq = headquarters(state, 0);
-    const units = state.entities.filter(
-      (e) => e.owner === 0 && e.kind !== "headquarters",
-    );
+    const units = state.entities.filter((e) => e.owner === 0 && isUnit(e));
     this.match.update(state, units);
     this.selection.update(
       state.entities.filter((e) => view.selected.includes(e.id)),
