@@ -43,14 +43,20 @@ export class BattlefieldInput {
   }
   private bind(): void {
     this.scene.input.mouse?.disableContextMenu();
+    // Space is deliberately not a Phaser Key: a Key captures it, so a focused
+    // button or dialog could never receive it, and a Key also hides held-key
+    // repeats from the handler below, which must prevent each one's scroll.
     this.keys = this.scene.input.keyboard!.addKeys(
-      "W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,ESC,Q,H,F",
+      "W,A,S,D,UP,DOWN,LEFT,RIGHT,ESC,Q,H,F",
     ) as Record<string, Phaser.Input.Keyboard.Key>;
     this.scene.input.keyboard!.on("keydown-SPACE", (event: KeyboardEvent) => {
-      if ((event.target as HTMLElement)?.closest("button,dialog")) return;
-      event.preventDefault();
-      // Toggles and orders act once per press, however often it is delivered.
+      // Decide each press once. Phaser may deliver it again later in the frame,
+      // after a native activation has hidden or closed the control it targeted.
       if (!this.firstDelivery(event)) return;
+      // A focused button or dialog handles Space itself.
+      if ((event.target as HTMLElement)?.closest?.("button,dialog")) return;
+      event.preventDefault();
+      if (event.repeat) return;
       if (view.started && view.state.outcome === "playing")
         view.paused = !view.paused;
     });

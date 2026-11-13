@@ -41,3 +41,80 @@ export function viewFlags(page: Page) {
     };
   });
 }
+
+/** Counts clicks on the given element IDs from now on, native or scripted. */
+export function countClicks(page: Page, ids: string[]) {
+  return page.evaluate((ids) => {
+    const counts: Record<string, number> = {};
+    (window as unknown as { __clicks: typeof counts }).__clicks = counts;
+    for (const id of ids) {
+      counts[id] = 0;
+      document
+        .getElementById(id)!
+        .addEventListener("click", () => counts[id]!++);
+    }
+  }, ids);
+}
+
+export function clickCounts(page: Page) {
+  return page.evaluate(
+    () => (window as unknown as { __clicks: Record<string, number> }).__clicks,
+  );
+}
+
+export interface KeydownRecord {
+  code: string;
+  repeat: boolean;
+  prevented: boolean;
+}
+
+/**
+ * Records every keydown that reaches the window, after the game has handled
+ * it, so a test can see whether its default action was prevented.
+ */
+export function recordKeydowns(page: Page) {
+  return page.evaluate(() => {
+    const log: KeydownRecord[] = [];
+    (window as unknown as { __keydowns: KeydownRecord[] }).__keydowns = log;
+    window.addEventListener("keydown", (event) =>
+      log.push({
+        code: event.code,
+        repeat: event.repeat,
+        prevented: event.defaultPrevented,
+      }),
+    );
+  });
+}
+
+/** Returns and clears the keydowns recorded since the last call. */
+export function takeKeydowns(page: Page): Promise<KeydownRecord[]> {
+  return page.evaluate(() => {
+    const log = (window as unknown as { __keydowns: KeydownRecord[] })
+      .__keydowns;
+    return log.splice(0, log.length);
+  });
+}
+
+/**
+ * Types of the commands the human player issued, oldest first. The diagnostic
+ * history also records the computer opponent's commands, which are excluded.
+ */
+export function acceptedCommands(page: Page): Promise<string[]> {
+  return page.evaluate(async () => {
+    const diagnostics = "/src/diagnostics.ts";
+    const session = "/src/game/session.ts";
+    const { diagnosticReport } = await import(/* @vite-ignore */ diagnostics);
+    const { view } = await import(/* @vite-ignore */ session);
+    return diagnosticReport(view.state)
+      .recentCommands.filter((c: { playerId: number }) => c.playerId === 0)
+      .map((c: { type: string }) => c.type);
+  });
+}
+
+/** Moves keyboard focus to the page body, as after clicking the battlefield. */
+export const focusBody = (page: Page) =>
+  page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+/** The tag name of the focused element, for recording focus fixup. */
+export const focusedTag = (page: Page) =>
+  page.evaluate(() => document.activeElement?.tagName ?? "none");

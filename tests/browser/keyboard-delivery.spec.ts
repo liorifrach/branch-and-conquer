@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { startMatch, ui } from "./keyboard-match";
+import {
+  clickCounts,
+  countClicks,
+  openGame,
+  startMatch,
+  ui,
+  viewFlags,
+} from "./keyboard-match";
 
 /**
  * Phaser queues native key events until the end of its next frame and
@@ -120,6 +127,114 @@ test("real keyboard E then Q enters attack-move every time and Escape clears it"
     await page.keyboard.press("KeyQ");
     await page.waitForTimeout(200);
     await ui(game).toHaveClass(/attack-cursor/);
+  }
+  expect(errors).toEqual([]);
+});
+
+/**
+ * Activates a focused control with Space and then presses Q, all within one
+ * frame. Synthetic events do not trigger native activation, so the control is
+ * clicked between Space keyup and Q, where the browser would activate it.
+ * Phaser then replays the queued Space keydown after the control has hidden
+ * or closed; that replay must not count as a battlefield Space press.
+ */
+function activateWithinOneFrame(page: Page, selector: string) {
+  return page.evaluate(
+    ({ selector, keys }) => {
+      const send = (
+        target: EventTarget,
+        type: string,
+        key: (typeof keys)[number],
+      ) => {
+        const event = new KeyboardEvent(type, {
+          key: key.key,
+          code: key.code,
+          bubbles: true,
+          cancelable: true,
+        });
+        Object.defineProperty(event, "keyCode", { get: () => key.keyCode });
+        Object.defineProperty(event, "which", { get: () => key.keyCode });
+        target.dispatchEvent(event);
+      };
+      const [space, q] = keys;
+      const control = document.querySelector<HTMLElement>(selector)!;
+      control.focus();
+      send(control, "keydown", space);
+      send(control, "keyup", space);
+      control.click();
+      const next = document.activeElement ?? document.body;
+      send(next, "keydown", q);
+      send(next, "keyup", q);
+    },
+    { selector, keys: [KEYS.Space, KEYS.Q] as const },
+  );
+}
+
+const settle = (page: Page) => page.waitForTimeout(300);
+
+test("Space activating Start does not also pause when more keys follow in the same frame", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const errors = await openGame(page);
+  await countClicks(page, ["start"]);
+  await activateWithinOneFrame(page, "#start");
+  await settle(page);
+  expect(await viewFlags(page)).toEqual({ paused: false, attackMode: false });
+  expect(
+    await page.evaluate(() => window.__BAC__!.snapshot().state.tick),
+  ).toBeGreaterThan(0);
+  expect(await clickCounts(page)).toEqual({ start: 1 });
+  expect(errors).toEqual([]);
+});
+
+test("Space activating the result Restart does not also pause in the same frame", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const errors = await openGame(page);
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+  await page.evaluate(async () => {
+    const session = "/src/game/session.ts";
+    const { view } = await import(/* @vite-ignore */ session);
+    view.state.entities.find(
+      (e: { owner: number; kind: string }) =>
+        e.owner === 1 && e.kind === "headquarters",
+    ).health = 0;
+  });
+  await ui(page.locator("#result-screen")).toBeVisible();
+  await countClicks(page, ["restart"]);
+  await activateWithinOneFrame(page, "#restart");
+  await settle(page);
+  await ui(page.locator("#result-screen")).toBeHidden();
+  expect((await viewFlags(page)).paused).toBe(false);
+  expect(await clickCounts(page)).toEqual({ restart: 1 });
+  expect(errors).toEqual([]);
+});
+
+test("Space closing the Field manual restores the pause state when more keys follow in the same frame", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const errors = await openGame(page);
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+  const manual = page.locator("#help-dialog");
+  for (const startPaused of [false, true]) {
+    if (startPaused) await page.getByRole("button", { name: /^Pause/ }).click();
+    await page.getByRole("button", { name: "How to play" }).click();
+    await ui(manual).toBeVisible();
+    await activateWithinOneFrame(
+      page,
+      '#help-dialog button[aria-label="Close field manual"]',
+    );
+    await settle(page);
+    await ui(manual).toBeHidden();
+    // The dialog's close event restores the earlier pause state.
+    await expect
+      .poll(async () => (await viewFlags(page)).paused)
+      .toBe(startPaused);
   }
   expect(errors).toEqual([]);
 });
