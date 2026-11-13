@@ -1,0 +1,69 @@
+import { TILE, type Point, type Entity } from "@bac/shared";
+import { airstrikeAvailability } from "@bac/simulation";
+import { issue, view } from "../game/session";
+
+let targetingHQ: number | undefined;
+
+function selectedHQ(): Entity | undefined {
+  if (view.selected.length !== 1) return undefined;
+  return view.state.entities.find(
+    (e) =>
+      e.id === view.selected[0] && e.owner === 0 && e.kind === "headquarters",
+  );
+}
+
+export function targetingAirstrike(): boolean {
+  if (
+    targetingHQ !== undefined &&
+    (selectedHQ()?.id !== targetingHQ || view.state.outcome !== "playing")
+  )
+    targetingHQ = undefined;
+  return targetingHQ !== undefined;
+}
+export function cancelAirstrike(): void {
+  targetingHQ = undefined;
+}
+
+export function toggleAirstrike(): void {
+  if (targetingAirstrike()) {
+    cancelAirstrike();
+    view.message = "Airstrike cancelled.";
+    return;
+  }
+  const hq = selectedHQ();
+  if (!hq || !view.started || view.paused || view.state.outcome !== "playing")
+    return;
+  const result = airstrikeAvailability(view.state, 0, hq.id);
+  if (!result.ok) {
+    view.message = result.reason;
+    return;
+  }
+  targetingHQ = hq.id;
+  view.attackMode = false;
+  view.message = "Click the center of the run. Escape or right click cancels.";
+}
+
+export function handleAirstrikeClick(
+  button: number,
+  dragged: boolean,
+  destination: Point,
+): boolean {
+  if (!targetingAirstrike() || targetingHQ === undefined) return false;
+  if (button === 2) {
+    cancelAirstrike();
+    view.message = "Airstrike cancelled.";
+  } else if (button === 0 && !dragged) {
+    if (
+      issue({
+        type: "airstrike",
+        headquartersId: targetingHQ,
+        tileX: Math.floor(destination.x / TILE),
+        tileY: Math.floor(destination.y / TILE),
+      })
+    ) {
+      cancelAirstrike();
+      view.message = "Airstrike inbound.";
+    }
+  }
+  return true;
+}

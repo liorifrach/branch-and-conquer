@@ -13,6 +13,10 @@ export class EffectsRenderer {
       const age = state.tick - event.tick;
       const x = event.to.x * scale,
         y = event.to.y * scale;
+      if (event.type === "airstrike-impact" && age < 12) {
+        g.fillStyle(0xffcf72, (12 - age) / 16);
+        g.fillCircle(x, y, reduced ? 13 : 8 + age);
+      }
       if (event.type === "shot" && age < 3) {
         g.lineStyle(
           1.7,

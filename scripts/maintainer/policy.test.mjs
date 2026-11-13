@@ -117,3 +117,24 @@ test("renderer startup maintenance stays narrow and retains all verification", (
     false,
   );
 });
+
+test("complete-match helper changes retain control review and a real match even when renamed", () => {
+  for (const filename of [
+    "tests/browser/match-controls.ts",
+    "tests/browser/match-controls.spec.ts",
+  ]) {
+    for (const files of [
+      [{ filename }],
+      [
+        {
+          filename: "tests/browser/renamed-helper.ts",
+          previous_filename: filename,
+        },
+      ],
+    ]) {
+      assert.deepEqual(controlChanges(files), [filename]);
+      assert.equal(requirementsFor(files).fullMatch, true);
+      assert.ok(requirementsFor(files).commands.includes("pnpm test:match"));
+    }
+  }
+});

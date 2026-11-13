@@ -7,6 +7,7 @@ import { EntityRenderer } from "./EntityRenderer";
 import { EffectsRenderer } from "./EffectsRenderer";
 import { RallyRenderer } from "./RallyRenderer";
 import { drawMines } from "./mines";
+import { drawAirstrikes } from "./airstrikes";
 import { TerrainRenderer } from "./TerrainRenderer";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 export class BattlefieldRenderer {
@@ -95,6 +96,7 @@ export class BattlefieldRenderer {
       );
     }
     this.effects.render(state, g);
+    drawAirstrikes(g, state, interpolation);
   }
   reset(): void {
     this.entities.reset();

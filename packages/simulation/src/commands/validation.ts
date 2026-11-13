@@ -14,6 +14,7 @@ import {
 import { validateRally } from "./rally";
 import { availableCredits } from "./available-credits";
 import { validateMine } from "../systems/mines";
+import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
 import { escortTarget } from "../entities";
 
 export function validateCommand(
@@ -28,6 +29,7 @@ export function validateCommand(
   const fields: Record<string, string[]> = {
     produce: ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
+    airstrike: ["headquartersId", "tileX", "tileY"],
     cancel: ["headquartersId"],
     "set-rally": ["headquartersId", "destination"],
     move: ["entityIds", "destination"],
@@ -58,6 +60,11 @@ export function validateCommand(
     return { ok: false, reason: "Invalid player or command tick." };
   if (state.commands.length >= 512)
     return { ok: false, reason: "Command queue is full." };
+  if (c.type === "airstrike") {
+    if (!validStrikeTile(state, c.tileX, c.tileY))
+      return { ok: false, reason: "Choose a tile inside the battlefield." };
+    return airstrikeAvailability(state, c.playerId, c.headquartersId);
+  }
   if (c.type === "set-rally") return validateRally(state, c);
   if (c.type === "place-mine")
     return validateMine(state, c.playerId, c.sentinelId);

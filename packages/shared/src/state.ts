@@ -11,7 +11,7 @@ export interface PlayerState {
 
 export interface BattleEvent {
   tick: number;
-  type: "shot" | "destroyed" | "produced" | "delivered";
+  type: "shot" | "destroyed" | "produced" | "delivered" | "airstrike-impact";
   entityId: number;
   from: Point;
   to: Point;
@@ -24,7 +24,16 @@ export interface CrystalMine {
   tileY: number;
 }
 
+export interface AirstrikeFlight {
+  owner: PlayerId;
+  headquartersId: number;
+  tileX: number;
+  tileY: number;
+  startTick: number;
+}
+
 export interface GameState {
+  airstrikes: AirstrikeFlight[];
   mines: CrystalMine[];
   version: 1;
   seed: number;

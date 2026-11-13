@@ -3,6 +3,7 @@ import { headquarters } from "@bac/simulation";
 import { UNIT_KINDS } from "@bac/content";
 import { view, issue } from "../game/session";
 import { enableAudio } from "../audio";
+import { toggleAirstrike } from "../input/airstrike";
 import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
 export function bindControls(battle: BattleScene): void {
@@ -34,6 +35,7 @@ export function bindControls(battle: BattleScene): void {
     )
       view.message = "Mine placement ordered.";
   });
+  $("airstrike").addEventListener("click", toggleAirstrike);
   $("attack-move").addEventListener("click", () => {
     view.attackMode = !view.attackMode;
   });
