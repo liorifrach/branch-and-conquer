@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
 import {
   DEFINITIONS,
   HARVEST_AMOUNT,
@@ -20,7 +19,7 @@ test.beforeEach(async ({ page }) => {
 
 test("lists every troop and building with stats taken from the game data", async ({
   page,
-}, testInfo) => {
+}) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page
@@ -29,37 +28,50 @@ test("lists every troop and building with stats taken from the game data", async
     .click();
   await expect(dialog(page)).toBeVisible();
 
-  // Every kind in the game appears, in its group, with the derived values.
+  // The dialog is static once open, so read every card in one page call and
+  // compare here: dozens of separate locator round trips to a page that is
+  // also rendering the battlefield exceeded the maintainer's 30 s budget.
+  // Portraits are drawn from the battlefield artwork once it has loaded.
+  await expect(
+    dialog(page).locator(".almanac-portrait canvas[hidden]"),
+  ).toHaveCount(0);
+  const cards = await dialog(page)
+    .locator(".almanac-card")
+    .evaluateAll((items) =>
+      items.map((item) => ({
+        kind: item.getAttribute("data-kind")!,
+        group: item.closest("section")?.querySelector("h3")?.textContent ?? "",
+        name: item.querySelector("h3,h4,[role=heading]")?.textContent ?? "",
+        role: item.querySelector(".almanac-role")?.textContent ?? "",
+        rows: [...item.querySelectorAll("dl div")].map(
+          (row) =>
+            `${row.querySelector("dt")!.textContent}=${row.querySelector("dd")!.textContent}`,
+        ),
+        text: item.textContent ?? "",
+        headline: item.querySelector(".almanac-headline")?.textContent ?? "",
+        details: item.querySelector(".almanac-details")?.textContent ?? "",
+        portrait: (() => {
+          const canvas = item.querySelector("canvas");
+          return !!canvas && !canvas.hidden && canvas.width > 0;
+        })(),
+      })),
+    );
+  const byKind = new Map(cards.map((c) => [c.kind, c]));
+
+  // Every kind in the game appears once, in its group, with the derived values.
   const entries = almanacEntries();
   expect(entries.map((e) => e.kind).sort()).toEqual(
     Object.keys(DEFINITIONS).sort(),
   );
+  expect(cards.map((c) => c.kind).sort()).toEqual(
+    entries.map((e) => e.kind).sort(),
+  );
   for (const entry of entries) {
-    const item = card(page, entry.kind);
-    await expect(item.getByRole("heading")).toHaveText(entry.name);
-    await expect(item.locator(".almanac-role")).toHaveText(entry.role);
-    await expect(
-      dialog(page)
-        .locator("section", {
-          has: page.getByRole("heading", { name: entry.group }),
-        })
-        .locator(`.almanac-card[data-kind="${entry.kind}"]`),
-    ).toHaveCount(1);
-    for (const stat of [...entry.headline, ...entry.details])
-      await expect(
-        item.locator("dt", { hasText: stat.label }).first(),
-      ).toBeAttached();
-    const shown = await item
-      .locator("dl")
-      .evaluateAll((lists) =>
-        lists.flatMap((list) =>
-          [...list.querySelectorAll("div")].map(
-            (row) =>
-              `${row.querySelector("dt")!.textContent}=${row.querySelector("dd")!.textContent}`,
-          ),
-        ),
-      );
-    expect(shown).toEqual(
+    const shown = byKind.get(entry.kind)!;
+    expect(shown.name).toBe(entry.name);
+    expect(shown.role).toBe(entry.role);
+    expect(shown.group).toBe(entry.group);
+    expect(shown.rows).toEqual(
       [...entry.headline, ...entry.details].map((s) => `${s.label}=${s.value}`),
     );
   }
@@ -71,43 +83,35 @@ test("lists every troop and building with stats taken from the game data", async
   const decimal = (value: number) =>
     Number.isInteger(value) ? String(value) : value.toFixed(1);
   for (const [kind, def] of Object.entries(DEFINITIONS)) {
-    const item = card(page, kind);
-    const headline = item.locator(".almanac-headline");
-    await expect(headline).toContainText(`Health${def.health}`);
-    if (def.cost > 0) await expect(headline).toContainText(`Cost◆ ${def.cost}`);
-    else await expect(item).not.toContainText("Cost");
+    const { headline, details, text } = byKind.get(kind)!;
+    expect(headline).toContain(`Health${def.health}`);
+    if (def.cost > 0) expect(headline).toContain(`Cost◆ ${def.cost}`);
+    else expect(text).not.toContain("Cost");
     if (def.damage > 0) {
-      await expect(headline).toContainText(
+      expect(headline).toContain(
         `Damage / s${decimal((def.damage * TICKS_PER_SECOND) / def.cooldown)}`,
       );
-      await expect(headline).toContainText(
-        `Range${decimal(def.range / TILE)} tiles`,
-      );
-      await item.getByText("More stats").click();
-      const details = item.locator(".almanac-details");
-      await expect(details).toContainText(`Damage per shot${def.damage}`);
-      await expect(details).toContainText(
+      expect(headline).toContain(`Range${decimal(def.range / TILE)} tiles`);
+      expect(details).toContain(`Damage per shot${def.damage}`);
+      expect(details).toContain(
         `Time between shots${decimal(def.cooldown / TICKS_PER_SECOND)} s`,
       );
     } else {
       // Units without a weapon never show zero combat figures.
-      await expect(item).not.toContainText("Damage");
+      expect(text).not.toContain("Damage");
     }
     if (def.category === "unit") {
-      const details = item.locator(".almanac-details");
-      if (!(await details.isVisible()))
-        await item.getByText("More stats").click();
-      await expect(details).toContainText(
+      expect(details).toContain(
         `Speed${decimal((def.speed * TICKS_PER_SECOND) / TILE)} tiles / s`,
       );
-      await expect(details).toContainText(
+      expect(details).toContain(
         `Build time${decimal(def.buildTicks / TICKS_PER_SECOND)} s`,
       );
     }
     if (def.behavior === "harvest") {
       // An economic unit shows its income from the harvesting rules.
-      await expect(headline).toContainText(`Load${HARVEST_CAPACITY}`);
-      await expect(headline).toContainText(
+      expect(headline).toContain(`Load${HARVEST_CAPACITY}`);
+      expect(headline).toContain(
         `Rate${decimal((HARVEST_AMOUNT * TICKS_PER_SECOND) / HARVEST_TICKS)}/s`,
       );
     }
@@ -115,12 +119,15 @@ test("lists every troop and building with stats taken from the game data", async
 
   // Portraits use the battlefield artwork.
   for (const entry of entries)
-    await expect(card(page, entry.kind).locator("img")).toBeVisible();
+    expect(byKind.get(entry.kind)!.portrait).toBe(true);
 
-  await mkdir("output/playwright", { recursive: true });
-  await page.screenshot({
-    path: `output/playwright/almanac-${testInfo.project.name}.png`,
-  });
+  // "More stats" really opens: the extra figures become visible on a click.
+  const armed = entries.find((e) => DEFINITIONS[e.kind].damage > 0)!;
+  const extra = card(page, armed.kind).locator(".almanac-details");
+  await expect(extra).toBeHidden();
+  await card(page, armed.kind).getByText("More stats").click();
+  await expect(extra).toBeVisible();
+
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toBeHidden();
   await expect(

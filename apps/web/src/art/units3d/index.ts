@@ -70,20 +70,36 @@ export function clickDistance(
   return Math.hypot(point.x - entity.x, point.y - (entity.y - above));
 }
 
+/**
+ * Draws a single frame facing the viewer into `canvas`. Returns false when
+ * `kind` has no baked sheet. Drawing needs no pixel readback, so it stays
+ * cheap where `toDataURL` is slow (software WebGL, see #68).
+ */
+export function drawPortrait(
+  scene: Phaser.Scene,
+  kind: EntityKind,
+  owner: PlayerId,
+  canvas: HTMLCanvasElement,
+): boolean {
+  const key = sheetTexture(kind, owner);
+  if (!SHEETS[kind] || !scene.textures.exists(key)) return false;
+  const source = scene.textures.get(key).getSourceImage() as HTMLImageElement;
+  canvas.width = canvas.height = FRAME;
+  // Frame 4 faces down the screen, toward the viewer.
+  canvas
+    .getContext("2d")!
+    .drawImage(source, 4 * FRAME, 0, FRAME, FRAME, 0, 0, FRAME, FRAME);
+  return true;
+}
+
 /** A single frame facing the viewer, for the selection portrait. */
 export function portraitImage(
   scene: Phaser.Scene,
   kind: EntityKind,
   owner: PlayerId,
 ): string | undefined {
-  const key = sheetTexture(kind, owner);
-  if (!SHEETS[kind] || !scene.textures.exists(key)) return undefined;
-  const source = scene.textures.get(key).getSourceImage() as HTMLImageElement;
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = FRAME;
-  // Frame 4 faces down the screen, toward the viewer.
-  canvas
-    .getContext("2d")!
-    .drawImage(source, 4 * FRAME, 0, FRAME, FRAME, 0, 0, FRAME, FRAME);
-  return canvas.toDataURL();
+  return drawPortrait(scene, kind, owner, canvas)
+    ? canvas.toDataURL()
+    : undefined;
 }

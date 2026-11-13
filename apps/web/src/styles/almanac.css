@@ -39,7 +39,7 @@
   font-size: 26px;
   color: #bdd68c;
 }
-.almanac-portrait img {
+.almanac-portrait canvas {
   width: 72px;
   height: 72px;
   object-fit: contain;

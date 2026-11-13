@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import { PRESENTATION } from "../art/presentation";
 import { entityTexture } from "../art";
-import { portraitImage } from "../art/units3d";
+import { drawPortrait } from "../art/units3d";
 import { almanacEntries, type AlmanacEntry } from "./almanac-data";
 import { $, escapeHtml } from "./dom";
 import { openPausingDialog } from "./settings-dialog";
@@ -17,7 +17,7 @@ function stats(list: AlmanacEntry["headline"], className: string): string {
 
 function card(entry: AlmanacEntry): string {
   return `<article class="almanac-card" data-kind="${entry.kind}" aria-labelledby="almanac-${entry.kind}-name">
-    <div class="almanac-portrait"><img data-portrait="${entry.kind}" alt="" hidden/><span aria-hidden="true">${PRESENTATION[entry.kind].symbol}</span></div>
+    <div class="almanac-portrait"><canvas data-portrait="${entry.kind}" hidden></canvas><span aria-hidden="true">${PRESENTATION[entry.kind].symbol}</span></div>
     <div class="almanac-body">
       <h4 id="almanac-${entry.kind}-name">${escapeHtml(entry.name)}</h4>
       <p class="almanac-role">${escapeHtml(entry.role)}</p>
@@ -41,23 +41,25 @@ export function almanacDialog(): string {
 
 /** Fills portraits from the same artwork the battlefield uses (blue team). */
 function fillPortraits(scene: Phaser.Scene): void {
-  for (const img of document.querySelectorAll<HTMLImageElement>(
-    "#almanac-dialog img[data-portrait]",
+  // Portraits are drawn straight into canvases: converting them to image
+  // URLs (toDataURL) blocks for seconds under software WebGL (#68).
+  for (const canvas of document.querySelectorAll<HTMLCanvasElement>(
+    "#almanac-dialog canvas[data-portrait]",
   )) {
-    if (!img.hidden) continue;
-    const kind = img.dataset.portrait as AlmanacEntry["kind"];
+    if (!canvas.hidden) continue;
+    const kind = canvas.dataset.portrait as AlmanacEntry["kind"];
     const key = entityTexture(kind, 0);
-    const source =
-      portraitImage(scene, kind, 0) ??
-      (scene.textures?.exists(key)
-        ? (
-            scene.textures.get(key).getSourceImage() as HTMLCanvasElement
-          ).toDataURL()
-        : undefined);
-    if (!source) continue;
-    img.src = source;
-    img.hidden = false;
-    img.nextElementSibling?.setAttribute("hidden", "");
+    if (!drawPortrait(scene, kind, 0, canvas)) {
+      if (!scene.textures?.exists(key)) continue;
+      const source = scene.textures
+        .get(key)
+        .getSourceImage() as HTMLCanvasElement;
+      canvas.width = source.width;
+      canvas.height = source.height;
+      canvas.getContext("2d")!.drawImage(source, 0, 0);
+    }
+    canvas.hidden = false;
+    canvas.nextElementSibling?.setAttribute("hidden", "");
   }
 }
 
