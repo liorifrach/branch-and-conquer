@@ -8,14 +8,25 @@ const settingsDialog = (page: Page) =>
 const stored = (page: Page) =>
   page.evaluate(() => JSON.parse(localStorage.getItem("bac-settings") ?? "{}"));
 
-test.beforeEach(async ({ page }) => {
+/**
+ * Opens the game, optionally with localStorage already holding `storage`
+ * (written before any page script runs), so persistence is tested without
+ * a second page load.
+ */
+async function open(page: Page, storage?: Record<string, string>) {
+  if (storage)
+    await page.addInitScript((items) => {
+      for (const [key, value] of Object.entries(items))
+        localStorage.setItem(key, value);
+    }, storage);
   await page.goto("/");
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
-});
+}
 
-test("changes settings from the menu, applies them, and remembers them", async ({
+test("changes settings from the menu, applies them immediately and saves them", async ({
   page,
 }) => {
+  await open(page);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await expect(menu(page)).toBeVisible();
@@ -39,28 +50,36 @@ test("changes settings from the menu, applies them, and remembers them", async (
   await expect(settingsDialog(page)).toBeHidden();
   // The top-bar sound toggle and the dialog share one setting.
   await page.locator("#audio").click();
-  expect((await stored(page)).sound).toBe(false);
+  expect(await stored(page)).toEqual({
+    sound: false,
+    volume: 35,
+    panSpeed: "fast",
+  });
+  expect(errors).toEqual([]);
+});
 
-  await page.reload();
-  await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
+test("restores saved settings when the game loads", async ({ page }) => {
+  // Exactly what the previous test saved.
+  await open(page, {
+    "bac-settings": JSON.stringify({
+      sound: false,
+      volume: 35,
+      panSpeed: "fast",
+    }),
+  });
+  await expect(page.locator("#audio")).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByLabel("Sound effects")).not.toBeChecked();
   await expect(page.getByRole("slider", { name: "Volume" })).toHaveValue("35");
   await expect(page.getByRole("radio", { name: "Fast" })).toBeChecked();
   await page.keyboard.press("Escape");
   await expect(settingsDialog(page)).toBeHidden();
-  expect(errors).toEqual([]);
 });
 
 test("falls back to defaults for corrupt settings and keeps the old sound choice", async ({
   page,
 }) => {
-  await page.evaluate(() => {
-    localStorage.setItem("bac-settings", "{not json");
-    localStorage.setItem("bac-sound", "off");
-  });
-  await page.reload();
-  await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
+  await open(page, { "bac-settings": "{not json", "bac-sound": "off" });
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByLabel("Sound effects")).not.toBeChecked();
   await expect(page.getByRole("slider", { name: "Volume" })).toHaveValue("80");
@@ -70,6 +89,7 @@ test("falls back to defaults for corrupt settings and keeps the old sound choice
 test("opens the field manual from the menu without starting the match", async ({
   page,
 }) => {
+  await open(page);
   await menu(page).getByRole("button", { name: "How to play" }).click();
   await expect(page.getByRole("dialog")).toContainText("Field manual");
   await page.getByRole("button", { name: "Close field manual" }).click();
@@ -79,9 +99,31 @@ test("opens the field manual from the menu without starting the match", async ({
   );
 });
 
+test("Settings from the pause panel keeps the match paused", async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await page
+    .locator("#paused-banner")
+    .getByRole("button", { name: "Settings" })
+    .click();
+  await expect(settingsDialog(page)).toBeVisible();
+  await page.getByRole("button", { name: /Done/ }).click();
+  await expect(settingsDialog(page)).toBeHidden();
+  await expect(page.locator("#paused-banner")).toBeVisible();
+});
+
 test("returns to the menu from the pause panel with a fresh match", async ({
   page,
 }) => {
+  // Returning to the menu resets the match and rebuilds the battlefield, the
+  // same work as Restart. The trusted container measured about 16 s to load
+  // and about 12 s for this reset at 1920x1080 (review of 1876df6), which
+  // leaves no margin in the default 30 s.
+  test.setTimeout(60_000);
+  await open(page);
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await expect(menu(page)).toBeHidden();
   await page.evaluate(() => window.__BAC__!.advance(40));
@@ -90,9 +132,6 @@ test("returns to the menu from the pause panel with a fresh match", async ({
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
 
   await page.getByRole("button", { name: /^Pause/ }).click();
-  // Settings during a match keep it paused afterwards.
-  await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByRole("button", { name: /Done/ }).click();
   await expect(page.locator("#paused-banner")).toBeVisible();
 
   await page.getByRole("button", { name: "Main menu" }).click();
@@ -117,6 +156,7 @@ test("returns to the menu from the pause panel with a fresh match", async ({
 
 test("returns to the menu from the result screen", async ({ page }) => {
   test.setTimeout(120000);
+  await open(page);
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   // Without player input the opponent wins.
@@ -135,6 +175,7 @@ test("returns to the menu from the result screen", async ({ page }) => {
 test("toggles full screen from the menu and the pause panel", async ({
   page,
 }) => {
+  await open(page);
   const fullscreen = () =>
     page.evaluate(() => document.fullscreenElement !== null);
   const menuButton = menu(page).getByRole("button", { name: /full screen/i });
@@ -159,6 +200,7 @@ test("toggles full screen from the menu and the pause panel", async ({
 test("Escape closes a dialog without also clearing the battlefield selection", async ({
   page,
 }) => {
+  await open(page);
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.getByRole("button", { name: /Select combat units/ }).click();
   const selected = async () =>
@@ -186,6 +228,7 @@ test("Escape closes a dialog without also clearing the battlefield selection", a
 test("camera pan speed: Normal keeps the previous speed and each setting scales panning", async ({
   page,
 }) => {
+  await open(page);
   // The previous fixed factor was 0.55 world pixels per millisecond.
   expect(PAN_SPEED_FACTORS.normal).toBe(0.55);
   await page.getByRole("button", { name: "Start skirmish" }).click();
@@ -223,6 +266,7 @@ test("camera pan speed: Normal keeps the previous speed and each setting scales 
 test("a pause toggle right after a dialog closes is not overwritten by the late close event", async ({
   page,
 }) => {
+  await open(page);
   await page.getByRole("button", { name: "Start skirmish" }).click();
   // Focus the battlefield so Space is a game key, not a button activation.
   await page
