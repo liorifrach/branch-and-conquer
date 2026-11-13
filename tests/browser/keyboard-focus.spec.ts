@@ -216,6 +216,59 @@ test("Space and Enter activate a focused button exactly once and do nothing on t
   expect(errors).toEqual([]);
 });
 
+/**
+ * Adds a "More stats" disclosure, like the Almanac's (#71), either on the page
+ * or inside an open modal dialog, and focuses its summary.
+ */
+async function focusDisclosure(page: Page, inDialog: boolean) {
+  await page.evaluate((inDialog) => {
+    const details = document.createElement("details");
+    details.id = "fixture-details";
+    details.innerHTML = "<summary>More stats</summary><p>Range 6</p>";
+    if (inDialog) {
+      const dialog = document.createElement("dialog");
+      dialog.id = "fixture-dialog";
+      dialog.append(details);
+      document.body.append(dialog);
+      dialog.showModal();
+    } else {
+      details.style.cssText =
+        "position:fixed;top:8px;left:8px;z-index:1000;background:#fff";
+      document.body.append(details);
+    }
+    document.querySelector<HTMLElement>("#fixture-details summary")!.focus();
+  }, inDialog);
+  await expect(page.locator("#fixture-details summary")).toBeFocused();
+}
+
+const disclosureOpen = (page: Page) =>
+  page.evaluate(
+    () => document.querySelector<HTMLDetailsElement>("#fixture-details")!.open,
+  );
+
+for (const inDialog of [false, true])
+  test(`Space and Enter toggle a focused summary ${inDialog ? "in a dialog" : "on the page"} once per press`, async ({
+    page,
+  }) => {
+    test.setTimeout(KEYBOARD_TEST_BUDGET);
+    const errors = await startRunning(page);
+    await focusDisclosure(page, inDialog);
+    // Each press toggles the disclosure exactly once; a second activation
+    // would undo it, and none of them is a pause shortcut.
+    for (const [key, open] of [
+      ["Space", true],
+      ["Space", false],
+      ["Enter", true],
+      ["Enter", false],
+    ] as const) {
+      await page.keyboard.press(key);
+      expect(await disclosureOpen(page), `${key} → open ${open}`).toBe(open);
+      expect(await paused(page), `${key} must not pause`).toBe(false);
+    }
+    await expect(page.locator("#fixture-details summary")).toBeFocused();
+    expect(errors).toEqual([]);
+  });
+
 test("the Field manual closes with Space or Enter and restores the earlier pause state", async ({
   page,
 }) => {

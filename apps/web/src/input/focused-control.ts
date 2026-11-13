@@ -8,9 +8,15 @@
  * would activate it again. These helpers treat such a control as stale.
  */
 
-/** The button or dialog that a key event's target belongs to, if any. */
+/**
+ * The button, disclosure summary or dialog that a key event's target belongs
+ * to, if any. These handle Space and Enter natively. Links and form inputs are
+ * not included: the page has none outside dialogs.
+ */
 export function focusedControl(target: EventTarget | null): HTMLElement | null {
-  return (target as HTMLElement | null)?.closest?.("button,dialog") ?? null;
+  return (
+    (target as HTMLElement | null)?.closest?.("button,summary,dialog") ?? null
+  );
 }
 
 /** A control can take native activation only while enabled and rendered. */

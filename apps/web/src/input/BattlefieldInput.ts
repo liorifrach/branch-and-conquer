@@ -54,7 +54,7 @@ export class BattlefieldInput {
       // Decide each press once. Phaser may deliver it again later in the frame,
       // after a native activation has hidden or closed the control it targeted.
       if (!this.firstDelivery(event)) return;
-      // An enabled, visible focused button or dialog handles Space itself.
+      // An enabled, visible focused button, summary or dialog handles Space itself.
       const control = focusedControl(event.target);
       if (control && isUsable(control)) return;
       event.preventDefault();
