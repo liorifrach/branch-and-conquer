@@ -219,3 +219,50 @@ test("camera pan speed: Normal keeps the previous speed and each setting scales 
   for (const speed of ["slow", "normal", "fast"] as const)
     expect(moved[speed]).toBeCloseTo(100 * PAN_SPEED_FACTORS[speed], 6);
 });
+
+test("a pause toggle right after a dialog closes is not overwritten by the late close event", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  // Focus the battlefield so Space is a game key, not a button activation.
+  await page
+    .locator("canvas")
+    .first()
+    .click({ position: { x: 5, y: 5 } });
+  const result = await page.evaluate(async () => {
+    const sessionModule = "/src/game/session.ts";
+    const dialogsModule = "/src/ui/settings-dialog.ts";
+    const { view } = await import(/* @vite-ignore */ sessionModule);
+    const { openPausingDialog } = await import(
+      /* @vite-ignore */ dialogsModule
+    );
+    const before = view.paused;
+    openPausingDialog("help-dialog");
+    const dialog = document.getElementById("help-dialog") as HTMLDialogElement;
+    let closeEventSeen = false;
+    dialog.addEventListener("close", () => (closeEventSeen = true), {
+      once: true,
+    });
+    dialog.close();
+    // The queued close event has not run yet, but the state is restored.
+    await Promise.resolve();
+    const restoredEarly = view.paused === before && !closeEventSeen;
+    (document.activeElement as HTMLElement | null)?.blur();
+    const key = {
+      key: " ",
+      code: "Space",
+      keyCode: 32,
+      which: 32,
+      bubbles: true,
+    };
+    document.body.dispatchEvent(new KeyboardEvent("keydown", key));
+    document.body.dispatchEvent(new KeyboardEvent("keyup", key));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    return { before, restoredEarly, closeEventSeen, after: view.paused };
+  });
+  expect(result.before).toBe(false);
+  expect(result.restoredEarly).toBe(true);
+  expect(result.closeEventSeen).toBe(true);
+  // Space paused the match after closing, and the close event kept it.
+  expect(result.after).toBe(true);
+});
