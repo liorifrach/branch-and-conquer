@@ -1,6 +1,9 @@
 import { helpDialog } from "./help-dialog";
 import { AIRSTRIKE_COST, MINE_COST } from "@bac/content";
 import { controlGroupBar } from "./ControlGroupPanel";
+import { mainMenu } from "./main-menu";
+import { fullscreenButton } from "./fullscreen";
+import { settingsDialog } from "./settings-dialog";
 export function mountLayout(root: HTMLElement): void {
   root.innerHTML = `
   <header class="topbar">
@@ -16,7 +19,7 @@ export function mountLayout(root: HTMLElement): void {
       <button class="map-home" id="home" title="Focus headquarters (H)" disabled>⌖ <span>Headquarters</span> <kbd>H</kbd></button>
       ${controlGroupBar()}
       <div class="minimap-panel"><div class="camera-guide">WASD <span>Pan</span> · SCROLL <span>Zoom</span></div><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the whole battlefield. Click or drag to move the camera."></canvas></div>
-      <div id="paused-banner" class="paused-banner" hidden>MATCH PAUSED<span>Press Space to resume</span><button id="restart-match" class="text-button">Restart skirmish</button></div>
+      <div id="paused-banner" class="paused-banner" hidden>MATCH PAUSED<span>Press Space to resume</span><span class="pause-actions"><button id="restart-match" class="text-button">Restart skirmish</button><button id="pause-settings" class="text-button">Settings</button>${fullscreenButton("pause-fullscreen", "text-button")}<button id="pause-menu" class="text-button">Main menu</button></span></div>
     </section>
     <aside class="sidebar" aria-label="Command panel">
       <div class="sidebar-header"><span class="eyebrow">BLUE COMMAND</span><span id="match-time">00:00</span></div>
@@ -40,11 +43,10 @@ export function mountLayout(root: HTMLElement): void {
     </aside>
   </main>
   <footer class="statusbar"><div><span class="status-dot"></span><span id="message" role="status">Ready to take the field.</span></div><span>CLICK <b>Select</b> <span class="footer-gap">RIGHT CLICK <b>Order</b></span> <span class="footer-gap">SHIFT <b>Add to selection</b></span></span></footer>
-  <div id="start-screen" class="screen-overlay">
-    <section class="start-card" aria-labelledby="start-title"><span class="eyebrow">BRANCH & CONQUER</span><h2 id="start-title">Take the field.</h2><p class="start-intro">A small base. A growing army.<br>One enemy headquarters standing in your way.</p><div class="briefing"><p><span>01</span> Harvest crystals to fund your army.</p><p><span>02</span> Produce Sentinels at your headquarters.</p><p><span>03</span> Advance together. Destroy red command.</p></div><button id="start" class="primary-button" disabled>Start skirmish <span>↗</span></button><p class="start-footnote">Single-player skirmish · Verdant Divide</p></section>
-  </div>
-  <div id="result-screen" class="screen-overlay" hidden><section class="start-card"><span class="eyebrow">SKIRMISH COMPLETE</span><h2 id="result-title">Victory.</h2><p id="result-description"></p><div class="result-stats"><div><strong id="result-gathered">0</strong><span>Credits gathered</span></div><div><strong id="result-produced">0</strong><span>Units produced</span></div></div><button id="restart" class="primary-button">Play again <span>↗</span></button></section></div>
+  ${mainMenu()}
+  <div id="result-screen" class="screen-overlay" hidden><section class="start-card"><span class="eyebrow">SKIRMISH COMPLETE</span><h2 id="result-title">Victory.</h2><p id="result-description"></p><div class="result-stats"><div><strong id="result-gathered">0</strong><span>Credits gathered</span></div><div><strong id="result-produced">0</strong><span>Units produced</span></div></div><button id="restart" class="primary-button">Play again <span>↗</span></button><button id="result-menu" class="secondary-button result-menu">Main menu</button></section></div>
   ${helpDialog()}
+  ${settingsDialog()}
 `;
 }
 import { productionButtons } from "./production-buttons";

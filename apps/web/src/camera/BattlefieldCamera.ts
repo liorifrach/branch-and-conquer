@@ -3,6 +3,7 @@ import type { Point } from "@bac/shared";
 import { headquarters } from "@bac/simulation";
 import { view } from "../game/session";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "../rendering/metrics";
+import { PAN_SPEED_FACTORS, settings } from "../settings";
 
 /** Zoom at which one tile is drawn at its natural size. */
 const DEFAULT_ZOOM = 1;
@@ -133,7 +134,8 @@ export class BattlefieldCamera {
   }
 
   pan(keys: Record<string, Phaser.Input.Keyboard.Key>, delta: number): void {
-    const speed = (delta * 0.55) / this.camera.zoom,
+    const speed =
+        (delta * PAN_SPEED_FACTORS[settings().panSpeed]) / this.camera.zoom,
       camera = this.camera;
     if (keys.A!.isDown || keys.LEFT!.isDown) camera.scrollX -= speed;
     if (keys.D!.isDown || keys.RIGHT!.isDown) camera.scrollX += speed;
