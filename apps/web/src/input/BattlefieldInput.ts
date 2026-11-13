@@ -66,7 +66,8 @@ export class BattlefieldInput {
       view.attackMode = !view.attackMode;
     });
     this.scene.input.keyboard!.on("keydown-X", (event: KeyboardEvent) => {
-      if (this.firstDelivery(event)) stopSelected();
+      if (event.repeat || !this.firstDelivery(event)) return;
+      stopSelected();
     });
     this.scene.input.keyboard!.on("keydown-H", () =>
       this.camera.focusHeadquarters(),

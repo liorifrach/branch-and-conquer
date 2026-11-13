@@ -7,6 +7,7 @@ import {
   focusedTag,
   openGame,
   recordKeydowns,
+  startMatch,
   takeKeydowns,
   ui,
   viewFlags,
@@ -335,5 +336,22 @@ test("held Space on a focused button activates it once", async ({ page }) => {
   expect(await paused(page)).toBe(true);
   await page.keyboard.press("Space");
   expect(await paused(page)).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test("held E and X act once on the battlefield", async ({ page }) => {
+  test.setTimeout(120000);
+  const errors = await startMatch(page);
+
+  // Held E toggles attack-move once.
+  await holdKey(page, "KeyE");
+  expect((await viewFlags(page)).attackMode).toBe(true);
+  await page.keyboard.press("KeyE");
+  expect((await viewFlags(page)).attackMode).toBe(false);
+
+  // Held X issues one stop order for the selected Sentinels.
+  const before = (await acceptedCommands(page)).length;
+  await holdKey(page, "KeyX");
+  expect((await acceptedCommands(page)).slice(before)).toEqual(["stop"]);
   expect(errors).toEqual([]);
 });
