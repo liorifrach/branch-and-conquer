@@ -27,6 +27,28 @@ test("the production build plays, explains unavailable actions, and exports issu
       ),
   ).toBe(true);
   expect(await page.evaluate(() => typeof window.__BAC__)).toBe("undefined");
+  // The first selection shows its portrait without blocking the main thread
+  // (#68): no task may approach the old multi-second canvas readback.
+  await page.evaluate(() => {
+    const w = window as unknown as { longest: number };
+    w.longest = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries())
+        w.longest = Math.max(w.longest, entry.duration);
+    }).observe({ type: "longtask" });
+  });
+  await page.getByRole("button", { name: /Select combat units/ }).click();
+  await expect(page.locator("#portrait")).toHaveAttribute(
+    "data-portrait",
+    "soldier-0",
+  );
+  await expect(page.locator("#portrait")).toBeVisible();
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { longest: number }).longest,
+    ),
+  ).toBeLessThan(400);
   await page.locator("#produce-soldier").click();
   await page.locator("#produce-harvester").click();
   await expect(page.locator("#produce-soldier")).toBeDisabled();
