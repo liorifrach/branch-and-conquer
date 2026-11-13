@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type CDPSession, type Page } from "@playwright/test";
 
 /**
  * Under SwiftShader WebGL, the first unit selection of a match blocks the main
@@ -115,9 +115,78 @@ export function acceptedCommands(page: Page): Promise<string[]> {
 export const focusBody = (page: Page) =>
   page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
-/** The tag name of the focused element, for recording focus fixup. */
+/**
+ * The tag name of the focused element, for recording focus fixup. Chromium
+ * moves focus off a hidden or disabled control a few milliseconds later, not
+ * at once, so poll this rather than reading it once.
+ */
 export const focusedTag = (page: Page) =>
   page.evaluate(() => document.activeElement?.tagName ?? "none");
+
+const CDP_KEYS = {
+  Space: { key: " ", code: "Space", windowsVirtualKeyCode: 32, text: " " },
+  Enter: { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" },
+} as const;
+export type BackToBackKey = keyof typeof CDP_KEYS;
+const cdpSessions = new WeakMap<Page, CDPSession>();
+
+/**
+ * Presses `first` and then `second` as real keyboard input, without waiting
+ * between them, the way a fast second press arrives. `page.keyboard` waits for
+ * each event and so arrives after Chromium's focus fixup (3–23 ms after a
+ * control hides itself, issue #31); these presses reach the browser 0–6 ms
+ * after the first one's activation, while focus is still stale.
+ *
+ * Returns the element each keydown targeted (for example "BUTTON#start"), so
+ * a test can require that the second key really reached the stale control
+ * rather than passing because focus had already moved to the page.
+ */
+export async function pressBackToBack(
+  page: Page,
+  first: BackToBackKey,
+  second: BackToBackKey,
+) {
+  // One session per page, closed with the page.
+  let cdp = cdpSessions.get(page);
+  if (!cdp) {
+    cdp = await page.context().newCDPSession(page);
+    cdpSessions.set(page, cdp);
+  }
+  const send = (type: "keyDown" | "keyUp", name: BackToBackKey) => {
+    const { text, ...key } = CDP_KEYS[name];
+    return cdp.send(
+      "Input.dispatchKeyEvent",
+      type === "keyDown" ? { type, ...key, text } : { type, ...key },
+    );
+  };
+  // Record keydown targets before the page's own handlers run.
+  await page.evaluate(() => {
+    const w = window as unknown as { __keydownTargets?: string[] };
+    if (!w.__keydownTargets)
+      window.addEventListener(
+        "keydown",
+        (event) => {
+          const el = event.target as HTMLElement;
+          w.__keydownTargets!.push(
+            el.id ? `${el.tagName}#${el.id}` : el.tagName,
+          );
+        },
+        true,
+      );
+    w.__keydownTargets = [];
+  });
+  await Promise.all([
+    send("keyDown", first),
+    send("keyUp", first),
+    send("keyDown", second),
+    send("keyUp", second),
+  ]);
+  const [firstTarget, secondTarget] = await page.evaluate(
+    () =>
+      (window as unknown as { __keydownTargets: string[] }).__keydownTargets,
+  );
+  return { firstTarget, secondTarget };
+}
 
 /**
  * Runs an action that closes the Field manual and waits for the dialog's

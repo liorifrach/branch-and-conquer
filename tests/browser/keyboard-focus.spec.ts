@@ -7,11 +7,13 @@ import {
   focusBody,
   focusedTag,
   openGame,
+  pressBackToBack,
   recordKeydowns,
   startMatch,
   takeKeydowns,
   ui,
   viewFlags,
+  type BackToBackKey,
 } from "./keyboard-match";
 
 /**
@@ -253,12 +255,13 @@ test("Start and Restart buttons hidden by their own activation are never activat
   await countClicks(page, ["start", "restart", "restart-match"]);
   const banner = page.locator("#paused-banner");
 
-  // Space activates Start; Start hides, the browser moves focus to the page,
-  // and later presses are game keys, not a second start.
+  // Space activates Start; Start hides, the browser moves focus to the page
+  // a few milliseconds later, and later presses are game keys, not a second
+  // start. Presses inside those milliseconds are tested further below.
   await page.locator("#start").focus();
   await page.keyboard.press("Space");
   await ui(page.locator("#start-screen")).toBeHidden();
-  expect(await focusedTag(page)).toBe("BODY");
+  await expect.poll(() => focusedTag(page)).toBe("BODY");
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
   await page.keyboard.press("Enter");
   await page.keyboard.press("Space");
@@ -271,7 +274,7 @@ test("Start and Restart buttons hidden by their own activation are never activat
   await page.keyboard.press("Space");
   await ui(banner).toBeHidden();
   expect(await paused(page)).toBe(false);
-  expect(await focusedTag(page)).toBe("BODY");
+  await expect.poll(() => focusedTag(page)).toBe("BODY");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Space");
   expect(await paused(page)).toBe(true);
@@ -293,7 +296,7 @@ test("Start and Restart buttons hidden by their own activation are never activat
   await page.locator("#restart").focus();
   await page.keyboard.press("Enter");
   await ui(result).toBeHidden();
-  expect(await focusedTag(page)).toBe("BODY");
+  await expect.poll(() => focusedTag(page)).toBe("BODY");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Space");
   expect(await paused(page)).toBe(true);
@@ -304,6 +307,95 @@ test("Start and Restart buttons hidden by their own activation are never activat
   });
   expect(errors).toEqual([]);
 });
+
+/**
+ * Chromium moves focus off a control that hid itself 3–23 ms after its
+ * activation, so a second key pressed straight away still targets the hidden
+ * control (issue #31). It must never activate it again: a second Space counts
+ * as one battlefield press (pause), a second Enter does nothing.
+ */
+const BACK_TO_BACK = [
+  ["Enter", "Enter"],
+  ["Enter", "Space"],
+  ["Space", "Enter"],
+  ["Space", "Space"],
+] as const;
+const pausedAfter = (second: BackToBackKey) => second === "Space";
+/** Without this precondition a case would pass with focus already moved. */
+const STALE = "the second key reached the hidden, still-focused control";
+
+/**
+ * Activating a Restart blocks the main thread for the whole restart under
+ * SwiftShader: 5.2–6.1 s at 1366×768 and 6.7–11.9 s at 1920×1080, measured as
+ * the time until the activating key press is acknowledged. With loading and
+ * starting a match (up to 13.3 s at 1920×1080), one restart case measured up
+ * to 27 s, too close to the 30 s default, so these cases have 60 s.
+ */
+const ONE_RESTART_BUDGET = 60_000;
+
+/** Ends the running match with a player victory. */
+const defeatEnemy = (page: Page) =>
+  page.evaluate(async () => {
+    const session = "/src/game/session.ts";
+    const { view } = await import(/* @vite-ignore */ session);
+    view.state.entities.find(
+      (e: { owner: number; kind: string }) =>
+        e.owner === 1 && e.kind === "headquarters",
+    ).health = 0;
+  });
+
+for (const [first, second] of BACK_TO_BACK)
+  test(`Start activated by ${first} ignores ${second} pressed straight after it`, async ({
+    page,
+  }) => {
+    const errors = await openGame(page);
+    await countClicks(page, ["start"]);
+    await page.locator("#start").focus();
+    const keys = await pressBackToBack(page, first, second);
+    await ui(page.locator("#start-screen")).toBeHidden();
+    expect(keys.secondTarget, STALE).toBe("BUTTON#start");
+    expect((await clickCounts(page)).start).toBe(1);
+    expect(await paused(page)).toBe(pausedAfter(second));
+    expect(errors).toEqual([]);
+  });
+
+// Activation by Space is covered above and by the Start cases; each Restart
+// case costs a full restart, so these use Enter first, then each second key.
+for (const second of ["Enter", "Space"] as const) {
+  test(`Restart skirmish activated by Enter ignores ${second} pressed straight after it`, async ({
+    page,
+  }) => {
+    test.setTimeout(ONE_RESTART_BUDGET);
+    const errors = await startRunning(page);
+    await page.keyboard.press("Space");
+    await ui(page.locator("#paused-banner")).toBeVisible();
+    await countClicks(page, ["restart-match"]);
+    await page.locator("#restart-match").focus();
+    const keys = await pressBackToBack(page, "Enter", second);
+    expect(keys.secondTarget, STALE).toBe("BUTTON#restart-match");
+    expect((await clickCounts(page))["restart-match"]).toBe(1);
+    expect(await paused(page)).toBe(pausedAfter(second));
+    expect(errors).toEqual([]);
+  });
+
+  test(`Play again activated by Enter ignores ${second} pressed straight after it`, async ({
+    page,
+  }) => {
+    test.setTimeout(ONE_RESTART_BUDGET);
+    const errors = await startRunning(page);
+    await defeatEnemy(page);
+    const result = page.locator("#result-screen");
+    await ui(result).toBeVisible();
+    await countClicks(page, ["restart"]);
+    await page.locator("#restart").focus();
+    const keys = await pressBackToBack(page, "Enter", second);
+    await ui(result).toBeHidden();
+    expect(keys.secondTarget, STALE).toBe("BUTTON#restart");
+    expect((await clickCounts(page)).restart).toBe(1);
+    expect(await paused(page)).toBe(pausedAfter(second));
+    expect(errors).toEqual([]);
+  });
+}
 
 test("controls hidden or disabled while focused submit nothing", async ({
   page,
@@ -321,7 +413,7 @@ test("controls hidden or disabled while focused submit nothing", async ({
   await airstrike.focus();
   await page.keyboard.press("Escape");
   await ui(airstrike).toBeHidden();
-  expect(await focusedTag(page)).toBe("BODY");
+  await expect.poll(() => focusedTag(page)).toBe("BODY");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Space");
   expect(await paused(page)).toBe(true);
@@ -340,7 +432,7 @@ test("controls hidden or disabled while focused submit nothing", async ({
   await attackMove.focus();
   await page.keyboard.press("Escape");
   await ui(attackMove).toBeDisabled();
-  expect(await focusedTag(page)).toBe("BODY");
+  await expect.poll(() => focusedTag(page)).toBe("BODY");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Space");
   expect(await viewFlags(page)).toEqual({ paused: true, attackMode: false });

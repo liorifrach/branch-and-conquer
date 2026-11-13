@@ -10,6 +10,7 @@ import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
 import { selectedUnits, stopSelected } from "./selection";
 import { rallySelectedHeadquarters } from "./rally";
+import { focusedControl, isUsable } from "./focused-control";
 import {
   assignControlGroup,
   controlGroupSlot,
@@ -53,9 +54,13 @@ export class BattlefieldInput {
       // Decide each press once. Phaser may deliver it again later in the frame,
       // after a native activation has hidden or closed the control it targeted.
       if (!this.firstDelivery(event)) return;
-      // A focused button or dialog handles Space itself.
-      if ((event.target as HTMLElement)?.closest?.("button,dialog")) return;
+      // An enabled, visible focused button or dialog handles Space itself.
+      const control = focusedControl(event.target);
+      if (control && isUsable(control)) return;
       event.preventDefault();
+      // A hidden or disabled control has not lost focus yet: release it, and
+      // count the press as the page's.
+      if (control) (event.target as HTMLElement).blur();
       if (event.repeat) return;
       if (view.started && view.state.outcome === "playing")
         view.paused = !view.paused;

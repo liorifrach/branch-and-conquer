@@ -4,9 +4,11 @@ import { UNIT_KINDS } from "@bac/content";
 import { view, issue } from "../game/session";
 import { enableAudio } from "../audio";
 import { toggleAirstrike } from "../input/airstrike";
+import { guardStaleFocus } from "../input/focused-control";
 import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
 export function bindControls(battle: BattleScene): void {
+  guardStaleFocus(document);
   $("download-diagnostics").addEventListener("click", () =>
     downloadDiagnostics(view.state),
   );
@@ -18,7 +20,12 @@ export function bindControls(battle: BattleScene): void {
     $("result-screen").hidden = true;
     battle.restart();
   });
-  $("restart-match").addEventListener("click", () => battle.restart());
+  $("restart-match").addEventListener("click", () => {
+    // Hide the banner now, like Start and Play again hide their screens, so a
+    // second key press cannot reach its still-focused button.
+    $("paused-banner").hidden = true;
+    battle.restart();
+  });
   $("pause").addEventListener("click", () => {
     if (view.started && view.state.outcome === "playing")
       view.paused = !view.paused;
