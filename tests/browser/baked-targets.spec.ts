@@ -59,15 +59,78 @@ async function inView(page: Page, point: { x: number; y: number }) {
 }
 
 /**
+ * A point on the middle of the tank that rises above the headquarters (below
+ * its health bar), and a point
+ * of open ground beside it at the same height: screen pixels from the
+ * headquarters' position at zoom 1, measured from the baked sheet.
+ */
+const HQ_TANK = { x: 30, y: -95 },
+  BESIDE_TANK = { x: -30, y: -95 };
+/** Old hit radius around the headquarters' position, in pixels at zoom 1. */
+const HQ_RADIUS = 1650 * 0.04;
+
+/** True when the game draws a grey, tank-colored pixel at a screen point. */
+async function greyAt(page: Page, point: { x: number; y: number }) {
+  const png = await page.screenshot({
+    clip: {
+      x: Math.round(point.x),
+      y: Math.round(point.y),
+      width: 1,
+      height: 1,
+    },
+  });
+  return page.evaluate(
+    async (data) => {
+      const image = await createImageBitmap(
+        new Blob([new Uint8Array(data)], { type: "image/png" }),
+      );
+      const context = new OffscreenCanvas(1, 1).getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+      return r! > 110 && Math.abs(r! - g!) < 25 && Math.abs(g! - b!) < 25;
+    },
+    [...png],
+  );
+}
+
+/** Waits until the camera stops moving, measured on an entity's position. */
+async function settled(page: Page, id: number) {
+  await expect
+    .poll(async () => {
+      const a = await screen(page, id);
+      await page.waitForTimeout(100);
+      const b = await screen(page, id);
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    })
+    .toBeLessThan(0.5);
+}
+
+/** Zooms with the wheel over an entity and checks the zoom really changed. */
+async function zoomBy(page: Page, wheelSteps: number, over: number) {
+  if (!wheelSteps) return;
+  const before = await zoom(page),
+    at = await screen(page, over);
+  await page.mouse.move(at.x, at.y);
+  for (let i = 0; i < Math.abs(wheelSteps); i++)
+    await page.mouse.wheel(0, wheelSteps > 0 ? 200 : -200);
+  if (wheelSteps > 0)
+    await expect.poll(() => zoom(page)).toBeLessThan(before * 0.75);
+  else await expect.poll(() => zoom(page)).toBeGreaterThan(before * 1.2);
+  await settled(page, over);
+}
+
+const ZOOMS = [
+  ["the starting zoom", 0],
+  ["a zoomed-out view", 4],
+  ["a zoomed-in view", -3],
+] as const;
+
+/**
  * One scenario per zoom level, each with its own time budget and an explicit
  * check that the camera really is farther out or closer in than at the start.
  * Each wheel step changes the zoom by a tenth.
  */
-for (const [name, wheelSteps] of [
-  ["the starting zoom", 0],
-  ["a zoomed-out view", 4],
-  ["a zoomed-in view", -3],
-] as const)
+for (const [name, wheelSteps] of ZOOMS)
   test(`selects the baked headquarters and harvester at ${name}`, async ({
     page,
   }) => {
@@ -79,26 +142,31 @@ for (const [name, wheelSteps] of [
     const all = await entities(page),
       harvester = all.find((e) => e.owner === 0 && e.kind === "harvester")!;
 
-    if (wheelSteps) {
-      const before = await zoom(page),
-        at = await screen(page, PLAYER_HQ);
-      await page.mouse.move(at.x, at.y);
-      for (let i = 0; i < Math.abs(wheelSteps); i++)
-        await page.mouse.wheel(0, wheelSteps > 0 ? 200 : -200);
-      if (wheelSteps > 0)
-        await expect.poll(() => zoom(page)).toBeLessThan(before * 0.75);
-      else await expect.poll(() => zoom(page)).toBeGreaterThan(before * 1.2);
-    }
+    await zoomBy(page, wheelSteps, PLAYER_HQ);
     const scale = await zoom(page);
-    // The headquarters: its position, and a point on its walls above it.
+    // The headquarters: its position, a point on its walls above it, and the
+    // tank on top, which is outside the hit radius around its position.
     const hq = await screen(page, PLAYER_HQ);
-    for (const dy of [0, -30 * scale]) {
+    const tank = { x: hq.x + HQ_TANK.x * scale, y: hq.y + HQ_TANK.y * scale };
+    expect(Math.hypot(tank.x - hq.x, tank.y - hq.y)).toBeGreaterThan(
+      HQ_RADIUS * scale,
+    );
+    expect(await greyAt(page, tank), "the tank is drawn there").toBe(true);
+    for (const point of [hq, { x: hq.x, y: hq.y - 30 * scale }, tank]) {
       await page.keyboard.press("Escape");
       await expect.poll(() => selected(page)).toEqual([]);
-      await page.mouse.click(hq.x, hq.y + dy);
+      await page.mouse.click(point.x, point.y);
       await expect.poll(() => selected(page)).toEqual([PLAYER_HQ]);
     }
     await expect(page.locator("#selection-title")).toHaveText("Headquarters");
+    // Open ground beside the tank, at the same height, still selects nothing.
+    const beside = {
+      x: hq.x + BESIDE_TANK.x * scale,
+      y: hq.y + BESIDE_TANK.y * scale,
+    };
+    expect(await greyAt(page, beside), "ground beside the tank").toBe(false);
+    await page.mouse.click(beside.x, beside.y);
+    await expect.poll(() => selected(page)).toEqual([]);
     // The harvester moves, so read its position right before the click.
     await page.keyboard.press("Escape");
     await expect
@@ -154,46 +222,57 @@ test("a right-click on another deposit's baked crystals orders a harvest there",
   expect(errors).toEqual([]);
 });
 
-test("an attack click on the enemy headquarters' walls targets it", async ({
-  page,
-}) => {
-  // Many real clicks, each followed by a polled check.
-  test.setTimeout(120000);
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await start(page);
-  const all = await entities(page),
-    mine = all.filter((e) => e.owner === 0 && e.kind === "soldier"),
-    enemyHq = all.find((e) => e.owner === 1 && e.kind === "headquarters")!;
-  await page.getByRole("button", { name: "Select combat units" }).click();
-  await expect
-    .poll(async () => (await selected(page)).sort())
-    .toEqual(mine.map((e) => e.id).sort());
+for (const [name, wheelSteps] of ZOOMS)
+  test(`an attack click on the enemy headquarters' walls or tank targets it at ${name}`, async ({
+    page,
+  }) => {
+    // Several real clicks, each followed by a polled check.
+    test.setTimeout(90000);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await start(page);
+    const all = await entities(page),
+      mine = all.filter((e) => e.owner === 0 && e.kind === "soldier"),
+      enemyHq = all.find((e) => e.owner === 1 && e.kind === "headquarters")!;
+    await page.getByRole("button", { name: "Select combat units" }).click();
+    await expect
+      .poll(async () => (await selected(page)).sort())
+      .toEqual(mine.map((e) => e.id).sort());
 
-  // Bring the enemy base into view with the minimap, as a player would.
-  const map = (await state(page)).map;
-  const minimap = page.locator("#minimap"),
-    box = (await minimap.boundingBox())!;
-  await minimap.click({
-    position: {
-      x: (enemyHq.x / (map.width * 1000)) * box.width,
-      y: (enemyHq.y / (map.height * 1000)) * box.height,
-    },
+    // Bring the enemy base into view with the minimap, as a player would.
+    const map = (await state(page)).map;
+    const minimap = page.locator("#minimap"),
+      box = (await minimap.boundingBox())!;
+    await minimap.click({
+      position: {
+        x: (enemyHq.x / (map.width * 1000)) * box.width,
+        y: (enemyHq.y / (map.height * 1000)) * box.height,
+      },
+    });
+    await expect
+      .poll(async () => inView(page, await screen(page, enemyHq.id)))
+      .toBe(true);
+    await settled(page, enemyHq.id);
+    await zoomBy(page, wheelSteps, enemyHq.id);
+    const at = await screen(page, enemyHq.id),
+      scale = await zoom(page);
+    const walls = { x: at.x + 20 * scale, y: at.y - 30 * scale },
+      tank = { x: at.x + HQ_TANK.x * scale, y: at.y + HQ_TANK.y * scale };
+    expect(await greyAt(page, tank), "the tank is drawn there").toBe(true);
+    const orders = () =>
+      entities(page).then((list) =>
+        list.filter((e) => mine.some((m) => m.id === e.id)).map((e) => e.order),
+      );
+    for (const point of [walls, tank]) {
+      // Stop, so each click's attack order is new.
+      await page.keyboard.press("x");
+      await expect
+        .poll(async () => (await orders()).every((o) => o.type !== "attack"))
+        .toBe(true);
+      await page.mouse.click(point.x, point.y, { button: "right" });
+      await expect
+        .poll(orders)
+        .toEqual(mine.map(() => ({ type: "attack", targetId: enemyHq.id })));
+    }
+    expect(errors).toEqual([]);
   });
-  await expect
-    .poll(async () => inView(page, await screen(page, enemyHq.id)))
-    .toBe(true);
-  const at = await screen(page, enemyHq.id),
-    scale = await zoom(page);
-  await page.mouse.click(at.x + 20 * scale, at.y - 30 * scale, {
-    button: "right",
-  });
-  await expect
-    .poll(async () =>
-      (await entities(page))
-        .filter((e) => mine.some((m) => m.id === e.id))
-        .map((e) => e.order),
-    )
-    .toEqual(mine.map(() => ({ type: "attack", targetId: enemyHq.id })));
-  expect(errors).toEqual([]);
-});

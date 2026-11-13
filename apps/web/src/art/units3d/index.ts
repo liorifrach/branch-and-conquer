@@ -34,6 +34,12 @@ interface EntitySheet {
   origin: { x: number; y: number };
   /** Height on screen above the position, for the health bar. */
   height: number;
+  /**
+   * True when a click anywhere on the sprite's visible pixels selects or
+   * targets the entity, in addition to its hit radius around the position.
+   * Used for a building whose drawing rises far above its footprint.
+   */
+  silhouette?: boolean;
 }
 
 const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
@@ -64,6 +70,9 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     // A little above the baker's origin, so the walls sit on the base pad.
     origin: { x: 0.5, y: 0.64 },
     height: 124,
+    // The tank on top rises about 136 pixels above the position at zoom 1,
+    // twice the hit radius, so clicks on it are tested against the sprite.
+    silhouette: true,
   },
 };
 
@@ -132,6 +141,38 @@ export function clickDistance(
     : 0;
   const above = Math.max(0, Math.min(body, entity.y - point.y));
   return Math.hypot(point.x - entity.x, point.y - (entity.y - above));
+}
+
+/**
+ * True when a clicked point lands on a visible pixel of an entity's drawn
+ * sprite, for sheets marked `silhouette`. The point and the entity are in
+ * simulation units; the test is independent of the camera zoom.
+ */
+export function onSilhouette(
+  scene: Phaser.Scene,
+  entity: Point & { kind: EntityKind; owner: PlayerId; facing: number },
+  point: Point,
+): boolean {
+  const sheet = SHEETS[entity.kind],
+    key = sheetTexture(entity.kind, entity.owner);
+  if (!sheet?.silhouette || !scene.textures.exists(key)) return false;
+  const pixels = sheet.frame / sheet.displaySize;
+  const x = Math.floor(
+      sheet.origin.x * sheet.frame +
+        (point.x - entity.x) * WORLD_TO_SCREEN * pixels,
+    ),
+    y = Math.floor(
+      sheet.origin.y * sheet.frame +
+        (point.y - entity.y) * WORLD_TO_SCREEN * pixels,
+    );
+  if (x < 0 || y < 0 || x >= sheet.frame || y >= sheet.frame) return false;
+  const alpha = scene.textures.getPixelAlpha(
+    x,
+    y,
+    key,
+    sheetFrame(entity.kind, entity.facing),
+  );
+  return (alpha ?? 0) > 128;
 }
 
 /** A single frame facing the viewer, for the selection portrait. */
