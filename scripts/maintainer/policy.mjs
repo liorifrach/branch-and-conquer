@@ -26,6 +26,8 @@ const controlFiles = new Set([
   "scripts/game-history.mjs",
   "scripts/verify-deployment.mjs",
   "scripts/test-match.mjs",
+  "tests/browser/match-controls.ts",
+  "tests/browser/match-controls.spec.ts",
 ]);
 function pathsFor(files) {
   return [
@@ -57,6 +59,8 @@ export function requirementsFor(files) {
       (path.startsWith("apps/web/src/") && /\.[cm]?[jt]sx?$/.test(path)) ||
       path === "apps/web/index.html" ||
       path === "tests/browser/full-match.spec.ts" ||
+      path === "tests/browser/match-controls.ts" ||
+      path === "tests/browser/match-controls.spec.ts" ||
       path === "scripts/test-match.mjs" ||
       /(^|\/)(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|(?:vite|vitest|playwright)\.[^/]*config\.[^/]+|tsconfig(?:\.[^/]+)?\.json)$/.test(
         path,

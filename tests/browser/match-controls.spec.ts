@@ -99,3 +99,19 @@ test("autoplay still fails for an unexpected obstruction", async ({ page }) => {
   await expect(result).toBeHidden();
   await expect(count).toHaveText("0");
 });
+
+test("autoplay waits for a finite layout transition before one trusted click", async ({
+  page,
+}) => {
+  const { button, result, count } = await fixture(page);
+  await button.evaluate((node) => {
+    node.animate(
+      [{ transform: "translateX(0px)" }, { transform: "translateX(160px)" }],
+      { duration: 3000, easing: "linear", fill: "forwards" },
+    );
+  });
+  expect(await clickMatchControl(button, result)).toBe(true);
+  await expect(count).toHaveText("1");
+  await expect(count).toHaveAttribute("data-trusted", "true");
+  await expect(result).toBeHidden();
+});
