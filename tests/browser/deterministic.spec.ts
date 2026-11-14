@@ -71,7 +71,7 @@ test("synthetic stepping reaches the same state as real-time play", async ({
   await stepped.close();
 });
 
-test("produces a Sentinel to the rally point and harvests credits in exact ticks", async ({
+test("produces a Sentinel to a free rally slot and harvests credits in exact ticks", async ({
   page,
 }) => {
   const errors = await open(page);
@@ -106,14 +106,18 @@ test("produces a Sentinel to the rally point and harvests credits in exact ticks
   const ids = new Set(before.entities.map((e) => e.id));
   const sentinel = after.entities.find((e) => !ids.has(e.id) && e.owner === 0)!;
   expect(sentinel.kind).toBe("soldier");
-  expect(sentinel.order).toMatchObject({
-    type: "attack-move",
-    destination: rally,
-  });
+  // This flag sits inside the HQ exit columns. The first full row starts
+  // two tiles farther out, leaving production free while preserving its Y.
+  const slot = { x: 10500, y: rally.y };
+  expect(sentinel.order).toEqual({ type: "attack-move", destination: slot });
 
   // The starting harvester keeps delivering crystals.
   await advance(page, 400);
-  expect((await state(page)).players[0].gathered).toBeGreaterThan(
+  const settled = await state(page);
+  const recruit = settled.entities.find((e) => e.id === sentinel.id)!;
+  expect(recruit.order.type).toBe("idle");
+  expect(Math.hypot(recruit.x - slot.x, recruit.y - slot.y)).toBeLessThan(160);
+  expect(settled.players[0].gathered).toBeGreaterThan(
     before.players[0].gathered,
   );
   expect(errors).toEqual([]);
