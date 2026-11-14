@@ -1,9 +1,14 @@
 import { TICKS_PER_SECOND, TILE, type EntityKind } from "@bac/shared";
 import {
+  BUILD_RADIUS_TILES,
   DEFINITIONS,
+  FOOTPRINT,
   HARVEST_AMOUNT,
   HARVEST_CAPACITY,
   HARVEST_TICKS,
+  HEADQUARTERS_CLEARANCE_TILES,
+  isBuildingKind,
+  isConstructibleKind,
 } from "@bac/content";
 
 /**
@@ -43,6 +48,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "Your income. Gathers crystals and delivers them automatically, so each extra Harvester raises your credits per minute. It cannot fight, so protect it.",
   headquarters:
     "Your base. Produces every unit and receives crystal deliveries. If it falls, the match is lost.",
+  turret:
+    "A fixed gun that guards your base on its own. Place it where attacks arrive; it outranges a Sentinel but cannot move, so a large enough group still overwhelms it.",
 };
 
 const seconds = (ticks: number) => {
@@ -52,6 +59,11 @@ const seconds = (ticks: number) => {
 const tiles = (world: number) => {
   const value = world / TILE;
   return `${Number.isInteger(value) ? value : value.toFixed(1)} tiles`;
+};
+/** Side length of a building's square footprint, e.g. "3×3 tiles". */
+const footprint = (half: number) => {
+  const side = half * 2 + 1;
+  return side === 1 ? "1 tile" : `${side}×${side} tiles`;
 };
 const oneDecimal = (value: number) =>
   Number.isInteger(value) ? String(value) : value.toFixed(1);
@@ -108,6 +120,15 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   if (def.cost > 0) headline.push({ label: "Cost", value: `◆ ${def.cost}` });
   if (def.buildTicks > 0)
     details.push({ label: "Build time", value: seconds(def.buildTicks) });
+  if (isBuildingKind(kind))
+    details.push({ label: "Footprint", value: footprint(FOOTPRINT[kind]) });
+  if (isConstructibleKind(kind)) {
+    details.push({
+      label: "Build radius",
+      value: `${BUILD_RADIUS_TILES} tiles`,
+    });
+    note = `Build it on open ground within ${BUILD_RADIUS_TILES} tiles of your headquarters, keeping ${HEADQUARTERS_CLEARANCE_TILES} tiles clear around the headquarters so units can leave it.`;
+  }
 
   return {
     kind,
