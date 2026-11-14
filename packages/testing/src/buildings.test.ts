@@ -120,7 +120,7 @@ describe("building placement", () => {
       ok: false,
       reason: `Next building in ${BUILD_COOLDOWN_TICKS / 20} s.`,
     });
-    expect(build(s, 30, 14, 1).ok).toBe(true);
+    expect(build(s, 30, 15, 1).ok).toBe(true);
     advance(s, BUILD_COOLDOWN_TICKS - 2);
     expect(build(s, 10, 15).ok).toBe(false);
     step(s);
