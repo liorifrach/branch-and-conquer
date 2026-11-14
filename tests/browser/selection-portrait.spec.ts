@@ -116,14 +116,14 @@ test("selecting units and buildings updates the portrait without a long main-thr
   expect(blueSentinel).toMatchObject({ width: 96, height: 96 });
   expect(blueSentinel.visible).toBeGreaterThan(500);
 
-  // A painted kind (no baked sheet yet) and the economic unit.
+  // Each baked sheet's portrait is one frame at that sheet's own size: the
+  // headquarters' single 256 px frame and the Harvester's 80 px frame.
   expect(
     await longestTaskWhile(page, "headquarters-0", () => clickEntity(page, 1)),
   ).toBeLessThan(LONGEST_TASK_MS);
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
-  // Painted with the battlefield texture's drawing at its size (192 px).
   const headquarters = await portraitPixels(page);
-  expect(headquarters).toMatchObject({ width: 192, height: 192 });
+  expect(headquarters).toMatchObject({ width: 256, height: 256 });
   expect(headquarters.visible).toBeGreaterThan(500);
   const harvester = await entityId(page, 0, "harvester");
   expect(
@@ -131,7 +131,9 @@ test("selecting units and buildings updates the portrait without a long main-thr
       selectIds(page, [harvester]),
     ),
   ).toBeLessThan(LONGEST_TASK_MS);
-  expect((await portraitPixels(page)).visible).toBeGreaterThan(500);
+  const rover = await portraitPixels(page);
+  expect(rover).toMatchObject({ width: 80, height: 80 });
+  expect(rover.visible).toBeGreaterThan(500);
 
   // The other team's unit gets its own team-coloured portrait.
   const redSentinel = await entityId(page, 1, "soldier");

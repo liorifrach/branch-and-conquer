@@ -4,7 +4,7 @@ import { entityTexture } from "../art";
 import { DEFINITIONS, HARVEST_CAPACITY } from "@bac/content";
 import { PRESENTATION } from "../art/presentation";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
-import { directionFrame, directionalSheet, sheetTexture } from "../art/units3d";
+import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
 import { isBuilding } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
 export class EntityRenderer {
@@ -24,8 +24,8 @@ export class EntityRenderer {
         this.sprites.delete(id);
       }
     for (const entity of state.entities) {
-      // Pre-rendered 3D units use one frame per direction instead of rotating.
-      const sheet = directionalSheet(entity.kind);
+      // Pre-rendered 3D sprites use one frame per direction instead of rotating.
+      const sheet = entitySheet(entity.kind);
       let sprite = this.sprites.get(entity.id);
       if (!sprite) {
         sprite = this.scene.add.image(
@@ -43,7 +43,7 @@ export class EntityRenderer {
         y = (previous.y + (entity.y - previous.y) * interpolation) * scale;
       const size = sheet?.displaySize ?? PRESENTATION[entity.kind].displaySize;
       sprite.setPosition(x, y).setDisplaySize(size, size).setDepth(y);
-      if (sheet) sprite.setFrame(directionFrame(entity.facing));
+      if (sheet) sprite.setFrame(sheetFrame(entity.kind, entity.facing));
       else if (!isBuilding(entity)) sprite.setRotation(entity.facing);
       // Sites under construction are drawn faded until they become active.
       sprite.setAlpha(entity.construction > 0 ? 0.55 : 1);
@@ -54,7 +54,7 @@ export class EntityRenderer {
       const radius = PRESENTATION[entity.kind].selectionRadius;
       if (selected) {
         g.lineStyle(1.5, 0xbad787, 0.9);
-        // A 3D unit's feet are at its position; flat sprites are centered on it.
+        // A baked sprite is anchored at its position; flat sprites are centered on it.
         const ringY = sheet ? y : y + radius * 0.35;
         g.strokeEllipse(x, ringY, radius * 2, radius * 0.85);
         g.fillStyle(0xd1e6a4, 0.9);
