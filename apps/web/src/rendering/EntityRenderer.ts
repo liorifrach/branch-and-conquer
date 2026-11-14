@@ -47,7 +47,7 @@ export class EntityRenderer {
       else if (!isBuilding(entity)) sprite.setRotation(entity.facing);
       // Sites under construction are drawn faded until they become active.
       sprite.setAlpha(entity.construction > 0 ? 0.55 : 1);
-      drawBarrel(g, entity, x, y);
+      drawBarrel(g, entity, x, y, state.tick);
       drawConstruction(g, entity, x, y);
       drawRepair(g, entity, x, y);
       const selected = selectedIds.includes(entity.id);
