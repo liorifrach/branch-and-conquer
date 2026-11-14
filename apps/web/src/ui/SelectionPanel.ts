@@ -36,6 +36,12 @@ export class SelectionPanel {
     $("health-value").textContent = first ? `${health} / ${maxHealth}` : "—";
     $("health-fill").style.width =
       `${maxHealth ? (health / maxHealth) * 100 : 0}%`;
+    const shield = selected.reduce((sum, e) => sum + e.shield, 0);
+    const maxShield = selected.reduce((sum, e) => sum + e.maxShield, 0);
+    $("shield-label").textContent = first ? "SHIELD" : "NO SHIELD";
+    $("shield-value").textContent = first ? `${shield} / ${maxShield}` : "—";
+    $("shield-fill").style.width =
+      `${maxShield ? (shield / maxShield) * 100 : 0}%`;
     // Redrawn whenever the selected kind or owner changes, and after the
     // selection empties (restart, for example), from the current artwork.
     const key = first ? `${first.kind}-${first.owner}` : "";
@@ -48,7 +54,9 @@ export class SelectionPanel {
       }
     }
     const mine = $<HTMLButtonElement>("place-mine");
-    mine.hidden = selected.length !== 1 || first?.kind !== "soldier";
+    mine.hidden =
+      selected.length !== 1 ||
+      (first?.kind !== "soldier" && first?.kind !== "shielded-sentinel");
     if (!mine.hidden && first) {
       const result = validateCommand(view.state, {
         type: "place-mine",

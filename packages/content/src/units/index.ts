@@ -1,11 +1,13 @@
 import type { EntityKind, UnitDefinition, UnitKind } from "@bac/shared";
 import { headquartersDefinition } from "./headquarters";
 import { soldierDefinition } from "./soldier";
+import { shieldedSentinelDefinition } from "./shielded-sentinel";
 import { harvesterDefinition } from "./harvester";
 import { turretDefinition } from "./turret";
 export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   headquarters: headquartersDefinition,
   soldier: soldierDefinition,
+  "shielded-sentinel": shieldedSentinelDefinition,
   harvester: harvesterDefinition,
   turret: turretDefinition,
 };

@@ -10,6 +10,27 @@ import {
 import { DEFINITIONS, tileCenter } from "@bac/content";
 import { advance } from "./index";
 describe("combat scenarios", () => {
+  it("uses a Shielded Sentinel shield before health and carries overflow into health", () => {
+    const state = createGame();
+    state.entities = state.entities.filter((e) => e.kind === "headquarters");
+    const attacker = spawnEntity(state, "soldier", 0, tileCenter(10, 10));
+    const defender = spawnEntity(
+      state,
+      "shielded-sentinel",
+      1,
+      tileCenter(12, 10),
+    );
+    attacker.order = { type: "attack", targetId: defender.id };
+    step(state);
+    expect(defender.shield).toBe(100 - DEFINITIONS.soldier.damage);
+    expect(defender.health).toBe(defender.maxHealth);
+    defender.shield = 5;
+    attacker.nextAttack = state.tick;
+    step(state);
+    expect(defender.shield).toBe(0);
+    expect(defender.health).toBe(defender.maxHealth - 8);
+  });
+
   it("honors combat range, cooldown, destruction, and enemy-only targeting", () => {
     const state = createGame();
     state.entities = state.entities.filter((e) => e.kind === "headquarters");

@@ -19,6 +19,14 @@ const place = (
 ) => submitCommand(s, { type: "place-mine", playerId, tick, sentinelId });
 
 describe("crystal mines", () => {
+  it("allows Shielded Sentinels to place mines", () => {
+    const s = createGame();
+    const sentinel = spawnEntity(s, "shielded-sentinel", 0, tileCenter(10, 12));
+    expect(place(s, sentinel.id).ok).toBe(true);
+    step(s);
+    expect(s.mines).toEqual([{ owner: 0, tileX: 10, tileY: 12 }]);
+  });
+
   it("charges once, preserves orders and rejects foreign or incompatible units", () => {
     const s = createGame(),
       credits = s.players[0].credits;

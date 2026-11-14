@@ -72,7 +72,12 @@ export class EntityRenderer {
           );
         }
       }
-      if (selected || entity.health < entity.maxHealth || isBuilding(entity)) {
+      if (
+        selected ||
+        entity.health < entity.maxHealth ||
+        entity.shield < entity.maxShield ||
+        isBuilding(entity)
+      ) {
         const width =
             entity.kind === "headquarters" ? 58 : isBuilding(entity) ? 32 : 27,
           barY =
@@ -93,6 +98,15 @@ export class EntityRenderer {
           width * Math.max(0, entity.health / entity.maxHealth),
           3,
         );
+        if (entity.maxShield > 0) {
+          g.fillStyle(0x5bc0eb);
+          g.fillRect(
+            x - width / 2,
+            barY + 4,
+            width * Math.max(0, entity.shield / entity.maxShield),
+            2,
+          );
+        }
       }
       if (DEFINITIONS[entity.kind].behavior === "harvest" && entity.cargo > 0) {
         g.fillStyle(0xd9e895);

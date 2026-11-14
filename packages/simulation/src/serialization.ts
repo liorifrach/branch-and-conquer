@@ -1,4 +1,5 @@
 import type { GameState } from "@bac/shared";
+import { DEFINITIONS } from "@bac/content";
 
 export function serialize(state: GameState): string {
   return JSON.stringify(state);
@@ -24,6 +25,9 @@ export function restore(snapshot: string): GameState {
     entity.construction ??= 0;
     entity.repair ??= null;
     entity.nextRepairTick ??= 0;
+    const shield = DEFINITIONS[entity.kind].shield;
+    entity.maxShield ??= shield;
+    entity.shield ??= entity.maxShield;
   }
   for (const player of state.players) player.nextBuildTick ??= 0;
   return state;

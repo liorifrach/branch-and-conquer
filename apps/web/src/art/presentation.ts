@@ -22,6 +22,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 500,
     symbol: "↗",
   },
+  "shielded-sentinel": {
+    draw: drawSoldier,
+    textureSize: 64,
+    displaySize: 52,
+    selectionRadius: 21,
+    hitRadius: 500,
+    symbol: "◉",
+  },
   harvester: {
     draw: drawHarvester,
     textureSize: 96,
