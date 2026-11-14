@@ -1,4 +1,4 @@
-import { TILE, type Entity, type GameState } from "@bac/shared";
+import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import { FOOTPRINT, isBuildingKind } from "@bac/content";
 import type { BuildingKind } from "@bac/shared";
 
@@ -14,10 +14,11 @@ export function isUnit(entity: Entity): boolean {
   return !isBuildingKind(entity.kind);
 }
 
-export function tileOf(entity: Entity): { tileX: number; tileY: number } {
+/** The tile containing an entity or a world point. */
+export function tileOf(point: Point): { tileX: number; tileY: number } {
   return {
-    tileX: Math.floor(entity.x / TILE),
-    tileY: Math.floor(entity.y / TILE),
+    tileX: Math.floor(point.x / TILE),
+    tileY: Math.floor(point.y / TILE),
   };
 }
 

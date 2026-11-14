@@ -112,6 +112,52 @@ test("builds a turret from the headquarters with preview, cancel and cooldown", 
   expect(errors).toEqual([]);
 });
 
+test("the rally flag's tile is refused with a reason, and a click there builds nothing", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const build = page.getByRole("button", { name: /Build Turret/ });
+  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  await page.mouse.click(hq.x, hq.y);
+  await build.click();
+  await expect(build).toHaveAttribute("aria-pressed", "true");
+
+  // Blue's flag starts on tile (9, 14); recruits are sent there.
+  const rally = (await state(page)).entities.find((e) => e.id === 1)!.rally;
+  expect([Math.floor(rally.x / 1000), Math.floor(rally.y / 1000)]).toEqual([
+    9, 14,
+  ]);
+  const flag = await tilePoint(page, 9, 14);
+  await page.mouse.move(flag.x, flag.y);
+  await expect(page.locator("#message")).toHaveText(
+    "Move the rally point before building here.",
+  );
+  const before = await state(page);
+  await page.mouse.click(flag.x, flag.y);
+  // The refused click keeps placement open and spends nothing.
+  await expect(build).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#message")).toHaveText(
+    "Move the rally point before building here.",
+  );
+  const after = await state(page);
+  expect(after.entities.some((e) => e.kind === "turret")).toBe(false);
+  expect(after.players[0].credits).toBeGreaterThanOrEqual(
+    before.players[0].credits,
+  );
+  expect(after.players[0].nextBuildTick).toBe(0);
+
+  // A legal tile nearby still reads as buildable.
+  const site = await tilePoint(page, 10, 13);
+  await page.mouse.move(site.x, site.y);
+  await expect(page.locator("#message")).toHaveText(
+    "Left click to build the Turret.",
+  );
+  await page.keyboard.press("Escape");
+  await expect(build).toHaveAttribute("aria-pressed", "false");
+  expect(errors).toEqual([]);
+});
+
 /** Builds a turret at (10,13) through the UI and finishes its construction. */
 async function finishedTurret(page: Page) {
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);

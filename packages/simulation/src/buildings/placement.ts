@@ -67,6 +67,9 @@ export function siteCheck(
   const home = tileOf(hq);
   if (Math.hypot(tileX - home.tileX, tileY - home.tileY) > BUILD_RADIUS_TILES)
     return { ok: false, reason: "Too far from your headquarters." };
+  // New recruits are ordered to the rally tile; a building there would leave
+  // them pushing against it forever.
+  const rally = tileOf(hq.rally);
   for (const { x, y } of footprintTiles(kind, tileX, tileY)) {
     if (x < 0 || y < 0 || x >= width || y >= height)
       return { ok: false, reason: "Choose a tile inside the battlefield." };
@@ -82,6 +85,11 @@ export function siteCheck(
     }
     if (blockedByStructure(state, x, y))
       return { ok: false, reason: "Another building is in the way." };
+    if (x === rally.tileX && y === rally.tileY)
+      return {
+        ok: false,
+        reason: "Move the rally point before building here.",
+      };
     if (
       state.map.deposits.some(
         (d) =>
