@@ -2,10 +2,12 @@ import type { EntityKind, UnitDefinition, UnitKind } from "@bac/shared";
 import { headquartersDefinition } from "./headquarters";
 import { soldierDefinition } from "./soldier";
 import { harvesterDefinition } from "./harvester";
+import { turretDefinition } from "./turret";
 export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   headquarters: headquartersDefinition,
   soldier: soldierDefinition,
   harvester: harvesterDefinition,
+  turret: turretDefinition,
 };
 
 export const UNIT_KINDS = (Object.keys(DEFINITIONS) as EntityKind[]).filter(

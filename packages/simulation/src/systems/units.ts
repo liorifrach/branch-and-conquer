@@ -4,6 +4,7 @@ import { setOrder } from "../orders";
 import { harvesting } from "./harvesting";
 import { move } from "./movement";
 import { updateCombatUnit } from "./combat";
+import { updateDefense } from "./defense";
 function updateHarvester(state: GameState, entity: Entity): void {
   if (entity.order.type === "harvest") harvesting(state, entity);
   else if (
@@ -23,6 +24,7 @@ const behaviors: Record<
   combat: updateCombatUnit,
   harvest: updateHarvester,
   stationary: () => {},
+  defense: updateDefense,
 };
 export function updateUnit(state: GameState, entity: Entity): void {
   behaviors[DEFINITIONS[entity.kind].behavior](state, entity);
