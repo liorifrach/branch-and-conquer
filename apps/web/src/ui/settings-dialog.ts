@@ -60,7 +60,7 @@ export function closeDialogsOnEscape(ids: string[]): void {
 
 /** Connects the settings dialog and sound button to the stored settings. */
 export function bindSettings(): void {
-  closeDialogsOnEscape(["settings-dialog", "help-dialog"]);
+  closeDialogsOnEscape(["settings-dialog", "help-dialog", "almanac-dialog"]);
   const sound = $<HTMLInputElement>("setting-sound");
   const volume = $<HTMLInputElement>("setting-volume");
   sound.addEventListener("change", () =>

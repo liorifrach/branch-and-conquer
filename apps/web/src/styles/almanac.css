@@ -1,0 +1,119 @@
+#almanac-dialog {
+  width: min(780px, 92vw);
+}
+.almanac-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #9fb08f;
+}
+.almanac-loading {
+  margin: -6px 0 12px;
+  font-size: 13px;
+  color: #9fb08f;
+}
+.almanac-intro {
+  margin: 4px 0 6px;
+}
+.almanac-section h3 {
+  font-family: "Barlow Condensed", Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #94a785;
+  margin: 18px 0 10px;
+}
+.almanac-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 10px;
+}
+.almanac-card {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 14px;
+  padding: 14px;
+  background: #1f2b23;
+  border: 1px solid #a7bc8133;
+  border-radius: 3px;
+}
+.almanac-portrait {
+  width: 76px;
+  height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #142019;
+  border: 1px solid #ffffff10;
+  border-radius: 3px;
+  font-size: 26px;
+  color: #bdd68c;
+}
+.almanac-portrait canvas {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+}
+.almanac-body h4 {
+  margin: 0;
+  font-family: "Barlow Condensed", Arial, sans-serif;
+  font-size: 22px;
+  font-weight: 600;
+  color: #e3ecd8;
+}
+#almanac-dialog .almanac-role {
+  margin: 4px 0 10px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #b9c8ae;
+}
+#almanac-dialog dl {
+  margin: 0;
+  display: grid;
+  row-gap: 0;
+}
+.almanac-headline {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 8px;
+}
+.almanac-headline div,
+.almanac-details div {
+  display: flex;
+  flex-direction: column;
+}
+#almanac-dialog .almanac-headline dt {
+  font-size: 9px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #8ca082;
+}
+#almanac-dialog .almanac-headline dd {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #d5e5b8;
+  font-variant-numeric: tabular-nums;
+}
+.almanac-body details {
+  margin-top: 10px;
+  font-size: 11px;
+}
+.almanac-body summary {
+  cursor: pointer;
+  color: #9bac8e;
+}
+.almanac-details {
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 6px 10px;
+  margin-top: 8px !important;
+}
+#almanac-dialog .almanac-details dt {
+  font-size: 10px;
+  color: #8ca082;
+}
+#almanac-dialog .almanac-details dd {
+  margin: 1px 0 0;
+  color: #c4d2b7;
+  font-variant-numeric: tabular-nums;
+}
