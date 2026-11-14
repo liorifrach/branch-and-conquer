@@ -5,6 +5,8 @@ import { DEFINITIONS, HARVEST_CAPACITY } from "@bac/content";
 import { PRESENTATION } from "../art/presentation";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { directionFrame, directionalSheet, sheetTexture } from "../art/units3d";
+import { isBuilding } from "@bac/simulation";
+import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
 export class EntityRenderer {
   private sprites = new Map<number, Phaser.GameObjects.Image>();
   constructor(private readonly scene: Phaser.Scene) {}
@@ -42,8 +44,12 @@ export class EntityRenderer {
       const size = sheet?.displaySize ?? PRESENTATION[entity.kind].displaySize;
       sprite.setPosition(x, y).setDisplaySize(size, size).setDepth(y);
       if (sheet) sprite.setFrame(directionFrame(entity.facing));
-      else if (entity.kind !== "headquarters")
-        sprite.setRotation(entity.facing);
+      else if (!isBuilding(entity)) sprite.setRotation(entity.facing);
+      // Sites under construction are drawn faded until they become active.
+      sprite.setAlpha(entity.construction > 0 ? 0.55 : 1);
+      drawBarrel(g, entity, x, y);
+      drawConstruction(g, entity, x, y);
+      drawRepair(g, entity, x, y);
       const selected = selectedIds.includes(entity.id);
       const radius = PRESENTATION[entity.kind].selectionRadius;
       if (selected) {
@@ -66,19 +72,18 @@ export class EntityRenderer {
           );
         }
       }
-      if (
-        selected ||
-        entity.health < entity.maxHealth ||
-        entity.kind === "headquarters"
-      ) {
-        const width = entity.kind === "headquarters" ? 58 : 27,
+      if (selected || entity.health < entity.maxHealth || isBuilding(entity)) {
+        const width =
+            entity.kind === "headquarters" ? 58 : isBuilding(entity) ? 32 : 27,
           barY =
             y -
             (sheet
               ? sheet.height + 6
               : entity.kind === "headquarters"
                 ? 53
-                : 20);
+                : isBuilding(entity)
+                  ? 30
+                  : 20);
         g.fillStyle(0x0a1715, 0.9);
         g.fillRect(x - width / 2 - 1, barY - 1, width + 2, 5);
         g.fillStyle(entity.owner === 0 ? 0x89c9de : 0xf18c78);

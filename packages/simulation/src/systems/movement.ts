@@ -2,11 +2,14 @@ import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { distance } from "../geometry";
 import { findPath, walkable } from "../pathfinding";
+import { isUnit } from "../buildings/occupancy";
+
+export const ARRIVAL_DISTANCE = 160;
 
 export function occupiedTiles(state: GameState, entity: Entity): Set<number> {
   return new Set(
     state.entities
-      .filter((e) => e.id !== entity.id && e.kind !== "headquarters")
+      .filter((e) => e.id !== entity.id && isUnit(e))
       .map(
         (e) =>
           Math.floor(e.y / TILE) * state.map.width + Math.floor(e.x / TILE),
@@ -19,7 +22,7 @@ export function move(
   entity: Entity,
   destination: Point,
 ): boolean {
-  if (distance(entity, destination) < 160) {
+  if (distance(entity, destination) < ARRIVAL_DISTANCE) {
     entity.path = [];
     return true;
   }
@@ -61,7 +64,7 @@ export function move(
     return !state.entities.some(
       (e) =>
         e.id !== entity.id &&
-        e.kind !== "headquarters" &&
+        isUnit(e) &&
         Math.hypot(e.x - x, e.y - y) <
           DEFINITIONS[e.kind].radius + DEFINITIONS[entity.kind].radius,
     );
@@ -90,6 +93,6 @@ export function move(
     entity.x = chosen.x;
     entity.y = chosen.y;
   }
-  if (distance(entity, target) < 160) entity.path.shift();
-  return distance(entity, destination) < 160;
+  if (distance(entity, target) < ARRIVAL_DISTANCE) entity.path.shift();
+  return distance(entity, destination) < ARRIVAL_DISTANCE;
 }

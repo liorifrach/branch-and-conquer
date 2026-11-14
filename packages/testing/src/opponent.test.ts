@@ -54,15 +54,22 @@ describe("opponent scenarios", () => {
           const squad = {
             tick: state.tick,
             playerId: 0,
-            entityIds: army.map((e) => e.id),
+            entityIds: army
+              .filter(
+                (e) =>
+                  !threat ||
+                  e.order.type !== "attack" ||
+                  e.order.targetId !== threat.id,
+              )
+              .map((e) => e.id),
           };
-          if (threat)
+          if (threat && squad.entityIds.length)
             submitCommand(state, {
               ...squad,
               type: "attack",
               targetId: threat.id,
             });
-          else if (army.length >= 9 && state.tick % 400 === 0)
+          else if (!threat && army.length >= 9 && state.tick % 400 === 0)
             submitCommand(state, {
               ...squad,
               type: "attack-move",

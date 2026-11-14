@@ -41,7 +41,11 @@ try {
   }
   const build = await verifyRevision();
   await page.goto(url.href, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "How to play" }).click();
+  // The header also has a help button; open the visible title-menu action.
+  await page
+    .locator("#start-screen")
+    .getByRole("button", { name: "How to play", exact: true })
+    .click();
   const label = await page.locator("#build-version").innerText();
   if (!label.endsWith(revision.slice(0, 7))) {
     throw new Error(`Loaded page has a different revision: ${label}`);

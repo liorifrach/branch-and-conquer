@@ -1,5 +1,10 @@
 import type { GameState, PlayerId } from "@bac/shared";
-import { AIRSTRIKE_COST, DEFINITIONS, MINE_COST } from "@bac/content";
+import {
+  AIRSTRIKE_COST,
+  DEFINITIONS,
+  MINE_COST,
+  repairCost,
+} from "@bac/content";
 
 export function availableCredits(state: GameState, owner: PlayerId): number {
   let credits = state.players[owner].credits;
@@ -8,6 +13,16 @@ export function availableCredits(state: GameState, owner: PlayerId): number {
     if (command.type === "place-mine") credits -= MINE_COST;
     if (command.type === "airstrike") credits -= AIRSTRIKE_COST;
     if (command.type === "produce") credits -= DEFINITIONS[command.kind].cost;
+    if (command.type === "build")
+      credits -= DEFINITIONS[command.buildingKind].cost;
+    if (command.type === "repair") {
+      const building = state.entities.find((e) => e.id === command.buildingId);
+      if (building)
+        credits -= repairCost(
+          building.kind,
+          building.maxHealth - building.health,
+        );
+    }
   }
   return credits;
 }

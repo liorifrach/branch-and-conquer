@@ -35,6 +35,9 @@ export function spawnEntity(
     harvestProgress: 0,
     queue: [],
     rally: tileCenter(owner === 0 ? 9 : 30, 14),
+    construction: 0,
+    repair: null,
+    nextRepairTick: 0,
   };
   state.entities.push(entity);
   return entity;

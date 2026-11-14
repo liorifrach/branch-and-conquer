@@ -29,7 +29,8 @@ it.each([0, 1] as const)(
   (owner) => {
     const state = createGame();
     const initialIds = new Set(state.entities.map((e) => e.id));
-    const anchor = headquarters(state, owner)!.rally;
+    const anchor = tileCenter(owner === 0 ? 11 : 28, owner === 0 ? 7 : 20);
+    headquarters(state, owner)!.rally = anchor;
     state.players[owner].credits = 2000;
     for (let i = 0; i < 9; i++) {
       queueSentinel(state, owner);

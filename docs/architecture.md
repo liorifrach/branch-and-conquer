@@ -41,15 +41,36 @@ Keep authoritative state as serializable data. Interfaces, composition, and focu
 
 ## Current gameplay
 
-Both sides begin with a headquarters, one harvester, three Sentinels, and 360 credits. Harvesters collect crystals, carry up to 100, and return them automatically. Headquarters accepts deliveries and produces units. Its queue holds five units, and each side can have 60 mobile units. Newly produced Sentinels gather at their headquarters flag in ranks of three. They use distinct reachable destinations, including when earlier recruits are still on their way. A completed unit waits if production exits are blocked. Canceling production refunds its unbuilt fraction.
+Both sides begin with a headquarters, one harvester, three Sentinels, and 360 credits. Harvesters collect crystals, carry up to 100, and return them automatically. Headquarters accepts deliveries and produces units. Its queue holds five units, and each side can have 60 mobile units. Newly produced combat units gather near their headquarters flag in compact 3-by-3 groups with passages between groups. Automatic slots leave the production exits clear, skip terrain and buildings, and reserve friendly destinations as well as all living mobile units' positions. After reaching a slot, a recruit becomes idle: it fires only at enemies within weapon range, rather than continuing the wider acquisition and pursuit of attack-move. Players can issue new orders immediately. Existing orders are not re-planned if a building later takes their destination (see #77). A completed unit waits if production exits are blocked. Canceling production refunds its unbuilt fraction.
 
-Sentinels engage nearby enemies while holding position, pursue an explicit attack target, and engage enemies during attack move. Ordinary movement suppresses automatic combat. Harvesters have no weapon. The computer uses the same commands, costs, and unit rules as the player.
+Sentinels engage nearby enemies while holding position, pursue an explicit attack target, and engage enemies during attack move. Ordinary movement suppresses automatic combat. Harvesters have no weapon. Turrets are placed near the headquarters, become active after construction, and fire at the nearest enemy in range without moving. Both players place buildings with the same `build` command; the computer's defensive building strategy is tracked in #58.
 
 Destroying the opposing headquarters ends the match. If both headquarters are removed in the same tick, the result is a draw.
 
+## Buildings
+
+Buildings are entities whose definition has `category: "building"`. They occupy a square footprint of tiles, block movement, can be attacked and destroyed, and do not count toward the population limit. Airstrikes damage every building except the headquarters on any tile of its footprint (`occupiesTile`); mines only trigger on units. The headquarters is the map-placed building; players place others with the `build` command.
+
+| Module                                     | Responsibility                                                                                                                                                                  |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `content/src/buildings.ts`                 | Build radius, placement cooldown, headquarters clearance, and each building kind's footprint.                                                                                   |
+| `simulation/src/buildings/occupancy.ts`    | `isBuilding`/`isUnit` and `blockedByStructure`, the single source of truth for structure-blocked tiles used by pathfinding, movement and placement.                             |
+| `simulation/src/buildings/placement.ts`    | `buildReadiness` (type, cooldown, queued orders, credits) and `siteCheck` (range, terrain, clearance, structures, rally flag, crystals, units), with reasons.                   |
+| `simulation/src/buildings/construction.ts` | Executing `build` and `cancel-build`: payment, cooldown, construction time, refunds, and clearing routes that cross a new footprint.                                            |
+| `simulation/src/buildings/repair.ts`       | `repairCheck`, `startRepair` and `resolveRepairs`: cost proportional to damage (`repairCost`), health restored over `REPAIR_TICKS`, and a per-building `REPAIR_COOLDOWN_TICKS`. |
+| `simulation/src/systems/defense.ts`        | The `defense` behavior: inactive while under construction, then fires at the nearest enemy in range without moving.                                                             |
+
+The browser preview and the build buttons call the same `buildReadiness` and `siteCheck` functions as command validation, so they always agree with the simulation; an opponent strategy should use them too.
+
+A construction site blocks its tiles from the moment it is placed, and routes that cross it are re-planned. Placement never walls anything off: `keepsMapConnected` rejects a site if any tile reachable on foot before the placement (apart from the site itself) would become unreachable, which keeps every route between the headquarters open and prevents trapping a pocket against rocks. Sites must also leave units, crystals, the headquarters' exit ring and the owner's current rally tile free, so new recruits always have somewhere to go. Units already ordered to an earlier rally point or another tile keep that order if a building later takes the tile (#77).
+
+To add a building: add its kind to `EntityKind` and `BuildingKind` in `shared/src/entities.ts`, write its definition in `content/src/units/`, register it in `DEFINITIONS`, and declare its footprint in `FOOTPRINT` (TypeScript requires one). It then gets placement, construction, cancel, the cooldown, blocking and a Build button automatically. Give it an existing behavior (`defense`, `stationary`) or add one in `simulation/src/systems/units.ts`, and add its artwork to `apps/web/src/art/presentation.ts`. Features that block tiles without being entities (walls, gates, destructible routes) should extend `blockedByStructure` so pathfinding and placement pick them up.
+
+Placement is limited to `BUILD_RADIUS_TILES` of the owner's headquarters and keeps `HEADQUARTERS_CLEARANCE_TILES` around any headquarters free for production exits. A player may place one building every `BUILD_COOLDOWN_TICKS`; construction takes the building's `buildTicks`, and the building is inactive until it completes. Both values are stored in the game state, so snapshots and replays preserve them. Damaged buildings other than the headquarters can be repaired; repair and its cooldown are also stored on the entity.
+
 ## Navigation
 
-The 40×28 map uses deterministic breadth-first shortest paths on a uniform-cost grid. Rocks and headquarters footprints block movement. Mobile units use circular occupancy, deterministic sidesteps, and periodic rerouting around occupied tiles. Group orders spread destinations.
+The 40×28 map uses deterministic breadth-first shortest paths on a uniform-cost grid. Rocks and building footprints block movement. Mobile units use circular occupancy, deterministic sidesteps, and periodic rerouting around occupied tiles. Group orders spread destinations.
 
 This implementation has limits worth considering when proposing navigation work: it has no formation planner, routes can be inefficient in dense traffic, and an open tile in a disconnected area can remain unreachable until the order is replaced or stopped. Move and attack-move orders aimed at rock or a building footprint resolve to a nearby open tile and complete there. Establish a reproducible scenario before treating a particular interaction as a confirmed defect.
 

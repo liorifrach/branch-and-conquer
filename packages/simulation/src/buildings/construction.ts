@@ -1,0 +1,84 @@
+import {
+  TILE,
+  type CommandResult,
+  type Entity,
+  type GameCommand,
+  type GameState,
+} from "@bac/shared";
+import { BUILD_COOLDOWN_TICKS, DEFINITIONS, tileCenter } from "@bac/content";
+import { spawnEntity } from "../entities";
+import { isBuilding } from "./occupancy";
+import { footprintTiles, placementCheck } from "./placement";
+
+type BuildCommand = Extract<GameCommand, { type: "build" }>;
+type CancelBuildCommand = Extract<GameCommand, { type: "cancel-build" }>;
+
+/** Places a building under construction, charging its cost and starting the cooldown. */
+export function placeBuilding(state: GameState, command: BuildCommand): void {
+  const { playerId: owner, buildingKind: kind, tileX, tileY } = command;
+  if (
+    !placementCheck(state, owner, kind, tileX, tileY, { includeQueued: false })
+      .ok
+  )
+    return;
+  const def = DEFINITIONS[kind];
+  state.players[owner].credits -= def.cost;
+  state.players[owner].nextBuildTick = state.tick + BUILD_COOLDOWN_TICKS;
+  const building = spawnEntity(state, kind, owner, tileCenter(tileX, tileY));
+  building.construction = def.buildTicks;
+  // Units whose planned route crosses the new footprint plan a new route.
+  const blocked = new Set(
+    footprintTiles(kind, tileX, tileY).map(
+      ({ x, y }) => y * state.map.width + x,
+    ),
+  );
+  for (const entity of state.entities)
+    if (
+      entity.path.some((p) =>
+        blocked.has(
+          Math.floor(p.y / TILE) * state.map.width + Math.floor(p.x / TILE),
+        ),
+      )
+    )
+      entity.path = [];
+}
+
+function constructionSite(
+  state: Readonly<GameState>,
+  owner: number,
+  buildingId: unknown,
+): Entity | undefined {
+  return state.entities.find(
+    (e) =>
+      e.id === buildingId &&
+      e.owner === owner &&
+      isBuilding(e) &&
+      e.kind !== "headquarters" &&
+      e.construction > 0 &&
+      e.health > 0,
+  );
+}
+
+export function validateCancelBuild(
+  state: Readonly<GameState>,
+  owner: number,
+  buildingId: unknown,
+): CommandResult {
+  return constructionSite(state, owner, buildingId)
+    ? { ok: true }
+    : { ok: false, reason: "Select one of your buildings under construction." };
+}
+
+/** Cancels construction and refunds the unbuilt part. The cooldown stays. */
+export function cancelBuilding(
+  state: GameState,
+  command: CancelBuildCommand,
+): void {
+  const site = constructionSite(state, command.playerId, command.buildingId);
+  if (!site) return;
+  const def = DEFINITIONS[site.kind];
+  state.players[site.owner].credits += Math.floor(
+    (def.cost * site.construction) / def.buildTicks,
+  );
+  state.entities = state.entities.filter((e) => e !== site);
+}

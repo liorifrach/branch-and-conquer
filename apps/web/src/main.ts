@@ -14,6 +14,8 @@ import { Minimap } from "./ui/Minimap";
 import type { BattlefieldCamera } from "./camera/BattlefieldCamera";
 import { view } from "./game/session";
 import { $ } from "./ui/dom";
+import { initSettings } from "./settings";
+initSettings();
 mountLayout(document.querySelector<HTMLDivElement>("#app")!);
 const game = startRenderer($("game"));
 if (game) {
