@@ -71,7 +71,7 @@
   justify-content: center;
   overflow: hidden;
 }
-.portrait-wrap img {
+.portrait-wrap canvas {
   width: 105px;
   height: 105px;
   object-fit: contain;

@@ -70,20 +70,24 @@ export function clickDistance(
   return Math.hypot(point.x - entity.x, point.y - (entity.y - above));
 }
 
-/** A single frame facing the viewer, for the selection portrait. */
-export function portraitImage(
+/** A rectangle of a source image to show as a portrait. */
+export interface PortraitRegion {
+  image: HTMLImageElement | HTMLCanvasElement;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** The frame of `kind`'s baked sheet that faces the viewer, if it has one. */
+export function portraitFrame(
   scene: Phaser.Scene,
   kind: EntityKind,
   owner: PlayerId,
-): string | undefined {
+): PortraitRegion | undefined {
   const key = sheetTexture(kind, owner);
-  if (!SHEETS[kind] || !scene.textures.exists(key)) return undefined;
-  const source = scene.textures.get(key).getSourceImage() as HTMLImageElement;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = FRAME;
+  if (!SHEETS[kind] || !scene.textures?.exists(key)) return undefined;
+  const image = scene.textures.get(key).getSourceImage() as HTMLImageElement;
   // Frame 4 faces down the screen, toward the viewer.
-  canvas
-    .getContext("2d")!
-    .drawImage(source, 4 * FRAME, 0, FRAME, FRAME, 0, 0, FRAME, FRAME);
-  return canvas.toDataURL();
+  return { image, x: 4 * FRAME, y: 0, width: FRAME, height: FRAME };
 }
