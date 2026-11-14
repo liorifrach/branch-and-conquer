@@ -6,7 +6,7 @@ import { targetingAirstrike } from "../input/airstrike";
 import { view } from "../game/session";
 import { describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
-import { portraitImage } from "../art/units3d";
+import { drawPortrait } from "../art/portraits";
 export class SelectionPanel {
   private portraitKey = "";
   constructor(private readonly scene: Phaser.Scene) {}
@@ -30,15 +30,16 @@ export class SelectionPanel {
     $("health-value").textContent = first ? `${health} / ${maxHealth}` : "—";
     $("health-fill").style.width =
       `${maxHealth ? (health / maxHealth) * 100 : 0}%`;
+    // Redrawn whenever the selected kind or owner changes, and after the
+    // selection empties (restart, for example), from the current artwork.
     const key = first ? `${first.kind}-${first.owner}` : "";
-    if (key !== this.portraitKey && this.scene?.textures?.exists(key)) {
-      const source = this.scene.textures
-        .get(key)
-        .getSourceImage() as HTMLCanvasElement;
-      $<HTMLImageElement>("portrait").src =
-        portraitImage(this.scene, first!.kind, first!.owner) ??
-        source.toDataURL();
-      this.portraitKey = key;
+    if (!first) this.portraitKey = "";
+    else if (key !== this.portraitKey) {
+      const portrait = $<HTMLCanvasElement>("portrait");
+      if (drawPortrait(this.scene, first.kind, first.owner, portrait)) {
+        portrait.dataset.portrait = key;
+        this.portraitKey = key;
+      }
     }
     const mine = $<HTMLButtonElement>("place-mine");
     mine.hidden = selected.length !== 1 || first?.kind !== "soldier";
