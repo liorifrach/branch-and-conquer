@@ -3,7 +3,13 @@ import { createBattlefield, tileCenter } from "@bac/content";
 import { spawnEntity } from "./entities";
 
 export function createGame(seed = 2026): GameState {
-  const player = () => ({ credits: 360, gathered: 0, lost: 0, produced: 0 });
+  const player = () => ({
+    credits: 360,
+    gathered: 0,
+    lost: 0,
+    produced: 0,
+    nextBuildTick: 0,
+  });
   const state: GameState = {
     version: 1,
     seed: seed >>> 0,

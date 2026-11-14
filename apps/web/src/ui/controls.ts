@@ -3,8 +3,10 @@ import { headquarters } from "@bac/simulation";
 import { UNIT_KINDS } from "@bac/content";
 import { view, issue } from "../game/session";
 import { toggleAirstrike } from "../input/airstrike";
+import { toggleAttackMove } from "../input/attack-move";
 import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
+import { bindBuildButtons } from "./build-buttons";
 import { bindMainMenu } from "./main-menu";
 import { bindSettings, openPausingDialog } from "./settings-dialog";
 export function bindControls(battle: BattleScene): void {
@@ -35,9 +37,8 @@ export function bindControls(battle: BattleScene): void {
       view.message = "Mine placement ordered.";
   });
   $("airstrike").addEventListener("click", toggleAirstrike);
-  $("attack-move").addEventListener("click", () => {
-    view.attackMode = !view.attackMode;
-  });
+  bindBuildButtons();
+  $("attack-move").addEventListener("click", toggleAttackMove);
   $("help").addEventListener("click", () => openPausingDialog("help-dialog"));
   for (const kind of UNIT_KINDS)
     $(`produce-${kind}`).addEventListener("click", () => {

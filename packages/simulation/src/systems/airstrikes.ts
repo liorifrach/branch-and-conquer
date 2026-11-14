@@ -1,5 +1,4 @@
 import {
-  TILE,
   type GameState,
   type GameCommand,
   type PlayerId,
@@ -13,6 +12,7 @@ import {
   tileCenter,
 } from "@bac/content";
 import { availableCredits } from "../commands/available-credits";
+import { occupiesTile } from "../buildings/occupancy";
 
 export function airstrikeAvailability(
   state: GameState,
@@ -90,14 +90,15 @@ export function resolveAirstrikes(state: GameState): void {
     const age = state.tick + 1 - strike.startTick;
     for (const drop of airstrikeDrops(strike, state.map.width)) {
       if (age !== drop.impactAge) continue;
-      for (const unit of state.entities) {
+      // Units and buildings on the tile are hit; the headquarters is exempt,
+      // so an airstrike can break defenses but cannot end the match.
+      for (const target of state.entities) {
         if (
-          unit.kind !== "headquarters" &&
-          unit.health > 0 &&
-          Math.floor(unit.x / TILE) === drop.tileX &&
-          Math.floor(unit.y / TILE) === strike.tileY
+          target.kind !== "headquarters" &&
+          target.health > 0 &&
+          occupiesTile(target, drop.tileX, strike.tileY)
         )
-          unit.health -= AIRSTRIKE_DAMAGE;
+          target.health -= AIRSTRIKE_DAMAGE;
       }
       const center = tileCenter(drop.tileX, strike.tileY);
       state.events.push({

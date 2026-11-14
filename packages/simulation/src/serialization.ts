@@ -19,6 +19,13 @@ export function restore(snapshot: string): GameState {
   if (!Object.hasOwn(state, "airstrikes")) state.airstrikes = [];
   if (!Array.isArray(state.airstrikes))
     throw new Error("Invalid pending airstrikes");
+  // Version 1 snapshots made before building placement lack construction state.
+  for (const entity of state.entities) {
+    entity.construction ??= 0;
+    entity.repair ??= null;
+    entity.nextRepairTick ??= 0;
+  }
+  for (const player of state.players) player.nextBuildTick ??= 0;
   return state;
 }
 

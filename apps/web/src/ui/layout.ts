@@ -1,9 +1,11 @@
 import { helpDialog } from "./help-dialog";
 import { AIRSTRIKE_COST, MINE_COST } from "@bac/content";
 import { controlGroupBar } from "./ControlGroupPanel";
+import { buildButtons } from "./build-buttons";
 import { mainMenu } from "./main-menu";
 import { fullscreenButton } from "./fullscreen";
 import { settingsDialog } from "./settings-dialog";
+import { almanacDialog } from "./almanac";
 export function mountLayout(root: HTMLElement): void {
   root.innerHTML = `
   <header class="topbar">
@@ -19,17 +21,17 @@ export function mountLayout(root: HTMLElement): void {
       <button class="map-home" id="home" title="Focus headquarters (H)" disabled>⌖ <span>Headquarters</span> <kbd>H</kbd></button>
       ${controlGroupBar()}
       <div class="minimap-panel"><div class="camera-guide">WASD <span>Pan</span> · SCROLL <span>Zoom</span></div><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the whole battlefield. Click or drag to move the camera."></canvas></div>
-      <div id="paused-banner" class="paused-banner" hidden>MATCH PAUSED<span>Press Space to resume</span><span class="pause-actions"><button id="restart-match" class="text-button">Restart skirmish</button><button id="pause-settings" class="text-button">Settings</button>${fullscreenButton("pause-fullscreen", "text-button")}<button id="pause-menu" class="text-button">Main menu</button></span></div>
+      <div id="paused-banner" class="paused-banner" hidden>MATCH PAUSED<span>Press Space to resume</span><span class="pause-actions"><button id="restart-match" class="text-button">Restart skirmish</button><button id="pause-settings" class="text-button">Settings</button><button id="pause-almanac" class="text-button">Almanac</button>${fullscreenButton("pause-fullscreen", "text-button")}<button id="pause-menu" class="text-button">Main menu</button></span></div>
     </section>
     <aside class="sidebar" aria-label="Command panel">
       <div class="sidebar-header"><span class="eyebrow">BLUE COMMAND</span><span id="match-time">00:00</span></div>
       <section class="selection-panel">
         <div class="selection-title"><h1 id="selection-title">Your forces</h1><span id="selection-count">00</span></div>
-        <div class="portrait-wrap"><img id="portrait" alt="" hidden/><span id="portrait-placeholder">⌖</span><span class="portrait-team">BLUE DIVISION</span></div>
+        <div class="portrait-wrap"><canvas id="portrait" hidden></canvas><span id="portrait-placeholder">⌖</span><span class="portrait-team">BLUE DIVISION</span></div>
         <p id="selection-description">Select a unit on the battlefield, or return to your headquarters.</p>
         <div class="selection-health"><span id="health-label">NO SELECTION</span><span id="health-value">—</span></div>
         <div class="health-track"><span id="health-fill"></span></div>
-        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button><button id="airstrike" aria-pressed="false" hidden><span>Airstrike</span><span>◆ ${AIRSTRIKE_COST}</span></button></div>
+        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button><button id="airstrike" aria-pressed="false" hidden><span>Airstrike</span><span>◆ ${AIRSTRIKE_COST}</span></button>${buildButtons()}</div>
       </section>
       <section class="production-panel">
         <div class="section-heading"><h2>Base production</h2><span id="population">4 / 60</span></div>
@@ -47,6 +49,7 @@ export function mountLayout(root: HTMLElement): void {
   <div id="result-screen" class="screen-overlay" hidden><section class="start-card"><span class="eyebrow">SKIRMISH COMPLETE</span><h2 id="result-title">Victory.</h2><p id="result-description"></p><div class="result-stats"><div><strong id="result-gathered">0</strong><span>Credits gathered</span></div><div><strong id="result-produced">0</strong><span>Units produced</span></div></div><button id="restart" class="primary-button">Play again <span>↗</span></button><button id="result-menu" class="secondary-button result-menu">Main menu</button></section></div>
   ${helpDialog()}
   ${settingsDialog()}
+  ${almanacDialog()}
 `;
 }
 import { productionButtons } from "./production-buttons";

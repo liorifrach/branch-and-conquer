@@ -1,6 +1,14 @@
 import type { Entity } from "@bac/shared";
 import { DEFINITIONS, HARVEST_CAPACITY } from "@bac/content";
 export function describeOrder(entity: Entity): string {
+  if (entity.construction > 0) {
+    const total = DEFINITIONS[entity.kind].buildTicks;
+    const done = Math.floor(((total - entity.construction) / total) * 100);
+    return `Under construction · ${done}% · inactive until complete`;
+  }
+  if (entity.repair) return "Repairing · health restores over time";
+  if (DEFINITIONS[entity.kind].behavior === "defense")
+    return "Guarding · fires at enemies in range";
   if (entity.kind === "headquarters")
     return entity.queue.length
       ? "Production active · Right click ground to set rally"

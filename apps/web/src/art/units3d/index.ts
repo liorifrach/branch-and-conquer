@@ -175,32 +175,35 @@ export function onSilhouette(
   return (alpha ?? 0) > 128;
 }
 
-/** A single frame facing the viewer, for the selection portrait. */
-export function portraitImage(
+/** A rectangle of a source image to show as a portrait. */
+export interface PortraitRegion {
+  image: HTMLImageElement | HTMLCanvasElement;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * The frame of `kind`'s baked sheet that faces the viewer, if it has one:
+ * frame 4 of a directional sheet (facing down the screen), or the single
+ * frame of a building's sheet, at that sheet's own frame size.
+ */
+export function portraitFrame(
   scene: Phaser.Scene,
   kind: EntityKind,
   owner: PlayerId,
-): string | undefined {
+): PortraitRegion | undefined {
   const sheet = SHEETS[kind],
     key = sheetTexture(kind, owner);
-  if (!sheet || !scene.textures.exists(key)) return undefined;
-  const source = scene.textures.get(key).getSourceImage() as HTMLImageElement;
+  if (!sheet || !scene.textures?.exists(key)) return undefined;
+  const image = scene.textures.get(key).getSourceImage() as HTMLImageElement;
   const size = sheet.frame;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  // Frame 4 of a directional sheet faces down the screen, toward the viewer.
-  canvas
-    .getContext("2d")!
-    .drawImage(
-      source,
-      (sheet.directional ? 4 : 0) * size,
-      0,
-      size,
-      size,
-      0,
-      0,
-      size,
-      size,
-    );
-  return canvas.toDataURL();
+  return {
+    image,
+    x: (sheet.directional ? 4 : 0) * size,
+    y: 0,
+    width: size,
+    height: size,
+  };
 }

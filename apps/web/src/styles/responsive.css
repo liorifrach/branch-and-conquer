@@ -2,7 +2,7 @@
   .portrait-wrap {
     height: 155px;
   }
-  .portrait-wrap img {
+  .portrait-wrap canvas {
     width: 138px;
     height: 138px;
   }
@@ -56,7 +56,7 @@
   .portrait-wrap {
     height: 76px;
   }
-  .portrait-wrap img {
+  .portrait-wrap canvas {
     height: 75px;
     width: 75px;
   }
@@ -121,7 +121,7 @@
     height: 84px;
     margin-top: 8px;
   }
-  .portrait-wrap img {
+  .portrait-wrap canvas {
     height: 84px;
     width: 84px;
   }

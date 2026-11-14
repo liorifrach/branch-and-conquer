@@ -1,6 +1,7 @@
 import { TILE, type Point, type Entity } from "@bac/shared";
 import { airstrikeAvailability } from "@bac/simulation";
 import { issue, view } from "../game/session";
+import { enterTargeting, registerTargeting } from "./targeting";
 
 let targetingHQ: number | undefined;
 
@@ -23,6 +24,7 @@ export function targetingAirstrike(): boolean {
 export function cancelAirstrike(): void {
   targetingHQ = undefined;
 }
+registerTargeting("airstrike", cancelAirstrike);
 
 export function toggleAirstrike(): void {
   if (targetingAirstrike()) {
@@ -38,8 +40,8 @@ export function toggleAirstrike(): void {
     view.message = result.reason;
     return;
   }
+  enterTargeting("airstrike");
   targetingHQ = hq.id;
-  view.attackMode = false;
   view.message = "Click the center of the run. Escape or right click cancels.";
 }
 

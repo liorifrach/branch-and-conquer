@@ -1,5 +1,6 @@
 import { TILE, type GameState, type Point } from "@bac/shared";
 import { tileCenter } from "@bac/content";
+import { blockedByStructure } from "./buildings/occupancy";
 
 export function walkable(state: GameState, x: number, y: number): boolean {
   const { width, height, terrain } = state.map;
@@ -11,12 +12,7 @@ export function walkable(state: GameState, x: number, y: number): boolean {
     terrain[y * width + x] !== 0
   )
     return false;
-  return !state.entities.some(
-    (e) =>
-      e.kind === "headquarters" &&
-      Math.abs(Math.floor(e.x / TILE) - x) <= 1 &&
-      Math.abs(Math.floor(e.y / TILE) - y) <= 1,
-  );
+  return !blockedByStructure(state, x, y);
 }
 
 export function nearestWalkable(state: GameState, point: Point): Point | null {

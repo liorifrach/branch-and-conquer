@@ -9,6 +9,8 @@ import { RallyRenderer } from "./RallyRenderer";
 import { drawMines } from "./mines";
 import { drawAirstrikes } from "./airstrikes";
 import { TerrainRenderer } from "./TerrainRenderer";
+import { drawPlacementPreview } from "./buildings";
+import { hoveredTile, placingBuilding } from "../input/building";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 export class BattlefieldRenderer {
   private ground: Phaser.GameObjects.Image;
@@ -61,6 +63,8 @@ export class BattlefieldRenderer {
       );
     }
     drawMines(g, state.mines);
+    const placing = placingBuilding();
+    if (placing) drawPlacementPreview(g, state, placing, hoveredTile());
     this.rally.render(g);
     if (feedback.box) {
       g.fillStyle(0xbad787, 0.12);

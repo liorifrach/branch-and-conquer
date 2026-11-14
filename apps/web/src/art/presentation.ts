@@ -2,6 +2,7 @@ import type { EntityKind } from "@bac/shared";
 import { drawSoldier } from "./units/soldier";
 import { drawHarvester } from "./units/harvester";
 import { drawHeadquarters } from "./units/headquarters";
+import { drawTurret } from "./units/turret";
 
 interface EntityPresentation {
   draw(context: CanvasRenderingContext2D, accent: string): void;
@@ -36,5 +37,13 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 64,
     hitRadius: 1650,
     symbol: "⌖",
+  },
+  turret: {
+    draw: drawTurret,
+    textureSize: 96,
+    displaySize: 54,
+    selectionRadius: 24,
+    hitRadius: 600,
+    symbol: "◈",
   },
 };

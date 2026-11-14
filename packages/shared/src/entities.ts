@@ -1,14 +1,22 @@
 import type { PlayerId, Point } from "./world";
 
-export type EntityKind = "headquarters" | "soldier" | "harvester";
+export type EntityKind = "headquarters" | "soldier" | "harvester" | "turret";
 
-export type UnitKind = Exclude<EntityKind, "headquarters">;
+/** Stationary kinds that occupy tiles and block movement. */
+export type BuildingKind = "headquarters" | "turret";
+
+/** Mobile kinds produced at the headquarters. */
+export type UnitKind = Exclude<EntityKind, BuildingKind>;
+
+/** Buildings players can place on the battlefield. */
+export type ConstructibleKind = Exclude<BuildingKind, "headquarters">;
 
 export interface UnitDefinition {
   name: string;
   description: string;
   category: "unit" | "building";
-  behavior: "combat" | "harvest" | "stationary";
+  /** `defense` fires at enemies in range and never moves. */
+  behavior: "combat" | "harvest" | "stationary" | "defense";
   health: number;
   cost: number;
   buildTicks: number;
@@ -48,4 +56,13 @@ export interface Entity extends Point {
   harvestProgress: number;
   queue: Production[];
   rally: Point;
+  /** Construction ticks left; a building is inactive until this reaches 0. */
+  construction: number;
+  /**
+   * An ongoing repair: `amount` health was paid for and is restored evenly
+   * over the repair's fixed duration; `remaining` ticks are left.
+   */
+  repair: { remaining: number; amount: number } | null;
+  /** First tick at which this building may start another repair. */
+  nextRepairTick: number;
 }
