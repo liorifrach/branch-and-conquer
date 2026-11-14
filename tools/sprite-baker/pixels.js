@@ -148,3 +148,61 @@ export function paste(image, part, left) {
       (y * image.width + left) * 4,
     );
 }
+
+function toHsl(r, g, b) {
+  const max = Math.max(r, g, b),
+    min = Math.min(r, g, b),
+    l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min,
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const h =
+    max === r
+      ? (g - b) / d + (g < b ? 6 : 0)
+      : max === g
+        ? (b - r) / d + 2
+        : (r - g) / d + 4;
+  return [h / 6, s, l];
+}
+
+function fromHsl(h, s, l) {
+  const f = (n) => {
+    const k = (n + h * 12) % 12,
+      a = s * Math.min(l, 1 - l);
+    return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+  };
+  return [f(0), f(8), f(4)];
+}
+
+/** Color rules applied to the rendered pixels of terrain objects. */
+const RECOLOR = {
+  /** A muted crystal green, like the crystals drawn by hand before. */
+  green(r, g, b) {
+    const [, s, l] = toHsl(r, g, b);
+    return fromHsl(0.22, s * 0.62, l * 0.84);
+  },
+  /**
+   * An exhausted crystal: the crystal green darkened toward a dull grey-green
+   * (0x6f7a6a), the tint the game used for an empty deposit.
+   */
+  depleted(r, g, b) {
+    const [gr, gg, gb] = RECOLOR.green(r, g, b);
+    return [(gr * 0x6f) / 255, (gg * 0x7a) / 255, (gb * 0x6a) / 255];
+  },
+  /** Grey-green stone, like the rocks drawn by hand before. */
+  stone(r, g, b) {
+    const light = 0.3 * r + 0.59 * g + 0.11 * b;
+    return [light * 0.92, light, light * 0.9];
+  },
+};
+
+/** Applies a RECOLOR rule to every visible pixel of an image, in place. */
+export function recolor(image, rule) {
+  const d = image.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    const out = RECOLOR[rule](d[i] / 255, d[i + 1] / 255, d[i + 2] / 255);
+    for (let k = 0; k < 3; k++) d[i + k] = Math.round(out[k] * 255);
+  }
+  return image;
+}

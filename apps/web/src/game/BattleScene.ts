@@ -8,7 +8,7 @@ import { clearControlGroups } from "../input/control-groups";
 import { sound } from "../audio";
 import { MatchLoop, type StepResult } from "./MatchLoop";
 import { view } from "./session";
-import { preloadUnitSheets } from "../art/units3d";
+import { preloadSheets } from "../art/units3d";
 import { resetDiagnostics } from "../diagnostics";
 export class BattleScene extends Phaser.Scene {
   private markReady!: () => void;
@@ -23,7 +23,7 @@ export class BattleScene extends Phaser.Scene {
     super("battlefield");
   }
   preload(): void {
-    preloadUnitSheets(this);
+    preloadSheets(this);
   }
   create(): void {
     this.battlefieldRenderer = new BattlefieldRenderer(this);
