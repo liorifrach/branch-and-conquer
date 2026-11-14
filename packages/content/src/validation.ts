@@ -32,7 +32,9 @@ export function validateDefinitions(
       definition.health <= 0 ||
       definition.radius <= 0 ||
       !["unit", "building"].includes(definition.category) ||
-      !["combat", "harvest", "stationary"].includes(definition.behavior)
+      !["combat", "harvest", "stationary", "defense"].includes(
+        definition.behavior,
+      )
     )
       throw new Error(`Invalid ${kind} definition`);
     if (
@@ -40,6 +42,13 @@ export function validateDefinitions(
       (definition.speed <= 0 || definition.buildTicks <= 0)
     )
       throw new Error(`Invalid ${kind} movement/production`);
+    if (
+      definition.behavior === "defense" &&
+      (definition.category !== "building" ||
+        definition.damage <= 0 ||
+        definition.buildTicks <= 0)
+    )
+      throw new Error(`Invalid ${kind} defense`);
     if (
       definition.damage > 0 &&
       (definition.cooldown < 1 || definition.range < 1)
