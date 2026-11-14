@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  BUILD_RADIUS_TILES,
+  CONSTRUCTIBLE_KINDS,
   DEFINITIONS,
+  FOOTPRINT,
   HARVEST_AMOUNT,
   HARVEST_CAPACITY,
   HARVEST_TICKS,
@@ -116,6 +119,22 @@ test("lists every troop and building with stats taken from the game data", async
       );
       // It explains that travel and delivery are not in the gather rate.
       expect(text).toContain("Travel and delivery");
+    }
+    if (def.category === "building") {
+      // Every building shows the square of tiles it blocks.
+      const side = FOOTPRINT[kind as keyof typeof FOOTPRINT] * 2 + 1;
+      expect(details).toContain(
+        `Footprint${side === 1 ? "1 tile" : `${side}×${side} tiles`}`,
+      );
+    } else {
+      expect(text).not.toContain("Footprint");
+    }
+    if ((CONSTRUCTIBLE_KINDS as string[]).includes(kind)) {
+      // Buildings players place say how far from the headquarters they go.
+      expect(details).toContain(`Build radius${BUILD_RADIUS_TILES} tiles`);
+      expect(text).toContain(`within ${BUILD_RADIUS_TILES} tiles`);
+    } else {
+      expect(text).not.toContain("Build radius");
     }
   }
 
