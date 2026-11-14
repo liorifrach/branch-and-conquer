@@ -30,31 +30,33 @@ export class EffectsRenderer {
         g.fillStyle(0xffcf72, (12 - age) / 16);
         g.fillCircle(x, y, reduced ? 13 : 8 + age);
       }
-      if (event.type === "shot" && age < SHOT_LIFETIME) {
-        const progress = clamp(age / SHOT_LIFETIME, 0, 1),
-          tailProgress = clamp(progress - 0.35, 0, 1),
-          fromX = event.from.x * scale,
-          fromY = event.from.y * scale,
-          headX = lerp(fromX, x, progress),
-          headY = lerp(fromY, y, progress),
-          tailX = lerp(fromX, x, tailProgress),
-          tailY = lerp(fromY, y, tailProgress),
-          alpha = 1 - progress;
-        if (!reduced) {
-          g.lineStyle(4, 0x18251b, alpha * 0.45);
+      if (event.type === "shot") {
+        if (age < SHOT_LIFETIME) {
+          const progress = clamp(age / SHOT_LIFETIME, 0, 1),
+            tailProgress = clamp(progress - 0.35, 0, 1),
+            fromX = event.from.x * scale,
+            fromY = event.from.y * scale,
+            headX = lerp(fromX, x, progress),
+            headY = lerp(fromY, y, progress),
+            tailX = lerp(fromX, x, tailProgress),
+            tailY = lerp(fromY, y, tailProgress),
+            alpha = 1 - progress;
+          if (!reduced) {
+            g.lineStyle(4, 0x18251b, alpha * 0.45);
+            g.lineBetween(tailX, tailY, headX, headY);
+          }
+          g.lineStyle(
+            reduced ? 2 : 2.4,
+            event.owner === 0 ? 0xe3f6cf : 0xffc89e,
+            alpha,
+          );
           g.lineBetween(tailX, tailY, headX, headY);
-        }
-        g.lineStyle(
-          reduced ? 2 : 2.4,
-          event.owner === 0 ? 0xe3f6cf : 0xffc89e,
-          alpha,
-        );
-        g.lineBetween(tailX, tailY, headX, headY);
-        g.fillStyle(0xfff3c4, alpha);
-        g.fillCircle(headX, headY, reduced ? 3 : 3.5);
-        if (age < 3) {
-          g.fillStyle(0xffe5aa, (3 - age) / 4);
-          g.fillCircle(fromX, fromY, reduced ? 3 : 4 + (2 - age) * 2);
+          g.fillStyle(0xfff3c4, alpha);
+          g.fillCircle(headX, headY, reduced ? 3 : 3.5);
+          if (age < 3) {
+            g.fillStyle(0xffe5aa, (3 - age) / 4);
+            g.fillCircle(fromX, fromY, reduced ? 3 : 4 + (2 - age) * 2);
+          }
         }
         if (
           !reduced &&
