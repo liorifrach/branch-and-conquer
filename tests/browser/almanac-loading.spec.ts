@@ -13,11 +13,12 @@ const placeholders = (page: Page) =>
 test("an Almanac opened while the artwork loads fills its portraits when ready", async ({
   page,
 }) => {
-  // This scenario contains a whole game load, which other scenarios do
-  // before their own timer starts: 9.4–16.3 s here in a 2-CPU Node 24
-  // container built from the maintainer Dockerfile, about twice that on the
-  // maintainer's machine. It gets a bounded 60 s budget, and the wait for
-  // the released load below gets 30 s instead of the default 5 s.
+  // The whole flow (held-back load, open, close, reopen, released load and
+  // the portraits filling in) took 9.4–16.3 s at both sizes in a 2-CPU
+  // Node 24 container built from the maintainer Dockerfile, which is about
+  // twice as fast as the maintainer's run. So it gets a bounded 60 s budget.
+  // The wait for the released load is the scene's full startup, not an
+  // ordinary assertion, so it gets 30 s instead of the default 5 s.
   test.setTimeout(60_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -70,6 +71,11 @@ test("an Almanac opened while the artwork loads fills its portraits when ready",
   await expect(start).toBeEnabled({ timeout: 30_000 });
   await expect(shownPortraits(page)).toHaveCount(cards);
   await expect(placeholders(page)).toHaveCount(0);
+  // The Sentinel shows its 96 px 3D sheet frame, not the 64 px painted
+  // fallback that exists before its sheet has loaded.
+  await expect(
+    dialog(page).locator('canvas[data-portrait="soldier"]'),
+  ).toHaveAttribute("width", "96");
   await expect(dialog(page).getByRole("status")).toBeHidden();
   await expect(dialog(page)).toBeVisible();
 

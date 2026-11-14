@@ -1,8 +1,7 @@
 import type Phaser from "phaser";
 import type { BattleScene } from "../game/BattleScene";
 import { PRESENTATION } from "../art/presentation";
-import { entityTexture } from "../art";
-import { drawPortrait } from "../art/units3d";
+import { drawPortrait } from "../art/portraits";
 import { almanacEntries, type AlmanacEntry } from "./almanac-data";
 import { $, escapeHtml } from "./dom";
 import { openPausingDialog } from "./settings-dialog";
@@ -40,43 +39,30 @@ export function almanacDialog(): string {
   return `<dialog id="almanac-dialog" aria-labelledby="almanac-title"><form method="dialog"><div class="section-heading"><h2 id="almanac-title">Almanac</h2><button class="icon-button" aria-label="Close almanac">×</button></div><p class="almanac-intro">What each troop and building is for, and the numbers that matter when you decide what to buy.</p><p id="almanac-loading" class="almanac-loading" role="status">Loading unit artwork…</p>${section("Troops")}${section("Buildings")}</form></dialog>`;
 }
 
-/** Fills portraits from the same artwork the battlefield uses (blue team). */
+/**
+ * Draws every portrait from the same artwork the battlefield uses (blue
+ * team), with the shared helper: no pixel readback (#68). Called once the
+ * scene is ready, so a 3D sheet is never replaced by its painted fallback.
+ */
 function fillPortraits(scene: Phaser.Scene): void {
-  // Portraits are drawn straight into canvases: converting them to image
-  // URLs (toDataURL) blocks for seconds under software WebGL (#68).
   for (const canvas of document.querySelectorAll<HTMLCanvasElement>(
     "#almanac-dialog canvas[data-portrait]",
   )) {
-    if (!canvas.hidden) continue;
     const kind = canvas.dataset.portrait as AlmanacEntry["kind"];
-    const key = entityTexture(kind, 0);
-    if (!drawPortrait(scene, kind, 0, canvas)) {
-      if (!scene.textures?.exists(key)) continue;
-      const source = scene.textures
-        .get(key)
-        .getSourceImage() as HTMLCanvasElement;
-      canvas.width = source.width;
-      canvas.height = source.height;
-      canvas.getContext("2d")!.drawImage(source, 0, 0);
-    }
+    if (!drawPortrait(scene, kind, 0, canvas)) continue;
     canvas.hidden = false;
     canvas.nextElementSibling?.setAttribute("hidden", "");
   }
 }
 
-export function openAlmanac(scene: Phaser.Scene): void {
-  fillPortraits(scene);
-  openPausingDialog("almanac-dialog");
-}
-
 /**
  * The Almanac can be opened before the battlefield artwork has loaded: its
- * cards show symbols and a loading note until then, and the portraits fill
- * in once the scene is ready, whether the guide is open or not.
+ * cards show symbols and a loading note until then, and every portrait is
+ * drawn once the scene is ready, whether the guide is open or not.
  */
 export function bindAlmanac(battle: BattleScene): void {
   for (const id of ["menu-almanac", "pause-almanac"])
-    $(id).addEventListener("click", () => openAlmanac(battle));
+    $(id).addEventListener("click", () => openPausingDialog("almanac-dialog"));
   void battle.ready.then(() => {
     fillPortraits(battle);
     $("almanac-loading").hidden = true;
