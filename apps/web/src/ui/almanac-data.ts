@@ -45,7 +45,7 @@ const ROLES: Partial<Record<EntityKind, string>> = {
   soldier:
     "Your core fighter. Cheap and quick to build: mass them to attack, hold ground or escort Harvesters.",
   "shielded-sentinel":
-    "A durable Sentinel variant. Its energy shield absorbs incoming damage once, making it ideal for leading an assault.",
+    "A durable Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
   harvester:
     "Your income. Gathers crystals and delivers them automatically, so each extra Harvester raises your credits per minute. It cannot fight, so protect it.",
   headquarters:

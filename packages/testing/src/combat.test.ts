@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   createGame,
   headquarters,
@@ -9,6 +9,7 @@ import {
   submitCommand,
 } from "@bac/simulation";
 import { DEFINITIONS, tileCenter } from "@bac/content";
+import { EntityRenderer } from "../../../apps/web/src/rendering/EntityRenderer";
 import { advance } from "./index";
 
 describe("combat scenarios", () => {
@@ -141,6 +142,35 @@ describe("combat scenarios", () => {
       expect(entity.maxShield).toBe(expected);
       expect(entity.shield).toBe(expected);
     }
+
+    // Reject unknown entity kinds and malformed shield/maxShield values at the snapshot boundary
+    const makeMutatedSnapshot = (
+      mutate: (entity: Record<string, unknown>) => void,
+    ) => {
+      const copy = JSON.parse(serialize(state)) as {
+        entities: Array<Record<string, unknown>>;
+      };
+      mutate(copy.entities[0]!);
+      return JSON.stringify(copy);
+    };
+    expect(() =>
+      restore(makeMutatedSnapshot((e) => (e.kind = "unknown-kind"))),
+    ).toThrow("Unsupported or invalid snapshot");
+    expect(() => restore(makeMutatedSnapshot((e) => (e.shield = -10)))).toThrow(
+      "Unsupported or invalid snapshot",
+    );
+    expect(() => restore(makeMutatedSnapshot((e) => (e.shield = 150)))).toThrow(
+      "Unsupported or invalid snapshot",
+    );
+    expect(() =>
+      restore(makeMutatedSnapshot((e) => (e.shield = "100"))),
+    ).toThrow("Unsupported or invalid snapshot");
+    expect(() =>
+      restore(makeMutatedSnapshot((e) => (e.maxShield = 250))),
+    ).toThrow("Unsupported or invalid snapshot");
+    expect(() =>
+      restore(makeMutatedSnapshot((e) => (e.maxShield = -5))),
+    ).toThrow("Unsupported or invalid snapshot");
   });
 
   it("honors combat range, cooldown, destruction, and enemy-only targeting", () => {
@@ -187,4 +217,103 @@ describe("combat scenarios", () => {
       expect(fresh.players[0].credits).toBe(360);
     },
   );
+
+  it("draws the shield-break cue only on a positive-to-zero shield transition, not on initial zero shield, and clears state on reset", () => {
+    const makeScene = () => {
+      const sprite = {
+        setOrigin: vi.fn().mockReturnThis(),
+        setPosition: vi.fn().mockReturnThis(),
+        setDisplaySize: vi.fn().mockReturnThis(),
+        setDepth: vi.fn().mockReturnThis(),
+        setFrame: vi.fn().mockReturnThis(),
+        setRotation: vi.fn().mockReturnThis(),
+        setAlpha: vi.fn().mockReturnThis(),
+        destroy: vi.fn(),
+      };
+      return {
+        add: { image: vi.fn(() => sprite) },
+        textures: { exists: vi.fn(() => true) },
+      } as unknown as ConstructorParameters<typeof EntityRenderer>[0];
+    };
+    const makeGraphics = () => {
+      const lineStyles: Array<{
+        width: number;
+        color: number;
+        alpha: number;
+      }> = [];
+      const g = {
+        lineStyle: vi.fn((width: number, color: number, alpha = 1) => {
+          lineStyles.push({ width, color, alpha });
+        }),
+        lineBetween: vi.fn(),
+        strokeEllipse: vi.fn(),
+        fillStyle: vi.fn(),
+        fillCircle: vi.fn(),
+        fillRect: vi.fn(),
+      } as unknown as Parameters<EntityRenderer["render"]>[4];
+      return { g, lineStyles };
+    };
+
+    const renderer = new EntityRenderer(makeScene());
+    const state = createGame();
+    state.entities = [];
+    const unit = spawnEntity(state, "shielded-sentinel", 0, tileCenter(10, 10));
+
+    // 1) A unit first observed with shield === 0 must not trigger the 0x9be2ff break burst
+    unit.shield = 0;
+    const initialZero = makeGraphics();
+    renderer.render(state, [], new Map(), 1, initialZero.g);
+    expect(initialZero.lineStyles.some((s) => s.color === 0x9be2ff)).toBe(
+      false,
+    );
+    expect(initialZero.lineStyles.some((s) => s.color === 0x7b939c)).toBe(true);
+
+    // 2) Resetting clears previousShields and shieldBreakTick; observing shield > 0 then transitioning to 0 triggers the 10-tick break cue
+    renderer.reset();
+    unit.shield = 40;
+    state.tick = 10;
+    renderer.render(state, [], new Map(), 1, makeGraphics().g);
+
+    unit.shield = 0;
+    state.tick = 11;
+    const atBreak = makeGraphics();
+    renderer.render(state, [], new Map(), 1, atBreak.g);
+    expect(atBreak.lineStyles.some((s) => s.color === 0x9be2ff)).toBe(true);
+
+    // Still active within SHIELD_BREAK_TICKS (tick 11 + 9 = 20)
+    state.tick = 20;
+    const beforeExpire = makeGraphics();
+    renderer.render(state, [], new Map(), 1, beforeExpire.g);
+    expect(beforeExpire.lineStyles.some((s) => s.color === 0x9be2ff)).toBe(
+      true,
+    );
+
+    // Expired at tick 21 (state.tick - breakTick === 10)
+    state.tick = 21;
+    const afterExpire = makeGraphics();
+    renderer.render(state, [], new Map(), 1, afterExpire.g);
+    expect(afterExpire.lineStyles.some((s) => s.color === 0x9be2ff)).toBe(
+      false,
+    );
+    expect(afterExpire.lineStyles.some((s) => s.color === 0x7b939c)).toBe(true);
+
+    // 3) Reset during an active break burst clears the break cue immediately
+    unit.shield = 25;
+    state.tick = 30;
+    renderer.render(state, [], new Map(), 1, makeGraphics().g);
+    unit.shield = 0;
+    state.tick = 31;
+    expect(
+      (() => {
+        const rec = makeGraphics();
+        renderer.render(state, [], new Map(), 1, rec.g);
+        return rec.lineStyles.some((s) => s.color === 0x9be2ff);
+      })(),
+    ).toBe(true);
+    renderer.reset();
+    state.tick = 32;
+    const afterReset = makeGraphics();
+    renderer.render(state, [], new Map(), 1, afterReset.g);
+    expect(afterReset.lineStyles.some((s) => s.color === 0x9be2ff)).toBe(false);
+  });
 });

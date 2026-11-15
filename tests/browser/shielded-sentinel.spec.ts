@@ -85,7 +85,7 @@ test("trains a Shielded Sentinel, updates single/mixed selection shield UI, plac
   await expect(page.locator("#shield-value")).toHaveText("100 / 100");
   await expect(page.locator("#place-mine")).toBeHidden();
 
-  // Deplete the Shielded Sentinel's shield and verify the depleted state in the selection panel.
+  // Staged diagnostic state: directly set shield = 0 on the live session to verify the depleted-shield selection panel UI.
   await page.evaluate(async (id) => {
     const session = "/src/game/session.ts";
     const { view } = (await import(/* @vite-ignore */ session)) as {
@@ -99,7 +99,7 @@ test("trains a Shielded Sentinel, updates single/mixed selection shield UI, plac
   await expect(page.locator("#selection-shield")).toHaveClass(/depleted/);
   await expect(page.locator("#shield-value")).toHaveText("0 / 100");
 
-  // Place the Shielded Sentinel idle on open ground and advance 2 ticks so its interpolated position settles without adjacent rally neighbors.
+  // Staged diagnostic position: place the Shielded Sentinel idle on open ground and advance 2 ticks so its interpolated position settles without adjacent rally neighbors before testing zoom selection.
   await page.evaluate(async (id) => {
     const session = "/src/game/session.ts";
     const { view } = (await import(/* @vite-ignore */ session)) as {
