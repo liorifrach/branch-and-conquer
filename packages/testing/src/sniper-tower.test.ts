@@ -268,12 +268,16 @@ describe("Sniper Tower combat", () => {
     expect(results[2]!.lost).toBeLessThanOrEqual(1);
   });
 
-  it("cannot make a base unassailable: an equal-cost group destroys two side by side", () => {
+  it("cannot make a base unassailable: a cheaper group destroys two side by side", () => {
     const s = emptyGame();
     const pair = [13, 14].map((y) =>
       spawnEntity(s, "sniper-tower", 0, tileCenter(12, y)),
     );
-    const count = Math.ceil((SNIPER.cost * 2) / DEFINITIONS.soldier.cost);
+    // The largest group that costs no more than the two towers.
+    const count = Math.floor((SNIPER.cost * 2) / DEFINITIONS.soldier.cost);
+    expect(count * DEFINITIONS.soldier.cost).toBeLessThanOrEqual(
+      SNIPER.cost * 2,
+    );
     const ids = Array.from(
       { length: count },
       (_, i) => spawnEntity(s, "soldier", 1, tileCenter(21, 9 + i)).id,

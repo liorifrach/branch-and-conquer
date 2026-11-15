@@ -1,5 +1,10 @@
 import type Phaser from "phaser";
-import type { ConstructibleKind, Entity, GameState } from "@bac/shared";
+import type {
+  ConstructibleKind,
+  Entity,
+  EntityKind,
+  GameState,
+} from "@bac/shared";
 import { BUILD_RADIUS_TILES, DEFINITIONS, REPAIR_TICKS } from "@bac/content";
 import {
   footprintTiles,
@@ -83,14 +88,39 @@ export function drawBarrel(
   if (!barrel || DEFINITIONS[building.kind].behavior !== "defense") return;
   const pivotY = y - barrel.pivotY;
   const { length, width } = barrel;
-  const dx = Math.cos(building.facing),
-    dy = Math.sin(building.facing) * 0.6;
+  const end = muzzle(building.kind, x, y, building.facing)!;
+  // The bright core stops one pixel short of the dark outline's end.
+  const core = (length - 1) / length;
   g.lineStyle(width, 0x17282a, 1);
-  g.lineBetween(x, pivotY, x + dx * length, pivotY + dy * length);
+  g.lineBetween(x, pivotY, end.x, end.y);
   g.lineStyle(width / 2, building.construction > 0 ? 0x6f7f72 : 0xa8bbb0, 1);
-  g.lineBetween(x, pivotY, x + dx * (length - 1), pivotY + dy * (length - 1));
+  g.lineBetween(
+    x,
+    pivotY,
+    x + (end.x - x) * core,
+    pivotY + (end.y - pivotY) * core,
+  );
   if (presentation.reloadRing && building.construction === 0)
     drawReloadRing(g, reloadProgress(building, tick), x, pivotY);
+}
+
+/**
+ * Screen position of the end of a kind's barrel, for a building drawn at
+ * (x, y) aiming at `angle`; null when the kind has no barrel. The barrel is
+ * foreshortened vertically like the rest of the three-quarter view.
+ */
+export function muzzle(
+  kind: EntityKind,
+  x: number,
+  y: number,
+  angle: number,
+): { x: number; y: number } | null {
+  const barrel = PRESENTATION[kind].barrel;
+  if (!barrel) return null;
+  return {
+    x: x + Math.cos(angle) * barrel.length,
+    y: y - barrel.pivotY + Math.sin(angle) * 0.6 * barrel.length,
+  };
 }
 
 /** Fraction of the reload completed at `tick`; 1 when the next shot is ready. */
