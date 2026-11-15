@@ -118,6 +118,18 @@
   background: #a5c47d;
   transition: width 0.15s;
 }
+.selection-shield {
+  margin-top: 8px;
+}
+.selection-shield span:last-child {
+  color: #8fd8f8;
+}
+.selection-shield.depleted span:last-child {
+  color: #8b9d97;
+}
+.shield-track > span {
+  background: #5bc0eb;
+}
 .order-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;

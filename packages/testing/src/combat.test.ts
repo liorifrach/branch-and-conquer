@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createGame,
   headquarters,
+  restore,
   serialize,
   spawnEntity,
   step,
@@ -9,26 +10,137 @@ import {
 } from "@bac/simulation";
 import { DEFINITIONS, tileCenter } from "@bac/content";
 import { advance } from "./index";
+
 describe("combat scenarios", () => {
-  it("uses a Shielded Sentinel shield before health and carries overflow into health", () => {
+  it.each([0, 1] as const)(
+    "uses a Shielded Sentinel shield before health, carries overflow into health, and applies full damage once depleted for owner %i",
+    (defenderOwner) => {
+      const attackerOwner = defenderOwner === 0 ? 1 : 0;
+      const state = createGame();
+      state.entities = state.entities.filter((e) => e.kind === "headquarters");
+      const attacker = spawnEntity(
+        state,
+        "soldier",
+        attackerOwner,
+        tileCenter(10, 10),
+      );
+      const defender = spawnEntity(
+        state,
+        "shielded-sentinel",
+        defenderOwner,
+        tileCenter(12, 10),
+      );
+      attacker.order = { type: "attack", targetId: defender.id };
+
+      // 1) Pure shield absorption
+      step(state);
+      expect(defender.shield).toBe(100 - DEFINITIONS.soldier.damage);
+      expect(defender.health).toBe(defender.maxHealth);
+
+      // 2) Overflow from remaining shield into health
+      defender.shield = 5;
+      attacker.nextAttack = state.tick;
+      step(state);
+      expect(defender.shield).toBe(0);
+      expect(defender.health).toBe(
+        defender.maxHealth - (DEFINITIONS.soldier.damage - 5),
+      );
+
+      // 3) Subsequent hit on an exhausted shield goes 100% into health
+      const healthAfterOverflow = defender.health;
+      attacker.nextAttack = state.tick;
+      step(state);
+      expect(defender.shield).toBe(0);
+      expect(defender.health).toBe(
+        healthAfterOverflow - DEFINITIONS.soldier.damage,
+      );
+    },
+  );
+
+  it("absorbs turret defense fire in the shield, overflows to health, and leaves health-only units unchanged", () => {
     const state = createGame();
     state.entities = state.entities.filter((e) => e.kind === "headquarters");
-    const attacker = spawnEntity(state, "soldier", 0, tileCenter(10, 10));
-    const defender = spawnEntity(
+    const turret = spawnEntity(state, "turret", 0, tileCenter(10, 10));
+    turret.construction = 0;
+    const shielded = spawnEntity(
       state,
       "shielded-sentinel",
       1,
       tileCenter(12, 10),
     );
-    attacker.order = { type: "attack", targetId: defender.id };
     step(state);
-    expect(defender.shield).toBe(100 - DEFINITIONS.soldier.damage);
-    expect(defender.health).toBe(defender.maxHealth);
-    defender.shield = 5;
-    attacker.nextAttack = state.tick;
+    expect(shielded.shield).toBe(100 - DEFINITIONS.turret.damage);
+    expect(shielded.health).toBe(shielded.maxHealth);
+
+    // Overflow and subsequent hit after shield exhaustion from turret fire
+    shielded.shield = 7;
+    turret.nextAttack = state.tick;
     step(state);
-    expect(defender.shield).toBe(0);
-    expect(defender.health).toBe(defender.maxHealth - 8);
+    expect(shielded.shield).toBe(0);
+    expect(shielded.health).toBe(
+      shielded.maxHealth - (DEFINITIONS.turret.damage - 7),
+    );
+    const healthAfterBreak = shielded.health;
+    turret.nextAttack = state.tick;
+    step(state);
+    expect(shielded.shield).toBe(0);
+    expect(shielded.health).toBe(healthAfterBreak - DEFINITIONS.turret.damage);
+
+    // Remove shielded unit and verify health-only unit takes direct health damage with 0/0 shield
+    state.entities = state.entities.filter((e) => e.id !== shielded.id);
+    const regular = spawnEntity(state, "soldier", 1, tileCenter(12, 10));
+    expect(regular.shield).toBe(0);
+    expect(regular.maxShield).toBe(0);
+    turret.nextAttack = state.tick;
+    step(state);
+    expect(regular.shield).toBe(0);
+    expect(regular.maxShield).toBe(0);
+    expect(regular.health).toBe(regular.maxHealth - DEFINITIONS.turret.damage);
+  });
+
+  it("preserves partial and zero shields across snapshot continuation and restores legacy snapshots without shield fields", () => {
+    const state = createGame();
+    state.entities = state.entities.filter((e) => e.kind === "headquarters");
+    const partial = spawnEntity(
+      state,
+      "shielded-sentinel",
+      0,
+      tileCenter(10, 10),
+    );
+    const depleted = spawnEntity(
+      state,
+      "shielded-sentinel",
+      1,
+      tileCenter(12, 10),
+    );
+    partial.shield = 42;
+    depleted.shield = 0;
+    partial.order = { type: "attack", targetId: depleted.id };
+    depleted.order = { type: "attack", targetId: partial.id };
+
+    const resumed = restore(serialize(state));
+    expect(resumed.entities.find((e) => e.id === partial.id)?.shield).toBe(42);
+    expect(resumed.entities.find((e) => e.id === depleted.id)?.shield).toBe(0);
+
+    // Continue both simulations and verify deterministic equivalence
+    advance(state, 45);
+    advance(resumed, 45);
+    expect(serialize(resumed)).toBe(serialize(state));
+
+    // Legacy snapshot without shield or maxShield properties on entities
+    const legacy = JSON.parse(serialize(state)) as {
+      entities: Array<Record<string, unknown>>;
+    };
+    for (const entity of legacy.entities) {
+      delete entity.shield;
+      delete entity.maxShield;
+    }
+    const restoredLegacy = restore(JSON.stringify(legacy));
+    for (const entity of restoredLegacy.entities) {
+      const expected = DEFINITIONS[entity.kind].shield;
+      expect(entity.maxShield).toBe(expected);
+      expect(entity.shield).toBe(expected);
+    }
   });
 
   it("honors combat range, cooldown, destruction, and enemy-only targeting", () => {

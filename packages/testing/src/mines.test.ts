@@ -19,12 +19,43 @@ const place = (
 ) => submitCommand(s, { type: "place-mine", playerId, tick, sentinelId });
 
 describe("crystal mines", () => {
-  it("allows Shielded Sentinels to place mines", () => {
+  it("allows Shielded Sentinels on both teams to place mines and absorbs mine blasts through shield before health", () => {
     const s = createGame();
-    const sentinel = spawnEntity(s, "shielded-sentinel", 0, tileCenter(10, 12));
-    expect(place(s, sentinel.id).ok).toBe(true);
+    s.entities = s.entities.filter((e) => e.kind === "headquarters");
+    const blueShielded = spawnEntity(
+      s,
+      "shielded-sentinel",
+      0,
+      tileCenter(10, 12),
+    );
+    const redShielded = spawnEntity(
+      s,
+      "shielded-sentinel",
+      1,
+      tileCenter(14, 12),
+    );
+    expect(place(s, blueShielded.id, 0).ok).toBe(true);
+    expect(place(s, redShielded.id, 1).ok).toBe(true);
     step(s);
-    expect(s.mines).toEqual([{ owner: 0, tileX: 10, tileY: 12 }]);
+    expect(s.mines).toEqual([
+      { owner: 0, tileX: 10, tileY: 12 },
+      { owner: 1, tileX: 14, tileY: 12 },
+    ]);
+
+    // Separate the two Sentinels outside weapon range before testing mine detonation so rifle fire does not mix with blast damage.
+    Object.assign(redShielded, tileCenter(25, 12));
+    Object.assign(blueShielded, tileCenter(14, 12));
+    step(s);
+    expect(blueShielded.shield).toBe(100 - MINE_DAMAGE);
+    expect(blueShielded.health).toBe(blueShielded.maxHealth);
+
+    // Move red Shielded Sentinel with partial shield (15) onto blue's mine at (10, 12): overflows into health.
+    Object.assign(blueShielded, tileCenter(2, 12));
+    redShielded.shield = 15;
+    Object.assign(redShielded, tileCenter(10, 12));
+    step(s);
+    expect(redShielded.shield).toBe(0);
+    expect(redShielded.health).toBe(redShielded.maxHealth - (MINE_DAMAGE - 15));
   });
 
   it("charges once, preserves orders and rejects foreign or incompatible units", () => {

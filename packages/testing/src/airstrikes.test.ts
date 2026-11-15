@@ -203,4 +203,47 @@ describe("headquarters airstrikes", () => {
     const { airstrikes, ...legacy } = battlefield();
     expect(restore(JSON.stringify(legacy)).airstrikes).toEqual(airstrikes);
   });
+
+  it("absorbs airstrike damage in shield first and carries overflow into health", () => {
+    const state = battlefield();
+    const fullShield = spawnEntity(
+      state,
+      "shielded-sentinel",
+      1,
+      tileCenter(8, 10),
+    );
+    const partialShield = spawnEntity(
+      state,
+      "shielded-sentinel",
+      1,
+      tileCenter(9, 10),
+    );
+    partialShield.shield = 15;
+    const depletedShield = spawnEntity(
+      state,
+      "shielded-sentinel",
+      1,
+      tileCenter(10, 10),
+    );
+    depletedShield.shield = 0;
+
+    expect(submitCommand(state, order(state, 9, 10, 0)).ok).toBe(true);
+    advance(state, 90);
+
+    // Full shield (100) absorbs all of AIRSTRIKE_DAMAGE (35), leaving health untouched.
+    expect(fullShield.shield).toBe(100 - AIRSTRIKE_DAMAGE);
+    expect(fullShield.health).toBe(fullShield.maxHealth);
+
+    // Partial shield (15) absorbs 15, overflowing the remaining 20 into health.
+    expect(partialShield.shield).toBe(0);
+    expect(partialShield.health).toBe(
+      partialShield.maxHealth - (AIRSTRIKE_DAMAGE - 15),
+    );
+
+    // Depleted shield (0) takes full AIRSTRIKE_DAMAGE to health.
+    expect(depletedShield.shield).toBe(0);
+    expect(depletedShield.health).toBe(
+      depletedShield.maxHealth - AIRSTRIKE_DAMAGE,
+    );
+  });
 });
