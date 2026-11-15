@@ -1,5 +1,5 @@
-// Renders a glTF model into directional sprite sheets. Runs in a browser page
-// driven by run.mjs; nothing here ships with the game.
+// Renders glTF models into sprite sheets. Runs in a browser page driven by
+// run.mjs; nothing here ships with the game. What to render is in sheets.js.
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -10,77 +10,48 @@ import {
   ellipse,
   outlined,
   paste,
+  recolor,
 } from "./pixels.js";
+import { SHEETS, TEAMS } from "./sheets.js";
 
-const params = new URLSearchParams(location.search);
-const DIRECTIONS = 16;
-const FRAME = 96;
 const SUPERSAMPLE = 4;
-/** Camera tilt above the ground, in degrees. */
-const PITCH = (Number(params.get("pitch") ?? 55) * Math.PI) / 180;
-/** Extra yaw if the model's front is not +Z. */
-const FORWARD = (Number(params.get("forward") ?? 0) * Math.PI) / 180;
-/** Animation clip and the moment in it (0..1) that gives the baked pose. */
-const CLIP = params.get("clip") ?? "Idle_Shoot";
-const CLIP_TIME = Number(params.get("time") ?? 0);
-/** The model carries every weapon of its kit; only this one is shown. */
-const WEAPON = params.get("weapon") ?? "AK";
-const WEAPONS = [
-  "AK",
-  "GrenadeLauncher",
-  "Knife_1",
-  "Knife_2",
-  "Pistol",
-  "Revolver",
-  "Revolver_Small",
-  "RocketLauncher",
-  "ShortCannon",
-  "Shotgun",
-  "Shovel",
-  "SMG",
-  "Sniper",
-  "Sniper_2",
-];
-/** The material of the helmet and vest, painted in the team color. */
-const TEAM_MATERIAL = "Character_Main";
-/** Ring colors match the game's TEAM_COLORS; uniforms are a deeper shade. */
-const TEAMS = [
-  { ring: "#73c8f5", uniform: "#2f8fdc" },
-  { ring: "#f57d68", uniform: "#dc4a34" },
-];
-/** Half of the visible height, in model heights. */
-const HALF = 0.72;
-const LOOK_AT_Y = 0.5;
+/** Camera tilt above the ground. */
+const PITCH = (55 * Math.PI) / 180;
 
-async function loadModel() {
-  const gltf = await new GLTFLoader().loadAsync("/models/soldier.gltf");
+async function loadModel(frame) {
+  const gltf = await new GLTFLoader().loadAsync(`/models/${frame.model}.gltf`);
   const model = gltf.scene;
-  let uniform;
+  const materials = new Set();
   model.traverse((node) => {
-    if (WEAPONS.includes(node.name)) node.visible = node.name === WEAPON;
+    if (frame.hide?.includes(node.name)) node.visible = false;
     if (node.isMesh)
-      for (const material of [node.material].flat())
-        if (material.name === TEAM_MATERIAL) uniform = material;
+      for (const material of [node.material].flat()) materials.add(material);
   });
-  if (!uniform) throw new Error(`no material named ${TEAM_MATERIAL}`);
-  const clip = gltf.animations.find((a) => a.name === CLIP);
-  if (!clip) throw new Error(`no animation named ${CLIP}`);
-  const mixer = new THREE.AnimationMixer(model);
-  mixer.clipAction(clip).play();
-  mixer.setTime(CLIP_TIME * clip.duration);
-  model.updateMatrixWorld(true);
-  // One unit tall with the feet on the ground, measured in the pose. The
-  // model is authored standing on its origin, so it is not re-centered: the
-  // bounding box would shift the body away from an outstretched weapon.
+  if (frame.pose) {
+    const clip = gltf.animations.find((a) => a.name === frame.pose.clip);
+    if (!clip) throw new Error(`no animation named ${frame.pose.clip}`);
+    const mixer = new THREE.AnimationMixer(model);
+    mixer.clipAction(clip).play();
+    mixer.setTime(frame.pose.time * clip.duration);
+    model.updateMatrixWorld(true);
+  }
   const box = new THREE.Box3().setFromObject(model, true);
   const size = box.getSize(new THREE.Vector3());
-  model.position.y = -box.min.y;
   const pivot = new THREE.Group().add(model);
-  pivot.scale.setScalar(1 / size.y);
-  return { pivot, uniform };
+  if (frame.fit === "height") {
+    // The model is authored standing on its origin, so it is not re-centered:
+    // the bounding box would shift the body away from an outstretched weapon.
+    model.position.y = -box.min.y;
+    pivot.scale.setScalar(frame.size / size.y);
+  } else {
+    const center = box.getCenter(new THREE.Vector3());
+    model.position.set(-center.x, -box.min.y, -center.z);
+    pivot.scale.setScalar(frame.size / Math.max(size.x, size.z));
+  }
+  return { pivot, materials: [...materials] };
 }
 
-function createStage() {
+function createStage(sheet) {
   const renderer = new THREE.WebGLRenderer({
     alpha: true,
     // Edges are smoothed by rendering large and averaging (see capture), not
@@ -88,7 +59,8 @@ function createStage() {
     antialias: false,
     preserveDrawingBuffer: true,
   });
-  renderer.setSize(FRAME * SUPERSAMPLE, FRAME * SUPERSAMPLE, false);
+  const pixels = sheet.frame * SUPERSAMPLE;
+  renderer.setSize(pixels, pixels, false);
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -101,37 +73,42 @@ function createStage() {
   const key = new THREE.DirectionalLight(0xfff4e0, 2.6);
   key.position.set(-1.2, 2.4, 1.4);
   scene.add(key);
+  const half = sheet.half;
   const camera = new THREE.OrthographicCamera(
-    -HALF,
-    HALF,
-    HALF,
-    -HALF,
+    -half,
+    half,
+    half,
+    -half,
     0.1,
     20,
   );
-  camera.position.set(0, LOOK_AT_Y + Math.sin(PITCH) * 5, Math.cos(PITCH) * 5);
-  camera.lookAt(0, LOOK_AT_Y, 0);
+  camera.position.set(
+    0,
+    sheet.lookAt + Math.sin(PITCH) * 5,
+    Math.cos(PITCH) * 5,
+  );
+  camera.lookAt(0, sheet.lookAt, 0);
   camera.updateMatrixWorld(true);
   return { renderer, scene, camera };
 }
 
 /** Model yaw whose projected forward direction equals the game's facing angle. */
-function yawForFacing(facing) {
+function yawForFacing(facing, forward = 0) {
   const ground = Math.atan2(
     Math.sin(facing) / Math.sin(PITCH),
     Math.cos(facing),
   );
-  return Math.PI / 2 - ground + FORWARD;
+  return Math.PI / 2 - ground + forward;
 }
 
-/** Renders the scene and returns it as a FRAME-sized straight-alpha image. */
-function capture(renderer, scene, camera) {
+/** Renders the scene and returns it as a frame-sized straight-alpha image. */
+function capture(renderer, scene, camera, size) {
   renderer.render(scene, camera);
   const gl = renderer.getContext(),
-    wide = FRAME * SUPERSAMPLE,
+    wide = size * SUPERSAMPLE,
     pixels = new Uint8Array(wide * wide * 4);
   gl.readPixels(0, 0, wide, wide, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-  return downsample(pixels, FRAME, SUPERSAMPLE);
+  return downsample(pixels, size, SUPERSAMPLE);
 }
 
 const toBase64 = (bytes) => {
@@ -142,48 +119,76 @@ const toBase64 = (bytes) => {
 };
 
 /**
- * Returns one sheet per team as straight RGBA bytes. Everything after the
- * WebGL render is plain arithmetic (pixels.js), not the 2D canvas, so the
- * result does not depend on the platform's canvas scaling or antialiasing.
+ * Renders one sheet and returns one image per team (or a single image) as
+ * straight RGBA bytes. Everything after the WebGL render is plain arithmetic
+ * (pixels.js), not the 2D canvas, so the result does not depend on the
+ * platform's canvas scaling or antialiasing.
  */
-window.bake = async () => {
-  const { pivot, uniform } = await loadModel();
-  const { renderer, scene, camera } = createStage();
-  scene.add(pivot);
+window.bake = async (name) => {
+  const sheet = SHEETS[name];
+  const size = sheet.frame;
+  const { renderer, scene, camera } = createStage(sheet);
 
-  // Where the feet (model origin) land inside a frame, as 0..1 fractions.
-  const feet = new THREE.Vector3(0, 0, 0).project(camera);
-  const origin = { x: (feet.x + 1) / 2, y: (1 - feet.y) / 2 };
-  const x = origin.x * FRAME,
-    y = origin.y * FRAME,
+  // Where the model origin lands inside a frame, as 0..1 fractions.
+  const ground = new THREE.Vector3(0, 0, 0).project(camera);
+  const origin = { x: (ground.x + 1) / 2, y: (1 - ground.y) / 2 };
+  const x = origin.x * size,
+    y = origin.y * size,
     squash = Math.sin(PITCH) * 0.62;
 
-  const sheets = TEAMS.map((team) => {
-    uniform.color.set(team.uniform);
-    const sheet = createImage(FRAME * DIRECTIONS, FRAME);
-    for (let i = 0; i < DIRECTIONS; i++) {
-      pivot.rotation.y = yawForFacing((i * Math.PI * 2) / DIRECTIONS);
-      const figure = capture(renderer, scene, camera);
+  const loaded = new Map();
+  const images = [];
+  for (const team of sheet.teams ? TEAMS : [null]) {
+    const image = createImage(size * sheet.frames.length, size);
+    for (const [i, frame] of sheet.frames.entries()) {
+      if (!loaded.has(frame.model))
+        loaded.set(frame.model, await loadModel(frame));
+      const { pivot, materials } = loaded.get(frame.model);
+      if (team)
+        for (const material of materials) {
+          material.userData.base ??= material.color.clone();
+          if (material.name === sheet.paint) material.color.set(team.paint);
+          else if (sheet.tint)
+            material.color
+              .copy(material.userData.base)
+              .lerp(new THREE.Color(team.paint), sheet.tint);
+        }
+      pivot.rotation.y = frame.yaw ?? yawForFacing(frame.facing, frame.forward);
+      scene.add(pivot);
+      const figure = capture(renderer, scene, camera, size);
+      scene.remove(pivot);
+      if (frame.recolor) recolor(figure, frame.recolor);
       // Soft contact shadow, then the team ring, then the outlined model.
-      const frame = createImage(FRAME);
-      ellipse(frame, x + 3, y + 2, 19, 19 * squash, "#09100e55");
-      ellipse(frame, x, y, 17, 17 * squash, team.ring, 3);
-      composite(frame, outlined(figure, "#0b1513"));
-      paste(sheet, frame, i * FRAME);
+      const cell = createImage(size);
+      if (sheet.shadow)
+        ellipse(
+          cell,
+          x + 3,
+          y + 2,
+          sheet.shadow,
+          sheet.shadow * squash,
+          "#09100e55",
+        );
+      if (team && sheet.ring)
+        ellipse(cell, x, y, sheet.ring, sheet.ring * squash, team.ring, 3);
+      composite(cell, outlined(figure, "#0b1513"));
+      paste(image, cell, i * size);
     }
-    return toBase64(sheet.data);
-  });
+    images.push(toBase64(image.data));
+  }
 
   const gl = renderer.getContext(),
     info = gl.getExtension("WEBGL_debug_renderer_info");
-  return {
+  const result = {
     origin,
-    frame: FRAME,
-    directions: DIRECTIONS,
-    width: FRAME * DIRECTIONS,
-    height: FRAME,
+    frame: size,
+    frames: sheet.frames.length,
+    width: size * sheet.frames.length,
+    height: size,
     triangles: renderer.info.render.triangles,
     renderer: info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "unknown",
-    sheets,
+    images,
   };
+  renderer.dispose();
+  return result;
 };
