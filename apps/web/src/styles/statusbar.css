@@ -17,13 +17,14 @@
   gap: 9px;
   color: #a8b99a;
 }
-.statusbar b {
-  font-weight: 400;
-  color: #a0b094;
-  margin-left: 4px;
-}
-.footer-gap {
-  margin-left: 20px;
+#toggle-control-hint {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font-size: 12px;
 }
 .status-dot {
   width: 4px;

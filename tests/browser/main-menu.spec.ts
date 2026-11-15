@@ -44,6 +44,7 @@ test("changes settings from the menu, applies them immediately and saves them", 
     sound: true,
     volume: 35,
     panSpeed: "fast",
+    showControlHints: true,
   });
 
   await page.getByRole("button", { name: /Done/ }).click();
@@ -54,6 +55,7 @@ test("changes settings from the menu, applies them immediately and saves them", 
     sound: false,
     volume: 35,
     panSpeed: "fast",
+    showControlHints: true,
   });
   expect(errors).toEqual([]);
 });
