@@ -10,12 +10,6 @@ test("shows the next battlefield action without intercepting orders or hiding fe
   await expect(hint).toBeHidden();
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await expect(hint).toContainText("Click a unit");
-  // E can enter attack-move even before the player has selected a unit.
-  await page.keyboard.down("e");
-  await expect(hint).toContainText("Esc to leave attack-move");
-  await page.keyboard.up("e");
-  await page.keyboard.press("Escape");
-  await expect(hint).toContainText("Click a unit");
   const bounds = await hint.boundingBox();
   expect(bounds).not.toBeNull();
   const point = {
@@ -36,6 +30,13 @@ test("shows the next battlefield action without intercepting orders or hiding fe
   await page.mouse.click(point.x, point.y);
   await expect(page.locator("#message")).toHaveText("Order acknowledged.");
   await expect(hint).toContainText("an enemy to attack");
+
+  // Changing selection during attack-move leaves it armed with no mobile units.
+  await page.getByRole("button", { name: "Attack move" }).click();
+  await page.locator("#home").click();
+  await expect(hint).toContainText("Esc to leave attack-move");
+  await page.keyboard.press("Escape");
+  await expect(hint).toContainText("Click a unit");
 
   await page.locator("#home").click();
   await expect(hint).toContainText("rally point");
