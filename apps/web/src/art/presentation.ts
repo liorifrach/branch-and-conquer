@@ -12,6 +12,8 @@ interface EntityPresentation {
   selectionRadius: number;
   hitRadius: number;
   symbol: string;
+  /** `heavy` shots draw a thicker, longer-lived tracer and a lower sound. */
+  tracer?: "light" | "heavy";
 }
 
 export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
@@ -30,6 +32,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 27,
     hitRadius: 700,
     symbol: "▣",
+    tracer: "heavy",
   },
   harvester: {
     draw: drawHarvester,

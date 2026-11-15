@@ -3,20 +3,19 @@ import type { GameState } from "@bac/shared";
 import { view } from "../game/session";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
-import { DEFINITIONS } from "@bac/content";
-
-/** Damage per shot from which a shot gets the heavy effect and sound. */
-const HEAVY_DAMAGE = 40;
+import { PRESENTATION } from "../art/presentation";
 export class EffectsRenderer {
   private nextSoundTick = 0;
   render(state: GameState, g: Phaser.GameObjects.Graphics): void {
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
-    // Shots from units with a heavy weapon (tanks) are drawn and heard larger.
+    // Shots from kinds whose presentation asks for a heavy tracer (tanks) are
+    // drawn and heard larger. It is chosen per kind, so a balance change to a
+    // unit's damage does not change how its shots look or sound.
     const heavyShooters = new Set(
       state.entities
-        .filter((e) => DEFINITIONS[e.kind].damage >= HEAVY_DAMAGE)
+        .filter((e) => PRESENTATION[e.kind].tracer === "heavy")
         .map((e) => e.id),
     );
     for (const event of state.events) {

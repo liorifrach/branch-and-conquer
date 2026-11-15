@@ -19,6 +19,7 @@ import {
 import { TILE } from "@bac/shared";
 import type { GameState } from "@bac/shared";
 import { restore, serialize } from "@bac/simulation";
+import { SkirmishOpponent } from "@bac/computer-ai";
 import { advance } from "./index";
 
 const tank = DEFINITIONS.tank,
@@ -160,6 +161,41 @@ describe("tank", () => {
     expect(survivors.length).toBeGreaterThanOrEqual(2);
   });
 
+  it("destroys a finished Turret on its own, at a heavy cost, and two tanks do it comfortably", () => {
+    // The Turret (270 credits, range 4000) outranges the tank (3500), so the
+    // tank takes fire on its approach. A balance change to either side should
+    // be a deliberate decision that updates this scenario.
+    const duel = (tanks: number) => {
+      const state = emptyField();
+      const turret = spawnEntity(state, "turret", 1, tileCenter(20, 14));
+      turret.construction = 0;
+      const attackers = Array.from({ length: tanks }, (_, i) =>
+        spawnEntity(state, "tank", 0, tileCenter(12, 13 + i * 2)),
+      );
+      submitCommand(state, {
+        type: "attack",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: attackers.map((e) => e.id),
+        targetId: turret.id,
+      });
+      fight(state, [turret.id, ...attackers.map((e) => e.id)], 3000);
+      return {
+        turretAlive: state.entities.some((e) => e.id === turret.id),
+        health: attackers.map(
+          (a) => state.entities.find((e) => e.id === a.id)?.health ?? 0,
+        ),
+      };
+    };
+    const one = duel(1);
+    expect(one.turretAlive).toBe(false);
+    expect(one.health[0]).toBeGreaterThan(0);
+    expect(one.health[0]).toBeLessThan(tank.health / 2);
+    const two = duel(2);
+    expect(two.turretAlive).toBe(false);
+    expect(two.health.every((h) => h > tank.health / 2)).toBe(true);
+  });
+
   it("is built and sent into battle by the computer opponent", () => {
     const state = createGame();
     let builtAt = -1;
@@ -255,6 +291,41 @@ describe("tank", () => {
       true,
     );
     expect(hashState(resumed)).toBe(hashState(state));
+  });
+
+  it("pauses the opponent's reinforcements while it saves for a tank, within a pinned bound", () => {
+    // The opponent saves for each tank instead of buying Sentinels. Ticks in
+    // which it could afford a Sentinel and had queue space but queued nothing
+    // measure that pause (red opponent, idle blue). On the Sentinel-only rule
+    // the longest such stretch was 19 ticks; with tanks it is 540 (27 s).
+    // Buying Sentinels while saving instead never reaches 300 credits with
+    // two harvesters, so this bound pins the intended trade-off.
+    const state = createGame();
+    const opponent = new SkirmishOpponent();
+    let stretch = 0,
+      longest = 0,
+      firstTank = -1;
+    while (state.outcome === "playing" && state.tick < 4000) {
+      const commands = opponent.commands(state, 1);
+      const hq = headquarters(state, 1)!;
+      const idle =
+        state.players[1].credits >= sentinel.cost &&
+        hq.queue.length < 2 &&
+        !commands.some((c) => c.type === "produce");
+      stretch = idle ? stretch + 1 : 0;
+      longest = Math.max(longest, stretch);
+      for (const command of commands) submitCommand(state, command);
+      if (
+        firstTank < 0 &&
+        state.entities.some((e) => e.kind === "tank" && e.owner === 1)
+      )
+        firstTank = state.tick;
+      step(state);
+    }
+    expect(firstTank).toBeGreaterThan(0);
+    expect(firstTank).toBeLessThanOrEqual(1200);
+    expect(longest).toBeGreaterThan(0);
+    expect(longest).toBeLessThanOrEqual(600);
   });
 
   it("replays identically with tank production on both sides", () => {

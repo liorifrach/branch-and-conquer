@@ -29,7 +29,10 @@ export class SkirmishOpponent implements OpponentStrategy {
     const tanks =
       fighters.filter((e) => e.kind === "tank").length + queued("tank");
     // Once the economy runs, every fourth fighter is a tank; the opponent
-    // saves credits for it instead of buying Sentinels in the meantime.
+    // saves credits for it instead of buying Sentinels in the meantime. Two
+    // harvesters' income barely covers nonstop Sentinel production, so
+    // buying Sentinels while saving would never reach a tank's cost; the
+    // pause in reinforcements is the price of the tank (see tank.test.ts).
     const kind =
       harvesters.length + queued("harvester") < 2
         ? "harvester"
