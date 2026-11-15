@@ -39,7 +39,7 @@ interface EntitySheet {
   /**
    * True when a click anywhere on the sprite's visible pixels selects or
    * targets the entity, in addition to its hit radius around the position.
-   * Used for a building whose drawing rises far above its footprint.
+   * Used for a building or vehicle whose drawing rises far above its position.
    */
   silhouette?: boolean;
 }
@@ -62,6 +62,9 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     displaySize: 84,
     origin: { x: 0.5, y: 0.619 },
     height: 32,
+    // The hull and turret rise about 35 pixels above the position at zoom 1,
+    // beyond the 700-unit hit radius, so clicks on them use the sprite.
+    silhouette: true,
   },
   harvester: {
     urls: { 0: harvester0, 1: harvester1 },
