@@ -1,4 +1,10 @@
-import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
+import {
+  TILE,
+  type Entity,
+  type GameState,
+  type Point,
+  type Production,
+} from "@bac/shared";
 import { DEFINITIONS, tileCenter } from "@bac/content";
 import { distance } from "../geometry";
 import { spawnEntity } from "../entities";
@@ -6,6 +12,12 @@ import { event } from "../events";
 import { setOrder } from "../orders";
 import { walkable } from "../pathfinding";
 import { isUnit } from "../buildings/occupancy";
+
+export function productionRefund(item: Production): number {
+  return Math.floor(
+    (DEFINITIONS[item.kind].cost * item.remaining) / item.total,
+  );
+}
 
 export function production(state: GameState, hq: Entity): void {
   const item = hq.queue[0];
