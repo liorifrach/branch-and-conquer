@@ -1,5 +1,8 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
+import { resolve } from "node:path";
+import { muzzle } from "../../apps/web/src/rendering/buildings";
+import { PRESENTATION } from "../../apps/web/src/art/presentation";
 
 type ScreenPoint = { x: number; y: number };
 
@@ -35,8 +38,11 @@ const tilePoint = (page: Page, tileX: number, tileY: number) =>
 const state = (page: Page) =>
   page.evaluate(() => window.__BAC__!.snapshot().state);
 
+/** The player's own Sniper Tower. */
 const tower = async (page: Page) =>
-  (await state(page)).entities.find((e) => e.kind === "sniper-tower");
+  (await state(page)).entities.find(
+    (e) => e.kind === "sniper-tower" && e.owner === 0,
+  );
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
@@ -126,6 +132,123 @@ test("builds a Sniper Tower from the headquarters and it engages the opponent's 
     return null;
   });
   expect(reloading).toBe(79);
+  expect(errors).toEqual([]);
+});
+
+/** Centres the view on a world point with a native minimap click. */
+async function focus(page: Page, at: { x: number; y: number }) {
+  const map = (await state(page)).map;
+  const minimap = page.locator("#minimap"),
+    box = (await minimap.boundingBox())!;
+  await minimap.click({
+    position: {
+      x: (at.x / (map.width * 1000)) * box.width,
+      y: (at.y / (map.height * 1000)) * box.height,
+    },
+  });
+}
+
+/** Screen pixels per battlefield pixel: the camera zoom. */
+const zoom = (page: Page, id: number) =>
+  page.evaluate((otherId) => {
+    const game = window.__BAC__!;
+    const s = game.snapshot().state;
+    const a = s.entities.find((e) => e.id === 1)!,
+      b = s.entities.find((e) => e.id === otherId)!;
+    return (
+      (game.screenPoint(otherId)!.x - game.screenPoint(1)!.x) /
+      ((b.x - a.x) * 0.04)
+    );
+  }, id);
+
+/**
+ * Screen point 90% of the way along a tower's drawn rifle, from its pivot
+ * to its muzzle, using the renderer's own barrel geometry.
+ */
+async function riflePoint(page: Page, id: number) {
+  const t = (await state(page)).entities.find((e) => e.id === id)!;
+  const at = await page.evaluate(
+    (towerId) => window.__BAC__!.screenPoint(towerId)!,
+    id,
+  );
+  const pivotY = -PRESENTATION["sniper-tower"].barrel!.pivotY,
+    end = muzzle("sniper-tower", 0, 0, t.facing)!;
+  const offset = { x: end.x * 0.9, y: pivotY + (end.y - pivotY) * 0.9 };
+  // Outside the tower's hit circle: only the rifle is under the point.
+  expect(Math.hypot(offset.x, offset.y) / 0.04).toBeGreaterThan(
+    PRESENTATION["sniper-tower"].hitRadius,
+  );
+  const scale = await zoom(page, id);
+  return { x: at.x + offset.x * scale, y: at.y + offset.y * scale };
+}
+
+test("a click on the rifle selects your tower and attacks an enemy one", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  // Staged target: the opponent spends its credits on units and never builds
+  // a Sniper Tower itself yet (#58), so the test spawns a finished one at its
+  // base with the simulation's own spawnEntity. Every click below is native.
+  const simulation = `/@fs/${resolve("packages/simulation/src/index.ts").replaceAll("\\", "/")}`;
+  await page.evaluate(async (path) => {
+    const { spawnEntity } = await import(/* @vite-ignore */ path);
+    const session = "/src/game/session.ts";
+    const { view } = await import(/* @vite-ignore */ session);
+    spawnEntity(view.state, "sniper-tower", 1, { x: 30_500, y: 15_500 });
+  }, simulation);
+  await buildTower(page);
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await page.evaluate(() => window.__BAC__!.advance(310));
+  const towers = (await state(page)).entities.filter(
+    (e) => e.kind === "sniper-tower",
+  );
+  const mine = towers.find((e) => e.owner === 0)!,
+    theirs = towers.find((e) => e.owner === 1)!;
+  expect([mine.construction, theirs.construction]).toEqual([0, 0]);
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  await expect(page.locator("#paused-banner")).toBeHidden();
+
+  // Zoom in on your own tower, as the review did.
+  await focus(page, mine);
+  const view = page.viewportSize()!;
+  await page.mouse.move(view.width / 2, view.height / 2);
+  for (let i = 0; i < 12 && (await zoom(page, mine.id)) < 1.6; i++)
+    await page.mouse.wheel(0, -200);
+  expect(await zoom(page, mine.id)).toBeGreaterThanOrEqual(1.6);
+
+  // A left click on the rifle alone selects the tower.
+  await page.keyboard.press("Escape");
+  const own = await riflePoint(page, mine.id);
+  await page.mouse.click(own.x, own.y);
+  await expect
+    .poll(
+      async () =>
+        (await page.evaluate(() => window.__BAC__!.snapshot())).selected,
+    )
+    .toEqual([mine.id]);
+  await expect(page.locator("#selection-title")).toHaveText("Sniper Tower");
+
+  // With your Sentinels selected, a right click on the enemy rifle attacks it.
+  const sentinels = (await state(page)).entities
+    .filter((e) => e.owner === 0 && e.kind === "soldier")
+    .map((e) => e.id);
+  await page.getByRole("button", { name: "Select combat units" }).click();
+  await expect
+    .poll(async () =>
+      (await page.evaluate(() => window.__BAC__!.snapshot())).selected.sort(),
+    )
+    .toEqual([...sentinels].sort());
+  await focus(page, theirs);
+  const enemy = await riflePoint(page, theirs.id);
+  await page.mouse.click(enemy.x, enemy.y, { button: "right" });
+  await expect
+    .poll(async () =>
+      (await state(page)).entities
+        .filter((e) => sentinels.includes(e.id))
+        .map((e) => e.order),
+    )
+    .toEqual(sentinels.map(() => ({ type: "attack", targetId: theirs.id })));
   expect(errors).toEqual([]);
 });
 

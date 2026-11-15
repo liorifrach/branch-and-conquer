@@ -4,6 +4,7 @@ import type {
   Entity,
   EntityKind,
   GameState,
+  Point,
 } from "@bac/shared";
 import { BUILD_RADIUS_TILES, DEFINITIONS, REPAIR_TICKS } from "@bac/content";
 import {
@@ -121,6 +122,41 @@ export function muzzle(
     x: x + Math.cos(angle) * barrel.length,
     y: y - barrel.pivotY + Math.sin(angle) * 0.6 * barrel.length,
   };
+}
+
+/** Extra screen pixels either side of a barrel that still count as a click on it. */
+const BARREL_PICK_MARGIN = 3;
+
+/**
+ * True when a clicked point, in simulation units, lands on the barrel
+ * `drawBarrel` draws for this building: within the outline's half width,
+ * plus a small margin, of the line from the pivot to the muzzle. Like a
+ * silhouette, it only decides that the building was hit; a closer unit
+ * still wins the click.
+ */
+export function onBarrel(
+  building: Pick<Entity, "kind" | "x" | "y" | "facing">,
+  point: Point,
+): boolean {
+  const barrel = PRESENTATION[building.kind].barrel;
+  if (!barrel || DEFINITIONS[building.kind].behavior !== "defense")
+    return false;
+  const x = building.x * scale,
+    y = building.y * scale,
+    pivotY = y - barrel.pivotY;
+  const end = muzzle(building.kind, x, y, building.facing)!;
+  const dx = end.x - x,
+    dy = end.y - pivotY,
+    px = point.x * scale - x,
+    py = point.y * scale - pivotY;
+  const along = Math.max(
+    0,
+    Math.min(1, (px * dx + py * dy) / (dx * dx + dy * dy)),
+  );
+  return (
+    Math.hypot(px - along * dx, py - along * dy) <=
+    barrel.width / 2 + BARREL_PICK_MARGIN
+  );
 }
 
 /** Fraction of the reload completed at `tick`; 1 when the next shot is ready. */
