@@ -132,7 +132,7 @@ export async function filesFor(api, number) {
   }
 }
 
-export async function candidate(api, number) {
+async function readyPullRequest(api, number) {
   if (!/^[1-9][0-9]*$/.test(String(number)))
     throw new Error("Invalid PR number");
   let pr;
@@ -149,12 +149,55 @@ export async function candidate(api, number) {
     !/^[a-f0-9]{40}$/.test(pr.merge_commit_sha ?? "")
   )
     throw new Error("PR must be ready, mergeable, and target main");
+  return pr;
+}
+
+export async function candidate(api, number) {
+  const pr = await readyPullRequest(api, number);
+  const main = (await api(`${repoPath}/git/ref/heads/main`)).object.sha;
   const commit = await api(`${repoPath}/git/commits/${pr.merge_commit_sha}`);
-  if (
-    commit.parents.length !== 2 ||
-    commit.parents[0].sha !== pr.base.sha ||
-    commit.parents[1].sha !== pr.head.sha
-  )
+  if (!currentCandidateParents(pr, commit, main))
     throw new Error("GitHub merge candidate changed; fetch the PR again");
   return { pr, tree: commit.tree.sha };
+}
+
+export function currentCandidateParents(pr, commit, main) {
+  return Boolean(
+    /^[a-f0-9]{40}$/.test(main ?? "") &&
+    pr.base.sha === main &&
+    commit?.parents?.length === 2 &&
+    commit.parents[0].sha === main &&
+    commit.parents[1].sha === pr.head.sha,
+  );
+}
+
+/** Refresh a clean branch without accepting lagging metadata as test evidence. */
+export async function branchUpdateCandidate(api, number) {
+  const pr = await readyPullRequest(api, number);
+  const main = (await api(`${repoPath}/git/ref/heads/main`)).object.sha;
+  const commit = await api(`${repoPath}/git/commits/${pr.merge_commit_sha}`);
+  if (
+    !/^[a-f0-9]{40}$/.test(main) ||
+    commit.parents.length !== 2 ||
+    !/^[a-f0-9]{40}$/.test(commit.parents[0].sha) ||
+    commit.parents[1].sha !== pr.head.sha
+  )
+    throw new Error("Branch update needs a clean current-head merge candidate");
+  const parent = commit.parents[0].sha;
+  if (parent !== main) {
+    const ancestry = await api(`${repoPath}/compare/${parent}...${main}`);
+    if (ancestry.behind_by !== 0 || ancestry.merge_base_commit?.sha !== parent)
+      throw new Error("Cached candidate base is outside live main history");
+  }
+  const fresh = await readyPullRequest(api, number);
+  if (
+    fresh.head.sha !== pr.head.sha ||
+    fresh.merge_commit_sha !== pr.merge_commit_sha ||
+    (await api(`${repoPath}/git/ref/heads/main`)).object.sha !== main
+  )
+    throw new Error("PR or main changed before branch update; inspect again");
+  // Both base.sha and the synthetic merge may be cached. An old main ancestor
+  // permits requesting GitHub's normal expected-head update, whose server-side
+  // merge still rejects current conflicts. It never establishes test evidence.
+  return { pr: fresh, main };
 }

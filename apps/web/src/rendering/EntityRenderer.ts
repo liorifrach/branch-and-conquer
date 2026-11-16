@@ -54,7 +54,7 @@ export class EntityRenderer {
       sprite.setAlpha(entity.construction > 0 ? 0.55 : 1);
       drawHealAura(ground, state, entity, x, y, interpolation, reduced);
       drawHealerBadge(g, entity, x, y - (sheet ? sheet.height : 20));
-      drawBarrel(g, entity, x, y);
+      drawBarrel(g, entity, x, y, state.tick);
       drawConstruction(g, entity, x, y);
       drawRepair(g, entity, x, y);
       const selected = selectedIds.includes(entity.id);
