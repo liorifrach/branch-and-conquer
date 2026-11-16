@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createGame,
+  hashState,
   headquarters,
   restore,
   serialize,
@@ -236,6 +237,68 @@ describe("Medic healing", () => {
       delete (entity as Partial<Entity>).nextHealTick;
     const restored = restore(JSON.stringify(old));
     expect(restored.entities.every((e) => e.nextHealTick === 0)).toBe(true);
+  });
+
+  it("keeps valid heal timers through a snapshot round trip", () => {
+    const state = emptyField();
+    const idle = spawnEntity(state, "soldier", 0, tileCenter(10, 10));
+    const locked = spawnEntity(state, "soldier", 0, tileCenter(10, 11));
+    locked.nextHealTick = state.tick + HEAL.lockoutTicks;
+    const restored = restore(serialize(state));
+    const timer = (id: number) =>
+      restored.entities.find((e) => e.id === id)!.nextHealTick;
+    expect([timer(idle.id), timer(locked.id)]).toEqual([
+      0,
+      state.tick + HEAL.lockoutTicks,
+    ]);
+  });
+
+  it.each([
+    ["null", null],
+    ["a string", "50"],
+    ["negative", -1],
+    ["fractional", 1.5],
+    ["a boolean", true],
+    ["an array", []],
+    ["an object", {}],
+  ])("rejects a snapshot whose heal timer is %s", (_label, value) => {
+    const state = emptyField();
+    spawnEntity(state, "soldier", 0, tileCenter(10, 10));
+    const snapshot = JSON.parse(serialize(state)) as {
+      entities: Record<string, unknown>[];
+    };
+    snapshot.entities.at(-1)!.nextHealTick = value;
+    expect(() => restore(JSON.stringify(snapshot))).toThrow(
+      "Unsupported or invalid snapshot",
+    );
+  });
+
+  it("continues mid-lockout with several Medics without an extra pulse", () => {
+    const state = emptyField();
+    const medics = [
+      spawnEntity(state, "medic", 0, tileCenter(10, 10)),
+      spawnEntity(state, "medic", 0, tileCenter(10, 12)),
+    ];
+    const allies = [11, 12, 13].map((y) =>
+      wounded(state, "soldier", 0, 9, y, 90),
+    );
+    attack(state, medics, dummy(state, 13, 11));
+    untilShot(state, medics[0]!);
+    // Part-way through the lockout: healed units are not healable yet.
+    advance(state, HEAL.lockoutTicks / 2);
+    expect(allies.some((a) => a.nextHealTick > state.tick)).toBe(true);
+    const copy = restore(serialize(state));
+    expect(hashState(copy)).toBe(hashState(state));
+    for (let i = 0; i < 3 * HEAL.lockoutTicks; i++) {
+      step(state);
+      step(copy);
+      expect(hashState(copy)).toBe(hashState(state));
+    }
+    const view = (s: GameState) =>
+      s.entities
+        .filter((e) => e.owner === 0 && e.kind !== "headquarters")
+        .map((e) => [e.id, e.health, e.nextHealTick]);
+    expect(view(copy)).toEqual(view(state));
   });
 
   /**
