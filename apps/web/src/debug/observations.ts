@@ -45,14 +45,19 @@ export function installObservations(battle: BattleScene): void {
   const recordDraw = () => {
     drawn = transform();
   };
-  battle.game.events.on("postrender", recordDraw);
-  battle.events.once("shutdown", () =>
-    battle.game.events.off("postrender", recordDraw),
-  );
+  // Installation happens before Phaser boots the scene. Publish the read-only
+  // hook immediately, but attach render listeners only after scene creation.
+  void battle.ready.then(() => {
+    battle.sys.game.events.on("postrender", recordDraw);
+    battle.sys.events.once("shutdown", () =>
+      battle.sys.game.events.off("postrender", recordDraw),
+    );
+  });
   window.__BAC__ = {
     viewDrawn: () => {
-      const current = transform();
-      return drawn !== null && current.every((value, i) => value === drawn![i]);
+      return (
+        drawn !== null && transform().every((value, i) => value === drawn![i])
+      );
     },
     snapshot: () =>
       structuredClone({ state: view.state, selected: view.selected }),
