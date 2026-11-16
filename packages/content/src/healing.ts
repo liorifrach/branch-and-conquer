@@ -20,5 +20,5 @@ export interface HealProfile {
 
 /** Kinds that release heal pulses. Healers keep the combat behavior. */
 export const HEALERS: Partial<Record<EntityKind, HealProfile>> = {
-  medic: { amount: 18, radius: 3500, maxTargets: 6, lockoutTicks: 20 },
+  medic: { amount: 12, radius: 3500, maxTargets: 5, lockoutTicks: 20 },
 };

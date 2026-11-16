@@ -9,8 +9,8 @@ export const medicDefinition: UnitDefinition = {
   // shot heals; with nothing to shoot it keeps treating the wounded, so a
   // squad recovers between fights. Pulse size lives in HEALERS (healing.ts).
   // Balanced so a Medic is worth clearly more than one extra Sentinel in a
-  // squad of four or more and sometimes as much as two: see healing.test.ts.
-  health: 160,
+  // squad of four or more, but less than two: see healing.test.ts.
+  health: 130,
   cost: 120,
   buildTicks: 120,
   speed: 85,

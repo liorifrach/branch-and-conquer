@@ -242,7 +242,7 @@ describe("Medic healing", () => {
    * Red fights at a slight disadvantage here (blue's lower IDs act first in a
    * tick), so a red win shows a clear edge. The Medic costs more than a
    * Sentinel and should be worth clearly more than one in a real squad, but
-   * not reliably two, and should not carry a tiny squad.
+   * less than two, and should not carry a tiny squad.
    */
   function fight(blue: Kind[], red: Kind[]): { blue: number; red: number } {
     const state = emptyField();
@@ -294,7 +294,7 @@ describe("Medic healing", () => {
     expect(result.red).toBeGreaterThanOrEqual(4);
   });
 
-  it("is not reliably worth two extra Sentinels", () => {
+  it("is worth less than two extra Sentinels", () => {
     expect(fight(sentinels(6), [...sentinels(4), "medic"])).toMatchObject({
       red: 0,
     });
