@@ -45,39 +45,17 @@ async function inView(page: Page, point: { x: number; y: number }) {
   );
 }
 
-/** Resolves after `count` animation frames, so Phaser has drawn since. */
-const frames = (page: Page, count = 2) =>
-  page.evaluate(
-    (count) =>
-      new Promise<void>((resolve) => {
-        let left = count;
-        const next = () =>
-          --left <= 0 ? resolve() : requestAnimationFrame(next);
-        requestAnimationFrame(next);
-      }),
-    count,
-  );
-
 /**
- * Waits until the drawn view has caught up with the camera: an entity's
- * screen position (read from the camera's last rendered view) is the same
- * across rendered frames. Frame-based, so it does not depend on machine
- * speed. #76 is adding a shared readiness hook; this can switch to it.
+ * Waits until the current camera transform has been drawn (the shared
+ * `__BAC__.viewDrawn()` readiness hook from #76/#98), so a click aims at
+ * what is on screen.
  */
-async function drawn(page: Page, id: number) {
-  await expect
-    .poll(async () => {
-      await frames(page);
-      const a = await screen(page, id);
-      await frames(page);
-      const b = await screen(page, id);
-      return Math.hypot(a.x - b.x, a.y - b.y);
-    })
-    .toBeLessThan(0.5);
+async function drawn(page: Page) {
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
 }
 
 /** Moves the camera over a world point with the minimap, as a player would. */
-async function look(page: Page, point: { x: number; y: number }, id: number) {
+async function look(page: Page, point: { x: number; y: number }) {
   const map = (await state(page)).map,
     minimap = page.locator("#minimap"),
     box = (await minimap.boundingBox())!;
@@ -87,7 +65,7 @@ async function look(page: Page, point: { x: number; y: number }, id: number) {
       y: (point.y / (map.height * 1000)) * box.height,
     },
   });
-  await drawn(page, id);
+  await drawn(page);
 }
 
 /**
@@ -168,7 +146,7 @@ async function zoomBy(page: Page, steps: number, id: number) {
   if (steps > 0)
     await expect.poll(() => zoom(page, id)).toBeLessThan(was * 0.75);
   else await expect.poll(() => zoom(page, id)).toBeGreaterThan(was * 1.2);
-  await drawn(page, id);
+  await drawn(page);
 }
 
 /**
@@ -291,7 +269,7 @@ test("produces a Tank from the command panel, selects it at three zoom levels, a
   // Resume (the battlefield ignores clicks while paused), then select it with
   // one click on its position at the starting zoom, zoomed out and zoomed in.
   await page.getByRole("button", { name: /^Resume/ }).click();
-  await look(page, parked, tank.id);
+  await look(page, parked);
   for (const steps of [0, 4, -7]) {
     await zoomBy(page, steps, tank.id);
     await page.keyboard.press("Escape");
@@ -324,7 +302,7 @@ test("produces a Tank from the command panel, selects it at three zoom levels, a
   const enemyHq = (await entities(page)).find(
     (e) => e.owner === 1 && e.kind === "headquarters",
   )!;
-  await look(page, enemyHq, enemyHq.id);
+  await look(page, enemyHq);
   expect(await inView(page, await screen(page, enemyHq.id))).toBe(true);
   const at = await screen(page, enemyHq.id);
   await page.mouse.click(at.x, at.y, { button: "right" });
@@ -384,7 +362,7 @@ for (const [name, steps] of [
 
     // Own tank: one left click on its upper hull selects it; one on the open
     // ground just above it selects nothing.
-    await look(page, blue, blueId);
+    await look(page, blue);
     await zoomBy(page, steps, blueId);
     let points = await hullPoints(page, blueId);
     expect(await inView(page, points.ground)).toBe(true);
@@ -401,7 +379,7 @@ for (const [name, steps] of [
     const at = await screen(page, blueId);
     await page.mouse.click(at.x, at.y);
     await expect.poll(() => selected(page)).toEqual([blueId]);
-    await look(page, red, redId);
+    await look(page, red);
     points = await hullPoints(page, redId);
     expect(await inView(page, points.ground)).toBe(true);
     const order = async () =>
