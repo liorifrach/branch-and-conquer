@@ -1,7 +1,6 @@
 import Phaser from "phaser";
 import type { Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { PRESENTATION } from "../art/presentation";
 import { distance, isUnit } from "@bac/simulation";
 import {
   cancelPlacement,
@@ -11,7 +10,8 @@ import {
 } from "./building";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { view, issue } from "../game/session";
-import { clickDistance, onSilhouette } from "../art/units3d";
+import { onSilhouette } from "../art/units3d";
+import { pickAt } from "./pick";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
 import { selectedUnits, stopSelected } from "./selection";
@@ -198,18 +198,9 @@ export class BattlefieldInput {
       return;
     }
     this.box = null;
-    // The nearest entity wins; standing figures are measured along their body.
-    // A building's visible pixels also count, so a click on its tall upper
-    // body hits it, while a closer unit in front of it still wins.
-    const reach = (e: (typeof view.state.entities)[number]) =>
-      clickDistance(e, destination);
-    const target = [...view.state.entities]
-      .sort((a, b) => reach(a) - reach(b))
-      .find(
-        (e) =>
-          reach(e) < PRESENTATION[e.kind].hitRadius ||
-          onSilhouette(this.scene, e, destination),
-      );
+    const target = pickAt(view.state.entities, destination, (e) =>
+      onSilhouette(this.scene, e, destination),
+    );
     if (start.button === 0 && !view.attackMode) {
       if (target?.owner === 0) {
         view.selected = p.event.shiftKey
