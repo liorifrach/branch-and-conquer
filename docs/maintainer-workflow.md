@@ -37,6 +37,8 @@ Review the diff, linked issue and acceptance criteria, design, interactions, reg
 
 If a clean PR branch is behind `main`, use `node scripts/maintainer/run.mjs update-branch 123` to request a normal GitHub branch update without force-pushing. Fetch and inspect its new head before testing and approval. Ask the author to resolve conflicts or inaccessible fork branches. The merge helper will not bypass the up-to-date branch requirement.
 
+GitHub can cache both PR `base.sha` and the synthetic merge after main advances. Branch refresh verifies the cached candidate's current head and that its base is either live main or a proven ancestor, then rechecks head/main before the normal expected-head update. GitHub still rejects conflicts in the actual non-force merge. Cached metadata is never rewritten or treated as test evidence. Strict candidate inspection and the Actions receipt gate require reported base and both parents to match authoritative live main/current head. The refreshed head still needs every normal verification gate.
+
 For suitable student contributions, write a substantive review summary to a local file, submit an approving GitHub review on the tested head, and record the evidence:
 
 ```sh
