@@ -158,6 +158,64 @@ test("the rally flag's tile is refused with a reason, and a click there builds n
   expect(errors).toEqual([]);
 });
 
+test("a tile with a mine is refused with a reason, and a click there builds nothing", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const build = page.getByRole("button", { name: /Build Turret/ });
+  const site = await tilePoint(page, 10, 13);
+
+  // Control: the same tile is a legal Turret site until a mine is on it.
+  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  await page.mouse.click(hq.x, hq.y);
+  await build.click();
+  await page.mouse.move(site.x, site.y);
+  await expect(page.locator("#message")).toHaveText(
+    "Left click to build the Turret.",
+  );
+  await page.keyboard.press("Escape");
+  await expect(build).toHaveAttribute("aria-pressed", "false");
+
+  // Send a Sentinel to that tile, then let it plant a mine there.
+  const sentinel = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
+  await page.mouse.click(sentinel.x, sentinel.y);
+  await page.mouse.click(site.x, site.y, { button: "right" });
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await page.evaluate(() => window.__BAC__!.advance(400));
+  const arrived = (await state(page)).entities.find((e) => e.id === 3)!;
+  expect([Math.floor(arrived.x / 1000), Math.floor(arrived.y / 1000)]).toEqual([
+    10, 13,
+  ]);
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  await page.getByRole("button", { name: /Place mine/ }).click();
+  await expect
+    .poll(async () => (await state(page)).mines)
+    .toEqual([{ owner: 0, tileX: 10, tileY: 13 }]);
+
+  // The preview now refuses the tile with the mine's reason.
+  await page.mouse.click(hq.x, hq.y);
+  await build.click();
+  await expect(build).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.move(site.x, site.y);
+  await expect(page.locator("#message")).toHaveText("Mine occupies this tile.");
+  const before = await state(page);
+  await page.mouse.click(site.x, site.y);
+  // The refused click keeps placement open and spends nothing.
+  await expect(build).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#message")).toHaveText("Mine occupies this tile.");
+  const after = await state(page);
+  expect(after.entities.some((e) => e.kind === "turret")).toBe(false);
+  expect(after.players[0].credits).toBeGreaterThanOrEqual(
+    before.players[0].credits,
+  );
+  expect(after.players[0].nextBuildTick).toBe(0);
+  expect(after.mines).toEqual([{ owner: 0, tileX: 10, tileY: 13 }]);
+  await page.keyboard.press("Escape");
+  await expect(build).toHaveAttribute("aria-pressed", "false");
+  expect(errors).toEqual([]);
+});
+
 /** Builds a turret at (10,13) through the UI and finishes its construction. */
 async function finishedTurret(page: Page) {
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
