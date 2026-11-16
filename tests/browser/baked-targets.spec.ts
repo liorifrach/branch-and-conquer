@@ -46,6 +46,7 @@ async function start(page: Page) {
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
 }
 
 async function inView(page: Page, point: { x: number; y: number }) {
@@ -93,18 +94,6 @@ async function greyAt(page: Page, point: { x: number; y: number }) {
   );
 }
 
-/** Waits until the camera stops moving, measured on an entity's position. */
-async function settled(page: Page, id: number) {
-  await expect
-    .poll(async () => {
-      const a = await screen(page, id);
-      await page.waitForTimeout(100);
-      const b = await screen(page, id);
-      return Math.hypot(a.x - b.x, a.y - b.y);
-    })
-    .toBeLessThan(0.5);
-}
-
 /** Zooms with the wheel over an entity and checks the zoom really changed. */
 async function zoomBy(page: Page, wheelSteps: number, over: number) {
   if (!wheelSteps) return;
@@ -116,7 +105,13 @@ async function zoomBy(page: Page, wheelSteps: number, over: number) {
   if (wheelSteps > 0)
     await expect.poll(() => zoom(page)).toBeLessThan(before * 0.75);
   else await expect.poll(() => zoom(page)).toBeGreaterThan(before * 1.2);
-  await settled(page, over);
+  await expect
+    .poll(() => zoom(page))
+    .toBeCloseTo(
+      before * (wheelSteps > 0 ? 0.9 : 1.1) ** Math.abs(wheelSteps),
+      5,
+    );
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
 }
 
 const ZOOMS = [
@@ -225,7 +220,7 @@ test("a right-click on another deposit's baked crystals orders a harvest there",
 for (const [name, wheelSteps] of ZOOMS)
   test(`an attack click on the enemy headquarters' walls or tank targets it at ${name}`, async ({
     page,
-  }) => {
+  }, testInfo) => {
     // Several real clicks, each followed by a polled check.
     test.setTimeout(90000);
     const errors: string[] = [];
@@ -249,16 +244,17 @@ for (const [name, wheelSteps] of ZOOMS)
         y: (enemyHq.y / (map.height * 1000)) * box.height,
       },
     });
+    await page.waitForFunction(() => window.__BAC__!.viewDrawn());
     await expect
       .poll(async () => inView(page, await screen(page, enemyHq.id)))
       .toBe(true);
-    await settled(page, enemyHq.id);
     await zoomBy(page, wheelSteps, enemyHq.id);
     const at = await screen(page, enemyHq.id),
       scale = await zoom(page);
     const walls = { x: at.x + 20 * scale, y: at.y - 30 * scale },
       tank = { x: at.x + HQ_TANK.x * scale, y: at.y + HQ_TANK.y * scale };
     expect(await greyAt(page, tank), "the tank is drawn there").toBe(true);
+    await page.screenshot({ path: testInfo.outputPath("drawn-enemy-hq.png") });
     const orders = () =>
       entities(page).then((list) =>
         list.filter((e) => mine.some((m) => m.id === e.id)).map((e) => e.order),

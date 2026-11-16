@@ -56,6 +56,7 @@ async function start(page: Page) {
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
 }
 
 const ownSentinels = async (page: Page) =>
@@ -93,6 +94,13 @@ for (const [name, wheelSteps] of [
       if (wheelSteps > 0)
         await expect.poll(changed).toBeLessThan(before.zoom * 0.75);
       else await expect.poll(changed).toBeGreaterThan(before.zoom * 1.2);
+      await expect
+        .poll(changed)
+        .toBeCloseTo(
+          before.zoom * (wheelSteps > 0 ? 0.9 : 1.1) ** Math.abs(wheelSteps),
+          5,
+        );
+      await page.waitForFunction(() => window.__BAC__!.viewDrawn());
     }
 
     const { zoom: scale, points } = await targets(page, sentinels);
@@ -143,6 +151,7 @@ test("an attack click on an enemy Sentinel's body targets that enemy", async ({
       y: (enemies[0]!.y / (map.height * 1000)) * box.height,
     },
   });
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
 
   // Each enemy in turn: a right-click on its body must target it, not a
   // neighbour standing next to it.

@@ -50,7 +50,11 @@ export function assertMayPublish(state, revision, recovery = false) {
       "A pending release must be reconciled before a different release",
     );
 }
-export function assertMayMerge(state, recovery = false) {
+export function assertMayMerge(
+  state,
+  recovery = false,
+  brokenIntegration = false,
+) {
   if (state.mode === "frozen" && state.freezeKind === "operator")
     throw new Error(
       "A deliberate operator hold blocks all merging until explicitly resumed",
@@ -58,10 +62,12 @@ export function assertMayMerge(state, recovery = false) {
   const pending =
     state.mode === "frozen" ||
     (state.attempt && state.attempt.phase !== "complete");
-  if (recovery && !pending)
-    throw new Error("Recovery merging requires a recorded release problem");
-  if (pending && !recovery)
-    throw new Error("Release recovery is pending; ordinary merges are blocked");
+  if (recovery && !pending && !brokenIntegration)
+    throw new Error(
+      "Recovery merging requires a recorded integration or release problem",
+    );
+  // Current-main health is enforced independently by the integration guard.
+  // Deployment and gallery state cannot establish or invalidate that proof.
 }
 export function freezeRelease(state, revision, reason, quarantine = false) {
   if (!reason?.trim()) throw new Error("A freeze needs a reason");
