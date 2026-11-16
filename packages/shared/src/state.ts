@@ -50,6 +50,12 @@ export interface GameState {
   outcome: "playing" | "blue" | "red" | "draw";
 }
 
+export type Difficulty = "normal" | "hard";
+
 export interface OpponentStrategy {
-  commands(state: Readonly<GameState>, playerId: PlayerId): GameCommand[];
+  commands(
+    state: Readonly<GameState>,
+    playerId: PlayerId,
+    difficulty?: Difficulty,
+  ): GameCommand[];
 }

@@ -26,7 +26,11 @@ export class MatchLoop {
     this.previousPositions = new Map(
       view.state.entities.map((e) => [e.id, { x: e.x, y: e.y }]),
     );
-    for (const command of this.opponent.commands(view.state, 1)) {
+    for (const command of this.opponent.commands(
+      view.state,
+      1,
+      view.difficulty,
+    )) {
       if (submitCommand(view.state, command).ok) recordCommand(command);
     }
     step(view.state);

@@ -327,3 +327,31 @@ test("a pause toggle right after a dialog closes is not overwritten by the late 
     )
     .toBe(true);
 });
+
+test("selects Hard difficulty on the main menu and runs the Hard opponent", async ({
+  page,
+}) => {
+  await open(page);
+  const difficultyGroup = page.getByRole("group", { name: "Difficulty" });
+  const normalBtn = difficultyGroup.getByRole("button", { name: "Normal" });
+  const hardBtn = difficultyGroup.getByRole("button", { name: "Hard" });
+  await expect(normalBtn).toHaveAttribute("aria-pressed", "true");
+  await expect(hardBtn).toHaveAttribute("aria-pressed", "false");
+
+  await hardBtn.click();
+  await expect(normalBtn).toHaveAttribute("aria-pressed", "false");
+  await expect(hardBtn).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await page.evaluate(() => window.__BAC__!.advance(1200));
+
+  const aiTurrets = await page.evaluate(
+    () =>
+      window
+        .__BAC__!.snapshot()
+        .state.entities.filter((e) => e.owner === 1 && e.kind === "turret")
+        .length,
+  );
+  expect(aiTurrets).toBeGreaterThanOrEqual(1);
+});
