@@ -103,6 +103,27 @@ describe("building on a mine tile (#90)", () => {
     expect(s.mines).toHaveLength(1);
   });
 
+  it("rechecks at execution: a mine that appears after the build was accepted refuses it at no cost", () => {
+    const s = createGame();
+    s.players[0].credits = 5000;
+    const { x, y } = site(s, 0);
+    // The tile is clear when the command is submitted, so it is accepted.
+    expect(build(s, 0, x, y).ok).toBe(true);
+    // A mine lands on the tile before the queued build executes.
+    s.mines.push({ owner: 1, tileX: x, tileY: y });
+    // Measured after the mine is in place, so nothing but the build can
+    // change the comparison.
+    const credits = s.players[0].credits;
+
+    step(s);
+
+    expect(turrets(s)).toHaveLength(0);
+    // Harvesting may add credits, but no build cost was taken.
+    expect(s.players[0].credits).toBeGreaterThanOrEqual(credits);
+    expect(s.players[0].nextBuildTick).toBe(0);
+    expect(s.mines).toEqual([{ owner: 1, tileX: x, tileY: y }]);
+  });
+
   it("makes the tile buildable again once an enemy triggers the mine", () => {
     const s = createGame();
     s.players[0].credits = 5000;
