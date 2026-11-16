@@ -275,12 +275,12 @@ describe("match event audio and combat firing effects", () => {
       gHeavy as unknown as Parameters<EffectsRenderer["render"]>[1],
     );
     expect(vi.mocked(sound).mock.calls).toEqual([["heavy-shot"]]);
-    expect(gHeavy.lineStyle).toHaveBeenCalledWith(6, 0x18251b, 0.45);
-    expect(gHeavy.lineStyle).toHaveBeenCalledWith(3.6, 0xe3f6cf, 1);
+    expect(gHeavy.lineStyle).toHaveBeenCalledWith(4, 0x9fdcf7, 0.5);
+    expect(gHeavy.lineStyle).toHaveBeenCalledWith(1.5, 0xfffbe8, 1);
     expect(gHeavy.fillCircle).toHaveBeenCalledWith(
+      21_000 * scale,
       15_000 * scale,
-      15_000 * scale,
-      5.5,
+      3 + 8 * 0.6,
     );
   });
 });

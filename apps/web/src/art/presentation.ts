@@ -3,6 +3,7 @@ import { drawSoldier } from "./units/soldier";
 import { drawHarvester } from "./units/harvester";
 import { drawHeadquarters } from "./units/headquarters";
 import { drawTurret } from "./units/turret";
+import { drawSniperTower } from "./units/sniper-tower";
 
 interface EntityPresentation {
   draw(context: CanvasRenderingContext2D, accent: string): void;
@@ -11,7 +12,14 @@ interface EntityPresentation {
   selectionRadius: number;
   hitRadius: number;
   symbol: string;
-  /** `heavy` shots draw a thicker, longer-lived tracer and a lower sound. */
+  /**
+   * Gun drawn over a defensive building, aimed along its facing: the pivot
+   * sits `pivotY` screen pixels above the building's position.
+   */
+  barrel?: { pivotY: number; length: number; width: number };
+  /** Shows a ring around the barrel's pivot that fills until the next shot. */
+  reloadRing?: boolean;
+  /** `heavy` shots draw a thicker tracer and play a lower sound. */
   tracer?: "light" | "heavy";
 }
 
@@ -47,5 +55,17 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 24,
     hitRadius: 600,
     symbol: "◈",
+    barrel: { pivotY: 10, length: 22, width: 6 },
+  },
+  "sniper-tower": {
+    draw: drawSniperTower,
+    textureSize: 128,
+    displaySize: 64,
+    selectionRadius: 24,
+    hitRadius: 650,
+    symbol: "⌾",
+    barrel: { pivotY: 13, length: 30, width: 4 },
+    reloadRing: true,
+    tracer: "heavy",
   },
 };

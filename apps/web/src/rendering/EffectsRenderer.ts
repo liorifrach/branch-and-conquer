@@ -4,6 +4,7 @@ import { PRESENTATION } from "../art/presentation";
 import { view } from "../game/session";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
+import { muzzle } from "./buildings";
 
 const SHOT_LIFETIME = 8;
 const IMPACT_LIFETIME = 12;
@@ -19,57 +20,76 @@ function lerp(from: number, to: number, progress: number): number {
 
 export class EffectsRenderer {
   private nextSoundTick = 0;
-  private entityKinds = new Map<number, EntityKind>();
+  /**
+   * Every shooter's kind seen this match. A shot stays on screen for several
+   * ticks, so its effect must not depend on the shooter still being alive.
+   * Entity ids are never reused within a match.
+   */
+  private readonly kinds = new Map<number, EntityKind>();
 
   render(state: GameState, g: Phaser.GameObjects.Graphics): void {
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
-    for (const entity of state.entities) {
-      this.entityKinds.set(entity.id, entity.kind);
-    }
+    for (const e of state.entities) this.kinds.set(e.id, e.kind);
     for (const event of state.events) {
       const age = state.tick - event.tick;
       const x = event.to.x * scale,
         y = event.to.y * scale;
-      const shooterKind =
-        event.type === "shot"
-          ? this.entityKinds.get(event.entityId)
-          : undefined;
+      const shooter =
+        event.type === "shot" ? this.kinds.get(event.entityId) : undefined;
       const heavy =
-        shooterKind !== undefined &&
-        PRESENTATION[shooterKind]?.tracer === "heavy";
+        shooter !== undefined && PRESENTATION[shooter]?.tracer === "heavy";
       if (event.type === "airstrike-impact" && age < 12) {
         g.fillStyle(0xffcf72, (12 - age) / 16);
         g.fillCircle(x, y, reduced ? 13 : 8 + age);
       }
       if (event.type === "shot") {
-        if (age < SHOT_LIFETIME) {
+        const start = (shooter !== undefined
+          ? muzzle(
+              shooter,
+              event.from.x * scale,
+              event.from.y * scale,
+              Math.atan2(event.to.y - event.from.y, event.to.x - event.from.x),
+            )
+          : null) ?? { x: event.from.x * scale, y: event.from.y * scale };
+        const fromX = start.x,
+          fromY = start.y;
+        if (heavy && age < SHOT_LIFETIME) {
+          // A slow, heavy shot: a thick team-tinted trail with a bright core
+          // that lingers, and a larger hit, so it reads apart from rifle fire.
+          // The trail leaves from the end of the drawn barrel, when there is one.
+          const fade = (SHOT_LIFETIME - age) / SHOT_LIFETIME;
+          g.lineStyle(4, event.owner === 0 ? 0x9fdcf7 : 0xf7a48f, 0.5 * fade);
+          g.lineBetween(fromX, fromY, x, y);
+          g.lineStyle(1.5, 0xfffbe8, fade);
+          g.lineBetween(fromX, fromY, x, y);
+          g.fillStyle(0xffe5aa, fade);
+          g.fillCircle(x, y, reduced ? 5 : 3 + (SHOT_LIFETIME - age) * 0.6);
+        } else if (!heavy && age < SHOT_LIFETIME) {
           const progress = clamp(age / SHOT_LIFETIME, 0, 1),
-            fromX = event.from.x * scale,
-            fromY = event.from.y * scale,
             alpha = 1 - progress,
             beamColor = event.owner === 0 ? 0xe3f6cf : 0xffc89e;
           if (reduced) {
-            g.lineStyle(heavy ? 3.4 : 2, beamColor, alpha);
+            g.lineStyle(2, beamColor, alpha);
             g.lineBetween(fromX, fromY, x, y);
             g.fillStyle(0xfff3c4, alpha);
-            g.fillCircle(x, y, heavy ? 6 : 3);
+            g.fillCircle(x, y, 3);
           } else {
             const tailProgress = clamp(progress - 0.35, 0, 1),
               headX = lerp(fromX, x, progress),
               headY = lerp(fromY, y, progress),
               tailX = lerp(fromX, x, tailProgress),
               tailY = lerp(fromY, y, tailProgress);
-            g.lineStyle(heavy ? 6 : 4, 0x18251b, alpha * 0.45);
+            g.lineStyle(3.6, 0x18251b, alpha * 0.45);
             g.lineBetween(tailX, tailY, headX, headY);
-            g.lineStyle(heavy ? 3.6 : 2.4, beamColor, alpha);
+            g.lineStyle(2.4, beamColor, alpha);
             g.lineBetween(tailX, tailY, headX, headY);
             g.fillStyle(0xfff3c4, alpha);
-            g.fillCircle(headX, headY, heavy ? 5.5 : 3.5);
+            g.fillCircle(headX, headY, 3.5);
             if (age < 3) {
               g.fillStyle(0xffe5aa, (3 - age) / 4);
-              g.fillCircle(fromX, fromY, (heavy ? 6 : 4) + (2 - age) * 2);
+              g.fillCircle(fromX, fromY, 4 + (2 - age) * 2);
             }
           }
         }
@@ -133,6 +153,6 @@ export class EffectsRenderer {
   }
   reset(): void {
     this.nextSoundTick = 0;
-    this.entityKinds.clear();
+    this.kinds.clear();
   }
 }
