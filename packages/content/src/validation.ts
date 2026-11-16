@@ -13,6 +13,7 @@ export function validateDefinitions(
       "damage",
       "range",
       "cooldown",
+      "vision",
     ] as const) {
       const value = definition[key];
       if (
@@ -54,5 +55,7 @@ export function validateDefinitions(
       (definition.cooldown < 1 || definition.range < 1)
     )
       throw new Error(`Invalid ${kind} weapon`);
+    if (definition.vision < 1 || definition.vision < definition.range)
+      throw new Error(`Invalid ${kind}.vision: must reach its weapon range`);
   }
 }

@@ -5,6 +5,8 @@ export { submitCommand, validateCommand } from "./commands/validation";
 export { step } from "./step";
 export { airstrikeAvailability } from "./systems/airstrikes";
 export { serialize, restore, hashState } from "./serialization";
+export { isExplored, revealVision } from "./systems/vision";
+export { canObserve, observe, pointExplored } from "./observation";
 export { findPath, nearestWalkable, walkable } from "./pathfinding";
 export {
   blockedByStructure,

@@ -25,6 +25,12 @@ export interface UnitDefinition {
   damage: number;
   range: number;
   cooldown: number;
+  /**
+   * How far this entity reveals the battlefield for its owner, in world
+   * units. At least its weapon range, so it never needs to shoot at
+   * something it has not revealed.
+   */
+  vision: number;
 }
 
 export type Order =

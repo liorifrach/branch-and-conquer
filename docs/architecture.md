@@ -33,7 +33,7 @@ Snapshots include paths, queues, cooldowns, and pending commands. Replay compati
 
 ## Tick and state model
 
-A tick is 50 ms: the simulation runs at 20 ticks per second. Updates apply queued commands in submission order, process production, update mobile entities in stable entity order, remove destroyed entities, and check the outcome. A unit killed earlier in a tick does not fire later in that tick.
+A tick is 50 ms: the simulation runs at 20 ticks per second. Updates apply queued commands in submission order, process production, update mobile entities in stable entity order, remove destroyed entities, reveal what each side can see, and check the outcome. A unit killed earlier in a tick does not fire later in that tick.
 
 Positions use 1,000 integer units per tile. Rendering interpolates simulation positions; animation timing, camera state, sound, and selection do not affect authoritative outcomes. A fixed map provides reproducible starting conditions. The seed also controls terrain artwork; the current gameplay rules do not need random outcomes.
 
@@ -44,6 +44,8 @@ Keep authoritative state as serializable data. Interfaces, composition, and focu
 Both sides begin with a headquarters, one harvester, three Sentinels, and 360 credits. Harvesters collect crystals, carry up to 100, and return them automatically. Headquarters accepts deliveries and produces units. Its queue holds five units, and each side can have 60 mobile units. A completed unit waits if production exits are blocked. Canceling production refunds its unbuilt fraction.
 
 Sentinels engage nearby enemies while holding position, pursue an explicit attack target, and engage enemies during attack move. Ordinary movement suppresses automatic combat. Harvesters have no weapon. Turrets are placed near the headquarters, become active after construction, and fire at the nearest enemy in range without moving. Both players place buildings with the same `build` command; the computer's defensive building strategy is tracked in #58.
+
+Fog of war hides unexplored ground. Every definition has a `vision` radius of at least its weapon range; each tick, every living entity marks the tiles whose centres lie within its vision as explored by its owner (`state.explored`, saved in snapshots). Exploration is permanent. `observe(state, player)` is the single rule for what a player may know: enemy entities and crystal fields on explored tiles, their own mines only (the other side's mines stay hidden even on explored ground), and their own commands and credits. The browser draws, selects and targets only from `observe(state, 0)`, and the computer opponent decides only from its own observation. Visibility limits information, not weapons: attacks, airstrikes and ground orders remain legal on unexplored ground, and the map's layout and mirrored start positions are common knowledge.
 
 Destroying the opposing headquarters ends the match. If both headquarters are removed in the same tick, the result is a draw.
 

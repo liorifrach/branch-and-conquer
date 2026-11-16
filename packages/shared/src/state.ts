@@ -37,6 +37,11 @@ export interface AirstrikeFlight {
 export interface GameState {
   airstrikes: AirstrikeFlight[];
   mines: CrystalMine[];
+  /**
+   * Each player's explored tiles, row-major like `map.terrain`: 1 once any of
+   * the player's entities has seen the tile. Exploration is permanent.
+   */
+  explored: [number[], number[]];
   version: 1;
   seed: number;
   randomState: number;

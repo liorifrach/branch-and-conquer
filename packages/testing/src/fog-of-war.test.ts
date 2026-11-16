@@ -1,0 +1,340 @@
+import { describe, expect, it } from "vitest";
+import {
+  canObserve,
+  createGame,
+  hashState,
+  headquarters,
+  isExplored,
+  observe,
+  restore,
+  serialize,
+  spawnEntity,
+  step,
+  submitCommand,
+  tileOf,
+  validateCommand,
+} from "@bac/simulation";
+import { SkirmishOpponent } from "@bac/computer-ai";
+import {
+  BUILD_RADIUS_TILES,
+  DEFINITIONS,
+  tileCenter,
+  validateDefinitions,
+} from "@bac/content";
+import type { GameState, PlayerId } from "@bac/shared";
+import { advance } from "./index";
+
+const explored = (state: GameState, player: PlayerId) =>
+  state.explored[player].reduce((sum, tile) => sum + tile, 0);
+
+/** Moves an entity in place, as a test fixture, and lets vision update. */
+function moveTo(state: GameState, id: number, tileX: number, tileY: number) {
+  const entity = state.entities.find((e) => e.id === id)!;
+  Object.assign(entity, tileCenter(tileX, tileY));
+  step(state);
+}
+
+describe("fog of war: exploration", () => {
+  it("starts with each side seeing only its own base", () => {
+    const state = createGame();
+    for (const player of [0, 1] as const) {
+      const own = headquarters(state, player)!,
+        enemy = headquarters(state, player === 0 ? 1 : 0)!;
+      const home = tileOf(own),
+        away = tileOf(enemy);
+      expect(isExplored(state, player, home.tileX, home.tileY)).toBe(true);
+      expect(isExplored(state, player, away.tileX, away.tileY)).toBe(false);
+      // Every tile a building may be placed on is already explored.
+      for (let y = 0; y < state.map.height; y++)
+        for (let x = 0; x < state.map.width; x++)
+          if (Math.hypot(x - home.tileX, y - home.tileY) <= BUILD_RADIUS_TILES)
+            expect(isExplored(state, player, x, y)).toBe(true);
+    }
+    // The map is mirrored, so both sides start with the same amount.
+    expect(explored(state, 0)).toBe(explored(state, 1));
+    expect(explored(state, 0)).toBeLessThan(state.map.width * state.map.height);
+  });
+
+  it("reveals tiles within an entity's vision and never hides them again", () => {
+    const state = createGame();
+    const scout = state.entities.find(
+      (e) => e.owner === 0 && e.kind === "soldier",
+    )!;
+    expect(isExplored(state, 0, 20, 14)).toBe(false);
+    moveTo(state, scout.id, 20, 14);
+    expect(isExplored(state, 0, 20, 14)).toBe(true);
+    // Vision is a circle of the definition's radius around the scout.
+    const reach = Math.floor(DEFINITIONS.soldier.vision / 1000);
+    expect(isExplored(state, 0, 20 + reach, 14)).toBe(true);
+    expect(isExplored(state, 0, 20 + reach + 1, 14)).toBe(false);
+    const before = explored(state, 0);
+    moveTo(state, scout.id, 6, 14);
+    expect(isExplored(state, 0, 20, 14)).toBe(true);
+    expect(explored(state, 0)).toBe(before);
+    // The other side learns nothing from blue's scouting.
+    expect(isExplored(state, 1, 20, 14)).toBe(false);
+  });
+
+  it("does not let a destroyed entity keep exploring", () => {
+    const state = createGame();
+    const scout = state.entities.find(
+      (e) => e.owner === 0 && e.kind === "soldier",
+    )!;
+    scout.health = 0;
+    Object.assign(scout, tileCenter(20, 14));
+    step(state);
+    expect(isExplored(state, 0, 20, 14)).toBe(false);
+  });
+
+  it("requires every definition to see at least as far as it shoots", () => {
+    for (const definition of Object.values(DEFINITIONS))
+      expect(definition.vision).toBeGreaterThanOrEqual(definition.range);
+    expect(() =>
+      validateDefinitions({
+        ...DEFINITIONS,
+        soldier: { ...DEFINITIONS.soldier, vision: 2999 },
+      }),
+    ).toThrow("vision");
+  });
+});
+
+describe("fog of war: what each player may know", () => {
+  it("hides enemies on unexplored ground and shows them once explored", () => {
+    const state = createGame();
+    const enemyHq = headquarters(state, 1)!;
+    expect(canObserve(state, 0, enemyHq)).toBe(false);
+    const seen = observe(state, 0);
+    expect(seen.entities.every((e) => e.owner === 0)).toBe(true);
+    expect(seen.entities).toHaveLength(
+      state.entities.filter((e) => e.owner === 0).length,
+    );
+    const scout = state.entities.find(
+      (e) => e.owner === 0 && e.kind === "soldier",
+    )!;
+    moveTo(state, scout.id, 29, 14);
+    expect(canObserve(state, 0, enemyHq)).toBe(true);
+    expect(observe(state, 0).entities).toContain(enemyHq);
+  });
+
+  it("sees a large building once any tile of its footprint is explored", () => {
+    const state = createGame();
+    const enemyHq = headquarters(state, 1)!,
+      { tileX, tileY } = tileOf(enemyHq);
+    // Only the footprint's west column: its centre tile stays unexplored.
+    state.explored[0][tileY * state.map.width + tileX - 1] = 1;
+    expect(isExplored(state, 0, tileX, tileY)).toBe(false);
+    expect(canObserve(state, 0, enemyHq)).toBe(true);
+  });
+
+  it("hides the other side's mines even on explored ground", () => {
+    const state = createGame();
+    state.mines.push(
+      { owner: 1, tileX: 6, tileY: 13 },
+      { owner: 0, tileX: 7, tileY: 13 },
+    );
+    expect(isExplored(state, 0, 6, 13)).toBe(true);
+    expect(observe(state, 0).mines).toEqual([
+      { owner: 0, tileX: 7, tileY: 13 },
+    ]);
+    expect(observe(state, 1).mines).toEqual([
+      { owner: 1, tileX: 6, tileY: 13 },
+    ]);
+  });
+
+  it("keeps the other side's orders, credits, crystals and exploration private", () => {
+    const state = createGame();
+    state.players[1].credits = 999;
+    submitCommand(state, {
+      type: "produce",
+      playerId: 1,
+      tick: state.tick,
+      headquartersId: headquarters(state, 1)!.id,
+      kind: "soldier",
+    });
+    const seen = observe(state, 0);
+    expect(seen.commands).toEqual([]);
+    expect(seen.players[1].credits).toBe(0);
+    expect(seen.players[0]).toBe(state.players[0]);
+    expect(seen.explored[1]).toEqual([]);
+    // Only crystal fields on explored ground are known.
+    const known = seen.map.deposits.map((d) => d.id);
+    expect(known).toContain(1);
+    for (const deposit of state.map.deposits.filter(
+      (d) => !known.includes(d.id),
+    )) {
+      const { tileX, tileY } = tileOf(deposit);
+      expect(isExplored(state, 0, tileX, tileY)).toBe(false);
+    }
+    expect(known.length).toBeLessThan(state.map.deposits.length);
+  });
+
+  it("does not hide anything from the full state the simulation runs on", () => {
+    const state = createGame();
+    const copy = structuredClone(state);
+    observe(state, 0);
+    observe(state, 1);
+    expect(hashState(state)).toBe(hashState(copy));
+  });
+});
+
+describe("fog of war: orders on unexplored ground", () => {
+  it("still accepts an attack on an enemy the player cannot see", () => {
+    const state = createGame();
+    const enemyHq = headquarters(state, 1)!;
+    expect(canObserve(state, 0, enemyHq)).toBe(false);
+    const command = {
+      type: "attack" as const,
+      playerId: 0 as const,
+      tick: state.tick,
+      entityIds: state.entities
+        .filter((e) => e.owner === 0 && e.kind === "soldier")
+        .map((e) => e.id),
+      targetId: enemyHq.id,
+    };
+    expect(validateCommand(state, command)).toEqual({ ok: true });
+  });
+
+  it("lets an airstrike fly blind onto unexplored ground", () => {
+    const state = createGame();
+    state.players[0].credits = 1000;
+    const enemyHq = headquarters(state, 1)!,
+      { tileX, tileY } = tileOf(enemyHq);
+    expect(isExplored(state, 0, tileX, tileY)).toBe(false);
+    const result = submitCommand(state, {
+      type: "airstrike",
+      playerId: 0,
+      tick: state.tick,
+      headquartersId: headquarters(state, 0)!.id,
+      tileX,
+      tileY,
+    });
+    expect(result).toEqual({ ok: true });
+    step(state);
+    expect(state.airstrikes).toHaveLength(1);
+    // Blue follows its own flight; red sees it because it targets red's base.
+    expect(observe(state, 0).airstrikes).toHaveLength(1);
+    expect(observe(state, 1).airstrikes).toHaveLength(1);
+  });
+});
+
+describe("fog of war: snapshots and replays", () => {
+  it("keeps exploration through a snapshot and continues identically", () => {
+    const state = createGame(91);
+    submitCommand(state, {
+      type: "attack-move",
+      playerId: 0,
+      tick: 0,
+      entityIds: [3, 4, 5],
+      destination: tileCenter(20, 14),
+    });
+    advance(state, 900, [1]);
+    const restored = restore(serialize(state));
+    expect(restored.explored).toEqual(state.explored);
+    advance(state, 900, [1]);
+    advance(restored, 900, [1]);
+    expect(hashState(restored)).toBe(hashState(state));
+  });
+
+  it("restores an older snapshot without exploration from what its entities see", () => {
+    const state = createGame();
+    const scout = state.entities.find(
+      (e) => e.owner === 0 && e.kind === "soldier",
+    )!;
+    Object.assign(scout, tileCenter(20, 14));
+    const old = JSON.parse(serialize(state)) as Partial<GameState>;
+    delete old.explored;
+    const restored = restore(JSON.stringify(old));
+    expect(isExplored(restored, 0, 20, 14)).toBe(true);
+    expect(isExplored(restored, 1, 20, 14)).toBe(false);
+  });
+
+  it.each([
+    ["not a pair", [[]]],
+    ["the wrong size", [[1], [1]]],
+    ["a value other than 0 or 1", null],
+  ])("rejects exploration that is %s", (_, explored) => {
+    const state = createGame();
+    const snapshot = JSON.parse(serialize(state)) as GameState;
+    if (explored) snapshot.explored = explored as GameState["explored"];
+    else snapshot.explored[0][0] = 2;
+    expect(() => restore(JSON.stringify(snapshot))).toThrow(
+      "Invalid explored tiles",
+    );
+  });
+});
+
+describe("fog of war: the computer opponent plays fair", () => {
+  it("issues the same orders whatever lies on ground it has not explored", () => {
+    const state = createGame();
+    advance(state, 400, [1]);
+    // Red's own crystal field runs dry, so its harvester needs a new one.
+    state.map.deposits.find((d) => d.id === 2)!.amount = 0;
+    for (const e of state.entities)
+      if (e.owner === 1 && e.kind === "harvester") e.order = { type: "idle" };
+    const hidden = structuredClone(state);
+    // Blue units appear and a far crystal field empties, all on tiles red
+    // has not explored.
+    for (const [x, y] of [
+      [20, 14],
+      [15, 20],
+      [12, 6],
+    ] as const) {
+      expect(isExplored(hidden, 1, x, y)).toBe(false);
+      spawnEntity(hidden, "soldier", 0, tileCenter(x, y));
+    }
+    const far = hidden.map.deposits.find((d) => d.id === 4)!,
+      farTile = tileOf(far);
+    expect(isExplored(hidden, 1, farTile.tileX, farTile.tileY)).toBe(false);
+    far.amount = 0;
+    const ai = new SkirmishOpponent();
+    for (let i = 0; i < 400; i += 20) {
+      state.tick = hidden.tick = 400 + i;
+      expect(ai.commands(hidden, 1)).toEqual(ai.commands(state, 1));
+    }
+  });
+
+  it("attacks the mirrored start before it has seen the enemy base", () => {
+    const state = createGame();
+    // Enough idle Sentinels for an assault, at the first attack tick.
+    for (let i = 0; i < 4; i++)
+      spawnEntity(state, "soldier", 1, tileCenter(33, 10 + i));
+    state.tick = 1800;
+    const enemyHq = headquarters(state, 0)!;
+    expect(canObserve(state, 1, enemyHq)).toBe(false);
+    const assault = new SkirmishOpponent()
+      .commands(state, 1)
+      .find((c) => c.type === "attack-move" && c.entityIds.length > 1);
+    expect(assault).toMatchObject({
+      destination: { x: enemyHq.x, y: enemyHq.y },
+    });
+  });
+
+  it("sends one Sentinel to scout and finds another crystal field", () => {
+    const state = createGame();
+    const known = () => observe(state, 1).map.deposits.map((d) => d.id).length;
+    const before = known(),
+      start = explored(state, 1);
+    advance(state, 2400, [1]);
+    expect(explored(state, 1)).toBeGreaterThan(start * 2);
+    expect(known()).toBeGreaterThan(before);
+  });
+
+  it("does not send harvesters to crystal fields it has not found", () => {
+    const state = createGame();
+    // Red's own field is empty; the others are still unexplored.
+    state.map.deposits.find((d) => d.id === 2)!.amount = 0;
+    for (const deposit of state.map.deposits.filter((d) => d.id !== 2)) {
+      const { tileX, tileY } = tileOf(deposit);
+      expect(isExplored(state, 1, tileX, tileY)).toBe(false);
+    }
+    const harvester = state.entities.find(
+      (e) => e.owner === 1 && e.kind === "harvester",
+    )!;
+    harvester.order = { type: "idle" };
+    expect(
+      new SkirmishOpponent()
+        .commands(state, 1)
+        .filter((c) => c.type === "harvest"),
+    ).toEqual([]);
+  });
+});

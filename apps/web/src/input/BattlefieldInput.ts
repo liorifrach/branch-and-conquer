@@ -10,7 +10,7 @@ import {
   updatePlacementHover,
 } from "./building";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
-import { view, issue } from "../game/session";
+import { view, issue, observed } from "../game/session";
 import { clickDistance, onSilhouette } from "../art/units3d";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
@@ -201,9 +201,10 @@ export class BattlefieldInput {
     // The nearest entity wins; standing figures are measured along their body.
     // A building's visible pixels also count, so a click on its tall upper
     // body hits it, while a closer unit in front of it still wins.
+    // Unexplored ground hides enemies, so a click there cannot pick one.
     const reach = (e: (typeof view.state.entities)[number]) =>
       clickDistance(e, destination);
-    const target = [...view.state.entities]
+    const target = [...observed().entities]
       .sort((a, b) => reach(a) - reach(b))
       .find(
         (e) =>
@@ -255,7 +256,7 @@ export class BattlefieldInput {
         targetId: target.id,
       });
     } else {
-      const deposit = view.state.map.deposits.find(
+      const deposit = observed().map.deposits.find(
         (d) => distance(d, destination) < 1600 && d.amount > 0,
       );
       if (deposit && harvesters.length && !view.attackMode) {

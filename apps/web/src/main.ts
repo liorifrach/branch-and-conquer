@@ -12,7 +12,7 @@ import { CommandPanel } from "./ui/CommandPanel";
 import { installObservations } from "./debug/observations";
 import { Minimap } from "./ui/Minimap";
 import type { BattlefieldCamera } from "./camera/BattlefieldCamera";
-import { view } from "./game/session";
+import { observed } from "./game/session";
 import { $ } from "./ui/dom";
 import { initSettings } from "./settings";
 initSettings();
@@ -33,7 +33,7 @@ if (game) {
   );
   let minimapFrame = 0;
   const drawMinimap = (now: number) => {
-    minimap.render(view.state, now);
+    minimap.render(observed(), now);
     minimapFrame = window.requestAnimationFrame(drawMinimap);
   };
   minimapFrame = window.requestAnimationFrame(drawMinimap);

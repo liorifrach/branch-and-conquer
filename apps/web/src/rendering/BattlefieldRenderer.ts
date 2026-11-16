@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import type { Point } from "@bac/shared";
 import type { BattlefieldInput } from "../input/BattlefieldInput";
-import { view } from "../game/session";
+import { observed, view } from "../game/session";
 import { createEntityTextures, createGround } from "../art";
 import { EntityRenderer } from "./EntityRenderer";
 import { EffectsRenderer } from "./EffectsRenderer";
@@ -9,6 +9,7 @@ import { RallyRenderer } from "./RallyRenderer";
 import { drawMines } from "./mines";
 import { drawAirstrikes } from "./airstrikes";
 import { TerrainRenderer } from "./TerrainRenderer";
+import { ShroudRenderer } from "./ShroudRenderer";
 import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
@@ -17,6 +18,7 @@ export class BattlefieldRenderer {
   private readonly overlays: Phaser.GameObjects.Graphics;
   private readonly entities: EntityRenderer;
   private readonly terrain: TerrainRenderer;
+  private readonly shroud: ShroudRenderer;
   private readonly effects = new EffectsRenderer();
   private readonly rally = new RallyRenderer();
   constructor(private readonly scene: Phaser.Scene) {
@@ -27,6 +29,7 @@ export class BattlefieldRenderer {
       .setOrigin(0)
       .setDepth(-1);
     this.terrain = new TerrainRenderer(scene, view.state.map, view.state.seed);
+    this.shroud = new ShroudRenderer(scene);
     this.overlays = scene.add.graphics().setDepth(10000);
     this.entities = new EntityRenderer(scene);
   }
@@ -35,7 +38,8 @@ export class BattlefieldRenderer {
     interpolation: number,
     feedback: Pick<BattlefieldInput, "box" | "marker">,
   ): void {
-    const state = view.state,
+    // Only what the player has explored is drawn; see `observed`.
+    const state = observed(),
       g = this.overlays;
     g.clear();
     view.selected = view.selected.filter((id) =>
@@ -49,6 +53,7 @@ export class BattlefieldRenderer {
       g,
     );
     this.terrain.render(state);
+    this.shroud.render(state);
     for (const deposit of state.map.deposits) {
       const x = deposit.x * scale,
         y = deposit.y * scale;
@@ -104,6 +109,7 @@ export class BattlefieldRenderer {
   }
   reset(): void {
     this.entities.reset();
+    this.shroud.reset();
     this.effects.reset();
     this.ground.destroy();
     this.scene.textures.remove("battlefield");

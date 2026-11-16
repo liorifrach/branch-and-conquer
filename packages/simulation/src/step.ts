@@ -6,6 +6,7 @@ import { resolveOutcome } from "./systems/outcome";
 import { resolveMines } from "./systems/mines";
 import { resolveAirstrikes } from "./systems/airstrikes";
 import { resolveRepairs } from "./buildings/repair";
+import { revealVision } from "./systems/vision";
 
 export function step(state: GameState): void {
   if (state.outcome !== "playing") return;
@@ -20,6 +21,7 @@ export function step(state: GameState): void {
   resolveRepairs(state);
   resolveMines(state);
   resolveAirstrikes(state);
+  revealVision(state);
   resolveOutcome(state);
   state.events = state.events.filter((e) => state.tick - e.tick < 40);
   state.tick++;
