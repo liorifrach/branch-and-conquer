@@ -17,6 +17,7 @@ import {
   personalClient,
   repoPath,
   candidate,
+  branchUpdateCandidate,
   commentsFor,
   filesFor,
   personalEnvironment,
@@ -29,6 +30,7 @@ import {
   matchingReceipt,
 } from "./receipt.mjs";
 import {
+  browserTiming,
   requirementsFor,
   requirementsDigest,
   matchingControlReview,
@@ -339,9 +341,10 @@ async function verify(sha, ref, metadata, requirements = requirementsFor([])) {
       result.checks.push({
         command,
         exitCode: 0,
-        seconds: Math.round((Date.now() - started) / 1000),
+        seconds: Math.ceil((Date.now() - started) / 1000),
       });
     }
+    result.browserTiming = browserTiming(result.checks, fullMatch);
     clean(work);
     const build = JSON.parse(
       readArtifact(work, "apps/web/dist/build-info.json", 65536).toString(),
@@ -889,7 +892,7 @@ try {
       "Requested a fresh metadata check of the existing receipt; no tests were waived",
     );
   } else if (action === "update-branch") {
-    const { pr } = await candidate(api, number);
+    const { pr } = await branchUpdateCandidate(api, number);
     await api(`${repoPath}/pulls/${number}/update-branch`, "PUT", {
       expected_head_sha: pr.head.sha,
     });

@@ -1,5 +1,5 @@
 import { TICKS_PER_SECOND, type GameState, type Entity } from "@bac/shared";
-import { validateCommand } from "@bac/simulation";
+import { productionRefund, validateCommand } from "@bac/simulation";
 import { DEFINITIONS, UNIT_KINDS, QUEUE_LIMIT } from "@bac/content";
 import { view } from "../game/session";
 import { $, escapeHtml } from "./dom";
@@ -40,7 +40,11 @@ export class ProductionPanel {
           )
           .join("")
       : '<p class="empty-queue">Queue a unit to reinforce your base.</p>';
-    $("cancel-production").hidden = !hq?.queue.length;
-    $<HTMLButtonElement>("cancel-production").disabled = view.paused;
+    const last = hq?.queue.at(-1);
+    const cancel = $<HTMLButtonElement>("cancel-production");
+    cancel.hidden = !last;
+    cancel.disabled = view.paused;
+    if (last)
+      cancel.textContent = `Cancel ${DEFINITIONS[last.kind].name} · Refund ${productionRefund(last)} credits`;
   }
 }

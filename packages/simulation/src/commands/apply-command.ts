@@ -9,6 +9,7 @@ import { escortTarget, headquarters } from "../entities";
 import { setOrder } from "../orders";
 import { nearestWalkable, walkable } from "../pathfinding";
 import { applyRally } from "./rally";
+import { productionRefund } from "../systems/production";
 import { placeMine } from "../systems/mines";
 
 import { scheduleAirstrike } from "../systems/airstrikes";
@@ -30,9 +31,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     if (command.type === "cancel") {
       const last = hq.queue.pop();
       if (last)
-        state.players[command.playerId].credits += Math.floor(
-          (DEFINITIONS[last.kind].cost * last.remaining) / last.total,
-        );
+        state.players[command.playerId].credits += productionRefund(last);
       return;
     }
     const def = DEFINITIONS[command.kind];
