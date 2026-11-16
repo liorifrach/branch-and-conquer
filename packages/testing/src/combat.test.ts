@@ -143,18 +143,28 @@ describe("combat scenarios", () => {
       expect(entity.shield).toBe(expected);
     }
 
-    // Reject unknown entity kinds and malformed shield/maxShield values at the snapshot boundary
+    // Reject unknown entity kinds and malformed shield/maxShield values (including explicit null) on a Shielded Sentinel
     const makeMutatedSnapshot = (
       mutate: (entity: Record<string, unknown>) => void,
     ) => {
       const copy = JSON.parse(serialize(state)) as {
         entities: Array<Record<string, unknown>>;
       };
-      mutate(copy.entities[0]!);
+      const shieldedEntity = copy.entities.find(
+        (e) => e.kind === "shielded-sentinel",
+      );
+      expect(shieldedEntity).toBeDefined();
+      mutate(shieldedEntity!);
       return JSON.stringify(copy);
     };
     expect(() =>
       restore(makeMutatedSnapshot((e) => (e.kind = "unknown-kind"))),
+    ).toThrow("Unsupported or invalid snapshot");
+    expect(() =>
+      restore(makeMutatedSnapshot((e) => (e.shield = null))),
+    ).toThrow("Unsupported or invalid snapshot");
+    expect(() =>
+      restore(makeMutatedSnapshot((e) => (e.maxShield = null))),
     ).toThrow("Unsupported or invalid snapshot");
     expect(() => restore(makeMutatedSnapshot((e) => (e.shield = -10)))).toThrow(
       "Unsupported or invalid snapshot",

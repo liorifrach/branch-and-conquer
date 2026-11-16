@@ -32,8 +32,8 @@ export function restore(snapshot: string): GameState {
     entity.repair ??= null;
     entity.nextRepairTick ??= 0;
     const shield = DEFINITIONS[entity.kind].shield;
-    entity.maxShield ??= shield;
-    entity.shield ??= entity.maxShield;
+    if (!Object.hasOwn(entity, "maxShield")) entity.maxShield = shield;
+    if (!Object.hasOwn(entity, "shield")) entity.shield = shield;
     if (
       !Number.isSafeInteger(entity.maxShield) ||
       !Number.isSafeInteger(entity.shield) ||
