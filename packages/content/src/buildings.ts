@@ -28,6 +28,7 @@ export const HEADQUARTERS_CLEARANCE_TILES = 2;
 export const FOOTPRINT: Record<BuildingKind, number> = {
   headquarters: 1,
   turret: 0,
+  "sniper-tower": 0,
 };
 
 export function isBuildingKind(kind: EntityKind): kind is BuildingKind {
