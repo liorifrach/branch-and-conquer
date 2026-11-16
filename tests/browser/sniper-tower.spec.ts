@@ -44,12 +44,20 @@ const tower = async (page: Page) =>
     (e) => e.kind === "sniper-tower" && e.owner === 0,
   );
 
+/** Wait for the camera transform used by the next native pointer action. */
+async function drawnView(page: Page) {
+  await expect
+    .poll(() => page.evaluate(() => window.__BAC__!.viewDrawn()))
+    .toBe(true);
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.getByRole("button", { name: /^Resume/ }).click();
+  await drawnView(page);
 });
 
 /**
@@ -146,6 +154,7 @@ async function focus(page: Page, at: { x: number; y: number }) {
       y: (at.y / (map.height * 1000)) * box.height,
     },
   });
+  await drawnView(page);
 }
 
 /** Screen pixels per battlefield pixel: the camera zoom. */
@@ -213,8 +222,16 @@ test("a click on the rifle selects your tower and attacks an enemy one", async (
   await focus(page, mine);
   const view = page.viewportSize()!;
   await page.mouse.move(view.width / 2, view.height / 2);
-  for (let i = 0; i < 12 && (await zoom(page, mine.id)) < 1.6; i++)
+  for (let i = 0; i < 12 && (await zoom(page, mine.id)) < 1.6; i++) {
+    const before = await zoom(page, mine.id);
     await page.mouse.wheel(0, -200);
+    // Wheel delivery can finish before Phaser draws its new camera. Wait for
+    // this step (including the zoom clamp), then its completed render.
+    await expect
+      .poll(() => zoom(page, mine.id))
+      .toBeCloseTo(Math.min(1.6, before * 1.1), 5);
+    await drawnView(page);
+  }
   expect(await zoom(page, mine.id)).toBeGreaterThanOrEqual(1.6);
 
   // A left click on the rifle alone selects the tower.
