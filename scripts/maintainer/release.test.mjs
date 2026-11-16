@@ -69,7 +69,7 @@ function fixture(t) {
     setLive: (value) => (live = value),
   };
 }
-test("a completed release is idempotent and a pending one blocks the next ordinary merge", async (t) => {
+test("a completed release is idempotent and a pending gallery holds the next release, independently of integration", async (t) => {
   const f = fixture(t);
   assert.equal((await publishRelease(f.io)).status, "published");
   assert.deepEqual(f.calls, [
@@ -87,7 +87,8 @@ test("a completed release is idempotent and a pending one blocks the next ordina
     ...f.ledger.state,
     attempt: { revision: next, phase: "capturing-failed" },
   };
-  assert.throws(() => assertMayMerge(pending), /recovery/);
+  assertMayMerge(pending);
+  assert.throws(() => assertMayPublish(pending, fixed), /pending release/);
   assertMayMerge(pending, true);
 });
 test("failed live verification restores the prior version and persists quarantine across the next cycle", async (t) => {
@@ -110,7 +111,7 @@ test("failed live verification restores the prior version and persists quarantin
     "frozen",
   );
   assert.deepEqual(f.calls, []);
-  assert.throws(() => assertMayMerge(reloaded.state), /recovery/);
+  assertMayMerge(reloaded.state);
 });
 test("capture failure is repaired without redeploying; source and actual production remain the same", async (t) => {
   const f = fixture(t),
@@ -120,12 +121,42 @@ test("capture failure is repaired without redeploying; source and actual product
   };
   await assert.rejects(publishRelease(f.io), /Selector/);
   assert.equal(f.live(), next);
-  assert.throws(() => assertMayMerge(f.ledger.state), /recovery/);
+  assertMayMerge(f.ledger.state);
   f.calls.length = 0;
   f.io.capture = capture;
   await publishRelease(f.io);
   assert.deepEqual(f.calls, ["verify", "verify-live", "capture", "archive"]);
   assert.equal(f.ledger.state.attempt.phase, "complete");
+});
+test("a pinned pending gallery survives restart and main advancing, without deployment or capture of the newer main", async (t) => {
+  const f = fixture(t),
+    capture = f.io.capture;
+  f.io.capture = async () => {
+    throw new Error("Capture unavailable");
+  };
+  await assert.rejects(publishRelease(f.io), /Capture unavailable/);
+  const quarantineBefore = [...f.ledger.state.quarantined];
+  f.head(fixed);
+  f.calls.length = 0;
+  f.io.capture = async (sha, result) => {
+    assert.equal(sha, next);
+    assert.equal(result.main, next);
+    await capture();
+  };
+  const reloaded = new ReleaseLedger(f.directory);
+  const released = await publishRelease({ ...f.io, ledger: reloaded });
+  assert.equal(released.revision, next);
+  assert.equal(f.live(), next);
+  assert.deepEqual(f.calls, ["verify", "verify-live", "capture", "archive"]);
+  assert.equal(reloaded.state.lastGood.revision, next);
+  assert.deepEqual(reloaded.state.quarantined, quarantineBefore);
+  f.calls.length = 0;
+  f.io.capture = capture;
+  assert.equal(
+    (await publishRelease({ ...f.io, ledger: reloaded })).revision,
+    fixed,
+  );
+  assert.ok(f.calls.includes("deploy"));
 });
 test("external rollback is preserved and a new fully verified repair can resume publishing", async (t) => {
   const f = fixture(t);
@@ -189,4 +220,25 @@ test("manual freezes survive restart and cannot be bypassed by ordinary publicat
     () => assertMayPublish(ledger.state, next, true),
     /operator hold/,
   );
+});
+test("unavailable local verification defers publication without quarantining source or clearing an existing freeze", async (t) => {
+  const f = fixture(t);
+  f.io.verify = async () => {
+    throw Object.assign(new Error("SSD disconnected"), {
+      integrationUnavailable: true,
+    });
+  };
+  await assert.rejects(publishRelease(f.io), /SSD/);
+  assert.equal(f.ledger.state.mode, "active");
+  assert.deepEqual(f.ledger.state.quarantined, []);
+  assert.equal(f.ledger.state.attempt.phase, "verifying-failed");
+  f.ledger.save(
+    "incident",
+    freezeRelease(f.ledger.state, next, "Existing source failure", true),
+  );
+  f.head(fixed);
+  await assert.rejects(publishRelease(f.io, { recovery: true }), /SSD/);
+  assert.equal(f.ledger.state.mode, "frozen");
+  assert.deepEqual(f.ledger.state.quarantined, [next]);
+  assert.equal(f.live(), old);
 });

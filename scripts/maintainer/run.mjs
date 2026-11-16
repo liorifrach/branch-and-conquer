@@ -46,6 +46,15 @@ import { staticPublisherConfig } from "./publisher-config.mjs";
 import { matchEvidence } from "./match-evidence.mjs";
 import { readArtifact } from "./artifacts.mjs";
 import { storagePath, workspaceStorage } from "./storage.mjs";
+import {
+  IntegrationLedger,
+  assertMayVerifyMain,
+  verifiedIntegration,
+  failedIntegration,
+  pendingIntegration,
+  unavailableIntegration,
+  assertHealthyMain,
+} from "./integration-state.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const STATE = resolve(ROOT, "output/maintainer");
@@ -67,7 +76,7 @@ const [action, ...args] = process.argv.slice(2);
 const [number, ...flags] = args;
 const option = (name) =>
   args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
-let ledger;
+let ledger, integration;
 const { api, token } = await personalClient();
 const hash = (data) => createHash("sha256").update(data).digest("hex");
 const load = (path) =>
@@ -84,8 +93,11 @@ function run(command, args, options = {}) {
     ...options,
   });
   if (result.error) throw result.error;
-  if (result.status !== 0)
-    throw new Error(`${command} failed (${result.status})`);
+  if (result.status !== 0) {
+    const error = new Error(`${command} failed (${result.status})`);
+    error.exitCode = result.status;
+    throw error;
+  }
   return result.stdout?.trim();
 }
 function git(args, cwd, authenticated = false) {
@@ -218,7 +230,7 @@ async function verify(sha, ref, metadata, requirements = requirementsFor([])) {
   const { dir, work } = prepare(sha, ref);
   const resultPath = resolve(dir, "result.json");
   const cached = load(resultPath);
-  const fullMatch = requirements.fullMatch || flags.includes("--full-match");
+  const fullMatch = requirements.fullMatch || args.includes("--full-match");
   function cachedMatch() {
     try {
       return (
@@ -302,18 +314,28 @@ async function verify(sha, ref, metadata, requirements = requirementsFor([])) {
         `Running ${command} (container has no external network or host credentials)`,
       );
       const started = Date.now();
-      if (command === "pnpm test:match") {
-        rmSync(resolve(work, "output/full-match-report.json"), { force: true });
-        container(
-          work,
-          "PLAYWRIGHT_JSON_OUTPUT_NAME=output/full-match-report.json pnpm test:match --reporter=json",
-          "none",
-          fd,
-        );
-        result.matchEvidence = matchEvidence(
-          readArtifact(work, "output/full-match-report.json"),
-        );
-      } else container(work, command, "none", fd);
+      try {
+        if (command === "pnpm test:match") {
+          rmSync(resolve(work, "output/full-match-report.json"), {
+            force: true,
+          });
+          container(
+            work,
+            "PLAYWRIGHT_JSON_OUTPUT_NAME=output/full-match-report.json pnpm test:match --reporter=json",
+            "none",
+            fd,
+          );
+          result.matchEvidence = matchEvidence(
+            readArtifact(work, "output/full-match-report.json"),
+          );
+        } else container(work, command, "none", fd);
+      } catch (error) {
+        // Docker setup/provider/resource failures are not evidence of a code
+        // regression. A completed command's failing checks are.
+        if (error.exitCode > 0 && error.exitCode < 125)
+          error.failedCheck = command;
+        throw error;
+      }
       result.checks.push({
         command,
         exitCode: 0,
@@ -470,6 +492,50 @@ async function commitRequirements(sha) {
   }
   return requirementsFor(files);
 }
+async function verifyMain(sha = undefined) {
+  const revision = sha ?? (await mainRef());
+  if (revision !== (await mainRef()))
+    throw new Error("Only current main can establish integration health");
+  assertMayVerifyMain(integration.state, ledger.state, revision);
+  const commit = await api(`${repoPath}/git/commits/${revision}`);
+  const requirements = await commitRequirements(revision);
+  let result;
+  try {
+    result = await verify(revision, revision, { main: revision }, requirements);
+  } catch (error) {
+    if (error.failedCheck) {
+      integration.save(
+        "main-verification-failed",
+        failedIntegration(
+          integration.state,
+          revision,
+          `${error.failedCheck}: ${error.message}`,
+        ),
+      );
+    } else {
+      integration.save(
+        "main-verification-unavailable",
+        unavailableIntegration(
+          integration.state,
+          revision,
+          commit.tree.sha,
+          error.message,
+        ),
+      );
+      error.integrationUnavailable = true;
+    }
+    throw error;
+  }
+  if ((await mainRef()) !== revision)
+    throw new Error(
+      "Main changed during verification; inspect the new revision",
+    );
+  integration.save(
+    "main-verified",
+    verifiedIntegration(integration.state, revision, commit.tree.sha, result),
+  );
+  return { ...result, requirements };
+}
 function releaseIO() {
   return {
     ledger,
@@ -494,13 +560,11 @@ function releaseIO() {
       );
     },
     async verify(sha) {
+      if (sha === (await mainRef())) return verifyMain(sha);
+      // Reconcile an already-started release after main advanced. Its exact
+      // snapshot/requirements remain mandatory; it cannot mark new main healthy.
       const requirements = await commitRequirements(sha);
-      const result = await verify(
-        sha,
-        "refs/heads/main",
-        { main: sha },
-        requirements,
-      );
+      const result = await verify(sha, sha, { main: sha }, requirements);
       return { ...result, requirements };
     },
     async deploy(result) {
@@ -625,6 +689,7 @@ async function cleanup() {
       ledger.state.attempt?.revision,
       ledger.state.attempt?.previousGood?.revision,
       ledger.state.rollback?.revision,
+      integration.state.current?.revision,
     ].filter(Boolean),
   );
   for (let page = 1; ; page++) {
@@ -677,6 +742,7 @@ save(resolve(lock, "owner.json"), {
 });
 try {
   ledger = new ReleaseLedger(STATE);
+  integration = new IntegrationLedger(STATE);
   if (action === "scan") {
     const queue = [];
     for (let page = 1; ; page++) {
@@ -751,6 +817,7 @@ try {
     const recovery = args.includes("--recovery");
     if (
       recovery &&
+      integration.state.current?.status !== "failed" &&
       ledger.state.mode !== "frozen" &&
       (!ledger.state.attempt || ledger.state.attempt.phase === "complete")
     )
@@ -870,17 +937,22 @@ try {
     console.log(`Submitted ${event} review on ${head} as dk8827`);
   } else if (action === "merge") {
     const recovery = args.includes("--recovery");
-    assertMayMerge(ledger.state, recovery);
+    assertMayMerge(
+      ledger.state,
+      recovery,
+      integration.state.current?.status === "failed",
+    );
     if (!ledger.state.lastGood)
       throw new Error(
         "Initialize the current known-good production baseline with publish-main before merging",
       );
     await ensureHistoryProtection(api, repoPath, true);
     const { pr, tree } = await candidate(api, number);
-    if (pr.base.sha !== ledger.state.lastGood.revision && !recovery)
-      throw new Error(
-        "Current main has not completed release verification; publish or recover it before another merge",
-      );
+    if (!recovery) {
+      await verifyMain(pr.base.sha);
+      const base = await api(`${repoPath}/git/commits/${pr.base.sha}`);
+      assertHealthyMain(integration.state, pr.base.sha, base.tree.sha);
+    }
     const changedFiles = await filesFor(api, number);
     const requirements = requirementsFor(changedFiles);
     const matched = matchingReceipt(
@@ -940,6 +1012,14 @@ try {
     if (!merged.merged) throw new Error("GitHub declined the merge");
     const actual = await api(`${repoPath}/git/commits/${merged.sha}`);
     if (actual.tree.sha !== tree) {
+      integration.save(
+        "merged-tree-mismatch",
+        failedIntegration(
+          integration.state,
+          merged.sha,
+          "Merged tree differs from the reviewed and tested tree",
+        ),
+      );
       ledger.save(
         "merged-tree-mismatch",
         freezeRelease(
@@ -953,10 +1033,25 @@ try {
         "Merged tree differs from tested tree; publication is frozen pending verified repair",
       );
     }
+    integration.save(
+      "merged-main-pending",
+      pendingIntegration(integration.state, merged.sha, tree),
+    );
     console.log(`Merged verified PR #${number}: ${merged.sha}`);
   } else if (action === "release-status")
     console.log(JSON.stringify(ledger.state, null, 2));
-  else if (action === "protect-history") {
+  else if (action === "integration-status")
+    console.log(JSON.stringify(integration.state, null, 2));
+  else if (action === "verify-main") {
+    const result = await verifyMain();
+    console.log(
+      JSON.stringify({
+        revision: result.main,
+        passed: result.passed,
+        evidence: resolve(result.dir, "result.json"),
+      }),
+    );
+  } else if (action === "protect-history") {
     await ensureHistoryProtection(api, repoPath, true);
     console.log(
       "History writes are limited to the personal publisher; deletion and force pushes are blocked",
@@ -1033,7 +1128,7 @@ try {
   else if (action === "preview") await publish(true);
   else
     throw new Error(
-      "Usage: scan | test-pr N [--full-match] | review-controls N --review-file FILE [--recovery] | review N --head SHA --event EVENT --review-file FILE | attest N --review-file FILE | note-review N | update-branch N | retry-gate N | merge N [--recovery] | publish-main [--recovery] | release-status | storage-status | freeze --reason-file FILE | resume --reason-file FILE | rollback --reason-file FILE [--revision SHA] | protect-history | cleanup [--apply] | sync-main | preview N",
+      "Usage: scan | test-pr N [--full-match] | review-controls N --review-file FILE [--recovery] | review N --head SHA --event EVENT --review-file FILE | attest N --review-file FILE | note-review N | update-branch N | retry-gate N | merge N [--recovery] | verify-main [--full-match] | integration-status | publish-main [--recovery] | release-status | storage-status | freeze --reason-file FILE | resume --reason-file FILE | rollback --reason-file FILE [--revision SHA] | protect-history | cleanup [--apply] | sync-main | preview N",
     );
 } finally {
   rmSync(lock, { recursive: true, force: true });
