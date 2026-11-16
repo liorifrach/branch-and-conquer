@@ -20,7 +20,7 @@ interface EntityPresentation {
   barrel?: { pivotY: number; length: number; width: number };
   /** Shows a ring around the barrel's pivot that fills until the next shot. */
   reloadRing?: boolean;
-  /** `heavy` shots draw a thicker, longer-lived tracer. */
+  /** `heavy` shots draw a thicker tracer and play a lower sound. */
   tracer?: "light" | "heavy";
 }
 

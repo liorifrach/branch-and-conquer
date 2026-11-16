@@ -17,7 +17,7 @@ export function mountLayout(root: HTMLElement): void {
   <main class="command-layout">
     <section class="battlefield" aria-label="Battlefield">
       <div id="game" aria-label="Real-time strategy battlefield"></div>
-      <div class="map-heading"><span class="live-dot"></span><span>VERDANT DIVIDE<small>40 × 28 · FULL VISIBILITY</small></span></div>
+      <div class="map-heading"><span class="live-dot"></span><span>VERDANT DIVIDE<small>40 × 28 · FULL VISIBILITY</small><span id="control-hint" hidden></span></span></div>
       <button class="map-home" id="home" title="Focus headquarters (H)" disabled>⌖ <span>Headquarters</span> <kbd>H</kbd></button>
       ${controlGroupBar()}
       <div class="minimap-panel"><div class="camera-guide">WASD <span>Pan</span> · SCROLL <span>Zoom</span></div><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the whole battlefield. Click or drag to move the camera."></canvas></div>
@@ -46,7 +46,7 @@ export function mountLayout(root: HTMLElement): void {
       <button id="select-army" class="army-button">Select combat units <span id="army-count">03</span></button>
     </aside>
   </main>
-  <footer class="statusbar"><div><span class="status-dot"></span><span id="message" role="status">Ready to take the field.</span></div><span>CLICK <b>Select</b> <span class="footer-gap">RIGHT CLICK <b>Order</b></span> <span class="footer-gap">SHIFT <b>Add to selection</b></span></span></footer>
+  <footer class="statusbar"><div><span class="status-dot"></span><span id="message" role="status">Ready to take the field.</span></div><button id="toggle-control-hint" type="button" aria-controls="control-hint" aria-expanded="true" hidden>Hide control hint</button></footer>
   ${mainMenu()}
   <div id="result-screen" class="screen-overlay" hidden><section class="start-card"><span class="eyebrow">SKIRMISH COMPLETE</span><h2 id="result-title">Victory.</h2><p id="result-description"></p><div class="result-stats"><div><strong id="result-gathered">0</strong><span>Credits gathered</span></div><div><strong id="result-produced">0</strong><span>Units produced</span></div></div><button id="restart" class="primary-button">Play again <span>↗</span></button><button id="result-menu" class="secondary-button result-menu">Main menu</button></section></div>
   ${helpDialog()}

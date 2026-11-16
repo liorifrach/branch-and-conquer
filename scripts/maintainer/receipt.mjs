@@ -1,5 +1,6 @@
 import {
   POLICY_VERSION,
+  browserTiming,
   requirementsFor,
   requirementsDigest,
   matchingControlReview,
@@ -49,6 +50,8 @@ export function matchingReceipt(
             (check) => check.command === command && check.exitCode === 0,
           ),
         ) &&
+        browserTiming(receipt.checks, receipt.fullMatch === true).seconds <=
+          requirements.browserBudgetSeconds &&
         (!requirements.fullMatch ||
           (receipt.fullMatch === true &&
             Number.isSafeInteger(receipt.matchEvidence?.passedTests) &&

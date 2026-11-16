@@ -9,24 +9,34 @@ export function enableAudio(value: boolean): void {
 export function setVolume(percent: number): void {
   volume = Math.min(100, Math.max(0, percent)) / 100;
 }
-export function sound(kind: "order" | "shot" | "produced" | "destroyed"): void {
+export function sound(
+  kind: "order" | "shot" | "heavy-shot" | "produced" | "destroyed",
+): void {
   if (!enabled || volume <= 0) return;
   context ??= new AudioContext();
   if (context.state === "suspended") void context.resume();
   const oscillator = context.createOscillator(),
     gain = context.createGain();
   const duration =
-    kind === "destroyed" ? 0.18 : kind === "produced" ? 0.12 : 0.045;
+    kind === "destroyed"
+      ? 0.18
+      : kind === "produced" || kind === "heavy-shot"
+        ? 0.12
+        : 0.045;
   const frequency =
     kind === "shot"
       ? 180
-      : kind === "destroyed"
-        ? 75
-        : kind === "produced"
-          ? 620
-          : 440;
+      : kind === "heavy-shot"
+        ? 95
+        : kind === "destroyed"
+          ? 75
+          : kind === "produced"
+            ? 620
+            : 440;
   oscillator.type =
-    kind === "shot" || kind === "destroyed" ? "triangle" : "sine";
+    kind === "shot" || kind === "heavy-shot" || kind === "destroyed"
+      ? "triangle"
+      : "sine";
   oscillator.frequency.setValueAtTime(frequency, context.currentTime);
   oscillator.frequency.exponentialRampToValueAtTime(
     frequency * 0.5,

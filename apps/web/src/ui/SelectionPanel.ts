@@ -13,6 +13,7 @@ import { view } from "../game/session";
 import { describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
 import { drawPortrait } from "../art/portraits";
+import { updateControlHint } from "./control-hint";
 export class SelectionPanel {
   private portraitKey = "";
   constructor(private readonly scene: Phaser.Scene) {}
@@ -84,6 +85,8 @@ export class SelectionPanel {
     const airstrike = $<HTMLButtonElement>("airstrike");
     airstrike.hidden = selected.length !== 1 || first?.kind !== "headquarters";
     const targeting = targetingAirstrike();
+    const placement = placingBuilding();
+    updateControlHint(selected, targeting, !!placement);
     airstrike.setAttribute("aria-pressed", String(targeting));
     airstrike.classList.toggle("active", targeting);
     if (!airstrike.hidden && first) {
@@ -110,7 +113,7 @@ export class SelectionPanel {
     $("attack-move").classList.toggle("active", view.attackMode);
     $("game").classList.toggle(
       "attack-cursor",
-      view.attackMode || targeting || !!placingBuilding(),
+      view.attackMode || targeting || !!placement,
     );
   }
 }
