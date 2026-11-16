@@ -18,7 +18,9 @@ import {
 import { SkirmishOpponent } from "@bac/computer-ai";
 import {
   BUILD_RADIUS_TILES,
+  CONSTRUCTIBLE_KINDS,
   DEFINITIONS,
+  FOOTPRINT,
   tileCenter,
   validateDefinitions,
 } from "@bac/content";
@@ -296,6 +298,52 @@ describe("fog of war: orders on unexplored ground", () => {
         sentinelId: sentinel.id,
       }),
     ).toEqual({ ok: true });
+  });
+
+  it("refuses mines wherever the enemy could build, so placement never finds one", () => {
+    for (const owner of [0, 1] as const) {
+      const state = bareGame();
+      state.players[owner].credits = 1000;
+      const enemy = owner === 0 ? 1 : 0;
+      const sentinel = spawnEntity(state, "soldier", owner, tileCenter(20, 10));
+      const mineAt = (tileX: number, tileY: number) => {
+        Object.assign(sentinel, tileCenter(tileX, tileY));
+        return validateCommand(state, {
+          type: "place-mine",
+          playerId: owner,
+          tick: state.tick,
+          sentinelId: sentinel.id,
+        });
+      };
+      // Every tile any enemy building could cover from a legal site centre.
+      const home = tileOf(headquarters(state, enemy)!);
+      const covered = new Set<string>();
+      for (const kind of CONSTRUCTIBLE_KINDS) {
+        const half = FOOTPRINT[kind];
+        for (let y = 0; y < state.map.height; y++)
+          for (let x = 0; x < state.map.width; x++)
+            if (
+              Math.hypot(x - home.tileX, y - home.tileY) <= BUILD_RADIUS_TILES
+            )
+              for (let dy = -half; dy <= half; dy++)
+                for (let dx = -half; dx <= half; dx++)
+                  covered.add(`${x + dx},${y + dy}`);
+      }
+      expect(covered.size).toBeGreaterThan(150);
+      for (const tile of covered) {
+        const [x, y] = tile.split(",").map(Number) as [number, number];
+        if (x < 0 || y < 0 || x >= state.map.width || y >= state.map.height)
+          continue;
+        expect(mineAt(x, y)).toEqual({
+          ok: false,
+          reason: "Too close to the enemy base.",
+        });
+      }
+      // The middle of the map, and the owner's own base, stay open.
+      expect(mineAt(20, 14)).toEqual({ ok: true });
+      const own = tileOf(headquarters(state, owner)!);
+      expect(mineAt(own.tileX, own.tileY + 3)).toEqual({ ok: true });
+    }
   });
 
   it("lets an airstrike fly blind onto unexplored ground", () => {

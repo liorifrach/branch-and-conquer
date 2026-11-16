@@ -26,6 +26,7 @@ export {
   buildReadiness,
   footprintTiles,
   placementCheck,
+  inBuildArea,
   siteCheck,
   underConstruction,
 } from "./buildings/placement";
