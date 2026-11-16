@@ -2,6 +2,7 @@ import type { Entity, GameState, PlayerId, Point } from "@bac/shared";
 import { isBuilding, tileOf, footprintCovers } from "./buildings/occupancy";
 import { FOOTPRINT } from "@bac/content";
 import { isExplored } from "./systems/vision";
+import { inBuildArea } from "./buildings/placement";
 
 /** The `entityId` of an observed event whose source is on unexplored ground. */
 export const HIDDEN_SOURCE = 0;
@@ -41,7 +42,10 @@ export function canObserve(
  * the screen both read this, so neither sees more than the other could.
  *
  * - Enemy entities and crystal deposits appear only on explored tiles.
- * - Mines are hidden from the other player, even on explored tiles.
+ * - Mines are hidden from the other player, even on explored tiles, except
+ *   inside that player's own build area. No new mine may be laid there, so
+ *   this only shows mines from older snapshots, which building placement
+ *   would otherwise detect.
  * - Only the player's own pending commands, credits and exploration are kept.
  * - Another player's battle events appear when they start or end on an
  *   explored tile. An end on unexplored ground is moved onto the visible end,
@@ -74,7 +78,9 @@ export function observe(
       deposits: state.map.deposits.filter(seen),
     },
     entities: state.entities.filter((e) => canObserve(state, player, e)),
-    mines: state.mines.filter((m) => m.owner === player),
+    mines: state.mines.filter(
+      (m) => m.owner === player || inBuildArea(state, player, m.tileX, m.tileY),
+    ),
     commands: state.commands.filter((c) => c.playerId === player),
     events: state.events.flatMap((e) => {
       if (e.owner === player) return [e];

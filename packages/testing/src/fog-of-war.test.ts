@@ -3,12 +3,14 @@ import {
   canObserve,
   createGame,
   HIDDEN_SOURCE,
+  inBuildArea,
   hashState,
   headquarters,
   isExplored,
   observe,
   restore,
   serialize,
+  siteCheck,
   spawnEntity,
   step,
   submitCommand,
@@ -131,16 +133,26 @@ describe("fog of war: what each player may know", () => {
 
   it("hides the other side's mines even on explored ground", () => {
     const state = createGame();
+    // Both sides explore the middle of the map, outside either build area.
+    for (const owner of [0, 1] as const) {
+      const scout = state.entities.find(
+        (e) => e.owner === owner && e.kind === "soldier",
+      )!;
+      moveTo(state, scout.id, 20, 14);
+    }
     state.mines.push(
-      { owner: 1, tileX: 6, tileY: 13 },
-      { owner: 0, tileX: 7, tileY: 13 },
+      { owner: 1, tileX: 21, tileY: 14 },
+      { owner: 0, tileX: 19, tileY: 14 },
     );
-    expect(isExplored(state, 0, 6, 13)).toBe(true);
+    for (const player of [0, 1] as const) {
+      expect(isExplored(state, player, 21, 14)).toBe(true);
+      expect(isExplored(state, player, 19, 14)).toBe(true);
+    }
     expect(observe(state, 0).mines).toEqual([
-      { owner: 0, tileX: 7, tileY: 13 },
+      { owner: 0, tileX: 19, tileY: 14 },
     ]);
     expect(observe(state, 1).mines).toEqual([
-      { owner: 1, tileX: 6, tileY: 13 },
+      { owner: 1, tileX: 21, tileY: 14 },
     ]);
   });
 
@@ -398,6 +410,30 @@ describe("fog of war: snapshots and replays", () => {
     const restored = restore(JSON.stringify(old));
     expect(isExplored(restored, 0, 20, 14)).toBe(true);
     expect(isExplored(restored, 1, 20, 14)).toBe(false);
+  });
+
+  it("keeps an older snapshot's enemy mine in your build area, and shows it to you", () => {
+    // Before this rule, a mine could be laid next to the enemy base. Such a
+    // snapshot still loads with every mine kept; the one inside blue's build
+    // area is shown to blue, since building placement would find it anyway.
+    const state = createGame();
+    const legacy = { owner: 1 as const, tileX: 9, tileY: 15 },
+      far = { owner: 1 as const, tileX: 20, tileY: 14 };
+    expect(siteCheck(state, 0, "turret", legacy.tileX, legacy.tileY)).toEqual({
+      ok: true,
+    });
+    const old = JSON.parse(serialize(state)) as Partial<GameState>;
+    delete old.explored;
+    old.mines = [legacy, far];
+    const restored = restore(JSON.stringify(old));
+    expect(restored.mines).toEqual([legacy, far]);
+    for (let i = 0; i < 20; i++) step(restored);
+    expect(restored.mines).toEqual([legacy, far]);
+    // Blue sees the old mine at its base, and never the one on the route.
+    expect(observe(restored, 0).mines).toEqual([legacy]);
+    expect(observe(restored, 1).mines).toEqual([legacy, far]);
+    // A new mine there is still refused.
+    expect(inBuildArea(restored, 0, legacy.tileX, legacy.tileY)).toBe(true);
   });
 
   it.each([

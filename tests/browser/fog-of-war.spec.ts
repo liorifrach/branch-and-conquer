@@ -198,3 +198,138 @@ test("scouting reveals ground on the field and the minimap, and it stays reveale
   expect(await minimapShroud(page, 20, 14)).toBe(false);
   expect(errors).toEqual([]);
 });
+
+/** The far crystal field north of the map's centre, unexplored at start. */
+const FIELD = { id: 3, tileX: 20, tileY: 7 };
+
+/**
+ * Staged exploration, not gameplay: marks blue's explored tiles around the
+ * crystal field, all within three tiles of it, and either leaves the field's
+ * own tile unexplored (a shroud edge right at the field) or explores it too.
+ */
+async function exploreAroundField(page: Page, includeField: boolean) {
+  await page.evaluate(
+    async ([fx, fy, include]) => {
+      const session = "/src/game/session.ts";
+      const { view } = (await import(/* @vite-ignore */ session)) as {
+        view: { state: { explored: number[][]; map: { width: number } } };
+      };
+      const { width } = view.state.map;
+      for (let y = fy! - 3; y <= fy! + 3; y++)
+        for (let x = fx! - 3; x <= fx! + 3; x++)
+          if (include || x !== fx || y !== fy)
+            view.state.explored[0]![y * width + x] = 1;
+    },
+    [FIELD.tileX, FIELD.tileY, includeField] as const,
+  );
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
+}
+
+/** Bright crystal-green pixels drawn around the field, from a screenshot. */
+async function fieldCrystals(page: Page): Promise<number> {
+  const centre = await screenOf(page, tileCentre(FIELD.tileX, FIELD.tileY)),
+    edge = await screenOf(page, tileCentre(FIELD.tileX + 1, FIELD.tileY));
+  // Three tiles wide and high around the field: its tile and every neighbour.
+  const tile = edge.x - centre.x;
+  const png = await page.screenshot({
+    clip: {
+      x: Math.round(centre.x - 1.5 * tile),
+      y: Math.round(centre.y - 1.5 * tile),
+      width: Math.round(3 * tile),
+      height: Math.round(3 * tile),
+    },
+  });
+  return page.evaluate(
+    async (data) => {
+      const image = await createImageBitmap(
+        new Blob([new Uint8Array(data)], { type: "image/png" }),
+      );
+      const context = new OffscreenCanvas(image.width, image.height).getContext(
+        "2d",
+      )!;
+      context.drawImage(image, 0, 0);
+      const pixels = context.getImageData(0, 0, image.width, image.height).data;
+      let count = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const r = pixels[i]!,
+          g = pixels[i + 1]!,
+          b = pixels[i + 2]!;
+        if (g > 150 && g > r + 15 && g > b + 50) count++;
+      }
+      return count;
+    },
+    [...png],
+  );
+}
+
+/** Selects a blue Harvester with a native click on it. */
+async function selectHarvester(page: Page): Promise<number> {
+  const harvester = (await snapshot(page)).state.entities.find(
+    (e) => e.owner === 0 && e.kind === "harvester",
+  )!;
+  await focus(page, harvester);
+  const at = (await page.evaluate(
+    (id) => window.__BAC__!.screenPoint(id),
+    harvester.id,
+  ))!;
+  await page.mouse.click(at.x, at.y);
+  await expect
+    .poll(async () => (await snapshot(page)).selected)
+    .toEqual([harvester.id]);
+  return harvester.id;
+}
+
+/** Right-clicks the field's centre; returns the Harvester's new order. */
+async function rightClickField(page: Page, harvesterId: number) {
+  const field = tileCentre(FIELD.tileX, FIELD.tileY);
+  await focus(page, field);
+  const at = await screenOf(page, field);
+  const before = (await snapshot(page)).state.tick;
+  await page.mouse.click(at.x, at.y, { button: "right" });
+  await expect
+    .poll(async () => (await snapshot(page)).state.tick)
+    .toBeGreaterThan(before + 1);
+  return (await snapshot(page)).state.entities.find(
+    (e) => e.id === harvesterId,
+  )!.order;
+}
+
+test("a crystal field at the shroud edge stays wholly hidden until discovered", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await start(page);
+  const { state } = await snapshot(page);
+  const deposit = state.map.deposits.find((d) => d.id === FIELD.id)!;
+  expect(deposit).toMatchObject(tileCentre(FIELD.tileX, FIELD.tileY));
+  expect(state.explored[0][FIELD.tileY * state.map.width + FIELD.tileX]).toBe(
+    0,
+  );
+
+  // Every neighbouring tile explored, the field's own tile not. Its crystals
+  // reach onto those neighbours, and none of them may show there.
+  await exploreAroundField(page, false);
+  await focus(page, tileCentre(FIELD.tileX, FIELD.tileY));
+  expect(await fieldCrystals(page), "no crystal peeks out").toBeLessThan(10);
+  expect(await minimapShroud(page, FIELD.tileX, FIELD.tileY)).toBe(true);
+  // A Harvester's right-click there is a move, not a harvest order.
+  const harvester = await selectHarvester(page);
+  expect((await rightClickField(page, harvester)).type).toBe("move");
+
+  // Discovered: the whole field appears on the battlefield and the minimap,
+  // and the same right-click now sends the Harvester to harvest it.
+  await exploreAroundField(page, true);
+  await focus(page, tileCentre(FIELD.tileX, FIELD.tileY));
+  await expect
+    .poll(() => fieldCrystals(page), { message: "the field is drawn" })
+    .toBeGreaterThan(300);
+  await expect
+    .poll(() => minimapShroud(page, FIELD.tileX, FIELD.tileY))
+    .toBe(false);
+  expect(await rightClickField(page, harvester)).toMatchObject({
+    type: "harvest",
+    depositId: FIELD.id,
+  });
+  expect(errors).toEqual([]);
+});
