@@ -1,0 +1,61 @@
+import type { Entity } from "@bac/shared";
+import { DEFINITIONS } from "@bac/content";
+import { isUnit } from "@bac/simulation";
+import { view } from "../game/session";
+import { settings, updateSettings } from "../settings";
+import { $ } from "./dom";
+
+export function bindControlHint(): void {
+  const toggle = $("toggle-control-hint");
+  toggle.addEventListener("click", () =>
+    updateSettings({ showControlHints: !settings().showControlHints }),
+  );
+  // Let the focused button keep its native Space activation. The battlefield
+  // otherwise captures the key at window level for its pause shortcut.
+  const keepSpaceOnButton = (event: KeyboardEvent) => {
+    if (event.code === "Space") event.stopPropagation();
+  };
+  toggle.addEventListener("keydown", keepSpaceOnButton);
+  toggle.addEventListener("keyup", keepSpaceOnButton);
+}
+
+function nextAction(
+  selected: Entity[],
+  airstrike: boolean,
+  placement: boolean,
+): string {
+  if (airstrike) return "Click the center of the airstrike. Esc cancels.";
+  if (placement)
+    return "Click open ground near headquarters to build. Esc cancels.";
+  if (view.attackMode)
+    return selected.some(isUnit)
+      ? "Click a destination to attack-move. Esc cancels."
+      : "Press Esc to leave attack-move, then select your units.";
+  if (selected.length === 1 && selected[0]?.kind === "headquarters")
+    return "Train units in Base production. Right-click ground to set a rally point for combat units.";
+  if (selected.some((e) => isUnit(e) && DEFINITIONS[e.kind].damage > 0))
+    return "Right-click ground to move or an enemy to attack. E: attack-move. Shift + 1–9: save a group.";
+  if (selected.some((e) => e.kind === "harvester"))
+    return "Right-click crystals to harvest or ground to move.";
+  return "Click a unit to select it. Shift-click to add units or drag to select a group.";
+}
+
+export function updateControlHint(
+  selected: Entity[],
+  airstrike: boolean,
+  placement: boolean,
+): void {
+  const toggle = $("toggle-control-hint");
+  const hint = $("control-hint");
+  const inPlay =
+    view.started && !view.paused && view.state.outcome === "playing";
+  const expanded = settings().showControlHints;
+  toggle.hidden = !inPlay;
+  hint.hidden = !inPlay || !expanded;
+  const label = expanded ? "Hide control hint" : "Show control hint";
+  if (toggle.textContent !== label) toggle.textContent = label;
+  toggle.setAttribute("aria-expanded", String(expanded));
+  if (hint.hidden) return;
+  const message = nextAction(selected, airstrike, placement);
+  if (hint.textContent !== message) hint.textContent = message;
+}
