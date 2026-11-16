@@ -209,6 +209,71 @@ describe("Medic healing", () => {
     ).toBe(true);
   });
 
+  it("keeps one cadence when orders switch between fighting and treating", () => {
+    const state = emptyField();
+    const medic = spawnEntity(state, "medic", 0, tileCenter(10, 10));
+    wounded(state, "soldier", 0, 10, 11, 100);
+    const target = dummy(state, 12, 10);
+    attack(state, [medic], target);
+    untilShot(state, medic);
+    const pulses: number[] = [state.tick - 1];
+    const record = () => {
+      for (const e of state.events)
+        if (
+          e.type === "heal-pulse" &&
+          e.entityId === medic.id &&
+          e.tick === state.tick - 1
+        )
+          pulses.push(e.tick);
+    };
+    // Right after a shot, switch to treating (stop), then back to fighting,
+    // then away again; no switch may release an early pulse.
+    const orders: (() => void)[] = [
+      () =>
+        submitCommand(state, {
+          type: "stop",
+          playerId: 0,
+          tick: state.tick,
+          entityIds: [medic.id],
+        }),
+      () => attack(state, [medic], target),
+      () =>
+        submitCommand(state, {
+          type: "stop",
+          playerId: 0,
+          tick: state.tick,
+          entityIds: [medic.id],
+        }),
+    ];
+    for (const order of orders) {
+      order();
+      for (let i = 0; i < 25; i++) {
+        step(state);
+        record();
+      }
+    }
+    const gaps = pulses.slice(1).map((tick, i) => tick - pulses[i]!);
+    expect(pulses.length).toBeGreaterThanOrEqual(3);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(
+      DEFINITIONS.medic.cooldown,
+    );
+  });
+
+  it("heals wounded Medics too, without two Medics doubling up", () => {
+    const state = emptyField();
+    const first = wounded(state, "medic", 0, 10, 10, 60);
+    const second = wounded(state, "medic", 0, 10, 11, 60);
+    advance(state, 4 * DEFINITIONS.medic.cooldown);
+    // Both Medics recover, one pulse per lockout: the first Medic (lower ID)
+    // acts first each time the lockout ends and heals both, so the second
+    // finds nobody healable and releases no pulse of its own.
+    const rounds = 4;
+    for (const medic of [first, second])
+      expect(medic.health).toBe(medic.maxHealth - 60 + rounds * HEAL.amount);
+    const heals = state.events.filter((e) => e.type === "heal");
+    expect(new Set(heals.map((e) => e.entityId))).toEqual(new Set([first.id]));
+  });
+
   it("can be produced at the headquarters and joins the rally like Sentinels", () => {
     const state = createGame();
     const hq = headquarters(state, 0)!;
@@ -361,6 +426,42 @@ describe("Medic healing", () => {
     expect(fight(sentinels(6), [...sentinels(4), "medic"])).toMatchObject({
       red: 0,
     });
+  });
+
+  /**
+   * Counterplay control: 5 Sentinels (◆450) focus the Medic of 4 Sentinels
+   * plus a Medic (◆480) first, then attack-move. Focus kills the Medic within
+   * a few seconds; in this staged layout the Medic's side still wins, so the
+   * measured value of focusing is a faster kill, not a reversed result.
+   */
+  it("can be focused down quickly by an attacker", () => {
+    const state = emptyField();
+    const attackers = sentinels(5).map((kind, i) =>
+      spawnEntity(state, kind, 0, tileCenter(15, 12 + i)),
+    );
+    const squad = [...sentinels(4), "medic" as Kind].map((kind, i) =>
+      spawnEntity(
+        state,
+        kind,
+        1,
+        tileCenter(kind === "medic" ? 20 : 19, 12 + i),
+      ),
+    );
+    const medic = squad.at(-1)!;
+    submitCommand(state, {
+      type: "attack-move",
+      playerId: 1,
+      tick: state.tick,
+      entityIds: squad.map((e) => e.id),
+      destination: tileCenter(15, 14),
+    });
+    attack(state, attackers, medic);
+    let ticks = 0;
+    while (state.entities.some((e) => e.id === medic.id) && ticks < 400) {
+      step(state);
+      ticks++;
+    }
+    expect(ticks).toBeLessThan(5 * 20);
   });
 
   it("does not let a Medic carry a tiny squad against an extra Sentinel", () => {
