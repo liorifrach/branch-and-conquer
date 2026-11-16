@@ -6,6 +6,7 @@ import {
   commentsFor,
   candidate,
   branchUpdateCandidate,
+  currentCandidateParents,
   repoPath,
 } from "./github.mjs";
 import { MARKER, MAINTAINER_ID } from "./receipt.mjs";
@@ -130,6 +131,17 @@ function branchFixture(change = {}) {
         parents: change.parents ?? [{ sha: main }, { sha: head }],
         tree: { sha: "e".repeat(40) },
       };
+    if (path.startsWith(`${repoPath}/compare/`)) {
+      const ancestor = path
+        .slice(`${repoPath}/compare/`.length)
+        .split("...")[0];
+      return (
+        change.ancestry ?? {
+          behind_by: ancestor === old ? 0 : 1,
+          merge_base_commit: { sha: ancestor === old ? old : "0".repeat(40) },
+        }
+      );
+    }
     throw new Error("Unexpected request " + path);
   };
   return { api, calls, main, head, old };
@@ -155,7 +167,7 @@ test("lagging base metadata can refresh a clean branch but cannot authorize stri
 
 test("branch refresh rejects wrong parents and PR/main races", async () => {
   const cases = [
-    { parents: [{ sha: "a".repeat(40) }, { sha: "c".repeat(40) }] },
+    { parents: [{ sha: "f".repeat(40) }, { sha: "c".repeat(40) }] },
     { parents: [{ sha: "b".repeat(40) }, { sha: "f".repeat(40) }] },
     { parents: [{ sha: "b".repeat(40) }] },
     { fresh: { head: { sha: "f".repeat(40) } } },
@@ -166,10 +178,54 @@ test("branch refresh rejects wrong parents and PR/main races", async () => {
     const f = branchFixture(change);
     await assert.rejects(
       branchUpdateCandidate(f.api, 7),
-      /clean merge candidate|changed before branch update/,
+      /clean current-head merge candidate|outside live main history|changed before branch update/,
     );
     assert.ok(f.calls.every((x) => x.method === "GET"));
   }
+});
+
+test("a cached synthetic parent must be a proven main ancestor before normal branch refresh", async () => {
+  const parents = [{ sha: "a".repeat(40) }, { sha: "c".repeat(40) }];
+  const f = branchFixture({ parents });
+  assert.equal((await branchUpdateCandidate(f.api, 7)).main, f.main);
+  for (const ancestry of [
+    { behind_by: 1, merge_base_commit: { sha: "a".repeat(40) } },
+    { behind_by: 0, merge_base_commit: { sha: "f".repeat(40) } },
+    {},
+  ]) {
+    await assert.rejects(
+      branchUpdateCandidate(branchFixture({ parents, ancestry }).api, 7),
+      /outside live main history/,
+    );
+  }
+  assert.ok(f.calls.every((x) => x.method === "GET"));
+});
+
+test("verification and the Actions gate reject a fully cached old-base tuple against live main", async () => {
+  const f = branchFixture({
+    parents: [{ sha: "a".repeat(40) }, { sha: "c".repeat(40) }],
+  });
+  await assert.rejects(candidate(f.api, 7), /merge candidate changed/);
+  const pr = { base: { sha: f.old }, head: { sha: f.head } },
+    commit = { parents: [{ sha: f.old }, { sha: f.head }] };
+  assert.equal(currentCandidateParents(pr, commit, f.main), false);
+  assert.equal(
+    currentCandidateParents(
+      { ...pr, base: { sha: f.main } },
+      { parents: [{ sha: f.main }, { sha: f.head }] },
+      f.main,
+    ),
+    true,
+  );
+  assert.equal(
+    currentCandidateParents(
+      { ...pr, base: { sha: f.main } },
+      { parents: [{ sha: f.main }, { sha: "f".repeat(40) }] },
+      f.main,
+    ),
+    false,
+  );
+  assert.equal(currentCandidateParents(pr, null, f.main), false);
 });
 
 test("branch refresh retains ready, open, conflict-free main-target and numeric PR guards", async () => {
