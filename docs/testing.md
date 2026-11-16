@@ -46,6 +46,18 @@ Both development and production also run `renderer-support.spec.ts`: actual disa
 
 The development smoke checks cover match startup, canvas selection and orders, production, pause, help, restart, and unexpected JavaScript exceptions at 1366×768 and 1920×1080. They observe state through a development-only read-only hook; that hook is absent from production builds.
 
+### Camera readiness before native clicks
+
+Development-only `screenPoint()` measurements describe the last drawn camera.
+After native minimap movement or wheel input, wait for `viewDrawn()` before
+calculating a pointer target. Use the normal five-second assertion deadline;
+an unchanged coordinate read or a fixed sleep does not establish readiness.
+For wheel input, first assert the exact zoom expected from the delivered steps,
+including its clamp, then wait for the completed render. Preserve native clicks,
+pixel/target assertions, both viewport sizes and existing scenario deadlines.
+`drawn-view.spec.ts` checks pending input and rendered camera-bound no-ops;
+`sniper-tower.spec.ts` applies the wait before measuring either rifle target.
+
 ### Deterministic stepping
 
 Real-time browser checks advance the simulation from frame time. For scenarios that need game time to pass, the development hook `window.__BAC__.advance(ticks)` runs exactly `ticks` simulation ticks through the same per-tick path as normal play (opponent commands, command validation, and system order) and returns `{ advanced, tick, outcome }`.
