@@ -53,7 +53,8 @@ const SOLDIER_WEAPONS = [
  *   scene units; `lookAt`: height the camera aims at.
  * - `teams`: one file per team (`name-0.png`, `name-1.png`) instead of one.
  * - `paint`: material painted in the team color; `tint`: how strongly every
- *   other material is tinted toward it (0..1).
+ *   other material is tinted toward it (0..1); `colors`: fixed colors for
+ *   named materials, the same for both teams.
  * - `ring`, `shadow`: radii in pixels of the team ring and the ground shadow.
  * Frame fields:
  * - `model`: file in models/ without the extension.
@@ -80,6 +81,25 @@ export const SHEETS = {
       size: 1,
       pose: { clip: "Idle_Shoot", time: 0 },
       hide: SOLDIER_WEAPONS,
+    }),
+  },
+  // The Sentinel's model as a field medic: white helmet and vest, team-colored
+  // trousers, and a pistol instead of the rifle.
+  medic: {
+    frame: 96,
+    half: 0.72,
+    lookAt: 0.5,
+    teams: true,
+    paint: "Pants",
+    colors: { Character_Main: "#e9efec" },
+    ring: 17,
+    shadow: 19,
+    frames: directions({
+      model: "soldier",
+      fit: "height",
+      size: 1,
+      pose: { clip: "Idle_Shoot", time: 0 },
+      hide: ["AK", ...SOLDIER_WEAPONS.filter((name) => name !== "Pistol")],
     }),
   },
   harvester: {

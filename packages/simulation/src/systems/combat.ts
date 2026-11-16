@@ -5,6 +5,7 @@ import { distance } from "../geometry";
 import { event } from "../events";
 import { setOrder } from "../orders";
 import { move } from "./movement";
+import { releaseHealPulse, treatWounded } from "./healing";
 
 export function inRange(
   entity: Entity,
@@ -66,13 +67,14 @@ export function updateCombatUnit(state: GameState, entity: Entity): void {
         target.health -= def.damage;
         entity.nextAttack = state.tick + def.cooldown;
         event(state, "shot", entity, target);
+        releaseHealPulse(state, entity);
       }
     } else move(state, entity, target);
-  } else if (
-    entity.order.type === "move" ||
-    entity.order.type === "attack-move"
-  ) {
-    if (move(state, entity, entity.order.destination))
-      setOrder(entity, { type: "idle" });
+  } else {
+    treatWounded(state, entity);
+    if (entity.order.type === "move" || entity.order.type === "attack-move") {
+      if (move(state, entity, entity.order.destination))
+        setOrder(entity, { type: "idle" });
+    }
   }
 }

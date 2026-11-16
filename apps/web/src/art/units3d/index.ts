@@ -8,6 +8,8 @@ import headquarters0 from "./headquarters-0.png";
 import headquarters1 from "./headquarters-1.png";
 import soldier0 from "./soldier-0.png";
 import soldier1 from "./soldier-1.png";
+import medic0 from "./medic-0.png";
+import medic1 from "./medic-1.png";
 import terrain from "./terrain.png";
 
 /**
@@ -45,6 +47,15 @@ interface EntitySheet {
 const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
   soldier: {
     urls: { 0: soldier0, 1: soldier1 },
+    frame: 96,
+    directional: true,
+    standing: true,
+    displaySize: 80,
+    origin: { x: 0.5, y: 0.699 },
+    height: 37,
+  },
+  medic: {
+    urls: { 0: medic0, 1: medic1 },
     frame: 96,
     directional: true,
     standing: true,

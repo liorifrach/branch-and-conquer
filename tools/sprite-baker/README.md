@@ -18,6 +18,7 @@ The tool starts a local Vite server for this folder, opens `index.html` in headl
 | Sheet          | Files                                      | Frames                                                         |
 | -------------- | ------------------------------------------ | -------------------------------------------------------------- |
 | `soldier`      | `soldier-0.png`, `soldier-1.png`           | 16 directions, 96 px                                           |
+| `medic`        | `medic-0.png`, `medic-1.png`               | 16 directions, 96 px                                           |
 | `harvester`    | `harvester-0.png`, `harvester-1.png`       | 16 directions, 80 px                                           |
 | `headquarters` | `headquarters-0.png`, `headquarters-1.png` | 1 frame, 256 px                                                |
 | `terrain`      | `terrain.png`                              | 4 rocks, 4 crystals, then the same 4 crystals exhausted, 96 px |
@@ -58,6 +59,7 @@ Frame `i` shows the unit facing the screen angle `i × 22.5°`, measured like th
 ## Pose and colors
 
 - **Sentinel.** The model is animated, but the game shows one still pose per direction: the first moment of `Idle_Shoot`, with the rifle raised. The model carries every weapon of its kit, and all but one are hidden. Its helmet and vest share one material, `Character_Main`, which is painted in a deep shade of the team color.
+- **Medic.** The Sentinel's model and pose, holding the pistol instead of the rifle. `colors` paints `Character_Main` (helmet and vest) white for both teams, and `Pants` carries the team color. The game draws a red-cross badge beside the head at runtime.
 - **Headquarters.** The main container's material, `Blue`, is painted in the team color.
 - **Harvester.** The rover has one textured material and no separate part for a team color, so the whole model is tinted toward the team color and stands on a team ring.
 - **Rocks and crystals.** The rendered pixels are recolored (`recolor` in `pixels.js`): rocks to a grey-green stone and crystals to a muted green, to match the map's earlier look. The crystals are baked a second time in a dark, dull green (`depleted`) for empty deposits. The game switches to those frames rather than tinting the sprites at runtime.

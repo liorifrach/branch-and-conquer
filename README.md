@@ -70,7 +70,7 @@ Play your change as well. Use `pnpm benchmark` for performance work and `pnpm te
 
 ## Play
 
-Harvesters collect crystals and deliver them automatically. Use the command panel to produce harvesters and Sentinels. Destroy the red headquarters to win.
+Harvesters collect crystals and deliver them automatically. Use the command panel to produce harvesters, Sentinels and Medics. A Medic fights weakly, but every shot heals the most wounded troops around it. Destroy the red headquarters to win.
 
 | Control                                | Action                                             |
 | -------------------------------------- | -------------------------------------------------- |

@@ -24,6 +24,8 @@ export function restore(snapshot: string): GameState {
     entity.construction ??= 0;
     entity.repair ??= null;
     entity.nextRepairTick ??= 0;
+    // Snapshots made before healers lack the heal lockout.
+    entity.nextHealTick ??= 0;
   }
   for (const player of state.players) player.nextBuildTick ??= 0;
   return state;

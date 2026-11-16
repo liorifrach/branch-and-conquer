@@ -3,6 +3,7 @@ import { drawSoldier } from "./units/soldier";
 import { drawHarvester } from "./units/harvester";
 import { drawHeadquarters } from "./units/headquarters";
 import { drawTurret } from "./units/turret";
+import { drawMedic } from "./units/medic";
 
 interface EntityPresentation {
   draw(context: CanvasRenderingContext2D, accent: string): void;
@@ -21,6 +22,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 19,
     hitRadius: 500,
     symbol: "↗",
+  },
+  medic: {
+    draw: drawMedic,
+    textureSize: 64,
+    displaySize: 46,
+    selectionRadius: 19,
+    hitRadius: 500,
+    symbol: "✚",
   },
   harvester: {
     draw: drawHarvester,

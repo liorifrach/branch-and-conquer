@@ -7,6 +7,7 @@ import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
 import { isBuilding } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
+import { drawHealAura, drawHealerBadge } from "./heal-aura";
 export class EntityRenderer {
   private sprites = new Map<number, Phaser.GameObjects.Image>();
   constructor(private readonly scene: Phaser.Scene) {}
@@ -16,7 +17,11 @@ export class EntityRenderer {
     previousPositions: ReadonlyMap<number, Point>,
     interpolation: number,
     g: Phaser.GameObjects.Graphics,
+    ground: Phaser.GameObjects.Graphics,
   ): void {
+    const reduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
     const current = new Set(state.entities.map((e) => e.id));
     for (const [id, sprite] of this.sprites)
       if (!current.has(id)) {
@@ -47,6 +52,8 @@ export class EntityRenderer {
       else if (!isBuilding(entity)) sprite.setRotation(entity.facing);
       // Sites under construction are drawn faded until they become active.
       sprite.setAlpha(entity.construction > 0 ? 0.55 : 1);
+      drawHealAura(ground, state, entity, x, y, interpolation, reduced);
+      drawHealerBadge(g, entity, x, y - (sheet ? sheet.height : 20));
       drawBarrel(g, entity, x, y);
       drawConstruction(g, entity, x, y);
       drawRepair(g, entity, x, y);

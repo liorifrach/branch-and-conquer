@@ -43,6 +43,8 @@ Keep authoritative state as serializable data. Interfaces, composition, and focu
 
 Both sides begin with a headquarters, one harvester, three Sentinels, and 360 credits. Harvesters collect crystals, carry up to 100, and return them automatically. Headquarters accepts deliveries and produces units. Its queue holds five units, and each side can have 60 mobile units. A completed unit waits if production exits are blocked. Canceling production refunds its unbuilt fraction.
 
+Medics use the same combat behavior with a weak weapon; each shot also releases a heal pulse (`systems/healing.ts`, profile in `content/src/healing.ts`) that restores health to the most wounded friendly units around the Medic, up to a target limit. A healed unit is locked out of further pulses briefly (`nextHealTick`), so several Medics do not stack, and a Medic cannot heal itself without another friendly unit nearby. Other kinds can become healers by adding a `HEALERS` entry.
+
 Sentinels engage nearby enemies while holding position, pursue an explicit attack target, and engage enemies during attack move. Ordinary movement suppresses automatic combat. Harvesters have no weapon. Turrets are placed near the headquarters, become active after construction, and fire at the nearest enemy in range without moving. Both players place buildings with the same `build` command; the computer's defensive building strategy is tracked in #58.
 
 Destroying the opposing headquarters ends the match. If both headquarters are removed in the same tick, the result is a draw.

@@ -1,0 +1,21 @@
+import type { UnitDefinition } from "@bac/shared";
+export const medicDefinition: UnitDefinition = {
+  name: "Medic",
+  description: "Combat medic: each shot heals nearby allies",
+  category: "unit",
+  behavior: "combat",
+  // Sturdy and armed with a long-reaching sidearm, so it fights from behind
+  // the Sentinels (range 3) and heals the front line inside its pulse. Each
+  // shot heals; with nothing to shoot it keeps treating the wounded, so a
+  // squad recovers between fights. Pulse size lives in HEALERS (healing.ts).
+  // Balanced so a Medic is worth clearly more than one extra Sentinel in a
+  // squad of four or more and sometimes as much as two: see healing.test.ts.
+  health: 160,
+  cost: 120,
+  buildTicks: 120,
+  speed: 85,
+  radius: 185,
+  damage: 5,
+  range: 4000,
+  cooldown: 20,
+};
