@@ -1,10 +1,10 @@
 import type { PlayerId, Point } from "./world";
 
 export type EntityKind =
-  "headquarters" | "soldier" | "tank" | "harvester" | "turret";
+  "headquarters" | "soldier" | "tank" | "harvester" | "turret" | "sniper-tower";
 
 /** Stationary kinds that occupy tiles and block movement. */
-export type BuildingKind = "headquarters" | "turret";
+export type BuildingKind = "headquarters" | "turret" | "sniper-tower";
 
 /** Mobile kinds produced at the headquarters. */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;
