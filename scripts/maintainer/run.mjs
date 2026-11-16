@@ -52,6 +52,7 @@ import {
   verifiedIntegration,
   failedIntegration,
   pendingIntegration,
+  unavailableIntegration,
   assertHealthyMain,
 } from "./integration-state.mjs";
 
@@ -331,7 +332,8 @@ async function verify(sha, ref, metadata, requirements = requirementsFor([])) {
       } catch (error) {
         // Docker setup/provider/resource failures are not evidence of a code
         // regression. A completed command's failing checks are.
-        if (error.exitCode === 1) error.failedCheck = command;
+        if (error.exitCode > 0 && error.exitCode < 125)
+          error.failedCheck = command;
         throw error;
       }
       result.checks.push({
@@ -511,10 +513,15 @@ async function verifyMain(sha = undefined) {
         ),
       );
     } else {
-      integration.save("main-verification-unavailable", {
-        ...pendingIntegration(integration.state, revision, commit.tree.sha),
-        reason: error.message,
-      });
+      integration.save(
+        "main-verification-unavailable",
+        unavailableIntegration(
+          integration.state,
+          revision,
+          commit.tree.sha,
+          error.message,
+        ),
+      );
       error.integrationUnavailable = true;
     }
     throw error;

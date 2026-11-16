@@ -29,7 +29,6 @@ export function installObservations(battle: BattleScene): void {
       c.scrollY,
       c.zoomX,
       c.zoomY,
-      c.rotation,
       c.x,
       c.y,
       c.width,

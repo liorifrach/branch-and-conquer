@@ -12,7 +12,7 @@ const revisionPattern = /^[a-f0-9]{40}$/;
 const digestPattern = /^[a-f0-9]{64}$/;
 
 export function emptyIntegration() {
-  return { schema: 1, current: null, quarantined: [] };
+  return { schema: 1, current: null, quarantined: [], unavailable: null };
 }
 
 export function assertMayVerifyMain(state, release, revision) {
@@ -47,6 +47,7 @@ export function verifiedIntegration(state, revision, tree, result) {
     throw new Error("Quarantined main cannot be marked healthy");
   return {
     ...state,
+    unavailable: null,
     current: {
       revision,
       tree,
@@ -66,6 +67,7 @@ export function failedIntegration(state, revision, reason) {
     throw new Error("Main failure needs revision and reason");
   return {
     ...state,
+    unavailable: null,
     current: {
       revision,
       status: "failed",
@@ -79,12 +81,33 @@ export function failedIntegration(state, revision, reason) {
 export function pendingIntegration(state, revision, tree) {
   if (!revisionPattern.test(revision) || !revisionPattern.test(tree))
     throw new Error("Invalid integrated commit");
-  return { ...state, current: { revision, tree, status: "pending" } };
+  return {
+    ...state,
+    unavailable: null,
+    current: { revision, tree, status: "pending" },
+  };
+}
+
+export function unavailableIntegration(state, revision, tree, reason) {
+  const pending = pendingIntegration(state, revision, tree);
+  if (!reason?.trim())
+    throw new Error("Unavailable verification needs a reason");
+  return {
+    ...pending,
+    // Preserve an established proof so a later provider/SSD outage cannot turn
+    // a release-only quarantine into a fabricated source-code quarantine.
+    current:
+      state.current?.revision === revision && state.current.status === "healthy"
+        ? state.current
+        : pending.current,
+    unavailable: { revision, reason, at: new Date().toISOString() },
+  };
 }
 
 export function assertHealthyMain(state, revision, tree) {
   if (
     state.quarantined.includes(revision) ||
+    state.unavailable?.revision === revision ||
     state.current?.status !== "healthy" ||
     state.current.revision !== revision ||
     state.current.tree !== tree

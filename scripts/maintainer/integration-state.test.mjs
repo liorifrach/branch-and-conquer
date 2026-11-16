@@ -10,6 +10,7 @@ import {
   verifiedIntegration,
   failedIntegration,
   pendingIntegration,
+  unavailableIntegration,
   assertHealthyMain,
 } from "./integration-state.mjs";
 import {
@@ -119,4 +120,40 @@ test("failed main remains blocked across restarts and only a different verified 
   );
   assertHealthyMain(new IntegrationLedger(directory).state, next, tree);
   assert.deepEqual(reloaded.state.quarantined, [revision]);
+});
+test("a transient verifier outage retains prior proof without authorizing integration until revalidated", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "bac-integration-unavailable-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const ledger = new IntegrationLedger(directory);
+  const healthy = verifiedIntegration(ledger.state, revision, tree, proof);
+  const release = freezeRelease(
+    emptyRelease(),
+    revision,
+    "Provider failure",
+    true,
+  );
+  ledger.save(
+    "unavailable",
+    unavailableIntegration(healthy, revision, tree, "SSD disconnected"),
+  );
+  const state = new IntegrationLedger(directory).state;
+  assert.equal(state.current.status, "healthy");
+  assert.deepEqual(state.quarantined, []);
+  assert.throws(() => assertHealthyMain(state, revision, tree), /unverified/);
+  assertMayVerifyMain(state, release, revision);
+  assertHealthyMain(
+    verifiedIntegration(state, revision, tree, proof),
+    revision,
+    tree,
+  );
+  const neverVerified = unavailableIntegration(
+    emptyIntegration(),
+    revision,
+    tree,
+    "Docker unavailable",
+  );
+  assert.throws(
+    () => assertMayVerifyMain(neverVerified, release, revision),
+    /Quarantined/,
+  );
 });
