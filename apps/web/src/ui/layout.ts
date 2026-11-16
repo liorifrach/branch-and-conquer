@@ -40,7 +40,7 @@ export function mountLayout(root: HTMLElement): void {
         ${productionButtons()}
         <div class="queue-heading"><span>PRODUCTION QUEUE</span><span id="queue-count">0 / 5</span></div>
         <div id="queue" class="queue"><p class="empty-queue">Queue a unit to reinforce your base.</p></div>
-        <button id="cancel-production" class="text-button" hidden>Cancel last · refund unbuilt portion</button>
+        <button id="cancel-production" class="text-button" title="Refund for the last unit at its current progress. Training continues until the cancellation is processed." hidden>Cancel last</button>
       </section>
       <section class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><h2>Break their command.</h2><p>Destroy the red headquarters.<br>Protect your harvesters.</p></div></section>
       <button id="select-army" class="army-button">Select combat units <span id="army-count">03</span></button>

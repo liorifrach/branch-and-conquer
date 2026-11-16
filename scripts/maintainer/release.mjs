@@ -35,7 +35,15 @@ export async function rollbackRelease(
 
 export async function publishRelease(io, { recovery = false } = {}) {
   const { ledger } = io;
-  const revision = await io.main();
+  const main = await io.main();
+  // Once started, a release is pinned independently of later integrations.
+  // A quarantined failed attempt instead requires a new recovery revision.
+  const pending = ledger.state.attempt;
+  const resumePending =
+    pending &&
+    pending.phase !== "complete" &&
+    !ledger.state.quarantined.includes(pending.revision);
+  const revision = resumePending ? pending.revision : main;
   if (ledger.state.mode === "frozen" && !recovery)
     return { status: "frozen", reason: ledger.state.reason, revision };
   assertMayPublish(ledger.state, revision, recovery);
@@ -91,7 +99,7 @@ export async function publishRelease(io, { recovery = false } = {}) {
   }
   try {
     const checked = await io.verify(revision);
-    if ((await io.main()) !== revision) {
+    if (!resumePending && (await io.main()) !== revision) {
       ledger.save("release-superseded", { ...ledger.state, attempt: null });
       return { status: "superseded", revision };
     }
@@ -128,7 +136,10 @@ export async function publishRelease(io, { recovery = false } = {}) {
         error: error.message,
       },
     });
-    if (["verifying", "deploying", "verifying-live"].includes(stage)) {
+    if (
+      ["verifying", "deploying", "verifying-live"].includes(stage) &&
+      !(stage === "verifying" && error.integrationUnavailable)
+    ) {
       ledger.save(
         "freeze-failed-release",
         freezeRelease(
@@ -153,7 +164,7 @@ export async function publishRelease(io, { recovery = false } = {}) {
       }
     }
     // Capture/archive failures remain pending: a later cycle can repair the
-    // same release without deploying it again. All ordinary merges stay blocked.
+    // same pinned release without deploying it again, even after main advances.
     throw error;
   }
 }
