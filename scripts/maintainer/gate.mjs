@@ -1,5 +1,11 @@
 import { readFile } from "node:fs/promises";
-import { client, commentsFor, filesFor, repoPath } from "./github.mjs";
+import {
+  client,
+  commentsFor,
+  filesFor,
+  repoPath,
+  currentCandidateParents,
+} from "./github.mjs";
 import {
   matchingReceipt,
   REPOSITORY,
@@ -44,10 +50,8 @@ if (pr.state !== "open" || pr.base.ref !== "main") {
 const merge = /^[a-f0-9]{40}$/.test(pr.merge_commit_sha ?? "")
   ? await api(`${repoPath}/git/commits/${pr.merge_commit_sha}`)
   : null;
-const parentsMatch =
-  merge?.parents.length === 2 &&
-  merge.parents[0].sha === pr.base.sha &&
-  merge.parents[1].sha === pr.head.sha;
+const main = (await api(`${repoPath}/git/ref/heads/main`)).object.sha;
+const parentsMatch = currentCandidateParents(pr, merge, main);
 const requirements = requirementsFor(await filesFor(api, number));
 const matched =
   parentsMatch && pr.mergeable === true
@@ -63,7 +67,8 @@ const fresh = await api(`${repoPath}/pulls/${number}`);
 if (
   fresh.head.sha !== pr.head.sha ||
   fresh.base.sha !== pr.base.sha ||
-  fresh.merge_commit_sha !== pr.merge_commit_sha
+  fresh.merge_commit_sha !== pr.merge_commit_sha ||
+  (await api(`${repoPath}/git/ref/heads/main`)).object.sha !== main
 )
   throw new Error("PR changed while verifying; retry against its new revision");
 for (const sha of new Set([
