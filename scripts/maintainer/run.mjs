@@ -30,6 +30,7 @@ import {
   matchingReceipt,
 } from "./receipt.mjs";
 import {
+  browserTiming,
   requirementsFor,
   requirementsDigest,
   matchingControlReview,
@@ -340,9 +341,10 @@ async function verify(sha, ref, metadata, requirements = requirementsFor([])) {
       result.checks.push({
         command,
         exitCode: 0,
-        seconds: Math.round((Date.now() - started) / 1000),
+        seconds: Math.ceil((Date.now() - started) / 1000),
       });
     }
+    result.browserTiming = browserTiming(result.checks, fullMatch);
     clean(work);
     const build = JSON.parse(
       readArtifact(work, "apps/web/dist/build-info.json", 65536).toString(),
