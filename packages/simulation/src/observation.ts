@@ -3,6 +3,9 @@ import { isBuilding, tileOf, footprintCovers } from "./buildings/occupancy";
 import { FOOTPRINT } from "@bac/content";
 import { isExplored } from "./systems/vision";
 
+/** The `entityId` of an observed event whose source is on unexplored ground. */
+export const HIDDEN_SOURCE = 0;
+
 /** Whether `player` has explored the tile containing a world point. */
 export function pointExplored(
   state: Readonly<GameState>,
@@ -40,8 +43,11 @@ export function canObserve(
  * - Enemy entities and crystal deposits appear only on explored tiles.
  * - Mines are hidden from the other player, even on explored tiles.
  * - Only the player's own pending commands, credits and exploration are kept.
- * - Battle events appear when they start or end on an explored tile, so a
- *   shot fired from unexplored ground at a visible unit is still seen landing.
+ * - Another player's battle events appear when they start or end on an
+ *   explored tile. An end on unexplored ground is moved onto the visible end,
+ *   and a hidden origin also loses its shooter id (0, never an entity id), so
+ *   a shot from the shroud is seen and heard landing without revealing where
+ *   it came from or what fired it.
  *
  * The result shares unchanged objects with `state`; treat it as read-only.
  */
@@ -70,9 +76,15 @@ export function observe(
     entities: state.entities.filter((e) => canObserve(state, player, e)),
     mines: state.mines.filter((m) => m.owner === player),
     commands: state.commands.filter((c) => c.playerId === player),
-    events: state.events.filter(
-      (e) => e.owner === player || seen(e.from) || seen(e.to),
-    ),
+    events: state.events.flatMap((e) => {
+      if (e.owner === player) return [e];
+      const from = seen(e.from),
+        to = seen(e.to);
+      if (from && to) return [e];
+      if (from) return [{ ...e, to: e.from }];
+      if (to) return [{ ...e, from: e.to, entityId: HIDDEN_SOURCE }];
+      return [];
+    }),
     airstrikes: state.airstrikes.filter(
       (a) => a.owner === player || isExplored(state, player, a.tileX, a.tileY),
     ),

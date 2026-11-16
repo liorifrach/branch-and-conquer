@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   canObserve,
   createGame,
+  HIDDEN_SOURCE,
   hashState,
   headquarters,
   isExplored,
@@ -177,21 +178,124 @@ describe("fog of war: what each player may know", () => {
   });
 });
 
+/** Only the two headquarters remain, so a scenario controls who sees what. */
+function bareGame(): GameState {
+  const state = createGame();
+  state.entities = state.entities.filter((e) => e.kind === "headquarters");
+  return state;
+}
+
 describe("fog of war: orders on unexplored ground", () => {
-  it("still accepts an attack on an enemy the player cannot see", () => {
+  it("refuses an attack by id on a hidden enemy exactly like a missing id", () => {
     const state = createGame();
     const enemyHq = headquarters(state, 1)!;
     expect(canObserve(state, 0, enemyHq)).toBe(false);
-    const command = {
+    const attack = (targetId: number) => ({
       type: "attack" as const,
       playerId: 0 as const,
       tick: state.tick,
       entityIds: state.entities
         .filter((e) => e.owner === 0 && e.kind === "soldier")
         .map((e) => e.id),
-      targetId: enemyHq.id,
-    };
-    expect(validateCommand(state, command)).toEqual({ ok: true });
+      targetId,
+    });
+    const refused = validateCommand(state, attack(enemyHq.id));
+    expect(refused.ok).toBe(false);
+    // The same answer as for an id that does not exist: ids reveal nothing.
+    expect(validateCommand(state, attack(9999))).toEqual(refused);
+    // A blind ground order onto the same spot stays legal.
+    expect(
+      validateCommand(state, {
+        type: "attack-move",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: attack(0).entityIds,
+        destination: { x: enemyHq.x, y: enemyHq.y },
+      }),
+    ).toEqual({ ok: true });
+  });
+
+  it("drops an attack order when its target goes onto unexplored ground", () => {
+    const state = bareGame();
+    const hunter = spawnEntity(state, "soldier", 0, tileCenter(10, 13));
+    const prey = spawnEntity(state, "soldier", 1, tileCenter(13, 13));
+    prey.health = 100_000;
+    step(state);
+    expect(
+      submitCommand(state, {
+        type: "attack",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [hunter.id],
+        targetId: prey.id,
+      }),
+    ).toEqual({ ok: true });
+    step(state);
+    expect(hunter.order).toEqual({ type: "attack", targetId: prey.id });
+    // The prey slips away onto ground blue has never explored.
+    Object.assign(prey, tileCenter(30, 3));
+    expect(canObserve(state, 0, prey)).toBe(false);
+    const { x, y } = hunter;
+    step(state);
+    expect(hunter.order.type).toBe("idle");
+    step(state);
+    expect({ x: hunter.x, y: hunter.y }).toEqual({ x, y });
+  });
+
+  it("does not let units or defenses acquire enemies on unexplored ground", () => {
+    const state = bareGame();
+    const turret = spawnEntity(state, "turret", 0, tileCenter(20, 8));
+    const enemy = spawnEntity(state, "soldier", 1, tileCenter(22, 8));
+    enemy.health = 100_000;
+    // Combat runs before this tick's vision update, so a turret that has not
+    // yet explored the enemy's tile must hold fire for that one tick.
+    const shots = () =>
+      state.events.filter((e) => e.type === "shot" && e.entityId === turret.id)
+        .length;
+    step(state);
+    expect(shots()).toBe(0);
+    expect(canObserve(state, 0, enemy)).toBe(true);
+    step(state);
+    expect(shots()).toBe(1);
+  });
+
+  it("shows a shot from the shroud landing without revealing its shooter", () => {
+    const state = bareGame();
+    const target = spawnEntity(state, "soldier", 0, tileCenter(20, 10));
+    target.health = 100_000;
+    // Six tiles away: inside the tower's reach, outside the Sentinel's sight.
+    const tower = spawnEntity(state, "sniper-tower", 1, tileCenter(20, 4));
+    let shot;
+    for (let i = 0; i < 40 && !shot; i++) {
+      step(state);
+      shot = state.events.find(
+        (e) => e.type === "shot" && e.entityId === tower.id,
+      );
+    }
+    expect(shot).toBeDefined();
+    expect(canObserve(state, 0, tower)).toBe(false);
+    const seen = observe(state, 0).events.filter((e) => e.type === "shot");
+    expect(seen).toEqual([
+      { ...shot, from: shot!.to, entityId: HIDDEN_SOURCE },
+    ]);
+    expect(state.entities.some((e) => e.id === HIDDEN_SOURCE)).toBe(false);
+    // Red, who fired, still sees the whole shot.
+    expect(observe(state, 1).events).toContainEqual(shot);
+  });
+
+  it("does not refuse a mine because of a hidden enemy mine on the tile", () => {
+    const state = bareGame();
+    state.players[0].credits = 1000;
+    const sentinel = spawnEntity(state, "soldier", 0, tileCenter(20, 10));
+    state.mines.push({ owner: 1, tileX: 20, tileY: 10 });
+    expect(
+      validateCommand(state, {
+        type: "place-mine",
+        playerId: 0,
+        tick: state.tick,
+        sentinelId: sentinel.id,
+      }),
+    ).toEqual({ ok: true });
   });
 
   it("lets an airstrike fly blind onto unexplored ground", () => {

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { exploreBattlefield } from "./fog";
 
 // A selection must not block the main thread: before #68's repair the first
 // portrait readback took 0.6–1.0 s in a 2-CPU Node 24 container (2.6–7.2 s
@@ -135,7 +136,10 @@ test("selecting units and buildings updates the portrait without a long main-thr
   expect(rover).toMatchObject({ width: 80, height: 80 });
   expect(rover.visible).toBeGreaterThan(500);
 
-  // The other team's unit gets its own team-coloured portrait.
+  // The other team's unit gets its own team-coloured portrait. Red's base
+  // starts unexplored and hidden enemies cannot stay selected, so this staged
+  // step explores the battlefield first (see fog.ts).
+  await exploreBattlefield(page);
   const redSentinel = await entityId(page, 1, "soldier");
   expect(
     await longestTaskWhile(page, "soldier-1", () =>

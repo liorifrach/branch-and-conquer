@@ -33,7 +33,13 @@ function placement(
     return { ok: false, reason: "Select one of your Sentinels." } as const;
   const tileX = Math.floor(sentinel.x / TILE),
     tileY = Math.floor(sentinel.y / TILE);
-  if (state.mines.some((m) => m.tileX === tileX && m.tileY === tileY))
+  // Only the owner's own mines count: enemy mines stay hidden, so refusing a
+  // tile because of one would turn this check into a mine detector.
+  if (
+    state.mines.some(
+      (m) => m.owner === owner && m.tileX === tileX && m.tileY === tileY,
+    )
+  )
     return { ok: false, reason: "This tile already has a mine." } as const;
   const pending = queued
     ? state.commands.filter(

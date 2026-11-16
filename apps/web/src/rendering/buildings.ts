@@ -1,5 +1,11 @@
 import type Phaser from "phaser";
-import type { ConstructibleKind, Entity, GameState } from "@bac/shared";
+import type {
+  ConstructibleKind,
+  Entity,
+  EntityKind,
+  GameState,
+  Point,
+} from "@bac/shared";
 import { BUILD_RADIUS_TILES, DEFINITIONS, REPAIR_TICKS } from "@bac/content";
 import {
   footprintTiles,
@@ -8,6 +14,7 @@ import {
   siteCheck,
   tileOf,
 } from "@bac/simulation";
+import { PRESENTATION } from "../art/presentation";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 
 type Graphics = Phaser.GameObjects.Graphics;
@@ -65,22 +72,114 @@ export function drawPlacementPreview(
   }
 }
 
-/** Gun barrel for defensive buildings, aimed along the simulation's facing. */
+/**
+ * Gun barrel for defensive buildings, aimed along the simulation's facing,
+ * and, for slow-firing ones, a ring that fills until the next shot so
+ * attackers can see the window to close in.
+ */
 export function drawBarrel(
   g: Graphics,
   building: Entity,
   x: number,
   y: number,
+  tick: number,
 ): void {
-  if (DEFINITIONS[building.kind].behavior !== "defense") return;
-  const pivotY = y - 10;
-  const length = 22;
-  const dx = Math.cos(building.facing),
-    dy = Math.sin(building.facing) * 0.6;
-  g.lineStyle(6, 0x17282a, 1);
-  g.lineBetween(x, pivotY, x + dx * length, pivotY + dy * length);
-  g.lineStyle(3, building.construction > 0 ? 0x6f7f72 : 0xa8bbb0, 1);
-  g.lineBetween(x, pivotY, x + dx * (length - 1), pivotY + dy * (length - 1));
+  const presentation = PRESENTATION[building.kind];
+  const barrel = presentation.barrel;
+  if (!barrel || DEFINITIONS[building.kind].behavior !== "defense") return;
+  const pivotY = y - barrel.pivotY;
+  const { length, width } = barrel;
+  const end = muzzle(building.kind, x, y, building.facing)!;
+  // The bright core stops one pixel short of the dark outline's end.
+  const core = (length - 1) / length;
+  g.lineStyle(width, 0x17282a, 1);
+  g.lineBetween(x, pivotY, end.x, end.y);
+  g.lineStyle(width / 2, building.construction > 0 ? 0x6f7f72 : 0xa8bbb0, 1);
+  g.lineBetween(
+    x,
+    pivotY,
+    x + (end.x - x) * core,
+    pivotY + (end.y - pivotY) * core,
+  );
+  if (presentation.reloadRing && building.construction === 0)
+    drawReloadRing(g, reloadProgress(building, tick), x, pivotY);
+}
+
+/**
+ * Screen position of the end of a kind's barrel, for a building drawn at
+ * (x, y) aiming at `angle`; null when the kind has no barrel. The barrel is
+ * foreshortened vertically like the rest of the three-quarter view.
+ */
+export function muzzle(
+  kind: EntityKind,
+  x: number,
+  y: number,
+  angle: number,
+): { x: number; y: number } | null {
+  const barrel = PRESENTATION[kind].barrel;
+  if (!barrel) return null;
+  return {
+    x: x + Math.cos(angle) * barrel.length,
+    y: y - barrel.pivotY + Math.sin(angle) * 0.6 * barrel.length,
+  };
+}
+
+/** Extra screen pixels either side of a barrel that still count as a click on it. */
+const BARREL_PICK_MARGIN = 3;
+
+/**
+ * True when a clicked point, in simulation units, lands on the barrel
+ * `drawBarrel` draws for this building: within the outline's half width,
+ * plus a small margin, of the line from the pivot to the muzzle. Like a
+ * silhouette, it only decides that the building was hit; a closer unit
+ * still wins the click.
+ */
+export function onBarrel(
+  building: Pick<Entity, "kind" | "x" | "y" | "facing">,
+  point: Point,
+): boolean {
+  const barrel = PRESENTATION[building.kind].barrel;
+  if (!barrel || DEFINITIONS[building.kind].behavior !== "defense")
+    return false;
+  const x = building.x * scale,
+    y = building.y * scale,
+    pivotY = y - barrel.pivotY;
+  const end = muzzle(building.kind, x, y, building.facing)!;
+  const dx = end.x - x,
+    dy = end.y - pivotY,
+    px = point.x * scale - x,
+    py = point.y * scale - pivotY;
+  const along = Math.max(
+    0,
+    Math.min(1, (px * dx + py * dy) / (dx * dx + dy * dy)),
+  );
+  return (
+    Math.hypot(px - along * dx, py - along * dy) <=
+    barrel.width / 2 + BARREL_PICK_MARGIN
+  );
+}
+
+/** Fraction of the reload completed at `tick`; 1 when the next shot is ready. */
+export function reloadProgress(building: Entity, tick: number): number {
+  const cooldown = DEFINITIONS[building.kind].cooldown;
+  if (cooldown <= 0) return 1;
+  return Math.min(1, Math.max(0, 1 - (building.nextAttack - tick) / cooldown));
+}
+
+function drawReloadRing(
+  g: Graphics,
+  progress: number,
+  x: number,
+  y: number,
+): void {
+  const radius = 8;
+  const ready = progress >= 1;
+  g.lineStyle(3, 0x0a1715, 0.75);
+  g.strokeCircle(x, y, radius);
+  g.lineStyle(2, ready ? 0xd1e6a4 : 0xe8c46a, ready ? 0.95 : 0.85);
+  g.beginPath();
+  g.arc(x, y, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+  g.strokePath();
 }
 
 /** Construction progress beneath a building that is not yet active. */
