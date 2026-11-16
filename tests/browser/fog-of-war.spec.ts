@@ -219,6 +219,10 @@ async function exploreAroundField(page: Page, includeField: boolean) {
         for (let x = fx! - 3; x <= fx! + 3; x++)
           if (include || x !== fx || y !== fy)
             view.state.explored[0]![y * width + x] = 1;
+      // Let two frames render the change before anything is measured.
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
     },
     [FIELD.tileX, FIELD.tileY, includeField] as const,
   );

@@ -14,6 +14,12 @@ export async function exploreBattlefield(page: Page): Promise<void> {
       view: { state: { explored: number[][] } };
     };
     view.state.explored[0]!.fill(1);
+    // `viewDrawn` only follows the camera. Wait until two frames have been
+    // rendered, so drawing everything newly revealed (the shroud, crystals
+    // and enemy sprites) is finished before the caller measures or clicks.
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
   });
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
 }
