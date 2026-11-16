@@ -17,6 +17,7 @@ import {
   personalClient,
   repoPath,
   candidate,
+  branchUpdateCandidate,
   commentsFor,
   filesFor,
   personalEnvironment,
@@ -889,7 +890,7 @@ try {
       "Requested a fresh metadata check of the existing receipt; no tests were waived",
     );
   } else if (action === "update-branch") {
-    const { pr } = await candidate(api, number);
+    const { pr } = await branchUpdateCandidate(api, number);
     await api(`${repoPath}/pulls/${number}/update-branch`, "PUT", {
       expected_head_sha: pr.head.sha,
     });
