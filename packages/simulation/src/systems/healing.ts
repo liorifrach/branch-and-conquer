@@ -7,8 +7,9 @@ import { event } from "../events";
 /**
  * Restores health to the most wounded friendly units around a healer, up to
  * its profile's target limit, and returns how many were healed. Units healed
- * recently are skipped, so healer pulses never stack. A lone healer cannot
- * heal itself: the pulse needs another friendly unit in range.
+ * recently are skipped, so healer pulses never stack. A healer heals itself
+ * only beside another wounded friendly unit: a full-health companion (or
+ * none) is not enough, so a healer cannot sustain itself in a duel.
  */
 function heal(state: GameState, healer: Entity): number {
   const profile = HEALERS[healer.kind];
@@ -20,7 +21,8 @@ function heal(state: GameState, healer: Entity): number {
       isUnit(e) &&
       distance(e, healer) <= profile.radius,
   );
-  if (!nearby.some((e) => e.id !== healer.id)) return 0;
+  if (!nearby.some((e) => e.id !== healer.id && e.health < e.maxHealth))
+    return 0;
   const healed = nearby
     .filter((e) => e.health < e.maxHealth && e.nextHealTick <= state.tick)
     .sort(

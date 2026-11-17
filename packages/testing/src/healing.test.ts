@@ -153,19 +153,44 @@ describe("Medic healing", () => {
     );
   });
 
-  it("cannot heal itself alone, but heals itself beside another unit", () => {
-    const lonely = emptyField();
-    const alone = wounded(lonely, "medic", 0, 10, 10, 40);
-    attack(lonely, [alone], dummy(lonely, 12, 10));
-    untilShot(lonely, alone);
-    expect(alone.health).toBe(alone.maxHealth - 40);
+  it("heals itself only beside another wounded friendly unit", () => {
+    const selfHeal = (companion: "none" | "full" | "wounded") => {
+      const state = emptyField();
+      const medic = wounded(state, "medic", 0, 10, 10, 40);
+      if (companion === "full")
+        spawnEntity(state, "soldier", 0, tileCenter(10, 11));
+      if (companion === "wounded") wounded(state, "soldier", 0, 10, 11, 30);
+      attack(state, [medic], dummy(state, 12, 10));
+      untilShot(state, medic);
+      return medic.health - (medic.maxHealth - 40);
+    };
+    expect(selfHeal("none")).toBe(0);
+    expect(selfHeal("full")).toBe(0);
+    expect(selfHeal("wounded")).toBe(HEAL.amount);
+  });
 
-    const paired = emptyField();
-    const medic = wounded(paired, "medic", 0, 10, 10, 40);
-    spawnEntity(paired, "soldier", 0, tileCenter(10, 11));
-    attack(paired, [medic], dummy(paired, 12, 10));
-    untilShot(paired, medic);
-    expect(medic.health).toBe(medic.maxHealth - 40 + HEAL.amount);
+  it("cannot sustain itself in a duel beside a full-health Harvester", () => {
+    // Peer-review fixture: a passive, full-health Harvester next to the Medic
+    // used to enable self-healing that let a Medic outlast a Sentinel.
+    const state = emptyField();
+    const medic = spawnEntity(state, "medic", 0, tileCenter(10, 10));
+    const harvester = spawnEntity(state, "harvester", 0, tileCenter(9, 10));
+    harvester.order = { type: "idle" };
+    const sentinel = spawnEntity(state, "soldier", 1, tileCenter(13, 10));
+    attack(state, [medic], sentinel);
+    submitCommand(state, {
+      type: "attack",
+      playerId: 1,
+      tick: state.tick,
+      entityIds: [sentinel.id],
+      targetId: medic.id,
+    });
+    advance(state, 600);
+    expect(state.entities.some((e) => e.id === medic.id)).toBe(false);
+    expect(state.entities.some((e) => e.id === sentinel.id)).toBe(true);
+    expect(
+      state.events.some((e) => e.type === "heal" && e.entityId === medic.id),
+    ).toBe(false);
   });
 
   it("treats wounded allies between fights on its firing rhythm", () => {
@@ -212,51 +237,90 @@ describe("Medic healing", () => {
   it("keeps one cadence when orders switch between fighting and treating", () => {
     const state = emptyField();
     const medic = spawnEntity(state, "medic", 0, tileCenter(10, 10));
-    wounded(state, "soldier", 0, 10, 11, 100);
+    const ally = wounded(state, "soldier", 0, 10, 11, 100);
     const target = dummy(state, 12, 10);
-    attack(state, [medic], target);
-    untilShot(state, medic);
-    const pulses: number[] = [state.tick - 1];
-    const record = () => {
-      for (const e of state.events)
-        if (
-          e.type === "heal-pulse" &&
-          e.entityId === medic.id &&
-          e.tick === state.tick - 1
-        )
-          pulses.push(e.tick);
-    };
-    // Right after a shot, switch to treating (stop), then back to fighting,
-    // then away again; no switch may release an early pulse.
-    const orders: (() => void)[] = [
-      () =>
-        submitCommand(state, {
-          type: "stop",
-          playerId: 0,
-          tick: state.tick,
-          entityIds: [medic.id],
-        }),
-      () => attack(state, [medic], target),
-      () =>
-        submitCommand(state, {
-          type: "stop",
-          playerId: 0,
-          tick: state.tick,
-          entityIds: [medic.id],
-        }),
-    ];
-    for (const order of orders) {
-      order();
-      for (let i = 0; i < 25; i++) {
+    // Fixture positions for the enemy dummy: in range for combat phases, far
+    // out of range (and out of attack-move acquisition) for treatment phases.
+    const inRange = tileCenter(12, 10),
+      outOfRange = tileCenter(28, 20);
+    const pulses: number[] = [];
+    let shots = 0,
+      heals = 0;
+    const run = (ticks: number) => {
+      shots = heals = 0;
+      for (let i = 0; i < ticks; i++) {
         step(state);
-        record();
+        for (const e of state.events) {
+          if (e.entityId !== medic.id || e.tick !== state.tick - 1) continue;
+          if (e.type === "heal-pulse") pulses.push(e.tick);
+          if (e.type === "shot") shots++;
+          if (e.type === "heal") heals++;
+        }
       }
-    }
+    };
+    const fight = () => {
+      Object.assign(target, inRange);
+      attack(state, [medic], target);
+      run(25);
+      expect(shots).toBeGreaterThan(0);
+    };
+    const treat = () => {
+      // Only the dummy moves; the Medic's weapon timer and the ally's heal
+      // lockout carry over from the combat phase untouched.
+      Object.assign(target, outOfRange);
+      submitCommand(state, {
+        type: "stop",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [medic.id],
+      });
+      run(25);
+      expect(shots).toBe(0);
+      expect(heals).toBeGreaterThan(0);
+    };
+    fight();
+    treat();
+    fight();
+    treat();
+    expect(ally.health).toBeLessThan(ally.maxHealth);
     const gaps = pulses.slice(1).map((tick, i) => tick - pulses[i]!);
-    expect(pulses.length).toBeGreaterThanOrEqual(3);
+    expect(pulses.length).toBeGreaterThanOrEqual(4);
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(
       DEFINITIONS.medic.cooldown,
     );
+  });
+
+  it("treats wounded allies while moving, without shooting on the way", () => {
+    // Intended rule: a move order suppresses automatic shooting, not healing,
+    // so a Medic following its squad keeps the wounded topped up.
+    const state = emptyField();
+    const medic = spawnEntity(state, "medic", 0, tileCenter(10, 10));
+    const ally = wounded(state, "soldier", 0, 10, 11, 80);
+    // An enemy in range that a moving Medic must ignore.
+    dummy(state, 12, 10);
+    submitCommand(state, {
+      type: "move",
+      playerId: 0,
+      tick: state.tick,
+      entityIds: [medic.id],
+      destination: tileCenter(10, 5),
+    });
+    let shots = 0,
+      pulses = 0;
+    const start = { x: medic.x, y: medic.y };
+    for (let i = 0; i < 40; i++) {
+      step(state);
+      for (const e of state.events) {
+        if (e.entityId !== medic.id || e.tick !== state.tick - 1) continue;
+        if (e.type === "shot") shots++;
+        if (e.type === "heal-pulse") pulses++;
+      }
+    }
+    expect(shots).toBe(0);
+    expect(pulses).toBeGreaterThan(0);
+    expect(ally.health).toBeGreaterThan(ally.maxHealth - 80);
+    // It really travelled while treating.
+    expect(medic.x !== start.x || medic.y !== start.y).toBe(true);
   });
 
   it("heals wounded Medics too, without two Medics doubling up", () => {

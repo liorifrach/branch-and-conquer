@@ -113,7 +113,7 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
         },
         { label: "Heal radius", value: tiles(heal.radius) },
       );
-      note = `Each shot, and each treatment between fights, heals the ${heal.maxTargets} most wounded friendly units within ${tiles(heal.radius)}. A unit can be healed once every ${seconds(heal.lockoutTicks)}, so extra Medics spread their healing instead of stacking it. A Medic alone cannot heal itself.`;
+      note = `Each shot, and each treatment between fights, heals the ${heal.maxTargets} most wounded friendly units within ${tiles(heal.radius)}. A unit can be healed once every ${seconds(heal.lockoutTicks)}, so extra Medics spread their healing instead of stacking it. A Medic heals itself only when another wounded ally is nearby.`;
     }
   } else if (def.behavior === "harvest") {
     // Economic units show what they earn, not zero combat figures.
