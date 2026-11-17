@@ -8,6 +8,13 @@ const PLUS_LIGHT = 0xe9ffef;
 /** Plus signs scattered inside each pulse. */
 const PLUSES = 9;
 
+let reducedMotion: MediaQueryList | undefined;
+/** Read once and kept live; only healers on screen ever ask. */
+function prefersReducedMotion(): boolean {
+  reducedMotion ??= window.matchMedia("(prefers-reduced-motion: reduce)");
+  return reducedMotion.matches;
+}
+
 /** Deterministic 0..1 noise, so a pulse's plus signs stay put while it fades. */
 function noise(seed: number): number {
   const x = Math.sin(seed * 12.9898) * 43758.5453;
@@ -27,7 +34,6 @@ export function drawHealAura(
   x: number,
   y: number,
   interpolation: number,
-  reduced: boolean,
 ): void {
   const profile = HEALERS[entity.kind];
   if (!profile) return;
@@ -40,6 +46,7 @@ export function drawHealAura(
   const age = state.tick - 1 - pulse + interpolation;
   const fade = DEFINITIONS[entity.kind].cooldown;
   if (age < 0 || age >= fade) return;
+  const reduced = prefersReducedMotion();
   const t = age / fade,
     strength = (1 - t) * (1 - t);
   const radius = profile.radius * scale;

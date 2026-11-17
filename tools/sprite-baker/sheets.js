@@ -22,7 +22,15 @@ export const MODELS = {
   "rock-3": "c9504983124efc901f5009d52244299bfd30e9f696cf85abcb3729598fd0a325",
   "rock-large-1":
     "a67266c78c6a1c76c2355a00642ed2d4bf829ecda2972cdf708c744de79e50fc",
+  tank: "54362a8834bf2920a1de44fc9cdbd258730c6498bbe223f3a0d49001b1474a4f",
 };
+
+/** Models published as binary glTF; they keep the .glb of the original. */
+const BINARY_MODELS = ["tank"];
+
+/** File name of a model in models/. */
+export const modelFile = (name) =>
+  `${name}.${BINARY_MODELS.includes(name) ? "glb" : "gltf"}`;
 
 /** Sixteen frames of one model, frame i facing the screen angle i × 22.5°. */
 const directions = (frame) =>
@@ -52,12 +60,12 @@ const SOLDIER_WEAPONS = [
  * - `frame`: frame size in pixels; `half`: half of the visible height in
  *   scene units; `lookAt`: height the camera aims at.
  * - `teams`: one file per team (`name-0.png`, `name-1.png`) instead of one.
- * - `paint`: material painted in the team color; `tint`: how strongly every
- *   other material is tinted toward it (0..1); `colors`: fixed colors for
- *   named materials, the same for both teams.
+ * - `paint`: material (or list of materials) painted in the team color;
+ *   `tint`: how strongly every other material is tinted toward it (0..1);
+ *   `colors`: fixed colors for named materials, the same for both teams.
  * - `ring`, `shadow`: radii in pixels of the team ring and the ground shadow.
  * Frame fields:
- * - `model`: file in models/ without the extension.
+ * - `model`: file in models/ without the extension (see modelFile).
  * - `fit`: "height" scales the model to `size` units tall and keeps its own
  *   origin; "footprint" scales its longest side to `size` and centers it.
  * - `facing`: screen angle the model's front points at; `forward`: extra yaw
@@ -111,6 +119,16 @@ export const SHEETS = {
     ring: 20,
     shadow: 22,
     frames: directions({ model: "harvester", fit: "footprint", size: 0.95 }),
+  },
+  tank: {
+    frame: 96,
+    half: 0.72,
+    lookAt: 0.3,
+    teams: true,
+    paint: ["Tank_Main", "Tank_Main2"],
+    ring: 24,
+    shadow: 26,
+    frames: directions({ model: "tank", fit: "footprint", size: 1.05 }),
   },
   headquarters: {
     frame: 256,

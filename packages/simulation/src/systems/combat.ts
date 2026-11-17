@@ -1,5 +1,5 @@
 import { TILE, type Entity, type GameState } from "@bac/shared";
-import { escortTarget } from "../entities";
+import { applyDamage, escortTarget } from "../entities";
 import { DEFINITIONS } from "@bac/content";
 import { distance } from "../geometry";
 import { event } from "../events";
@@ -64,7 +64,7 @@ export function updateCombatUnit(state: GameState, entity: Entity): void {
     if (inRange(entity, target, def.range)) {
       entity.facing = Math.atan2(target.y - entity.y, target.x - entity.x);
       if (entity.nextAttack <= state.tick) {
-        target.health -= def.damage;
+        applyDamage(target, def.damage);
         entity.nextAttack = state.tick + def.cooldown;
         event(state, "shot", entity, target);
         releaseHealPulse(state, entity);

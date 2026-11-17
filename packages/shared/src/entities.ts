@@ -3,6 +3,8 @@ import type { PlayerId, Point } from "./world";
 export type EntityKind =
   | "headquarters"
   | "soldier"
+  | "tank"
+  | "shielded-sentinel"
   | "harvester"
   | "turret"
   | "sniper-tower"
@@ -31,6 +33,7 @@ export interface UnitDefinition {
   damage: number;
   range: number;
   cooldown: number;
+  shield: number;
 }
 
 export type Order =
@@ -52,6 +55,8 @@ export interface Entity extends Point {
   kind: EntityKind;
   health: number;
   maxHealth: number;
+  shield: number;
+  maxShield: number;
   order: Order;
   path: Point[];
   pathGoal: string;

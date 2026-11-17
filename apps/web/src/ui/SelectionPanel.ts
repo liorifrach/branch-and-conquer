@@ -13,6 +13,7 @@ import { view } from "../game/session";
 import { describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
 import { drawPortrait } from "../art/portraits";
+import { updateControlHint } from "./control-hint";
 export class SelectionPanel {
   private portraitKey = "";
   constructor(private readonly scene: Phaser.Scene) {}
@@ -36,6 +37,21 @@ export class SelectionPanel {
     $("health-value").textContent = first ? `${health} / ${maxHealth}` : "—";
     $("health-fill").style.width =
       `${maxHealth ? (health / maxHealth) * 100 : 0}%`;
+    const shield = selected.reduce((sum, e) => sum + e.shield, 0);
+    const maxShield = selected.reduce((sum, e) => sum + e.maxShield, 0);
+    const hasShield = maxShield > 0;
+    $("selection-shield").hidden = !hasShield;
+    $("shield-track").hidden = !hasShield;
+    $("selection-shield").classList.toggle(
+      "depleted",
+      hasShield && shield === 0,
+    );
+    $("shield-label").textContent = hasShield ? "SHIELD" : "NO SHIELD";
+    $("shield-value").textContent = hasShield
+      ? `${shield} / ${maxShield}`
+      : "—";
+    $("shield-fill").style.width =
+      `${hasShield ? (shield / maxShield) * 100 : 0}%`;
     // Redrawn whenever the selected kind or owner changes, and after the
     // selection empties (restart, for example), from the current artwork.
     const key = first ? `${first.kind}-${first.owner}` : "";
@@ -48,7 +64,9 @@ export class SelectionPanel {
       }
     }
     const mine = $<HTMLButtonElement>("place-mine");
-    mine.hidden = selected.length !== 1 || first?.kind !== "soldier";
+    mine.hidden =
+      selected.length !== 1 ||
+      (first?.kind !== "soldier" && first?.kind !== "shielded-sentinel");
     if (!mine.hidden && first) {
       const result = validateCommand(view.state, {
         type: "place-mine",
@@ -67,6 +85,8 @@ export class SelectionPanel {
     const airstrike = $<HTMLButtonElement>("airstrike");
     airstrike.hidden = selected.length !== 1 || first?.kind !== "headquarters";
     const targeting = targetingAirstrike();
+    const placement = placingBuilding();
+    updateControlHint(selected, targeting, !!placement);
     airstrike.setAttribute("aria-pressed", String(targeting));
     airstrike.classList.toggle("active", targeting);
     if (!airstrike.hidden && first) {
@@ -93,7 +113,7 @@ export class SelectionPanel {
     $("attack-move").classList.toggle("active", view.attackMode);
     $("game").classList.toggle(
       "attack-cursor",
-      view.attackMode || targeting || !!placingBuilding(),
+      view.attackMode || targeting || !!placement,
     );
   }
 }

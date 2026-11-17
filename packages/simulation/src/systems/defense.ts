@@ -1,5 +1,6 @@
 import type { Entity, GameState } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
+import { applyDamage } from "../entities";
 import { event } from "../events";
 import { inRange, nearestEnemy } from "./combat";
 
@@ -17,7 +18,7 @@ export function updateDefense(state: GameState, building: Entity): void {
   if (!target || !inRange(building, target, def.range)) return;
   building.facing = Math.atan2(target.y - building.y, target.x - building.x);
   if (building.nextAttack <= state.tick) {
-    target.health -= def.damage;
+    applyDamage(target, def.damage);
     building.nextAttack = state.tick + def.cooldown;
     event(state, "shot", building, target);
   }

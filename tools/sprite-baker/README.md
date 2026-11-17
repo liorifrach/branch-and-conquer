@@ -18,6 +18,7 @@ The tool starts a local Vite server for this folder, opens `index.html` in headl
 | Sheet          | Files                                      | Frames                                                         |
 | -------------- | ------------------------------------------ | -------------------------------------------------------------- |
 | `soldier`      | `soldier-0.png`, `soldier-1.png`           | 16 directions, 96 px                                           |
+| `tank`         | `tank-0.png`, `tank-1.png`                 | 16 directions, 96 px                                           |
 | `medic`        | `medic-0.png`, `medic-1.png`               | 16 directions, 96 px                                           |
 | `harvester`    | `harvester-0.png`, `harvester-1.png`       | 16 directions, 80 px                                           |
 | `headquarters` | `headquarters-0.png`, `headquarters-1.png` | 1 frame, 256 px                                                |

@@ -18,4 +18,5 @@ export const medicDefinition: UnitDefinition = {
   damage: 5,
   range: 4000,
   cooldown: 20,
+  shield: 0,
 };

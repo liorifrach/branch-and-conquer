@@ -8,8 +8,38 @@ import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
 import { isBuilding } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
 import { drawHealAura, drawHealerBadge } from "./heal-aura";
+
+const SHIELD_BREAK_TICKS = 10;
+
+function drawShieldOctagon(
+  g: Phaser.GameObjects.Graphics,
+  x: number,
+  y: number,
+  radius: number,
+  color: number,
+  alpha: number,
+  segmented: boolean,
+): void {
+  g.lineStyle(segmented ? 1.5 : 1.8, color, alpha);
+  const rx = radius * 0.95,
+    ry = radius * 0.55;
+  for (let i = 0; i < 8; i++) {
+    if (segmented && i % 2 === 1) continue;
+    const a0 = (i * Math.PI) / 4 + Math.PI / 8,
+      a1 = ((i + 1) * Math.PI) / 4 + Math.PI / 8;
+    g.lineBetween(
+      x + Math.cos(a0) * rx,
+      y + Math.sin(a0) * ry,
+      x + Math.cos(a1) * rx,
+      y + Math.sin(a1) * ry,
+    );
+  }
+}
+
 export class EntityRenderer {
   private sprites = new Map<number, Phaser.GameObjects.Image>();
+  private previousShields = new Map<number, number>();
+  private shieldBreakTick = new Map<number, number>();
   constructor(private readonly scene: Phaser.Scene) {}
   render(
     state: GameState,
@@ -17,16 +47,15 @@ export class EntityRenderer {
     previousPositions: ReadonlyMap<number, Point>,
     interpolation: number,
     g: Phaser.GameObjects.Graphics,
-    ground: Phaser.GameObjects.Graphics,
+    ground: Phaser.GameObjects.Graphics = g,
   ): void {
-    const reduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
     const current = new Set(state.entities.map((e) => e.id));
     for (const [id, sprite] of this.sprites)
       if (!current.has(id)) {
         sprite.destroy();
         this.sprites.delete(id);
+        this.previousShields.delete(id);
+        this.shieldBreakTick.delete(id);
       }
     for (const entity of state.entities) {
       // Pre-rendered 3D sprites use one frame per direction instead of rotating.
@@ -52,17 +81,52 @@ export class EntityRenderer {
       else if (!isBuilding(entity)) sprite.setRotation(entity.facing);
       // Sites under construction are drawn faded until they become active.
       sprite.setAlpha(entity.construction > 0 ? 0.55 : 1);
-      drawHealAura(ground, state, entity, x, y, interpolation, reduced);
+      drawHealAura(ground, state, entity, x, y, interpolation);
       drawHealerBadge(g, entity, x, y - (sheet ? sheet.height : 20));
       drawBarrel(g, entity, x, y, state.tick);
       drawConstruction(g, entity, x, y);
       drawRepair(g, entity, x, y);
       const selected = selectedIds.includes(entity.id);
       const radius = PRESENTATION[entity.kind].selectionRadius;
+      // A baked sprite is anchored at its position; flat sprites are centered on it.
+      const ringY = sheet ? y : y + radius * 0.35;
+      if (entity.maxShield > 0) {
+        const previousShield = this.previousShields.get(entity.id);
+        if (
+          previousShield !== undefined &&
+          previousShield > 0 &&
+          entity.shield === 0
+        ) {
+          this.shieldBreakTick.set(entity.id, state.tick);
+        }
+        this.previousShields.set(entity.id, entity.shield);
+        if (entity.shield > 0) {
+          drawShieldOctagon(g, x, ringY, radius + 2, 0x5bc0eb, 0.85, false);
+        } else {
+          const breakTick = this.shieldBreakTick.get(entity.id);
+          if (
+            breakTick !== undefined &&
+            state.tick - breakTick >= 0 &&
+            state.tick - breakTick < SHIELD_BREAK_TICKS
+          ) {
+            const fade =
+              (SHIELD_BREAK_TICKS - (state.tick - breakTick)) /
+              SHIELD_BREAK_TICKS;
+            drawShieldOctagon(
+              g,
+              x,
+              ringY,
+              radius + 5,
+              0x9be2ff,
+              0.9 * fade,
+              true,
+            );
+          }
+          drawShieldOctagon(g, x, ringY, radius + 2, 0x7b939c, 0.65, true);
+        }
+      }
       if (selected) {
         g.lineStyle(1.5, 0xbad787, 0.9);
-        // A baked sprite is anchored at its position; flat sprites are centered on it.
-        const ringY = sheet ? y : y + radius * 0.35;
         g.strokeEllipse(x, ringY, radius * 2, radius * 0.85);
         g.fillStyle(0xd1e6a4, 0.9);
         g.fillCircle(x, ringY + radius * 0.43, 2);
@@ -79,9 +143,20 @@ export class EntityRenderer {
           );
         }
       }
-      if (selected || entity.health < entity.maxHealth || isBuilding(entity)) {
+      if (
+        selected ||
+        entity.health < entity.maxHealth ||
+        entity.shield < entity.maxShield ||
+        isBuilding(entity)
+      ) {
         const width =
-            entity.kind === "headquarters" ? 58 : isBuilding(entity) ? 32 : 27,
+            entity.kind === "headquarters"
+              ? 58
+              : isBuilding(entity)
+                ? 32
+                : entity.kind === "tank"
+                  ? 36
+                  : 27,
           barY =
             y -
             (sheet
@@ -92,7 +167,12 @@ export class EntityRenderer {
                   ? 30
                   : 20);
         g.fillStyle(0x0a1715, 0.9);
-        g.fillRect(x - width / 2 - 1, barY - 1, width + 2, 5);
+        g.fillRect(
+          x - width / 2 - 1,
+          barY - 1,
+          width + 2,
+          entity.maxShield > 0 ? 8 : 5,
+        );
         g.fillStyle(entity.owner === 0 ? 0x89c9de : 0xf18c78);
         g.fillRect(
           x - width / 2,
@@ -100,6 +180,19 @@ export class EntityRenderer {
           width * Math.max(0, entity.health / entity.maxHealth),
           3,
         );
+        if (entity.maxShield > 0) {
+          g.fillStyle(0x1d3540, 0.95);
+          g.fillRect(x - width / 2, barY + 4, width, 2);
+          if (entity.shield > 0) {
+            g.fillStyle(0x5bc0eb);
+            g.fillRect(
+              x - width / 2,
+              barY + 4,
+              width * Math.max(0, entity.shield / entity.maxShield),
+              2,
+            );
+          }
+        }
       }
       if (DEFINITIONS[entity.kind].behavior === "harvest" && entity.cargo > 0) {
         g.fillStyle(0xd9e895);
@@ -110,5 +203,7 @@ export class EntityRenderer {
   reset(): void {
     for (const sprite of this.sprites.values()) sprite.destroy();
     this.sprites.clear();
+    this.previousShields.clear();
+    this.shieldBreakTick.clear();
   }
 }
