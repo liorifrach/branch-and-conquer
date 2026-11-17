@@ -4,6 +4,8 @@ import { distance } from "../geometry";
 import { findPath, walkable } from "../pathfinding";
 import { isUnit } from "../buildings/occupancy";
 
+export const ARRIVAL_DISTANCE = 160;
+
 export function occupiedTiles(state: GameState, entity: Entity): Set<number> {
   return new Set(
     state.entities
@@ -20,7 +22,7 @@ export function move(
   entity: Entity,
   destination: Point,
 ): boolean {
-  if (distance(entity, destination) < 160) {
+  if (distance(entity, destination) < ARRIVAL_DISTANCE) {
     entity.path = [];
     return true;
   }
@@ -91,6 +93,6 @@ export function move(
     entity.x = chosen.x;
     entity.y = chosen.y;
   }
-  if (distance(entity, target) < 160) entity.path.shift();
-  return distance(entity, destination) < 160;
+  if (distance(entity, target) < ARRIVAL_DISTANCE) entity.path.shift();
+  return distance(entity, destination) < ARRIVAL_DISTANCE;
 }

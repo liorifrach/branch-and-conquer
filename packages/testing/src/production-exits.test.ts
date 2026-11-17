@@ -10,7 +10,7 @@ import {
   tileOf,
 } from "@bac/simulation";
 import { DEFINITIONS, tileCenter } from "@bac/content";
-import { type GameState, type PlayerId } from "@bac/shared";
+import { TILE, type GameState, type PlayerId } from "@bac/shared";
 import { advance } from "./index";
 
 function setup(owner: PlayerId = 0) {
@@ -75,9 +75,14 @@ describe("headquarters production exits", () => {
       expect(produced(state)).toMatchObject([
         { entityId: nextId, owner, to: position(1, -2) },
       ]);
+      // The default rally flag sits inside the front exit clearance, so formation
+      // placement shifts it one tile forward beyond the exits.
       expect(state.entities.find((e) => e.id === nextId)?.order).toEqual({
         type: "attack-move",
-        destination: hq.rally,
+        destination: {
+          x: hq.rally.x + (owner === 0 ? TILE : -TILE),
+          y: hq.rally.y,
+        },
       });
     },
   );
