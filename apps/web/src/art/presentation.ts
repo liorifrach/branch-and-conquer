@@ -1,4 +1,5 @@
 import type { EntityKind } from "@bac/shared";
+import { drawShieldedSentinel } from "./units/shielded-sentinel";
 import { drawSoldier } from "./units/soldier";
 import { drawHarvester } from "./units/harvester";
 import { drawHeadquarters } from "./units/headquarters";
@@ -31,6 +32,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 19,
     hitRadius: 500,
     symbol: "↗",
+  },
+  "shielded-sentinel": {
+    draw: drawShieldedSentinel,
+    textureSize: 64,
+    displaySize: 52,
+    selectionRadius: 21,
+    hitRadius: 500,
+    symbol: "◉",
   },
   harvester: {
     draw: drawHarvester,

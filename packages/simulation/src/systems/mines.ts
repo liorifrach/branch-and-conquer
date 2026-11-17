@@ -8,6 +8,7 @@ import {
 import { MINE_COST, MINE_DAMAGE, MINE_LIMIT } from "@bac/content";
 import { availableCredits } from "../commands/available-credits";
 import { isUnit } from "../buildings/occupancy";
+import { applyDamage } from "../entities";
 
 function sameTile(position: Point, tileX: number, tileY: number): boolean {
   return (
@@ -26,7 +27,7 @@ function placement(
     (e) =>
       e.id === sentinelId &&
       e.owner === owner &&
-      e.kind === "soldier" &&
+      (e.kind === "soldier" || e.kind === "shielded-sentinel") &&
       e.health > 0,
   );
   if (!sentinel)
@@ -88,7 +89,7 @@ export function resolveMines(state: GameState): void {
         sameTile(e, mine.tileX, mine.tileY),
     );
     if (!target) return true;
-    target.health -= MINE_DAMAGE;
+    applyDamage(target, MINE_DAMAGE);
     return false;
   });
 }

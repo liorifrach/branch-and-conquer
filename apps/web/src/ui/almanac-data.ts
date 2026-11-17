@@ -44,6 +44,8 @@ export interface AlmanacEntry {
 const ROLES: Partial<Record<EntityKind, string>> = {
   soldier:
     "Your core fighter. Cheap and quick to build: mass them to attack, hold ground or escort Harvesters.",
+  "shielded-sentinel":
+    "A durable Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
   harvester:
     "Your income. Gathers crystals and delivers them automatically, so each extra Harvester raises your credits per minute. It cannot fight, so protect it.",
   headquarters:
@@ -83,6 +85,8 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   const headline: AlmanacStat[] = [
     { label: "Health", value: String(def.health) },
   ];
+  if (def.shield > 0)
+    headline.push({ label: "Shield", value: String(def.shield) });
   const details: AlmanacStat[] = [];
   let note: string | undefined;
   const dps = damagePerSecond(kind);

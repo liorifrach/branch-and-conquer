@@ -22,6 +22,8 @@ export function spawnEntity(
     ...position,
     health: def.health,
     maxHealth: def.health,
+    shield: def.shield,
+    maxShield: def.shield,
     order:
       def.behavior === "harvest"
         ? { type: "harvest", depositId: null }
@@ -41,6 +43,13 @@ export function spawnEntity(
   };
   state.entities.push(entity);
   return entity;
+}
+
+/** Applies damage to an entity's shield first, then carries overflow to health. */
+export function applyDamage(entity: Entity, amount: number): void {
+  const absorbed = Math.min(entity.shield, amount);
+  entity.shield -= absorbed;
+  entity.health -= amount - absorbed;
 }
 
 export function headquarters(

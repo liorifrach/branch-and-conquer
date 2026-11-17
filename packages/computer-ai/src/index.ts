@@ -17,7 +17,9 @@ export class SkirmishOpponent implements OpponentStrategy {
     const base = { playerId, tick: state.tick };
     const units = state.entities.filter((e) => e.owner === playerId);
     const harvesters = units.filter((e) => e.kind === "harvester");
-    const soldiers = units.filter((e) => e.kind === "soldier");
+    const soldiers = units.filter(
+      (e) => e.kind === "soldier" || e.kind === "shielded-sentinel",
+    );
     const queuedHarvesters = hq.queue.filter(
       (p) => p.kind === "harvester",
     ).length;
