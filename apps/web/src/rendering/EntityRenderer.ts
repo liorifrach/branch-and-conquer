@@ -96,8 +96,8 @@ export class EntityRenderer {
       const ringY = sheet ? y : y + radius * 0.35;
       if (lift > 0) {
         // The ground shadow shows where the flyer really is.
-        g.fillStyle(0x06100e, 0.35);
-        g.fillEllipse(x, ringY, radius * 1.7, radius * 0.7);
+        g.fillStyle(0x06100e, 0.5);
+        g.fillEllipse(x, ringY, radius * 2, radius * 0.85);
       }
       if (entity.maxShield > 0) {
         const previousShield = this.previousShields.get(entity.id);

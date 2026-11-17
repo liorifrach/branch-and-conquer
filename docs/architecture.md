@@ -74,6 +74,28 @@ The 40×28 map uses deterministic breadth-first shortest paths on a uniform-cost
 
 This implementation has limits worth considering when proposing navigation work: it has no formation planner, routes can be inefficient in dense traffic, and an open tile in a disconnected area can remain unreachable until the order is replaced or stopped. Move and attack-move orders aimed at rock or a building footprint resolve to a nearby open tile and complete there. Establish a reproducible scenario before treating a particular interaction as a confirmed defect.
 
+## Air and ground layers
+
+Every entity kind is on the `ground` (the default) or in the `air`, and its weapon hits some set of layers. Both are declared in the definition (`layer`, `targets`), not in entity state, so snapshots and replays need no new fields and a definition change is the whole migration. The Aircraft is the first flyer: it hits ground units and buildings only, so it cannot attack another aircraft.
+
+| Module                                  | Responsibility                                                                                                                                      |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `simulation/src/targeting.ts`           | `layerOf`, `isAirborne` and `canTarget(attacker, target)`, the single rule for whether a weapon can hit a target.                                   |
+| `simulation/src/systems/flight.ts`      | `fly`: a straight line toward the destination, clamped to the map. `move` hands every airborne entity to it, so chase, escort and attack-move work. |
+| `simulation/src/buildings/occupancy.ts` | `isGroundUnit` (mobile and not airborne), used wherever ground traffic matters.                                                                     |
+
+Rules every flyer inherits, each covered in `packages/testing/src/aircraft.test.ts`:
+
+- It ignores rocks, buildings and ground units, never uses a path, and its move orders are not snapped to a walkable tile.
+- It does not block movement, spawn exits or building sites (`isGroundUnit`), and it leaves the headquarters from the first exit tile even when a unit stands on it.
+- Mines and airstrikes affect ground units only.
+- `nearestEnemy`, `defense` and the `attack` order all go through `canTarget`. An `attack` command a unit's weapon cannot carry out is rejected. The Sniper Tower declares `targets: ["ground"]`, so it cannot shoot aircraft; Sentinels and Turrets can.
+- The opponent only sends units that can hit its threat.
+
+The renderer draws a flyer's body at `altitude` pixels above its simulation position (see `PRESENTATION` in `art/presentation.ts`), with a ground shadow at the position. Clicks, box selection and shot effects use the drawn body; the simulation position stays on the ground.
+
+To add another flyer, give its definition `layer: "air"` and the `targets` it can hit, and give its presentation an `altitude`. To add an anti-air weapon, list `air` in its `targets`. A weapon that should not hit aircraft lists only `ground`.
+
 ## Browser graphics support
 
 The battlefield requires WebGL. Renderer startup acquires the context that Phaser will use and selects `Phaser.WEBGL` explicitly; there is no Canvas fallback. Null, rejected or already-lost contexts show an accessible support message with a full-page Retry before match controls, UI timers, the minimap loop or development observations are installed. The existing Phaser handling of context loss during a running match is unchanged. Headless verification uses software WebGL, while the unavailable-device scenarios deliberately disable or reject context creation. Canvas feature parity is outside the supported platform contract.
