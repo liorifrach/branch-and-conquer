@@ -1,6 +1,7 @@
 import type { EntityKind, UnitDefinition, UnitKind } from "@bac/shared";
 import { headquartersDefinition } from "./headquarters";
 import { soldierDefinition } from "./soldier";
+import { tankDefinition } from "./tank";
 import { shieldedSentinelDefinition } from "./shielded-sentinel";
 import { aircraftDefinition } from "./aircraft";
 import { harvesterDefinition } from "./harvester";
@@ -9,6 +10,7 @@ import { sniperTowerDefinition } from "./sniper-tower";
 export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   headquarters: headquartersDefinition,
   soldier: soldierDefinition,
+  tank: tankDefinition,
   "shielded-sentinel": shieldedSentinelDefinition,
   aircraft: aircraftDefinition,
   harvester: harvesterDefinition,

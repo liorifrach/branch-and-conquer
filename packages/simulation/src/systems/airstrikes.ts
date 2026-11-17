@@ -1,3 +1,4 @@
+import type { DamageObserver } from "../entities";
 import {
   type GameState,
   type GameCommand,
@@ -85,7 +86,10 @@ export function scheduleAirstrike(
   });
 }
 
-export function resolveAirstrikes(state: GameState): void {
+export function resolveAirstrikes(
+  state: GameState,
+  observer?: DamageObserver,
+): void {
   if (!state.airstrikes.length) return;
   state.airstrikes = state.airstrikes.filter((strike) => {
     // Movement for this step is complete. state.tick increments after outcomes.
@@ -101,7 +105,7 @@ export function resolveAirstrikes(state: GameState): void {
           target.health > 0 &&
           occupiesTile(target, drop.tileX, strike.tileY)
         )
-          applyDamage(target, AIRSTRIKE_DAMAGE);
+          applyDamage(target, AIRSTRIKE_DAMAGE, observer);
       }
       const center = tileCenter(drop.tileX, strike.tileY);
       state.events.push({

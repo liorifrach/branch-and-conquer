@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { createServer } from "vite";
 import { decodePng, encodePng } from "./png.mjs";
-import { MODELS, SHEETS } from "./sheets.js";
+import { MODELS, SHEETS, modelFile } from "./sheets.js";
 
 /**
  * --check allows small differences because software rendering is exact on one
@@ -30,12 +30,11 @@ const game = path.join(repo, "apps/web/src/art/units3d");
 const review = path.join(repo, "output/sprite-baker");
 
 for (const [name, recorded] of Object.entries(MODELS)) {
-  const model = await readFile(path.join(here, `models/${name}.gltf`));
+  const file = `models/${modelFile(name)}`;
+  const model = await readFile(path.join(here, file));
   const sha = createHash("sha256").update(model).digest("hex");
   if (sha !== recorded)
-    throw new Error(
-      `models/${name}.gltf has SHA-256 ${sha}, not the recorded one`,
-    );
+    throw new Error(`${file} has SHA-256 ${sha}, not the recorded one`);
 }
 
 /** Puts an image on the game's ground color, for review. */

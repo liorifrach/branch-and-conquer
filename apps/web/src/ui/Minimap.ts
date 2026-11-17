@@ -1,4 +1,5 @@
 import type { Battlefield, GameState, Point } from "@bac/shared";
+import { AttackAlertDisplay } from "./attack-alert-display";
 import { TILE } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
@@ -18,6 +19,7 @@ export class Minimap {
   private terrain: HTMLCanvasElement | null = null;
   private terrainMap: Battlefield | null = null;
   private dragging = false;
+  private readonly alerts = new AttackAlertDisplay();
   private lastKey = "";
   private lastDraw = 0;
 
@@ -86,7 +88,7 @@ export class Minimap {
   render(state: GameState, now: number): void {
     const area = this.camera()?.visibleArea();
     const key = `${state.tick}|${area ? `${area.x},${area.y},${area.width}` : ""}`;
-    if (key === this.lastKey) return;
+    if (key === this.lastKey && this.terrainMap === state.map) return;
     if (
       this.terrainMap === state.map &&
       now - this.lastDraw < 100 &&
@@ -143,5 +145,6 @@ export class Minimap {
       c.lineWidth = 1;
       c.strokeRect(x + 0.5, y + 0.5, right - x - 1, bottom - y - 1);
     }
+    this.alerts.draw(c, state, toMini);
   }
 }

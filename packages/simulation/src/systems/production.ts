@@ -1,17 +1,12 @@
-import {
-  TILE,
-  type Entity,
-  type GameState,
-  type Point,
-  type Production,
-} from "@bac/shared";
+import type { Entity, GameState, Point, Production } from "@bac/shared";
 import { DEFINITIONS, tileCenter } from "@bac/content";
 import { distance } from "../geometry";
 import { spawnEntity } from "../entities";
 import { event } from "../events";
 import { setOrder } from "../orders";
 import { walkable } from "../pathfinding";
-import { isGroundUnit } from "../buildings/occupancy";
+import { productionExitTiles } from "./spawn-perimeter";
+import { isGroundUnit, tileOf } from "../buildings/occupancy";
 import { isAirborne } from "../targeting";
 
 export function productionRefund(item: Production): number {
@@ -25,38 +20,28 @@ export function production(state: GameState, hq: Entity): void {
   if (!item) return;
   item.remaining = Math.max(0, item.remaining - 1);
   if (item.remaining > 0) return;
-  const sign = hq.owner === 0 ? 1 : -1;
   let position: Point | undefined;
-  // An aircraft takes off from the first exit tile whatever stands there.
-  if (isAirborne(item))
-    position = tileCenter(
-      Math.floor(hq.x / TILE) + sign * 2,
-      Math.floor(hq.y / TILE),
-    );
-  for (let ring = 2; ring <= 4 && !position; ring++) {
-    for (let dy = -ring; dy <= ring; dy++) {
-      const candidate = tileCenter(
-        Math.floor(hq.x / TILE) + sign * ring,
-        Math.floor(hq.y / TILE) + dy,
+  // An aircraft takes off from the tile in front of the headquarters whatever
+  // stands there, so a crowded exit never holds it back.
+  if (isAirborne(item)) {
+    const { tileX, tileY } = tileOf(hq);
+    position = tileCenter(tileX + (hq.owner === 0 ? 2 : -2), tileY);
+  }
+  if (!position)
+    for (const { tileX, tileY } of productionExitTiles(hq)) {
+      if (!walkable(state, tileX, tileY)) continue;
+      const candidate = tileCenter(tileX, tileY);
+      const occupied = state.entities.some(
+        (entity) =>
+          isGroundUnit(entity) &&
+          distance(entity, candidate) <
+            DEFINITIONS[entity.kind].radius + DEFINITIONS[item.kind].radius,
       );
-      if (
-        walkable(
-          state,
-          Math.floor(candidate.x / TILE),
-          Math.floor(candidate.y / TILE),
-        ) &&
-        !state.entities.some(
-          (e) =>
-            isGroundUnit(e) &&
-            distance(e, candidate) <
-              DEFINITIONS[e.kind].radius + DEFINITIONS[item.kind].radius,
-        )
-      ) {
+      if (!occupied) {
         position = candidate;
         break;
       }
     }
-  }
   if (!position) return; // Ready units wait for a free exit; payment is never lost.
   const unit = spawnEntity(state, item.kind, hq.owner, position);
   if (DEFINITIONS[item.kind].behavior === "combat")

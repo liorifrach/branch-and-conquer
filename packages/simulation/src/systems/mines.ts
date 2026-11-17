@@ -1,3 +1,4 @@
+import type { DamageObserver } from "../entities";
 import {
   TILE,
   type CommandResult,
@@ -78,7 +79,10 @@ export function placeMine(
   state.mines.push(result.mine);
 }
 
-export function resolveMines(state: GameState): void {
+export function resolveMines(
+  state: GameState,
+  observer?: DamageObserver,
+): void {
   if (!state.mines.length) return;
   state.mines = state.mines.filter((mine) => {
     const target = state.entities.find(
@@ -89,7 +93,7 @@ export function resolveMines(state: GameState): void {
         sameTile(e, mine.tileX, mine.tileY),
     );
     if (!target) return true;
-    applyDamage(target, MINE_DAMAGE);
+    applyDamage(target, MINE_DAMAGE, observer);
     return false;
   });
 }
