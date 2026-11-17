@@ -1,6 +1,6 @@
 /**
  * Player preferences remembered between visits. They only affect
- * presentation (sound and camera), never the simulation.
+ * presentation, never the simulation.
  */
 export type PanSpeed = "slow" | "normal" | "fast";
 
@@ -9,6 +9,7 @@ export interface Settings {
   /** Master volume from 0 to 100. */
   volume: number;
   panSpeed: PanSpeed;
+  showControlHints: boolean;
 }
 
 export const PAN_SPEEDS: readonly PanSpeed[] = ["slow", "normal", "fast"];
@@ -24,6 +25,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   sound: true,
   volume: 80,
   panSpeed: "normal",
+  showControlHints: true,
 };
 
 export const SETTINGS_KEY = "bac-settings";
@@ -50,7 +52,11 @@ export function parseSettings(
   const panSpeed = PAN_SPEEDS.includes(value.panSpeed as PanSpeed)
     ? (value.panSpeed as PanSpeed)
     : DEFAULT_SETTINGS.panSpeed;
-  return { sound, volume, panSpeed };
+  const showControlHints =
+    typeof value.showControlHints === "boolean"
+      ? value.showControlHints
+      : DEFAULT_SETTINGS.showControlHints;
+  return { sound, volume, panSpeed, showControlHints };
 }
 
 type Store = Pick<Storage, "getItem" | "setItem">;

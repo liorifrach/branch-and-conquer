@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./tests/browser",
   outputDir: "test-results/development",
-  testIgnore: "**/production.spec.ts",
+  testMatch: "**/smoke.spec.ts",
   fullyParallel: false,
   // One software WebGL browser plus its driver shares the two-CPU container.
   // Run both viewport projects sequentially; retain original assertion budgets.

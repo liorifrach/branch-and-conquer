@@ -1,4 +1,5 @@
 import type { EntityKind } from "@bac/shared";
+import { drawShieldedSentinel } from "./units/shielded-sentinel";
 import { drawSoldier } from "./units/soldier";
 import { drawHarvester } from "./units/harvester";
 import { drawTank } from "./units/tank";
@@ -20,7 +21,7 @@ interface EntityPresentation {
   barrel?: { pivotY: number; length: number; width: number };
   /** Shows a ring around the barrel's pivot that fills until the next shot. */
   reloadRing?: boolean;
-  /** `heavy` shots draw a thicker, longer-lived tracer and a lower sound. */
+  /** `heavy` shots draw a thicker tracer and play a lower sound. */
   tracer?: "light" | "heavy";
 }
 
@@ -41,6 +42,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 700,
     symbol: "▣",
     tracer: "heavy",
+  },
+  "shielded-sentinel": {
+    draw: drawShieldedSentinel,
+    textureSize: 64,
+    displaySize: 52,
+    selectionRadius: 21,
+    hitRadius: 500,
+    symbol: "◉",
   },
   harvester: {
     draw: drawHarvester,

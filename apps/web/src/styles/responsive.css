@@ -48,9 +48,6 @@
   .camera-guide {
     display: none;
   }
-  .statusbar > span {
-    display: none;
-  }
 }
 @media (max-height: 730px) {
   .portrait-wrap {

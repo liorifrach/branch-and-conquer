@@ -17,4 +17,5 @@ export const sniperTowerDefinition: UnitDefinition = {
   damage: 60,
   range: 7000,
   cooldown: 80,
+  shield: 0,
 };

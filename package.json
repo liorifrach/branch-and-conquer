@@ -22,7 +22,9 @@
     "bake:sprites": "node tools/sprite-baker/run.mjs",
     "benchmark": "tsx packages/testing/src/benchmark.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm build",
-    "test:production": "playwright test --config playwright.production.config.ts"
+    "test:production": "playwright test --config playwright.production.config.ts",
+    "test:browser:feature": "playwright test --config playwright.feature.config.ts",
+    "test:soak": "node scripts/test-match.mjs --soak"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

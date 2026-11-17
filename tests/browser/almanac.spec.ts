@@ -88,6 +88,8 @@ test("lists every troop and building with stats taken from the game data", async
   for (const [kind, def] of Object.entries(DEFINITIONS)) {
     const { headline, details, text } = byKind.get(kind)!;
     expect(headline).toContain(`Health${def.health}`);
+    if (def.shield > 0) expect(headline).toContain(`Shield${def.shield}`);
+    else expect(headline).not.toContain("Shield");
     if (def.cost > 0) expect(headline).toContain(`Cost◆ ${def.cost}`);
     else expect(text).not.toContain("Cost");
     if (def.damage > 0) {

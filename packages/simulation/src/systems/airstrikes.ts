@@ -13,6 +13,7 @@ import {
 } from "@bac/content";
 import { availableCredits } from "../commands/available-credits";
 import { occupiesTile } from "../buildings/occupancy";
+import { applyDamage } from "../entities";
 
 export function airstrikeAvailability(
   state: GameState,
@@ -98,7 +99,7 @@ export function resolveAirstrikes(state: GameState): void {
           target.health > 0 &&
           occupiesTile(target, drop.tileX, strike.tileY)
         )
-          target.health -= AIRSTRIKE_DAMAGE;
+          applyDamage(target, AIRSTRIKE_DAMAGE);
       }
       const center = tileCenter(drop.tileX, strike.tileY);
       state.events.push({
