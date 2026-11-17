@@ -60,7 +60,13 @@ export function applyDamage(
   const absorbed = Math.min(entity.shield, amount);
   entity.shield -= absorbed;
   entity.health -= amount - absorbed;
-  if (amount > 0 && observer?.owner === entity.owner) observer.hit(entity);
+  if (amount > 0 && observer?.owner === entity.owner)
+    observer.hit({
+      kind: entity.kind,
+      x: entity.x,
+      y: entity.y,
+      health: entity.health,
+    });
 }
 
 export function headquarters(

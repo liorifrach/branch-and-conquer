@@ -10,7 +10,9 @@ import { view } from "../game/session";
 import { $ } from "./dom";
 
 export class AttackAlertDisplay {
-  private latest?: AttackAlert;
+  private announced?: AttackAlert;
+  private lastMap?: GameState["map"];
+  private lastDrawnTick = -1;
   private readonly reduced = window.matchMedia(
     "(prefers-reduced-motion: reduce)",
   );
@@ -18,7 +20,16 @@ export class AttackAlertDisplay {
 
   draw(c: CanvasRenderingContext2D, state: GameState, scale: number): void {
     const active = attackAlerts.active(state.tick);
+    if (state.map !== this.lastMap) {
+      this.lastMap = state.map;
+      this.lastDrawnTick = -1;
+    }
+    let incoming: AttackAlert | undefined;
     for (const alert of active) {
+      // A minimap frame may cover multiple ticks. Announce a new loss first,
+      // keeping every simultaneous raid visible at its own position.
+      if (alert.tick >= this.lastDrawnTick && (!incoming?.lost || alert.lost))
+        incoming = alert;
       const progress = (state.tick - alert.tick) / ALERT_TICKS;
       const x = alert.x * scale,
         y = alert.y * scale;
@@ -40,9 +51,14 @@ export class AttackAlertDisplay {
       c.stroke();
       c.restore();
     }
-    const latest = active.at(-1);
-    if (latest === this.latest) return;
-    this.latest = latest;
+    this.lastDrawnTick = state.tick;
+    const latest =
+      incoming ??
+      (this.announced && active.includes(this.announced)
+        ? this.announced
+        : active.at(-1));
+    if (latest === this.announced) return;
+    this.announced = latest;
     if (!latest) {
       this.status.textContent = "";
       return;
@@ -50,7 +66,7 @@ export class AttackAlertDisplay {
     const tile = [latest.x, latest.y].map((v) => Math.floor(v / TILE) + 1);
     this.status.textContent = `${DEFINITIONS[latest.kind].name} ${latest.lost ? "lost" : "under attack"} · ${tile.join(", ")}`;
     this.status.dataset.loss = String(latest.lost);
-    if (view.started && !view.paused)
+    if (incoming && view.started && !view.paused)
       sound(latest.lost ? "loss-alert" : "attack-alert");
   }
 }
