@@ -184,10 +184,17 @@ test("Space activating Start does not also pause when more keys follow in the sa
   await countClicks(page, ["start"]);
   await activateWithinOneFrame(page, "#start");
   await settle(page);
+  // Checked before waiting for play, so the wait cannot hide a pause toggled
+  // by the replayed Space and later undone.
   expect(await viewFlags(page)).toEqual({ paused: false, attackMode: false });
-  expect(
-    await page.evaluate(() => window.__BAC__!.snapshot().state.tick),
-  ).toBeGreaterThan(0);
+  expect(await clickCounts(page)).toEqual({ start: 1 });
+  // The first tick depends on frame timing (it can take longer than the
+  // settle delay at 1920×1080), so wait for it within the expect deadline.
+  // A paused match never reaches it.
+  await expect
+    .poll(() => page.evaluate(() => window.__BAC__!.snapshot().state.tick))
+    .toBeGreaterThan(0);
+  expect(await viewFlags(page)).toEqual({ paused: false, attackMode: false });
   expect(await clickCounts(page)).toEqual({ start: 1 });
   expect(errors).toEqual([]);
 });
