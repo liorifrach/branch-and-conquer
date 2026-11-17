@@ -3,13 +3,15 @@ import { BUILD_RADIUS_TILES, SELL_REFUND_RATIO } from "@bac/content";
 import { sellSummary } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { $ } from "./dom";
+import { sellButtonText, sellMessage } from "./sell-text";
 
 /**
- * Sells the sellable part of the selection; a second line warns about lost
+ * Sells the sellable part of the selection, named on the left with its refund
+ * on the right like the other orders; a second line warns about lost
  * cargo, or explains why nothing can be sold.
  */
 export function sellButton(): string {
-  return `<button id="sell" hidden><span id="sell-label"></span><span id="sell-cargo" hidden></span><span id="sell-reason" hidden></span></button>`;
+  return `<button id="sell" hidden><span id="sell-label"></span><span id="sell-refund" hidden></span><span id="sell-cargo" hidden></span><span id="sell-reason" hidden></span></button>`;
 }
 
 export function bindSellButton(): void {
@@ -20,8 +22,9 @@ export function bindSellButton(): void {
       view.message = summary.reason ?? "Nothing to sell.";
       return;
     }
-    if (issue({ type: "sell", entityIds: summary.ids }))
-      view.message = `Sold ${summary.ids.length} for ◆${summary.refund}`;
+    // Named before issuing, while the sold entities are still in the state.
+    const message = sellMessage(view.state, summary);
+    if (issue({ type: "sell", entityIds: summary.ids })) view.message = message;
   });
 }
 
@@ -41,9 +44,11 @@ export function updateSellButton(selected: Entity[]): void {
   const active =
     view.started && !view.paused && view.state.outcome === "playing";
   button.disabled = !active || !sellable;
-  $("sell-label").textContent = sellable
-    ? `Sell ${summary.ids.length} · +◆ ${summary.refund}`
-    : "Sell";
+  const text = sellButtonText(view.state, summary);
+  $("sell-label").textContent = text.label;
+  const refund = $("sell-refund");
+  refund.hidden = text.refund === null;
+  refund.textContent = text.refund ?? "";
   const cargo = $("sell-cargo");
   cargo.hidden = !sellable || summary.cargoLost <= 0;
   cargo.textContent = `${summary.cargoLost} crystals lost`;

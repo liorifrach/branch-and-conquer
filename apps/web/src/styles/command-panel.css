@@ -162,6 +162,11 @@
   border-color: #8a6a3e;
   background: linear-gradient(#45392b, #332a20);
 }
+#sell-refund {
+  margin-left: auto;
+  padding-left: 8px;
+  white-space: nowrap;
+}
 #sell-cargo {
   flex-basis: 100%;
   margin-top: 3px;

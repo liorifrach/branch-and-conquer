@@ -32,6 +32,31 @@ const point = (page: Page, id: number) =>
 const sellBackground = (page: Page) =>
   page.locator("#sell").evaluate((el) => getComputedStyle(el).backgroundImage);
 
+/**
+ * The Sell button follows the other order buttons (e.g. Place mine): the name
+ * on the left and the price on the right of the same row.
+ */
+async function expectSellRowLayout(page: Page) {
+  const button = (await page.locator("#sell").boundingBox())!;
+  const label = (await page.locator("#sell-label").boundingBox())!;
+  const refund = (await page.locator("#sell-refund").boundingBox())!;
+  const style = await page.locator("#sell").evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return {
+      left: parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth),
+      right: parseFloat(cs.paddingRight) + parseFloat(cs.borderRightWidth),
+    };
+  });
+  // Same row.
+  expect(Math.abs(refund.y - label.y)).toBeLessThanOrEqual(3);
+  // Name at the left edge, price at the right edge, price after the name.
+  expect(Math.abs(label.x - (button.x + style.left))).toBeLessThanOrEqual(3);
+  expect(
+    Math.abs(refund.x + refund.width - (button.x + button.width - style.right)),
+  ).toBeLessThanOrEqual(3);
+  expect(refund.x).toBeGreaterThan(label.x + label.width);
+}
+
 async function pause(page: Page) {
   await page.getByRole("button", { name: /^Pause/ }).click();
   await expect(page.locator("#paused-banner")).toBeVisible();
@@ -96,7 +121,9 @@ test("A: selling a stopped, loaded Harvester shows the lost cargo and refunds ex
 
   await expect(sell).toBeVisible();
   await expect(sell).toBeEnabled();
-  await expect(page.locator("#sell-label")).toHaveText("Sell 1 · +◆ 110");
+  await expect(page.locator("#sell-label")).toHaveText("Sell Harvester");
+  await expect(page.locator("#sell-refund")).toBeVisible();
+  await expect(page.locator("#sell-refund")).toHaveText("◆ 110");
   // A sellable selection needs no explanation line.
   await expect(page.locator("#sell-reason")).toHaveCount(1);
   await expect(page.locator("#sell-reason")).toBeHidden();
@@ -106,8 +133,10 @@ test("A: selling a stopped, loaded Harvester shows the lost cargo and refunds ex
     `${cargo} crystals lost`,
   );
 
-  // D: the label and the cargo line are readable and not clipped.
-  for (const id of ["#sell", "#sell-label", "#sell-cargo"]) {
+  // D: the label, the price and the cargo line are readable and not clipped,
+  // with the name and the price on one row like the other order buttons.
+  await expectSellRowLayout(page);
+  for (const id of ["#sell", "#sell-label", "#sell-refund", "#sell-cargo"]) {
     const clipped = await page
       .locator(id)
       .evaluate((el) => el.scrollWidth > el.clientWidth + 1);
@@ -131,7 +160,8 @@ test("A: selling a stopped, loaded Harvester shows the lost cargo and refunds ex
   // explains itself in the title, and loses the enabled styling.
   await pause(page);
   await expect(sell).toBeDisabled();
-  await expect(page.locator("#sell-label")).toHaveText("Sell 1 · +◆ 110");
+  await expect(page.locator("#sell-label")).toHaveText("Sell Harvester");
+  await expect(page.locator("#sell-refund")).toHaveText("◆ 110");
   await expect(sell).toHaveAttribute("title", "Resume the match to sell.");
   await expect(page.locator("#sell-reason")).toBeHidden();
   expect(await sellBackground(page)).not.toBe(enabledBackground);
@@ -151,7 +181,9 @@ test("A: selling a stopped, loaded Harvester shows the lost cargo and refunds ex
   expect(after.events.filter((e) => e.type === "destroyed")).toEqual([]);
   await expect.poll(() => selected(page)).toEqual([]);
   await expect(sell).toBeHidden();
-  await expect(page.locator("#message")).toHaveText("Sold 1 for ◆110");
+  await expect(page.locator("#message")).toHaveText(
+    "Sold Harvester for 110 credits.",
+  );
   expect(errors).toEqual([]);
 });
 
@@ -169,7 +201,9 @@ test("B: only the Sentinels near the base are sold; a far one alone explains why
   await page.mouse.click(sentinel.x, sentinel.y);
   await expect(page.locator("#selection-title")).toHaveText("Sentinel");
   await expect(sell).toBeVisible();
-  await expect(page.locator("#sell-label")).toHaveText("Sell 1 · +◆ 45");
+  await expect(page.locator("#sell-label")).toHaveText("Sell Sentinel");
+  await expect(page.locator("#sell-refund")).toBeVisible();
+  await expect(page.locator("#sell-refund")).toHaveText("◆ 45");
   await expect(page.locator("#sell-cargo")).toBeHidden();
   await expect(page.locator("#sell-reason")).toHaveCount(1);
   await expect(page.locator("#sell-reason")).toBeHidden();
@@ -189,7 +223,7 @@ test("B: only the Sentinels near the base are sold; a far one alone explains why
   await resume(page);
 
   // Alone, it stays visible but disabled, with the reason on a visible
-  // second line instead of a meaningless "Sell 0 · +◆ 0".
+  // second line instead of a meaningless "Sell 0 units" and "◆ 0".
   const away = await point(page, 3);
   await page.mouse.click(away.x, away.y);
   await expect.poll(() => selected(page)).toEqual([3]);
@@ -200,6 +234,8 @@ test("B: only the Sentinels near the base are sold; a far one alone explains why
     "Too far from your headquarters.",
   );
   await expect(page.locator("#sell-label")).toHaveText("Sell");
+  await expect(page.locator("#sell-refund")).toHaveCount(1);
+  await expect(page.locator("#sell-refund")).toBeHidden();
   const reason = page.locator("#sell-reason");
   await expect(reason).toBeVisible();
   await expect(reason).toHaveText("Too far from your headquarters.");
@@ -212,11 +248,13 @@ test("B: only the Sentinels near the base are sold; a far one alone explains why
   // Disabled, it must not keep the enabled warm gradient.
   expect(await sellBackground(page)).not.toBe(enabledBackground);
 
-  // All three: the label counts only the two at home.
+  // All three: the label counts only the two at home, named by category.
   await page.getByRole("button", { name: /Select combat units/ }).click();
   await expect.poll(() => selected(page)).toEqual([3, 4, 5]);
   await expect(sell).toBeEnabled();
-  await expect(page.locator("#sell-label")).toHaveText("Sell 2 · +◆ 90");
+  await expect(page.locator("#sell-label")).toHaveText("Sell 2 units");
+  await expect(page.locator("#sell-refund")).toBeVisible();
+  await expect(page.locator("#sell-refund")).toHaveText("◆ 90");
   await expect(page.locator("#sell-reason")).toBeHidden();
   expect(await sellBackground(page)).toBe(enabledBackground);
   await page.screenshot({
@@ -236,7 +274,9 @@ test("B: only the Sentinels near the base are sold; a far one alone explains why
   const net = (s: typeof after) => s.players[0].credits - s.players[0].gathered;
   expect(net(after)).toBe(net(before) + 90);
   expect(after.players[0].lost).toBe(before.players[0].lost);
-  await expect(page.locator("#message")).toHaveText("Sold 2 for ◆90");
+  await expect(page.locator("#message")).toHaveText(
+    "Sold 2 units for 90 credits.",
+  );
   expect(errors).toEqual([]);
 });
 
