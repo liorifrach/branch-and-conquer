@@ -91,8 +91,24 @@ Rules every flyer inherits, each covered in `packages/testing/src/aircraft.test.
 - It ignores rocks, buildings and ground units, never uses a path, and its move orders are not snapped to a walkable tile.
 - It does not block movement, spawn exits or building sites (`isGroundUnit`), and it leaves the headquarters from the first exit tile even when a unit stands on it.
 - Mines and airstrikes affect ground units only.
-- `nearestEnemy`, `defense` and the `attack` order all go through `canTarget`. An `attack` command a unit's weapon cannot carry out is rejected. The Sniper Tower declares `targets: ["ground"]`, so it cannot shoot aircraft; Sentinels and Turrets can.
+- `nearestEnemy`, `defense` and the `attack` order all go through `canTarget`. An `attack` command a unit's weapon cannot carry out is rejected, so the interface sends an attack only to the units whose weapon can hit the target.
+- A ground unit shoots a flyer that comes into its weapon range but never picks one it cannot already hit as an automatic target, so it does not leave its post or route to chase something faster that ignores the terrain, and the flyer cannot hide a ground target that is in range. An explicit `attack` order still chases.
 - The opponent only sends units that can hit its threat.
+
+Which weapon hits which layer, for every kind in the game:
+
+| Kind                                                      | Layer  | Its weapon hits |
+| --------------------------------------------------------- | ------ | --------------- |
+| `headquarters`, `harvester`                               | ground | no weapon       |
+| `soldier`, `shielded-sentinel`, `tank`, `medic`, `turret` | ground | ground and air  |
+| `sniper-tower`                                            | ground | ground only     |
+| `aircraft`                                                | air    | ground only     |
+
+The default for an omitted `targets` is both layers, so a new armed kind would silently hit aircraft. `packages/testing/src/targeting-matrix.test.ts` therefore writes this table out for every kind, typed over `EntityKind`: adding a kind fails the typecheck until its row exists, and the test fails if any definition's layer or weapon stops matching its row. Healing is not a weapon and does not use layers: a Medic heals any wounded friendly unit in its circle, flyers included.
+
+### Replays and snapshots
+
+Declaring `layer` and `targets` in content adds no entity state, so a snapshot taken on this version restores and continues identically on it. That is a guarantee for the same engine and content version, and it does not mean a replay recorded on an older build gives the same outcome here, because targeting is now part of the rules. For matches that contain no aircraft, this change was checked not to alter outcomes: three seeded matches of the computer opponent against itself (seeds 2026, 7 and 99, 3,092 ticks each, all ending in a blue win) end with identical state hashes on main immediately before this change and on this version. That says nothing about matches that use aircraft, which older builds cannot contain. Changing `layer` or `targets` of an existing kind later changes the outcome of any replay in which a flyer is present, and such a change should say so in its PR.
 
 The renderer draws a flyer's body at `altitude` pixels above its simulation position (see `PRESENTATION` in `art/presentation.ts`), with a ground shadow at the position. Clicks, box selection and shot effects use the drawn body; the simulation position stays on the ground.
 
