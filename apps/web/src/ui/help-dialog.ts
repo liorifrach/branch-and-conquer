@@ -23,6 +23,7 @@ export function helpDialog(): string {
       <dt>Left click / drag</dt><dd>Select one / many units</dd>
       <dt>Shift + select</dt><dd>Add units to your selection</dd>
       <dt>Tank</dt><dd>A heavy armored unit. It costs more and takes longer to build than a Sentinel, but hits harder.</dd>
+      <dt>Artillery</dt><dd>Train a mobile siege gun to hit enemy units and buildings across the map. Right-click an enemy to prioritize it.</dd>
       <dt>Shielded Sentinel</dt><dd>A heavy combat unit with a one-use energy shield.</dd>
       <dt>Place mine</dt><dd>Select one Sentinel to place a visible mine on its tile for 50 credits. Each team can have four. The first enemy unit on the tile takes 45 damage and the mine disappears.</dd>
       <dt>Headquarters → Build Turret</dt><dd>Click open ground within 8 tiles of your headquarters (the ring shows the range; red means the site is blocked). The turret costs 270 credits, takes 12 seconds to build and cannot fire until finished. You can place one building every 20 seconds. Select a site under construction to cancel it for a refund of the unbuilt part. Units walk around buildings.</dd>

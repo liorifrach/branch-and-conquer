@@ -46,7 +46,7 @@ test("the sidebar action names lead to the attack-move and rally gestures", asyn
 
 test("search finds unit and gameplay entries from main", async ({ page }) => {
   await openFromMenu(page);
-  for (const title of ["Tank", "Shielded Sentinel", "Sell"]) {
+  for (const title of ["Tank", "Shielded Sentinel", "Artillery", "Sell"]) {
     await search(page).fill(title);
     await expect(
       terms(page).filter({ hasText: new RegExp(`^${title}$`) }),
