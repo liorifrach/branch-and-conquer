@@ -7,7 +7,8 @@ export type EntityKind =
   | "shielded-sentinel"
   | "harvester"
   | "turret"
-  | "sniper-tower";
+  | "sniper-tower"
+  | "medic";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind = "headquarters" | "turret" | "sniper-tower";
@@ -75,4 +76,6 @@ export interface Entity extends Point {
   repair: { remaining: number; amount: number } | null;
   /** First tick at which this building may start another repair. */
   nextRepairTick: number;
+  /** First tick at which a healer's pulse may heal this unit again. */
+  nextHealTick: number;
 }

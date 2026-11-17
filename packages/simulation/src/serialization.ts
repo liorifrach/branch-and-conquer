@@ -42,6 +42,14 @@ export function restore(snapshot: string): GameState {
       entity.shield > entity.maxShield
     )
       throw new Error("Unsupported or invalid snapshot");
+    // Snapshots made before healers have no heal lockout. A present value
+    // must be a valid tick; anything else is corrupt, not legacy data.
+    if (!Object.hasOwn(entity, "nextHealTick")) entity.nextHealTick = 0;
+    else if (
+      !Number.isSafeInteger(entity.nextHealTick) ||
+      entity.nextHealTick < 0
+    )
+      throw new Error("Unsupported or invalid snapshot");
   }
   for (const player of state.players) player.nextBuildTick ??= 0;
   return state;
