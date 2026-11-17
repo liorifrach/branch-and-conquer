@@ -7,6 +7,7 @@ import {
 } from "@bac/shared";
 import { BUILD_COOLDOWN_TICKS, DEFINITIONS, tileCenter } from "@bac/content";
 import { spawnEntity } from "../entities";
+import { redirectBlockedDestinations } from "./blocked-destinations";
 import { isBuilding } from "./occupancy";
 import { footprintTiles, placementCheck } from "./placement";
 
@@ -26,12 +27,13 @@ export function placeBuilding(state: GameState, command: BuildCommand): void {
   state.players[owner].nextBuildTick = state.tick + BUILD_COOLDOWN_TICKS;
   const building = spawnEntity(state, kind, owner, tileCenter(tileX, tileY));
   building.construction = def.buildTicks;
-  // Units whose planned route crosses the new footprint plan a new route.
-  const blocked = new Set(
-    footprintTiles(kind, tileX, tileY).map(
-      ({ x, y }) => y * state.map.width + x,
-    ),
+  const footprint = footprintTiles(kind, tileX, tileY);
+  redirectBlockedDestinations(
+    state,
+    footprint.map(({ x, y }) => ({ tileX: x, tileY: y })),
   );
+  // Units whose planned route crosses the new footprint plan a new route.
+  const blocked = new Set(footprint.map(({ x, y }) => y * state.map.width + x));
   for (const entity of state.entities)
     if (
       entity.path.some((p) =>
