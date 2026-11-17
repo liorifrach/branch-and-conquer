@@ -1,3 +1,4 @@
+import type { DamageObserver } from "../entities";
 import {
   TILE,
   type CommandResult,
@@ -8,6 +9,7 @@ import {
 import { MINE_COST, MINE_DAMAGE, MINE_LIMIT } from "@bac/content";
 import { availableCredits } from "../commands/available-credits";
 import { isUnit } from "../buildings/occupancy";
+import { applyDamage } from "../entities";
 
 function sameTile(position: Point, tileX: number, tileY: number): boolean {
   return (
@@ -26,7 +28,7 @@ function placement(
     (e) =>
       e.id === sentinelId &&
       e.owner === owner &&
-      e.kind === "soldier" &&
+      (e.kind === "soldier" || e.kind === "shielded-sentinel") &&
       e.health > 0,
   );
   if (!sentinel)
@@ -77,7 +79,10 @@ export function placeMine(
   state.mines.push(result.mine);
 }
 
-export function resolveMines(state: GameState): void {
+export function resolveMines(
+  state: GameState,
+  observer?: DamageObserver,
+): void {
   if (!state.mines.length) return;
   state.mines = state.mines.filter((mine) => {
     const target = state.entities.find(
@@ -88,7 +93,7 @@ export function resolveMines(state: GameState): void {
         sameTile(e, mine.tileX, mine.tileY),
     );
     if (!target) return true;
-    target.health -= MINE_DAMAGE;
+    applyDamage(target, MINE_DAMAGE, observer);
     return false;
   });
 }

@@ -44,12 +44,17 @@ export interface AlmanacEntry {
 const ROLES: Partial<Record<EntityKind, string>> = {
   soldier:
     "Your core fighter. Cheap and quick to build: mass them to attack, hold ground or escort Harvesters.",
+  tank: "Your heavy hitter. Costs over three times as much as a Sentinel and takes three times as long to build, but takes much more damage and lands far heavier shots: lead an assault with it, or break a turret.",
+  "shielded-sentinel":
+    "A durable Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
   harvester:
     "Your income. Gathers crystals and delivers them automatically, so each extra Harvester raises your credits per minute. It cannot fight, so protect it.",
   headquarters:
     "Your base. Produces every unit and receives crystal deliveries. If it falls, the match is lost.",
   turret:
     "A fixed gun that guards your base on its own. Place it where attacks arrive; it outranges a Sentinel but cannot move, so a large enough group still overwhelms it.",
+  "sniper-tower":
+    "A lookout that covers far more ground than a Turret. It picks off lone raiders before they get close, which suits guarding Harvesters, but its long reload leaves an opening: a group that rushes it between shots destroys it.",
 };
 
 const seconds = (ticks: number) => {
@@ -81,6 +86,8 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   const headline: AlmanacStat[] = [
     { label: "Health", value: String(def.health) },
   ];
+  if (def.shield > 0)
+    headline.push({ label: "Shield", value: String(def.shield) });
   const details: AlmanacStat[] = [];
   let note: string | undefined;
   const dps = damagePerSecond(kind);

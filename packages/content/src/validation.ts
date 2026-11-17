@@ -13,6 +13,7 @@ export function validateDefinitions(
       "damage",
       "range",
       "cooldown",
+      "shield",
     ] as const) {
       const value = definition[key];
       if (

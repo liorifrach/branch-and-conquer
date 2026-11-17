@@ -1,9 +1,16 @@
 import type { PlayerId, Point } from "./world";
 
-export type EntityKind = "headquarters" | "soldier" | "harvester" | "turret";
+export type EntityKind =
+  | "headquarters"
+  | "soldier"
+  | "tank"
+  | "shielded-sentinel"
+  | "harvester"
+  | "turret"
+  | "sniper-tower";
 
 /** Stationary kinds that occupy tiles and block movement. */
-export type BuildingKind = "headquarters" | "turret";
+export type BuildingKind = "headquarters" | "turret" | "sniper-tower";
 
 /** Mobile kinds produced at the headquarters. */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;
@@ -25,6 +32,7 @@ export interface UnitDefinition {
   damage: number;
   range: number;
   cooldown: number;
+  shield: number;
 }
 
 export type Order =
@@ -46,6 +54,8 @@ export interface Entity extends Point {
   kind: EntityKind;
   health: number;
   maxHealth: number;
+  shield: number;
+  maxShield: number;
   order: Order;
   path: Point[];
   pathGoal: string;

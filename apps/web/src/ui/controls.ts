@@ -9,11 +9,13 @@ import { downloadDiagnostics } from "../diagnostics";
 import { bindBuildButtons } from "./build-buttons";
 import { bindMainMenu } from "./main-menu";
 import { bindSettings, openPausingDialog } from "./settings-dialog";
+import { bindControlHint } from "./control-hint";
 export function bindControls(battle: BattleScene): void {
   $("download-diagnostics").addEventListener("click", () =>
     downloadDiagnostics(view.state),
   );
   bindSettings();
+  bindControlHint();
   bindMainMenu(battle);
   $("restart").addEventListener("click", () => {
     $("result-screen").hidden = true;

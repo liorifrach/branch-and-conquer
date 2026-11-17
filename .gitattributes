@@ -1,1 +1,2 @@
 tools/sprite-baker/models/*.gltf -text
+tools/sprite-baker/models/*.glb binary

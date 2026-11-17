@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { controlChanges, requirementsFor, maintenanceOnly } from "./policy.mjs";
+import {
+  controlChanges,
+  requirementsFor,
+  maintenanceOnly,
+  browserTiming,
+} from "./policy.mjs";
 
 test("ordinary game changes remain open, while maintainer controls need an additional control review", () => {
   assert.deepEqual(
@@ -137,4 +142,26 @@ test("complete-match helper changes retain control review and a real match even 
       assert.ok(requirementsFor(files).commands.includes("pnpm test:match"));
     }
   }
+});
+
+test("the combined required browser budget fails closed on absent, duplicate, invalid or excessive timings", () => {
+  const checks = [
+    "pnpm test:browser",
+    "pnpm test:production",
+    "pnpm test:match",
+  ].map((command) => ({ command, exitCode: 0, seconds: 100 }));
+  assert.equal(browserTiming(checks, true).seconds, 300);
+  assert.throws(
+    () =>
+      browserTiming([{ ...checks[0], seconds: 101 }, ...checks.slice(1)], true),
+    /budget/,
+  );
+  assert.throws(() => browserTiming(checks.slice(0, 2), true), /Missing/);
+  assert.throws(() => browserTiming([...checks, checks[0]], true), /Missing/);
+  for (const seconds of [NaN, Infinity, -1, undefined])
+    assert.throws(
+      () =>
+        browserTiming([{ ...checks[0], seconds }, ...checks.slice(1)], true),
+      /invalid/,
+    );
 });

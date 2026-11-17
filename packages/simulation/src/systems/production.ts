@@ -1,33 +1,40 @@
-import { TILE, type Entity, type GameState } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import type { Entity, GameState, Point, Production } from "@bac/shared";
+import { DEFINITIONS, tileCenter } from "@bac/content";
 import { distance } from "../geometry";
 import { spawnEntity } from "../entities";
 import { event } from "../events";
 import { setOrder } from "../orders";
 import { walkable } from "../pathfinding";
+import { productionExitTiles } from "./spawn-perimeter";
 import { isUnit } from "../buildings/occupancy";
 import { rallyPosition } from "./rally-formation";
-import { productionExits } from "./production-exits";
+
+export function productionRefund(item: Production): number {
+  return Math.floor(
+    (DEFINITIONS[item.kind].cost * item.remaining) / item.total,
+  );
+}
 
 export function production(state: GameState, hq: Entity): void {
   const item = hq.queue[0];
   if (!item) return;
   item.remaining = Math.max(0, item.remaining - 1);
   if (item.remaining > 0) return;
-  const position = productionExits(hq).find(
-    (candidate) =>
-      walkable(
-        state,
-        Math.floor(candidate.x / TILE),
-        Math.floor(candidate.y / TILE),
-      ) &&
-      !state.entities.some(
-        (e) =>
-          isUnit(e) &&
-          distance(e, candidate) <
-            DEFINITIONS[e.kind].radius + DEFINITIONS[item.kind].radius,
-      ),
-  );
+  let position: Point | undefined;
+  for (const { tileX, tileY } of productionExitTiles(hq)) {
+    if (!walkable(state, tileX, tileY)) continue;
+    const candidate = tileCenter(tileX, tileY);
+    const occupied = state.entities.some(
+      (entity) =>
+        isUnit(entity) &&
+        distance(entity, candidate) <
+          DEFINITIONS[entity.kind].radius + DEFINITIONS[item.kind].radius,
+    );
+    if (!occupied) {
+      position = candidate;
+      break;
+    }
+  }
   if (!position) return; // Ready units wait for a free exit; payment is never lost.
   const unit = spawnEntity(state, item.kind, hq.owner, position);
   if (DEFINITIONS[item.kind].behavior === "combat")
