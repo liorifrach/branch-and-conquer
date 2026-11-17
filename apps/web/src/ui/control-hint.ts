@@ -10,13 +10,6 @@ export function bindControlHint(): void {
   toggle.addEventListener("click", () =>
     updateSettings({ showControlHints: !settings().showControlHints }),
   );
-  // Let the focused button keep its native Space activation. The battlefield
-  // otherwise captures the key at window level for its pause shortcut.
-  const keepSpaceOnButton = (event: KeyboardEvent) => {
-    if (event.code === "Space") event.stopPropagation();
-  };
-  toggle.addEventListener("keydown", keepSpaceOnButton);
-  toggle.addEventListener("keyup", keepSpaceOnButton);
 }
 
 function nextAction(
