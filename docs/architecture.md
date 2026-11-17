@@ -41,7 +41,7 @@ Keep authoritative state as serializable data. Interfaces, composition, and focu
 
 ## Current gameplay
 
-Both sides begin with a headquarters, one harvester, three Sentinels, and 360 credits. Harvesters collect crystals, carry up to 100, and return them automatically. Headquarters accepts deliveries and produces units. Its queue holds five units, and each side can have 60 mobile units. A completed unit waits if production exits are blocked. Canceling production refunds its unbuilt fraction.
+Both sides begin with a headquarters, one harvester, three Sentinels, and 360 credits. Harvesters collect crystals, carry up to 100, and return them automatically. Headquarters accepts deliveries and produces units. Its queue holds five units, and each side can have 60 mobile units. Production tries the enemy-facing edges two to four tiles from headquarters first. If all are blocked, it checks the other edges from the nearest ring outward. A completed unit waits in the queue until a tile clears if terrain, buildings or units block every exit. Canceling production refunds its unbuilt fraction.
 
 Medics use the same combat behavior with a weak weapon; each shot, and each treatment while they have nothing to shoot, releases a heal pulse (`systems/healing.ts`, profile in `content/src/healing.ts`) that restores health to the most wounded friendly units around the Medic, up to a target limit. A healed unit is locked out of further pulses briefly (`nextHealTick`), so several Medics do not stack. A Medic heals itself only when another wounded friendly unit is in range. Treatment also runs while a Medic follows a move order: ordinary movement suppresses automatic shooting, not healing. Other kinds can become healers by adding a `HEALERS` entry.
 

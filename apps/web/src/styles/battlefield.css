@@ -109,3 +109,23 @@
   color: #a8b59f;
   margin: 0 5px;
 }
+
+#attack-alert {
+  max-width: 180px;
+  color: #ffdb9c;
+  background: #19251df2;
+  border-left: 3px solid #ffc36b;
+  padding: 4px 7px;
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+#attack-alert:empty {
+  position: absolute;
+  padding: 0;
+  border: 0;
+}
+#attack-alert[data-loss="true"] {
+  color: #ffbeb2;
+  border-color: #ff8e7a;
+}
