@@ -9,34 +9,24 @@ export function enableAudio(value: boolean): void {
 export function setVolume(percent: number): void {
   volume = Math.min(100, Math.max(0, percent)) / 100;
 }
-export function sound(
-  kind: "order" | "shot" | "heavy-shot" | "produced" | "destroyed",
-): void {
+const tones = {
+  order: [440, 0.045, "sine"],
+  shot: [180, 0.045, "triangle"],
+  "heavy-shot": [95, 0.12, "triangle"],
+  produced: [620, 0.12, "sine"],
+  destroyed: [75, 0.18, "triangle"],
+  "attack-alert": [880, 0.16, "sine"],
+  "loss-alert": [330, 0.28, "triangle"],
+} as const;
+
+export function sound(kind: keyof typeof tones): void {
   if (!enabled || volume <= 0) return;
   context ??= new AudioContext();
   if (context.state === "suspended") void context.resume();
   const oscillator = context.createOscillator(),
     gain = context.createGain();
-  const duration =
-    kind === "destroyed"
-      ? 0.18
-      : kind === "produced" || kind === "heavy-shot"
-        ? 0.12
-        : 0.045;
-  const frequency =
-    kind === "shot"
-      ? 180
-      : kind === "heavy-shot"
-        ? 95
-        : kind === "destroyed"
-          ? 75
-          : kind === "produced"
-            ? 620
-            : 440;
-  oscillator.type =
-    kind === "shot" || kind === "heavy-shot" || kind === "destroyed"
-      ? "triangle"
-      : "sine";
+  const [frequency, duration, waveform] = tones[kind];
+  oscillator.type = waveform;
   oscillator.frequency.setValueAtTime(frequency, context.currentTime);
   oscillator.frequency.exponentialRampToValueAtTime(
     frequency * 0.5,
