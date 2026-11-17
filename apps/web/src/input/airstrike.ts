@@ -28,8 +28,10 @@ export function cancelAirstrike(): void {
 registerTargeting("airstrike", cancelAirstrike);
 
 /**
- * While aiming, the tiles a click at `world` would hit, using the same tile
- * conversion as `handleAirstrikeClick`. Empty when not aiming or when the
+ * While aiming, the tiles a click at `world` would hit. `world` must be the
+ * integer destination a click there would produce (`pointerWorld` rounds it
+ * the way `BattlefieldInput` does), so the same `floor(/ TILE)` as
+ * `handleAirstrikeClick` picks the same tile. Empty when not aiming or when the
  * pointer is not over the map. The preview is local: it issues nothing.
  */
 export function airstrikeAim(world: Point | undefined): AimedTile[] {

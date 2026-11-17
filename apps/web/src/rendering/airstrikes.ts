@@ -3,7 +3,8 @@ import type { GameState, PlayerId } from "@bac/shared";
 import { aircraftColumn, airstrikeDrops } from "@bac/content";
 import { airstrikeAim } from "../input/airstrike";
 import type { AimedTile } from "../input/airstrike-footprint";
-import { TILE_PIXELS, WORLD_TO_SCREEN } from "./metrics";
+import { TILE_PIXELS } from "./metrics";
+import { pointerWorld } from "./pointer-world";
 
 type Graphics = Phaser.GameObjects.Graphics;
 
@@ -15,29 +16,30 @@ export function drawnAirstrikeAim(): readonly AimedTile[] {
 }
 
 /**
- * Outlines the tiles the airstrike being aimed would hit. The pointer is read
- * again every frame, so the outline stays under the cursor after keyboard
- * panning or wheel zoom without a mouse move, and it leaves the map when the
- * pointer leaves the battlefield. Only the local player sees it.
+ * Outlines the tiles the airstrike being aimed would hit. The pointer is
+ * converted again every frame in the view this frame draws (`pointerWorld`), so
+ * the outline stays under the cursor while the camera pans or zooms, and it
+ * leaves the map when the pointer leaves the battlefield. Only the local player
+ * sees it.
  */
 function drawAim(g: Graphics): void {
   const input = g.scene?.input;
   const camera = g.scene?.cameras?.main;
   const world =
     input && camera && input.isOver
-      ? camera.getWorldPoint(input.activePointer.x, input.activePointer.y)
+      ? pointerWorld(camera, input.activePointer.x, input.activePointer.y)
       : undefined;
-  drawnAim = airstrikeAim(
-    world && { x: world.x / WORLD_TO_SCREEN, y: world.y / WORLD_TO_SCREEN },
-  );
-  for (const { tileX, tileY } of drawnAim) {
-    const x = tileX * TILE_PIXELS,
-      y = tileY * TILE_PIXELS;
+  const drawn: AimedTile[] = [];
+  for (const tile of airstrikeAim(world)) {
+    const x = tile.tileX * TILE_PIXELS,
+      y = tile.tileY * TILE_PIXELS;
     g.fillStyle(0xffb754, 0.18);
     g.fillRect(x, y, TILE_PIXELS, TILE_PIXELS);
     g.lineStyle(2, 0xffb754, 0.95);
     g.strokeRect(x + 2, y + 2, TILE_PIXELS - 4, TILE_PIXELS - 4);
+    drawn.push(tile);
   }
+  drawnAim = drawn;
 }
 
 function drawAircraft(

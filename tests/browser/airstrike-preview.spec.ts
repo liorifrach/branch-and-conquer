@@ -5,6 +5,8 @@ const ENEMY_HQ = 6;
 const TILE = 1000;
 /** Simulation units to screen pixels at zoom 1 (40 px per 1000-unit tile). */
 const WORLD_TO_SCREEN = 0.04;
+/** The normal five-second deadline for readiness waits (docs/testing.md). */
+const WAIT = { timeout: 5000 };
 
 type Point = { x: number; y: number };
 type Tile = { tileX: number; tileY: number };
@@ -62,17 +64,23 @@ const spent = (page: Page) =>
     return p.gathered - p.credits;
   });
 
-const row = (center: Tile, columns: number[]) =>
+const run = (center: Tile, columns: number[]) =>
   columns.map((tileX) => ({ tileX, tileY: center.tileY }));
+const around = (center: Tile) =>
+  run(center, [center.tileX - 1, center.tileX, center.tileX + 1]);
 
 async function drawnSettled(page: Page) {
-  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn(), null, WAIT);
 }
 
 async function startAiming(page: Page, errors: string[]) {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
-  await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
+  await page.waitForFunction(
+    () => !!window.__BAC__?.screenPoint(1),
+    null,
+    WAIT,
+  );
   await page.getByRole("button", { name: "Start skirmish" }).click();
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
@@ -84,45 +92,130 @@ async function startAiming(page: Page, errors: string[]) {
   expect(await aim(page)).toEqual([]);
   await airstrike.click();
   await expect(airstrike).toHaveAttribute("aria-pressed", "true");
-  return airstrike;
+  return { airstrike, pointer: { x: hq.x + 160, y: hq.y - 80 } };
 }
 
-test("outlines the run under the pointer through pan and zoom, and the strike hits exactly the outline", async ({
+/**
+ * While the camera pans, compares the outline drawn in each frame with the
+ * tile under the cursor in that same frame. The rAF callback runs after
+ * Phaser's step, so both describe the frame just drawn: the headquarters'
+ * screen points come from that frame's camera view.
+ */
+async function sampleWhilePanning(page: Page, pointer: Point, frames: number) {
+  return page.evaluate(
+    async ([px, count]) => {
+      const bac = window.__BAC__!;
+      const s = bac.snapshot().state;
+      const a = s.entities.find((e) => e.id === 1)!,
+        b = s.entities.find((e) => e.id === 6)!;
+      const samples: { drawn: number | null; under: number }[] = [];
+      for (let i = 0; i < count; i++) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        const sa = bac.screenPoint(1)!,
+          sb = bac.screenPoint(6)!;
+        const scale =
+          Math.hypot(sb.x - sa.x, sb.y - sa.y) /
+          Math.hypot(b.x - a.x, b.y - a.y);
+        const outline = bac.airstrikeAim();
+        samples.push({
+          drawn: outline.length === 3 ? outline[1]!.tileX : null,
+          under: Math.floor((a.x + (px - sa.x) / scale) / 1000),
+        });
+      }
+      return samples;
+    },
+    [pointer.x, frames] as [number, number],
+  );
+}
+
+/**
+ * Pauses, lets the queued strike execute, and flies it to the end with exact
+ * ticks. Returns the purchase count and the tiles its missiles hit.
+ */
+async function resolveStrike(page: Page) {
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  const result = await page.evaluate(() => {
+    const game = window.__BAC__!;
+    game.advance(1);
+    const start = game.snapshot().state;
+    const tiles: { tileX: number; tileY: number }[] = [];
+    let steps = 0;
+    // A flight lasts (width + 3) * 6 ticks plus the fall; 2,000 is a hard ceiling.
+    while (game.snapshot().state.airstrikes.length && steps < 2000) {
+      steps += game.advance(1).advanced;
+      const s = game.snapshot().state;
+      for (const e of s.events.filter(
+        (e) => e.type === "airstrike-impact" && e.tick === s.tick - 1,
+      ))
+        tiles.push({
+          tileX: Math.floor(e.to.x / 1000),
+          tileY: Math.floor(e.to.y / 1000),
+        });
+      if (s.outcome !== "playing") break;
+    }
+    const p = start.players[0];
+    return {
+      flights: start.airstrikes.length,
+      spent: p.gathered - p.credits,
+      finished: game.snapshot().state.airstrikes.length === 0,
+      tiles: tiles.sort((x, y) => x.tileX - y.tileX),
+    };
+  });
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  return result;
+}
+
+test("outlines the run under the pointer in every frame of a pan, after zoom, and the strike hits exactly the outline", async ({
   page,
 }) => {
   const errors: string[] = [];
-  await startAiming(page, errors);
+  const { airstrike, pointer } = await startAiming(page, errors);
   const before = await spent(page);
-  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
-  const pointer = { x: hq.x + 160, y: hq.y - 80 };
   await page.mouse.move(pointer.x, pointer.y);
   await drawnSettled(page);
   const first = await tileUnder(page, pointer);
-  await expect
-    .poll(() => aim(page))
-    .toEqual(row(first, [first.tileX - 1, first.tileX, first.tileX + 1]));
+  await expect.poll(() => aim(page)).toEqual(around(first));
 
-  // Keyboard pan without moving the mouse: the outline follows the tile now under the cursor.
+  // Hold D without moving the mouse: in every drawn frame the outline is under the cursor.
   await page.keyboard.down("d");
-  await page.waitForTimeout(400);
+  const samples = await sampleWhilePanning(page, pointer, 40);
   await page.keyboard.up("d");
+  const aimed = samples.filter((s) => s.drawn !== null);
+  expect(new Set(aimed.map((s) => s.under)).size).toBeGreaterThan(1);
+  expect(aimed.filter((s) => s.drawn !== s.under)).toEqual([]);
   await drawnSettled(page);
   const panned = await tileUnder(page, pointer);
   expect(panned.tileX).toBeGreaterThan(first.tileX);
-  await expect
-    .poll(() => aim(page))
-    .toEqual(row(panned, [panned.tileX - 1, panned.tileX, panned.tileX + 1]));
+  await expect.poll(() => aim(page)).toEqual(around(panned));
 
-  // Wheel zoom without moving the mouse.
+  // One wheel step out without moving the mouse: the zoom applies first, then the outline follows.
+  const zoomBefore = (await cameraTransform(page)).zoom;
   await page.mouse.wheel(0, 200);
+  await expect
+    .poll(async () => (await cameraTransform(page)).zoom / zoomBefore, WAIT)
+    .toBeCloseTo(0.9, 3);
   await drawnSettled(page);
   const zoomed = await tileUnder(page, pointer);
-  await expect
-    .poll(() => aim(page))
-    .toEqual(row(zoomed, [zoomed.tileX - 1, zoomed.tileX, zoomed.tileX + 1]));
+  await expect.poll(() => aim(page)).toEqual(around(zoomed));
   expect(await spent(page)).toBe(before);
 
+  // Confirm in the interior: one purchase, and the missiles land on the outline.
+  const interior = await aim(page);
+  await page.mouse.click(pointer.x, pointer.y);
+  await expect(airstrike).toBeDisabled();
+  await expect.poll(() => aim(page)).toEqual([]);
+  const inner = await resolveStrike(page);
+  expect(inner).toMatchObject({
+    flights: 1,
+    spent: before + 150,
+    finished: true,
+  });
+  expect(inner.tiles).toEqual(interior);
+
   // Zoom out to the whole map and aim at the far (east) edge column.
+  await expect(airstrike).toBeEnabled();
+  await airstrike.click();
+  await page.locator("#game").hover();
   for (let i = 0; i < 18; i++) await page.mouse.wheel(0, 200);
   await drawnSettled(page);
   const width = await page.evaluate(
@@ -133,64 +226,80 @@ test("outlines the run under the pointer through pan and zoom, and the strike hi
   await page.mouse.move(edgeScreen.x, edgeScreen.y);
   await drawnSettled(page);
   expect(await tileUnder(page, edgeScreen)).toEqual(edge);
-  await expect.poll(() => aim(page)).toEqual(row(edge, [width - 2, width - 1]));
+  await expect.poll(() => aim(page)).toEqual(run(edge, [width - 2, width - 1]));
   const outlined = await aim(page);
-
-  // Confirm: one purchase, and the missiles land on exactly the outlined tiles.
   await page.mouse.click(edgeScreen.x, edgeScreen.y);
-  await expect(page.getByRole("button", { name: /Airstrike/ })).toBeDisabled();
   await expect.poll(() => aim(page)).toEqual([]);
-  await page.getByRole("button", { name: /^Pause/ }).click();
-  const hits = await page.evaluate(() => {
-    const game = window.__BAC__!;
-    game.advance(1);
-    const start = game.snapshot().state;
-    const tiles: { tileX: number; tileY: number }[] = [];
-    while (game.snapshot().state.airstrikes.length) {
-      game.advance(1);
-      const s = game.snapshot().state;
-      for (const e of s.events.filter(
-        (e) => e.type === "airstrike-impact" && e.tick === s.tick - 1,
-      ))
-        tiles.push({
-          tileX: Math.floor(e.to.x / 1000),
-          tileY: Math.floor(e.to.y / 1000),
-        });
-    }
-    const p = start.players[0];
-    return {
-      flights: start.airstrikes.length,
-      spent: p.gathered - p.credits,
-      tiles,
-    };
+  const outer = await resolveStrike(page);
+  expect(outer).toMatchObject({
+    flights: 1,
+    spent: before + 300,
+    finished: true,
   });
-  expect(hits.flights).toBe(1);
-  expect(hits.spent).toBe(before + 150);
-  expect([...hits.tiles].sort((a, b) => a.tileX - b.tileX)).toEqual(outlined);
+  expect(outer.tiles).toEqual(outlined);
   expect(errors).toEqual([]);
 });
 
-test("aiming and cancelling are free, and the outline clears on Escape, right click and leaving the battlefield", async ({
+test("the outline is visibly drawn, is free, and clears on Escape, right click, another targeting mode and leaving the battlefield", async ({
   page,
-}) => {
+}, testInfo) => {
   const errors: string[] = [];
-  const airstrike = await startAiming(page, errors);
+  const { airstrike, pointer } = await startAiming(page, errors);
   const before = await page.evaluate(() => window.__BAC__!.snapshot().state);
-  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
-  const pointer = { x: hq.x + 160, y: hq.y - 80 };
 
+  // Visible: while paused the scene is still, so two captures with the outline
+  // match each other and differ from one without it. Page screenshots do not
+  // read the WebGL canvas back (see #68).
   await page.mouse.move(pointer.x, pointer.y);
   await expect.poll(async () => (await aim(page)).length).toBe(3);
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await page.mouse.move(pointer.x, pointer.y);
+  await expect.poll(async () => (await aim(page)).length).toBe(3);
+  await drawnSettled(page);
+  const tiles = await aim(page);
+  const left = await screenOfTile(page, tiles[0]!);
+  const right = await screenOfTile(page, tiles[2]!);
+  const half = (right.x - left.x) / 4;
+  const clip = {
+    x: left.x - 2 * half,
+    y: left.y - 2 * half,
+    width: right.x - left.x + 4 * half,
+    height: 4 * half,
+  };
+  const outlinedA = await page.screenshot({ clip });
+  const outlinedB = await page.screenshot({ clip });
   await page.keyboard.press("Escape");
   await expect(airstrike).toHaveAttribute("aria-pressed", "false");
   await expect.poll(() => aim(page)).toEqual([]);
+  await drawnSettled(page);
+  const plain = await page.screenshot({ clip });
+  await testInfo.attach("outlined", {
+    body: outlinedA,
+    contentType: "image/png",
+  });
+  await testInfo.attach("plain", { body: plain, contentType: "image/png" });
+  expect(outlinedA.equals(outlinedB)).toBe(true);
+  expect(outlinedA.equals(plain)).toBe(false);
+  await page.getByRole("button", { name: /^Resume/ }).click();
 
+  // Right click cancels.
   await airstrike.click();
   await page.mouse.move(pointer.x, pointer.y);
   await expect.poll(async () => (await aim(page)).length).toBe(3);
   await page.mouse.click(pointer.x, pointer.y, { button: "right" });
   await expect(airstrike).toHaveAttribute("aria-pressed", "false");
   await expect.poll(() => aim(page)).toEqual([]);
+
+  // Starting a building placement ends airstrike aiming and its outline.
+  await airstrike.click();
+  await page.mouse.move(pointer.x, pointer.y);
+  await expect.poll(async () => (await aim(page)).length).toBe(3);
+  await page.getByRole("button", { name: /Build Turret/ }).click();
+  await expect(airstrike).toHaveAttribute("aria-pressed", "false");
+  await page.mouse.move(pointer.x, pointer.y);
+  await drawnSettled(page);
+  await expect.poll(() => aim(page)).toEqual([]);
+  await page.keyboard.press("Escape");
 
   // Leaving the battlefield for the command panel hides the outline but keeps aiming.
   await airstrike.click();
