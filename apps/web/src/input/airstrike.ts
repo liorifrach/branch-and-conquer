@@ -2,6 +2,7 @@ import { TILE, type Point, type Entity } from "@bac/shared";
 import { airstrikeAvailability } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { enterTargeting, registerTargeting } from "./targeting";
+import { airstrikeFootprint, type AimedTile } from "./airstrike-footprint";
 
 let targetingHQ: number | undefined;
 
@@ -25,6 +26,21 @@ export function cancelAirstrike(): void {
   targetingHQ = undefined;
 }
 registerTargeting("airstrike", cancelAirstrike);
+
+/**
+ * While aiming, the tiles a click at `world` would hit, using the same tile
+ * conversion as `handleAirstrikeClick`. Empty when not aiming or when the
+ * pointer is not over the map. The preview is local: it issues nothing.
+ */
+export function airstrikeAim(world: Point | undefined): AimedTile[] {
+  if (!world || !targetingAirstrike()) return [];
+  return airstrikeFootprint(
+    0,
+    Math.floor(world.x / TILE),
+    Math.floor(world.y / TILE),
+    view.state.map,
+  );
+}
 
 export function toggleAirstrike(): void {
   if (targetingAirstrike()) {
