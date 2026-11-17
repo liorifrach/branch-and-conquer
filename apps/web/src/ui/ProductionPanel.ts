@@ -3,8 +3,10 @@ import { productionRefund, validateCommand } from "@bac/simulation";
 import { DEFINITIONS, UNIT_KINDS, QUEUE_LIMIT } from "@bac/content";
 import { view } from "../game/session";
 import { $, escapeHtml } from "./dom";
+import { updateProductionDetail } from "./production-detail";
 export class ProductionPanel {
   update(state: GameState, hq: Entity | undefined): void {
+    const reasons: Record<string, string> = {};
     for (const kind of UNIT_KINDS) {
       const validation = validateCommand(state, {
         type: "produce",
@@ -23,14 +25,18 @@ export class ProductionPanel {
       const button = $<HTMLButtonElement>(`produce-${kind}`);
       button.disabled = !!reason;
       button.title = reason || `Produce ${DEFINITIONS[kind].name}`;
+      // The tile shows no description, so assistive technology gets it here.
+      const description = DEFINITIONS[kind].description;
       button.setAttribute(
         "aria-description",
-        reason || `Produce ${DEFINITIONS[kind].name}`,
+        reason ? `${description}. ${reason}` : description,
       );
+      reasons[kind] = reason;
       const feedback = $(`unavailable-${kind}`);
       feedback.textContent = reason;
       feedback.hidden = !reason;
     }
+    updateProductionDetail(reasons);
     $("queue-count").textContent = `${hq?.queue.length ?? 0} / ${QUEUE_LIMIT}`;
     $("queue").innerHTML = hq?.queue.length
       ? hq.queue

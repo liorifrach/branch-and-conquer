@@ -9,6 +9,7 @@ import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
 import { bindBuildButtons } from "./build-buttons";
 import { bindSellButton } from "./sell-button";
+import { bindProductionDetail } from "./production-detail";
 import { bindMainMenu } from "./main-menu";
 import { bindSettings, openPausingDialog } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
@@ -51,6 +52,7 @@ export function bindControls(battle: BattleScene): void {
   bindSellButton();
   $("attack-move").addEventListener("click", toggleAttackMove);
   $("help").addEventListener("click", () => openPausingDialog("help-dialog"));
+  bindProductionDetail();
   for (const kind of UNIT_KINDS)
     $(`produce-${kind}`).addEventListener("click", () => {
       const hq = headquarters(view.state, 0);
