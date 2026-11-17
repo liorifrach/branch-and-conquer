@@ -18,4 +18,7 @@ export const sniperTowerDefinition: UnitDefinition = {
   range: 7000,
   cooldown: 80,
   shield: 0,
+  // Slow, heavy shots cannot track a fast flyer, so air units are the
+  // counter to this tower.
+  targets: ["ground"],
 };

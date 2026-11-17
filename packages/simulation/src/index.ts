@@ -4,6 +4,7 @@ export { distance, other } from "./geometry";
 export { submitCommand, validateCommand } from "./commands/validation";
 export { productionRefund } from "./systems/production";
 export { step } from "./step";
+export { canTarget, isAirborne, layerOf } from "./targeting";
 export { airstrikeAvailability } from "./systems/airstrikes";
 export { serialize, restore, hashState } from "./serialization";
 export { findPath, nearestWalkable, walkable } from "./pathfinding";
@@ -11,6 +12,7 @@ export {
   blockedByStructure,
   footprintCovers,
   isBuilding,
+  isGroundUnit,
   isUnit,
   occupiesTile,
   tileOf,

@@ -15,6 +15,7 @@ import { placeMine } from "../systems/mines";
 import { scheduleAirstrike } from "../systems/airstrikes";
 import { cancelBuilding, placeBuilding } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
+import { canTarget, isAirborne } from "../targeting";
 import { startRepair } from "../buildings/repair";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
@@ -85,23 +86,31 @@ export function applyCommand(state: GameState, command: GameCommand): void {
             ),
           ),
         };
-        const goal = walkable(
-          state,
-          Math.floor(destination.x / TILE),
-          Math.floor(destination.y / TILE),
-        )
-          ? destination
-          : nearestWalkable(state, destination);
+        // An aircraft may fly to any tile, so its goal is never moved.
+        const goal =
+          isAirborne(entity) ||
+          walkable(
+            state,
+            Math.floor(destination.x / TILE),
+            Math.floor(destination.y / TILE),
+          )
+            ? destination
+            : nearestWalkable(state, destination);
         if (goal) setOrder(entity, { type: command.type, destination: goal });
         break;
       }
       case "stop":
         setOrder(entity, { type: "idle" });
         break;
-      case "attack":
-        if (DEFINITIONS[entity.kind].damage > 0)
+      case "attack": {
+        const target = state.entities.find((e) => e.id === command.targetId);
+        if (
+          DEFINITIONS[entity.kind].damage > 0 &&
+          (!target || canTarget(entity, target))
+        )
           setOrder(entity, { type: "attack", targetId: command.targetId });
         break;
+      }
       case "escort":
         setOrder(entity, { type: "escort", targetId: command.targetId });
         break;

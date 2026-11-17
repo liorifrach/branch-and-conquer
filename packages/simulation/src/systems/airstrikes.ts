@@ -14,6 +14,7 @@ import {
 import { availableCredits } from "../commands/available-credits";
 import { occupiesTile } from "../buildings/occupancy";
 import { applyDamage } from "../entities";
+import { isAirborne } from "../targeting";
 
 export function airstrikeAvailability(
   state: GameState,
@@ -96,6 +97,7 @@ export function resolveAirstrikes(state: GameState): void {
       for (const target of state.entities) {
         if (
           target.kind !== "headquarters" &&
+          !isAirborne(target) &&
           target.health > 0 &&
           occupiesTile(target, drop.tileX, strike.tileY)
         )

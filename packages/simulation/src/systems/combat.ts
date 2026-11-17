@@ -4,6 +4,7 @@ import { DEFINITIONS } from "@bac/content";
 import { distance } from "../geometry";
 import { event } from "../events";
 import { setOrder } from "../orders";
+import { canTarget } from "../targeting";
 import { move } from "./movement";
 
 export function inRange(
@@ -22,7 +23,10 @@ export function nearestEnemy(
   return state.entities
     .filter(
       (e) =>
-        e.owner !== entity.owner && e.health > 0 && inRange(entity, e, range),
+        e.owner !== entity.owner &&
+        e.health > 0 &&
+        canTarget(entity, e) &&
+        inRange(entity, e, range),
     )
     .sort(
       (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
@@ -50,7 +54,8 @@ export function updateCombatUnit(state: GameState, entity: Entity): void {
         entity.order.type === "attack" &&
         e.id === entity.order.targetId &&
         e.owner !== entity.owner &&
-        e.health > 0,
+        e.health > 0 &&
+        canTarget(entity, e),
     );
     if (!target) setOrder(entity, { type: "idle" });
   } else if (entity.order.type !== "move")

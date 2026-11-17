@@ -11,7 +11,8 @@ import { spawnEntity } from "../entities";
 import { event } from "../events";
 import { setOrder } from "../orders";
 import { walkable } from "../pathfinding";
-import { isUnit } from "../buildings/occupancy";
+import { isGroundUnit } from "../buildings/occupancy";
+import { isAirborne } from "../targeting";
 
 export function productionRefund(item: Production): number {
   return Math.floor(
@@ -26,6 +27,12 @@ export function production(state: GameState, hq: Entity): void {
   if (item.remaining > 0) return;
   const sign = hq.owner === 0 ? 1 : -1;
   let position: Point | undefined;
+  // An aircraft takes off from the first exit tile whatever stands there.
+  if (isAirborne(item))
+    position = tileCenter(
+      Math.floor(hq.x / TILE) + sign * 2,
+      Math.floor(hq.y / TILE),
+    );
   for (let ring = 2; ring <= 4 && !position; ring++) {
     for (let dy = -ring; dy <= ring; dy++) {
       const candidate = tileCenter(
@@ -40,7 +47,7 @@ export function production(state: GameState, hq: Entity): void {
         ) &&
         !state.entities.some(
           (e) =>
-            isUnit(e) &&
+            isGroundUnit(e) &&
             distance(e, candidate) <
               DEFINITIONS[e.kind].radius + DEFINITIONS[item.kind].radius,
         )

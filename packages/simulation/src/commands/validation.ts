@@ -19,6 +19,7 @@ import { escortTarget } from "../entities";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
+import { canTarget } from "../targeting";
 import { repairCheck } from "../buildings/repair";
 
 export function validateCommand(
@@ -160,6 +161,11 @@ export function validateCommand(
     units.some((e) => DEFINITIONS[e!.kind].damage <= 0)
   )
     return { ok: false, reason: "Selected units cannot attack." };
+  if (c.type === "attack") {
+    const target = state.entities.find((e) => e.id === c.targetId);
+    if (target && units.some((e) => !canTarget(e!, target)))
+      return { ok: false, reason: "Selected units cannot hit that target." };
+  }
   if (
     c.type === "harvest" &&
     (units.some((e) => DEFINITIONS[e!.kind].behavior !== "harvest") ||

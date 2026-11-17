@@ -4,6 +4,7 @@ export type EntityKind =
   | "headquarters"
   | "soldier"
   | "shielded-sentinel"
+  | "aircraft"
   | "harvester"
   | "turret"
   | "sniper-tower";
@@ -16,6 +17,9 @@ export type UnitKind = Exclude<EntityKind, BuildingKind>;
 
 /** Buildings players can place on the battlefield. */
 export type ConstructibleKind = Exclude<BuildingKind, "headquarters">;
+
+/** Whether an entity moves and is hit on the ground or flies above it. */
+export type Layer = "ground" | "air";
 
 export interface UnitDefinition {
   name: string;
@@ -32,6 +36,10 @@ export interface UnitDefinition {
   range: number;
   cooldown: number;
   shield: number;
+  /** Where the entity is: `ground` (the default) or `air`. */
+  layer?: Layer;
+  /** Layers this entity's weapon can hit. Defaults to both. */
+  targets?: readonly Layer[];
 }
 
 export type Order =
