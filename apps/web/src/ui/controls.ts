@@ -4,16 +4,20 @@ import { UNIT_KINDS } from "@bac/content";
 import { view, issue } from "../game/session";
 import { toggleAirstrike } from "../input/airstrike";
 import { guardStaleFocus } from "../input/focused-control";
+import { toggleAttackMove } from "../input/attack-move";
 import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
+import { bindBuildButtons } from "./build-buttons";
 import { bindMainMenu } from "./main-menu";
 import { bindSettings, openPausingDialog } from "./settings-dialog";
+import { bindControlHint } from "./control-hint";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
   $("download-diagnostics").addEventListener("click", () =>
     downloadDiagnostics(view.state),
   );
   bindSettings();
+  bindControlHint();
   bindMainMenu(battle);
   $("restart").addEventListener("click", () => {
     $("result-screen").hidden = true;
@@ -42,9 +46,8 @@ export function bindControls(battle: BattleScene): void {
       view.message = "Mine placement ordered.";
   });
   $("airstrike").addEventListener("click", toggleAirstrike);
-  $("attack-move").addEventListener("click", () => {
-    view.attackMode = !view.attackMode;
-  });
+  bindBuildButtons();
+  $("attack-move").addEventListener("click", toggleAttackMove);
   $("help").addEventListener("click", () => openPausingDialog("help-dialog"));
   for (const kind of UNIT_KINDS)
     $(`produce-${kind}`).addEventListener("click", () => {

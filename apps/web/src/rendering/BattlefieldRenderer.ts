@@ -8,17 +8,25 @@ import { EffectsRenderer } from "./EffectsRenderer";
 import { RallyRenderer } from "./RallyRenderer";
 import { drawMines } from "./mines";
 import { drawAirstrikes } from "./airstrikes";
+import { TerrainRenderer } from "./TerrainRenderer";
+import { drawPlacementPreview } from "./buildings";
+import { hoveredTile, placingBuilding } from "../input/building";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 export class BattlefieldRenderer {
   private ground: Phaser.GameObjects.Image;
   private readonly overlays: Phaser.GameObjects.Graphics;
   private readonly entities: EntityRenderer;
+  private readonly terrain: TerrainRenderer;
   private readonly effects = new EffectsRenderer();
   private readonly rally = new RallyRenderer();
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
     createGround(scene, view.state.map, view.state.seed);
-    this.ground = scene.add.image(0, 0, "battlefield").setOrigin(0);
+    this.ground = scene.add
+      .image(0, 0, "battlefield")
+      .setOrigin(0)
+      .setDepth(-1);
+    this.terrain = new TerrainRenderer(scene, view.state.map, view.state.seed);
     this.overlays = scene.add.graphics().setDepth(10000);
     this.entities = new EntityRenderer(scene);
   }
@@ -40,6 +48,7 @@ export class BattlefieldRenderer {
       interpolation,
       g,
     );
+    this.terrain.render(state);
     for (const deposit of state.map.deposits) {
       const x = deposit.x * scale,
         y = deposit.y * scale;
@@ -54,6 +63,8 @@ export class BattlefieldRenderer {
       );
     }
     drawMines(g, state.mines);
+    const placing = placingBuilding();
+    if (placing) drawPlacementPreview(g, state, placing, hoveredTile());
     this.rally.render(g);
     if (feedback.box) {
       g.fillStyle(0xbad787, 0.12);
@@ -101,5 +112,6 @@ export class BattlefieldRenderer {
       .image(0, 0, "battlefield")
       .setOrigin(0)
       .setDepth(-1);
+    this.terrain.reset(view.state.map, view.state.seed);
   }
 }

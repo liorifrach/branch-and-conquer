@@ -8,7 +8,7 @@ import { portraitFrame } from "./units3d";
  * Portraits for HTML views such as the command panel and the Almanac.
  *
  * A kind with a baked 3D sheet shows its frame facing the viewer. Any other
- * kind (the headquarters, for example) is painted with the same drawing
+ * kind (the turret, for example) is painted with the same drawing
  * and team colour as its battlefield texture.
  *
  * Portraits are drawn straight into the canvas that shows them. Reading

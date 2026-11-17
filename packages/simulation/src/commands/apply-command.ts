@@ -9,29 +9,34 @@ import { escortTarget, headquarters } from "../entities";
 import { setOrder } from "../orders";
 import { nearestWalkable, walkable } from "../pathfinding";
 import { applyRally } from "./rally";
+import { productionRefund } from "../systems/production";
 import { placeMine } from "../systems/mines";
 
 import { scheduleAirstrike } from "../systems/airstrikes";
+import { cancelBuilding, placeBuilding } from "../buildings/construction";
+import { isUnit } from "../buildings/occupancy";
+import { startRepair } from "../buildings/repair";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "place-mine")
     return placeMine(state, command.playerId, command.sentinelId);
   if (command.type === "airstrike") return scheduleAirstrike(state, command);
   if (command.type === "set-rally") return applyRally(state, command);
+  if (command.type === "build") return placeBuilding(state, command);
+  if (command.type === "cancel-build") return cancelBuilding(state, command);
+  if (command.type === "repair") return startRepair(state, command);
   if (command.type === "produce" || command.type === "cancel") {
     const hq = headquarters(state, command.playerId);
     if (!hq || hq.id !== command.headquartersId) return;
     if (command.type === "cancel") {
       const last = hq.queue.pop();
       if (last)
-        state.players[command.playerId].credits += Math.floor(
-          (DEFINITIONS[last.kind].cost * last.remaining) / last.total,
-        );
+        state.players[command.playerId].credits += productionRefund(last);
       return;
     }
     const def = DEFINITIONS[command.kind];
     const population = state.entities.filter(
-      (e) => e.owner === command.playerId && e.kind !== "headquarters",
+      (e) => e.owner === command.playerId && isUnit(e),
     ).length;
     if (
       state.players[command.playerId].credits < def.cost ||
@@ -55,8 +60,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   const entities = [...new Set(command.entityIds)]
     .map((id) => state.entities.find((e) => e.id === id))
     .filter(
-      (e): e is Entity =>
-        !!e && e.owner === command.playerId && e.kind !== "headquarters",
+      (e): e is Entity => !!e && e.owner === command.playerId && isUnit(e),
     );
   const columns = Math.ceil(Math.sqrt(entities.length));
   entities.forEach((entity, index) => {

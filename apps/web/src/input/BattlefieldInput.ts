@@ -1,16 +1,23 @@
 import Phaser from "phaser";
 import type { Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { PRESENTATION } from "../art/presentation";
-import { distance } from "@bac/simulation";
+import { distance, isUnit } from "@bac/simulation";
+import {
+  cancelPlacement,
+  handlePlacementClick,
+  placingBuilding,
+  updatePlacementHover,
+} from "./building";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { view, issue } from "../game/session";
-import { clickDistance } from "../art/units3d";
+import { onSilhouette } from "../art/units3d";
+import { pickAt } from "./pick";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
 import { selectedUnits, stopSelected } from "./selection";
 import { rallySelectedHeadquarters } from "./rally";
 import { focusedControl, isUsable } from "./focused-control";
+import { toggleAttackMove } from "./attack-move";
 import {
   assignControlGroup,
   controlGroupSlot,
@@ -67,8 +74,7 @@ export class BattlefieldInput {
     });
     this.scene.input.keyboard!.on("keydown-E", (event: KeyboardEvent) => {
       if (event.repeat || !this.firstDelivery(event)) return;
-      cancelAirstrike();
-      view.attackMode = !view.attackMode;
+      toggleAttackMove();
     });
     this.scene.input.keyboard!.on("keydown-X", (event: KeyboardEvent) => {
       if (event.repeat || !this.firstDelivery(event)) return;
@@ -83,6 +89,11 @@ export class BattlefieldInput {
       if (targetingAirstrike()) {
         cancelAirstrike();
         view.message = "Airstrike cancelled.";
+        return;
+      }
+      if (placingBuilding()) {
+        cancelPlacement();
+        view.message = "Construction cancelled.";
         return;
       }
       view.attackMode = false;
@@ -103,6 +114,8 @@ export class BattlefieldInput {
       };
     });
     this.scene.input.on("pointermove", (p: Phaser.Input.Pointer) => {
+      const hover = this.scene.cameras.main.getWorldPoint(p.x, p.y);
+      updatePlacementHover({ x: hover.x / scale, y: hover.y / scale });
       const start = this.pointerStart;
       if (
         !start ||
@@ -156,6 +169,7 @@ export class BattlefieldInput {
   }
   reset(): void {
     cancelAirstrike();
+    cancelPlacement();
     this.pointerStart = null;
     this.box = null;
     this.marker = null;
@@ -177,7 +191,10 @@ export class BattlefieldInput {
       x: Math.round(world.x / scale),
       y: Math.round(world.y / scale),
     };
-    if (handleAirstrikeClick(start.button, Boolean(this.box), destination)) {
+    if (
+      handlePlacementClick(start.button, Boolean(this.box), destination) ||
+      handleAirstrikeClick(start.button, Boolean(this.box), destination)
+    ) {
       this.box = null;
       return;
     }
@@ -187,7 +204,7 @@ export class BattlefieldInput {
         .filter(
           (e) =>
             e.owner === 0 &&
-            e.kind !== "headquarters" &&
+            isUnit(e) &&
             e.x * scale >= box.x &&
             e.x * scale <= box.x + box.width &&
             e.y * scale >= box.y &&
@@ -201,12 +218,9 @@ export class BattlefieldInput {
       return;
     }
     this.box = null;
-    // The nearest entity wins; standing figures are measured along their body.
-    const reach = (e: (typeof view.state.entities)[number]) =>
-      clickDistance(e, destination);
-    const target = [...view.state.entities]
-      .sort((a, b) => reach(a) - reach(b))
-      .find((e) => reach(e) < PRESENTATION[e.kind].hitRadius);
+    const target = pickAt(view.state.entities, destination, (e) =>
+      onSilhouette(this.scene, e, destination),
+    );
     if (start.button === 0 && !view.attackMode) {
       if (target?.owner === 0) {
         view.selected = p.event.shiftKey

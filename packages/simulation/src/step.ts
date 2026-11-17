@@ -1,3 +1,4 @@
+import type { DamageObserver } from "./entities";
 import type { GameState } from "@bac/shared";
 import { applyCommand } from "./commands/apply-command";
 import { production } from "./systems/production";
@@ -5,8 +6,9 @@ import { updateUnit } from "./systems/units";
 import { resolveOutcome } from "./systems/outcome";
 import { resolveMines } from "./systems/mines";
 import { resolveAirstrikes } from "./systems/airstrikes";
+import { resolveRepairs } from "./buildings/repair";
 
-export function step(state: GameState): void {
+export function step(state: GameState, observer?: DamageObserver): void {
   if (state.outcome !== "playing") return;
   const ready = state.commands.filter((c) => c.tick <= state.tick);
   state.commands = state.commands.filter((c) => c.tick > state.tick);
@@ -15,9 +17,10 @@ export function step(state: GameState): void {
     production(state, hq);
   for (const entity of state.entities)
     if (entity.kind !== "headquarters" && entity.health > 0)
-      updateUnit(state, entity);
-  resolveMines(state);
-  resolveAirstrikes(state);
+      updateUnit(state, entity, observer);
+  resolveRepairs(state);
+  resolveMines(state, observer);
+  resolveAirstrikes(state, observer);
   resolveOutcome(state);
   state.events = state.events.filter((e) => state.tick - e.tick < 40);
   state.tick++;

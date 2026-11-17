@@ -16,6 +16,10 @@ import { availableCredits } from "./available-credits";
 import { validateMine } from "../systems/mines";
 import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
 import { escortTarget } from "../entities";
+import { placementCheck } from "../buildings/placement";
+import { validateCancelBuild } from "../buildings/construction";
+import { isUnit } from "../buildings/occupancy";
+import { repairCheck } from "../buildings/repair";
 
 export function validateCommand(
   state: GameState,
@@ -31,6 +35,9 @@ export function validateCommand(
     "place-mine": ["sentinelId"],
     airstrike: ["headquartersId", "tileX", "tileY"],
     cancel: ["headquartersId"],
+    build: ["buildingKind", "tileX", "tileY"],
+    "cancel-build": ["buildingId"],
+    repair: ["buildingId"],
     "set-rally": ["headquartersId", "destination"],
     move: ["entityIds", "destination"],
     "attack-move": ["entityIds", "destination"],
@@ -66,6 +73,11 @@ export function validateCommand(
     return airstrikeAvailability(state, c.playerId, c.headquartersId);
   }
   if (c.type === "set-rally") return validateRally(state, c);
+  if (c.type === "build")
+    return placementCheck(state, c.playerId, c.buildingKind, c.tileX, c.tileY);
+  if (c.type === "cancel-build")
+    return validateCancelBuild(state, c.playerId, c.buildingId);
+  if (c.type === "repair") return repairCheck(state, c.playerId, c.buildingId);
   if (c.type === "place-mine")
     return validateMine(state, c.playerId, c.sentinelId);
   if (c.type === "produce" || c.type === "cancel") {
@@ -85,9 +97,7 @@ export function validateCommand(
     if (availableCredits(state, c.playerId) < DEFINITIONS[c.kind].cost)
       return { ok: false, reason: "Not enough credits." };
     if (
-      state.entities.filter(
-        (e) => e.owner === c.playerId && e.kind !== "headquarters",
-      ).length +
+      state.entities.filter((e) => e.owner === c.playerId && isUnit(e)).length +
         hq.queue.length +
         pending.length >=
       POPULATION_LIMIT
@@ -111,9 +121,7 @@ export function validateCommand(
   const units = c.entityIds.map((id) =>
     state.entities.find((e) => e.id === id),
   );
-  if (
-    units.some((e) => !e || e.owner !== c.playerId || e.kind === "headquarters")
-  )
+  if (units.some((e) => !e || e.owner !== c.playerId || !isUnit(e)))
     return { ok: false, reason: "Orders require your own units." };
   if (
     c.type === "escort" &&

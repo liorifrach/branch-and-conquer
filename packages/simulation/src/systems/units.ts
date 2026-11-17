@@ -1,9 +1,11 @@
+import type { DamageObserver } from "../entities";
 import type { Entity, GameState } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { setOrder } from "../orders";
 import { harvesting } from "./harvesting";
 import { move } from "./movement";
 import { updateCombatUnit } from "./combat";
+import { updateDefense } from "./defense";
 function updateHarvester(state: GameState, entity: Entity): void {
   if (entity.order.type === "harvest") harvesting(state, entity);
   else if (
@@ -15,7 +17,11 @@ function updateHarvester(state: GameState, entity: Entity): void {
   }
 }
 
-type UnitSystem = (state: GameState, entity: Entity) => void;
+type UnitSystem = (
+  state: GameState,
+  entity: Entity,
+  observer?: DamageObserver,
+) => void;
 const behaviors: Record<
   (typeof DEFINITIONS)[keyof typeof DEFINITIONS]["behavior"],
   UnitSystem
@@ -23,7 +29,12 @@ const behaviors: Record<
   combat: updateCombatUnit,
   harvest: updateHarvester,
   stationary: () => {},
+  defense: updateDefense,
 };
-export function updateUnit(state: GameState, entity: Entity): void {
-  behaviors[DEFINITIONS[entity.kind].behavior](state, entity);
+export function updateUnit(
+  state: GameState,
+  entity: Entity,
+  observer?: DamageObserver,
+): void {
+  behaviors[DEFINITIONS[entity.kind].behavior](state, entity, observer);
 }

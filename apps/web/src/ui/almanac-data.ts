@@ -1,0 +1,158 @@
+import { TICKS_PER_SECOND, TILE, type EntityKind } from "@bac/shared";
+import {
+  BUILD_RADIUS_TILES,
+  DEFINITIONS,
+  FOOTPRINT,
+  HARVEST_AMOUNT,
+  HARVEST_CAPACITY,
+  HARVEST_TICKS,
+  HEADQUARTERS_CLEARANCE_TILES,
+  isBuildingKind,
+  isConstructibleKind,
+} from "@bac/content";
+
+/**
+ * Almanac entries derived from the merged content definitions, so new kinds
+ * appear automatically and numbers never drift from the game. Values are
+ * converted for players: ticks → seconds, world units → tiles.
+ */
+
+export interface AlmanacStat {
+  label: string;
+  value: string;
+}
+
+export interface AlmanacEntry {
+  kind: EntityKind;
+  name: string;
+  group: "Troops" | "Buildings";
+  /** When and why to use it: the first thing a player reads. */
+  role: string;
+  /** Three or four numbers that drive the buying decision. */
+  headline: AlmanacStat[];
+  /** The remaining figures, for players who want to compare closely. */
+  details: AlmanacStat[];
+  /** How to read a figure that could mislead, shown with the details. */
+  note?: string;
+}
+
+/**
+ * Decision-oriented role text. Kinds without an entry fall back to their
+ * definition's description, so adding a unit never breaks the almanac;
+ * contributors adding a kind should add a role sentence here.
+ */
+const ROLES: Partial<Record<EntityKind, string>> = {
+  soldier:
+    "Your core fighter. Cheap and quick to build: mass them to attack, hold ground or escort Harvesters.",
+  tank: "Your heavy hitter. Costs over three times as much as a Sentinel and takes three times as long to build, but takes much more damage and lands far heavier shots: lead an assault with it, or break a turret.",
+  "shielded-sentinel":
+    "A durable Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
+  harvester:
+    "Your income. Gathers crystals and delivers them automatically, so each extra Harvester raises your credits per minute. It cannot fight, so protect it.",
+  headquarters:
+    "Your base. Produces every unit and receives crystal deliveries. If it falls, the match is lost.",
+  turret:
+    "A fixed gun that guards your base on its own. Place it where attacks arrive; it outranges a Sentinel but cannot move, so a large enough group still overwhelms it.",
+  "sniper-tower":
+    "A lookout that covers far more ground than a Turret. It picks off lone raiders before they get close, which suits guarding Harvesters, but its long reload leaves an opening: a group that rushes it between shots destroys it.",
+};
+
+const seconds = (ticks: number) => {
+  const value = ticks / TICKS_PER_SECOND;
+  return `${Number.isInteger(value) ? value : value.toFixed(1)} s`;
+};
+const tiles = (world: number) => {
+  const value = world / TILE;
+  return `${Number.isInteger(value) ? value : value.toFixed(1)} tiles`;
+};
+/** Side length of a building's square footprint, e.g. "3×3 tiles". */
+const footprint = (half: number) => {
+  const side = half * 2 + 1;
+  return side === 1 ? "1 tile" : `${side}×${side} tiles`;
+};
+const oneDecimal = (value: number) =>
+  Number.isInteger(value) ? String(value) : value.toFixed(1);
+
+/** Damage per second for kinds that can fire; undefined otherwise. */
+export function damagePerSecond(kind: EntityKind): number | undefined {
+  const def = DEFINITIONS[kind];
+  if (def.damage <= 0 || def.cooldown <= 0) return undefined;
+  return (def.damage * TICKS_PER_SECOND) / def.cooldown;
+}
+
+export function almanacEntry(kind: EntityKind): AlmanacEntry {
+  const def = DEFINITIONS[kind];
+  const isUnit = def.category === "unit";
+  const headline: AlmanacStat[] = [
+    { label: "Health", value: String(def.health) },
+  ];
+  if (def.shield > 0)
+    headline.push({ label: "Shield", value: String(def.shield) });
+  const details: AlmanacStat[] = [];
+  let note: string | undefined;
+  const dps = damagePerSecond(kind);
+
+  if (dps !== undefined) {
+    headline.push(
+      { label: "Damage / s", value: oneDecimal(dps) },
+      { label: "Range", value: tiles(def.range) },
+    );
+    details.push(
+      { label: "Damage per shot", value: String(def.damage) },
+      { label: "Time between shots", value: seconds(def.cooldown) },
+    );
+  } else if (def.behavior === "harvest") {
+    // Economic units show what they earn, not zero combat figures.
+    headline.push(
+      { label: "Load", value: String(HARVEST_CAPACITY) },
+      {
+        label: "Gather rate",
+        value: `${oneDecimal((HARVEST_AMOUNT * TICKS_PER_SECOND) / HARVEST_TICKS)}/s`,
+      },
+    );
+    details.push({
+      label: "Fills a load in",
+      value: seconds((HARVEST_CAPACITY / HARVEST_AMOUNT) * HARVEST_TICKS),
+    });
+    note =
+      "Gather rate counts only time spent at a deposit. Travel and delivery to your headquarters take extra, so income is lower the farther the crystals are.";
+  }
+
+  if (isUnit) {
+    details.push({
+      label: "Speed",
+      value: `${oneDecimal((def.speed * TICKS_PER_SECOND) / TILE)} tiles / s`,
+    });
+  }
+  if (def.cost > 0) headline.push({ label: "Cost", value: `◆ ${def.cost}` });
+  if (def.buildTicks > 0)
+    details.push({ label: "Build time", value: seconds(def.buildTicks) });
+  if (isBuildingKind(kind))
+    details.push({ label: "Footprint", value: footprint(FOOTPRINT[kind]) });
+  if (isConstructibleKind(kind)) {
+    details.push({
+      label: "Build radius",
+      value: `${BUILD_RADIUS_TILES} tiles`,
+    });
+    note = `Build it on open ground within ${BUILD_RADIUS_TILES} tiles of your headquarters, keeping ${HEADQUARTERS_CLEARANCE_TILES} tiles clear around the headquarters so units can leave it.`;
+  }
+
+  return {
+    kind,
+    name: def.name,
+    group: isUnit ? "Troops" : "Buildings",
+    role: ROLES[kind] ?? `${def.description}.`,
+    headline,
+    details,
+    ...(note ? { note } : {}),
+  };
+}
+
+/** Every kind in the game, troops first, in definition order. */
+export function almanacEntries(): AlmanacEntry[] {
+  const entries = (Object.keys(DEFINITIONS) as EntityKind[]).map(almanacEntry);
+  return [
+    ...entries.filter((e) => e.group === "Troops"),
+    ...entries.filter((e) => e.group === "Buildings"),
+  ];
+}

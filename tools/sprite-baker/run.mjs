@@ -1,8 +1,7 @@
-// Bakes tools/sprite-baker/models/soldier.gltf into directional sprite sheets.
-// Usage: node tools/sprite-baker/run.mjs [--check] [--pitch=55] [--forward=0]
-//          [--clip=Idle_Shoot] [--time=0] [--weapon=AK]
-// --check writes nothing and fails if the result differs from the committed
-// sheets.
+// Bakes the models in tools/sprite-baker/models into the sprite sheets listed
+// in sheets.js.
+// Usage: node tools/sprite-baker/run.mjs [--check] [--only=soldier]
+// --check writes nothing and fails if a result differs from a committed sheet.
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -10,10 +9,8 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { createServer } from "vite";
 import { decodePng, encodePng } from "./png.mjs";
+import { MODELS, SHEETS, modelFile } from "./sheets.js";
 
-/** SHA-256 of the unmodified source model recorded in ASSETS.md. */
-const MODEL_SHA256 =
-  "d1395255f7cfa8f766369e37e724fa44e2895a46a719d17f720c9c78b014a901";
 /**
  * --check allows small differences because software rendering is exact on one
  * platform but can round differently on another CPU architecture.
@@ -30,14 +27,56 @@ const args = Object.fromEntries(
 );
 const check = args.check === "true";
 const game = path.join(repo, "apps/web/src/art/units3d");
-const sheetPath = (team) => path.join(game, `soldier-${team}.png`);
+const review = path.join(repo, "output/sprite-baker");
 
-const model = await readFile(path.join(here, "models/soldier.gltf"));
-const sha = createHash("sha256").update(model).digest("hex");
-if (sha !== MODEL_SHA256)
-  throw new Error(
-    `models/soldier.gltf has SHA-256 ${sha}, not the recorded one`,
-  );
+for (const [name, recorded] of Object.entries(MODELS)) {
+  const file = `models/${modelFile(name)}`;
+  const model = await readFile(path.join(here, file));
+  const sha = createHash("sha256").update(model).digest("hex");
+  if (sha !== recorded)
+    throw new Error(`${file} has SHA-256 ${sha}, not the recorded one`);
+}
+
+/** Puts an image on the game's ground color, for review. */
+function onGround(rgba) {
+  const ground = [0x3d, 0x56, 0x38],
+    out = Buffer.alloc(rgba.length);
+  for (let i = 0; i < rgba.length; i += 4) {
+    const alpha = rgba[i + 3] / 255;
+    for (let k = 0; k < 3; k++)
+      out[i + k] = Math.round(rgba[i + k] * alpha + ground[k] * (1 - alpha));
+    out[i + 3] = 255;
+  }
+  return out;
+}
+
+/** Compares baked pixels with a committed PNG; returns a report line. */
+function compare(file, width, height, rgba) {
+  const committed = decodePng(file);
+  if (committed.width !== width || committed.height !== height)
+    return { within: false, report: "DIFFERS in size" };
+  let differing = 0,
+    largest = 0;
+  for (let i = 0; i < rgba.length; i += 4) {
+    let delta = 0;
+    for (let k = 0; k < 4; k++)
+      delta = Math.max(delta, Math.abs(rgba[i + k] - committed.rgba[i + k]));
+    if (delta) differing++;
+    largest = Math.max(largest, delta);
+  }
+  if (!differing)
+    return {
+      within: true,
+      report: "has identical pixels (the PNG compression differs)",
+    };
+  const total = width * height,
+    within =
+      largest <= TOLERANCE.largest && differing / total <= TOLERANCE.share;
+  return {
+    within,
+    report: `${within ? "within tolerance" : "DIFFERS"}: ${differing} of ${total} pixels differ, largest channel difference ${largest}`,
+  };
+}
 
 const server = await createServer({
   root: here,
@@ -59,82 +98,52 @@ let failed = false;
 try {
   const page = await browser.newPage();
   page.on("pageerror", (e) => console.error("page error:", e.message));
-  const query = new URLSearchParams(
-    Object.entries(args).filter(([key]) => key !== "check"),
-  );
-  await page.goto(`http://localhost:5180/?${query}`);
+  await page.goto("http://localhost:5180/");
   await page.waitForFunction(() => typeof window.bake === "function");
-  const started = Date.now();
-  const result = await page.evaluate(() => window.bake());
-  console.log(
-    JSON.stringify({
-      seconds: (Date.now() - started) / 1000,
-      renderer: result.renderer,
-      triangles: result.triangles,
-      frame: result.frame,
-      directions: result.directions,
-      origin: result.origin,
-    }),
-  );
-  const { width, height } = result;
-  const ground = [0x3d, 0x56, 0x38];
-  const contact = Buffer.alloc(width * height * 2 * 4);
-  for (const team of [0, 1]) {
-    const rgba = Buffer.from(result.sheets[team], "base64");
-    // Contact sheet: both teams on the game's ground color, for review.
-    for (let i = 0; i < rgba.length; i += 4) {
-      const alpha = rgba[i + 3] / 255,
-        o = team * rgba.length + i;
-      for (let k = 0; k < 3; k++)
-        contact[o + k] = Math.round(
-          rgba[i + k] * alpha + ground[k] * (1 - alpha),
-        );
-      contact[o + 3] = 255;
-    }
-    const baked = encodePng(width, height, rgba);
-    if (!check) {
-      await mkdir(game, { recursive: true });
-      await writeFile(sheetPath(team), baked);
-      console.log(`soldier-${team}.png ${(baked.length / 1024).toFixed(0)} KB`);
-      continue;
-    }
-    const file = await readFile(sheetPath(team));
-    if (baked.equals(file)) {
-      console.log(`soldier-${team}.png identical to the committed sheet`);
-      continue;
-    }
-    const committed = decodePng(file);
-    let differing = 0,
-      largest = 0;
-    const sameSize = committed.width === width && committed.height === height;
-    if (sameSize)
-      for (let i = 0; i < rgba.length; i += 4) {
-        let delta = 0;
-        for (let k = 0; k < 4; k++)
-          delta = Math.max(
-            delta,
-            Math.abs(rgba[i + k] - committed.rgba[i + k]),
-          );
-        if (delta) differing++;
-        largest = Math.max(largest, delta);
-      }
-    const total = width * height;
-    const within =
-      sameSize &&
-      largest <= TOLERANCE.largest &&
-      differing / total <= TOLERANCE.share;
+  for (const [name, sheet] of Object.entries(SHEETS)) {
+    if (args.only && args.only !== name) continue;
+    const started = Date.now();
+    const result = await page.evaluate((name) => window.bake(name), name);
     console.log(
-      `soldier-${team}.png ${!sameSize ? "DIFFERS in size" : differing === 0 ? "has identical pixels (the PNG compression differs)" : `${within ? "within tolerance" : "DIFFERS"}: ${differing} of ${total} pixels differ, largest channel difference ${largest}`}`,
+      JSON.stringify({
+        sheet: name,
+        seconds: (Date.now() - started) / 1000,
+        renderer: result.renderer,
+        frame: result.frame,
+        frames: result.frames,
+        origin: result.origin,
+      }),
     );
-    failed ||= !within;
-  }
-  if (!check) {
-    const review = path.join(repo, "output/sprite-baker");
-    await mkdir(review, { recursive: true });
-    await writeFile(
-      path.join(review, "contact-sheet.png"),
-      encodePng(width, height * 2, contact),
-    );
+    const { width, height } = result;
+    const contact = [];
+    for (const [i, image] of result.images.entries()) {
+      const file = sheet.teams ? `${name}-${i}.png` : `${name}.png`;
+      const rgba = Buffer.from(image, "base64");
+      contact.push(onGround(rgba));
+      const baked = encodePng(width, height, rgba);
+      if (!check) {
+        await mkdir(game, { recursive: true });
+        await writeFile(path.join(game, file), baked);
+        console.log(`${file} ${(baked.length / 1024).toFixed(0)} KB`);
+        continue;
+      }
+      const committed = await readFile(path.join(game, file));
+      if (baked.equals(committed)) {
+        console.log(`${file} identical to the committed sheet`);
+        continue;
+      }
+      const { within, report } = compare(committed, width, height, rgba);
+      console.log(`${file} ${report}`);
+      failed ||= !within;
+    }
+    if (!check) {
+      // Contact sheet: every team's row on the game's ground color.
+      await mkdir(review, { recursive: true });
+      await writeFile(
+        path.join(review, `${name}-contact.png`),
+        encodePng(width, height * contact.length, Buffer.concat(contact)),
+      );
+    }
   }
 } finally {
   await browser.close();
