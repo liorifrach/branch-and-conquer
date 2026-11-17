@@ -180,3 +180,81 @@ test("result screen summarizes a real defeat, a staged victory and a staged draw
 
   expect(errors).toEqual([]);
 });
+
+/**
+ * The element can be brought into view by scrolling and then lies entirely
+ * inside both the viewport and the visible box of the result overlay.
+ */
+async function expectReachable(page: Page, selector: string) {
+  const target = page.locator(selector);
+  await target.scrollIntoViewIfNeeded();
+  const box = (await target.boundingBox())!;
+  const overlay = (await page.locator("#result-screen").boundingBox())!;
+  const viewport = page.viewportSize()!;
+  const edges = {
+    top: box.y,
+    bottom: box.y + box.height,
+    left: box.x,
+    right: box.x + box.width,
+  };
+  const visible = {
+    top: Math.max(0, overlay.y),
+    bottom: Math.min(viewport.height, overlay.y + overlay.height),
+    left: Math.max(0, overlay.x),
+    right: Math.min(viewport.width, overlay.x + overlay.width),
+  };
+  const message = `${selector} ${JSON.stringify(edges)} within ${JSON.stringify(visible)} (viewport ${viewport.width}x${viewport.height})`;
+  expect(edges.top, message).toBeGreaterThanOrEqual(visible.top - 0.5);
+  expect(edges.bottom, message).toBeLessThanOrEqual(visible.bottom + 0.5);
+  expect(edges.left, message).toBeGreaterThanOrEqual(visible.left - 0.5);
+  expect(edges.right, message).toBeLessThanOrEqual(visible.right + 0.5);
+}
+
+/** Scrolled to its top, the overlay shows the top of the card (nothing clipped above). */
+async function expectCardTopReachable(page: Page) {
+  const tops = await page.locator("#result-screen").evaluate((overlay) => {
+    overlay.scrollTop = 0;
+    const card = overlay.querySelector(".start-card")!;
+    return {
+      overlay: overlay.getBoundingClientRect().top,
+      card: card.getBoundingClientRect().top,
+    };
+  });
+  expect(tops.card, JSON.stringify(tops)).toBeGreaterThanOrEqual(
+    tops.overlay - 0.5,
+  );
+}
+
+test("result screen keeps the title and both actions reachable in short viewports", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__BAC__);
+  const width = page.viewportSize()!.width;
+
+  // Real defeat: Blue stays idle while the opponent attacks.
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await page.setViewportSize({ width, height: 420 });
+  const end = await page.evaluate(() => window.__BAC__!.advance(12000));
+  expect(end.outcome).toBe("red");
+  await expect(page.locator("#result-screen")).toBeVisible();
+  await expect(page.locator("#result-title")).toHaveText("Command lost.");
+
+  for (const height of [420, 520]) {
+    await page.setViewportSize({ width, height });
+    await expectCardTopReachable(page);
+    for (const selector of ["#result-title", "#restart", "#result-menu"])
+      await expectReachable(page, selector);
+  }
+
+  await page.locator("#result-menu").click();
+  await expect(page.locator("#result-screen")).toBeHidden();
+  await expect(
+    page.getByRole("heading", { name: "Take the field." }),
+  ).toBeVisible();
+  expect(errors).toEqual([]);
+});
