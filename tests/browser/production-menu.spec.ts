@@ -65,7 +65,7 @@ test("the detail line follows the pointer and explains a blocked unit", async ({
 }) => {
   await start(page);
   const detail = page.locator("#production-detail");
-  await expect(detail).toHaveText("Point at a unit for details.");
+  await expect(detail).toHaveText("Point or tab to a unit for details.");
   await page.locator("#produce-tank").hover();
   await expect(detail).toHaveText("Tank Heavy armored unit");
   await page.locator("#produce-harvester").hover();
@@ -92,9 +92,27 @@ test("the detail line follows the pointer and explains a blocked unit", async ({
   await expect(page.locator("#unavailable-soldier")).toHaveText(
     "Not enough credits.",
   );
-  // Leaving the grid clears the line.
+  // Away from the grid, the line still says why units are blocked, so a
+  // reason never depends on hovering a tile. Every unit shares this one, so
+  // it is said once.
   await page.locator("#selection-title").hover();
-  await expect(detail).toHaveText("Point at a unit for details.");
+  await expect(detail).toHaveText("Not enough credits.");
+
+  // Income makes a Sentinel affordable again: its tile is enabled, the
+  // reason leaves the line, and it is reachable from the keyboard.
+  await page.evaluate(async () => {
+    const session = "/src/game/session.ts";
+    const { view } = await import(/* @vite-ignore */ session);
+    view.state.players[0].credits += 50;
+  });
+  await expect(page.locator("#produce-soldier")).toBeEnabled();
+  // Now only the others are blocked, and the line names them.
+  await expect(detail).toHaveText(
+    "Tank, Shielded Sentinel, Harvester, Medic: Not enough credits.",
+  );
+  await page.locator("#produce-soldier").focus();
+  await expect(page.locator("#produce-soldier")).toBeFocused();
+  await expect(detail).toHaveText("Sentinel Basic combat unit");
 });
 
 test("keyboard focus shows a tile's details and Enter queues it", async ({
@@ -102,6 +120,11 @@ test("keyboard focus shows a tile's details and Enter queues it", async ({
 }) => {
   await start(page);
   const detail = page.locator("#production-detail");
+  // The review's case: hover Sentinel and leave the pointer there, focus
+  // Sentinel, then Tab to Tank. The focused tile is shown; moving the
+  // pointer again shows the tile under it.
+  await page.locator("#produce-soldier").hover();
+  await expect(detail).toHaveText("Sentinel Basic combat unit");
   await page.locator("#produce-soldier").focus();
   await expect(detail).toHaveText("Sentinel Basic combat unit");
   await expect(page.locator("#produce-soldier")).toHaveAttribute(
@@ -111,6 +134,12 @@ test("keyboard focus shows a tile's details and Enter queues it", async ({
   await page.keyboard.press("Tab");
   await expect(page.locator("#produce-tank")).toBeFocused();
   await expect(detail).toHaveText("Tank Heavy armored unit");
+  const harvester = (await page.locator("#produce-harvester").boundingBox())!;
+  await page.mouse.move(harvester.x + 10, harvester.y + 10);
+  await expect(detail).toHaveText("Harvester Resource collection");
+  await page.keyboard.press("Tab");
+  await expect(detail).toHaveText(/^Shielded Sentinel /);
+  await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Enter");
   await expect(page.locator("#queue-count")).toHaveText("1 / 5");
@@ -120,4 +149,44 @@ test("keyboard focus shows a tile's details and Enter queues it", async ({
       () => window.__BAC__!.snapshot().state.players[0]!.credits,
     ),
   ).toBe(270);
+});
+
+test("with the headquarters selected and a full queue, the grid stays whole and the sidebar scrolls to the rest", async ({
+  page,
+}) => {
+  await start(page);
+  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  await page.mouse.click(hq.x, hq.y);
+  await expect(page.locator("#airstrike")).toBeVisible();
+  await page.evaluate(async () => {
+    const session = "/src/game/session.ts";
+    const { view } = await import(/* @vite-ignore */ session);
+    view.state.players[0].credits = 2000;
+  });
+  for (const kind of [
+    "soldier",
+    "tank",
+    "medic",
+    "harvester",
+    "shielded-sentinel",
+  ])
+    await page.locator(`#produce-${kind}`).click();
+  await expect(page.locator("#queue-count")).toHaveText("5 / 5");
+  await expect(page.locator("#queue .queue-item")).toHaveCount(5);
+  // A full queue blocks every tile with the same reason, said once.
+  await expect(page.locator("#production-detail")).toHaveText(/queue/i);
+  // The grid keeps its two rows of three; each tile is whole on screen when
+  // scrolled to, and the queue and Cancel are reachable by scrolling.
+  const tiles = page.locator(".production-button");
+  await expect(tiles).toHaveCount(5);
+  const first = (await tiles.nth(0).boundingBox())!;
+  for (let i = 1; i < 5; i++) {
+    const box = (await tiles.nth(i).boundingBox())!;
+    expect(box.height).toBeCloseTo(first.height, 0);
+  }
+  const cancel = page.locator("#cancel-production");
+  await cancel.scrollIntoViewIfNeeded();
+  await expect(cancel).toBeInViewport();
+  await cancel.click();
+  await expect(page.locator("#queue-count")).toHaveText("4 / 5");
 });
