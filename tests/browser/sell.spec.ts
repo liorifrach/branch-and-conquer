@@ -28,6 +28,9 @@ const selected = (page: Page) =>
   page.evaluate(() => window.__BAC__!.snapshot().selected);
 const point = (page: Page, id: number) =>
   page.evaluate((id) => window.__BAC__!.screenPoint(id)!, id);
+/** The Sell button's background, to tell enabled from disabled styling. */
+const sellBackground = (page: Page) =>
+  page.locator("#sell").evaluate((el) => getComputedStyle(el).backgroundImage);
 
 async function pause(page: Page) {
   await page.getByRole("button", { name: /^Pause/ }).click();
@@ -94,6 +97,10 @@ test("A: selling a stopped, loaded Harvester shows the lost cargo and refunds ex
   await expect(sell).toBeVisible();
   await expect(sell).toBeEnabled();
   await expect(page.locator("#sell-label")).toHaveText("Sell 1 · +◆ 110");
+  // A sellable selection needs no explanation line.
+  await expect(page.locator("#sell-reason")).toHaveCount(1);
+  await expect(page.locator("#sell-reason")).toBeHidden();
+  const enabledBackground = await sellBackground(page);
   await expect(page.locator("#sell-cargo")).toBeVisible();
   await expect(page.locator("#sell-cargo")).toHaveText(
     `${cargo} crystals lost`,
@@ -120,11 +127,17 @@ test("A: selling a stopped, loaded Harvester shows the lost cargo and refunds ex
     path: `output/playwright/sell-harvester-${testInfo.project.name}.png`,
   });
 
-  // Paused, the button stays visible but cannot be used.
+  // Paused, the button stays visible but cannot be used: it keeps its label,
+  // explains itself in the title, and loses the enabled styling.
   await pause(page);
   await expect(sell).toBeDisabled();
+  await expect(page.locator("#sell-label")).toHaveText("Sell 1 · +◆ 110");
+  await expect(sell).toHaveAttribute("title", "Resume the match to sell.");
+  await expect(page.locator("#sell-reason")).toBeHidden();
+  expect(await sellBackground(page)).not.toBe(enabledBackground);
   await resume(page);
   await expect(sell).toBeEnabled();
+  expect(await sellBackground(page)).toBe(enabledBackground);
 
   const before = await state(page);
   await sell.click();
@@ -158,6 +171,9 @@ test("B: only the Sentinels near the base are sold; a far one alone explains why
   await expect(sell).toBeVisible();
   await expect(page.locator("#sell-label")).toHaveText("Sell 1 · +◆ 45");
   await expect(page.locator("#sell-cargo")).toBeHidden();
+  await expect(page.locator("#sell-reason")).toHaveCount(1);
+  await expect(page.locator("#sell-reason")).toBeHidden();
+  const enabledBackground = await sellBackground(page);
   const far = await tilePoint(page, 16, 13);
   await page.mouse.click(far.x, far.y, { button: "right" });
   await expect
@@ -172,7 +188,8 @@ test("B: only the Sentinels near the base are sold; a far one alone explains why
   expect(Math.floor(walked.x / 1000) - 5).toBeGreaterThan(8);
   await resume(page);
 
-  // Alone, it stays visible but disabled with the reason.
+  // Alone, it stays visible but disabled, with the reason on a visible
+  // second line instead of a meaningless "Sell 0 · +◆ 0".
   const away = await point(page, 3);
   await page.mouse.click(away.x, away.y);
   await expect.poll(() => selected(page)).toEqual([3]);
@@ -182,12 +199,26 @@ test("B: only the Sentinels near the base are sold; a far one alone explains why
     "title",
     "Too far from your headquarters.",
   );
+  await expect(page.locator("#sell-label")).toHaveText("Sell");
+  const reason = page.locator("#sell-reason");
+  await expect(reason).toBeVisible();
+  await expect(reason).toHaveText("Too far from your headquarters.");
+  await expect(page.locator("#sell-cargo")).toBeHidden();
+  // The reason line sits inside the button and is not clipped.
+  expect(await reason.evaluate((el) => el.parentElement?.id)).toBe("sell");
+  expect(
+    await reason.evaluate((el) => el.scrollWidth > el.clientWidth + 1),
+  ).toBe(false);
+  // Disabled, it must not keep the enabled warm gradient.
+  expect(await sellBackground(page)).not.toBe(enabledBackground);
 
   // All three: the label counts only the two at home.
   await page.getByRole("button", { name: /Select combat units/ }).click();
   await expect.poll(() => selected(page)).toEqual([3, 4, 5]);
   await expect(sell).toBeEnabled();
   await expect(page.locator("#sell-label")).toHaveText("Sell 2 · +◆ 90");
+  await expect(page.locator("#sell-reason")).toBeHidden();
+  expect(await sellBackground(page)).toBe(enabledBackground);
   await page.screenshot({
     path: `output/playwright/sell-partial-${testInfo.project.name}.png`,
   });

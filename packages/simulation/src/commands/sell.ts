@@ -95,7 +95,12 @@ export function validateSell(
   return { ok: true };
 }
 
-/** The sellable part of a selection, its refund and the cargo it would lose. */
+/**
+ * The sellable part of a selection, its refund and the cargo it would lose.
+ * When nothing is sellable, the reason comes from the first candidate (an own,
+ * living, finished entity other than the headquarters), because that is what
+ * the player meant to sell; otherwise from the first rejected id.
+ */
 export function sellSummary(
   state: Readonly<GameState>,
   owner: PlayerId,
@@ -103,10 +108,20 @@ export function sellSummary(
 ): SellSummary {
   const summary: SellSummary = { ids: [], refund: 0, cargoLost: 0 };
   let reason: string | undefined;
+  let candidateReason: string | undefined;
   for (const id of new Set(selection)) {
     const check = sellCheck(state, owner, id);
     if (!check.ok) {
       reason ??= check.reason;
+      const entity = state.entities.find((e) => e.id === id);
+      if (
+        entity &&
+        entity.owner === owner &&
+        entity.health > 0 &&
+        entity.kind !== "headquarters" &&
+        entity.construction === 0
+      )
+        candidateReason ??= check.reason;
       continue;
     }
     const entity = state.entities.find((e) => e.id === id)!;
@@ -116,7 +131,8 @@ export function sellSummary(
       summary.cargoLost += entity.cargo;
   }
   if (!summary.ids.length)
-    summary.reason = reason ?? "Select your own units or buildings.";
+    summary.reason =
+      candidateReason ?? reason ?? "Select your own units or buildings.";
   return summary;
 }
 

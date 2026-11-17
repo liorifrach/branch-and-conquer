@@ -169,6 +169,20 @@
   color: #f0b46a;
   font-weight: 500;
 }
+.order-actions #sell:disabled {
+  background: #202d2f;
+  border-color: #485758;
+}
+#sell-reason {
+  flex-basis: 100%;
+  min-width: 0;
+  margin-top: 3px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: #adbcb6;
+  font-weight: 500;
+}
 .production-panel {
   border-top: 1px solid var(--line);
   padding-top: 17px;

@@ -4,9 +4,12 @@ import { sellSummary } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { $ } from "./dom";
 
-/** Sells the sellable part of the selection; the second line warns about lost cargo. */
+/**
+ * Sells the sellable part of the selection; a second line warns about lost
+ * cargo, or explains why nothing can be sold.
+ */
 export function sellButton(): string {
-  return `<button id="sell" hidden><span id="sell-label"></span><span id="sell-cargo" hidden></span></button>`;
+  return `<button id="sell" hidden><span id="sell-label"></span><span id="sell-cargo" hidden></span><span id="sell-reason" hidden></span></button>`;
 }
 
 export function bindSellButton(): void {
@@ -34,18 +37,27 @@ export function updateSellButton(selected: Entity[]): void {
     0,
     selected.map((e) => e.id),
   );
+  const sellable = summary.ids.length > 0;
   const active =
     view.started && !view.paused && view.state.outcome === "playing";
-  button.disabled = !active || !summary.ids.length;
-  $("sell-label").textContent =
-    `Sell ${summary.ids.length} · +◆ ${summary.refund}`;
+  button.disabled = !active || !sellable;
+  $("sell-label").textContent = sellable
+    ? `Sell ${summary.ids.length} · +◆ ${summary.refund}`
+    : "Sell";
   const cargo = $("sell-cargo");
-  cargo.hidden = summary.cargoLost <= 0;
+  cargo.hidden = !sellable || summary.cargoLost <= 0;
   cargo.textContent = `${summary.cargoLost} crystals lost`;
-  button.title = !summary.ids.length
+  const reason = $("sell-reason");
+  reason.hidden = sellable;
+  reason.textContent = sellable ? "" : (summary.reason ?? "Nothing to sell.");
+  button.title = !sellable
     ? (summary.reason ?? "Nothing to sell.")
-    : view.paused
-      ? "Resume the match to sell."
-      : `Return ${SELL_REFUND_RATIO * 100}% of the price, scaled by remaining health and shield. Only units and buildings within ${BUILD_RADIUS_TILES} tiles of your headquarters can be sold.`;
+    : !view.started
+      ? "Start the match to sell."
+      : view.state.outcome !== "playing"
+        ? "The match is over."
+        : view.paused
+          ? "Resume the match to sell."
+          : `Return ${SELL_REFUND_RATIO * 100}% of the price, scaled by remaining health and shield. Only units and buildings within ${BUILD_RADIUS_TILES} tiles of your headquarters can be sold.`;
   button.setAttribute("aria-description", button.title);
 }

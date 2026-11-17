@@ -105,7 +105,7 @@ describe("sell refunds (AC2)", () => {
     expect(sellRefund(shielded)).toBe(39);
   });
 
-  it("credits exactly the refund, removes the entity and frees its id from orders", () => {
+  it("credits exactly the refund only when the command runs, removes the entity and leaves no queued command", () => {
     const s = emptyGame();
     const tank = idle(s, "tank", 9, 15);
     tank.health = 225;
@@ -198,6 +198,95 @@ describe("sell radius (AC3)", () => {
     expect(exists(s, defender.id)).toBe(false);
     // The attacker loses its target and stops instead of chasing a ghost.
     expect(raider.order).toEqual({ type: "idle" });
+  });
+});
+
+describe("sell summary reason (UI explanation)", () => {
+  // When nothing is sellable, the reason comes from the first candidate in
+  // selection order: an own, living entity that is not the headquarters and
+  // not a construction site. Only without candidates does the first reason
+  // overall apply.
+  it("prefers a far unit's reason over the headquarters ahead of it", () => {
+    const s = emptyGame();
+    const far = idle(s, "soldier", 16, 13);
+    const summary = sellSummary(s, 0, [BLUE_HQ, far.id]);
+    expect(summary.ids).toEqual([]);
+    expect(summary.refund).toBe(0);
+    expect(summary.reason).toBe("Too far from your headquarters.");
+    // Order among candidates still decides; the HQ is skipped either way.
+    expect(sellSummary(s, 0, [far.id, BLUE_HQ]).reason).toBe(
+      "Too far from your headquarters.",
+    );
+  });
+
+  it("prefers a repairing building's reason over a construction site ahead of it", () => {
+    const s = emptyGame();
+    const site = idle(s, "turret", 10, 10);
+    site.construction = 100;
+    const repairing = idle(s, "turret", 9, 16);
+    repairing.health = 100;
+    repairing.repair = { remaining: 50, amount: 200 };
+    const summary = sellSummary(s, 0, [site.id, repairing.id]);
+    expect(summary.ids).toEqual([]);
+    expect(summary.reason).toBe("Repair in progress.");
+  });
+
+  it("prefers a candidate over enemy, dead and unknown ids ahead of it", () => {
+    const s = emptyGame();
+    const enemy = idle(s, "soldier", 30, 14, 1);
+    const dead = idle(s, "soldier", 10, 16);
+    dead.health = 0;
+    const far = idle(s, "soldier", 16, 13);
+    expect(
+      sellSummary(s, 0, [999, enemy.id, dead.id, BLUE_HQ, far.id]).reason,
+    ).toBe("Too far from your headquarters.");
+  });
+
+  it("falls back to the first reason when there is no candidate", () => {
+    const s = emptyGame();
+    const enemy = idle(s, "soldier", 30, 14, 1);
+    const site = idle(s, "turret", 10, 10);
+    site.construction = 100;
+    expect(sellSummary(s, 0, [BLUE_HQ]).reason).toBe(
+      "The headquarters cannot be sold.",
+    );
+    expect(sellSummary(s, 0, [enemy.id]).reason).toBe(
+      "Select your own units or buildings.",
+    );
+    expect(sellSummary(s, 0, [enemy.id, BLUE_HQ]).reason).toBe(
+      "Select your own units or buildings.",
+    );
+    expect(sellSummary(s, 0, [BLUE_HQ, enemy.id]).reason).toBe(
+      "The headquarters cannot be sold.",
+    );
+    expect(sellSummary(s, 0, [site.id, BLUE_HQ]).reason).toBe(
+      "Use Cancel construction while it is being built.",
+    );
+  });
+
+  it("applies the same priority to the red player", () => {
+    const s = emptyGame();
+    const far = idle(s, "soldier", 26, 13, 1);
+    expect(sellSummary(s, 1, [RED_HQ, far.id]).reason).toBe(
+      "Too far from your headquarters.",
+    );
+    expect(sellSummary(s, 1, [RED_HQ]).reason).toBe(
+      "The headquarters cannot be sold.",
+    );
+  });
+
+  it("gives no reason once something is sellable, and admission is unchanged", () => {
+    const s = emptyGame();
+    const near = idle(s, "soldier", 9, 15);
+    const far = idle(s, "soldier", 16, 13);
+    const summary = sellSummary(s, 0, [BLUE_HQ, far.id, near.id]);
+    expect(summary.ids).toEqual([near.id]);
+    expect(summary.reason).toBeUndefined();
+    // The submit path still reports the first ineligible id.
+    expect(sell(s, [BLUE_HQ, far.id])).toEqual({
+      ok: false,
+      reason: "The headquarters cannot be sold.",
+    });
   });
 });
 
