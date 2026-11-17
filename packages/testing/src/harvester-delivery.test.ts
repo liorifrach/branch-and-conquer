@@ -101,8 +101,7 @@ describe("harvester delivery (#88)", () => {
     for (let tick = 0; tick < 20; tick++) step(state);
     expect(state.players[0].credits).toBe(credits + 100);
     expect(harvester.order.type).toBe("harvest");
-    for (let tick = 0; tick < 300 && harvester.cargo === 0; tick++)
-      step(state);
+    for (let tick = 0; tick < 300 && harvester.cargo === 0; tick++) step(state);
     expect(harvester.cargo).toBeGreaterThan(0);
   });
 });
