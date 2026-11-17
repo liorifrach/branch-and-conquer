@@ -3,14 +3,17 @@ import { headquarters } from "@bac/simulation";
 import { UNIT_KINDS } from "@bac/content";
 import { view, issue } from "../game/session";
 import { toggleAirstrike } from "../input/airstrike";
+import { guardStaleFocus } from "../input/focused-control";
 import { toggleAttackMove } from "../input/attack-move";
 import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
 import { bindBuildButtons } from "./build-buttons";
+import { bindSellButton } from "./sell-button";
 import { bindMainMenu } from "./main-menu";
 import { bindSettings, openPausingDialog } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
 export function bindControls(battle: BattleScene): void {
+  guardStaleFocus(document);
   $("download-diagnostics").addEventListener("click", () =>
     downloadDiagnostics(view.state),
   );
@@ -21,7 +24,12 @@ export function bindControls(battle: BattleScene): void {
     $("result-screen").hidden = true;
     battle.restart();
   });
-  $("restart-match").addEventListener("click", () => battle.restart());
+  $("restart-match").addEventListener("click", () => {
+    // Hide the banner now, like Start and Play again hide their screens, so a
+    // second key press cannot reach its still-focused button.
+    $("paused-banner").hidden = true;
+    battle.restart();
+  });
   $("pause").addEventListener("click", () => {
     if (view.started && view.state.outcome === "playing")
       view.paused = !view.paused;
@@ -40,6 +48,7 @@ export function bindControls(battle: BattleScene): void {
   });
   $("airstrike").addEventListener("click", toggleAirstrike);
   bindBuildButtons();
+  bindSellButton();
   $("attack-move").addEventListener("click", toggleAttackMove);
   $("help").addEventListener("click", () => openPausingDialog("help-dialog"));
   for (const kind of UNIT_KINDS)

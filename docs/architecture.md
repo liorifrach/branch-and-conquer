@@ -27,7 +27,7 @@ Each package separates its responsibilities into focused modules. Simulation com
 | `serialize(state)` / `restore(snapshot)` | Round-trip trusted engine-generated state.                             |
 | `hashState(state)`                       | Produces a state hash for deterministic scenario comparison.           |
 
-Commands identify the player and execution tick. Movement and combat orders identify the selected entities and destination or target. The simulation validates ownership, costs, capacity, and command shape. Same-tick production requests reserve pending costs so repeated input cannot overspend.
+Commands identify the player and execution tick. Movement and combat orders identify the selected entities and destination or target; a `sell` order lists the selected entities to sell. The simulation validates ownership, costs, capacity, and command shape. Same-tick production requests reserve pending costs so repeated input cannot overspend.
 
 Snapshots include paths, queues, cooldowns, and pending commands. Replay compatibility is defined for the same engine and content version. `restore` is an internal trusted-snapshot boundary, not a validated file-upload API.
 
@@ -46,6 +46,8 @@ Both sides begin with a headquarters, one harvester, three Sentinels, and 360 cr
 Medics use the same combat behavior with a weak weapon; each shot, and each treatment while they have nothing to shoot, releases a heal pulse (`systems/healing.ts`, profile in `content/src/healing.ts`) that restores health to the most wounded friendly units around the Medic, up to a target limit. A healed unit is locked out of further pulses briefly (`nextHealTick`), so several Medics do not stack. A Medic heals itself only when another wounded friendly unit is in range. Treatment also runs while a Medic follows a move order: ordinary movement suppresses automatic shooting, not healing. Other kinds can become healers by adding a `HEALERS` entry.
 
 Sentinels and Tanks engage nearby enemies while holding position, pursue an explicit attack target, and engage enemies during attack move. Ordinary movement suppresses automatic combat. A Tank costs over three times as much as a Sentinel (300 against 90), takes three times as long to build, is slower, and fires a much heavier shot less often. Harvesters have no weapon. Turrets and Sniper Towers are placed near the headquarters, become active after construction, and fire at the nearest enemy in range without moving. Both use the `defense` behavior and differ only in content values (range, damage, reload) and presentation. Both players place buildings with the same `build` command; the computer's defensive building strategy is tracked in #58.
+
+Players can sell their own units and buildings with the `sell` command for `SELL_REFUND_RATIO` of the price, scaled by remaining health and shield. The headquarters, sites under construction (which offer Cancel construction instead) and buildings being repaired cannot be sold, and everything sold must be within `BUILD_RADIUS_TILES` of the owner's headquarters. `simulation/src/commands/sell.ts` holds `sellCheck` (eligibility with a reason, shared by validation and the Sell button), `sellSummary` (the sellable part of a selection, its refund and lost Harvester cargo) and `sellEntities`. A sold Harvester's cargo is not credited, and selling is not a loss: it changes no statistics and emits no event.
 
 Destroying the opposing headquarters ends the match. If both headquarters are removed in the same tick, the result is a draw.
 
@@ -72,9 +74,9 @@ Placement is limited to `BUILD_RADIUS_TILES` of the owner's headquarters and kee
 
 ## Navigation
 
-The 40×28 map uses deterministic breadth-first shortest paths on a uniform-cost grid. Rocks and building footprints block movement. Mobile units use circular occupancy, deterministic sidesteps, and periodic rerouting around occupied tiles. Group orders spread destinations.
+The 72×48 map uses deterministic Manhattan A* shortest paths on a uniform-cost grid. Rock ridges, water, forests, and building footprints block movement; bridges are passable for movement but block construction. Mobile units use circular occupancy, deterministic sidesteps, and periodic rerouting around occupied tiles. Group orders spread destinations.
 
-This implementation has limits worth considering when proposing navigation work: it has no formation planner, routes can be inefficient in dense traffic, and an open tile in a disconnected area can remain unreachable until the order is replaced or stopped. Move and attack-move orders aimed at rock or a building footprint resolve to a nearby open tile and complete there. Establish a reproducible scenario before treating a particular interaction as a confirmed defect.
+This implementation has limits worth considering when proposing navigation work: it has no formation planner, routes can be inefficient in dense traffic, and an open tile in a disconnected area can remain unreachable until the order is replaced or stopped. Move and attack-move orders aimed at impassable terrain (rock, water, forest) or a building footprint resolve to a nearby open tile by shortest Euclidean ring distance and complete there. Establish a reproducible scenario before treating a particular interaction as a confirmed defect.
 
 ## Browser graphics support
 

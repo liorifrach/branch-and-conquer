@@ -12,6 +12,7 @@ import {
   createGame,
   findPath,
   hashState,
+  nearestWalkable,
   occupiesTile,
   repairStep,
   restore,
@@ -746,9 +747,22 @@ describe("expanded 72x48 terrain rules (water, bridges, forests)", () => {
     expect(walkable(s, forest.x, forest.y)).toBe(false);
     expect(walkable(s, bridge.x, bridge.y)).toBe(true);
 
-    expect(build(s, water.x, water.y).ok).toBe(false);
-    expect(build(s, forest.x, forest.y).ok).toBe(false);
-    expect(build(s, bridge.x, bridge.y).ok).toBe(false);
+    // Out-of-range tiles fail on range before terrain; verify a natural in-range
+    // forest tile (2, 32) plus every non-open terrain code (1..4) at SITE fail
+    // specifically on the terrain check.
+    expect(build(s, 2, 32)).toEqual({
+      ok: false,
+      reason: "Terrain blocks construction there.",
+    });
+    for (const terrainKind of [1, 2, 3, 4] as const) {
+      const probe = createGame();
+      probe.players[0].credits = 2000;
+      probe.map.terrain[SITE.y * probe.map.width + SITE.x] = terrainKind;
+      expect(build(probe, SITE.x, SITE.y)).toEqual({
+        ok: false,
+        reason: "Terrain blocks construction there.",
+      });
+    }
 
     const midIsland = findPath(s, tileCenter(12, 36), tileCenter(35, 24));
     expect(midIsland.length).toBeGreaterThan(15);
@@ -763,5 +777,49 @@ describe("expanded 72x48 terrain rules (water, bridges, forests)", () => {
       const path = findPath(s, tileCenter(12, 36), dep);
       expect(path.length).toBeGreaterThan(0);
     }
+  });
+
+  it("maintains 180-degree rotational fairness across terrain, deposits, and starting forces", () => {
+    const s = createGame();
+    const { width, height, terrain, deposits } = s.map;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        expect(terrain[y * width + x]).toBe(
+          terrain[(height - 1 - y) * width + (width - 1 - x)],
+        );
+      }
+    }
+    for (const dep of deposits) {
+      const mirrorX = width * TILE - dep.x;
+      const mirrorY = height * TILE - dep.y;
+      const match = deposits.find(
+        (d) => d.x === mirrorX && d.y === mirrorY && d.amount === dep.amount,
+      );
+      expect(match).toBeDefined();
+    }
+    const blue = s.entities.filter((e) => e.owner === 0);
+    const red = s.entities.filter((e) => e.owner === 1);
+    expect(blue).toHaveLength(red.length);
+    for (const b of blue) {
+      const mirror = red.find(
+        (r) =>
+          r.kind === b.kind &&
+          r.x === width * TILE - b.x &&
+          r.y === height * TILE - b.y,
+      );
+      expect(mirror).toBeDefined();
+    }
+  });
+
+  it("picks the closest open tile by Euclidean distance within each search ring in nearestWalkable", () => {
+    const s = createGame();
+    // Blue HQ covers (7..9, 36..38). Targeting (7, 36) directly must pick an
+    // orthogonally adjacent tile (distance 1) over diagonal (6, 35) even
+    // though scan order visits (6, 35) first on radius 1.
+    const resolved = nearestWalkable(s, tileCenter(7, 36));
+    expect(resolved).not.toBeNull();
+    const rx = Math.floor(resolved!.x / TILE);
+    const ry = Math.floor(resolved!.y / TILE);
+    expect(Math.hypot(rx - 7, ry - 36)).toBe(1);
   });
 });

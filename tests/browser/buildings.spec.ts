@@ -31,12 +31,16 @@ test.beforeEach(async ({ page }) => {
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.getByRole("button", { name: /^Resume/ }).click();
+  await expect(page.locator("#paused-banner")).toBeHidden();
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
 });
 
 test("builds a turret from the headquarters with preview, cancel and cooldown", async ({
   page,
 }, testInfo) => {
+  // Multiple cancellations, hover previews, two screenshots, build and refund
+  // exceed the 30 s default budget on the 72x48 map under software WebGL.
+  test.setTimeout(60_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const build = page.getByRole("button", { name: /Build Turret/ });
