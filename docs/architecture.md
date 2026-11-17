@@ -58,6 +58,7 @@ Buildings are entities whose definition has `category: "building"`. They occupy 
 | `simulation/src/buildings/placement.ts`    | `buildReadiness` (type, cooldown, queued orders, credits) and `siteCheck` (range, terrain, clearance, structures, rally flag, crystals, units), with reasons.                   |
 | `simulation/src/buildings/construction.ts` | Executing `build` and `cancel-build`: payment, cooldown, construction time, refunds, and clearing routes that cross a new footprint.                                            |
 | `simulation/src/buildings/repair.ts`       | `repairCheck`, `startRepair` and `resolveRepairs`: cost proportional to damage (`repairCost`), health restored over `REPAIR_TICKS`, and a per-building `REPAIR_COOLDOWN_TICKS`. |
+| `simulation/src/commands/sell.ts`          | `sellCheck`, `sellSummary` and `sellEntities`: own entities except the headquarters within the build radius, for `SELL_REFUND_RATIO` of the price scaled by health and shield.  |
 | `simulation/src/systems/defense.ts`        | The `defense` behavior: inactive while under construction, then fires at the nearest enemy in range without moving.                                                             |
 
 The browser preview and the build buttons call the same `buildReadiness` and `siteCheck` functions as command validation, so they always agree with the simulation; an opponent strategy should use them too.
