@@ -39,12 +39,16 @@ export function validateCommand(
     "cancel-build": ["buildingId"],
     repair: ["buildingId"],
     "set-rally": ["headquartersId", "destination"],
-    move: ["entityIds", "destination"],
-    "attack-move": ["entityIds", "destination"],
+    move: ["entityIds", "destination", "queued"],
+    "attack-move": ["entityIds", "destination", "queued"],
     attack: ["entityIds", "targetId"],
     escort: ["entityIds", "targetId"],
     harvest: ["entityIds", "depositId"],
     stop: ["entityIds"],
+  };
+  const requiredFields: Record<string, string[]> = {
+    move: ["entityIds", "destination"],
+    "attack-move": ["entityIds", "destination"],
   };
   if (
     typeof c.type !== "string" ||
@@ -54,7 +58,8 @@ export function validateCommand(
         !["type", "playerId", "tick", ...fields[c.type as string]!].includes(
           key,
         ),
-    )
+    ) ||
+    (requiredFields[c.type] ?? []).some((key) => !Object.hasOwn(c, key))
   ) {
     return { ok: false, reason: "Unknown command or unexpected fields." };
   }
@@ -138,6 +143,8 @@ export function validateCommand(
       reason: "Select Sentinels and a friendly Harvester to escort.",
     };
   if (c.type === "move" || c.type === "attack-move") {
+    if (c.queued !== undefined && typeof c.queued !== "boolean")
+      return { ok: false, reason: "Invalid queued movement flag." };
     const p = c.destination as Point | undefined;
     if (
       !p ||

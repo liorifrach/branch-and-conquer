@@ -1,7 +1,7 @@
 import type { DamageObserver } from "../entities";
 import type { Entity, GameState } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { setOrder } from "../orders";
+import { advanceMoveOrder } from "../orders";
 import { harvesting } from "./harvesting";
 import { move } from "./movement";
 import { updateCombatUnit } from "./combat";
@@ -12,8 +12,7 @@ function updateHarvester(state: GameState, entity: Entity): void {
     entity.order.type === "move" ||
     entity.order.type === "attack-move"
   ) {
-    if (move(state, entity, entity.order.destination))
-      setOrder(entity, { type: "idle" });
+    if (move(state, entity, entity.order.destination)) advanceMoveOrder(entity);
   }
 }
 

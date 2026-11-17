@@ -6,7 +6,7 @@ import {
 } from "@bac/shared";
 import { DEFINITIONS, POPULATION_LIMIT, QUEUE_LIMIT } from "@bac/content";
 import { escortTarget, headquarters } from "../entities";
-import { setOrder } from "../orders";
+import { queueWaypoint, setOrder } from "../orders";
 import { nearestWalkable, walkable } from "../pathfinding";
 import { applyRally } from "./rally";
 import { productionRefund } from "../systems/production";
@@ -92,7 +92,11 @@ export function applyCommand(state: GameState, command: GameCommand): void {
         )
           ? destination
           : nearestWalkable(state, destination);
-        if (goal) setOrder(entity, { type: command.type, destination: goal });
+        if (goal) {
+          const next = { type: command.type, destination: goal };
+          if (command.queued) queueWaypoint(entity, next);
+          else setOrder(entity, next);
+        }
         break;
       }
       case "stop":

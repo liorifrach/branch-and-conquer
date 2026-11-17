@@ -13,6 +13,7 @@ import { CommandPanel } from "./ui/CommandPanel";
 import { installObservations } from "./debug/observations";
 import { Minimap } from "./ui/Minimap";
 import type { BattlefieldCamera } from "./camera/BattlefieldCamera";
+import { issueGroundOrder } from "./input/ground-order";
 import { view } from "./game/session";
 import { $ } from "./ui/dom";
 import { initSettings } from "./settings";
@@ -32,6 +33,11 @@ if (game) {
   const minimap = new Minimap(
     $<HTMLCanvasElement>("minimap"),
     () => battle.camera as BattlefieldCamera | undefined,
+    (destination, queued) => {
+      if (!view.started || view.paused || view.state.outcome !== "playing")
+        return;
+      if (issueGroundOrder(destination, queued)) battle.markOrder(destination);
+    },
   );
   let minimapFrame = 0;
   const drawMinimap = (now: number) => {

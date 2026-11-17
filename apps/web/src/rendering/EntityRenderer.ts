@@ -130,13 +130,30 @@ export class EntityRenderer {
           entity.order.type === "move" ||
           entity.order.type === "attack-move"
         ) {
-          g.lineStyle(1, 0xbad787, 0.25);
-          g.lineBetween(
-            x,
-            y,
-            entity.order.destination.x * scale,
-            entity.order.destination.y * scale,
-          );
+          let prevX = entity.order.destination.x * scale;
+          let prevY = entity.order.destination.y * scale;
+          const activeColor =
+            entity.order.type === "attack-move" ? 0xf4976c : 0xbad787;
+          g.lineStyle(1, activeColor, 0.28);
+          g.lineBetween(x, y, prevX, prevY);
+          const waypoints = entity.waypoints ?? [];
+          if (waypoints.length) {
+            g.fillStyle(activeColor, 0.55);
+            g.fillCircle(prevX, prevY, 2.5);
+          }
+          for (const wp of waypoints) {
+            const wx = wp.destination.x * scale;
+            const wy = wp.destination.y * scale;
+            const wpColor = wp.type === "attack-move" ? 0xf4976c : 0xbad787;
+            g.lineStyle(1.2, wpColor, 0.45);
+            g.lineBetween(prevX, prevY, wx, wy);
+            g.fillStyle(wpColor, 0.8);
+            g.fillCircle(wx, wy, 2.5);
+            g.lineStyle(1, 0x0b1410, 0.7);
+            g.strokeCircle(wx, wy, 3.5);
+            prevX = wx;
+            prevY = wy;
+          }
         }
       }
       if (

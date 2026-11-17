@@ -31,6 +31,9 @@ export function restore(snapshot: string): GameState {
     entity.construction ??= 0;
     entity.repair ??= null;
     entity.nextRepairTick ??= 0;
+    if (Object.hasOwn(entity, "waypoints") && !Array.isArray(entity.waypoints))
+      throw new Error("Invalid unit waypoints");
+    entity.waypoints ??= [];
     const shield = DEFINITIONS[entity.kind].shield;
     if (!Object.hasOwn(entity, "maxShield")) entity.maxShield = shield;
     if (!Object.hasOwn(entity, "shield")) entity.shield = shield;

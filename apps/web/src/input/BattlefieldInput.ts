@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import type { Point } from "@bac/shared";
+import type { EntityKind, Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { distance, isUnit } from "@bac/simulation";
 import {
@@ -15,8 +15,10 @@ import { pickAt } from "./pick";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
 import { selectedUnits, stopSelected } from "./selection";
-import { rallySelectedHeadquarters } from "./rally";
+import { issueGroundOrder } from "./ground-order";
 import { toggleAttackMove } from "./attack-move";
+
+const DOUBLE_CLICK_MS = 400;
 import {
   assignControlGroup,
   controlGroupSlot,
@@ -37,6 +39,7 @@ export class BattlefieldInput {
   } | null = null;
   box: { x: number; y: number; width: number; height: number } | null = null;
   marker: { x: number; y: number; tick: number } | null = null;
+  private lastUnitClick: { kind: EntityKind; time: number } | null = null;
   /**
    * Phaser re-dispatches every queued key event on each key press or release
    * until its next frame, so one physical press can arrive more than once.
@@ -153,6 +156,7 @@ export class BattlefieldInput {
     this.pointerStart = null;
     this.box = null;
     this.marker = null;
+    this.lastUnitClick = null;
   }
   private pointerUp(p: Phaser.Input.Pointer): void {
     const start = this.pointerStart;
@@ -203,11 +207,44 @@ export class BattlefieldInput {
     );
     if (start.button === 0 && !view.attackMode) {
       if (target?.owner === 0) {
-        view.selected = p.event.shiftKey
-          ? [...new Set([...view.selected, target.id])]
-          : [target.id];
+        const now = performance.now();
+        const isDoubleClick =
+          isUnit(target) &&
+          this.lastUnitClick !== null &&
+          this.lastUnitClick.kind === target.kind &&
+          now - this.lastUnitClick.time <= DOUBLE_CLICK_MS;
+        if (isDoubleClick) {
+          const camView = this.scene.cameras.main.worldView;
+          const visibleIds = view.state.entities
+            .filter(
+              (e) =>
+                e.owner === 0 &&
+                e.kind === target.kind &&
+                e.x * scale >= camView.x &&
+                e.x * scale <= camView.right &&
+                e.y * scale >= camView.y &&
+                e.y * scale <= camView.bottom,
+            )
+            .map((e) => e.id);
+          view.selected = p.event.shiftKey
+            ? [...new Set([...view.selected, ...visibleIds])]
+            : visibleIds.length
+              ? visibleIds
+              : [target.id];
+          this.lastUnitClick = null;
+        } else {
+          view.selected = p.event.shiftKey
+            ? [...new Set([...view.selected, target.id])]
+            : [target.id];
+          this.lastUnitClick = isUnit(target)
+            ? { kind: target.kind, time: now }
+            : null;
+        }
         sound("order");
-      } else view.selected = [];
+      } else {
+        view.selected = [];
+        this.lastUnitClick = null;
+      }
       return;
     }
     const units = selectedUnits(),
@@ -216,20 +253,14 @@ export class BattlefieldInput {
         (e) => DEFINITIONS[e.kind].behavior === "harvest",
       );
     if (!units.length) {
-      const rally = view.attackMode
-        ? undefined
-        : rallySelectedHeadquarters(destination);
-      if (rally !== undefined) {
-        if (rally)
-          this.marker = { x: world.x, y: world.y, tick: view.state.tick };
-        return;
-      }
-      view.message = "Select units before issuing an order.";
+      if (issueGroundOrder(destination, p.event.shiftKey))
+        this.marker = { x: world.x, y: world.y, tick: view.state.tick };
       return;
     }
     if (
       start.button === 2 &&
       !view.attackMode &&
+      !p.event.shiftKey &&
       target?.owner === 0 &&
       target.kind === "harvester" &&
       soldiers.length
@@ -239,7 +270,12 @@ export class BattlefieldInput {
         entityIds: soldiers.map((e) => e.id),
         targetId: target.id,
       });
-    } else if (target && target.owner !== 0 && soldiers.length) {
+    } else if (
+      !p.event.shiftKey &&
+      target &&
+      target.owner !== 0 &&
+      soldiers.length
+    ) {
       issue({
         type: "attack",
         entityIds: soldiers.map((e) => e.id),
@@ -249,7 +285,12 @@ export class BattlefieldInput {
       const deposit = view.state.map.deposits.find(
         (d) => distance(d, destination) < 1600 && d.amount > 0,
       );
-      if (deposit && harvesters.length && !view.attackMode) {
+      if (
+        deposit &&
+        harvesters.length &&
+        !view.attackMode &&
+        !p.event.shiftKey
+      ) {
         issue({
           type: "harvest",
           entityIds: harvesters.map((e) => e.id),
@@ -261,12 +302,7 @@ export class BattlefieldInput {
             entityIds: soldiers.map((e) => e.id),
             destination,
           });
-      } else
-        issue({
-          type: view.attackMode ? "attack-move" : "move",
-          entityIds: units.map((e) => e.id),
-          destination,
-        });
+      } else issueGroundOrder(destination, p.event.shiftKey);
     }
     this.marker = { x: world.x, y: world.y, tick: view.state.tick };
     view.attackMode = false;
