@@ -4,7 +4,7 @@ import type {
   OpponentStrategy,
   PlayerId,
 } from "@bac/shared";
-import { headquarters, distance } from "@bac/simulation";
+import { canTarget, headquarters, distance } from "@bac/simulation";
 
 /** Economy first, local defense, then increasingly frequent attacks. No hidden income. */
 export class SkirmishOpponent implements OpponentStrategy {
@@ -33,11 +33,13 @@ export class SkirmishOpponent implements OpponentStrategy {
     const attack =
       state.tick >= 1800 && state.tick % 600 === 0 && soldiers.length >= 4;
     const idle = soldiers.filter((e) => e.order.type === "idle");
-    if (threat && idle.length)
+    // Only units whose weapon can hit the threat are sent against it.
+    const responders = threat ? idle.filter((e) => canTarget(e, threat)) : [];
+    if (threat && responders.length)
       result.push({
         ...base,
         type: "attack",
-        entityIds: idle.map((e) => e.id),
+        entityIds: responders.map((e) => e.id),
         targetId: threat.id,
       });
     else if (attack)

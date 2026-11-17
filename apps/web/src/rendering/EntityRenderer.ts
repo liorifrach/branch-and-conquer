@@ -2,13 +2,15 @@ import type Phaser from "phaser";
 import type { GameState, Point } from "@bac/shared";
 import { entityTexture } from "../art";
 import { DEFINITIONS, HARVEST_CAPACITY } from "@bac/content";
-import { PRESENTATION } from "../art/presentation";
+import { altitudeOf, PRESENTATION } from "../art/presentation";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
 import { isBuilding } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
 
 const SHIELD_BREAK_TICKS = 10;
+/** Flyers sort above the overlay layer (depth 10000), so nothing hides them. */
+const AIR_DEPTH = 20000;
 
 function drawShieldOctagon(
   g: Phaser.GameObjects.Graphics,
@@ -74,7 +76,13 @@ export class EntityRenderer {
       const x = (previous.x + (entity.x - previous.x) * interpolation) * scale,
         y = (previous.y + (entity.y - previous.y) * interpolation) * scale;
       const size = sheet?.displaySize ?? PRESENTATION[entity.kind].displaySize;
-      sprite.setPosition(x, y).setDisplaySize(size, size).setDepth(y);
+      // A flyer's body is lifted off its ground position and drawn above
+      // everything on the ground, including the overlay layer's shadows.
+      const lift = altitudeOf(entity.kind);
+      sprite
+        .setPosition(x, y - lift)
+        .setDisplaySize(size, size)
+        .setDepth(lift > 0 ? AIR_DEPTH + y : y);
       if (sheet) sprite.setFrame(sheetFrame(entity.kind, entity.facing));
       else if (!isBuilding(entity)) sprite.setRotation(entity.facing);
       // Sites under construction are drawn faded until they become active.
@@ -86,6 +94,11 @@ export class EntityRenderer {
       const radius = PRESENTATION[entity.kind].selectionRadius;
       // A baked sprite is anchored at its position; flat sprites are centered on it.
       const ringY = sheet ? y : y + radius * 0.35;
+      if (lift > 0) {
+        // The ground shadow shows where the flyer really is.
+        g.fillStyle(0x06100e, 0.35);
+        g.fillEllipse(x, ringY, radius * 1.7, radius * 0.7);
+      }
       if (entity.maxShield > 0) {
         const previousShield = this.previousShields.get(entity.id);
         if (
@@ -126,6 +139,11 @@ export class EntityRenderer {
         g.strokeEllipse(x, ringY, radius * 2, radius * 0.85);
         g.fillStyle(0xd1e6a4, 0.9);
         g.fillCircle(x, ringY + radius * 0.43, 2);
+        if (lift > 0) {
+          // Join the ground ring to the raised body.
+          g.lineStyle(1, 0xbad787, 0.5);
+          g.lineBetween(x, ringY, x, y - lift);
+        }
         if (
           entity.order.type === "move" ||
           entity.order.type === "attack-move"
@@ -133,7 +151,7 @@ export class EntityRenderer {
           g.lineStyle(1, 0xbad787, 0.25);
           g.lineBetween(
             x,
-            y,
+            y - lift,
             entity.order.destination.x * scale,
             entity.order.destination.y * scale,
           );
@@ -149,13 +167,16 @@ export class EntityRenderer {
             entity.kind === "headquarters" ? 58 : isBuilding(entity) ? 32 : 27,
           barY =
             y -
+            lift -
             (sheet
               ? sheet.height + 6
-              : entity.kind === "headquarters"
-                ? 53
-                : isBuilding(entity)
-                  ? 30
-                  : 20);
+              : lift > 0
+                ? size / 2 + 4
+                : entity.kind === "headquarters"
+                  ? 53
+                  : isBuilding(entity)
+                    ? 30
+                    : 20);
         g.fillStyle(0x0a1715, 0.9);
         g.fillRect(
           x - width / 2 - 1,

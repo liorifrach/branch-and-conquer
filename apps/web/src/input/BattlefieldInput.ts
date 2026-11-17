@@ -11,6 +11,7 @@ import {
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { view, issue } from "../game/session";
 import { onSilhouette } from "../art/units3d";
+import { altitudeOf } from "../art/presentation";
 import { pickAt } from "./pick";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
@@ -187,8 +188,9 @@ export class BattlefieldInput {
             isUnit(e) &&
             e.x * scale >= box.x &&
             e.x * scale <= box.x + box.width &&
-            e.y * scale >= box.y &&
-            e.y * scale <= box.y + box.height,
+            // A flyer is selected by its drawn body, not its ground shadow.
+            e.y * scale - altitudeOf(e.kind) >= box.y &&
+            e.y * scale - altitudeOf(e.kind) <= box.y + box.height,
         )
         .map((e) => e.id);
       view.selected = p.event.shiftKey

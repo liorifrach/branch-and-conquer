@@ -23,6 +23,17 @@ interface EntityPresentation {
   reloadRing?: boolean;
   /** `heavy` shots draw a thicker tracer and play a lower sound. */
   tracer?: "light" | "heavy";
+  /**
+   * Screen pixels at zoom 1 that the drawn body is lifted above the
+   * simulation position, which stays on the ground under it (and under its
+   * shadow). Clicks, box selection and shots use the lifted body.
+   */
+  altitude?: number;
+}
+
+/** How high an entity kind's body is drawn above its position, in screen pixels. */
+export function altitudeOf(kind: EntityKind): number {
+  return PRESENTATION[kind].altitude ?? 0;
 }
 
 export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
@@ -49,6 +60,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 20,
     hitRadius: 500,
     symbol: "△",
+    altitude: 34,
   },
   harvester: {
     draw: drawHarvester,

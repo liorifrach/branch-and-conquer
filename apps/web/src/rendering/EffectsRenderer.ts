@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import type { EntityKind, GameState } from "@bac/shared";
-import { PRESENTATION } from "../art/presentation";
+import { altitudeOf, PRESENTATION } from "../art/presentation";
 import { view } from "../game/session";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
@@ -27,6 +27,31 @@ export class EffectsRenderer {
    */
   private readonly kinds = new Map<number, EntityKind>();
 
+  /**
+   * Screen pixels an event's end point is lifted when it lands on a flyer.
+   * A destroyed event names the entity that died. A shot does not name its
+   * target, so it is the nearest enemy of the shooter; the worst case is a
+   * slightly misplaced tracer end, never a different outcome.
+   */
+  private targetLift(state: GameState, event: GameState["events"][number]) {
+    if (event.type === "destroyed") {
+      const kind = this.kinds.get(event.entityId);
+      return kind === undefined ? 0 : altitudeOf(kind);
+    }
+    if (event.type !== "shot") return 0;
+    let nearest: EntityKind | undefined;
+    let best = Infinity;
+    for (const e of state.entities) {
+      if (e.owner === event.owner) continue;
+      const d = Math.hypot(e.x - event.to.x, e.y - event.to.y);
+      if (d < best) {
+        best = d;
+        nearest = e.kind;
+      }
+    }
+    return nearest === undefined ? 0 : altitudeOf(nearest);
+  }
+
   render(state: GameState, g: Phaser.GameObjects.Graphics): void {
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
@@ -35,9 +60,10 @@ export class EffectsRenderer {
     for (const event of state.events) {
       const age = state.tick - event.tick;
       const x = event.to.x * scale,
-        y = event.to.y * scale;
+        y = event.to.y * scale - this.targetLift(state, event);
       const shooter =
         event.type === "shot" ? this.kinds.get(event.entityId) : undefined;
+      const shooterLift = shooter === undefined ? 0 : altitudeOf(shooter);
       const heavy =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "heavy";
       if (event.type === "airstrike-impact" && age < 12) {
@@ -49,10 +75,13 @@ export class EffectsRenderer {
           ? muzzle(
               shooter,
               event.from.x * scale,
-              event.from.y * scale,
+              event.from.y * scale - shooterLift,
               Math.atan2(event.to.y - event.from.y, event.to.x - event.from.x),
             )
-          : null) ?? { x: event.from.x * scale, y: event.from.y * scale };
+          : null) ?? {
+          x: event.from.x * scale,
+          y: event.from.y * scale - shooterLift,
+        };
         const fromX = start.x,
           fromY = start.y;
         if (heavy && age < SHOT_LIFETIME) {

@@ -46,6 +46,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "Your core fighter. Cheap and quick to build: mass them to attack, hold ground or escort Harvesters.",
   "shielded-sentinel":
     "A durable Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
+  aircraft:
+    "A fast raider that flies over rocks, buildings and ground units. It hits ground targets only, so use it to strike Harvesters and slip away. Sentinels and Turrets can shoot it down; a Sniper Tower cannot, and mines and airstrikes miss it.",
   harvester:
     "Your income. Gathers crystals and delivers them automatically, so each extra Harvester raises your credits per minute. It cannot fight, so protect it.",
   headquarters:
