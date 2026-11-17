@@ -2,6 +2,7 @@ import { helpDialog } from "./help-dialog";
 import { AIRSTRIKE_COST, MINE_COST } from "@bac/content";
 import { controlGroupBar } from "./ControlGroupPanel";
 import { buildButtons } from "./build-buttons";
+import { sellButton } from "./sell-button";
 import { mainMenu } from "./main-menu";
 import { fullscreenButton } from "./fullscreen";
 import { settingsDialog } from "./settings-dialog";
@@ -33,7 +34,7 @@ export function mountLayout(root: HTMLElement): void {
         <div class="health-track"><span id="health-fill"></span></div>
         <div id="selection-shield" class="selection-health selection-shield" hidden><span id="shield-label">NO SHIELD</span><span id="shield-value">—</span></div>
         <div id="shield-track" class="health-track shield-track" hidden><span id="shield-fill"></span></div>
-        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button><button id="airstrike" aria-pressed="false" hidden><span>Airstrike</span><span>◆ ${AIRSTRIKE_COST}</span></button>${buildButtons()}</div>
+        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button><button id="airstrike" aria-pressed="false" hidden><span>Airstrike</span><span>◆ ${AIRSTRIKE_COST}</span></button>${buildButtons()}${sellButton()}</div>
       </section>
       <section class="production-panel">
         <div class="section-heading"><h2>Base production</h2><span id="population">4 / 60</span></div>

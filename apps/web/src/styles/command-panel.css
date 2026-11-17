@@ -153,8 +153,21 @@
 #airstrike,
 .build-button,
 #cancel-build,
-#repair {
+#repair,
+#sell {
   grid-column: 1 / -1;
+}
+.order-actions #sell {
+  flex-wrap: wrap;
+  border-color: #8a6a3e;
+  background: linear-gradient(#45392b, #332a20);
+}
+#sell-cargo {
+  flex-basis: 100%;
+  margin-top: 3px;
+  text-align: left;
+  color: #f0b46a;
+  font-weight: 500;
 }
 .production-panel {
   border-top: 1px solid var(--line);
