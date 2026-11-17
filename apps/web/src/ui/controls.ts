@@ -11,6 +11,7 @@ import { bindBuildButtons } from "./build-buttons";
 import { bindMainMenu } from "./main-menu";
 import { bindSettings, openPausingDialog } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
+import { bindResearchButton } from "./research-button";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
   $("download-diagnostics").addEventListener("click", () =>
@@ -46,6 +47,7 @@ export function bindControls(battle: BattleScene): void {
       view.message = "Mine placement ordered.";
   });
   $("airstrike").addEventListener("click", toggleAirstrike);
+  bindResearchButton();
   bindBuildButtons();
   $("attack-move").addEventListener("click", toggleAttackMove);
   $("help").addEventListener("click", () => openPausingDialog("help-dialog"));

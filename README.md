@@ -94,6 +94,7 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | Headquarters → Build Sniper Tower      | A long-range tower near your base (300 credits)    |
 | Damaged building → Repair              | Restore health over 10 s (cost scales with damage) |
 | Headquarters → Airstrike → left click  | Call a three-missile flyover (150 credits)         |
+| Headquarters → Sentinel Weapons        | Research +3 Sentinel damage (150 credits, 30 s)    |
 | Headquarters selected + right click    | Set the rally point for new combat units           |
 | E, then click / X                      | Attack move / stop                                 |
 | Shift + 1–9 / 1–9                      | Save / select a control group                      |
