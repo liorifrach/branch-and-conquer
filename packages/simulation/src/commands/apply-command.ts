@@ -16,6 +16,7 @@ import { scheduleAirstrike } from "../systems/airstrikes";
 import { cancelBuilding, placeBuilding } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
 import { startRepair } from "../buildings/repair";
+import { sellEntities } from "./sell";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "place-mine")
@@ -25,6 +26,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "build") return placeBuilding(state, command);
   if (command.type === "cancel-build") return cancelBuilding(state, command);
   if (command.type === "repair") return startRepair(state, command);
+  if (command.type === "sell") return sellEntities(state, command);
   if (command.type === "produce" || command.type === "cancel") {
     const hq = headquarters(state, command.playerId);
     if (!hq || hq.id !== command.headquartersId) return;

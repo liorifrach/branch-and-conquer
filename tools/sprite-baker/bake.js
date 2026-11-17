@@ -151,6 +151,8 @@ window.bake = async (name) => {
           material.userData.base ??= material.color.clone();
           if ([sheet.paint].flat().includes(material.name))
             material.color.set(team.paint);
+          else if (sheet.colors?.[material.name])
+            material.color.set(sheet.colors[material.name]);
           else if (sheet.tint)
             material.color
               .copy(material.userData.base)
