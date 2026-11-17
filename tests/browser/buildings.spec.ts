@@ -50,7 +50,7 @@ test("builds a turret from the headquarters with preview, cancel and cooldown", 
   await page.keyboard.press("Escape");
   await expect(build).toHaveAttribute("aria-pressed", "false");
   await build.click();
-  const site = await tilePoint(page, 10, 13);
+  const site = await tilePoint(page, 13, 37);
   await page.mouse.click(site.x, site.y, { button: "right" });
   await expect(build).toHaveAttribute("aria-pressed", "false");
   expect((await state(page)).entities.some((e) => e.kind === "turret")).toBe(
@@ -59,7 +59,7 @@ test("builds a turret from the headquarters with preview, cancel and cooldown", 
 
   // An illegal site explains itself and keeps placement open.
   await build.click();
-  const far = await tilePoint(page, 15, 13);
+  const far = await tilePoint(page, 18, 37);
   await page.mouse.move(far.x, far.y);
   await expect(page.locator("#message")).toHaveText(
     "Too far from your headquarters.",
@@ -123,12 +123,12 @@ test("the rally flag's tile is refused with a reason, and a click there builds n
   await build.click();
   await expect(build).toHaveAttribute("aria-pressed", "true");
 
-  // Blue's flag starts on tile (9, 14); recruits are sent there.
+  // Blue's flag starts on tile (12, 36); recruits are sent there.
   const rally = (await state(page)).entities.find((e) => e.id === 1)!.rally;
   expect([Math.floor(rally.x / 1000), Math.floor(rally.y / 1000)]).toEqual([
-    9, 14,
+    12, 36,
   ]);
-  const flag = await tilePoint(page, 9, 14);
+  const flag = await tilePoint(page, 12, 36);
   await page.mouse.move(flag.x, flag.y);
   await expect(page.locator("#message")).toHaveText(
     "Move the rally point before building here.",
@@ -148,7 +148,7 @@ test("the rally flag's tile is refused with a reason, and a click there builds n
   expect(after.players[0].nextBuildTick).toBe(0);
 
   // A legal tile nearby still reads as buildable.
-  const site = await tilePoint(page, 10, 13);
+  const site = await tilePoint(page, 13, 37);
   await page.mouse.move(site.x, site.y);
   await expect(page.locator("#message")).toHaveText(
     "Left click to build the Turret.",
@@ -164,7 +164,7 @@ test("a tile with a mine is refused with a reason, and a click there builds noth
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const build = page.getByRole("button", { name: /Build Turret/ });
-  const site = await tilePoint(page, 10, 13);
+  const site = await tilePoint(page, 13, 37);
 
   // Control: the same tile is a legal Turret site until a mine is on it.
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
@@ -185,13 +185,13 @@ test("a tile with a mine is refused with a reason, and a click there builds noth
   await page.evaluate(() => window.__BAC__!.advance(400));
   const arrived = (await state(page)).entities.find((e) => e.id === 3)!;
   expect([Math.floor(arrived.x / 1000), Math.floor(arrived.y / 1000)]).toEqual([
-    10, 13,
+    13, 37,
   ]);
   await page.getByRole("button", { name: /^Resume/ }).click();
   await page.getByRole("button", { name: /Place mine/ }).click();
   await expect
     .poll(async () => (await state(page)).mines)
-    .toEqual([{ owner: 0, tileX: 10, tileY: 13 }]);
+    .toEqual([{ owner: 0, tileX: 13, tileY: 37 }]);
 
   // The preview now refuses the tile with the mine's reason.
   await page.mouse.click(hq.x, hq.y);
@@ -210,18 +210,18 @@ test("a tile with a mine is refused with a reason, and a click there builds noth
     before.players[0].credits,
   );
   expect(after.players[0].nextBuildTick).toBe(0);
-  expect(after.mines).toEqual([{ owner: 0, tileX: 10, tileY: 13 }]);
+  expect(after.mines).toEqual([{ owner: 0, tileX: 13, tileY: 37 }]);
   await page.keyboard.press("Escape");
   await expect(build).toHaveAttribute("aria-pressed", "false");
   expect(errors).toEqual([]);
 });
 
-/** Builds a turret at (10,13) through the UI and finishes its construction. */
+/** Builds a turret at (13,37) through the UI and finishes its construction. */
 async function finishedTurret(page: Page) {
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
   await page.getByRole("button", { name: /Build Turret/ }).click();
-  const site = await tilePoint(page, 10, 13);
+  const site = await tilePoint(page, 13, 37);
   await page.mouse.move(site.x, site.y);
   await page.mouse.click(site.x, site.y);
   await page.getByRole("button", { name: /^Pause/ }).click();
@@ -288,7 +288,7 @@ test("Build and Airstrike targeting cancel each other; the last choice decides t
   const airstrike = page.getByRole("button", { name: /Airstrike/ });
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
-  const site = await tilePoint(page, 10, 13);
+  const site = await tilePoint(page, 13, 37);
   const spent = async () => {
     const s = await state(page);
     return 360 + s.players[0].gathered - s.players[0].credits;
@@ -318,8 +318,8 @@ test("Airstrike → Build switches to placement, and cancelling leaves no hidden
   const airstrike = page.getByRole("button", { name: /Airstrike/ });
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
-  const site = await tilePoint(page, 10, 13);
-  const empty = await tilePoint(page, 9, 15);
+  const site = await tilePoint(page, 13, 37);
+  const empty = await tilePoint(page, 12, 38);
   const spent = async () => {
     const s = await state(page);
     return 360 + s.players[0].gathered - s.players[0].credits;
@@ -363,7 +363,7 @@ test("Attack move after Build issues the attack move instead of buying a turret"
   const build = page.getByRole("button", { name: /Build Turret/ });
   const attackMove = page.getByRole("button", { name: /Attack move/ });
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
-  const site = await tilePoint(page, 10, 13);
+  const site = await tilePoint(page, 13, 37);
   await page.mouse.click(hq.x, hq.y);
   await build.click();
   await expect(build).toHaveAttribute("aria-pressed", "true");
@@ -400,7 +400,7 @@ test("Build after Attack move switches to placement, and the click builds", asyn
   const build = page.getByRole("button", { name: /Build Turret/ });
   const attackMove = page.getByRole("button", { name: /Attack move/ });
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
-  const site = await tilePoint(page, 10, 13);
+  const site = await tilePoint(page, 13, 37);
   // While attack move is armed a battlefield click is its destination, so
   // select the headquarters first and arm attack move with its E shortcut.
   await page.mouse.click(hq.x, hq.y);

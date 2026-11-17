@@ -17,7 +17,7 @@ export function mountLayout(root: HTMLElement): void {
   <main class="command-layout">
     <section class="battlefield" aria-label="Battlefield">
       <div id="game" aria-label="Real-time strategy battlefield"></div>
-      <div class="map-heading"><span class="live-dot"></span><span>VERDANT DIVIDE<small>40 × 28 · FULL VISIBILITY</small><span id="control-hint" hidden></span></span></div>
+      <div class="map-heading"><span class="live-dot"></span><span>VERDANT DIVIDE<small>72 × 48 · FULL VISIBILITY</small><span id="control-hint" hidden></span></span></div>
       <button class="map-home" id="home" title="Focus headquarters (H)" disabled>⌖ <span>Headquarters</span> <kbd>H</kbd></button>
       ${controlGroupBar()}
       <div class="minimap-panel"><span id="attack-alert" role="status" aria-atomic="true"></span><div class="camera-guide">WASD <span>Pan</span> · SCROLL <span>Zoom</span></div><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the whole battlefield. Click or drag to move the camera."></canvas></div>

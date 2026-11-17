@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { AIRSTRIKE_DAMAGE, AIRSTRIKE_COST, tileCenter } from "@bac/content";
+import {
+  AIRSTRIKE_DAMAGE,
+  AIRSTRIKE_COST,
+  airstrikeDuration,
+  tileCenter,
+} from "@bac/content";
 import { type GameState, type PlayerId, TILE } from "@bac/shared";
 import {
   createGame,
@@ -116,7 +121,7 @@ describe("headquarters airstrikes", () => {
       expect(state.players[owner].credits).toBe(360 - AIRSTRIKE_COST);
       expect(submitCommand(state, order(state, 5, 8, owner)).ok).toBe(false);
     }
-    advance(state, 300);
+    advance(state, airstrikeDuration(state.map.width));
     expect(state.airstrikes).toEqual([]);
     expect(submitCommand(state, order(state, 5, 8)).ok).toBe(true);
   });
@@ -128,7 +133,7 @@ describe("headquarters airstrikes", () => {
       const x = owner === 0 ? state.map.width - 1 : 0;
       expect(submitCommand(state, order(state, x, 0, owner)).ok).toBe(true);
       const hits = [];
-      for (let i = 0; i < 300; i++) {
+      for (let i = 0; i < airstrikeDuration(state.map.width); i++) {
         step(state);
         for (const event of state.events.filter(
           (e) => e.tick === state.tick - 1 && e.type === "airstrike-impact",

@@ -10,8 +10,6 @@ const DEFAULT_ZOOM = 1;
 /** Fewest tiles that must fit across the viewport at the starting zoom. */
 const MIN_VISIBLE_TILES = 14;
 const MAX_ZOOM = 1.6;
-/** The closest zoom-out limit; small screens may go further to fit the whole map. */
-const MIN_ZOOM = 0.42;
 
 export class BattlefieldCamera {
   private lastCenter: Point | null = null;
@@ -28,25 +26,25 @@ export class BattlefieldCamera {
     };
   }
 
-  /** Zoom that shows the entire battlefield with a small margin. */
+  /** Zoom that shows the entire battlefield with a minimal margin. */
   private fitZoom(): number {
     const map = this.mapPixels;
     return Math.min(
-      this.camera.width / (map.width + 100),
-      this.camera.height / (map.height + 60),
+      this.camera.width / (map.width + 24),
+      this.camera.height / (map.height + 24),
     );
   }
 
   private minZoom(): number {
-    return Math.min(MIN_ZOOM, this.fitZoom());
+    return this.fitZoom();
   }
 
-  /** Bounds that let the map be centered at the current zoom without exposing empty space. */
+  /** Bounds that let the map be centered at the current zoom without exposing large empty margins. */
   private updateBounds(): void {
     const map = this.mapPixels,
       zoom = this.camera.zoom;
-    const padX = Math.max(80, (this.camera.width / zoom - map.width) / 2);
-    const padY = Math.max(80, (this.camera.height / zoom - map.height) / 2);
+    const padX = Math.max(16, (this.camera.width / zoom - map.width) / 2);
+    const padY = Math.max(16, (this.camera.height / zoom - map.height) / 2);
     this.camera.setBounds(
       -padX,
       -padY,
