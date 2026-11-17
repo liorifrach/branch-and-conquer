@@ -1,3 +1,4 @@
+import type { DamageObserver } from "../entities";
 import { TILE, type Entity, type GameState } from "@bac/shared";
 import { applyDamage, escortTarget } from "../entities";
 import { DEFINITIONS } from "@bac/content";
@@ -5,6 +6,7 @@ import { distance } from "../geometry";
 import { event } from "../events";
 import { setOrder } from "../orders";
 import { move } from "./movement";
+import { releaseHealPulse, treatWounded } from "./healing";
 
 export function inRange(
   entity: Entity,
@@ -29,7 +31,11 @@ export function nearestEnemy(
     )[0];
 }
 
-export function updateCombatUnit(state: GameState, entity: Entity): void {
+export function updateCombatUnit(
+  state: GameState,
+  entity: Entity,
+  observer?: DamageObserver,
+): void {
   const def = DEFINITIONS[entity.kind];
   let target: Entity | undefined;
   if (entity.order.type === "escort") {
@@ -63,16 +69,17 @@ export function updateCombatUnit(state: GameState, entity: Entity): void {
     if (inRange(entity, target, def.range)) {
       entity.facing = Math.atan2(target.y - entity.y, target.x - entity.x);
       if (entity.nextAttack <= state.tick) {
-        applyDamage(target, def.damage);
+        applyDamage(target, def.damage, observer);
         entity.nextAttack = state.tick + def.cooldown;
         event(state, "shot", entity, target);
+        releaseHealPulse(state, entity);
       }
     } else move(state, entity, target);
-  } else if (
-    entity.order.type === "move" ||
-    entity.order.type === "attack-move"
-  ) {
-    if (move(state, entity, entity.order.destination))
-      setOrder(entity, { type: "idle" });
+  } else {
+    treatWounded(state, entity);
+    if (entity.order.type === "move" || entity.order.type === "attack-move") {
+      if (move(state, entity, entity.order.destination))
+        setOrder(entity, { type: "idle" });
+    }
   }
 }

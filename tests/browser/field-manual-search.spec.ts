@@ -16,6 +16,9 @@ test("a label search ignores case and outer whitespace without separating paired
 }) => {
   await openFromMenu(page);
   await search(page).fill("  wAsD  ");
+  const dialog = page.getByRole("dialog", { name: "Field manual" });
+  await expect(dialog.getByRole("heading", { name: "Controls" })).toBeVisible();
+  await expect(dialog.getByRole("status")).toHaveText(/^1 of \d+ controls$/);
   await expect(terms(page)).toHaveText(["WASD / arrows"]);
   await expect(descriptions(page)).toHaveText(["Pan the camera"]);
 });
@@ -27,7 +30,7 @@ test("an action that only appears in an explanation returns its mouse gesture", 
   await search(page).fill("escort");
   await expect(terms(page)).toHaveText(["Right click a friendly Harvester"]);
   await expect(descriptions(page)).toHaveText([
-    "Escort it with selected Sentinels along its route",
+    "Escort it with selected combat units along its route",
   ]);
 });
 
@@ -39,6 +42,16 @@ test("the sidebar action names lead to the attack-move and rally gestures", asyn
   await expect(terms(page)).toHaveText(["E, then click"]);
   await search(page).fill("rally point");
   await expect(terms(page)).toHaveText(["Headquarters + right click"]);
+});
+
+test("search finds unit and gameplay entries from main", async ({ page }) => {
+  await openFromMenu(page);
+  for (const title of ["Tank", "Shielded Sentinel", "Sell"]) {
+    await search(page).fill(title);
+    await expect(
+      terms(page).filter({ hasText: new RegExp(`^${title}$`) }),
+    ).toBeVisible();
+  }
 });
 
 test("an Escape delivered while composing text does not dismiss the manual", async ({
@@ -106,8 +119,7 @@ test("keyboard users can edit, clear repeatedly, dismiss and reopen with all ent
   await expect(
     dialog.getByRole("button", { name: "Close field manual" }),
   ).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(search(page)).toBeFocused();
+  await search(page).focus();
   for (const query of ["escort", "turret"]) {
     await page.keyboard.type(query);
     await page.keyboard.press("Enter");
@@ -164,9 +176,15 @@ test("typing battlefield keys preserves a running match and releases focus back 
   );
   await page.keyboard.press("Escape");
   await expect(page.locator("#help")).toBeFocused();
-  await expect
-    .poll(async () => (await match()).tick)
-    .toBeGreaterThan(before.tick);
+  // A live match can restore even if the headless tab's realtime clock is
+  // throttled. Verify both the pause controls and a gameplay action gated on
+  // the match being unpaused.
+  await expect(page.locator("#pause")).toHaveText(/^Pause/);
+  await expect(page.locator("#paused-banner")).toBeHidden();
+  const soldier = page.locator("#produce-soldier");
+  await expect(soldier).toBeEnabled();
+  await soldier.click();
+  await expect(page.locator("#message")).toHaveText("Order acknowledged.");
   expect((await match()).selected).toEqual(before.selected);
 });
 

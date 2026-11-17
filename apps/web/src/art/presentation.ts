@@ -2,9 +2,11 @@ import type { EntityKind } from "@bac/shared";
 import { drawShieldedSentinel } from "./units/shielded-sentinel";
 import { drawSoldier } from "./units/soldier";
 import { drawHarvester } from "./units/harvester";
+import { drawTank } from "./units/tank";
 import { drawHeadquarters } from "./units/headquarters";
 import { drawTurret } from "./units/turret";
 import { drawSniperTower } from "./units/sniper-tower";
+import { drawMedic } from "./units/medic";
 
 interface EntityPresentation {
   draw(context: CanvasRenderingContext2D, accent: string): void;
@@ -33,6 +35,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 500,
     symbol: "↗",
   },
+  tank: {
+    draw: drawTank,
+    textureSize: 96,
+    displaySize: 54,
+    selectionRadius: 27,
+    hitRadius: 700,
+    symbol: "▣",
+    tracer: "heavy",
+  },
   "shielded-sentinel": {
     draw: drawShieldedSentinel,
     textureSize: 64,
@@ -40,6 +51,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 21,
     hitRadius: 500,
     symbol: "◉",
+  },
+  medic: {
+    draw: drawMedic,
+    textureSize: 64,
+    displaySize: 46,
+    selectionRadius: 19,
+    hitRadius: 500,
+    symbol: "✚",
   },
   harvester: {
     draw: drawHarvester,

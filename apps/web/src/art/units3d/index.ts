@@ -8,6 +8,10 @@ import headquarters0 from "./headquarters-0.png";
 import headquarters1 from "./headquarters-1.png";
 import soldier0 from "./soldier-0.png";
 import soldier1 from "./soldier-1.png";
+import tank0 from "./tank-0.png";
+import tank1 from "./tank-1.png";
+import medic0 from "./medic-0.png";
+import medic1 from "./medic-1.png";
 import terrain from "./terrain.png";
 
 /**
@@ -37,7 +41,7 @@ interface EntitySheet {
   /**
    * True when a click anywhere on the sprite's visible pixels selects or
    * targets the entity, in addition to its hit radius around the position.
-   * Used for a building whose drawing rises far above its footprint.
+   * Used for a building or vehicle whose drawing rises far above its position.
    */
   silhouette?: boolean;
 }
@@ -45,6 +49,27 @@ interface EntitySheet {
 const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
   soldier: {
     urls: { 0: soldier0, 1: soldier1 },
+    frame: 96,
+    directional: true,
+    standing: true,
+    displaySize: 80,
+    origin: { x: 0.5, y: 0.699 },
+    height: 37,
+  },
+  tank: {
+    urls: { 0: tank0, 1: tank1 },
+    frame: 96,
+    directional: true,
+    standing: false,
+    displaySize: 84,
+    origin: { x: 0.5, y: 0.619 },
+    height: 32,
+    // The hull and turret rise about 35 pixels above the position at zoom 1,
+    // beyond the 700-unit hit radius, so clicks on them use the sprite.
+    silhouette: true,
+  },
+  medic: {
+    urls: { 0: medic0, 1: medic1 },
     frame: 96,
     directional: true,
     standing: true,

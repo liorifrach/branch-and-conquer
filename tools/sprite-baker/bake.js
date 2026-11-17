@@ -1,4 +1,4 @@
-// Renders glTF models into sprite sheets. Runs in a browser page driven by
+// Renders glTF and GLB models into sprite sheets. Runs in a browser page driven by
 // run.mjs; nothing here ships with the game. What to render is in sheets.js.
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -12,14 +12,16 @@ import {
   paste,
   recolor,
 } from "./pixels.js";
-import { SHEETS, TEAMS } from "./sheets.js";
+import { SHEETS, TEAMS, modelFile } from "./sheets.js";
 
 const SUPERSAMPLE = 4;
 /** Camera tilt above the ground. */
 const PITCH = (55 * Math.PI) / 180;
 
 async function loadModel(frame) {
-  const gltf = await new GLTFLoader().loadAsync(`/models/${frame.model}.gltf`);
+  const gltf = await new GLTFLoader().loadAsync(
+    `/models/${modelFile(frame.model)}`,
+  );
   const model = gltf.scene;
   const materials = new Set();
   model.traverse((node) => {
@@ -147,7 +149,10 @@ window.bake = async (name) => {
       if (team)
         for (const material of materials) {
           material.userData.base ??= material.color.clone();
-          if (material.name === sheet.paint) material.color.set(team.paint);
+          if ([sheet.paint].flat().includes(material.name))
+            material.color.set(team.paint);
+          else if (sheet.colors?.[material.name])
+            material.color.set(sheet.colors[material.name]);
           else if (sheet.tint)
             material.color
               .copy(material.userData.base)

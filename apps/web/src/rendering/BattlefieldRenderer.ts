@@ -15,6 +15,8 @@ import { WORLD_TO_SCREEN as scale } from "./metrics";
 export class BattlefieldRenderer {
   private ground: Phaser.GameObjects.Image;
   private readonly overlays: Phaser.GameObjects.Graphics;
+  /** Drawn on the ground, under units and terrain objects (heal auras). */
+  private readonly groundMarks: Phaser.GameObjects.Graphics;
   private readonly entities: EntityRenderer;
   private readonly terrain: TerrainRenderer;
   private readonly effects = new EffectsRenderer();
@@ -28,6 +30,7 @@ export class BattlefieldRenderer {
       .setDepth(-1);
     this.terrain = new TerrainRenderer(scene, view.state.map, view.state.seed);
     this.overlays = scene.add.graphics().setDepth(10000);
+    this.groundMarks = scene.add.graphics().setDepth(-0.5);
     this.entities = new EntityRenderer(scene);
   }
   render(
@@ -38,6 +41,7 @@ export class BattlefieldRenderer {
     const state = view.state,
       g = this.overlays;
     g.clear();
+    this.groundMarks.clear();
     view.selected = view.selected.filter((id) =>
       state.entities.some((e) => e.id === id),
     );
@@ -47,6 +51,7 @@ export class BattlefieldRenderer {
       previousPositions,
       interpolation,
       g,
+      this.groundMarks,
     );
     this.terrain.render(state);
     for (const deposit of state.map.deposits) {
