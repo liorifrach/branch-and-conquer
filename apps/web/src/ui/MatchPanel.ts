@@ -24,13 +24,26 @@ export class MatchPanel {
       ? "Attack move: click a destination on the battlefield."
       : view.message;
     if (state.outcome !== "playing") {
-      $("result-screen").hidden = false;
+      const resultScreen = $("result-screen");
+      resultScreen.hidden = false;
+      resultScreen.dataset.outcome =
+        state.outcome === "blue"
+          ? "victory"
+          : state.outcome === "draw"
+            ? "draw"
+            : "defeat";
+      $("result-kicker").textContent =
+        state.outcome === "blue"
+          ? "MISSION ACCOMPLISHED"
+          : state.outcome === "draw"
+            ? "MUTUAL DESTRUCTION"
+            : "COMMAND LOST";
       $("result-title").textContent =
         state.outcome === "blue"
-          ? "Victory."
+          ? "VICTORY"
           : state.outcome === "draw"
-            ? "Mutual destruction."
-            : "Command lost.";
+            ? "DRAW"
+            : "DEFEAT";
       $("result-description").textContent =
         state.outcome === "blue"
           ? "Red headquarters destroyed. The field is yours."

@@ -10,18 +10,18 @@ test("shows the next battlefield action without intercepting orders or hiding fe
   await expect(hint).toBeHidden();
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await expect(hint).toContainText("Click a unit");
-  const bounds = await hint.boundingBox();
-  expect(bounds).not.toBeNull();
+  const hintBounds = await hint.boundingBox();
+  const gameBounds = await page.locator("#game canvas").boundingBox();
+  expect(hintBounds).not.toBeNull();
+  expect(gameBounds).not.toBeNull();
+  // Control hint sits in the top bar above the battlefield, never covering the map.
+  expect(hintBounds!.y + hintBounds!.height).toBeLessThanOrEqual(
+    gameBounds!.y + 1,
+  );
   const point = {
-    x: bounds!.x + bounds!.width / 2,
-    y: bounds!.y + bounds!.height / 2,
+    x: gameBounds!.x + gameBounds!.width / 2,
+    y: gameBounds!.y + gameBounds!.height / 2,
   };
-  expect(
-    await page.evaluate(
-      ({ x, y }) => document.elementFromPoint(x, y)?.matches("#game canvas"),
-      point,
-    ),
-  ).toBe(true);
 
   await page.getByRole("button", { name: "Select combat units" }).click();
   await expect(hint).toContainText("an enemy to attack");
