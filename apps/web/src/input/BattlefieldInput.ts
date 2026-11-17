@@ -38,6 +38,7 @@ export class BattlefieldInput {
   } | null = null;
   box: { x: number; y: number; width: number; height: number } | null = null;
   marker: { x: number; y: number; tick: number } | null = null;
+  private pointerClient: { x: number; y: number } | undefined;
   /**
    * Phaser re-dispatches every queued key event on each key press or release
    * until its next frame, so one physical press can arrive more than once.
@@ -50,6 +51,20 @@ export class BattlefieldInput {
     this.bind();
   }
   private bind(): void {
+    const trackPointer = (event: PointerEvent) => {
+      this.pointerClient = { x: event.clientX, y: event.clientY };
+    };
+    const clearPointer = () => {
+      this.pointerClient = undefined;
+    };
+    window.addEventListener("pointermove", trackPointer);
+    window.addEventListener("blur", clearPointer);
+    document.addEventListener("pointerleave", clearPointer);
+    this.scene.events.once("shutdown", () => {
+      window.removeEventListener("pointermove", trackPointer);
+      window.removeEventListener("blur", clearPointer);
+      document.removeEventListener("pointerleave", clearPointer);
+    });
     this.scene.input.mouse?.disableContextMenu();
     // Space is deliberately not a Phaser Key: a Key captures it, so a focused
     // button or dialog could never receive it, and a Key also hides held-key
@@ -114,8 +129,6 @@ export class BattlefieldInput {
       };
     });
     this.scene.input.on("pointermove", (p: Phaser.Input.Pointer) => {
-      const hover = this.scene.cameras.main.getWorldPoint(p.x, p.y);
-      updatePlacementHover({ x: hover.x / scale, y: hover.y / scale });
       const start = this.pointerStart;
       if (
         !start ||
@@ -173,6 +186,27 @@ export class BattlefieldInput {
     this.pointerStart = null;
     this.box = null;
     this.marker = null;
+  }
+  /** Recalculate after camera changes even when the mouse has not moved. */
+  updatePlacement(): void {
+    if (!placingBuilding()) return;
+    const pointer = this.pointerClient;
+    const canvas = this.scene.game.canvas;
+    if (
+      !pointer ||
+      document.elementFromPoint(pointer.x, pointer.y) !== canvas
+    ) {
+      updatePlacementHover(undefined);
+      return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    const x = ((pointer.x - rect.left) * this.scene.scale.width) / rect.width;
+    const y = ((pointer.y - rect.top) * this.scene.scale.height) / rect.height;
+    const world = this.scene.cameras.main.getWorldPoint(x, y);
+    updatePlacementHover({
+      x: Math.round(world.x / scale),
+      y: Math.round(world.y / scale),
+    });
   }
   private pointerUp(p: Phaser.Input.Pointer): void {
     const start = this.pointerStart;
