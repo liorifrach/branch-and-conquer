@@ -8,13 +8,15 @@ import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
 import { bindBuildButtons } from "./build-buttons";
 import { bindMainMenu } from "./main-menu";
-import { bindSettings, openPausingDialog } from "./settings-dialog";
+import { bindFieldManual } from "./help-dialog";
+import { bindSettings } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
 export function bindControls(battle: BattleScene): void {
   $("download-diagnostics").addEventListener("click", () =>
     downloadDiagnostics(view.state),
   );
   bindSettings();
+  bindFieldManual();
   bindControlHint();
   bindMainMenu(battle);
   $("restart").addEventListener("click", () => {
@@ -41,7 +43,6 @@ export function bindControls(battle: BattleScene): void {
   $("airstrike").addEventListener("click", toggleAirstrike);
   bindBuildButtons();
   $("attack-move").addEventListener("click", toggleAttackMove);
-  $("help").addEventListener("click", () => openPausingDialog("help-dialog"));
   for (const kind of UNIT_KINDS)
     $(`produce-${kind}`).addEventListener("click", () => {
       const hq = headquarters(view.state, 0);
