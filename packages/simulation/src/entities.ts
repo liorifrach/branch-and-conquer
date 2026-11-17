@@ -45,11 +45,22 @@ export function spawnEntity(
   return entity;
 }
 
+/** Optional local observation of damage to a single player's own entities. */
+export interface DamageObserver {
+  owner: PlayerId;
+  hit(victim: Readonly<Pick<Entity, "kind" | "x" | "y" | "health">>): void;
+}
+
 /** Applies damage to an entity's shield first, then carries overflow to health. */
-export function applyDamage(entity: Entity, amount: number): void {
+export function applyDamage(
+  entity: Entity,
+  amount: number,
+  observer?: DamageObserver,
+): void {
   const absorbed = Math.min(entity.shield, amount);
   entity.shield -= absorbed;
   entity.health -= amount - absorbed;
+  if (amount > 0 && observer?.owner === entity.owner) observer.hit(entity);
 }
 
 export function headquarters(
