@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { addCapture, galleryFiles, HISTORY_BRANCH } from "./game-history.mjs";
+import { createHash } from "node:crypto";
+import { historyPublication, HISTORY_BRANCH } from "./game-history.mjs";
 
 const [source] = process.argv.slice(2);
 const repository = process.env.GITHUB_REPOSITORY;
@@ -45,17 +46,47 @@ if (ref) {
   const index = await api(`/contents/releases.json?ref=${ref.object.sha}`);
   entries = JSON.parse(Buffer.from(index.content, "base64").toString("utf8"));
 }
-const updated = addCapture(entries, capture, image);
-if (updated === entries) {
-  console.log(`Production ${capture.revision} already recorded`);
-  process.exit(0);
+const { files, added, latestRevision } = await historyPublication({
+  entries,
+  capture,
+  image,
+  repository,
+  readRecordedImage: async (revision) => {
+    if (!ref) throw new Error("No recorded production image exists");
+    const archived = await api(
+      `/contents/images/${revision}.jpg?ref=${ref.object.sha}`,
+    );
+    const blob = await api(`/git/blobs/${archived.sha}`);
+    if (blob.encoding !== "base64")
+      throw new Error("Unsupported archived image encoding");
+    return Buffer.from(blob.content, "base64");
+  },
+});
+if (!added) {
+  // Backfill aliases for existing releases without a deployment or recapture.
+  // Compare immutable Git blob identities so identical retries create no commit.
+  for (const [path, content] of files) {
+    const bytes = Buffer.isBuffer(content) ? content : Buffer.from(content);
+    const expected = createHash("sha1")
+      .update(`blob ${bytes.length}\0`)
+      .update(bytes)
+      .digest("hex");
+    const existing = await api(
+      `/contents/${path}?ref=${ref.object.sha}`,
+      "GET",
+      undefined,
+      true,
+    );
+    if (existing?.type === "file" && existing.sha === expected)
+      files.delete(path);
+  }
+  if (!files.size) {
+    console.log(
+      `Production ${capture.revision} and latest image already recorded`,
+    );
+    process.exit(0);
+  }
 }
-const files = galleryFiles(updated, repository);
-files.set(
-  `captures/${capture.revision}.json`,
-  JSON.stringify(capture, null, 2) + "\n",
-);
-files.set(`images/${capture.revision}.jpg`, image);
 const tree = [];
 for (const [path, content] of files) {
   const blob = await api("/git/blobs", "POST", {
@@ -69,7 +100,9 @@ const nextTree = await api("/git/trees", "POST", {
   tree,
 });
 const commit = await api("/git/commits", "POST", {
-  message: `Record production ${capture.revision.slice(0, 7)}`,
+  message: added
+    ? `Record production ${capture.revision.slice(0, 7)}`
+    : `Reconcile latest production image ${latestRevision.slice(0, 7)}`,
   tree: nextTree.sha,
   parents: ref ? [ref.object.sha] : [],
 });
@@ -85,4 +118,8 @@ if (ref) {
     sha: commit.sha,
   });
 }
-console.log(`Recorded production ${capture.revision} on ${HISTORY_BRANCH}`);
+console.log(
+  added
+    ? `Recorded production ${capture.revision} on ${HISTORY_BRANCH}`
+    : `Reconciled latest production image ${latestRevision} on ${HISTORY_BRANCH}`,
+);
