@@ -1,5 +1,6 @@
 import type { PlayerId, Point } from "./world";
 import type { ConstructibleKind, UnitKind } from "./entities";
+import type { UpgradeKind } from "./state";
 
 export interface CommandBase {
   playerId: PlayerId;
@@ -33,6 +34,11 @@ export type GameCommand =
     })
   | (CommandBase & { type: "cancel-build"; buildingId: number })
   | (CommandBase & { type: "repair"; buildingId: number })
+  | (CommandBase & {
+      type: "research";
+      headquartersId: number;
+      upgrade: UpgradeKind;
+    })
   | (CommandBase & {
       type: "set-rally";
       headquartersId: number;

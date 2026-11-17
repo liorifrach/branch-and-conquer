@@ -1,5 +1,6 @@
 import type { GameState } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
+import { restoreResearch } from "./research";
 
 export function serialize(state: GameState): string {
   return JSON.stringify(state);
@@ -52,6 +53,7 @@ export function restore(snapshot: string): GameState {
       throw new Error("Unsupported or invalid snapshot");
   }
   for (const player of state.players) player.nextBuildTick ??= 0;
+  restoreResearch(state);
   return state;
 }
 

@@ -6,6 +6,12 @@ export { productionRefund } from "./systems/production";
 export { step } from "./step";
 export { airstrikeAvailability } from "./systems/airstrikes";
 export { serialize, restore, hashState } from "./serialization";
+export {
+  researchCheck,
+  researchComplete,
+  researchRemaining,
+  weaponDamage,
+} from "./research";
 export { findPath, nearestWalkable, walkable } from "./pathfinding";
 export {
   blockedByStructure,
