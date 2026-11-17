@@ -1,9 +1,38 @@
-import type { Entity, GameState } from "@bac/shared";
-import { HARVEST_AMOUNT, HARVEST_CAPACITY, HARVEST_TICKS } from "@bac/content";
+import { TILE, type Entity, type GameState } from "@bac/shared";
+import {
+  FOOTPRINT,
+  HARVEST_AMOUNT,
+  HARVEST_CAPACITY,
+  HARVEST_TICKS,
+} from "@bac/content";
 import { headquarters } from "../entities";
 import { distance } from "../geometry";
 import { event } from "../events";
 import { move } from "./movement";
+import { isBuilding } from "../buildings/occupancy";
+
+/** Harvesters within this distance of the headquarters' center unload. */
+const DELIVERY_RANGE = 2600;
+
+/**
+ * Whether a Harvester can unload: within DELIVERY_RANGE, or standing on a
+ * tile beside the headquarters footprint, corners included. Pathing toward
+ * the headquarters can end on a diagonal corner tile (about 2828 from the
+ * center), which the range alone misses, so Harvesters arriving there used
+ * to wait forever (#88).
+ *
+ * "Beside" is measured from the Harvester's center to the footprint's edge,
+ * at most one tile. A Harvester pressed against a unit on the next tile
+ * stays outside that reach, so cargo never jumps across an occupied gap.
+ */
+function canDeliver(entity: Entity, hq: Entity): boolean {
+  if (distance(entity, hq) <= DELIVERY_RANGE) return true;
+  if (!isBuilding(hq)) return false;
+  const halfWidth = (FOOTPRINT[hq.kind] + 0.5) * TILE;
+  const gapX = Math.max(0, Math.abs(entity.x - hq.x) - halfWidth);
+  const gapY = Math.max(0, Math.abs(entity.y - hq.y) - halfWidth);
+  return Math.hypot(gapX, gapY) <= TILE;
+}
 
 export function harvesting(state: GameState, entity: Entity): void {
   if (entity.order.type !== "harvest") return;
@@ -24,7 +53,7 @@ export function harvesting(state: GameState, entity: Entity): void {
     entity.order.depositId = deposit?.id ?? null;
   }
   if (entity.cargo >= HARVEST_CAPACITY || (!deposit && entity.cargo > 0)) {
-    if (distance(entity, hq) <= 2600) {
+    if (canDeliver(entity, hq)) {
       state.players[entity.owner].credits += entity.cargo;
       state.players[entity.owner].gathered += entity.cargo;
       entity.cargo = 0;
