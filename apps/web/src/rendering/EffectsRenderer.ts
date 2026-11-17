@@ -26,6 +26,8 @@ export class EffectsRenderer {
    * Entity ids are never reused within a match.
    */
   private readonly kinds = new Map<number, EntityKind>();
+  /** Whether any flyer is on the battlefield this frame. */
+  private flyers = false;
 
   /**
    * Screen pixels an event's end point is lifted when it lands on a flyer.
@@ -38,7 +40,8 @@ export class EffectsRenderer {
       const kind = this.kinds.get(event.entityId);
       return kind === undefined ? 0 : altitudeOf(kind);
     }
-    if (event.type !== "shot") return 0;
+    // With no flyer alive there is nothing to lift, so skip the search.
+    if (event.type !== "shot" || !this.flyers) return 0;
     let nearest: EntityKind | undefined;
     let best = Infinity;
     for (const e of state.entities) {
@@ -60,6 +63,7 @@ export class EffectsRenderer {
     // Tower and the Tank), so a balance change to damage does not change how a
     // unit's shots look or sound.
     for (const e of state.entities) this.kinds.set(e.id, e.kind);
+    this.flyers = state.entities.some((e) => altitudeOf(e.kind) > 0);
     for (const event of state.events) {
       const age = state.tick - event.tick;
       const x = event.to.x * scale,

@@ -44,8 +44,13 @@ export class SkirmishOpponent implements OpponentStrategy {
       state.players[playerId].credits >= DEFINITIONS[kind].cost
     )
       result.push({ ...base, type: "produce", headquartersId: hq.id, kind });
+    // The nearest threat that at least one of its fighters can hit, so an
+    // enemy it cannot answer never hides a raider it can.
     const threat = state.entities.find(
-      (e) => e.owner !== playerId && distance(e, hq) < 6500,
+      (e) =>
+        e.owner !== playerId &&
+        distance(e, hq) < 6500 &&
+        fighters.some((fighter) => canTarget(fighter, e)),
     );
     const attack =
       state.tick >= 1800 && state.tick % 600 === 0 && fighters.length >= 4;

@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import type { Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { distance, isUnit } from "@bac/simulation";
+import { canTarget, distance, isUnit } from "@bac/simulation";
 import {
   cancelPlacement,
   handlePlacementClick,
@@ -229,6 +229,12 @@ export class BattlefieldInput {
       view.message = "Select units before issuing an order.";
       return;
     }
+    // An attack order is refused if any unit in it cannot hit the target, so
+    // send it only to the units whose weapon can (a Sentinel and an Aircraft
+    // selected together against an enemy Aircraft: the Sentinel attacks).
+    const attackers = target
+      ? soldiers.filter((e) => canTarget(e, target))
+      : [];
     if (
       start.button === 2 &&
       !view.attackMode &&
@@ -241,10 +247,10 @@ export class BattlefieldInput {
         entityIds: soldiers.map((e) => e.id),
         targetId: target.id,
       });
-    } else if (target && target.owner !== 0 && soldiers.length) {
+    } else if (target && target.owner !== 0 && attackers.length) {
       issue({
         type: "attack",
-        entityIds: soldiers.map((e) => e.id),
+        entityIds: attackers.map((e) => e.id),
         targetId: target.id,
       });
     } else {

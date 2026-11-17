@@ -318,6 +318,49 @@ describe("raid and escort", () => {
   });
 });
 
+describe("ground units and a flyer", () => {
+  const attackMove = (s: GameState, entity: Entity, x: number, y: number) =>
+    submitCommand(s, {
+      type: "attack-move",
+      playerId: entity.owner,
+      tick: s.tick,
+      entityIds: [entity.id],
+      destination: tileCenter(x, y),
+    });
+
+  it("does not leave its route to chase an aircraft out of weapon range", () => {
+    const s = emptyGame();
+    const sentinel = idle(spawnEntity(s, "soldier", 0, tileCenter(10, 12)));
+    // 5 tiles away: inside an attack-move's acquire range, outside the rifle's.
+    const plane = idle(spawnEntity(s, "aircraft", 1, tileCenter(10, 7)));
+    expect(attackMove(s, sentinel, 14, 12).ok).toBe(true);
+    advance(s, 100);
+    expect(sentinel.order.type).toBe("idle");
+    expect(distance(sentinel, tileCenter(14, 12))).toBeLessThan(160);
+    expect(plane.health).toBe(plane.maxHealth);
+  });
+
+  it("still chases an aircraft it was explicitly ordered to attack", () => {
+    const s = emptyGame();
+    const sentinel = idle(spawnEntity(s, "soldier", 0, tileCenter(10, 12)));
+    const plane = idle(spawnEntity(s, "aircraft", 1, tileCenter(10, 7)));
+    const before = distance(sentinel, plane);
+    expect(attack(s, sentinel, plane).ok).toBe(true);
+    advance(s, 20);
+    expect(distance(sentinel, plane)).toBeLessThan(before - 1000);
+  });
+
+  it("shoots an aircraft that comes into range while holding its position", () => {
+    const s = emptyGame();
+    const sentinel = idle(spawnEntity(s, "soldier", 0, tileCenter(10, 12)));
+    const start = { x: sentinel.x, y: sentinel.y };
+    const plane = idle(spawnEntity(s, "aircraft", 1, tileCenter(12, 12)));
+    advance(s, 20);
+    expect(plane.health).toBeLessThan(plane.maxHealth);
+    expect(distance(sentinel, start)).toBe(0);
+  });
+});
+
 describe("snapshots and replay", () => {
   it("continues identically from a snapshot taken mid-flight", () => {
     const s = createGame();

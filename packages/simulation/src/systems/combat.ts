@@ -5,7 +5,7 @@ import { DEFINITIONS } from "@bac/content";
 import { distance } from "../geometry";
 import { event } from "../events";
 import { setOrder } from "../orders";
-import { canTarget } from "../targeting";
+import { canTarget, isAirborne } from "../targeting";
 import { move } from "./movement";
 
 export function inRange(
@@ -69,6 +69,17 @@ export function updateCombatUnit(
       entity,
       def.range + (entity.order.type === "attack-move" ? 2000 : 0),
     );
+  // A ground unit shoots a flyer that comes into range but never leaves its
+  // post or route to chase one on its own: the flyer is faster and ignores
+  // the terrain the chaser must follow. An explicit attack order still chases.
+  if (
+    target &&
+    entity.order.type !== "attack" &&
+    isAirborne(target) &&
+    !isAirborne(entity) &&
+    !inRange(entity, target, def.range)
+  )
+    target = undefined;
   if (target) {
     if (inRange(entity, target, def.range)) {
       entity.facing = Math.atan2(target.y - entity.y, target.x - entity.x);
