@@ -27,7 +27,7 @@ Each package separates its responsibilities into focused modules. Simulation com
 | `serialize(state)` / `restore(snapshot)` | Round-trip trusted engine-generated state.                             |
 | `hashState(state)`                       | Produces a state hash for deterministic scenario comparison.           |
 
-Commands identify the player and execution tick. Movement and combat orders identify the selected entities and destination or target. The simulation validates ownership, costs, capacity, and command shape. Same-tick production requests reserve pending costs so repeated input cannot overspend.
+Commands identify the player and execution tick. Movement and combat orders identify the selected entities and destination or target; a `sell` order lists the selected entities to sell. The simulation validates ownership, costs, capacity, and command shape. Same-tick production requests reserve pending costs so repeated input cannot overspend.
 
 Snapshots include paths, queues, cooldowns, and pending commands. Replay compatibility is defined for the same engine and content version. `restore` is an internal trusted-snapshot boundary, not a validated file-upload API.
 
@@ -45,6 +45,8 @@ Both sides begin with a headquarters, one harvester, three Sentinels, and 360 cr
 
 Sentinels and Tanks engage nearby enemies while holding position, pursue an explicit attack target, and engage enemies during attack move. Ordinary movement suppresses automatic combat. A Tank costs over three times as much as a Sentinel (300 against 90), takes three times as long to build, is slower, and fires a much heavier shot less often. Harvesters have no weapon. Turrets and Sniper Towers are placed near the headquarters, become active after construction, and fire at the nearest enemy in range without moving. Both use the `defense` behavior and differ only in content values (range, damage, reload) and presentation. Both players place buildings with the same `build` command; the computer's defensive building strategy is tracked in #58.
 
+Players can sell their own units and buildings with the `sell` command for `SELL_REFUND_RATIO` of the price, scaled by remaining health and shield. The headquarters, sites under construction (which offer Cancel construction instead) and buildings being repaired cannot be sold, and everything sold must be within `BUILD_RADIUS_TILES` of the owner's headquarters. `simulation/src/commands/sell.ts` holds `sellCheck` (eligibility with a reason, shared by validation and the Sell button), `sellSummary` (the sellable part of a selection, its refund and lost Harvester cargo) and `sellEntities`. A sold Harvester's cargo is not credited, and selling is not a loss: it changes no statistics and emits no event.
+
 Destroying the opposing headquarters ends the match. If both headquarters are removed in the same tick, the result is a draw.
 
 ## Buildings
@@ -58,7 +60,6 @@ Buildings are entities whose definition has `category: "building"`. They occupy 
 | `simulation/src/buildings/placement.ts`    | `buildReadiness` (type, cooldown, queued orders, credits) and `siteCheck` (range, terrain, clearance, structures, rally flag, crystals, units), with reasons.                   |
 | `simulation/src/buildings/construction.ts` | Executing `build` and `cancel-build`: payment, cooldown, construction time, refunds, and clearing routes that cross a new footprint.                                            |
 | `simulation/src/buildings/repair.ts`       | `repairCheck`, `startRepair` and `resolveRepairs`: cost proportional to damage (`repairCost`), health restored over `REPAIR_TICKS`, and a per-building `REPAIR_COOLDOWN_TICKS`. |
-| `simulation/src/commands/sell.ts`          | `sellCheck`, `sellSummary` and `sellEntities`: own entities except the headquarters within the build radius, for `SELL_REFUND_RATIO` of the price scaled by health and shield.  |
 | `simulation/src/systems/defense.ts`        | The `defense` behavior: inactive while under construction, then fires at the nearest enemy in range without moving.                                                             |
 
 The browser preview and the build buttons call the same `buildReadiness` and `siteCheck` functions as command validation, so they always agree with the simulation; an opponent strategy should use them too.
