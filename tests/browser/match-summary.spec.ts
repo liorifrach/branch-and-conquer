@@ -122,7 +122,7 @@ async function stageHeadquartersLoss(page: Page, owners: number[]) {
   expect(end.advanced).toBe(1);
 }
 
-test("result screen summarizes defeat, victory and draw without stale values", async ({
+test("result screen summarizes a real defeat, a staged victory and a staged draw without stale values", async ({
   page,
 }, info) => {
   test.setTimeout(120_000);
@@ -140,7 +140,8 @@ test("result screen summarizes defeat, victory and draw without stale values", a
   expect(defeat.you.lost).toBeGreaterThanOrEqual(1);
   await expectCardFits(page, info, "match-summary-defeat.png");
 
-  // Match 2: Play again resets the match; Blue produces through the real UI.
+  // Match 2: Play again resets the match; Blue produces through the real UI,
+  // then a staged victory (Red's headquarters set to zero health).
   await page.getByRole("button", { name: /Play again/ }).click();
   await expect(page.locator("#result-screen")).toBeHidden();
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
