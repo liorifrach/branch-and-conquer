@@ -3,6 +3,7 @@ import type { PlayerId, Point } from "./world";
 export type EntityKind =
   | "headquarters"
   | "soldier"
+  | "artillery"
   | "tank"
   | "shielded-sentinel"
   | "harvester"
