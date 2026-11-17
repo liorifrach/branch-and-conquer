@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SkirmishOpponent } from "@bac/computer-ai";
 import {
   AIRSTRIKE_COST,
   airstrikeDuration,
@@ -358,6 +359,89 @@ describe("ground units and a flyer", () => {
     advance(s, 20);
     expect(plane.health).toBeLessThan(plane.maxHealth);
     expect(distance(sentinel, start)).toBe(0);
+  });
+});
+
+describe("a flyer next to a ground target", () => {
+  /** Health the red headquarters loses in the first tick of an attack-move. */
+  const firstTickDamage = (withAircraft: boolean) => {
+    const s = emptyGame();
+    const hq = headquarters(s, 1)!;
+    // The headquarters is in rifle range because of its large radius.
+    const sentinel = idle(
+      spawnEntity(s, "soldier", 0, { x: hq.x - 4000, y: hq.y }),
+    );
+    // Closer by centre, but outside the rifle's range, and a flyer.
+    if (withAircraft)
+      idle(spawnEntity(s, "aircraft", 1, { x: hq.x - 650, y: hq.y }));
+    expect(
+      submitCommand(s, {
+        type: "attack-move",
+        playerId: 0,
+        tick: s.tick,
+        entityIds: [sentinel.id],
+        destination: { x: sentinel.x - 6000, y: hq.y },
+      }).ok,
+    ).toBe(true);
+    step(s);
+    return hq.maxHealth - hq.health;
+  };
+
+  it("takes the same first shot at the reachable headquarters with or without an out-of-range aircraft nearer by centre", () => {
+    const control = firstTickDamage(false);
+    expect(control).toBe(DEFINITIONS.soldier.damage);
+    expect(firstTickDamage(true)).toBe(control);
+  });
+});
+
+describe("the opponent's response to an aircraft", () => {
+  it("sends only the units that can hit the threat, so the command is accepted", () => {
+    const s = emptyGame();
+    const hq = headquarters(s, 1)!;
+    // Red owns an idle Aircraft (which cannot hit another aircraft) and two
+    // idle Sentinels; a blue Aircraft is 5 tiles from the red headquarters.
+    const redPlane = idle(
+      spawnEntity(s, "aircraft", 1, { x: hq.x - 1000, y: hq.y }),
+    );
+    const guards = [-1000, 1000].map((dy) =>
+      idle(spawnEntity(s, "soldier", 1, { x: hq.x - 2000, y: hq.y + dy })),
+    );
+    idle(spawnEntity(s, "aircraft", 0, { x: hq.x - 5000, y: hq.y }));
+    const [command] = new SkirmishOpponent()
+      .commands(s, 1)
+      .filter((c) => c.type === "attack");
+    if (!command || command.type !== "attack")
+      throw new Error("expected an attack command");
+    expect([...command.entityIds].sort()).toEqual(
+      guards.map((g) => g.id).sort(),
+    );
+    expect(command.entityIds).not.toContain(redPlane.id);
+    expect(submitCommand(s, command).ok).toBe(true);
+  });
+});
+
+describe("queued aircraft", () => {
+  it("settle on distinct rally slots instead of stacking on one point", () => {
+    const s = createGame();
+    s.players[0].credits = 2000;
+    for (let i = 0; i < 3; i++)
+      expect(
+        submitCommand(s, {
+          type: "produce",
+          playerId: 0,
+          tick: s.tick,
+          headquartersId: headquarters(s, 0)!.id,
+          kind: "aircraft",
+        }).ok,
+      ).toBe(true);
+    advance(s, 900);
+    const planes = s.entities.filter(
+      (e) => e.kind === "aircraft" && e.owner === 0,
+    );
+    expect(planes).toHaveLength(3);
+    for (const a of planes)
+      for (const b of planes)
+        if (a.id < b.id) expect(distance(a, b)).toBeGreaterThan(500);
   });
 });
 

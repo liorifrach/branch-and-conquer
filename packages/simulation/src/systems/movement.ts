@@ -6,6 +6,8 @@ import { isGroundUnit } from "../buildings/occupancy";
 import { isAirborne } from "../targeting";
 import { fly } from "./flight";
 
+export const ARRIVAL_DISTANCE = 160;
+
 export function occupiedTiles(state: GameState, entity: Entity): Set<number> {
   return new Set(
     state.entities
@@ -23,7 +25,7 @@ export function move(
   destination: Point,
 ): boolean {
   if (isAirborne(entity)) return fly(state, entity, destination);
-  if (distance(entity, destination) < 160) {
+  if (distance(entity, destination) < ARRIVAL_DISTANCE) {
     entity.path = [];
     return true;
   }
@@ -94,6 +96,6 @@ export function move(
     entity.x = chosen.x;
     entity.y = chosen.y;
   }
-  if (distance(entity, target) < 160) entity.path.shift();
-  return distance(entity, destination) < 160;
+  if (distance(entity, target) < ARRIVAL_DISTANCE) entity.path.shift();
+  return distance(entity, destination) < ARRIVAL_DISTANCE;
 }

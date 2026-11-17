@@ -7,6 +7,7 @@ import { event } from "../events";
 import { setOrder } from "../orders";
 import { canTarget, isAirborne } from "../targeting";
 import { move } from "./movement";
+import { releaseHealPulse, treatWounded } from "./healing";
 
 export function inRange(
   entity: Entity,
@@ -21,13 +22,20 @@ export function nearestEnemy(
   entity: Entity,
   range: number,
 ): Entity | undefined {
+  const weapon = DEFINITIONS[entity.kind].range;
   return state.entities
     .filter(
       (e) =>
         e.owner !== entity.owner &&
         e.health > 0 &&
         canTarget(entity, e) &&
-        inRange(entity, e, range),
+        inRange(entity, e, range) &&
+        // A ground unit shoots a flyer that comes into weapon range but never
+        // picks one it cannot already hit: it would have to leave its post or
+        // route to chase something faster that ignores the terrain. Leaving the
+        // flyer out here, before the nearest is chosen, keeps it from hiding a
+        // ground target that is in range. An explicit attack order still chases.
+        (!isAirborne(e) || isAirborne(entity) || inRange(entity, e, weapon)),
     )
     .sort(
       (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
@@ -69,17 +77,6 @@ export function updateCombatUnit(
       entity,
       def.range + (entity.order.type === "attack-move" ? 2000 : 0),
     );
-  // A ground unit shoots a flyer that comes into range but never leaves its
-  // post or route to chase one on its own: the flyer is faster and ignores
-  // the terrain the chaser must follow. An explicit attack order still chases.
-  if (
-    target &&
-    entity.order.type !== "attack" &&
-    isAirborne(target) &&
-    !isAirborne(entity) &&
-    !inRange(entity, target, def.range)
-  )
-    target = undefined;
   if (target) {
     if (inRange(entity, target, def.range)) {
       entity.facing = Math.atan2(target.y - entity.y, target.x - entity.x);
@@ -87,13 +84,14 @@ export function updateCombatUnit(
         applyDamage(target, def.damage, observer);
         entity.nextAttack = state.tick + def.cooldown;
         event(state, "shot", entity, target);
+        releaseHealPulse(state, entity);
       }
     } else move(state, entity, target);
-  } else if (
-    entity.order.type === "move" ||
-    entity.order.type === "attack-move"
-  ) {
-    if (move(state, entity, entity.order.destination))
-      setOrder(entity, { type: "idle" });
+  } else {
+    treatWounded(state, entity);
+    if (entity.order.type === "move" || entity.order.type === "attack-move") {
+      if (move(state, entity, entity.order.destination))
+        setOrder(entity, { type: "idle" });
+    }
   }
 }

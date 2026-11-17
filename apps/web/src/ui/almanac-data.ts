@@ -7,6 +7,7 @@ import {
   HARVEST_CAPACITY,
   HARVEST_TICKS,
   HEADQUARTERS_CLEARANCE_TILES,
+  HEALERS,
   isBuildingKind,
   isConstructibleKind,
 } from "@bac/content";
@@ -49,6 +50,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "A durable Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
   aircraft:
     "A fast raider that flies over rocks, buildings and ground units. It hits ground targets only, so use it to strike Harvesters and slip away. Sentinels and Turrets can shoot it down; a Sniper Tower cannot, and mines and airstrikes miss it.",
+  medic:
+    "Keeps your squad alive. It shoots from behind the Sentinels, and every shot heals the most wounded troops in its circle. Between fights it keeps treating the wounded, so your army is back to full strength before the next battle.",
   harvester:
     "Your income. Gathers crystals and delivers them automatically, so each extra Harvester raises your credits per minute. It cannot fight, so protect it.",
   headquarters:
@@ -103,6 +106,17 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       { label: "Damage per shot", value: String(def.damage) },
       { label: "Time between shots", value: seconds(def.cooldown) },
     );
+    const heal = HEALERS[kind];
+    if (heal) {
+      details.push(
+        {
+          label: "Heal per shot",
+          value: `${heal.amount} to ${heal.maxTargets} allies`,
+        },
+        { label: "Heal radius", value: tiles(heal.radius) },
+      );
+      note = `Each shot, and each treatment between fights, heals the ${heal.maxTargets} most wounded friendly units within ${tiles(heal.radius)}. A unit can be healed once every ${seconds(heal.lockoutTicks)}, so extra Medics spread their healing instead of stacking it. A Medic heals itself only when another wounded ally is nearby.`;
+    }
   } else if (def.behavior === "harvest") {
     // Economic units show what they earn, not zero combat figures.
     headline.push(

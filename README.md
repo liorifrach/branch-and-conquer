@@ -12,7 +12,18 @@ The current game is a playable starting point: gather crystals, produce an army,
 
 [Play the current game](https://branch-and-conquer.david-kalmanson.workers.dev) · [Production screenshot gallery](https://github.com/dk8827/branch-and-conquer/blob/game-history/README.md) · [Private course repository](https://github.com/dk8827/branch-and-conquer)
 
-![A skirmish on Verdant Divide, with the battlefield and unit command panel](docs/images/battlefield.png)
+<table>
+  <tr>
+    <th>Original</th>
+    <th>Latest verified production</th>
+  </tr>
+  <tr>
+    <td><a href="https://github.com/dk8827/branch-and-conquer/blob/86110f31e1b38ed8ac0573d9fcb84d88221bd326/docs/images/battlefield.png"><img src="https://github.com/dk8827/branch-and-conquer/blob/86110f31e1b38ed8ac0573d9fcb84d88221bd326/docs/images/battlefield.png?raw=true" width="420" alt="Original game screenshot: the early battlefield and command panel"></a></td>
+    <td><a href="https://github.com/dk8827/branch-and-conquer/blob/game-history/images/latest.jpg"><img src="https://github.com/dk8827/branch-and-conquer/blob/game-history/images/latest.jpg?raw=true" width="420" alt="Latest verified production screenshot of Branch and Conquer"></a></td>
+  </tr>
+</table>
+
+The original stays fixed; the latest image updates automatically after each verified production release. Click either image for the full-size view.
 
 ## Get the game running
 
@@ -70,7 +81,7 @@ Play your change as well. Use `pnpm benchmark` for performance work and `pnpm te
 
 ## Play
 
-Harvesters collect crystals and deliver them automatically. Use the command panel to produce harvesters, Sentinels, Tanks, and Aircraft. Destroy the red headquarters to win.
+Harvesters collect crystals and deliver them automatically. Use the command panel to produce harvesters, Sentinels, Tanks, Medics and Aircraft. A Medic fights weakly, but it heals the most wounded troops around it with every shot and keeps treating them between fights. Destroy the red headquarters to win.
 
 | Control                                | Action                                             |
 | -------------------------------------- | -------------------------------------------------- |

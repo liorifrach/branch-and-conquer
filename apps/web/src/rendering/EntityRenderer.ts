@@ -7,6 +7,7 @@ import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
 import { isBuilding } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
+import { drawHealAura, drawHealerBadge } from "./heal-aura";
 
 const SHIELD_BREAK_TICKS = 10;
 /** Flyers sort above the overlay layer (depth 10000), so nothing hides them. */
@@ -48,6 +49,7 @@ export class EntityRenderer {
     previousPositions: ReadonlyMap<number, Point>,
     interpolation: number,
     g: Phaser.GameObjects.Graphics,
+    ground: Phaser.GameObjects.Graphics = g,
   ): void {
     const current = new Set(state.entities.map((e) => e.id));
     for (const [id, sprite] of this.sprites)
@@ -87,6 +89,8 @@ export class EntityRenderer {
       else if (!isBuilding(entity)) sprite.setRotation(entity.facing);
       // Sites under construction are drawn faded until they become active.
       sprite.setAlpha(entity.construction > 0 ? 0.55 : 1);
+      drawHealAura(ground, state, entity, x, y, interpolation);
+      drawHealerBadge(g, entity, x, y - (sheet ? sheet.height : 20));
       drawBarrel(g, entity, x, y, state.tick);
       drawConstruction(g, entity, x, y);
       drawRepair(g, entity, x, y);
