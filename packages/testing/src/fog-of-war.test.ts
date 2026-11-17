@@ -355,6 +355,44 @@ describe("fog of war: orders on unexplored ground", () => {
     expect(observe(state, 1).events).toContainEqual(shot);
   });
 
+  it("shows a hidden Medic's healing on the healed unit without revealing the Medic", () => {
+    const state = bareGame();
+    const watcher = spawnEntity(state, "soldier", 0, tileCenter(20, 10));
+    watcher.health = 100_000;
+    // Red's wounded Sentinel stands in Blue's sight; its Medic is in heal
+    // range of it but just outside Blue's sight.
+    const patient = spawnEntity(state, "soldier", 1, tileCenter(22, 10));
+    patient.health = 50;
+    const medic = spawnEntity(state, "medic", 1, tileCenter(25, 11));
+    const heals = () =>
+      state.events.filter((e) => e.type === "heal" && e.entityId === medic.id);
+    for (let i = 0; i < 40 && heals().length === 0; i++) step(state);
+    expect(heals().length).toBeGreaterThan(0);
+    expect(canObserve(state, 0, medic)).toBe(false);
+    const seen = observe(state, 0);
+    // Each heal lands on the visible patient, with no origin or healer id,
+    // and the Medic's own pulse is not shown at all.
+    expect(seen.events.filter((e) => e.type === "heal")).toEqual(
+      heals().map((e) => ({ ...e, from: e.to, entityId: HIDDEN_SOURCE })),
+    );
+    expect(seen.events.some((e) => e.type === "heal-pulse")).toBe(false);
+    expect(seen.events.some((e) => e.entityId === medic.id)).toBe(false);
+    expect(
+      seen.events.some(
+        (e) =>
+          (e.from.x === medic.x && e.from.y === medic.y) ||
+          (e.to.x === medic.x && e.to.y === medic.y),
+      ),
+    ).toBe(false);
+    expect(seen.entities.some((e) => e.id === medic.id)).toBe(false);
+    // Red, whose Medic healed, still sees its full pulse.
+    expect(
+      observe(state, 1).events.some(
+        (e) => e.type === "heal-pulse" && e.entityId === medic.id,
+      ),
+    ).toBe(true);
+  });
+
   it("does not refuse a mine because of a hidden enemy mine on the tile", () => {
     const state = bareGame();
     state.players[0].credits = 1000;
