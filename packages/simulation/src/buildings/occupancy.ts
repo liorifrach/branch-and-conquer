@@ -14,6 +14,10 @@ export function isUnit(entity: Entity): boolean {
   return !isBuildingKind(entity.kind);
 }
 
+export function isGroundUnit(entity: Entity): boolean {
+  return isUnit(entity) && entity.kind !== "anti-tank-drone";
+}
+
 /** The tile containing an entity or a world point. */
 export function tileOf(point: Point): { tileX: number; tileY: number } {
   return {

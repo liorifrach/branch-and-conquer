@@ -8,7 +8,7 @@ import {
 } from "@bac/shared";
 import { MINE_COST, MINE_DAMAGE, MINE_LIMIT } from "@bac/content";
 import { availableCredits } from "../commands/available-credits";
-import { isUnit } from "../buildings/occupancy";
+import { isGroundUnit } from "../buildings/occupancy";
 import { applyDamage } from "../entities";
 
 function sameTile(position: Point, tileX: number, tileY: number): boolean {
@@ -88,7 +88,7 @@ export function resolveMines(
     const target = state.entities.find(
       (e) =>
         e.owner !== mine.owner &&
-        isUnit(e) &&
+        isGroundUnit(e) &&
         e.health > 0 &&
         sameTile(e, mine.tileX, mine.tileY),
     );

@@ -5,6 +5,7 @@ import { setOrder } from "../orders";
 import { harvesting } from "./harvesting";
 import { move } from "./movement";
 import { updateCombatUnit } from "./combat";
+import { updateInterceptor } from "./interceptor";
 import { updateDefense } from "./defense";
 function updateHarvester(state: GameState, entity: Entity): void {
   if (entity.order.type === "harvest") harvesting(state, entity);
@@ -30,6 +31,7 @@ const behaviors: Record<
   harvest: updateHarvester,
   stationary: () => {},
   defense: updateDefense,
+  intercept: updateInterceptor,
 };
 export function updateUnit(
   state: GameState,

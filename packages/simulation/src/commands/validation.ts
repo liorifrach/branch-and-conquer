@@ -153,16 +153,22 @@ export function validateCommand(
     )
       return { ok: false, reason: "Destination is outside the battlefield." };
   }
-  if (
-    c.type === "attack" &&
-    !state.entities.some((e) => e.id === c.targetId && e.owner !== c.playerId)
-  )
-    return { ok: false, reason: "Choose an enemy target." };
-  if (
-    c.type === "attack" &&
-    units.some((e) => DEFINITIONS[e!.kind].damage <= 0)
-  )
-    return { ok: false, reason: "Selected units cannot attack." };
+  if (c.type === "attack") {
+    const target = state.entities.find(
+      (e) => e.id === c.targetId && e.owner !== c.playerId && e.health > 0,
+    );
+    if (!target) return { ok: false, reason: "Choose an enemy target." };
+    if (units.some((e) => DEFINITIONS[e!.kind].damage <= 0))
+      return { ok: false, reason: "Selected units cannot attack." };
+    if (
+      target.kind !== "tank" &&
+      units.some((e) => e!.kind === "anti-tank-drone")
+    )
+      return {
+        ok: false,
+        reason: "Anti-tank drones can only target enemy Tanks.",
+      };
+  }
   if (
     c.type === "harvest" &&
     (units.some((e) => DEFINITIONS[e!.kind].behavior !== "harvest") ||

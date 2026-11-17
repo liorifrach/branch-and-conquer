@@ -232,6 +232,9 @@ export class BattlefieldInput {
     }
     const units = selectedUnits(),
       soldiers = units.filter((e) => DEFINITIONS[e.kind].damage > 0),
+      escorts = soldiers.filter(
+        (e) => DEFINITIONS[e.kind].behavior === "combat",
+      ),
       harvesters = units.filter(
         (e) => DEFINITIONS[e.kind].behavior === "harvest",
       );
@@ -252,19 +255,24 @@ export class BattlefieldInput {
       !view.attackMode &&
       target?.owner === 0 &&
       target.kind === "harvester" &&
-      soldiers.length
+      escorts.length
     ) {
       issue({
         type: "escort",
-        entityIds: soldiers.map((e) => e.id),
+        entityIds: escorts.map((e) => e.id),
         targetId: target.id,
       });
     } else if (target && target.owner !== 0 && soldiers.length) {
-      issue({
-        type: "attack",
-        entityIds: soldiers.map((e) => e.id),
-        targetId: target.id,
-      });
+      const attackers = soldiers.filter(
+        (e) => e.kind !== "anti-tank-drone" || target.kind === "tank",
+      );
+      if (attackers.length)
+        issue({
+          type: "attack",
+          entityIds: attackers.map((e) => e.id),
+          targetId: target.id,
+        });
+      else view.message = "Anti-tank drones can only target enemy Tanks.";
     } else {
       const deposit = view.state.map.deposits.find(
         (d) => distance(d, destination) < 1600 && d.amount > 0,

@@ -4,6 +4,7 @@ export type EntityKind =
   | "headquarters"
   | "soldier"
   | "tank"
+  | "anti-tank-drone"
   | "shielded-sentinel"
   | "harvester"
   | "turret"
@@ -24,7 +25,7 @@ export interface UnitDefinition {
   description: string;
   category: "unit" | "building";
   /** `defense` fires at enemies in range and never moves. */
-  behavior: "combat" | "harvest" | "stationary" | "defense";
+  behavior: "combat" | "harvest" | "stationary" | "defense" | "intercept";
   health: number;
   cost: number;
   buildTicks: number;

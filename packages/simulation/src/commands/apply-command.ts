@@ -87,13 +87,15 @@ export function applyCommand(state: GameState, command: GameCommand): void {
             ),
           ),
         };
-        const goal = walkable(
-          state,
-          Math.floor(destination.x / TILE),
-          Math.floor(destination.y / TILE),
-        )
-          ? destination
-          : nearestWalkable(state, destination);
+        const goal =
+          entity.kind === "anti-tank-drone" ||
+          walkable(
+            state,
+            Math.floor(destination.x / TILE),
+            Math.floor(destination.y / TILE),
+          )
+            ? destination
+            : nearestWalkable(state, destination);
         if (goal) setOrder(entity, { type: command.type, destination: goal });
         break;
       }

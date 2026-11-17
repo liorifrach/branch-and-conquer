@@ -46,6 +46,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
   soldier:
     "Your core fighter. Cheap and quick to build: mass them to attack, hold ground or escort Harvesters.",
   tank: "Your heavy hitter. Costs over three times as much as a Sentinel and takes three times as long to build, but takes much more damage and lands far heavier shots: lead an assault with it, or break a turret.",
+  "anti-tank-drone":
+    "Flies over terrain. Right-click an enemy Tank to intercept it. On contact, the drone is consumed and deals half the Tank’s maximum health in damage.",
   "shielded-sentinel":
     "A durable Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
   medic:
@@ -79,7 +81,8 @@ const oneDecimal = (value: number) =>
 /** Damage per second for kinds that can fire; undefined otherwise. */
 export function damagePerSecond(kind: EntityKind): number | undefined {
   const def = DEFINITIONS[kind];
-  if (def.damage <= 0 || def.cooldown <= 0) return undefined;
+  if (def.behavior === "intercept" || def.damage <= 0 || def.cooldown <= 0)
+    return undefined;
   return (def.damage * TICKS_PER_SECOND) / def.cooldown;
 }
 
@@ -95,7 +98,9 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   let note: string | undefined;
   const dps = damagePerSecond(kind);
 
-  if (dps !== undefined) {
+  if (def.behavior === "intercept") {
+    headline.push({ label: "Impact damage", value: "50% of Tank max health" });
+  } else if (dps !== undefined) {
     headline.push(
       { label: "Damage / s", value: oneDecimal(dps) },
       { label: "Range", value: tiles(def.range) },
