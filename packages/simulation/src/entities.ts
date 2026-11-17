@@ -40,6 +40,7 @@ export function spawnEntity(
     construction: 0,
     repair: null,
     nextRepairTick: 0,
+    nextHealTick: 0,
   };
   state.entities.push(entity);
   return entity;

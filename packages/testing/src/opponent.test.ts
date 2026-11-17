@@ -6,6 +6,7 @@ import {
   step,
   submitCommand,
 } from "@bac/simulation";
+import { TILE } from "@bac/shared";
 import { SkirmishOpponent } from "@bac/computer-ai";
 describe("opponent scenarios", () => {
   it("a player can win by expanding the economy, defending, and assembling an assault", () => {
@@ -41,10 +42,46 @@ describe("opponent scenarios", () => {
                   ? "tank"
                   : "soldier",
           });
-        if (army.length >= 24) offensive = true;
-        const threat = state.entities.find(
-          (e) => e.owner === 1 && distance(e, hq) < 6500,
-        );
+        // Assemble the defenders and focus the nearest approaching Sentinel.
+        // Both teams can now leave their rally flag with a full mobile army.
+        if (!offensive && army.length) {
+          const threat = state.entities
+            .filter(
+              (e) =>
+                e.owner === 1 &&
+                e.kind === "soldier" &&
+                distance(e, hq.rally) < 8 * TILE,
+            )
+            .sort(
+              (a, b) =>
+                distance(a, hq.rally) - distance(b, hq.rally) || a.id - b.id,
+            )[0];
+          const squad = {
+            tick: state.tick,
+            playerId: 0,
+            entityIds: army
+              .filter(
+                (e) =>
+                  !threat ||
+                  e.order.type !== "attack" ||
+                  e.order.targetId !== threat.id,
+              )
+              .map((e) => e.id),
+          };
+          if (threat && squad.entityIds.length)
+            submitCommand(state, {
+              ...squad,
+              type: "attack",
+              targetId: threat.id,
+            });
+          else if (!threat && army.length >= 9 && state.tick % 400 === 0)
+            submitCommand(state, {
+              ...squad,
+              type: "attack-move",
+              destination: hq.rally,
+            });
+        }
+        if (army.length >= 25) offensive = true;
         if (offensive && state.tick % 100 === 0) {
           const target = headquarters(state, 1)!;
           submitCommand(state, {
@@ -54,16 +91,6 @@ describe("opponent scenarios", () => {
             entityIds: army.map((e) => e.id),
             destination: { x: target.x - 3500, y: target.y },
           });
-        } else if (!offensive && threat) {
-          const idle = army.filter((e) => e.order.type === "idle");
-          if (idle.length)
-            submitCommand(state, {
-              type: "attack",
-              playerId: 0,
-              tick: state.tick,
-              entityIds: idle.map((e) => e.id),
-              targetId: threat.id,
-            });
         }
       }
       step(state);

@@ -112,8 +112,7 @@ describe("building near the rally point", () => {
   it("keeps recruits usable: a build on the flag while they walk there is refused", () => {
     // The #77 reproduction: four Sentinels queued, then a Turret on the flag
     // while the first is still on its way. The refused build must leave the
-    // match exactly as if nobody had tried it. (Whether every recruit then
-    // reaches "idle" is #46's crowding, which #48 addresses separately.)
+    // match exactly as if nobody had tried it. Each recruit can settle in its own formation slot.
     const match = () => {
       const s = createGame();
       s.players[0].credits = 100_000;
@@ -132,12 +131,14 @@ describe("building near the rally point", () => {
     expect(turrets(s)).toHaveLength(0);
     const units = recruits(s, before, 0);
     expect(units).toHaveLength(4);
-    // Gathered at the flag rather than held off by a building.
+    // Gathered in separate slots near the flag rather than blocked by a building.
     const centre = headquarters(s, 0)!.rally;
-    for (const unit of units)
+    for (const unit of units) {
+      expect(unit.order.type).toBe("idle");
       expect(Math.hypot(unit.x - centre.x, unit.y - centre.y)).toBeLessThan(
-        TILE,
+        4 * TILE,
       );
+    }
   });
 
   it("allows the old flag tile once the flag moves, and new recruits gather at the new flag", () => {
@@ -156,10 +157,12 @@ describe("building near the rally point", () => {
     expect(units).toHaveLength(3);
     const centre = headquarters(s, 0)!.rally;
     expect(centre).toEqual(tileCenter(old.x, old.y + 3));
-    for (const unit of units)
+    for (const unit of units) {
+      expect(unit.order.type).toBe("idle");
       expect(Math.hypot(unit.x - centre.x, unit.y - centre.y)).toBeLessThan(
-        TILE,
+        4 * TILE,
       );
+    }
   });
 
   it("rechecks at execution: a flag moved onto the site earlier in the same tick refuses the build at no cost", () => {
@@ -185,6 +188,12 @@ describe("building near the rally point", () => {
     const s = createGame();
     s.players[0].credits = 100_000;
     const before = new Set(s.entities.map((e) => e.id));
+    // Keep this boundary case outside the production exits reserved by #48.
+    const hq = headquarters(s, 0)!;
+    expect(
+      setRally(s, 0, Math.floor(hq.x / TILE) + 5, Math.floor(hq.y / TILE)).ok,
+    ).toBe(true);
+    step(s);
     const old = rallyTile(s, 0);
     queueSentinels(s, 0, 1);
     advance(s, 100);

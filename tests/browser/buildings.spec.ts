@@ -31,6 +31,7 @@ test.beforeEach(async ({ page }) => {
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.getByRole("button", { name: /^Resume/ }).click();
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
 });
 
 test("builds a turret from the headquarters with preview, cancel and cooldown", async ({
