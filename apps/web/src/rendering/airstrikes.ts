@@ -15,6 +15,34 @@ export function drawnAirstrikeAim(): readonly AimedTile[] {
   return drawnAim;
 }
 
+/** Spacing of the diagonal hatch inside an aimed tile, in pixels. */
+const HATCH_SPACING = 8;
+
+/**
+ * One aimed tile: a faint diagonal hatch (a pattern, so the footprint does not
+ * rely on colour alone and units underneath stay visible) inside a thin amber
+ * outline over a dark under-stroke, which keeps the edge readable on green
+ * ground, pale crystals and team colours alike. Static, so reduced motion
+ * needs no other version.
+ */
+function drawAimedTile(g: Graphics, x: number, y: number): void {
+  const size = TILE_PIXELS - 4,
+    left = x + 2,
+    top = y + 2;
+  g.lineStyle(1, 0xffd08a, 0.45);
+  for (let k = HATCH_SPACING; k < 2 * size; k += HATCH_SPACING)
+    g.lineBetween(
+      left + Math.min(k, size),
+      top + Math.max(0, k - size),
+      left + Math.max(0, k - size),
+      top + Math.min(k, size),
+    );
+  g.lineStyle(3, 0x14180f, 0.8);
+  g.strokeRect(left, top, size, size);
+  g.lineStyle(1.5, 0xffb754, 1);
+  g.strokeRect(left, top, size, size);
+}
+
 /**
  * Outlines the tiles the airstrike being aimed would hit. The pointer is
  * converted again every frame in the view this frame draws (`pointerWorld`), so
@@ -31,12 +59,7 @@ function drawAim(g: Graphics): void {
       : undefined;
   const drawn: AimedTile[] = [];
   for (const tile of airstrikeAim(world)) {
-    const x = tile.tileX * TILE_PIXELS,
-      y = tile.tileY * TILE_PIXELS;
-    g.fillStyle(0xffb754, 0.18);
-    g.fillRect(x, y, TILE_PIXELS, TILE_PIXELS);
-    g.lineStyle(2, 0xffb754, 0.95);
-    g.strokeRect(x + 2, y + 2, TILE_PIXELS - 4, TILE_PIXELS - 4);
+    drawAimedTile(g, tile.tileX * TILE_PIXELS, tile.tileY * TILE_PIXELS);
     drawn.push(tile);
   }
   drawnAim = drawn;

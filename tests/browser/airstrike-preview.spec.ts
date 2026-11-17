@@ -237,6 +237,37 @@ test("outlines the run under the pointer in every frame of a pan, after zoom, an
     finished: true,
   });
   expect(outer.tiles).toEqual(outlined);
+
+  // The west edge too: wait for income to cover a third strike (exact paused
+  // ticks, bounded), then aim at column 0 and confirm.
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  const funded = await page.evaluate(() => {
+    const game = window.__BAC__!;
+    for (let i = 0; i < 6000; i++) {
+      if (game.snapshot().state.players[0].credits >= 150) return true;
+      game.advance(1);
+    }
+    return game.snapshot().state.players[0].credits >= 150;
+  });
+  expect(funded).toBe(true);
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  await expect(airstrike).toBeEnabled();
+  await airstrike.click();
+  const west = { tileX: 0, tileY: first.tileY };
+  const westScreen = await screenOfTile(page, west);
+  await page.mouse.move(westScreen.x, westScreen.y);
+  await drawnSettled(page);
+  expect(await tileUnder(page, westScreen)).toEqual(west);
+  await expect.poll(() => aim(page)).toEqual(run(west, [0, 1]));
+  await page.mouse.click(westScreen.x, westScreen.y);
+  await expect.poll(() => aim(page)).toEqual([]);
+  const third = await resolveStrike(page);
+  expect(third).toMatchObject({
+    flights: 1,
+    spent: before + 450,
+    finished: true,
+  });
+  expect(third.tiles).toEqual(run(west, [0, 1]));
   expect(errors).toEqual([]);
 });
 
@@ -284,13 +315,25 @@ test("the outline is visibly drawn, is free, and clears on Escape, right click, 
       clip.y + clip.height <= card.y ||
       card.y + card.height <= clip.y,
   ).toBe(true);
+  // No side effects: while paused no tick runs, so hovering across the map and
+  // cancelling must leave the whole game state, randomness included, unchanged.
+  const pausedBefore = await page.evaluate(() =>
+    JSON.stringify(window.__BAC__!.snapshot().state),
+  );
   const outlinedA = await page.screenshot({ clip });
   const outlinedB = await page.screenshot({ clip });
+  for (const dx of [-2, 2, 0]) {
+    await page.mouse.move(clear.x + dx * tilePx, clear.y);
+    await expect.poll(async () => (await aim(page)).length).toBe(3);
+  }
   await page.keyboard.press("Escape");
   await expect(airstrike).toHaveAttribute("aria-pressed", "false");
   await expect.poll(() => aim(page)).toEqual([]);
   await drawnSettled(page);
   const plain = await page.screenshot({ clip });
+  expect(
+    await page.evaluate(() => JSON.stringify(window.__BAC__!.snapshot().state)),
+  ).toBe(pausedBefore);
   await testInfo.attach("outlined", {
     body: outlinedA,
     contentType: "image/png",
