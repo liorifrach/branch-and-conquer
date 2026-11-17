@@ -20,6 +20,9 @@ export function restore(snapshot: string): GameState {
   if (!Object.hasOwn(state, "airstrikes")) state.airstrikes = [];
   if (!Array.isArray(state.airstrikes))
     throw new Error("Invalid pending airstrikes");
+  // Older version 1 snapshots have no IDs for individual queue items.
+  const legacyProduction = !Object.hasOwn(state, "nextProductionId");
+  if (legacyProduction) state.nextProductionId = 1;
   // Version 1 snapshots made before building placement lack construction state.
   for (const entity of state.entities) {
     if (
@@ -28,6 +31,8 @@ export function restore(snapshot: string): GameState {
       !Object.hasOwn(DEFINITIONS, entity.kind)
     )
       throw new Error("Unsupported or invalid snapshot");
+    if (legacyProduction)
+      for (const item of entity.queue) item.id = state.nextProductionId++;
     entity.construction ??= 0;
     entity.repair ??= null;
     entity.nextRepairTick ??= 0;
