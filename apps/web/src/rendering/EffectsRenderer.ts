@@ -31,6 +31,9 @@ export class EffectsRenderer {
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
+    // Heavy shots are chosen per kind through `tracer: "heavy"` (the Sniper
+    // Tower and the Tank), so a balance change to damage does not change how a
+    // unit's shots look or sound.
     for (const e of state.entities) this.kinds.set(e.id, e.kind);
     for (const event of state.events) {
       const age = state.tick - event.tick;
