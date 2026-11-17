@@ -13,4 +13,5 @@ export const headquartersDefinition: UnitDefinition = {
   range: 0,
   cooldown: 0,
   vision: 8500,
+  shield: 0,
 };

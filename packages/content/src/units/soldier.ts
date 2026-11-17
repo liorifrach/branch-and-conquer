@@ -13,4 +13,5 @@ export const soldierDefinition: UnitDefinition = {
   range: 3000,
   cooldown: 15,
   vision: 5000,
+  shield: 0,
 };

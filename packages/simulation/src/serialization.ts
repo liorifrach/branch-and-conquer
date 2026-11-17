@@ -1,5 +1,6 @@
 import type { GameState } from "@bac/shared";
 import { revealVision, unexplored } from "./systems/vision";
+import { DEFINITIONS } from "@bac/content";
 
 export function serialize(state: GameState): string {
   return JSON.stringify(state);
@@ -22,9 +23,34 @@ export function restore(snapshot: string): GameState {
     throw new Error("Invalid pending airstrikes");
   // Version 1 snapshots made before building placement lack construction state.
   for (const entity of state.entities) {
+    if (
+      !entity ||
+      typeof entity !== "object" ||
+      !Object.hasOwn(DEFINITIONS, entity.kind)
+    )
+      throw new Error("Unsupported or invalid snapshot");
     entity.construction ??= 0;
     entity.repair ??= null;
     entity.nextRepairTick ??= 0;
+    const shield = DEFINITIONS[entity.kind].shield;
+    if (!Object.hasOwn(entity, "maxShield")) entity.maxShield = shield;
+    if (!Object.hasOwn(entity, "shield")) entity.shield = shield;
+    if (
+      !Number.isSafeInteger(entity.maxShield) ||
+      !Number.isSafeInteger(entity.shield) ||
+      entity.maxShield !== shield ||
+      entity.shield < 0 ||
+      entity.shield > entity.maxShield
+    )
+      throw new Error("Unsupported or invalid snapshot");
+    // Snapshots made before healers have no heal lockout. A present value
+    // must be a valid tick; anything else is corrupt, not legacy data.
+    if (!Object.hasOwn(entity, "nextHealTick")) entity.nextHealTick = 0;
+    else if (
+      !Number.isSafeInteger(entity.nextHealTick) ||
+      entity.nextHealTick < 0
+    )
+      throw new Error("Unsupported or invalid snapshot");
   }
   for (const player of state.players) player.nextBuildTick ??= 0;
   // Version 1 snapshots made before fog of war have no exploration: start

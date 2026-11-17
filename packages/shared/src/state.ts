@@ -13,7 +13,14 @@ export interface PlayerState {
 
 export interface BattleEvent {
   tick: number;
-  type: "shot" | "destroyed" | "produced" | "delivered" | "airstrike-impact";
+  type:
+    | "shot"
+    | "destroyed"
+    | "produced"
+    | "delivered"
+    | "airstrike-impact"
+    | "heal"
+    | "heal-pulse";
   entityId: number;
   from: Point;
   to: Point;

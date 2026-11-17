@@ -37,3 +37,5 @@ export {
   repairPrice,
   repairStep,
 } from "./buildings/repair";
+
+export type { DamageObserver } from "./entities";

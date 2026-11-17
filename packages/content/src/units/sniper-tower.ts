@@ -19,4 +19,5 @@ export const sniperTowerDefinition: UnitDefinition = {
   cooldown: 80,
   // A tile beyond its reach, so it sees what it can shoot.
   vision: 8000,
+  shield: 0,
 };

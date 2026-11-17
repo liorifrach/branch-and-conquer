@@ -12,7 +12,18 @@ The current game is a playable starting point: gather crystals, produce an army,
 
 [Play the current game](https://branch-and-conquer.david-kalmanson.workers.dev) · [Production screenshot gallery](https://github.com/dk8827/branch-and-conquer/blob/game-history/README.md) · [Private course repository](https://github.com/dk8827/branch-and-conquer)
 
-![A skirmish on Verdant Divide, with the battlefield and unit command panel](docs/images/battlefield.png)
+<table>
+  <tr>
+    <th>Original</th>
+    <th>Latest verified production</th>
+  </tr>
+  <tr>
+    <td><a href="https://github.com/dk8827/branch-and-conquer/blob/86110f31e1b38ed8ac0573d9fcb84d88221bd326/docs/images/battlefield.png"><img src="https://github.com/dk8827/branch-and-conquer/blob/86110f31e1b38ed8ac0573d9fcb84d88221bd326/docs/images/battlefield.png?raw=true" width="420" alt="Original game screenshot: the early battlefield and command panel"></a></td>
+    <td><a href="https://github.com/dk8827/branch-and-conquer/blob/game-history/images/latest.jpg"><img src="https://github.com/dk8827/branch-and-conquer/blob/game-history/images/latest.jpg?raw=true" width="420" alt="Latest verified production screenshot of Branch and Conquer"></a></td>
+  </tr>
+</table>
+
+The original stays fixed; the latest image updates automatically after each verified production release. Click either image for the full-size view.
 
 ## Get the game running
 
@@ -70,20 +81,20 @@ Play your change as well. Use `pnpm benchmark` for performance work and `pnpm te
 
 ## Play
 
-Harvesters collect crystals and deliver them automatically. Use the command panel to produce harvesters and Sentinels. Destroy the red headquarters to win.
+Harvesters collect crystals and deliver them automatically. Use the command panel to produce harvesters, Sentinels, Tanks and Medics. A Medic fights weakly, but it heals the most wounded troops around it with every shot and keeps treating them between fights. Destroy the red headquarters to win.
 
 | Control                                | Action                                             |
 | -------------------------------------- | -------------------------------------------------- |
 | Left click / drag                      | Select one / multiple units                        |
 | Shift + select                         | Add to your selection                              |
 | Right click ground, enemy, or crystals | Move, attack, or harvest                           |
-| Right click a friendly Harvester       | Escort it with selected Sentinels                  |
+| Right click a friendly Harvester       | Escort it with selected combat units               |
 | Place mine (one Sentinel selected)     | Spend 50 credits to mark its current tile          |
 | Headquarters → Build Turret → click    | Build a turret near your base (270 credits)        |
 | Headquarters → Build Sniper Tower      | A long-range tower near your base (300 credits)    |
 | Damaged building → Repair              | Restore health over 10 s (cost scales with damage) |
 | Headquarters → Airstrike → left click  | Call a three-missile flyover (150 credits)         |
-| Headquarters selected + right click    | Set the rally point for new Sentinels              |
+| Headquarters selected + right click    | Set the rally point for new combat units           |
 | E, then click / X                      | Attack move / stop                                 |
 | Shift + 1–9 / 1–9                      | Save / select a control group                      |
 | WASD or arrows / mouse wheel           | Pan / zoom                                         |
