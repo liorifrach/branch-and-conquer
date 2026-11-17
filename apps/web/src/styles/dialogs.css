@@ -269,8 +269,13 @@
 }
 .result-actions .primary-button:focus-visible,
 .result-actions .result-menu:focus-visible {
-  outline: 3px solid #a9e7ef;
-  outline-offset: 3px;
+  outline: 3px solid #fef08a;
+  outline-offset: -4px;
+  border-color: #fef08a;
+  box-shadow:
+    inset 0 0 0 3px #fef08a,
+    inset 0 0 0 6px #07131f;
+  filter: brightness(1.16);
 }
 
 /* VICTORY — electric blue energy bars + radial glow */

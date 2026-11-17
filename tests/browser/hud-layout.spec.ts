@@ -1,25 +1,79 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
-test("places objective and Select combat units above the fold and renders distinct VICTORY / DEFEAT screens", async ({
+async function bottomEdge(locator: Locator): Promise<number> {
+  const box = await locator.boundingBox();
+  expect(box).not.toBeNull();
+  return box!.y + box!.height;
+}
+
+async function tabToId(page: Page, targetId: string, maxTabs = 25) {
+  for (let i = 0; i < maxTabs; i++) {
+    await page.keyboard.press("Tab");
+    const active = await page.evaluate(() => document.activeElement?.id ?? "");
+    if (active === targetId) return;
+  }
+  throw new Error(
+    `Native Tab did not reach #${targetId} within ${maxTabs} keys`,
+  );
+}
+
+test("checks HUD geometry above the fold and verifies visible native focus on VICTORY / DEFEAT actions", async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   await page.goto("/");
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await page.getByRole("button", { name: "Start skirmish" }).click();
 
   const viewport = page.viewportSize()!;
+  const sidebar = page.locator(".sidebar");
+  const sidebarBottom = await bottomEdge(sidebar);
+  const foldLimit = Math.min(viewport.height, sidebarBottom);
+
   const objectiveBox = await page.locator(".objective").boundingBox();
   const armyBox = await page.locator("#select-army").boundingBox();
   const productionBox = await page.locator(".production-panel").boundingBox();
   expect(objectiveBox).not.toBeNull();
   expect(armyBox).not.toBeNull();
   expect(productionBox).not.toBeNull();
-  // Objective and Select combat units sit above Base production and within the viewport.
+
+  // Objective and Select combat units sit above Base production inside the sidebar fold.
   expect(objectiveBox!.y).toBeLessThan(armyBox!.y);
   expect(armyBox!.y).toBeLessThan(productionBox!.y);
-  expect(armyBox!.y + armyBox!.height).toBeLessThanOrEqual(viewport.height);
+  expect(armyBox!.y + armyBox!.height).toBeLessThanOrEqual(foldLimit);
+  expect(await bottomEdge(page.locator("#attack-move"))).toBeLessThanOrEqual(
+    foldLimit,
+  );
+  expect(await bottomEdge(page.locator("#stop"))).toBeLessThanOrEqual(
+    foldLimit,
+  );
 
-  // Verify VICTORY presentation and buttons.
+  // In the opening unselected state, the first four production rows fit inside the fold;
+  // fitting the fifth unit (Medic) and populated queue at 1366x768 remains tracked on #120/#158.
+  for (const id of [
+    "#produce-soldier",
+    "#produce-tank",
+    "#produce-shielded-sentinel",
+    "#produce-harvester",
+  ]) {
+    expect(await bottomEdge(page.locator(id))).toBeLessThanOrEqual(foldLimit);
+  }
+  if (viewport.height >= 1000) {
+    const fitsWithoutScroll = await sidebar.evaluate(
+      (el) => el.scrollHeight <= el.clientHeight,
+    );
+    expect(fitsWithoutScroll).toBe(true);
+  }
+
+  // Selecting Headquarters keeps base command actions visible above the fold.
+  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  await page.mouse.click(hq.x, hq.y);
+  await expect(page.locator("#airstrike")).toBeVisible();
+  expect(
+    await bottomEdge(page.locator("#build-sniper-tower")),
+  ).toBeLessThanOrEqual(foldLimit);
+
+  // Trigger VICTORY and verify native Tab/Shift+Tab focus is visibly rendered inside clip-path.
   await page.evaluate(async () => {
     const session = "/src/game/session.ts";
     const { view } = (await import(/* @vite-ignore */ session)) as {
@@ -43,12 +97,39 @@ test("places objective and Select combat units above the fold and renders distin
   );
   await expect(page.locator("#result-title")).toHaveText("Victory.");
   await expect(result.locator(".result-summary")).toBeVisible();
-  await expect(page.locator("#restart")).toBeVisible();
-  await expect(page.locator("#result-menu")).toBeVisible();
 
-  // Play again via keyboard (Enter on focused button) and verify DEFEAT presentation.
-  await page.locator("#restart").focus();
-  await page.keyboard.press("Enter");
+  const restartBtn = page.locator("#restart");
+  const menuBtn = page.locator("#result-menu");
+  // Let result entrance animation finish before taking byte-comparison captures.
+  await page.waitForTimeout(550);
+  const restartUnfocused = await restartBtn.screenshot();
+  const menuUnfocused = await menuBtn.screenshot();
+
+  await tabToId(page, "restart");
+  expect(await restartBtn.evaluate((el) => el.matches(":focus-visible"))).toBe(
+    true,
+  );
+  const restartFocused = await restartBtn.screenshot();
+  expect(restartFocused.equals(restartUnfocused)).toBe(false);
+
+  await page.keyboard.press("Tab");
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe(
+    "result-menu",
+  );
+  expect(await menuBtn.evaluate((el) => el.matches(":focus-visible"))).toBe(
+    true,
+  );
+  const menuFocused = await menuBtn.screenshot();
+  expect(menuFocused.equals(menuUnfocused)).toBe(false);
+
+  await page.keyboard.press("Shift+Tab");
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe("restart");
+  expect(await restartBtn.evaluate((el) => el.matches(":focus-visible"))).toBe(
+    true,
+  );
+
+  // Play again via Space on natively focused #restart, then trigger DEFEAT.
+  await page.keyboard.press("Space");
   await expect(result).toBeHidden();
   await page.evaluate(async () => {
     const session = "/src/game/session.ts";
@@ -70,6 +151,14 @@ test("places objective and Select combat units above the fold and renders distin
   await expect(page.locator("#result-kicker")).toHaveText("COMMAND LOST");
   await expect(page.locator("#result-title")).toHaveText("Command lost.");
   await expect(result.locator(".result-summary")).toBeVisible();
-  await expect(page.locator("#restart")).toBeVisible();
-  await expect(page.locator("#result-menu")).toBeVisible();
+
+  // Navigate via native Tab to Main menu and activate it with Enter.
+  await page.waitForTimeout(550);
+  await tabToId(page, "result-menu");
+  expect(await menuBtn.evaluate((el) => el.matches(":focus-visible"))).toBe(
+    true,
+  );
+  await page.keyboard.press("Enter");
+  await expect(result).toBeHidden();
+  await expect(page.locator("#start-screen")).toBeVisible();
 });
