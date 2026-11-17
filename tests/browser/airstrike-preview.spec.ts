@@ -253,7 +253,18 @@ test("the outline is visibly drawn, is free, and clears on Escape, right click, 
   await page.mouse.move(pointer.x, pointer.y);
   await expect.poll(async () => (await aim(page)).length).toBe(3);
   await page.getByRole("button", { name: /^Pause/ }).click();
-  await page.mouse.move(pointer.x, pointer.y);
+  // The pause banner is revealed by the 100 ms UI timer: wait for it, so the
+  // HTML is final before the first capture.
+  const banner = page.locator("#paused-banner");
+  await expect(banner).toBeVisible();
+  // Aim three tiles left of the centred pause card, so the capture shows only
+  // the battlefield (aiming survives the pause; the pointer still drives it).
+  const card = (await banner.boundingBox())!;
+  const game = (await page.locator("#game").boundingBox())!;
+  const tilePx = 40 * (await cameraTransform(page)).zoom;
+  const clear = { x: card.x - 3 * tilePx, y: card.y + card.height / 2 };
+  expect(clear.x - 3 * tilePx).toBeGreaterThan(game.x);
+  await page.mouse.move(clear.x, clear.y);
   await expect.poll(async () => (await aim(page)).length).toBe(3);
   await drawnSettled(page);
   const tiles = await aim(page);
@@ -266,6 +277,13 @@ test("the outline is visibly drawn, is free, and clears on Escape, right click, 
     width: right.x - left.x + 4 * half,
     height: 4 * half,
   };
+  // The capture must show only the battlefield, not the centred pause card.
+  expect(
+    clip.x + clip.width <= card.x ||
+      card.x + card.width <= clip.x ||
+      clip.y + clip.height <= card.y ||
+      card.y + card.height <= clip.y,
+  ).toBe(true);
   const outlinedA = await page.screenshot({ clip });
   const outlinedB = await page.screenshot({ clip });
   await page.keyboard.press("Escape");
