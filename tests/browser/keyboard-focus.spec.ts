@@ -147,8 +147,21 @@ test("Space on the page pauses once per press and never scrolls, even when held"
   await focusBody(page);
   await page.keyboard.press("PageDown");
   await expect.poll(scrollY).toBeGreaterThan(0);
-  await page.evaluate(() => window.scrollTo(0, 0));
+  // Chromium animates keyboard scrolling, so a positive scrollY only shows
+  // that the PageDown scroll started. Wait (within the normal expect deadline)
+  // until two readings 200 ms apart agree; otherwise the rest of the animation
+  // moves the page again after the reset below.
+  await expect
+    .poll(async () => {
+      const before = await scrollY();
+      await page.waitForTimeout(200);
+      return before > 0 && (await scrollY()) === before;
+    })
+    .toBe(true);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await expect.poll(scrollY).toBe(0);
+  // The reset holds, so any later scroll comes from the keys under test.
+  await expectNoScroll();
 
   await recordKeydowns(page);
   await focusBody(page);
