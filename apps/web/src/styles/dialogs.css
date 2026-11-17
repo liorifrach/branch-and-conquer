@@ -90,50 +90,94 @@
   color: #a8b996;
   margin-top: 10px;
 }
-.result-stats {
-  display: flex;
-  justify-content: center;
-  gap: 44px;
-  margin: 18px 0 24px;
-  padding-top: 14px;
-  border-top: 1px solid #ffffff1c;
+/* The result card is taller than the menu card: when it does not fit, scroll
+   the overlay instead of clipping the card. Auto block margins center it like
+   align-items does, but collapse to zero on overflow so its top stays visible. */
+#result-screen {
+  overflow-y: auto;
 }
-.result-stats strong {
-  display: block;
-  font-size: 26px;
+#result-screen > .start-card {
+  margin-block: auto;
+}
+.result-time {
+  font-size: 12px;
+  color: #a9c0d4;
+  margin: 14px 0 0;
+}
+.result-time strong {
   color: #e6f2ff;
-  font-weight: 600;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  margin-left: 4px;
 }
-.result-stats span {
-  display: block;
-  font-size: 10px;
-  letter-spacing: 0.8px;
+.result-summary {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 14px 0 20px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.result-summary caption {
+  text-align: left;
+  font-size: 9px;
+  letter-spacing: 2px;
+  font-weight: 600;
+  color: #96d0db;
   text-transform: uppercase;
+  padding-bottom: 6px;
+}
+.result-summary th,
+.result-summary td {
+  padding: 7px 0;
+  border-top: 1px solid #ffffff1a;
+}
+.result-summary thead th,
+.result-summary thead td {
+  border-top: 0;
+  padding-top: 0;
+  font-size: 10px;
+  font-weight: 600;
   color: #9bb4c9;
-  margin-top: 4px;
+}
+.result-summary th[scope="row"] {
+  text-align: left;
+  font-weight: 400;
+  color: #cdd8e3;
+}
+.result-summary th[scope="col"],
+.result-summary td {
+  text-align: right;
+}
+.result-summary th[scope="col"] {
+  width: 25%;
+}
+.result-summary tbody td {
+  font-size: 16px;
+  font-weight: 500;
+  color: #e6f2ff;
 }
 .result-card {
   position: relative;
   width: min(560px, 92vw);
-  padding: 28px 24px 24px;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
+  padding: 24px 26px 22px;
+  background: #081018cc;
+  border: 1px solid #ffffff1a;
+  box-shadow: 0 24px 80px #0008;
   text-align: center;
 }
 .result-kicker {
   display: block;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   letter-spacing: 3px;
 }
 .result-title {
   position: relative;
   display: block;
-  margin: 0 auto 18px;
-  padding: 12px 32px;
-  font-size: 76px;
+  margin: 0 auto 14px;
+  padding: 10px 24px;
+  font-size: clamp(44px, 5vw, 64px);
   font-weight: 700;
-  letter-spacing: 6px;
+  letter-spacing: 3px;
   line-height: 1;
   text-transform: uppercase;
   background: linear-gradient(
@@ -166,7 +210,7 @@
 .result-overlay #result-description {
   color: #cdd8e3;
   font-size: 14px;
-  max-width: 420px;
+  max-width: 440px;
   margin: 0 auto;
   text-shadow: 0 2px 8px #000c;
 }
@@ -312,7 +356,7 @@
 @keyframes result-slam {
   from {
     opacity: 0;
-    transform: scale(1.36) translateY(-6px);
+    transform: scale(0.88) translateY(-6px);
   }
   to {
     opacity: 1;
@@ -330,14 +374,14 @@
 @keyframes result-shake {
   0% {
     opacity: 0;
-    transform: scale(1.06);
+    transform: translate(0, 0);
   }
   20% {
     opacity: 1;
     transform: translate(-6px, 2px);
   }
   40% {
-    transform: translate(5px, -2px);
+    transform: translate(5px, 0);
   }
   60% {
     transform: translate(-3px, 1px);

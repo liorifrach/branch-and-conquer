@@ -71,3 +71,40 @@ Pages: ${links}
   files.set("releases.json", JSON.stringify(entries, null, 2) + "\n");
   return files;
 }
+
+/** Files for one verified archive update, including stable README image links. */
+export async function historyPublication({
+  entries,
+  capture,
+  image,
+  repository,
+  readRecordedImage,
+}) {
+  if (repository !== "dk8827/branch-and-conquer")
+    throw new Error("History belongs to the personal course repository");
+  const updated = addCapture(entries, capture, image);
+  const added = updated !== entries;
+  const latest = [...updated].sort((a, b) =>
+    b.capturedAt.localeCompare(a.capturedAt),
+  )[0];
+  if (!/^[a-f0-9]{40}$/.test(latest?.revision ?? ""))
+    throw new Error("Invalid latest production revision");
+  // A duplicate capture may have a different timestamp or image. Aliases must
+  // still reproduce the original archived evidence, never that retry's bytes.
+  const latestImage =
+    createHash("sha256").update(image).digest("hex") === latest.imageSha256
+      ? image
+      : await readRecordedImage(latest.revision);
+  addCapture([], latest, latestImage);
+  const files = added ? galleryFiles(updated, repository) : new Map();
+  if (added) {
+    files.set(
+      `captures/${capture.revision}.json`,
+      JSON.stringify(capture, null, 2) + "\n",
+    );
+    files.set(`images/${capture.revision}.jpg`, image);
+  }
+  files.set("images/latest.jpg", latestImage);
+  files.set("captures/latest.json", JSON.stringify(latest, null, 2) + "\n");
+  return { files, added, latestRevision: latest.revision };
+}

@@ -38,12 +38,17 @@ test("places objective and Select combat units above the fold and renders distin
   const result = page.locator("#result-screen");
   await expect(result).toBeVisible();
   await expect(result).toHaveAttribute("data-outcome", "victory");
-  await expect(page.locator("#result-title")).toHaveText("VICTORY");
+  await expect(page.locator("#result-kicker")).toHaveText(
+    "MISSION ACCOMPLISHED",
+  );
+  await expect(page.locator("#result-title")).toHaveText("Victory.");
+  await expect(result.locator(".result-summary")).toBeVisible();
   await expect(page.locator("#restart")).toBeVisible();
   await expect(page.locator("#result-menu")).toBeVisible();
 
-  // Play again and verify DEFEAT presentation.
-  await page.locator("#restart").click();
+  // Play again via keyboard (Enter on focused button) and verify DEFEAT presentation.
+  await page.locator("#restart").focus();
+  await page.keyboard.press("Enter");
   await expect(result).toBeHidden();
   await page.evaluate(async () => {
     const session = "/src/game/session.ts";
@@ -62,7 +67,9 @@ test("places objective and Select combat units above the fold and renders distin
   });
   await expect(result).toBeVisible();
   await expect(result).toHaveAttribute("data-outcome", "defeat");
-  await expect(page.locator("#result-title")).toHaveText("DEFEAT");
+  await expect(page.locator("#result-kicker")).toHaveText("COMMAND LOST");
+  await expect(page.locator("#result-title")).toHaveText("Command lost.");
+  await expect(result.locator(".result-summary")).toBeVisible();
   await expect(page.locator("#restart")).toBeVisible();
   await expect(page.locator("#result-menu")).toBeVisible();
 });

@@ -3,6 +3,7 @@ import { AIRSTRIKE_COST, MINE_COST } from "@bac/content";
 import { controlGroupBar } from "./ControlGroupPanel";
 import { buildButtons } from "./build-buttons";
 import { mainMenu } from "./main-menu";
+import { resultScreen } from "./result-screen";
 import { fullscreenButton } from "./fullscreen";
 import { settingsDialog } from "./settings-dialog";
 import { almanacDialog } from "./almanac";
@@ -53,7 +54,7 @@ export function mountLayout(root: HTMLElement): void {
   </main>
   <footer class="statusbar"><div><span class="status-dot"></span><span id="message" role="status">Ready to take the field.</span></div><button id="toggle-control-hint" type="button" aria-controls="control-hint" aria-expanded="true" hidden>Hide control hint</button></footer>
   ${mainMenu()}
-  <div id="result-screen" class="screen-overlay result-overlay" hidden><section class="start-card result-card"><span id="result-kicker" class="eyebrow result-kicker">SKIRMISH COMPLETE</span><h2 id="result-title" class="result-title">VICTORY</h2><p id="result-description"></p><div class="result-stats"><div><strong id="result-gathered">0</strong><span>Credits gathered</span></div><div><strong id="result-produced">0</strong><span>Units produced</span></div></div><div class="result-actions"><button id="restart" class="primary-button">Play again <span>↗</span></button><button id="result-menu" class="secondary-button result-menu">Main menu</button></div></section></div>
+  ${resultScreen()}
   ${helpDialog()}
   ${settingsDialog()}
   ${almanacDialog()}
