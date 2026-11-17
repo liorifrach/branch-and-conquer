@@ -9,3 +9,4 @@ export { createBattlefield } from "./maps/verdant-divide";
 export * from "./rules";
 export * from "./airstrikes";
 export * from "./buildings";
+export * from "./healing";
