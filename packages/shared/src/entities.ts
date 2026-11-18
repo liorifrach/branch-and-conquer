@@ -3,6 +3,7 @@ import type { PlayerId, Point } from "./world";
 export type EntityKind =
   | "headquarters"
   | "soldier"
+  | "artillery"
   | "tank"
   | "shielded-sentinel"
   | "harvester"
@@ -40,6 +41,12 @@ export interface UnitDefinition {
    */
   vision: number;
   shield: number;
+  /**
+   * A long-range weapon that relies on spotters: it fires only at enemies
+   * inside the weapon reach of one of its owner's other armed units or
+   * defenses, so its sight need not cover its range.
+   */
+  needsSpotter?: boolean;
 }
 
 export type Order =

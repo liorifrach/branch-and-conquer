@@ -6,11 +6,10 @@ const HALF_TILE_DIAGONAL = Math.ceil((TILE * Math.SQRT2) / 2);
 export function validateDefinitions(
   definitions: Record<EntityKind, UnitDefinition>,
 ): void {
-  // A target is observed when a tile it stands on is explored, and a weapon
-  // reaches a target's edge. Every weapon must reach the edge of the largest
-  // unit. A unit can stand anywhere on a tile, up to half a tile's diagonal
-  // from its centre, so a unit's sight covers that too; buildings stand on
-  // tile centres (measured in fog-of-war.test.ts).
+  // A target is observed when the tile it stands on is explored, and a
+  // weapon reaches a target's edge. A unit can stand anywhere on its tile, up
+  // to half a tile's diagonal from the tile's centre, so sight of at least
+  // range + the largest unit radius + that half diagonal always covers it.
   const largestUnit = Math.max(
     0,
     ...Object.values(definitions)
@@ -72,11 +71,17 @@ export function validateDefinitions(
       throw new Error(`Invalid ${kind} weapon`);
     if (definition.vision < 1)
       throw new Error(`Invalid ${kind}.vision: expected a positive sight`);
-    const sight =
-      definition.range +
-      largestUnit +
-      (definition.category === "unit" ? HALF_TILE_DIAGONAL : 0);
-    if (definition.damage > 0 && definition.vision < sight)
+    const sight = definition.range + largestUnit + HALF_TILE_DIAGONAL;
+    if (
+      definition.needsSpotter !== undefined &&
+      (typeof definition.needsSpotter !== "boolean" || definition.damage <= 0)
+    )
+      throw new Error(`Invalid ${kind}.needsSpotter`);
+    if (
+      definition.damage > 0 &&
+      !definition.needsSpotter &&
+      definition.vision < sight
+    )
       throw new Error(
         `Invalid ${kind}.vision: must see any unit its weapon can reach`,
       );

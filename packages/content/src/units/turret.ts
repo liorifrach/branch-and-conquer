@@ -15,6 +15,6 @@ export const turretDefinition: UnitDefinition = {
   damage: 12,
   range: 4000,
   cooldown: 10,
-  vision: 5000,
+  vision: 5500,
   shield: 0,
 };

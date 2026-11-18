@@ -21,6 +21,7 @@ import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
 import { repairCheck } from "../buildings/repair";
 import { canObserve } from "../observation";
+import { validateSell } from "./sell";
 
 export function validateCommand(
   state: GameState,
@@ -46,6 +47,7 @@ export function validateCommand(
     escort: ["entityIds", "targetId"],
     harvest: ["entityIds", "depositId"],
     stop: ["entityIds"],
+    sell: ["entityIds"],
   };
   if (
     typeof c.type !== "string" ||
@@ -81,6 +83,7 @@ export function validateCommand(
   if (c.type === "repair") return repairCheck(state, c.playerId, c.buildingId);
   if (c.type === "place-mine")
     return validateMine(state, c.playerId, c.sentinelId);
+  if (c.type === "sell") return validateSell(state, c.playerId, c.entityIds);
   if (c.type === "produce" || c.type === "cancel") {
     const hq = state.entities.find((e) => e.id === c.headquartersId);
     if (!hq || hq.owner !== c.playerId || hq.kind !== "headquarters")

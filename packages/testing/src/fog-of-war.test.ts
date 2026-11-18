@@ -111,7 +111,11 @@ describe("fog of war: exploration", () => {
     const centre = tileCenter(20, 14);
     const kinds = Object.keys(DEFINITIONS) as EntityKind[];
     let checked = 0;
-    for (const kind of kinds.filter((k) => DEFINITIONS[k].damage > 0)) {
+    // A weapon that needs spotters fires only inside its allies' reach,
+    // which its own test covers.
+    for (const kind of kinds.filter(
+      (k) => DEFINITIONS[k].damage > 0 && !DEFINITIONS[k].needsSpotter,
+    )) {
       const def = DEFINITIONS[kind];
       const offsets =
         def.category === "building"
@@ -149,14 +153,22 @@ describe("fog of war: exploration", () => {
   });
 
   it("refuses a definition whose sight would not cover its weapon's reach", () => {
-    // Sentinel range 3000 + Tank radius 300 + half a tile's diagonal (708).
+    // Sentinel range + the largest unit's radius + half a tile's diagonal.
+    const largest = Math.max(
+      ...Object.values(DEFINITIONS)
+        .filter((d) => d.category === "unit")
+        .map((d) => d.radius),
+    );
+    const least = DEFINITIONS.soldier.range + largest + 708;
     const sentinel = (vision: number) => () =>
       validateDefinitions({
         ...DEFINITIONS,
         soldier: { ...DEFINITIONS.soldier, vision },
       });
-    expect(sentinel(4008)).not.toThrow();
-    expect(sentinel(4007)).toThrow("must see any unit its weapon can reach");
+    expect(sentinel(least)).not.toThrow();
+    expect(sentinel(least - 1)).toThrow(
+      "must see any unit its weapon can reach",
+    );
     expect(sentinel(3000)).toThrow("vision");
   });
 });

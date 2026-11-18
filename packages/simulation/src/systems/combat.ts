@@ -18,7 +18,31 @@ export function inRange(
 }
 
 /**
- * The nearest living enemy within `range` that `entity`'s owner can observe.
+ * Whether `target` is inside the weapon reach of one of `owner`'s armed units
+ * or finished defenses, other than units that themselves need spotters. A
+ * weapon with `needsSpotter` fires only at such targets.
+ */
+export function spotted(
+  state: GameState,
+  owner: Entity["owner"],
+  target: Entity,
+): boolean {
+  return state.entities.some((e) => {
+    const def = DEFINITIONS[e.kind];
+    return (
+      e.owner === owner &&
+      e.health > 0 &&
+      e.construction === 0 &&
+      def.damage > 0 &&
+      !def.needsSpotter &&
+      inRange(e, target, def.range)
+    );
+  });
+}
+
+/**
+ * The nearest living enemy within `range` that `entity`'s owner can observe
+ * (and, for a weapon that needs spotters, that is spotted).
  * Units and defenses never acquire an enemy on unexplored ground, so automatic
  * targeting cannot reveal or follow what the shroud hides.
  */
@@ -33,7 +57,9 @@ export function nearestEnemy(
         e.owner !== entity.owner &&
         e.health > 0 &&
         inRange(entity, e, range) &&
-        canObserve(state, entity.owner, e),
+        canObserve(state, entity.owner, e) &&
+        (!DEFINITIONS[entity.kind].needsSpotter ||
+          spotted(state, entity.owner, e)),
     )
     .sort(
       (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
@@ -80,7 +106,10 @@ export function updateCombatUnit(
   if (target) {
     if (inRange(entity, target, def.range)) {
       entity.facing = Math.atan2(target.y - entity.y, target.x - entity.x);
-      if (entity.nextAttack <= state.tick) {
+      // A spotter-dependent weapon keeps its order but holds fire until one
+      // of its owner's other units has the target in reach.
+      const clear = !def.needsSpotter || spotted(state, entity.owner, target);
+      if (clear && entity.nextAttack <= state.tick) {
         applyDamage(target, def.damage, observer);
         entity.nextAttack = state.tick + def.cooldown;
         event(state, "shot", entity, target);

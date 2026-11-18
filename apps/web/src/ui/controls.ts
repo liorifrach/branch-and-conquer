@@ -8,6 +8,7 @@ import { toggleAttackMove } from "../input/attack-move";
 import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
 import { bindBuildButtons } from "./build-buttons";
+import { bindSellButton } from "./sell-button";
 import { bindMainMenu } from "./main-menu";
 import { bindSettings, openPausingDialog } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
@@ -47,6 +48,7 @@ export function bindControls(battle: BattleScene): void {
   });
   $("airstrike").addEventListener("click", toggleAirstrike);
   bindBuildButtons();
+  bindSellButton();
   $("attack-move").addEventListener("click", toggleAttackMove);
   $("help").addEventListener("click", () => openPausingDialog("help-dialog"));
   for (const kind of UNIT_KINDS)
