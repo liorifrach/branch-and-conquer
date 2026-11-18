@@ -76,7 +76,7 @@ Placement is limited to `BUILD_RADIUS_TILES` of the owner's headquarters and kee
 
 ## Navigation
 
-The 40×28 map uses deterministic breadth-first shortest paths on a uniform-cost grid. Rocks and building footprints block movement. Mobile units use circular occupancy, deterministic sidesteps, and periodic rerouting around occupied tiles. Group orders spread destinations.
+The 40×28 map uses deterministic breadth-first shortest paths on a uniform-cost grid. Rocks and building footprints block movement. Mobile units use circular occupancy, deterministic sidesteps, and periodic rerouting around occupied tiles. Group orders spread destinations. When another unit already stands on a unit's destination, the unit ends its move or attack-move order after 20 blocked ticks beside an idle unit within three tiles of that destination, instead of stepping back and forth; it then acts like any idle unit and fires at enemies within weapon range. A free destination is never given up this way. In large crowds, a free destination enclosed by idle units or a unit more than three tiles out can still keep its order.
 
 This implementation has limits worth considering when proposing navigation work: it has no formation planner, routes can be inefficient in dense traffic, and an open tile in a disconnected area can remain unreachable until the order is replaced or stopped. Move and attack-move orders aimed at rock or a building footprint resolve to a nearby open tile and complete there. Establish a reproducible scenario before treating a particular interaction as a confirmed defect.
 

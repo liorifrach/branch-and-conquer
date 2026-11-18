@@ -5,6 +5,10 @@ import { findPath, walkable } from "../pathfinding";
 import { isUnit } from "../buildings/occupancy";
 
 export const ARRIVAL_DISTANCE = 160;
+/** Blocked ticks before a unit re-plans or may settle in a crowd. */
+const BLOCKED_TICKS = 20;
+/** How far from its destination a blocked unit may settle beside idle units. */
+export const CROWD_ARRIVAL_DISTANCE = 3 * TILE;
 
 export function occupiedTiles(state: GameState, entity: Entity): Set<number> {
   return new Set(
@@ -30,16 +34,18 @@ export function move(
   if (
     entity.pathGoal !== goal ||
     entity.path.length === 0 ||
-    entity.blockedTicks >= 20
+    entity.blockedTicks >= BLOCKED_TICKS
   ) {
     entity.path = findPath(
       state,
       entity,
       destination,
-      entity.blockedTicks >= 20 ? occupiedTiles(state, entity) : undefined,
+      entity.blockedTicks >= BLOCKED_TICKS
+        ? occupiedTiles(state, entity)
+        : undefined,
     );
     entity.pathGoal = goal;
-    if (entity.blockedTicks >= 20 && entity.path.length === 0)
+    if (entity.blockedTicks >= BLOCKED_TICKS && entity.path.length === 0)
       entity.path = findPath(state, entity, destination);
     entity.blockedTicks = 0;
   }
@@ -58,21 +64,37 @@ export function move(
   const speed = Math.min(DEFINITIONS[entity.kind].speed, length);
   const dx = Math.round(((target.x - entity.x) / Math.max(length, 1)) * speed);
   const dy = Math.round(((target.y - entity.y) / Math.max(length, 1)) * speed);
+  const overlaps = (other: Entity, x: number, y: number): boolean =>
+    other.id !== entity.id &&
+    isUnit(other) &&
+    Math.hypot(other.x - x, other.y - y) <
+      DEFINITIONS[other.kind].radius + DEFINITIONS[entity.kind].radius;
   const canOccupy = (x: number, y: number): boolean => {
     if (!walkable(state, Math.floor(x / TILE), Math.floor(y / TILE)))
       return false;
-    return !state.entities.some(
-      (e) =>
-        e.id !== entity.id &&
-        isUnit(e) &&
-        Math.hypot(e.x - x, e.y - y) <
-          DEFINITIONS[e.kind].radius + DEFINITIONS[entity.kind].radius,
-    );
+    return !state.entities.some((e) => overlaps(e, x, y));
   };
   let chosen: Point | null = null;
   if (canOccupy(entity.x + dx, entity.y + dy))
     chosen = { x: entity.x + dx, y: entity.y + dy };
   else {
+    entity.blockedTicks++;
+    // Another unit already stands on the destination and an idle unit blocks
+    // the way: settle here instead of stepping back and forth forever.
+    // Moving blockers and a free destination still get the sidesteps and the
+    // re-plan around units, so traffic keeps flowing and free spots are used.
+    if (
+      entity.blockedTicks >= BLOCKED_TICKS &&
+      distance(entity, destination) <= CROWD_ARRIVAL_DISTANCE &&
+      state.entities.some((e) => overlaps(e, destination.x, destination.y)) &&
+      state.entities.some(
+        (e) =>
+          e.order.type === "idle" && overlaps(e, entity.x + dx, entity.y + dy),
+      )
+    ) {
+      entity.path = [];
+      return true;
+    }
     // Deterministic sidesteps and backoff let head-on traffic yield without physics timing.
     const sign = entity.id % 2 === 0 ? 1 : -1;
     const offsets = [
@@ -86,7 +108,6 @@ export function move(
         break;
       }
     }
-    entity.blockedTicks++;
   }
   if (chosen) {
     entity.facing = Math.atan2(chosen.y - entity.y, chosen.x - entity.x);
