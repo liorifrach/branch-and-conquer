@@ -1,6 +1,7 @@
 import {
   TICKS_PER_SECOND,
   TILE,
+  type BuildingKind,
   type CommandResult,
   type ConstructibleKind,
   type GameState,
@@ -40,7 +41,7 @@ export function buildCooldownRemaining(
 
 /** Every tile a building of `kind` would cover if placed on (tileX, tileY). */
 export function footprintTiles(
-  kind: ConstructibleKind,
+  kind: BuildingKind,
   tileX: number,
   tileY: number,
 ): { x: number; y: number }[] {

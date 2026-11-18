@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import type { Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { distance, isUnit } from "@bac/simulation";
+import { distance, isBuilding, isUnit } from "@bac/simulation";
 import {
   cancelPlacement,
   handlePlacementClick,
@@ -286,7 +286,10 @@ export class BattlefieldInput {
         issue({
           type: view.attackMode ? "attack-move" : "move",
           entityIds: units.map((e) => e.id),
-          destination,
+          destination:
+            target && isBuilding(target)
+              ? { x: target.x, y: target.y }
+              : destination,
         });
     }
     this.marker = { x: world.x, y: world.y, tick: view.state.tick };
