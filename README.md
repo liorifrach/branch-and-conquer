@@ -83,6 +83,10 @@ Play your change as well. Use `pnpm benchmark` for performance work and `pnpm te
 
 ## Play
 
+Elapsed match time stays in the top bar while you scroll the command panel. The clock pauses with the match and resets when you restart. Use the mouse wheel over the battlefield to zoom toward the point under the pointer; near map edges, the camera keeps the view inside its bounds.
+
+The camera controls above the minimap show the current zoom percentage. Use **− / +** to zoom around the center of your view, or **Fit map** to see the entire battlefield. Fit map keeps the overview complete when you resize the window; moving or zooming the camera returns to normal navigation. Tab between the buttons and press Enter or Space to activate them. These controls also work while paused and while inspecting a completed match.
+
 Harvesters collect crystals and deliver them automatically. Use the command panel to produce harvesters, Sentinels, Tanks and Medics. A Medic fights weakly, but it heals the most wounded troops around it with every shot and keeps treating them between fights. Destroy the red headquarters to win.
 
 | Control                                | Action                                             |
@@ -105,6 +109,7 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | WASD or arrows / mouse wheel           | Pan / zoom                                         |
 | Click or drag the minimap              | Move the camera                                    |
 | H / Escape                             | Focus headquarters / clear selection               |
+| B                                      | Return to the view left by H or Headquarters       |
 | Space                                  | Pause; restart is available in the pause panel     |
 
 Turrets and Sniper Towers can be placed on open ground within 8 tiles of your headquarters. A Turret takes 12 seconds to build and a Sniper Tower 15; each stays inactive until finished, and a player can place one building every 20 seconds, so defenses need to be planned ahead. A Sniper Tower reaches 7 tiles, much farther than a Turret, but fires one heavy shot every 4 seconds; the ring on its platform shows the reload, and a group that rushes it in between can destroy it. Units path around buildings, and enemies can destroy them with weapons or airstrikes. Damaged buildings can be repaired: the price is proportional to the damage, health returns over 10 seconds, and each building can be repaired again 30 seconds after a repair starts.
