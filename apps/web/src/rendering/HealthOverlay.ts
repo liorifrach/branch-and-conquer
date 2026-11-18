@@ -1,23 +1,31 @@
 import Phaser from "phaser";
 import type { GameState, Point } from "@bac/shared";
-import { isBuilding } from "@bac/simulation";
 import { entitySheet } from "../art/units3d";
 import { WORLD_TO_SCREEN } from "./metrics";
 import { placeHealthLabel } from "./health-label-layout";
 
 const FONT = "battlefield-health-digits";
 const GLYPHS = "0123456789/";
-const CELL = 16;
+const CELL = 12;
+// Keep the display in screen pixels so zooming does not inflate the labels.
+// This fixed-width atlas uses the cell width as its native font size.
+const GLYPH_ADVANCE_PX = 5.5;
+const SIDE_PADDING = 5;
+const PANEL_HEIGHT = 17;
+const TRACK_HEIGHT = 2;
+const TRACK_INSET = 3;
 
 function installDigits(scene: Phaser.Scene): void {
   if (scene.cache.bitmapFont.has(FONT)) return;
   const texture = scene.textures.createCanvas(FONT, CELL * GLYPHS.length, 24)!;
   const context = texture.context;
-  context.font = "bold 21px Arial, sans-serif";
+  context.font = "bold 19px Menlo, Consolas, monospace";
   context.textAlign = "center";
-  context.fillStyle = "white";
-  for (const [i, char] of [...GLYPHS].entries())
-    context.fillText(char, CELL * (i + 0.5), 20);
+  context.fillStyle = "#fff";
+  for (const [i, char] of [...GLYPHS].entries()) {
+    const x = CELL * (i + 0.5);
+    context.fillText(char, x, 18);
+  }
   texture.refresh();
   const data = Phaser.GameObjects.RetroFont.Parse(scene, {
     image: FONT,
@@ -50,13 +58,13 @@ export class HealthOverlay {
     const pixel = 1 / zoom;
     const occupied: ReturnType<typeof placeHealthLabel>[] = [];
     const live = new Set<number>();
+    const bodyHeight = entitySheet("headquarters")?.height ?? 53;
     for (const entity of state.entities) {
+      if (entity.kind !== "headquarters") continue;
       live.add(entity.id);
       const start = previous.get(entity.id) ?? entity;
       const x = (start.x + (entity.x - start.x) * blend) * WORLD_TO_SCREEN;
       const y = (start.y + (entity.y - start.y) * blend) * WORLD_TO_SCREEN;
-      const sheet = entitySheet(entity.kind);
-      const bodyHeight = sheet?.height ?? (isBuilding(entity) ? 30 : 20);
       const anchorY = y - bodyHeight - 4 * pixel;
       let label = this.labels.get(entity.id);
       if (
@@ -70,17 +78,27 @@ export class HealthOverlay {
       }
       if (!label) {
         label = this.scene.add
-          .bitmapText(0, 0, FONT, "", 10)
+          .bitmapText(0, 0, FONT, "", GLYPH_ADVANCE_PX)
           .setDepth(10001)
           .setName(`health-${entity.id}`);
         this.labels.set(entity.id, label);
       }
-      label
-        .setVisible(true)
-        .setText(`${entity.health}/${entity.maxHealth}`)
-        .setScale(pixel);
-      const width = Math.max(label.width + 6 * pixel, 32 * pixel);
-      const height = (entity.maxShield ? 22 : 19) * pixel;
+      const current = String(entity.health);
+      const maximum = String(entity.maxHealth);
+      const value = `${current}/${maximum}`;
+      if (label.text !== value) {
+        label
+          .setText(value)
+          .setCharacterTint(0, current.length, 0, 0xf1f5ee)
+          .setCharacterTint(current.length, -1, 0, 0xb4c2b9);
+      }
+      label.setVisible(true).setScale(pixel);
+      // Reserve the full-health width so the panel does not resize on damage.
+      const width =
+        Math.ceil(
+          (maximum.length * 2 + 1) * GLYPH_ADVANCE_PX + SIDE_PADDING * 2,
+        ) * pixel;
+      const height = (PANEL_HEIGHT + (entity.maxShield > 0 ? 3 : 0)) * pixel;
       const box = placeHealthLabel(
         x,
         anchorY,
@@ -94,38 +112,37 @@ export class HealthOverlay {
         Math.abs(cx - x) > 3 * pixel ||
         Math.abs(box.bottom - anchorY) > 3 * pixel
       ) {
-        g.lineStyle(pixel, 0xc3d0ba, 0.65);
-        g.lineBetween(x, anchorY, cx, box.bottom - pixel);
+        g.lineStyle(pixel, 0xaebeb4, 0.5);
+        g.lineBetween(x, anchorY, cx, box.bottom);
       }
-      g.fillStyle(0x101b14, 0.9);
-      g.fillRect(
-        box.left + pixel,
-        box.top + pixel,
-        width - 2 * pixel,
-        height - 2 * pixel,
-      );
+      g.fillStyle(0x111a18, 0.97);
+      g.fillRoundedRect(box.left, box.top, width, height, 3 * pixel);
+      g.lineStyle(pixel, 0x789187, 0.45);
+      g.strokeRoundedRect(box.left, box.top, width, height, 3 * pixel);
       label.setPosition(cx - label.width / 2, box.top + pixel);
-      const barWidth = width - 6 * pixel;
-      const barX = box.left + 3 * pixel;
-      const barY = box.top + 14 * pixel;
-      g.fillStyle(0x475449);
-      g.fillRect(barX, barY, barWidth, 3 * pixel);
-      g.fillStyle(entity.owner === 0 ? 0x89c9de : 0xf18c78);
-      g.fillRect(
-        barX,
-        barY,
-        (barWidth * entity.health) / entity.maxHealth,
-        3 * pixel,
+
+      const trackX = box.left + TRACK_INSET * pixel;
+      const trackY = box.top + 12 * pixel;
+      const trackWidth = width - 2 * TRACK_INSET * pixel;
+      const trackHeight = TRACK_HEIGHT * pixel;
+      this.drawTrack(
+        g,
+        trackX,
+        trackY,
+        trackWidth,
+        trackHeight,
+        entity.health / entity.maxHealth,
+        entity.owner === 0 ? 0x89c9de : 0xf18c78,
       );
       if (entity.maxShield > 0) {
-        g.fillStyle(0x1d3540);
-        g.fillRect(barX, barY + 4 * pixel, barWidth, 2 * pixel);
-        g.fillStyle(0x5bc0eb);
-        g.fillRect(
-          barX,
-          barY + 4 * pixel,
-          (barWidth * entity.shield) / entity.maxShield,
-          2 * pixel,
+        this.drawTrack(
+          g,
+          trackX,
+          trackY + 3 * pixel,
+          trackWidth,
+          trackHeight,
+          entity.shield / entity.maxShield,
+          0x5bc0eb,
         );
       }
     }
@@ -136,6 +153,21 @@ export class HealthOverlay {
       }
     }
   }
+  private drawTrack(
+    g: Phaser.GameObjects.Graphics,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    fraction: number,
+    color: number,
+  ): void {
+    g.fillStyle(0x34453f);
+    g.fillRect(x, y, width, height);
+    g.fillStyle(color);
+    g.fillRect(x, y, width * Phaser.Math.Clamp(fraction, 0, 1), height);
+  }
+
   reset(): void {
     for (const label of this.labels.values()) label.destroy();
     this.labels.clear();

@@ -143,6 +143,44 @@ export class EntityRenderer {
           );
         }
       }
+      if (
+        entity.kind !== "headquarters" &&
+        (selected ||
+          entity.health < entity.maxHealth ||
+          entity.shield < entity.maxShield ||
+          isBuilding(entity))
+      ) {
+        const building = isBuilding(entity);
+        const width = building ? 32 : entity.kind === "tank" ? 36 : 27;
+        const barY = y - (sheet ? sheet.height + 6 : building ? 30 : 20);
+        g.fillStyle(0x0a1715, 0.9);
+        g.fillRect(
+          x - width / 2 - 1,
+          barY - 1,
+          width + 2,
+          entity.maxShield > 0 ? 8 : 5,
+        );
+        g.fillStyle(entity.owner === 0 ? 0x89c9de : 0xf18c78);
+        g.fillRect(
+          x - width / 2,
+          barY,
+          width * Math.max(0, entity.health / entity.maxHealth),
+          3,
+        );
+        if (entity.maxShield > 0) {
+          g.fillStyle(0x1d3540, 0.95);
+          g.fillRect(x - width / 2, barY + 4, width, 2);
+          if (entity.shield > 0) {
+            g.fillStyle(0x5bc0eb);
+            g.fillRect(
+              x - width / 2,
+              barY + 4,
+              width * Math.max(0, entity.shield / entity.maxShield),
+              2,
+            );
+          }
+        }
+      }
       if (DEFINITIONS[entity.kind].behavior === "harvest" && entity.cargo > 0) {
         g.fillStyle(0xd9e895);
         g.fillRect(x - 12, y + 23, (24 * entity.cargo) / HARVEST_CAPACITY, 2);
