@@ -32,6 +32,8 @@ function siege() {
     red("tank", 3 * TILE, -TILE),
     red("tank", 2500, 2000),
     red("soldier", 0, BASE_BLAST_RADIUS - 300),
+    // The hardest escape: a Tank against the headquarters' wall.
+    red("tank", 0, 2 * TILE),
   ];
   const reinforcement = red("soldier", BASE_BLAST_RADIUS + 3 * TILE, 0);
   reinforcement.order = {

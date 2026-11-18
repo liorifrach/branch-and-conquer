@@ -97,7 +97,7 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | Damaged building → Repair              | Restore health over 10 s (cost scales with damage) |
 | Sell (units or buildings near base)    | Refund half the price, scaled by health and shield |
 | Headquarters → Airstrike → left click  | Call a three-missile flyover (150 credits)         |
-| Headquarters → Base Blast (twice)      | Once per match: 200 damage in 4 tiles, after 3 s   |
+| Headquarters → Base Blast (twice)      | Once per match: 200 damage in 6 tiles, after 4 s   |
 | Headquarters selected + right click    | Set the rally point for new combat units           |
 | E, then click / X                      | Attack move / stop                                 |
 | Shift + 1–9 / 1–9                      | Save / select a control group                      |

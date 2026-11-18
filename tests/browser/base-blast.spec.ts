@@ -9,7 +9,8 @@ type Entity = {
   health: number;
 };
 
-const RADIUS = 4000;
+const RADIUS = 6000;
+const CHARGE_TICKS = 80;
 
 const snapshot = (page: Page) =>
   page.evaluate(() => window.__BAC__!.snapshot().state);
@@ -112,7 +113,7 @@ test("a confirmed Base Blast charges a visible zone, the opponent retreats and u
   // Detonation: run the remaining charge through the normal tick path, with
   // the computer opponent deciding every tick.
   const now = (await snapshot(page)).tick;
-  await advance(page, started + 60 - now - 1);
+  await advance(page, started + CHARGE_TICKS - now - 1);
   const before = await entities(page);
   for (const unit of before.filter(
     (e) => e.owner === 1 && e.kind === "soldier",

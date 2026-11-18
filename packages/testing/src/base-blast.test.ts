@@ -100,6 +100,17 @@ describe("Base Blast", () => {
     for (const e of state.entities) expect(e.health).toBe(after.get(e.id));
   });
 
+  it("reaches every mobile unit that can fire on the headquarters, except Artillery", () => {
+    // A unit fires on the headquarters from its range plus the headquarters'
+    // radius, measured from its center (inRange in combat.ts).
+    const hqRadius = DEFINITIONS.headquarters.radius;
+    for (const kind of Object.keys(DEFINITIONS) as Entity["kind"][]) {
+      const def = DEFINITIONS[kind];
+      if (def.speed === 0 || def.damage <= 0 || kind === "artillery") continue;
+      expect(def.range + hqRadius, kind).toBeLessThan(BASE_BLAST_RADIUS);
+    }
+  });
+
   it("can be used once per match and only from your own headquarters", () => {
     const { state, hq } = siege();
     const red = headquarters(state, 1)!;
