@@ -3,6 +3,7 @@ import type { Point } from "@bac/shared";
 import type { BattlefieldInput } from "../input/BattlefieldInput";
 import { view } from "../game/session";
 import { createEntityTextures, createGround } from "../art";
+import { HealthOverlay } from "./HealthOverlay";
 import { EntityRenderer } from "./EntityRenderer";
 import { EffectsRenderer } from "./EffectsRenderer";
 import { RallyRenderer } from "./RallyRenderer";
@@ -12,12 +13,15 @@ import { TerrainRenderer } from "./TerrainRenderer";
 import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
+import { targetingAirstrike } from "../input/airstrike";
+import { drawRangeRings, rangeRings } from "./range-rings";
 export class BattlefieldRenderer {
   private ground: Phaser.GameObjects.Image;
   private readonly overlays: Phaser.GameObjects.Graphics;
   /** Drawn on the ground, under units and terrain objects (heal auras). */
   private readonly groundMarks: Phaser.GameObjects.Graphics;
   private readonly entities: EntityRenderer;
+  private readonly health: HealthOverlay;
   private readonly terrain: TerrainRenderer;
   private readonly effects = new EffectsRenderer();
   private readonly rally = new RallyRenderer();
@@ -32,6 +36,7 @@ export class BattlefieldRenderer {
     this.overlays = scene.add.graphics().setDepth(10000);
     this.groundMarks = scene.add.graphics().setDepth(-0.5);
     this.entities = new EntityRenderer(scene);
+    this.health = new HealthOverlay(scene);
   }
   render(
     previousPositions: ReadonlyMap<number, Point>,
@@ -70,6 +75,22 @@ export class BattlefieldRenderer {
     drawMines(g, state.mines);
     const placing = placingBuilding();
     if (placing) drawPlacementPreview(g, state, placing, hoveredTile());
+    drawRangeRings(
+      g,
+      rangeRings(
+        state.entities.filter((e) => view.selected.includes(e.id)),
+        {
+          hidden: !!placing || targetingAirstrike(),
+          position: (e) => {
+            const previous = previousPositions.get(e.id) ?? e;
+            return {
+              x: previous.x + (e.x - previous.x) * interpolation,
+              y: previous.y + (e.y - previous.y) * interpolation,
+            };
+          },
+        },
+      ),
+    );
     this.rally.render(g);
     if (feedback.box) {
       g.fillStyle(0xbad787, 0.12);
@@ -104,11 +125,13 @@ export class BattlefieldRenderer {
         feedback.marker.y + 4,
       );
     }
+    this.health.render(state, previousPositions, interpolation, g);
     this.effects.render(state, g);
     drawAirstrikes(g, state, interpolation);
   }
   reset(): void {
     this.entities.reset();
+    this.health.reset();
     this.effects.reset();
     this.ground.destroy();
     this.scene.textures.remove("battlefield");
