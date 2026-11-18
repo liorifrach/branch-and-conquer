@@ -8,7 +8,7 @@ import { setOrder } from "../orders";
 import { move } from "./movement";
 import { canObserve } from "../observation";
 import { releaseHealPulse, treatWounded } from "./healing";
-import { updateSiegeUnit } from "./siege";
+import { spotted } from "./siege";
 
 export function inRange(
   entity: Entity,
@@ -19,7 +19,8 @@ export function inRange(
 }
 
 /**
- * The nearest living enemy within `range` that `entity`'s owner can observe.
+ * The nearest living enemy within `range` that `entity`'s owner can observe
+ * (for a weapon that needs a spotter, that its side currently sees).
  * Units and defenses never acquire an enemy on unexplored ground, so automatic
  * targeting cannot reveal or follow what the shroud hides.
  */
@@ -34,7 +35,9 @@ export function nearestEnemy(
         e.owner !== entity.owner &&
         e.health > 0 &&
         inRange(entity, e, range) &&
-        canObserve(state, entity.owner, e),
+        canObserve(state, entity.owner, e) &&
+        (!DEFINITIONS[entity.kind].needsSpotter ||
+          spotted(state, entity.owner, e)),
     )
     .sort(
       (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
@@ -47,10 +50,6 @@ export function updateCombatUnit(
   observer?: DamageObserver,
 ): void {
   const def = DEFINITIONS[entity.kind];
-  if (def.needsSpotter) {
-    updateSiegeUnit(state, entity, observer);
-    return;
-  }
   let target: Entity | undefined;
   if (entity.order.type === "escort") {
     const harvester = escortTarget(state, entity.owner, entity.order.targetId);
@@ -85,7 +84,10 @@ export function updateCombatUnit(
   if (target) {
     if (inRange(entity, target, def.range)) {
       entity.facing = Math.atan2(target.y - entity.y, target.x - entity.x);
-      if (entity.nextAttack <= state.tick) {
+      // No spotter, no fire: a weapon that needs a spotter keeps its order
+      // but holds fire until its side currently sees the target.
+      const clear = !def.needsSpotter || spotted(state, entity.owner, target);
+      if (clear && entity.nextAttack <= state.tick) {
         applyDamage(target, def.damage, observer);
         entity.nextAttack = state.tick + def.cooldown;
         event(state, "shot", entity, target);

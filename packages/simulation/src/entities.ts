@@ -41,7 +41,6 @@ export function spawnEntity(
     repair: null,
     nextRepairTick: 0,
     nextHealTick: 0,
-    fireMission: null,
   };
   state.entities.push(entity);
   return entity;

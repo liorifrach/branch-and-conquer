@@ -89,12 +89,19 @@ export class Minimap {
    */
   render(state: GameState, now: number): void {
     const area = this.camera()?.visibleArea();
-    const key = `${state.tick}|${area ? `${area.x},${area.y},${area.width}` : ""}`;
-    if (key === this.lastKey && this.terrainMap === state.map) return;
+    const view = area ? `${area.x},${area.y},${area.width}` : "";
+    // The observed state is a fresh object each frame, so compare stable
+    // parts: the terrain array, the tick and how much has been explored
+    // (exploration can change without a tick, as staged in tests).
+    let discovered = 0;
+    for (const tile of state.explored[0]) discovered += tile;
+    const key = `${state.tick}|${discovered}|${view}`;
+    const sameMap = this.terrainMap?.terrain === state.map.terrain;
+    if (key === this.lastKey && sameMap) return;
     if (
-      this.terrainMap?.terrain === state.map.terrain &&
+      sameMap &&
       now - this.lastDraw < 100 &&
-      key.split("|")[1] === this.lastKey.split("|")[1]
+      view === this.lastKey.split("|")[2]
     )
       return;
     this.lastKey = key;

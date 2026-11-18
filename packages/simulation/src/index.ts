@@ -9,13 +9,7 @@ export { step } from "./step";
 export { airstrikeAvailability } from "./systems/airstrikes";
 export { serialize, restore, hashState } from "./serialization";
 export { isExplored, revealVision, seesTile } from "./systems/vision";
-export {
-  SHELLING_TICKS,
-  siegeStatus,
-  spotted,
-  tooClose,
-  type SiegeStatus,
-} from "./systems/siege";
+export { siegeStatus, spotted } from "./systems/siege";
 export {
   canObserve,
   HIDDEN_SOURCE,

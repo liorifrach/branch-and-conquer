@@ -2,11 +2,8 @@ import type { Entity, GameState } from "@bac/shared";
 import { siegeStatus } from "@bac/simulation";
 import { DEFINITIONS, HARVEST_CAPACITY } from "@bac/content";
 const SIEGE_LABELS = {
-  firing: "Firing on target",
-  shelling: "Shelling last spotted position",
+  firing: "Engaging enemy",
   "needs-spotter": "Holding fire · needs a spotter",
-  "too-close": "Holding fire · target too close",
-  "out-of-range": "Holding fire · target out of range",
 } as const;
 
 /**
