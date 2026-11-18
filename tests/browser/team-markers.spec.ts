@@ -68,14 +68,18 @@ test("the paused minimap and battlefield use the persistent team marker setting"
   // Read the minimap after the dialog's backdrop blur is gone. The match
   // underneath remains paused, so a settings change alone must redraw it.
   await closeSettings();
-  await expect.poll(() => markerPixels(page)).toBeGreaterThan(15);
+  // SwiftShader readback at 1920×1080 can finish after the default 5 s
+  // poll window even when the updated minimap is already visible.
+  await expect
+    .poll(() => markerPixels(page), { timeout: 20_000 })
+    .toBeGreaterThan(15);
   expect(await page.evaluate(() => window.__BAC__!.snapshot().state.tick)).toBe(
     tick,
   );
   await openSettings();
   await marks.uncheck();
   await closeSettings();
-  await expect.poll(() => markerPixels(page)).toBe(0);
+  await expect.poll(() => markerPixels(page), { timeout: 20_000 }).toBe(0);
   await openSettings();
   await marks.check();
   await closeSettings();
