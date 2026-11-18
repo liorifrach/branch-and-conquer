@@ -21,6 +21,7 @@ import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
 import { repairCheck } from "../buildings/repair";
 import { validateSell } from "./sell";
+import { validatePatrol } from "./patrol";
 
 export function validateCommand(
   state: GameState,
@@ -42,6 +43,7 @@ export function validateCommand(
     "set-rally": ["headquartersId", "destination"],
     move: ["entityIds", "destination"],
     "attack-move": ["entityIds", "destination"],
+    patrol: ["entityIds", "destination"],
     attack: ["entityIds", "targetId"],
     escort: ["entityIds", "targetId"],
     harvest: ["entityIds", "depositId"],
@@ -109,9 +111,15 @@ export function validateCommand(
     return { ok: true };
   }
   if (
-    !["move", "attack-move", "attack", "escort", "harvest", "stop"].includes(
-      c.type as string,
-    )
+    ![
+      "move",
+      "attack-move",
+      "attack",
+      "escort",
+      "harvest",
+      "stop",
+      "patrol",
+    ].includes(c.type as string)
   )
     return { ok: false, reason: "Unknown order." };
   if (
@@ -140,7 +148,7 @@ export function validateCommand(
       ok: false,
       reason: "Select Sentinels and a friendly Harvester to escort.",
     };
-  if (c.type === "move" || c.type === "attack-move") {
+  if (c.type === "move" || c.type === "attack-move" || c.type === "patrol") {
     const p = c.destination as Point | undefined;
     if (
       !p ||
@@ -152,6 +160,7 @@ export function validateCommand(
       p.y >= state.map.height * TILE
     )
       return { ok: false, reason: "Destination is outside the battlefield." };
+    if (c.type === "patrol") return validatePatrol(state, units, p);
   }
   if (
     c.type === "attack" &&

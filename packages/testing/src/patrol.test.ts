@@ -1,0 +1,129 @@
+import { expect, it } from "vitest";
+import { tileCenter } from "@bac/content";
+import {
+  createGame,
+  hashState,
+  restore,
+  serialize,
+  step,
+  submitCommand,
+} from "@bac/simulation";
+import type { GameState, PlayerId } from "@bac/shared";
+import { advance } from "./index";
+
+function fixture(owner: PlayerId) {
+  const state = createGame();
+  state.map.terrain.fill(0);
+  const units = state.entities.filter((entity) => entity.owner === owner);
+  const soldiers = units.filter(({ kind }) => kind === "soldier");
+  const harvester = units.find(({ kind }) => kind === "harvester")!;
+  Object.assign(soldiers[0]!, tileCenter(15, 4));
+  Object.assign(soldiers[1]!, tileCenter(15, 6));
+  return { state, soldiers, harvester };
+}
+
+const patrol = (state: GameState, playerId: PlayerId, entityIds: number[]) =>
+  submitCommand(state, {
+    type: "patrol",
+    playerId,
+    tick: state.tick,
+    entityIds,
+    destination: tileCenter(20, 5),
+  });
+
+it.each([0, 1] as const)(
+  "repeats both legs for player %s and preserves the Harvester task",
+  (owner) => {
+    const { state, soldiers, harvester } = fixture(owner);
+    const selected = soldiers.slice(0, 2);
+    const ids = [...selected, harvester].map(({ id }) => id);
+    expect(patrol(state, owner, ids)).toEqual({ ok: true });
+    step(state);
+    expect(harvester.order.type).toBe("harvest");
+    expect(selected.map(({ order }) => order)).toEqual(
+      [4, 6].map((y) => ({
+        type: "patrol",
+        origin: tileCenter(15, y),
+        destination: tileCenter(20, 5),
+        returning: false,
+      })),
+    );
+    const resumed = restore(serialize(state));
+    const replay = fixture(owner).state;
+    expect(patrol(replay, owner, ids).ok).toBe(true);
+    step(replay);
+    const reversals = selected.map(() => 0);
+    for (let tick = 0; tick < 300; tick++) {
+      const previous = selected.map(({ order }) => order);
+      step(state);
+      step(resumed);
+      step(replay);
+      selected.forEach(({ order }, index) => {
+        if (order !== previous[index]) reversals[index]!++;
+      });
+    }
+    expect(reversals.every((count) => count >= 3)).toBe(true);
+    expect(hashState(resumed)).toBe(hashState(state));
+    expect(hashState(replay)).toBe(hashState(state));
+  },
+);
+
+it("fires during the patrol, resumes the route, and accepts replacement orders", () => {
+  const { state, soldiers } = fixture(0);
+  const unit = soldiers[0]!;
+  const enemy = state.entities.find(
+    (e) => e.owner === 1 && e.kind === "soldier",
+  )!;
+  Object.assign(enemy, tileCenter(16, 4));
+  enemy.health = 1;
+  expect(patrol(state, 0, [unit.id]).ok).toBe(true);
+  const origin = { x: unit.x, y: unit.y };
+  step(state);
+  expect(enemy.health).toBeLessThanOrEqual(0);
+  expect(unit).toMatchObject(origin);
+  advance(state, 10);
+  expect(unit.order).toMatchObject({ type: "patrol", returning: false });
+  expect(unit.x).toBeGreaterThan(origin.x);
+  expect(
+    submitCommand(state, {
+      type: "move",
+      playerId: 0,
+      tick: state.tick,
+      entityIds: [unit.id],
+      destination: tileCenter(18, 4),
+    }).ok,
+  ).toBe(true);
+  step(state);
+  expect(unit.order.type).toBe("move");
+  expect(patrol(state, 0, [unit.id]).ok).toBe(true);
+  step(state);
+  expect(
+    submitCommand(state, {
+      type: "stop",
+      playerId: 0,
+      tick: state.tick,
+      entityIds: [unit.id],
+    }).ok,
+  ).toBe(true);
+  step(state);
+  expect(unit.order.type).toBe("idle");
+});
+
+it("rejects illegal orders and ends a patrol if an endpoint becomes blocked", () => {
+  const { state, soldiers, harvester } = fixture(0);
+  const { id } = soldiers[0]!;
+  const index = 5 * state.map.width + 20;
+  state.map.terrain[index] = 1;
+  expect(patrol(state, 0, [id])).toEqual({
+    ok: false,
+    reason: "Choose a reachable patrol destination.",
+  });
+  expect(patrol(state, 0, [harvester.id]).ok).toBe(false);
+  expect(patrol(state, 1, [id]).ok).toBe(false);
+  state.map.terrain[index] = 0;
+  expect(patrol(state, 0, [id]).ok).toBe(true);
+  step(state);
+  state.map.terrain[index] = 1;
+  step(state);
+  expect(soldiers[0]!.order.type).toBe("idle");
+});

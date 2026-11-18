@@ -6,6 +6,7 @@ import { distance } from "../geometry";
 import { event } from "../events";
 import { setOrder } from "../orders";
 import { move } from "./movement";
+import { advancePatrol } from "./patrol";
 import { releaseHealPulse, treatWounded } from "./healing";
 
 export function inRange(
@@ -77,7 +78,12 @@ export function updateCombatUnit(
     } else move(state, entity, target);
   } else {
     treatWounded(state, entity);
-    if (entity.order.type === "move" || entity.order.type === "attack-move") {
+    if (entity.order.type === "patrol")
+      advancePatrol(state, entity, entity.order);
+    else if (
+      entity.order.type === "move" ||
+      entity.order.type === "attack-move"
+    ) {
       if (move(state, entity, entity.order.destination))
         setOrder(entity, { type: "idle" });
     }

@@ -18,6 +18,7 @@ import { selectedUnits, stopSelected } from "./selection";
 import { rallySelectedHeadquarters } from "./rally";
 import { focusedControl, isUsable } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
+import { handlePatrolClick } from "./patrol";
 import {
   assignControlGroup,
   controlGroupSlot,
@@ -94,6 +95,10 @@ export class BattlefieldInput {
       if (placingBuilding()) {
         cancelPlacement();
         view.message = "Construction cancelled.";
+        return;
+      }
+      if (view.patrolMode) {
+        view.patrolMode = false;
         return;
       }
       view.attackMode = false;
@@ -193,7 +198,8 @@ export class BattlefieldInput {
     };
     if (
       handlePlacementClick(start.button, Boolean(this.box), destination) ||
-      handleAirstrikeClick(start.button, Boolean(this.box), destination)
+      handleAirstrikeClick(start.button, Boolean(this.box), destination) ||
+      handlePatrolClick(start.button, Boolean(this.box), destination)
     ) {
       this.box = null;
       return;

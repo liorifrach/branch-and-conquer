@@ -22,6 +22,10 @@ export function describeOrder(entity: Entity): string {
   if (entity.order.type === "attack") return "Engaging enemy";
   if (entity.order.type === "attack-move")
     return "Advancing · engage on contact";
+  if (entity.order.type === "patrol")
+    return entity.order.returning
+      ? "Patrolling · returning"
+      : "Patrolling · outbound";
   if (entity.order.type === "move") return "Moving to destination";
   return DEFINITIONS[entity.kind].damage > 0
     ? "Holding position · weapons ready"
