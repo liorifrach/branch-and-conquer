@@ -1,12 +1,13 @@
-import { TILE, type GameState, type Point } from "@bac/shared";
+import { TERRAIN_RAMP, TILE, type GameState, type Point } from "@bac/shared";
 import { FOOTPRINT, tileCenter } from "@bac/content";
 import { blockedByStructure, isBuilding, tileOf } from "./buildings/occupancy";
+import { canTraverseElevation } from "./topography";
 
 export function walkable(state: GameState, x: number, y: number): boolean {
   const { width, height, terrain } = state.map;
   if (x < 0 || y < 0 || x >= width || y >= height) return false;
   const tile = terrain[y * width + x];
-  if (tile !== 0 && tile !== 3) return false;
+  if (tile !== 0 && tile !== 3 && tile !== TERRAIN_RAMP) return false;
   return !blockedByStructure(state, x, y);
 }
 
@@ -164,9 +165,10 @@ export function findPath(
       if (closed[next]) continue;
       const tile = terrain[next];
       if (
-        (tile !== 0 && tile !== 3) ||
+        (tile !== 0 && tile !== 3 && tile !== TERRAIN_RAMP) ||
         blocked[next] === 1 ||
-        (next !== end && occupied.has(next))
+        (next !== end && occupied.has(next)) ||
+        !canTraverseElevation(state, x, y, nx, ny)
       )
         continue;
       if (nextG < gCost[next]!) {

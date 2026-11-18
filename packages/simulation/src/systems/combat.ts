@@ -7,6 +7,7 @@ import { event } from "../events";
 import { setOrder } from "../orders";
 import { move } from "./movement";
 import { releaseHealPulse, treatWounded } from "./healing";
+import { effectiveAttackDamage, effectiveAttackRange } from "../topography";
 
 export function inRange(
   entity: Entity,
@@ -24,7 +25,9 @@ export function nearestEnemy(
   return state.entities
     .filter(
       (e) =>
-        e.owner !== entity.owner && e.health > 0 && inRange(entity, e, range),
+        e.owner !== entity.owner &&
+        e.health > 0 &&
+        inRange(entity, e, effectiveAttackRange(state, entity, e, range)),
     )
     .sort(
       (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
@@ -66,10 +69,20 @@ export function updateCombatUnit(
       def.range + (entity.order.type === "attack-move" ? 2000 : 0),
     );
   if (target) {
-    if (inRange(entity, target, def.range)) {
+    if (
+      inRange(
+        entity,
+        target,
+        effectiveAttackRange(state, entity, target, def.range),
+      )
+    ) {
       entity.facing = Math.atan2(target.y - entity.y, target.x - entity.x);
       if (entity.nextAttack <= state.tick) {
-        applyDamage(target, def.damage, observer);
+        applyDamage(
+          target,
+          effectiveAttackDamage(state, entity, target, def.damage),
+          observer,
+        );
         entity.nextAttack = state.tick + def.cooldown;
         event(state, "shot", entity, target);
         releaseHealPulse(state, entity);

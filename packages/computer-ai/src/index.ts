@@ -5,7 +5,7 @@ import type {
   PlayerId,
 } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { headquarters, distance } from "@bac/simulation";
+import { headquarters, distance, vantageOwner } from "@bac/simulation";
 
 /** The opponent keeps at most one tank per this many fighters. */
 const FIGHTERS_PER_TANK = 4;
@@ -64,6 +64,21 @@ export class SkirmishOpponent implements OpponentStrategy {
         entityIds: fighters.map((e) => e.id),
         destination: { x: enemy.x, y: enemy.y },
       });
+    else if (state.tick >= 600 && state.tick % 300 === 0 && idle.length >= 2) {
+      const targetVantage = (state.map.vantagePoints ?? [])
+        .filter(
+          (vp) =>
+            vantageOwner(state, vp) !== playerId && distance(vp, hq) <= 22000,
+        )
+        .sort((a, b) => distance(a, hq) - distance(b, hq))[0];
+      if (targetVantage && idle[0])
+        result.push({
+          ...base,
+          type: "attack-move",
+          entityIds: [idle[0].id],
+          destination: { x: targetVantage.x, y: targetVantage.y },
+        });
+    }
     for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
       const deposit = state.map.deposits
         .filter((d) => d.amount > 0)

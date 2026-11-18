@@ -4,6 +4,7 @@ import { DEFINITIONS } from "@bac/content";
 import { applyDamage } from "../entities";
 import { event } from "../events";
 import { inRange, nearestEnemy } from "./combat";
+import { effectiveAttackDamage, effectiveAttackRange } from "../topography";
 
 /**
  * Stationary defenses: inactive while under construction, then fire at the
@@ -20,10 +21,22 @@ export function updateDefense(
   }
   const def = DEFINITIONS[building.kind];
   const target = nearestEnemy(state, building, def.range);
-  if (!target || !inRange(building, target, def.range)) return;
+  if (
+    !target ||
+    !inRange(
+      building,
+      target,
+      effectiveAttackRange(state, building, target, def.range),
+    )
+  )
+    return;
   building.facing = Math.atan2(target.y - building.y, target.x - building.x);
   if (building.nextAttack <= state.tick) {
-    applyDamage(target, def.damage, observer);
+    applyDamage(
+      target,
+      effectiveAttackDamage(state, building, target, def.damage),
+      observer,
+    );
     building.nextAttack = state.tick + def.cooldown;
     event(state, "shot", building, target);
   }

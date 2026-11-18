@@ -31,5 +31,18 @@ export {
   repairPrice,
   repairStep,
 } from "./buildings/repair";
+export {
+  canTraverseElevation,
+  controlledVantagePoints,
+  effectiveAttackDamage,
+  effectiveAttackRange,
+  elevationAdjustedSpeed,
+  entityElevation,
+  hasVantageBonus,
+  isVantageTile,
+  maxEffectiveRange,
+  tileElevation,
+  vantageOwner,
+} from "./topography";
 
 export type { DamageObserver } from "./entities";

@@ -20,6 +20,25 @@ export function restore(snapshot: string): GameState {
   if (!Object.hasOwn(state, "airstrikes")) state.airstrikes = [];
   if (!Array.isArray(state.airstrikes))
     throw new Error("Invalid pending airstrikes");
+  if (
+    !Object.hasOwn(state.map, "elevation") ||
+    state.map.elevation === undefined
+  )
+    state.map.elevation = Array<number>(
+      state.map.width * state.map.height,
+    ).fill(0);
+  else if (
+    !Array.isArray(state.map.elevation) ||
+    state.map.elevation.length !== state.map.width * state.map.height
+  )
+    throw new Error("Invalid elevation map");
+  if (
+    !Object.hasOwn(state.map, "vantagePoints") ||
+    state.map.vantagePoints === undefined
+  )
+    state.map.vantagePoints = [];
+  else if (!Array.isArray(state.map.vantagePoints))
+    throw new Error("Invalid vantage points");
   // Version 1 snapshots made before building placement lack construction state.
   for (const entity of state.entities) {
     if (

@@ -3,6 +3,7 @@ import { DEFINITIONS } from "@bac/content";
 import { distance } from "../geometry";
 import { findPath, walkable } from "../pathfinding";
 import { isUnit } from "../buildings/occupancy";
+import { canTraverseElevation, elevationAdjustedSpeed } from "../topography";
 
 export const ARRIVAL_DISTANCE = 160;
 
@@ -45,21 +46,39 @@ export function move(
   }
   let target = entity.path[0];
   if (!target) return false;
+  const curTileX = Math.floor(entity.x / TILE);
+  const curTileY = Math.floor(entity.y / TILE);
   if (
     entity.path.length === 1 &&
     walkable(
       state,
       Math.floor(destination.x / TILE),
       Math.floor(destination.y / TILE),
+    ) &&
+    canTraverseElevation(
+      state,
+      curTileX,
+      curTileY,
+      Math.floor(destination.x / TILE),
+      Math.floor(destination.y / TILE),
     )
   )
     target = destination;
   const length = distance(entity, target);
-  const speed = Math.min(DEFINITIONS[entity.kind].speed, length);
+  const stepSpeed = elevationAdjustedSpeed(
+    state,
+    entity,
+    target,
+    DEFINITIONS[entity.kind].speed,
+  );
+  const speed = Math.min(stepSpeed, length);
   const dx = Math.round(((target.x - entity.x) / Math.max(length, 1)) * speed);
   const dy = Math.round(((target.y - entity.y) / Math.max(length, 1)) * speed);
   const canOccupy = (x: number, y: number): boolean => {
-    if (!walkable(state, Math.floor(x / TILE), Math.floor(y / TILE)))
+    const nextTileX = Math.floor(x / TILE);
+    const nextTileY = Math.floor(y / TILE);
+    if (!walkable(state, nextTileX, nextTileY)) return false;
+    if (!canTraverseElevation(state, curTileX, curTileY, nextTileX, nextTileY))
       return false;
     return !state.entities.some(
       (e) =>
