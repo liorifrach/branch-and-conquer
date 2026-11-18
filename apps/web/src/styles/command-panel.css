@@ -24,12 +24,6 @@
   font-weight: 600;
   color: #96d0db;
 }
-#match-time {
-  font-size: 11px;
-  letter-spacing: 1px;
-  color: #a5b5a2;
-  font-variant-numeric: tabular-nums;
-}
 .selection-panel {
   padding-top: 17px;
 }
@@ -157,8 +151,41 @@
 #research-sentinel-weapons,
 .build-button,
 #cancel-build,
-#repair {
+#repair,
+#return-cargo,
+#sell {
   grid-column: 1 / -1;
+}
+.order-actions #sell {
+  flex-wrap: wrap;
+  border-color: #8a6a3e;
+  background: linear-gradient(#45392b, #332a20);
+}
+#sell-refund {
+  margin-left: auto;
+  padding-left: 8px;
+  white-space: nowrap;
+}
+#sell-cargo {
+  flex-basis: 100%;
+  margin-top: 3px;
+  text-align: left;
+  color: #f0b46a;
+  font-weight: 500;
+}
+.order-actions #sell:disabled {
+  background: #202d2f;
+  border-color: #485758;
+}
+#sell-reason {
+  flex-basis: 100%;
+  min-width: 0;
+  margin-top: 3px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: #adbcb6;
+  font-weight: 500;
 }
 .production-panel {
   border-top: 1px solid var(--line);
@@ -248,8 +275,9 @@
 }
 .queue-item {
   position: relative;
-  display: flex;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 5px 8px;
   align-items: center;
   padding: 9px 8px;
   margin-bottom: 4px;
@@ -358,4 +386,19 @@
   color: #e0c7a1;
   font-size: 11px;
   white-space: normal;
+}
+
+.queue-cancel {
+  grid-column: 2 / -1;
+  justify-self: start;
+  min-height: 26px;
+  padding: 3px 8px;
+  border: 1px solid #9bac8e55;
+  border-radius: 3px;
+  background: #161f18;
+  color: #dce3d5;
+  font: inherit;
+}
+.queue-cancel:hover:not(:disabled) {
+  border-color: #b9d38b;
 }

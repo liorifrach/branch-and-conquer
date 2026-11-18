@@ -34,7 +34,11 @@ Choose an issue or open one for your contribution. Read its assignee, recent com
 
 If assignment is unavailable, a comment containing the same information records your claim; mention the assignment problem so a maintainer can help. Do not wait for bot confirmation. Refresh after posting to check for a competing claim. For simultaneous claims on available work, the earliest valid scope comment takes precedence. Agree on separate scope or ask a maintainer to resolve a dispute before either implementation proceeds. Never remove another owner's assignment or add yourself to their task without agreement.
 
-**Keep one active implementation per student.** This includes work on a draft PR. Once your PR is tested and ready for review, you may claim another issue; you still own responses and fixes on earlier PRs. Address requested repairs before starting further work. Do not reserve several future tasks to meet your contribution minimums.
+**You can start another issue while waiting for review.** Once your current PR is tested and ready for review, follow the claim process above for another available issue and begin working on it. You do not need to wait for a peer review, maintainer review, approval or merge.
+
+**Keep one active implementation per student.** Unfinished work, including a draft PR, counts as active implementation. A tested, ready-for-review PR that is waiting for review does not. You may have several tested PRs awaiting review while implementing one new issue. You remain responsible for responses and fixes on every earlier PR: prioritize requested fixes, and address outstanding repairs before starting further work. Do not reserve several future tasks to meet your contribution minimums.
+
+For example: finish issue A, run its checks and mark its PR ready for review; then claim issue B and implement it while A awaits review. Keep A assigned to yourself until its contribution merges, and respond to feedback on the same PR. You can also review classmates' PRs while waiting to help everyone's work move forward.
 
 **Each issue has one primary owner.** For shared work, name the primary owner and describe each collaborator's responsibility. Divide large tasks into linked issues with separate owners when useful. Coordinate dependencies and shared contracts before coding.
 
