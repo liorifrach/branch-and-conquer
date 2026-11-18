@@ -13,6 +13,8 @@ import { ShroudRenderer } from "./ShroudRenderer";
 import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
+import { targetingAirstrike } from "../input/airstrike";
+import { drawRangeRings, rangeRings } from "./range-rings";
 export class BattlefieldRenderer {
   private ground: Phaser.GameObjects.Image;
   private readonly overlays: Phaser.GameObjects.Graphics;
@@ -75,6 +77,22 @@ export class BattlefieldRenderer {
     drawMines(g, state.mines);
     const placing = placingBuilding();
     if (placing) drawPlacementPreview(g, state, placing, hoveredTile());
+    drawRangeRings(
+      g,
+      rangeRings(
+        state.entities.filter((e) => view.selected.includes(e.id)),
+        {
+          hidden: !!placing || targetingAirstrike(),
+          position: (e) => {
+            const previous = previousPositions.get(e.id) ?? e;
+            return {
+              x: previous.x + (e.x - previous.x) * interpolation,
+              y: previous.y + (e.y - previous.y) * interpolation,
+            };
+          },
+        },
+      ),
+    );
     this.rally.render(g);
     if (feedback.box) {
       g.fillStyle(0xbad787, 0.12);
