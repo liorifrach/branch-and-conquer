@@ -8,6 +8,7 @@ import {
   type PanSpeed,
 } from "../settings";
 import { $ } from "./dom";
+import { bindGameSpeed, gameSpeedSetting } from "./game-speed";
 
 const PAN_LABELS: Record<PanSpeed, string> = {
   slow: "Slow",
@@ -20,7 +21,7 @@ export function settingsDialog(): string {
     (speed) =>
       `<label class="setting-choice"><input type="radio" name="pan-speed" value="${speed}"/><span>${PAN_LABELS[speed]}</span></label>`,
   ).join("");
-  return `<dialog id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><div class="section-heading"><h2 id="settings-title">Settings</h2><button class="icon-button" aria-label="Close settings">×</button></div><p class="settings-note">Changes apply immediately and are remembered on this device.</p><label class="setting-row"><span>Sound effects</span><input id="setting-sound" type="checkbox"/></label><div class="setting-row setting-volume"><span><label for="setting-volume">Volume</label> <output id="setting-volume-value" for="setting-volume"></output></span><input id="setting-volume" type="range" min="0" max="100" step="5"/></div><fieldset class="setting-row setting-pan"><legend>Camera pan speed</legend><div class="setting-choices">${panOptions}</div></fieldset><button class="primary-button" value="done">Done <span>✓</span></button></form></dialog>`;
+  return `<dialog id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><div class="section-heading"><h2 id="settings-title">Settings</h2><button class="icon-button" aria-label="Close settings">×</button></div><p class="settings-note">Changes apply immediately and are remembered on this device.</p><label class="setting-row"><span>Sound effects</span><input id="setting-sound" type="checkbox"/></label><div class="setting-row setting-volume"><span><label for="setting-volume">Volume</label> <output id="setting-volume-value" for="setting-volume"></output></span><input id="setting-volume" type="range" min="0" max="100" step="5"/></div><fieldset class="setting-row setting-pan"><legend>Camera pan speed</legend><div class="setting-choices">${panOptions}</div></fieldset>${gameSpeedSetting()}<button class="primary-button" value="done">Done <span>✓</span></button></form></dialog>`;
 }
 
 /** Opens a modal dialog, pausing the match until it closes. */
@@ -75,6 +76,7 @@ export function bindSettings(): void {
     input.addEventListener("change", () => {
       if (input.checked) updateSettings({ panSpeed: input.value as PanSpeed });
     });
+  bindGameSpeed((gameSpeed) => updateSettings({ gameSpeed }));
   $("audio").addEventListener("click", () =>
     updateSettings({ sound: !settings().sound }),
   );

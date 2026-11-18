@@ -72,3 +72,47 @@ test("stepping observes start, works while paused, and stops at an actual match 
   expect(end.advanced).toBeLessThan(12000);
   expect(loop.stepTicks(10)).toEqual({ ...end, advanced: 0 });
 });
+
+test.each([
+  ["slow", 0.5, 10],
+  ["normal", 1, 20],
+  ["fast", 1.5, 30],
+] as const)(
+  "game speed %s runs %s× as many ticks per real second",
+  (_name, speed, ticks) => {
+    view.started = true;
+    const loop = new MatchLoop();
+    for (let frame = 0; frame < 40; frame++) loop.advance(25, speed);
+    expect(view.state.tick).toBe(ticks);
+  },
+);
+test("game speed changes only the pace: every speed, even switched mid-match, reaches the same state", () => {
+  view.started = true;
+  const TICKS = 600;
+  new MatchLoop().stepTicks(TICKS);
+  const expected = JSON.stringify(view.state);
+  for (const speeds of [[0.5], [1], [1.5], [1.5, 0.5, 1]]) {
+    view.state = createGame();
+    const loop = new MatchLoop();
+    // A 16 ms frame is under one tick at every speed, so the loop can stop
+    // exactly at TICKS.
+    for (let frame = 0; view.state.tick < TICKS; frame++)
+      loop.advance(16, speeds[Math.floor(frame / 200) % speeds.length]);
+    expect(view.state.tick).toBe(TICKS);
+    expect(JSON.stringify(view.state)).toBe(expected);
+  }
+});
+test.each([0, -1, NaN, Infinity])(
+  "an invalid speed %s falls back to normal speed",
+  (speed) => {
+    view.started = true;
+    new MatchLoop().advance(250, speed);
+    expect(view.state.tick).toBe(5);
+  },
+);
+test("pause still stops time at any game speed", () => {
+  view.started = true;
+  view.paused = true;
+  new MatchLoop().advance(250, 1.5);
+  expect(view.state.tick).toBe(0);
+});
