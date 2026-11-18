@@ -9,6 +9,14 @@ const drawn = (page: Page) =>
   expect
     .poll(() => page.evaluate(() => window.__BAC__!.viewDrawn()))
     .toBe(true);
+const rings = (page: Page) =>
+  page.evaluate(async () => {
+    const path = "/src/rendering/range-rings.ts";
+    const { drawnRangeRings } = (await import(
+      /* @vite-ignore */ path
+    )) as typeof import("../../apps/web/src/rendering/range-rings");
+    return drawnRangeRings();
+  });
 
 async function tilePoint(page: Page, tileX: number, tileY: number) {
   return page.evaluate(
@@ -170,6 +178,12 @@ test("native tunnel quote, construction and automatic Sentinel travel to the oth
   await page.getByRole("button", { name: /^Resume/ }).click();
   await expect(page.locator("#paused-banner")).toBeHidden();
   await clickEntity(page, 3);
+  await expect
+    .poll(async () => (await rings(page)).map((r) => r.range))
+    .toEqual([3000]);
+  await page.screenshot({
+    path: info.outputPath("surface-range-before-entry.png"),
+  });
   const entrance = await page.evaluate(
     (id) => window.__BAC__!.screenPoint(id)!,
     t.entrances[0],
@@ -198,13 +212,36 @@ test("native tunnel quote, construction and automatic Sentinel travel to the oth
     "Underground",
   );
   await expect(page.locator("#tunnel-panel")).toContainText("1 inside");
+  expect((await snapshot(page)).selected).toEqual([3]);
+  await expect.poll(() => rings(page)).toEqual([]);
   await page.locator("#tunnel-panel").scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("underground-travel.png") });
+  // Native Shift-selection retains the traveller while adding a surface unit.
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  await clickEntity(page, 4, true);
+  await expect
+    .poll(async () => (await snapshot(page)).selected)
+    .toEqual([3, 4]);
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  const mixed = (await snapshot(page)).state;
+  expect(mixed.entities.find((e) => e.id === 3)!.tunnel?.id).toBe(t.id);
+  const surface = mixed.entities.find((e) => e.id === 4)!;
+  await expect
+    .poll(() => rings(page))
+    .toEqual([{ range: 3000, x: surface.x, y: surface.y }]);
+  await page.screenshot({
+    path: info.outputPath("mixed-surface-underground-selection.png"),
+  });
   await page.evaluate(() => window.__BAC__!.advance(180));
   const unit = (await snapshot(page)).state.entities.find((e) => e.id === 3)!;
   expect(unit.tunnel).toBeUndefined();
   expect(unit.order.type).toBe("idle");
   expect(Math.abs(unit.x - 15500) + Math.abs(unit.y - 16500)).toBe(1000);
+  await expect(page.locator("#tunnel-panel")).toContainText("0 inside");
+  const expectedRings = [surface, unit]
+    .map((e) => ({ range: 3000, x: e.x, y: e.y }))
+    .sort((a, b) => a.x - b.x || a.y - b.y);
+  await expect.poll(() => rings(page)).toEqual(expectedRings);
   await page.screenshot({ path: info.outputPath("automatic-exit.png") });
   expect(errors).toEqual([]);
 });

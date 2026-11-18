@@ -26,6 +26,8 @@ Maintenance runs before/after unit updates. Losing either entrance disables both
 
 Two placement clicks preview route and exact quote. Shared arrows and a neutral dashed route distinguish access from builder color; selecting an entrance highlights both ends. Right-click with eligible troops to enter; use attack mode to attack an enemy entrance. Underground troops appear as colored route markers with health bars and Medic crosses. The sidebar reports shared access, combat, occupants and movement-only ETA; fights and blocked exits delay arrival.
 
+Selected underground entities retain their selection and route markers but do not draw surface weapon-range rings. Mixed selections keep the surface units' individual rings, and a traveller's ordinary ring returns after exiting. This composes #193 without presenting a surface circle as underground reach; its existing interpolation, overlay hiding and Artillery mixed-selection rules remain unchanged.
+
 The opponent may use either player's connection when its approach, slowed transit and onward walk improve an assault route by at least one tile of equivalent walking distance. It uses the same validated entry command. It does not build tunnels in this version.
 
 ## Compatibility and validation
