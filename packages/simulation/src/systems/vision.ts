@@ -1,4 +1,9 @@
-import { TILE, type Battlefield, type GameState } from "@bac/shared";
+import {
+  TILE,
+  type Battlefield,
+  type Entity,
+  type GameState,
+} from "@bac/shared";
 import type { PlayerId } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 
@@ -18,6 +23,18 @@ export function isExplored(
   const { width, height } = state.map;
   if (tileX < 0 || tileY < 0 || tileX >= width || tileY >= height) return false;
   return state.explored[player][tileY * width + tileX] === 1;
+}
+
+/** Whether a tile's centre lies within `entity`'s vision, as exploration uses. */
+export function seesTile(
+  entity: Readonly<Entity>,
+  tileX: number,
+  tileY: number,
+): boolean {
+  const vision = DEFINITIONS[entity.kind].vision;
+  const dx = tileX * TILE + TILE / 2 - entity.x,
+    dy = tileY * TILE + TILE / 2 - entity.y;
+  return dx * dx + dy * dy <= vision * vision;
 }
 
 /**

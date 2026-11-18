@@ -78,6 +78,13 @@ export function validateDefinitions(
     )
       throw new Error(`Invalid ${kind}.needsSpotter`);
     if (
+      definition.minRange !== undefined &&
+      (!Number.isSafeInteger(definition.minRange) ||
+        definition.minRange < 0 ||
+        definition.minRange >= definition.range)
+    )
+      throw new Error(`Invalid ${kind}.minRange`);
+    if (
       definition.damage > 0 &&
       !definition.needsSpotter &&
       definition.vision < sight

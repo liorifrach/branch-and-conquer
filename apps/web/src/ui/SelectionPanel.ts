@@ -30,7 +30,7 @@ export class SelectionPanel {
     $("selection-description").textContent = first
       ? selected.length > 1
         ? "Move together. Right click an enemy to engage."
-        : describeOrder(first)
+        : describeOrder(first, view.state)
       : "Select a unit on the battlefield, or return to your headquarters.";
     const health = selected.reduce((sum, e) => sum + e.health, 0),
       maxHealth = selected.reduce((sum, e) => sum + e.maxHealth, 0);

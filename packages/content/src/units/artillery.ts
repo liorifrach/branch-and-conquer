@@ -12,9 +12,11 @@ export const artilleryDefinition: UnitDefinition = {
   radius: 430,
   damage: 100,
   range: 32000,
-  // It sees like a Tank; beyond that it needs spotters (needsSpotter).
+  // It sees like a Tank. Beyond that it fires only where its side currently
+  // sees, and it cannot hit anything close (needsSpotter, minRange).
   vision: 5000,
   needsSpotter: true,
+  minRange: 6000,
   cooldown: 160,
   shield: 0,
 };

@@ -42,11 +42,22 @@ export interface UnitDefinition {
   vision: number;
   shield: number;
   /**
-   * A long-range weapon that relies on spotters: it fires only at enemies
-   * inside the weapon reach of one of its owner's other armed units or
-   * defenses, so its sight need not cover its range.
+   * A siege weapon whose range exceeds its sight: it fires only at enemies
+   * that one of its owner's units or buildings currently sees, shells the
+   * last spotted position briefly after losing sight, and never chases.
    */
   needsSpotter?: boolean;
+  /** Targets closer than this (to their edge, in world units) cannot be hit. */
+  minRange?: number;
+}
+
+/**
+ * A siege weapon's memory of its last spotted target: it keeps shelling
+ * this position until `until` (exclusive) after the target leaves sight.
+ */
+export interface FireMission extends Point {
+  targetId: number;
+  until: number;
 }
 
 export type Order =
@@ -82,6 +93,8 @@ export interface Entity extends Point {
   rally: Point;
   /** Construction ticks left; a building is inactive until this reaches 0. */
   construction: number;
+  /** A siege weapon's last spotted target (see FireMission), else null. */
+  fireMission: FireMission | null;
   /**
    * An ongoing repair: `amount` health was paid for and is restored evenly
    * over the repair's fixed duration; `remaining` ticks are left.

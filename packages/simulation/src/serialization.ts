@@ -51,6 +51,17 @@ export function restore(snapshot: string): GameState {
       entity.nextHealTick < 0
     )
       throw new Error("Unsupported or invalid snapshot");
+    // Snapshots made before siege spotting have no fire mission.
+    if (!Object.hasOwn(entity, "fireMission")) entity.fireMission = null;
+    const mission = entity.fireMission;
+    if (
+      mission !== null &&
+      (typeof mission !== "object" ||
+        ![mission.x, mission.y, mission.targetId, mission.until].every(
+          Number.isSafeInteger,
+        ))
+    )
+      throw new Error("Unsupported or invalid snapshot");
   }
   for (const player of state.players) player.nextBuildTick ??= 0;
   // Version 1 snapshots made before fog of war have no exploration: start
