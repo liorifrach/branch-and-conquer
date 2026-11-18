@@ -95,6 +95,7 @@ export class BattleScene extends Phaser.Scene {
       (view.started && !view.paused && view.state.outcome === "playing")
     )
       this.cameraController.pan(this.controls.keys, delta);
+    this.controls.updatePlacement();
     this.battlefieldRenderer.render(
       this.loop.previousPositions,
       this.loop.interpolation,
