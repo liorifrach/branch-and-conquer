@@ -46,6 +46,7 @@ export type Order =
   | { type: "harvest"; depositId: number | null };
 
 export interface Production {
+  id: number;
   kind: UnitKind;
   remaining: number;
   total: number;

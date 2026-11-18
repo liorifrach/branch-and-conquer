@@ -23,7 +23,8 @@ export class MatchLoop {
   };
   previousPositions = new Map<number, Point>();
   get interpolation(): number {
-    return view.paused ? 1 : this.accumulator / (1000 / TICKS_PER_SECOND);
+    if (view.paused || view.state.outcome !== "playing") return 1;
+    return this.accumulator / (1000 / TICKS_PER_SECOND);
   }
 
   /** One simulation tick, shared by real-time play and synthetic stepping. */
@@ -45,7 +46,10 @@ export class MatchLoop {
         return false;
       }
       this.accumulator += Math.min(delta, 250);
-      while (this.accumulator >= 1000 / TICKS_PER_SECOND) {
+      while (
+        this.accumulator >= 1000 / TICKS_PER_SECOND &&
+        view.state.outcome === "playing"
+      ) {
         this.tick();
         this.accumulator -= 1000 / TICKS_PER_SECOND;
       }
