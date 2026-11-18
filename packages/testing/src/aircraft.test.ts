@@ -535,6 +535,23 @@ describe("a group of aircraft given one destination", () => {
   });
 });
 
+describe("the Artillery", () => {
+  it("shoots a ground unit across the map but never an aircraft", () => {
+    const s = emptyGame();
+    // A red Aircraft and a red Harvester, equally far from a blue Artillery
+    // whose map-wide range covers both. Nothing else can hit the Aircraft.
+    const artillery = idle(spawnEntity(s, "artillery", 0, tileCenter(4, 12)));
+    const plane = idle(spawnEntity(s, "aircraft", 1, tileCenter(30, 10)));
+    plane.health = plane.maxHealth = 10000;
+    const harvester = idle(spawnEntity(s, "harvester", 1, tileCenter(30, 14)));
+    advance(s, 400);
+    expect(harvester.health).toBeLessThan(harvester.maxHealth);
+    expect(plane.health).toBe(plane.maxHealth);
+    expect(canTarget(artillery, plane)).toBe(false);
+    expect(canTarget(artillery, harvester)).toBe(true);
+  });
+});
+
 describe("snapshots and replay", () => {
   it("continues identically from a snapshot taken mid-flight", () => {
     const s = createGame();

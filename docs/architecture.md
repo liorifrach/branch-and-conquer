@@ -105,7 +105,7 @@ Which weapon hits which layer, for every kind in the game:
 | --------------------------------------------------------- | ------ | --------------- |
 | `headquarters`, `harvester`                               | ground | no weapon       |
 | `soldier`, `shielded-sentinel`, `tank`, `medic`, `turret` | ground | ground and air  |
-| `sniper-tower`                                            | ground | ground only     |
+| `sniper-tower`, `artillery`                               | ground | ground only     |
 | `aircraft`                                                | air    | ground only     |
 
 The default for an omitted `targets` is both layers, so a new armed kind would silently hit aircraft. `packages/testing/src/targeting-matrix.test.ts` therefore writes this table out for every kind, typed over `EntityKind`: adding a kind fails the typecheck until its row exists, and the test fails if any definition's layer or weapon stops matching its row. Healing is not a weapon and does not use layers: a Medic heals any wounded friendly unit in its circle, flyers included.
