@@ -41,3 +41,5 @@ export {
   tunnelRefund,
 } from "./tunnels/construction";
 export { validateTunnelEntry, tunnelOpen } from "./tunnels/transit";
+export { protectedTunnel } from "./tunnels/protection";
+export { constructionTotal } from "./buildings/construction";

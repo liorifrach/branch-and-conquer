@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  DEFINITIONS,
-  TUNNEL_BUILD_TICKS,
-  tileCenter,
-  tunnelCost,
-  tunnelRoute,
-} from "@bac/content";
+import { DEFINITIONS, tileCenter, tunnelCost, tunnelRoute } from "@bac/content";
 import {
   createGame,
   hashState,
@@ -49,7 +43,7 @@ describe("shared tunnel construction", () => {
         t.entrances.map(
           (id) => s.entities.find((e) => e.id === id)!.construction,
         ),
-      ).toEqual([TUNNEL_BUILD_TICKS - 1, TUNNEL_BUILD_TICKS - 1]);
+      ).toEqual([t.buildTicks - 1, t.buildTicks - 1]);
       expect(
         submitCommand(s, {
           type: "build",
@@ -188,7 +182,7 @@ describe("shared tunnel construction", () => {
     const g = tunnelGame(0, false),
       a = entrant(g, 1, 1);
     expect(submitCommand(g.s, a.command).ok).toBe(false);
-    advance(g.s, TUNNEL_BUILD_TICKS - 1);
+    advance(g.s, g.t.buildTicks - 1);
     expect(submitCommand(g.s, { ...a.command, tick: g.s.tick }).ok).toBe(true);
   });
 

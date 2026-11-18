@@ -24,6 +24,7 @@ import { validateSell } from "./sell";
 import { tunnelQuote } from "../tunnels/construction";
 import { validateTunnelEntry } from "../tunnels/transit";
 import { sameBattlefield } from "../layers";
+import { protectedTunnel } from "../tunnels/protection";
 import { validateReturnCargo } from "./return-cargo";
 
 export function validateCommand(
@@ -194,6 +195,12 @@ export function validateCommand(
     return { ok: false, reason: "Selected units cannot attack." };
   if (c.type === "attack") {
     const target = state.entities.find((e) => e.id === c.targetId);
+    if (target && protectedTunnel(state, target))
+      return {
+        ok: false,
+        reason:
+          "Tunnel entrances are protected from enemy attacks until construction finishes.",
+      };
     if (target && units.some((e) => !sameBattlefield(e!, target)))
       return { ok: false, reason: "That target is underground." };
   }

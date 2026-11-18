@@ -10,7 +10,19 @@ import { spawnEntity } from "../entities";
 import { redirectBlockedDestinations } from "./blocked-destinations";
 import { isBuilding } from "./occupancy";
 import { footprintTiles, placementCheck } from "./placement";
-import { cancelTunnel } from "../tunnels/construction";
+import { cancelTunnel, tunnelForEntrance } from "../tunnels/construction";
+
+/** The actual bought duration for a tunnel pair, or ordinary content duration. */
+export function constructionTotal(
+  state: Readonly<GameState>,
+  entity: Entity,
+): number {
+  return (
+    (entity.kind === "tunnel-entrance"
+      ? tunnelForEntrance(state, entity.id)?.buildTicks
+      : undefined) ?? DEFINITIONS[entity.kind].buildTicks
+  );
+}
 
 type BuildCommand = Extract<GameCommand, { type: "build" }>;
 type CancelBuildCommand = Extract<GameCommand, { type: "cancel-build" }>;

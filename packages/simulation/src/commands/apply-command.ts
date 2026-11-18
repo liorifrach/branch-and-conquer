@@ -15,6 +15,7 @@ import { sellEntities } from "./sell";
 import { buildTunnel } from "../tunnels/construction";
 import { orderTunnelEntry } from "../tunnels/transit";
 import { sameBattlefield } from "../layers";
+import { protectedTunnel } from "../tunnels/protection";
 import { applyReturnCargo } from "./return-cargo";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
@@ -92,7 +93,9 @@ export function applyCommand(state: GameState, command: GameCommand): void {
           DEFINITIONS[entity.kind].damage > 0 &&
           state.entities.some(
             (target) =>
-              target.id === command.targetId && sameBattlefield(entity, target),
+              target.id === command.targetId &&
+              sameBattlefield(entity, target) &&
+              !protectedTunnel(state, target),
           )
         )
           setOrder(entity, { type: "attack", targetId: command.targetId });

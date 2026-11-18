@@ -5,6 +5,7 @@ import {
   airstrikeAvailability,
   isUnit,
   validateCommand,
+  constructionTotal,
 } from "@bac/simulation";
 import { updateBuildButtons } from "./build-buttons";
 import { updateSellButton } from "./sell-button";
@@ -34,7 +35,7 @@ export class SelectionPanel {
         ? selected.every((e) => e.tunnel)
           ? "Underground squad · fights en route and exits automatically"
           : "Move together. Right click an enemy to engage."
-        : describeOrder(first)
+        : describeOrder(first, constructionTotal(view.state, first))
       : "Select a unit on the battlefield, or return to your headquarters.";
     const health = selected.reduce((sum, e) => sum + e.health, 0),
       maxHealth = selected.reduce((sum, e) => sum + e.maxHealth, 0);

@@ -8,7 +8,7 @@ import {
 } from "@bac/shared";
 import {
   BUILD_COOLDOWN_TICKS,
-  TUNNEL_BUILD_TICKS,
+  tunnelBuildTicks,
   TUNNEL_TILE_COST,
   tunnelRoute,
   tunnelCost,
@@ -136,6 +136,7 @@ export function tunnelQuote(
     ok: true as const,
     route,
     cost,
+    buildTicks: tunnelBuildTicks(route),
     tiles: route.length - 2,
     length: tunnelLength(route),
   };
@@ -151,13 +152,14 @@ export function buildTunnel(
   if (!quote.ok || !("route" in quote)) return;
   const a = spawnEntity(state, "tunnel-entrance", owner, quote.route[0]!);
   const b = spawnEntity(state, "tunnel-entrance", owner, quote.route.at(-1)!);
-  a.construction = b.construction = TUNNEL_BUILD_TICKS;
+  a.construction = b.construction = quote.buildTicks;
   state.tunnels.push({
     id: state.nextId++,
     owner,
     entrances: [a.id, b.id],
     route: quote.route,
     cost: quote.cost,
+    buildTicks: quote.buildTicks,
     collapsed: false,
   });
   state.players[owner].credits -= quote.cost;
@@ -185,7 +187,7 @@ export function tunnelRefund(
   const t = tunnelForEntrance(state, entranceId);
   const entrance = state.entities.find((e) => e.id === entranceId);
   return t && entrance
-    ? Math.floor((t.cost * entrance.construction) / TUNNEL_BUILD_TICKS)
+    ? Math.floor((t.cost * entrance.construction) / t.buildTicks)
     : 0;
 }
 

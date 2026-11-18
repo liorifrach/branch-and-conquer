@@ -5,7 +5,11 @@ import { DEFINITIONS, HARVEST_CAPACITY } from "@bac/content";
 import { PRESENTATION } from "../art/presentation";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
-import { isBuilding } from "@bac/simulation";
+import {
+  isBuilding,
+  constructionTotal,
+  protectedTunnel,
+} from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
 import { drawHealAura, drawHealerBadge } from "./heal-aura";
 
@@ -89,7 +93,17 @@ export class EntityRenderer {
       drawHealAura(ground, state, entity, x, y, interpolation);
       drawHealerBadge(g, entity, x, y - (sheet ? sheet.height : 20));
       drawBarrel(g, entity, x, y, state.tick);
-      drawConstruction(g, entity, x, y);
+      drawConstruction(
+        g,
+        entity,
+        x,
+        y,
+        entity.construction > 0 ? constructionTotal(state, entity) : undefined,
+      );
+      if (protectedTunnel(state, entity)) {
+        g.lineStyle(2, 0x87c9ef, 0.9);
+        g.strokeEllipse(x, y, 52, 38);
+      }
       drawRepair(g, entity, x, y);
       const selected = selectedIds.includes(entity.id);
       const radius = PRESENTATION[entity.kind].selectionRadius;

@@ -9,8 +9,13 @@ export function restoreTunnels(state: GameState): void {
   const ids = new Set<number>();
   const invalid = () => new Error("Invalid tunnel state in snapshot");
   for (const t of state.tunnels) {
+    // Snapshots from the original tunnel implementation used a fixed ten seconds.
+    // Retain their bought duration so progress/refunds do not change on restore.
+    if (t && !Object.hasOwn(t, "buildTicks")) t.buildTicks = 200;
     if (
       !t ||
+      !Number.isSafeInteger(t.buildTicks) ||
+      t.buildTicks <= 0 ||
       !Number.isSafeInteger(t.id) ||
       t.id <= 0 ||
       t.id >= state.nextId ||
@@ -59,6 +64,9 @@ export function restoreTunnels(state: GameState): void {
             (e) =>
               e.id === id &&
               e.kind === "tunnel-entrance" &&
+              Number.isSafeInteger(e.construction) &&
+              e.construction >= 0 &&
+              e.construction <= t.buildTicks &&
               e.owner === t.owner &&
               e.x === t.route[i === 0 ? 0 : t.route.length - 1]!.x &&
               e.y === t.route[i === 0 ? 0 : t.route.length - 1]!.y,

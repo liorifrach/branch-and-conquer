@@ -285,8 +285,9 @@ describe("tunnel travel and encounters", () => {
         end: { tileX: 11, tileY: 16 },
       }).ok,
     ).toBe(true);
-    advance(g.s, 200);
+    step(g.s);
     const other = g.s.tunnels[1]!;
+    advance(g.s, other.buildTicks - 1);
     const a = entrant(g, 0, 0);
     submitCommand(g.s, a.command);
     step(g.s);

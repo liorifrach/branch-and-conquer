@@ -49,7 +49,7 @@ export function updateTunnelPanel(): void {
     start && hover ? tunnelQuote(view.state, 0, start, hover) : undefined;
   let markup = `<h2>Shared tunnels</h2><p>Sentinel / Medic only · ${TUNNEL_SPEED_PERCENT}% speed · enemies may enter</p>`;
   if (placingTunnel())
-    markup += `<p id="tunnel-quote">${quote?.ok && "cost" in quote ? `${quote.tiles} blocks × ${TUNNEL_TILE_COST} = ${quote.cost} credits` : "Choose two legal entrances to see the total price."}</p>`;
+    markup += `<p id="tunnel-quote">${quote?.ok && "cost" in quote ? `${quote.tiles} blocks × ${TUNNEL_TILE_COST} = ${quote.cost} credits · ${quote.buildTicks / TICKS_PER_SECOND}s build` : "Choose two legal entrances to see the total price."}</p>`;
   for (const t of view.state.tunnels) {
     const first = t.route[0]!,
       last = t.route.at(-1)!;
@@ -89,7 +89,7 @@ export function updateTunnelPanel(): void {
     const status = t.collapsed
       ? "Collapsed · returning survivors"
       : remaining
-        ? `Building · ${Math.ceil(remaining / TICKS_PER_SECOND)} s`
+        ? `Building · ${Math.ceil(remaining / TICKS_PER_SECOND)} s · protected from enemy attacks`
         : fighting
           ? "Fighting underground"
           : tunnelOpen(view.state, t)

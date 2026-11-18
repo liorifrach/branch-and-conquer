@@ -1,5 +1,5 @@
 import type { UnitDefinition } from "@bac/shared";
-import { TUNNEL_BUILD_TICKS } from "../tunnels";
+import { TUNNEL_BUILD_TICKS_PER_TILE } from "../tunnels";
 
 /** Pair pricing belongs to the tunnel quote, never this individual entrance. */
 export const tunnelEntranceDefinition: UnitDefinition = {
@@ -9,7 +9,7 @@ export const tunnelEntranceDefinition: UnitDefinition = {
   behavior: "stationary",
   health: 350,
   cost: 0,
-  buildTicks: TUNNEL_BUILD_TICKS,
+  buildTicks: TUNNEL_BUILD_TICKS_PER_TILE,
   speed: 0,
   radius: 400,
   damage: 0,

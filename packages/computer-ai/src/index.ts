@@ -5,7 +5,7 @@ import type {
   PlayerId,
 } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { headquarters, distance } from "@bac/simulation";
+import { headquarters, distance, protectedTunnel } from "@bac/simulation";
 import { tunnelAssault } from "./tunnel-routes";
 
 /** The opponent keeps at most one tank per this many fighters. */
@@ -49,7 +49,11 @@ export class SkirmishOpponent implements OpponentStrategy {
     )
       result.push({ ...base, type: "produce", headquartersId: hq.id, kind });
     const threat = state.entities.find(
-      (e) => !e.tunnel && e.owner !== playerId && distance(e, hq) < 6500,
+      (e) =>
+        !e.tunnel &&
+        e.owner !== playerId &&
+        !protectedTunnel(state, e) &&
+        distance(e, hq) < 6500,
     );
     const attack =
       state.tick >= 1800 && state.tick % 600 === 0 && fighters.length >= 4;

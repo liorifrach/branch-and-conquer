@@ -15,6 +15,7 @@ import {
 import { availableCredits } from "../commands/available-credits";
 import { occupiesTile } from "../buildings/occupancy";
 import { applyDamage } from "../entities";
+import { protectedTunnel } from "../tunnels/protection";
 
 export function airstrikeAvailability(
   state: GameState,
@@ -101,6 +102,7 @@ export function resolveAirstrikes(
         if (
           target.kind !== "headquarters" &&
           target.health > 0 &&
+          !(target.owner !== strike.owner && protectedTunnel(state, target)) &&
           occupiesTile(target, drop.tileX, strike.tileY)
         )
           applyDamage(target, AIRSTRIKE_DAMAGE, observer);

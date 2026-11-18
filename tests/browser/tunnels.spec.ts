@@ -40,18 +40,19 @@ async function clickEntity(page: Page, id: number, shift = false) {
   }
 }
 
-async function build(page: Page) {
+async function build(page: Page, long = false, finish = true) {
+  const blocks = long ? 10 : 5;
   await page.goto("/");
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
   await clickEntity(page, 1);
   await page.locator("#build-tunnel").click();
   const start = await tilePoint(page, 9, 16),
-    end = await tilePoint(page, 15, 16);
+    end = await tilePoint(page, 15, long ? 21 : 16);
   await page.mouse.click(start.x, start.y);
   await page.mouse.move(end.x, end.y);
   await expect(page.locator("#tunnel-quote")).toHaveText(
-    "5 blocks × 20 = 100 credits",
+    `${blocks} blocks × 20 = ${blocks * 20} credits · ${blocks * 2}s build`,
   );
   const before = (await snapshot(page)).state.players[0];
   await page.mouse.click(end.x, end.y);
@@ -62,11 +63,16 @@ async function build(page: Page) {
   const after = (await snapshot(page)).state.players[0];
   expect(
     before.credits - before.gathered - (after.credits - after.gathered),
-  ).toBe(100);
+  ).toBe(blocks * 20);
   const t = (await snapshot(page)).state.tunnels[0]!;
-  expect(t.cost).toBe(100);
-  expect(t.route).toHaveLength(7);
-  await page.evaluate(() => window.__BAC__!.advance(220));
+  expect(t.cost).toBe(blocks * 20);
+  expect(t.buildTicks).toBe(blocks * 40);
+  expect(t.route).toHaveLength(blocks + 2);
+  if (!finish) return t;
+  await page.evaluate(
+    (ticks) => window.__BAC__!.advance(ticks),
+    t.buildTicks + 20,
+  );
   await expect(page.locator("#tunnel-panel")).toContainText(
     "Open · shared access",
   );
@@ -76,6 +82,82 @@ async function build(page: Page) {
   );
   return t;
 }
+
+test("a longer tunnel shows its build time and stays protected until the whole pair finishes", async ({
+  page,
+}, info) => {
+  test.setTimeout(60_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const t = await build(page, true, false);
+  // Controlled enemy fixture in a paused ordinary match. The attack still uses
+  // the real command boundary, and automatic gunfire uses the normal unit loop.
+  const result = await page.evaluate(
+    async ({ engine, entranceId }) => {
+      const sessionPath = "/src/game/session.ts";
+      const { view } = (await import(
+        /* @vite-ignore */ sessionPath
+      )) as typeof import("../../apps/web/src/game/session");
+      const sim = (await import(
+        /* @vite-ignore */ engine
+      )) as typeof import("../../packages/simulation/src/index");
+      const s = view.state;
+      const site = s.entities.find((e) => e.id === entranceId)!;
+      const enemy = sim.spawnEntity(s, "soldier", 1, {
+        x: site.x + 1000,
+        y: site.y + 1000,
+      });
+      enemy.order = { type: "idle" };
+      return sim.submitCommand(s, {
+        type: "attack",
+        playerId: 1,
+        tick: s.tick,
+        entityIds: [enemy.id],
+        targetId: site.id,
+      });
+    },
+    { engine: engineUrl, entranceId: t.entrances[0] },
+  );
+  expect(result).toMatchObject({ ok: false });
+  await expect(page.locator("#tunnel-panel")).toContainText(
+    "protected from enemy attacks",
+  );
+  await page.evaluate(() => window.__BAC__!.advance(100));
+  let s = (await snapshot(page)).state;
+  expect(
+    t.entrances.map((id) => s.entities.find((e) => e.id === id)!.health),
+  ).toEqual([350, 350]);
+  await page.screenshot({ path: info.outputPath("long-tunnel-protected.png") });
+  const remaining = Math.max(
+    ...t.entrances.map(
+      (id) => s.entities.find((e) => e.id === id)!.construction,
+    ),
+  );
+  await page.evaluate((ticks) => window.__BAC__!.advance(ticks), remaining - 1);
+  s = (await snapshot(page)).state;
+  expect(
+    t.entrances.map((id) => s.entities.find((e) => e.id === id)!.construction),
+  ).toEqual([1, 1]);
+  expect(
+    t.entrances.map((id) => s.entities.find((e) => e.id === id)!.health),
+  ).toEqual([350, 350]);
+  await page.evaluate(() => window.__BAC__!.advance(1));
+  s = (await snapshot(page)).state;
+  expect(
+    t.entrances.map((id) => s.entities.find((e) => e.id === id)!.construction),
+  ).toEqual([0, 0]);
+  expect(s.entities.find((e) => e.id === t.entrances[0])!.health).toBe(337);
+  await expect(page.locator("#tunnel-panel")).toContainText(
+    "Open · shared access",
+  );
+  await expect(page.locator("#tunnel-panel")).not.toContainText(
+    "protected from enemy attacks",
+  );
+  await page.screenshot({
+    path: info.outputPath("completed-tunnel-vulnerable.png"),
+  });
+  expect(errors).toEqual([]);
+});
 
 test("native tunnel quote, construction and automatic Sentinel travel to the other exit", async ({
   page,

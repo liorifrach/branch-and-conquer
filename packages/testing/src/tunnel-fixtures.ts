@@ -1,15 +1,18 @@
 import type { EntityKind, PlayerId } from "@bac/shared";
-import { TUNNEL_BUILD_TICKS, tileCenter } from "@bac/content";
+import { tileCenter } from "@bac/content";
 import { createGame, spawnEntity, step, submitCommand } from "@bac/simulation";
 import { advance } from "./index";
 
-export function tunnelGame(owner: PlayerId = 0, ready = true) {
+export function tunnelGame(owner: PlayerId = 0, ready = true, blocks = 5) {
   const s = createGame();
   s.entities = s.entities.filter((e) => e.kind === "headquarters");
   s.players[owner].credits = 2000;
   const start =
     owner === 0 ? { tileX: 9, tileY: 16 } : { tileX: 30, tileY: 11 };
-  const end = owner === 0 ? { tileX: 15, tileY: 16 } : { tileX: 24, tileY: 11 };
+  const end = {
+    tileX: start.tileX + (owner === 0 ? 1 : -1) * (blocks + 1),
+    tileY: start.tileY,
+  };
   const build = {
     type: "build-tunnel" as const,
     playerId: owner,
@@ -21,7 +24,7 @@ export function tunnelGame(owner: PlayerId = 0, ready = true) {
   if (!result.ok) throw new Error(result.reason);
   step(s);
   const t = s.tunnels[0]!;
-  if (ready) advance(s, TUNNEL_BUILD_TICKS - 1);
+  if (ready) advance(s, t.buildTicks - 1);
   return { s, t, start, end };
 }
 

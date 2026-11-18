@@ -1,4 +1,9 @@
-import { TILE, type Point, type TunnelTile } from "@bac/shared";
+import {
+  TILE,
+  TICKS_PER_SECOND,
+  type Point,
+  type TunnelTile,
+} from "@bac/shared";
 import { tunnelReadiness, tunnelQuote, siteCheck } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { enterTargeting, registerTargeting } from "./targeting";
@@ -64,7 +69,7 @@ export function updateTunnelHover(world: Point | undefined): void {
     const quote = tunnelQuote(view.state, 0, start, hover);
     view.message =
       quote.ok && "cost" in quote
-        ? `${quote.tiles} underground blocks · ${quote.cost} credits. Click to build. Shared with the opponent.`
+        ? `${quote.tiles} underground blocks · ${quote.cost} credits · ${quote.buildTicks / TICKS_PER_SECOND}s build. Click to build. Shared with the opponent.`
         : quote.ok
           ? "Choose the opposite entrance."
           : quote.reason;
@@ -99,10 +104,15 @@ export function handleTunnelPlacementClick(
         view.message =
           "Choose the opposite entrance to preview the total price.";
       }
-    } else if (issue({ type: "build-tunnel", start, end: tile })) {
-      cancelTunnelPlacement();
-      view.message =
-        "Shared tunnel under construction. Both entrances finish in 10 seconds.";
+    } else {
+      const quote = tunnelQuote(view.state, 0, start, tile);
+      if (issue({ type: "build-tunnel", start, end: tile })) {
+        cancelTunnelPlacement();
+        view.message =
+          quote.ok && "buildTicks" in quote
+            ? `Shared tunnel building for ${quote.buildTicks / TICKS_PER_SECOND}s. Both entrances are protected from enemy attacks until finished.`
+            : "Shared tunnel construction ordered.";
+      }
     }
   }
   return true;

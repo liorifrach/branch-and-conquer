@@ -12,6 +12,8 @@ export interface TunnelConnection {
   entrances: [number, number];
   route: Point[];
   cost: number;
+  /** Total duration quoted when this connection was bought, for progress/refunds. */
+  buildTicks: number;
   collapsed: boolean;
 }
 

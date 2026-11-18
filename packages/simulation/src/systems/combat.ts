@@ -6,6 +6,7 @@ import { distance } from "../geometry";
 import { event } from "../events";
 import { setOrder } from "../orders";
 import { sameBattlefield } from "../layers";
+import { protectedTunnel } from "../tunnels/protection";
 import { move } from "./movement";
 import { releaseHealPulse, treatWounded } from "./healing";
 
@@ -28,6 +29,7 @@ export function nearestEnemy(
         e.owner !== entity.owner &&
         e.health > 0 &&
         sameBattlefield(entity, e) &&
+        !protectedTunnel(state, e) &&
         inRange(entity, e, range),
     )
     .sort(
@@ -61,6 +63,7 @@ export function updateCombatUnit(
         e.id === entity.order.targetId &&
         e.owner !== entity.owner &&
         sameBattlefield(entity, e) &&
+        !protectedTunnel(state, e) &&
         e.health > 0,
     );
     if (!target) setOrder(entity, { type: "idle" });

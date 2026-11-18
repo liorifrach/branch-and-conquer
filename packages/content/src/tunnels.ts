@@ -2,7 +2,8 @@ import { TILE, type TunnelTile, type Point } from "@bac/shared";
 import { tileCenter } from "./coordinates";
 
 export const TUNNEL_TILE_COST = 20;
-export const TUNNEL_BUILD_TICKS = 200;
+/** Two seconds per priced underground block at 20 simulation ticks per second. */
+export const TUNNEL_BUILD_TICKS_PER_TILE = 40;
 export const TUNNEL_MAX_STEPS = 24;
 export const TUNNEL_SPEED_PERCENT = 80;
 
@@ -29,6 +30,8 @@ export function tunnelRoute(start: TunnelTile, end: TunnelTile): Point[] {
 /** Entrance tiles are not underground blocks. */
 export const tunnelCost = (route: readonly Point[]): number =>
   Math.max(0, route.length - 2) * TUNNEL_TILE_COST;
+export const tunnelBuildTicks = (route: readonly Point[]): number =>
+  Math.max(0, route.length - 2) * TUNNEL_BUILD_TICKS_PER_TILE;
 export const tunnelLength = (route: readonly Point[]): number =>
   Math.max(0, route.length - 1) * TILE;
 
