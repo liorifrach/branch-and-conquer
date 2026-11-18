@@ -14,6 +14,7 @@ import { onSilhouette } from "../art/units3d";
 import { pickAt } from "./pick";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
+import { pointerWorld } from "../rendering/pointer-world";
 import { selectedUnits, stopSelected } from "./selection";
 import { rallySelectedHeadquarters } from "./rally";
 import { focusedControl, isUsable } from "./focused-control";
@@ -137,13 +138,12 @@ export class BattlefieldInput {
     );
     this.scene.input.on(
       "wheel",
-      (
-        _p: Phaser.Input.Pointer,
-        _objects: unknown,
-        _dx: number,
-        dy: number,
-      ) => {
-        this.camera.zoomBy(dy > 0 ? 0.9 : 1.1);
+      (p: Phaser.Input.Pointer, _objects: unknown, _dx: number, dy: number) => {
+        if (!dy || p.event.target !== this.scene.game.canvas) return;
+        this.camera.zoomBy(dy > 0 ? 0.9 : 1.1, p);
+        // At a map bound, clamping may move the tile beneath the pointer.
+        // Refresh this wheel action's preview without a synthetic mousemove.
+        updatePlacementHover(pointerWorld(this.scene.cameras.main, p.x, p.y));
       },
     );
   }

@@ -4,6 +4,7 @@ import { headquarters } from "@bac/simulation";
 import { view } from "../game/session";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "../rendering/metrics";
 import { PAN_SPEED_FACTORS, settings } from "../settings";
+import { zoomAnchorCenter } from "./zoom-anchor";
 
 /** Zoom at which one tile is drawn at its natural size. */
 const DEFAULT_ZOOM = 1;
@@ -55,13 +56,6 @@ export class BattlefieldCamera {
     );
   }
 
-  private setZoomKeepingCenter(zoom: number): void {
-    const center = this.center();
-    this.camera.setZoom(Math.max(this.minZoom(), Math.min(MAX_ZOOM, zoom)));
-    this.updateBounds();
-    this.centerOnScreenPoint(center);
-  }
-
   /** Starting view: close to the player's headquarters at a readable unit size. */
   reset(): void {
     const startZoom = Math.min(
@@ -91,8 +85,24 @@ export class BattlefieldCamera {
     this.centerOnScreenPoint(center);
   }
 
-  zoomBy(factor: number): void {
-    this.setZoomKeepingCenter(this.camera.zoom * factor);
+  zoomBy(factor: number, pointer?: Point): void {
+    const camera = this.camera;
+    const zoom = Math.max(
+      this.minZoom(),
+      Math.min(MAX_ZOOM, camera.zoom * factor),
+    );
+    // Use current scroll/zoom rather than Phaser's last-rendered transform:
+    // several wheel events may arrive before the next render.
+    const offset = pointer
+      ? {
+          x: pointer.x - camera.x - camera.width * camera.originX,
+          y: pointer.y - camera.y - camera.height * camera.originY,
+        }
+      : { x: 0, y: 0 };
+    const center = zoomAnchorCenter(this.center(), offset, camera.zoom, zoom);
+    camera.setZoom(zoom);
+    this.updateBounds();
+    this.centerOnScreenPoint(center);
   }
 
   /** The battlefield point (in screen pixels at zoom 1) at the center of the view. */
