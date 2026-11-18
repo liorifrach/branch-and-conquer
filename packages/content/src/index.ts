@@ -5,7 +5,18 @@ export { DEFINITIONS };
 export { UNIT_KINDS, isUnitKind } from "./units";
 export { validateDefinitions };
 export { tileCenter } from "./coordinates";
-export { createBattlefield } from "./maps/verdant-divide";
+export {
+  createBattlefield,
+  TERRAIN_OPEN,
+  TERRAIN_ROCK,
+  TERRAIN_WATER,
+  TERRAIN_BRIDGE,
+  TERRAIN_FOREST,
+  TERRAIN_RAMP,
+  ELEVATION_VALLEY,
+  ELEVATION_PLAIN,
+  ELEVATION_HIGH_GROUND,
+} from "./maps/verdant-divide";
 export * from "./rules";
 export * from "./airstrikes";
 export * from "./buildings";

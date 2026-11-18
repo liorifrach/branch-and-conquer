@@ -1,4 +1,12 @@
-import type { Battlefield } from "@bac/shared";
+import {
+  ELEVATION_HIGH_GROUND,
+  ELEVATION_PLAIN,
+  ELEVATION_VALLEY,
+  TERRAIN_RAMP,
+  VANTAGE_AURA_RADIUS,
+  type Battlefield,
+  type VantagePoint,
+} from "@bac/shared";
 import { tileCenter } from "../coordinates";
 
 export const TERRAIN_OPEN = 0;
@@ -6,17 +14,26 @@ export const TERRAIN_ROCK = 1;
 export const TERRAIN_WATER = 2;
 export const TERRAIN_BRIDGE = 3;
 export const TERRAIN_FOREST = 4;
+export {
+  TERRAIN_RAMP,
+  ELEVATION_VALLEY,
+  ELEVATION_PLAIN,
+  ELEVATION_HIGH_GROUND,
+};
 
 /**
  * Fixed competitive 72x48 Red Alert-inspired battlefield:
  * diagonal fortified bases, a sinuous split river around a fortified Central
  * Island, 6 strategic bridges, reservoirs/canals, continuous mountain ridges
- * creating chokepoints, dense forest flanks, and 8 crystal deposits.
+ * creating chokepoints, dense forest flanks, 8 crystal deposits, and tactical
+ * topography (elevated overlook plateaus, sunken crystal valleys, ramp spurs,
+ * and 6 capturable vantage outposts).
  */
 export function createBattlefield(): Battlefield {
   const width = 72,
     height = 48;
   const terrain = Array<number>(width * height).fill(TERRAIN_OPEN);
+  const elevation = Array<number>(width * height).fill(ELEVATION_PLAIN);
 
   const inBounds = (x: number, y: number) =>
     x >= 0 && y >= 0 && x < width && y < height;
@@ -28,6 +45,15 @@ export function createBattlefield(): Battlefield {
   const setSymmetric = (x: number, y: number, kind: number) => {
     set(x, y, kind);
     set(width - 1 - x, height - 1 - y, kind);
+  };
+
+  const setElevation = (x: number, y: number, level: number) => {
+    if (inBounds(x, y)) elevation[y * width + x] = level;
+  };
+
+  const setElevationSymmetric = (x: number, y: number, level: number) => {
+    setElevation(x, y, level);
+    setElevation(width - 1 - x, height - 1 - y, level);
   };
 
   const paintDiskSymmetric = (
@@ -199,10 +225,87 @@ export function createBattlefield(): Battlefield {
       }
   }
 
+  // 7. Tactical Topography: Elevated hill plateaus (+1), sunken crystal valleys (-1),
+  //    ramp spurs (TERRAIN_RAMP), and 6 symmetric Vantage Points
+  const paintPlateauSymmetric = (
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    level: number,
+  ) => {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        if (!inBounds(x, y)) continue;
+        setSymmetric(x, y, TERRAIN_OPEN);
+        setElevationSymmetric(x, y, level);
+      }
+    }
+  };
+
+  const paintRampSymmetric = (
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+  ) => {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        if (!inBounds(x, y)) continue;
+        setSymmetric(x, y, TERRAIN_RAMP);
+        setElevationSymmetric(x, y, ELEVATION_PLAIN);
+      }
+    }
+  };
+
+  // (a) North & South Mid-Island Overlook Hills (+1) with highway ramp spurs
+  paintPlateauSymmetric(33, 19, 36, 21, ELEVATION_HIGH_GROUND);
+  paintRampSymmetric(34, 22, 35, 22);
+
+  // (b) West & East Bridge Overlook Hills (+1) commanding the main river crossings
+  paintPlateauSymmetric(19, 20, 22, 22, ELEVATION_HIGH_GROUND);
+  paintRampSymmetric(20, 23, 21, 23);
+
+  // (c) South & North Flank Overlook Ridges (+1) guarding valley approaches
+  paintPlateauSymmetric(24, 35, 27, 37, ELEVATION_HIGH_GROUND);
+  paintRampSymmetric(23, 35, 23, 36);
+  paintRampSymmetric(25, 38, 26, 38);
+
+  // (d) South & North Sunken Crystal Valleys (-1) with 3-tile-wide ramp mouths
+  paintPlateauSymmetric(29, 39, 34, 43, ELEVATION_VALLEY);
+  paintRampSymmetric(28, 40, 28, 42);
+  paintRampSymmetric(30, 38, 32, 38);
+  paintRampSymmetric(35, 39, 35, 41);
+
+  const makeVantage = (
+    id: number,
+    name: string,
+    tileX: number,
+    tileY: number,
+  ): VantagePoint => ({
+    id,
+    name,
+    tileX,
+    tileY,
+    ...tileCenter(tileX, tileY),
+    radius: VANTAGE_AURA_RADIUS,
+  });
+
+  const vantagePoints: VantagePoint[] = [
+    makeVantage(1, "North Island Overlook", 34, 20),
+    makeVantage(2, "South Island Overlook", 37, 27),
+    makeVantage(3, "West Bridge Overlook", 20, 21),
+    makeVantage(4, "East Bridge Overlook", 51, 26),
+    makeVantage(5, "South Flank Ridge", 25, 36),
+    makeVantage(6, "North Flank Ridge", 46, 11),
+  ];
+
   return {
     width,
     height,
     terrain,
     deposits,
+    elevation,
+    vantagePoints,
   };
 }
