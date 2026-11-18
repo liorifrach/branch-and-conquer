@@ -46,6 +46,8 @@ function match(): { tracker: SmokeTracker; view: View } {
         entity(4, "headquarters"),
         entity(5, "sniper-tower"),
         entity(6, "harvester"),
+        entity(7, "artillery"),
+        entity(8, "medic"),
       ],
       events: [],
     };
@@ -54,11 +56,11 @@ function match(): { tracker: SmokeTracker; view: View } {
 }
 
 describe("smoke", () => {
-  it("comes from destroyed Tanks and buildings, not light units", () => {
+  it("comes from destroyed vehicles and buildings, not infantry", () => {
     const { tracker, view } = match();
     // The destroyed entities have already left the state.
     view.entities = [];
-    view.events = [1, 2, 3, 4, 5, 6].map((id) =>
+    view.events = [1, 2, 3, 4, 5, 6, 7, 8].map((id) =>
       happened("destroyed", id, view.tick),
     );
     play(tracker, view, 1);
@@ -67,6 +69,8 @@ describe("smoke", () => {
       ["plume", 3],
       ["plume", 4],
       ["plume", 5],
+      ["plume", 6],
+      ["plume", 7],
     ]);
   });
 

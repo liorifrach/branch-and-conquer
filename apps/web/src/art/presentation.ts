@@ -25,7 +25,7 @@ interface EntityPresentation {
   reloadRing?: boolean;
   /** `heavy` shots draw a thicker tracer and play a lower sound. */
   tracer?: "light" | "heavy" | "artillery";
-  /** Its destruction leaves a rising plume of smoke (heavy units, buildings). */
+  /** Its destruction leaves a rising plume of smoke (vehicles and buildings). */
   wreckSmoke?: boolean;
 }
 
@@ -64,6 +64,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 750,
     symbol: "◉",
     tracer: "artillery",
+    wreckSmoke: true,
   },
   medic: {
     draw: drawMedic,
@@ -80,6 +81,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 25,
     hitRadius: 650,
     symbol: "▱",
+    wreckSmoke: true,
   },
   headquarters: {
     draw: drawHeadquarters,
