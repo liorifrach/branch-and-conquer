@@ -1,0 +1,229 @@
+import { describe, expect, it } from "vitest";
+import { DEFINITIONS, UNIT_KINDS, tileCenter } from "@bac/content";
+import {
+  createGame,
+  distance,
+  hashState,
+  restore,
+  serialize,
+  spawnEntity,
+  submitCommand,
+  walkable,
+} from "@bac/simulation";
+import {
+  TILE,
+  type Entity,
+  type GameState,
+  type PlayerId,
+  type Point,
+  type UnitKind,
+} from "@bac/shared";
+import { advance } from "./index";
+
+// Regression scenarios for #183: units sent to a spot where other units
+// already stand used to keep their order and step back and forth forever.
+
+/** Open ground between the two bases, far from both headquarters. */
+const CLICK = tileCenter(16, 8);
+/** How close to its own destination a unit in a crowd may settle. */
+const CROWD_REACH = 3 * TILE;
+/** Every unit kind that walks on the ground, including kinds added later. */
+const MOBILE_KINDS = UNIT_KINDS.filter((kind) =>
+  ["combat", "harvest"].includes(DEFINITIONS[kind].behavior),
+);
+
+type Travel = "move" | "attack-move";
+
+/** A match with only the two headquarters, so no starting unit interferes. */
+function emptyMatch(): GameState {
+  const state = createGame();
+  state.entities = state.entities.filter((e) => e.kind === "headquarters");
+  // Idle Artillery reach the enemy headquarters from almost anywhere on the
+  // map. Keep it standing so the match cannot end during a scenario.
+  for (const hq of state.entities) hq.health = hq.maxHealth = 1_000_000;
+  return state;
+}
+
+/** Spawn units on open tiles two apart, row by row from `firstRow`. */
+function spawnRows(
+  state: GameState,
+  kind: UnitKind,
+  count: number,
+  firstRow: number,
+  owner: PlayerId = 0,
+): Entity[] {
+  const units: Entity[] = [];
+  for (let y = firstRow; units.length < count && y < state.map.height; y += 2)
+    for (let x = 6; units.length < count && x <= 26; x += 2)
+      if (walkable(state, x, y))
+        units.push(spawnEntity(state, kind, owner, tileCenter(x, y)));
+  expect(units).toHaveLength(count);
+  return units;
+}
+
+/** Submit one order and return each unit's own (spread) destination. */
+function send(
+  state: GameState,
+  units: Entity[],
+  type: Travel = "move",
+  destination: Point = CLICK,
+): Map<number, Point> {
+  expect(state.outcome).toBe("playing");
+  expect(
+    submitCommand(state, {
+      type,
+      playerId: units[0]!.owner,
+      tick: state.tick,
+      entityIds: units.map((unit) => unit.id),
+      destination,
+    }).ok,
+  ).toBe(true);
+  advance(state, 1);
+  const destinations = new Map<number, Point>();
+  for (const unit of units) {
+    expect(unit.order.type).toBe(type);
+    if (unit.order.type === type)
+      destinations.set(unit.id, unit.order.destination);
+  }
+  return destinations;
+}
+
+/** Every unit has ended its order, stands still, and is near its destination. */
+function expectSettled(
+  state: GameState,
+  units: Entity[],
+  destinations: Map<number, Point>,
+): void {
+  expect(
+    units.filter((unit) => unit.order.type !== "idle").map((unit) => unit.id),
+  ).toEqual([]);
+  const before = units.map((unit) => [unit.x, unit.y]);
+  advance(state, 40);
+  expect(units.map((unit) => [unit.x, unit.y])).toEqual(before);
+  for (const unit of units)
+    expect(distance(unit, destinations.get(unit.id)!)).toBeLessThanOrEqual(
+      CROWD_REACH,
+    );
+}
+
+/** A first group settles at the click, then a second group is sent there. */
+function secondWave(
+  kind: UnitKind,
+  size: number,
+  type: Travel = "move",
+): { state: GameState; units: Entity[]; destinations: Map<number, Point> } {
+  const state = emptyMatch();
+  const first = spawnRows(state, kind, size, 16);
+  const second = spawnRows(state, kind, size, 18 + 2 * Math.ceil(size / 11));
+  const destinations = send(state, first, type);
+  advance(state, 800);
+  for (const [id, point] of send(state, second, type))
+    destinations.set(id, point);
+  return { state, units: [...first, ...second], destinations };
+}
+
+describe("destinations crowded by other units (#183)", () => {
+  it.each(MOBILE_KINDS)(
+    "settles a second group of %s sent where a first group stands",
+    (kind) => {
+      const { state, units, destinations } = secondWave(kind, 4);
+      advance(state, 600);
+      expectSettled(state, units, destinations);
+    },
+  );
+
+  it.each(["soldier", "tank"] as const)(
+    "settles a large crowd of 16 + 16 %s",
+    (kind) => {
+      const { state, units, destinations } = secondWave(kind, 16);
+      advance(state, 900);
+      expectSettled(state, units, destinations);
+    },
+  );
+
+  it("settles a second group sent with attack-move", () => {
+    const { state, units, destinations } = secondWave(
+      "soldier",
+      4,
+      "attack-move",
+    );
+    advance(state, 600);
+    expectSettled(state, units, destinations);
+  });
+
+  it.each(["soldier", "tank"] as const)(
+    "settles twelve %s sent to one point by separate orders",
+    (kind) => {
+      const state = emptyMatch();
+      const units = spawnRows(state, kind, 12, 16);
+      const destinations = new Map<number, Point>();
+      for (const unit of units) {
+        for (const [id, point] of send(state, [unit]))
+          destinations.set(id, point);
+        advance(state, 39);
+      }
+      advance(state, 600);
+      expectSettled(state, units, destinations);
+    },
+  );
+
+  it("stops beside idle enemies at the destination and fires at them", () => {
+    const state = emptyMatch();
+    const enemies = [
+      spawnEntity(state, "soldier", 1, CLICK),
+      spawnEntity(state, "soldier", 1, tileCenter(17, 8)),
+    ];
+    // One tank, ordered onto the enemies' own tile: only it can damage them.
+    const tank = spawnEntity(state, "tank", 0, tileCenter(16, 14));
+    send(state, [tank]);
+    advance(state, 250);
+    // A plain move ignores enemies on the way. Once the order ends beside
+    // them, the idle tank fires at enemies within weapon range.
+    expect(tank.health).toBeGreaterThan(0);
+    expect(tank.order.type).toBe("idle");
+    expect(
+      enemies.some((enemy) => enemy.health < DEFINITIONS.soldier.health),
+    ).toBe(true);
+  });
+
+  it("still engages idle enemies normally with attack-move", () => {
+    const state = emptyMatch();
+    const enemies = [
+      spawnEntity(state, "soldier", 1, CLICK),
+      spawnEntity(state, "soldier", 1, tileCenter(17, 8)),
+    ];
+    const attackers = spawnRows(state, "soldier", 4, 16);
+    send(state, attackers, "attack-move");
+    advance(state, 300);
+    expect(
+      enemies.every((enemy) => enemy.health < DEFINITIONS.soldier.health),
+    ).toBe(true);
+  });
+
+  it("does not stop early when it passes idle units far from its destination", () => {
+    const state = emptyMatch();
+    // An idle block four to five tiles wide stands across the route.
+    for (const y of [6, 7, 8, 9, 10])
+      for (const x of [10, 11])
+        if (walkable(state, x, y))
+          spawnEntity(state, "soldier", 0, tileCenter(x, y));
+    const traveller = spawnEntity(state, "soldier", 0, tileCenter(7, 8));
+    const destination = tileCenter(20, 8);
+    send(state, [traveller], "move", destination);
+    advance(state, 600);
+    expect(traveller.order.type).toBe("idle");
+    expect(distance(traveller, destination)).toBeLessThan(160);
+  });
+
+  it("settles a crowd deterministically, including after a restore", () => {
+    const first = secondWave("soldier", 4);
+    const second = secondWave("soldier", 4);
+    advance(first.state, 100);
+    const restored = restore(serialize(first.state));
+    advance(first.state, 500);
+    advance(second.state, 600);
+    advance(restored, 500);
+    expect(hashState(first.state)).toBe(hashState(second.state));
+    expect(hashState(restored)).toBe(hashState(first.state));
+  });
+});
