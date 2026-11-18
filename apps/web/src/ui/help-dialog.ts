@@ -43,6 +43,7 @@ export function helpDialog(): string {
       <dt>WASD / arrows</dt><dd>Pan the camera</dd>
       <dt>Click / drag minimap</dt><dd>Move the camera across the battlefield</dd>
       <dt>Mouse wheel / H</dt><dd>Zoom / focus headquarters</dd>
+      <dt>B</dt><dd>Return to the view you left with H or the Headquarters button</dd>
       <dt>Space / Escape</dt><dd>Pause / clear selection</dd>
       </dl>
     </section>
