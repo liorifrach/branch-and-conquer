@@ -9,10 +9,12 @@ import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
 import { bindBuildButtons } from "./build-buttons";
 import { bindSellButton } from "./sell-button";
+import { bindReturnCargoButton } from "./return-cargo-button";
 import { bindResultInspection } from "./result-screen";
 import { bindMainMenu } from "./main-menu";
 import { bindSettings, openPausingDialog } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
+import { bindIdleHarvestersButton } from "./idle-harvesters-button";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
   $("download-diagnostics").addEventListener("click", () =>
@@ -21,6 +23,7 @@ export function bindControls(battle: BattleScene): void {
   bindSettings();
   bindControlHint();
   bindMainMenu(battle);
+  bindIdleHarvestersButton(() => battle.camera);
   bindResultInspection();
   $("restart").addEventListener("click", () => {
     $("result-screen").hidden = true;
@@ -51,6 +54,7 @@ export function bindControls(battle: BattleScene): void {
   $("airstrike").addEventListener("click", toggleAirstrike);
   bindBuildButtons();
   bindSellButton();
+  bindReturnCargoButton();
   $("attack-move").addEventListener("click", toggleAttackMove);
   $("help").addEventListener("click", () => openPausingDialog("help-dialog"));
   for (const kind of UNIT_KINDS)
