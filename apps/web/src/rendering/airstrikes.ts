@@ -1,9 +1,69 @@
 import type Phaser from "phaser";
 import type { GameState, PlayerId } from "@bac/shared";
 import { aircraftColumn, airstrikeDrops } from "@bac/content";
+import { airstrikeAim } from "../input/airstrike";
+import type { AimedTile } from "../input/airstrike-footprint";
 import { TILE_PIXELS } from "./metrics";
+import { pointerWorld } from "./pointer-world";
 
 type Graphics = Phaser.GameObjects.Graphics;
+
+let drawnAim: readonly AimedTile[] = [];
+
+/** The tiles the aiming preview outlined in the last rendered frame. */
+export function drawnAirstrikeAim(): readonly AimedTile[] {
+  return drawnAim;
+}
+
+/** Spacing of the diagonal hatch inside an aimed tile, in pixels. */
+const HATCH_SPACING = 8;
+
+/**
+ * One aimed tile: a faint diagonal hatch (a pattern, so the footprint does not
+ * rely on colour alone and units underneath stay visible) inside a thin amber
+ * outline over a dark under-stroke, which keeps the edge readable on green
+ * ground, pale crystals and team colours alike. Static, so reduced motion
+ * needs no other version.
+ */
+function drawAimedTile(g: Graphics, x: number, y: number): void {
+  const size = TILE_PIXELS - 4,
+    left = x + 2,
+    top = y + 2;
+  g.lineStyle(1, 0xffd08a, 0.45);
+  for (let k = HATCH_SPACING; k < 2 * size; k += HATCH_SPACING)
+    g.lineBetween(
+      left + Math.min(k, size),
+      top + Math.max(0, k - size),
+      left + Math.max(0, k - size),
+      top + Math.min(k, size),
+    );
+  g.lineStyle(3, 0x14180f, 0.8);
+  g.strokeRect(left, top, size, size);
+  g.lineStyle(1.5, 0xffb754, 1);
+  g.strokeRect(left, top, size, size);
+}
+
+/**
+ * Outlines the tiles the airstrike being aimed would hit. The pointer is
+ * converted again every frame in the view this frame draws (`pointerWorld`), so
+ * the outline stays under the cursor while the camera pans or zooms, and it
+ * leaves the map when the pointer leaves the battlefield. Only the local player
+ * sees it.
+ */
+function drawAim(g: Graphics): void {
+  const input = g.scene?.input;
+  const camera = g.scene?.cameras?.main;
+  const world =
+    input && camera && input.isOver
+      ? pointerWorld(camera, input.activePointer.x, input.activePointer.y)
+      : undefined;
+  const drawn: AimedTile[] = [];
+  for (const tile of airstrikeAim(world)) {
+    drawAimedTile(g, tile.tileX * TILE_PIXELS, tile.tileY * TILE_PIXELS);
+    drawn.push(tile);
+  }
+  drawnAim = drawn;
+}
 
 function drawAircraft(
   g: Graphics,
@@ -42,6 +102,7 @@ export function drawAirstrikes(
   state: GameState,
   interpolation: number,
 ): void {
+  drawAim(g);
   for (const flight of state.airstrikes) {
     const age = state.tick - flight.startTick - 1 + interpolation;
     const groundY = (flight.tileY + 0.5) * TILE_PIXELS;
