@@ -11,6 +11,12 @@ function patrolUnits(units: (Entity | undefined)[]): Entity[] {
   );
 }
 
+function needsPatrol(unit: Entity, destination: Point): boolean {
+  const origin = tileOf(unit);
+  const end = tileOf(destination);
+  return origin.tileX !== end.tileX || origin.tileY !== end.tileY;
+}
+
 function canReach(
   state: GameState,
   units: Entity[],
@@ -31,7 +37,10 @@ export function validatePatrol(
   const units = patrolUnits(selected);
   if (!units.length)
     return { ok: false, reason: "Select combat units to patrol." };
-  if (!canReach(state, units, destination))
+  const travelers = units.filter((unit) => needsPatrol(unit, destination));
+  if (!travelers.length)
+    return { ok: false, reason: "Choose a different tile to patrol." };
+  if (!canReach(state, travelers, destination))
     return { ok: false, reason: "Choose a reachable patrol destination." };
   return { ok: true };
 }
@@ -41,12 +50,11 @@ export function applyPatrol(
   selected: Entity[],
   destination: Point,
 ): void {
-  const units = patrolUnits(selected);
+  const units = patrolUnits(selected).filter((unit) =>
+    needsPatrol(unit, destination),
+  );
   if (!canReach(state, units, destination)) return;
   for (const unit of units) {
-    const { tileX, tileY } = tileOf(unit);
-    const end = tileOf(destination);
-    if (tileX === end.tileX && tileY === end.tileY) continue;
     setOrder(unit, {
       type: "patrol",
       origin: { x: unit.x, y: unit.y },

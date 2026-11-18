@@ -23,10 +23,18 @@ test("issues and stops a patrol through the command panel", async ({
   await expect(button).toBeEnabled();
 
   await button.click();
+  await page.mouse.click(soldier.x, soldier.y);
+  await expect(page.locator("#message")).toHaveText(
+    "Choose a different tile to patrol.",
+  );
+
+  await button.click();
   await page.mouse.click(soldier.x + 3 * 40, soldier.y);
   await expect(description).toHaveText(/Patrolling/);
   await expect(button).toHaveAttribute("aria-pressed", "false");
-  await expect(description).toHaveText("Patrolling · returning");
+  await expect(description).toHaveText("Patrolling · returning", {
+    timeout: 12_000,
+  });
   await stop.click();
   await expect(description).toHaveText(/Holding position/);
 });

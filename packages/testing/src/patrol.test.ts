@@ -8,7 +8,7 @@ import {
   step,
   submitCommand,
 } from "@bac/simulation";
-import type { GameState, PlayerId } from "@bac/shared";
+import { TILE, type GameState, type PlayerId } from "@bac/shared";
 import { advance } from "./index";
 
 function fixture(owner: PlayerId) {
@@ -126,4 +126,46 @@ it("rejects illegal orders and ends a patrol if an endpoint becomes blocked", ()
   state.map.terrain[index] = 1;
   step(state);
   expect(soldiers[0]!.order.type).toBe("idle");
+});
+
+it("crosses the tile boundary on both legs even when its endpoints are close", () => {
+  const { state, soldiers } = fixture(0);
+  const unit = soldiers[0]!;
+  const boundary = 16 * TILE;
+  unit.x = boundary - 20;
+  expect(
+    submitCommand(state, {
+      type: "patrol",
+      playerId: 0,
+      tick: state.tick,
+      entityIds: [unit.id],
+      destination: { x: boundary + 20, y: unit.y },
+    }).ok,
+  ).toBe(true);
+
+  step(state);
+  expect(unit.x).toBeGreaterThanOrEqual(boundary);
+  expect(unit.order).toMatchObject({ type: "patrol", returning: true });
+  step(state);
+  expect(unit.x).toBeLessThan(boundary);
+  expect(unit.order).toMatchObject({ type: "patrol", returning: false });
+});
+
+it("rejects a patrol on the current tile and preserves the existing route", () => {
+  const { state, soldiers } = fixture(0);
+  const unit = soldiers[0]!;
+  expect(patrol(state, 0, [unit.id]).ok).toBe(true);
+  step(state);
+  const previous = unit.order;
+  expect(
+    submitCommand(state, {
+      type: "patrol",
+      playerId: 0,
+      tick: state.tick,
+      entityIds: [unit.id],
+      destination: { x: unit.x, y: unit.y },
+    }),
+  ).toEqual({ ok: false, reason: "Choose a different tile to patrol." });
+  step(state);
+  expect(unit.order).toBe(previous);
 });
