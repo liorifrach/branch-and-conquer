@@ -702,7 +702,7 @@ describe("armor and damage types: observer and Medic timing", () => {
  * by red; the red run uses the battlefield's point mirror, so both owners get
  * the same ground. Each runs with and without one Medic per side (+120).
  *
- * TODO(#146): Verdant Divide has no true choke: its rocks are isolated 2×2
+ * Note: Verdant Divide has no true choke: its rocks are isolated 2×2
  * blocks with open ground around them. The "rocks" layout makes both groups
  * meet across the diagonal gap between the central rocks at (17–18, 11–12)
  * and (21–22, 15–16), the narrowest passage on the map; `funneled` counts

@@ -98,6 +98,30 @@ test("the Almanac shows every piece's weapon and armor class and the Tank's coun
   // The Tank explains its counter: rifles do half damage to heavy armor.
   const tank = card(page, "tank");
   expect((await tank.textContent()) ?? "").toContain("50%");
+  // Every armed card says its damage per shot is before armor, and the rifle
+  // cards carry the counter from the weapon side too.
+  for (const [kind, classes] of Object.entries(expected)) {
+    const text = (await card(page, kind).textContent()) ?? "";
+    if (classes.weapon)
+      expect({ kind, text }).toMatchObject({
+        kind,
+        text: expect.stringContaining("before armor"),
+      });
+    if (classes.weapon === "Rifle")
+      expect({ kind, text }).toMatchObject({
+        kind,
+        text: expect.stringContaining("50% against heavy armor"),
+      });
+    if (classes.weapon === "Cannon")
+      expect({ kind, text }).toMatchObject({
+        kind,
+        text: expect.stringContaining("125% against heavy armor"),
+      });
+  }
+  // The Tank fires a cannon and wears heavy armor: its card states each
+  // percentage once.
+  const tankText = (await tank.textContent()) ?? "";
+  expect(tankText.split("125%").length - 1).toBe(1);
 
   // The class rows are readable on screen, opening "More stats" if needed.
   const more = tank.getByText("More stats");
@@ -132,10 +156,16 @@ test("selecting one own Sentinel shows its weapon and armor next to its damage",
   const damage = page.locator("#selection-damage");
   const classes = page.locator("#selection-classes");
   await expect(damage).toBeVisible();
-  await expect(page.locator("#damage-value")).toHaveText("13 / shot");
+  await expect(page.locator("#damage-value")).toHaveText(
+    "13 / shot before armor",
+  );
+  // The shown damage is before armor (no per-target preview), so the panel
+  // says so and the class row states what the rifle does to heavy armor.
+  await expect(damage).toHaveAttribute("title", /before armor/i);
   await expect(classes).toBeVisible();
-  await expect(classes).toContainText("Rifle");
-  await expect(classes).toContainText("Light");
+  await expect(page.locator("#classes-value")).toHaveText(
+    "Rifle · Light armor · 50% vs heavy",
+  );
   // The panel's stat rows use a compact type size; the class text must be
   // no smaller than the DAMAGE value it sits beside.
   const damageFont = await page

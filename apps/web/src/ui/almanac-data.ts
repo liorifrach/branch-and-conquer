@@ -20,6 +20,7 @@ import {
   isConstructibleKind,
   WEAPON_LABELS,
 } from "@bac/content";
+import { weaponNote } from "./damage-class-text";
 
 /**
  * Almanac entries derived from the merged content definitions, so new kinds
@@ -90,11 +91,17 @@ const oneDecimal = (value: number) =>
 /**
  * How weapon classes differ from full damage against `armor`, e.g. "Rifles
  * deal 50% and cannons deal 125% of their damage against heavy armor.", or
- * undefined when every weapon deals full damage to it.
+ * undefined when every weapon deals full damage to it. `except` leaves out
+ * the piece's own weapon, which its weapon note already covers.
  */
-export function armorNote(armor: ArmorClass): string | undefined {
+export function armorNote(
+  armor: ArmorClass,
+  except?: WeaponClass | null,
+): string | undefined {
   const changed = (Object.keys(DAMAGE_PERCENT) as WeaponClass[])
-    .filter((weapon) => DAMAGE_PERCENT[weapon][armor] !== 100)
+    .filter(
+      (weapon) => weapon !== except && DAMAGE_PERCENT[weapon][armor] !== 100,
+    )
     .map(
       (weapon) =>
         `${WEAPON_LABELS[weapon].toLowerCase()}s deal ${DAMAGE_PERCENT[weapon][armor]}%`,
@@ -182,9 +189,13 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
     note = `Build it on open ground within ${BUILD_RADIUS_TILES} tiles of your headquarters, keeping ${HEADQUARTERS_CLEARANCE_TILES} tiles clear around the headquarters so units can leave it.`;
   }
 
-  // Counter information sits with the class rows it explains.
-  const counter = armorNote(def.armor);
-  if (counter) note = note ? `${note} ${counter}` : counter;
+  // Counter information sits with the class rows it explains: damage per shot
+  // is before armor, from the weapon's side, then the piece's own armor.
+  const counters = [
+    def.weapon ? weaponNote(def.weapon) : undefined,
+    armorNote(def.armor, def.weapon),
+  ].filter((text): text is string => text !== undefined);
+  for (const counter of counters) note = note ? `${note} ${counter}` : counter;
 
   return {
     kind,

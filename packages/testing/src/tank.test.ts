@@ -161,7 +161,7 @@ describe("tank", () => {
     expect(survivors.length).toBeGreaterThanOrEqual(2);
   });
 
-  it("destroys a finished Turret on its own, at a heavy cost, and two tanks do it comfortably", () => {
+  it("destroys a finished Turret on its own, and two tanks do it comfortably", () => {
     // The Turret (270 credits, range 4000) outranges the tank (3500), so the
     // tank takes fire on its approach. A balance change to either side should
     // be a deliberate decision that updates this scenario.

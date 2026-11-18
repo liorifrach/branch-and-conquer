@@ -61,7 +61,7 @@ test("researches Sentinel Weapons from headquarters alongside production and upg
   await clickEntity(page, soldierId);
   await expect(page.locator("#selection-title")).toHaveText("Sentinel");
   await expect(damage).toBeVisible();
-  await expect(damageValue).toHaveText("13 / shot");
+  await expect(damageValue).toHaveText("13 / shot before armor");
   await expect(research).toBeHidden();
 
   // Headquarters offers the upgrade with its price and explanation.
@@ -166,7 +166,7 @@ test("researches Sentinel Weapons from headquarters alongside production and upg
     await clickEntity(page, id);
     await expect(page.locator("#selection-title")).toHaveText("Sentinel");
     await expect(damage).toBeVisible();
-    await expect(damageValue).toHaveText("16 / shot (+3)");
+    await expect(damageValue).toHaveText("16 / shot (+3) before armor");
   }
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.screenshot({
@@ -178,7 +178,7 @@ test("researches Sentinel Weapons from headquarters alongside production and upg
   await expect(page.locator("#selection-title")).toContainText("Sentinel");
   await expect(damage).toBeHidden();
   await selectIds(page, [soldierId]);
-  await expect(damageValue).toHaveText("16 / shot (+3)");
+  await expect(damageValue).toHaveText("16 / shot (+3) before armor");
 
   // Credits were spent once for research and once for the Sentinel.
   const final = await state(page);
