@@ -1,5 +1,5 @@
 import type { PlayerId, Point, Battlefield } from "./world";
-import type { Entity } from "./entities";
+import type { Entity, EntityKind } from "./entities";
 import type { GameCommand } from "./commands";
 
 export interface PlayerState {
@@ -11,21 +11,29 @@ export interface PlayerState {
   nextBuildTick: number;
 }
 
-export interface BattleEvent {
+export type BattleEvent = {
   tick: number;
-  type:
-    | "shot"
-    | "destroyed"
-    | "produced"
-    | "delivered"
-    | "airstrike-impact"
-    | "heal"
-    | "heal-pulse";
   entityId: number;
   from: Point;
   to: Point;
   owner: PlayerId;
-}
+} & (
+  | {
+      type: "delivered";
+      /** Older snapshots can contain deliveries without these presentation details. */
+      amount?: number;
+      receiverKind?: EntityKind;
+    }
+  | {
+      type:
+        | "shot"
+        | "destroyed"
+        | "produced"
+        | "airstrike-impact"
+        | "heal"
+        | "heal-pulse";
+    }
+);
 
 export interface CrystalMine {
   owner: PlayerId;

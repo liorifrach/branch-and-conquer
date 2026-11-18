@@ -92,6 +92,8 @@ Artwork metadata lives in `apps/web/src/art/presentation.ts`: each entity has it
 
 The build emits `build-info.json` and displays its source commit in the Field manual. Diagnostic command history is bounded and belongs to the browser; it does not change simulation state or determinism.
 
+On a successful Harvester handoff, the simulation records the credited amount and the receiving building kind on the `delivered` event. Its `from` and `to` positions follow the Harvester and the actual receiver at delivery time. The battlefield uses that event to draw the transfer and retain a single payout label for its lifetime. Older snapshots can display the transfer even when the amount was never recorded.
+
 ## Evolving the systems
 
 You can introduce new mechanics, split responsibilities, replace algorithms, and change shared interfaces. Coordinate changes with affected contributors and update consumers and regression coverage in the same PR. Document a new architectural decision under `docs/decisions/` when it changes how other contributors should build on the system.

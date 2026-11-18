@@ -54,11 +54,17 @@ export function harvesting(state: GameState, entity: Entity): void {
   }
   if (entity.cargo >= HARVEST_CAPACITY || (!deposit && entity.cargo > 0)) {
     if (canDeliver(entity, hq)) {
-      state.players[entity.owner].credits += entity.cargo;
-      state.players[entity.owner].gathered += entity.cargo;
+      const amount = entity.cargo;
+      state.players[entity.owner].credits += amount;
+      state.players[entity.owner].gathered += amount;
       entity.cargo = 0;
       entity.pathGoal = "";
-      event(state, "delivered", entity, hq);
+      event(
+        state,
+        { type: "delivered", amount, receiverKind: hq.kind },
+        entity,
+        hq,
+      );
     } else move(state, entity, hq);
     return;
   }

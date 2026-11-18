@@ -5,6 +5,7 @@ import { view } from "../game/session";
 import { createEntityTextures, createGround } from "../art";
 import { EntityRenderer } from "./EntityRenderer";
 import { EffectsRenderer } from "./EffectsRenderer";
+import { DeliveryEffects } from "./DeliveryEffects";
 import { RallyRenderer } from "./RallyRenderer";
 import { drawMines } from "./mines";
 import { drawAirstrikes } from "./airstrikes";
@@ -20,6 +21,7 @@ export class BattlefieldRenderer {
   private readonly entities: EntityRenderer;
   private readonly terrain: TerrainRenderer;
   private readonly effects = new EffectsRenderer();
+  private readonly deliveries: DeliveryEffects;
   private readonly rally = new RallyRenderer();
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
@@ -32,6 +34,7 @@ export class BattlefieldRenderer {
     this.overlays = scene.add.graphics().setDepth(10000);
     this.groundMarks = scene.add.graphics().setDepth(-0.5);
     this.entities = new EntityRenderer(scene);
+    this.deliveries = new DeliveryEffects(scene);
   }
   render(
     previousPositions: ReadonlyMap<number, Point>,
@@ -105,11 +108,13 @@ export class BattlefieldRenderer {
       );
     }
     this.effects.render(state, g);
+    this.deliveries.render(state, g, interpolation);
     drawAirstrikes(g, state, interpolation);
   }
   reset(): void {
     this.entities.reset();
     this.effects.reset();
+    this.deliveries.reset();
     this.ground.destroy();
     this.scene.textures.remove("battlefield");
     createGround(this.scene, view.state.map, view.state.seed);
