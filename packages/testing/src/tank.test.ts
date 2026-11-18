@@ -190,7 +190,10 @@ describe("tank", () => {
     const one = duel(1);
     expect(one.turretAlive).toBe(false);
     expect(one.health[0]).toBeGreaterThan(0);
-    expect(one.health[0]).toBeLessThan(tank.health / 2);
+    // Armor classes (#146): the Turret is a rifle and hits the heavy Tank for
+    // 6 instead of 12, so a lone Tank now keeps 282 of 450 health (it lost
+    // over half before). The Sniper Tower is the anti-armor defense.
+    expect(one.health[0]).toBe(282);
     const two = duel(2);
     expect(two.turretAlive).toBe(false);
     expect(two.health.every((h) => h > tank.health / 2)).toBe(true);

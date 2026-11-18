@@ -90,8 +90,12 @@ function dummy(
 
 /**
  * Moves `shooter` to an isolated spot, lets it fire exactly one shot at a
- * fresh enemy Tank two tiles away, and returns the damage dealt. The shooter
- * returns to its previous position afterwards.
+ * fresh enemy Artillery two tiles away, and returns the damage dealt. The
+ * shooter returns to its previous position afterwards.
+ *
+ * The target has light armor, which every weapon hits at 100% (#146), so the
+ * measured shot is the research damage alone; armor scaling is covered in
+ * damage-classes.test.ts.
  */
 function measuredShot(state: GameState, shooter: Entity): number {
   const home = { x: shooter.x, y: shooter.y, order: shooter.order };
@@ -100,7 +104,7 @@ function measuredShot(state: GameState, shooter: Entity): number {
   shooter.y = spot.y;
   shooter.order = { type: "idle" };
   shooter.nextAttack = state.tick;
-  const target = dummy(state, "tank", other(shooter.owner), 22, 4);
+  const target = dummy(state, "artillery", other(shooter.owner), 22, 4);
   const before = target.health;
   step(state);
   const dealt = before - target.health;
