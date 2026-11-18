@@ -142,7 +142,7 @@ test("keyboard users can edit, clear repeatedly, dismiss and reopen with all ent
   await expect(terms(page)).toHaveText(original);
 });
 
-test("typing battlefield keys preserves a running match and releases focus back to its opener", async ({
+test("editing in the manual isolates battlefield shortcuts and restores the opener", async ({
   page,
 }) => {
   await page.goto("/");
@@ -165,7 +165,7 @@ test("typing battlefield keys preserves a running match and releases focus back 
   expect(before.selected.length).toBeGreaterThan(0);
   const mode = await page.locator("#attack-move").getAttribute("aria-pressed");
   await search(page).click();
-  await page.keyboard.type("wasd e x h 1", { delay: 35 });
+  await page.keyboard.type("wasd e x h 1");
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("Backspace");
   await page.keyboard.press("Enter");
@@ -176,16 +176,27 @@ test("typing battlefield keys preserves a running match and releases focus back 
   );
   await page.keyboard.press("Escape");
   await expect(page.locator("#help")).toBeFocused();
-  // A live match can restore even if the headless tab's realtime clock is
-  // throttled. Verify both the pause controls and a gameplay action gated on
-  // the match being unpaused.
+  expect((await match()).selected).toEqual(before.selected);
+});
+
+test("closing the manual resumes play and allows a real production order", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  const opener = page.locator("#help");
+  await opener.click();
+  await expect(page.locator("#pause")).toHaveText(/^Resume/);
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
   await expect(page.locator("#pause")).toHaveText(/^Pause/);
   await expect(page.locator("#paused-banner")).toBeHidden();
-  const soldier = page.locator("#produce-soldier");
-  await expect(soldier).toBeEnabled();
-  await soldier.click();
+
+  await page.locator("#produce-soldier").click();
   await expect(page.locator("#message")).toHaveText("Order acknowledged.");
-  expect((await match()).selected).toEqual(before.selected);
+  await expect(page.locator("#queue .queue-item strong")).toHaveText(
+    "Sentinel",
+  );
 });
 
 test("closing the manual keeps a previously paused match paused", async ({
