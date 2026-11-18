@@ -15,6 +15,7 @@ import { sellEntities } from "./sell";
 import { buildTunnel } from "../tunnels/construction";
 import { orderTunnelEntry } from "../tunnels/transit";
 import { sameBattlefield } from "../layers";
+import { applyReturnCargo } from "./return-cargo";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "build-tunnel")
@@ -34,6 +35,8 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "cancel-build") return cancelBuilding(state, command);
   if (command.type === "repair") return startRepair(state, command);
   if (command.type === "sell") return sellEntities(state, command);
+  if (command.type === "return-cargo")
+    return applyReturnCargo(state, command.playerId, command.harvesterId);
   if (command.type === "produce" || command.type === "cancel") {
     const hq = headquarters(state, command.playerId);
     if (!hq || hq.id !== command.headquartersId) return;
