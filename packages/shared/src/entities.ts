@@ -43,9 +43,11 @@ export type Order =
   | { type: "move" | "attack-move"; destination: Point }
   | { type: "attack"; targetId: number }
   | { type: "escort"; targetId: number }
+  | { type: "return-cargo"; depositId: number | null }
   | { type: "harvest"; depositId: number | null };
 
 export interface Production {
+  id: number;
   kind: UnitKind;
   remaining: number;
   total: number;
