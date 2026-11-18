@@ -4,6 +4,7 @@ import {
   RECORDS_KEY,
   RECORD_LIMIT,
   addRecord,
+  bestsSetBy,
   clearRecords,
   loadRecords,
   parseRecords,
@@ -129,6 +130,43 @@ describe("personal bests", () => {
     expect(personalBests([record(300, 0, "red")], "rules-a")).toEqual({
       played: 1,
       won: 0,
+    });
+  });
+});
+
+describe("the bests a match sets", () => {
+  test("a first victory sets both without beating any", () => {
+    expect(bestsSetBy([], record(900, 3))).toEqual({
+      first: ["fastest", "fewestLost"],
+      beaten: [],
+    });
+    expect(
+      bestsSetBy([record(1200, 5, "blue", "rules-b")], record(900, 3)).first,
+    ).toEqual(["fastest", "fewestLost"]);
+  });
+
+  test("a defeat or draw sets none", () => {
+    for (const outcome of ["red", "draw"] as const)
+      expect(bestsSetBy([record(900, 3)], record(100, 0, outcome))).toEqual({
+        first: [],
+        beaten: [],
+      });
+  });
+
+  test("only a strictly lower time or loss count beats a best", () => {
+    const earlier = [record(900, 3)];
+    expect(bestsSetBy(earlier, record(800, 4)).beaten).toEqual(["fastest"]);
+    expect(bestsSetBy(earlier, record(1000, 1)).beaten).toEqual(["fewestLost"]);
+    expect(bestsSetBy(earlier, record(800, 1)).beaten).toEqual([
+      "fastest",
+      "fewestLost",
+    ]);
+    // Equal losses but faster: the tie-break ranks it first, yet the loss
+    // count did not improve, so only the time is a new best.
+    expect(bestsSetBy(earlier, record(800, 3)).beaten).toEqual(["fastest"]);
+    expect(bestsSetBy(earlier, record(900, 3))).toEqual({
+      first: [],
+      beaten: [],
     });
   });
 });

@@ -161,6 +161,36 @@ export function personalBests(
   };
 }
 
+export type BestKind = "fastest" | "fewestLost";
+
+/** The value each best is measured by; lower is better. */
+const MEASURE: Record<BestKind, (record: MatchRecord) => number> = {
+  fastest: (record) => record.tick,
+  fewestLost: (record) => record.you.lost,
+};
+
+/**
+ * The bests a new match sets. `first` lists those it sets with no earlier
+ * victory to compare; `beaten` lists earlier bests it improves on. Only a
+ * strictly lower time or loss count beats a best: equaling it, even when the
+ * tie-break ranks the new match first, is not a new personal best.
+ */
+export function bestsSetBy(
+  earlier: readonly MatchRecord[],
+  record: MatchRecord,
+): { first: BestKind[]; beaten: BestKind[] } {
+  const before = personalBests(earlier, record.ruleset),
+    kinds =
+      record.outcome === "blue" ? (["fastest", "fewestLost"] as const) : [];
+  return {
+    first: kinds.filter((kind) => !before[kind]),
+    beaten: kinds.filter(
+      (kind) =>
+        before[kind] && MEASURE[kind](record) < MEASURE[kind](before[kind]),
+    ),
+  };
+}
+
 export type RecordStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 export function browserRecordStore(): RecordStore | undefined {

@@ -22,9 +22,9 @@ async function open(page: Page) {
 
 /** Starts a match and pauses it, so only test steps advance it. */
 async function startPaused(page: Page) {
-  const start = page.getByRole("button", { name: "Start skirmish" });
-  if (await start.isVisible()) await start.click();
-  else await page.getByRole("button", { name: /Play again/ }).click();
+  if (await page.locator("#result-screen").isVisible())
+    await page.getByRole("button", { name: /Play again/ }).click();
+  else await page.getByRole("button", { name: "Start skirmish" }).click();
   await expect(page.locator("#result-screen")).toBeHidden();
   await page.getByRole("button", { name: /^Pause/ }).click();
 }
@@ -34,6 +34,7 @@ async function defeat(page: Page) {
   await startPaused(page);
   const end = await page.evaluate(() => window.__BAC__!.advance(12000));
   expect(end.outcome).toBe("red");
+  await expect(page.locator("#result-screen")).toBeVisible();
   await expect(page.locator("#result-title")).toHaveText("Command lost.");
 }
 
@@ -54,6 +55,9 @@ async function victory(page: Page, ticks: number) {
   });
   const end = await page.evaluate(() => window.__BAC__!.advance(1));
   expect(end.outcome).toBe("blue");
+  // The hidden card's default title is already "Victory.", so wait for the
+  // card itself before reading it.
+  await expect(page.locator("#result-screen")).toBeVisible();
   await expect(page.locator("#result-title")).toHaveText("Victory.");
   return tick(page);
 }
@@ -96,6 +100,9 @@ test("finished matches are recorded once and their bests persist until cleared",
     `${clock(firstWin)} New best`,
   );
   await expect(page.locator("#best-lost .best-new")).toHaveText("New best");
+  // A first victory beats no earlier result, so it is not celebrated.
+  await expect(page.locator("#best-celebration")).toBeHidden();
+  await expect(page.locator("#confetti")).toHaveCount(0);
   await expectCardFits(page, info, "personal-bests-victory.png");
 
   // The card keeps refreshing after the match ends; still one record each.
@@ -115,6 +122,33 @@ test("finished matches are recorded once and their bests persist until cleared",
   await expect(page.locator("#best-time")).toHaveText(clock(firstWin));
   await expect(bests.locator("#best-time .best-new")).toHaveCount(0);
   expect(await storedCount(page)).toBe(3);
+  await expect(page.locator("#best-celebration")).toBeHidden();
+
+  // A faster victory beats the stored time: congratulations and confetti.
+  const fasterWin = await victory(page, 300);
+  expect(fasterWin).toBeLessThan(firstWin);
+  await expect(page.locator("#best-celebration")).toBeVisible();
+  await expect(page.locator("#best-celebration")).toContainText(
+    "Well done! New personal best.",
+  );
+  await expect(page.locator("#best-time .best-new")).toHaveText("New best");
+  // Losses only equal the earlier best, so that best is not new.
+  await expect(page.locator("#best-lost .best-new")).toHaveCount(0);
+  await expect(page.locator("#confetti span")).toHaveCount(40);
+  await page.screenshot({
+    path: info.outputPath("personal-bests-confetti.png"),
+  });
+  // The confetti never covers the actions: the button is hit at its center.
+  const restart = (await page.locator("#restart").boundingBox())!;
+  expect(
+    await page.evaluate(
+      ([x, y]) => !!document.elementFromPoint(x!, y!)?.closest("#restart"),
+      [restart.x + restart.width / 2, restart.y + restart.height / 2],
+    ),
+  ).toBe(true);
+  await expectCardFits(page, info, "personal-bests-celebration.png");
+  // It falls once and removes itself.
+  await expect(page.locator("#confetti")).toHaveCount(0, { timeout: 5000 });
 
   // Clear records empties the stored list and the shown bests.
   await page.getByRole("button", { name: "Clear records" }).click();
@@ -122,6 +156,7 @@ test("finished matches are recorded once and their bests persist until cleared",
     "Matches played 0 · won 0",
   );
   await expect(page.locator("#best-time")).toHaveText("—");
+  await expect(page.locator("#best-celebration")).toBeHidden();
   expect(await stored(page)).toBeNull();
   // The cleared match is not recorded again while its card stays open.
   await page.evaluate(() => new Promise((done) => setTimeout(done, 300)));
@@ -130,6 +165,21 @@ test("finished matches are recorded once and their bests persist until cleared",
   // Play again still works from the keyboard-reachable button.
   await page.getByRole("button", { name: /Play again/ }).click();
   await expect(page.locator("#result-screen")).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test("with reduced motion a beaten best is congratulated without confetti", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page);
+  await victory(page, 900);
+  await victory(page, 300);
+  await expect(page.locator("#best-celebration")).toBeVisible();
+  await expect(page.locator("#confetti")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

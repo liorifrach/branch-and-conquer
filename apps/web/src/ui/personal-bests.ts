@@ -1,6 +1,7 @@
 import type { GameState } from "@bac/shared";
 import {
   addRecord,
+  bestsSetBy,
   browserRecordStore,
   clearRecords,
   loadRecords,
@@ -8,6 +9,7 @@ import {
   recordOf,
   rulesetId,
   saveRecords,
+  type BestKind,
   type MatchRecord,
 } from "../records";
 import { $ } from "./dom";
@@ -15,19 +17,59 @@ import { formatMatchTime } from "./match-summary";
 
 /** The personal-bests block of the result card. */
 export function personalBestsBlock(): string {
-  return `<section id="result-bests" class="result-bests" aria-labelledby="result-bests-title"><h3 id="result-bests-title">Personal bests</h3><dl><div><dt>Fastest victory</dt><dd id="best-time">—</dd></div><div><dt>Fewest losses in a victory</dt><dd id="best-lost">—</dd></div></dl><p class="result-bests-footer"><span id="result-record">Matches played 0 · won 0</span><button id="clear-records" type="button" class="text-button">Clear records</button></p><p id="result-bests-unavailable" class="result-bests-unavailable" hidden>Records are unavailable in this browser.</p></section>`;
+  return `<section id="result-bests" class="result-bests" aria-labelledby="result-bests-title"><h3 id="result-bests-title">Personal bests</h3><p id="best-celebration" class="best-celebration" role="status" hidden>Well done! New personal best.</p><dl><div><dt>Fastest victory</dt><dd id="best-time">—</dd></div><div><dt>Fewest losses in a victory</dt><dd id="best-lost">—</dd></div></dl><p class="result-bests-footer"><span id="result-record">Matches played 0 · won 0</span><button id="clear-records" type="button" class="text-button">Clear records</button></p><p id="result-bests-unavailable" class="result-bests-unavailable" hidden>Records are unavailable in this browser.</p></section>`;
+}
+
+const CONFETTI_PIECES = 40;
+const CONFETTI_COLORS = ["#c8e38d", "#96d0db", "#e8c66a", "#d5e5b8", "#e48a6a"];
+const reducedMotion = () =>
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/**
+ * Drops one short burst of confetti over the result card. It never takes
+ * pointer input, removes itself when it has fallen, and is skipped for
+ * players who ask for reduced motion.
+ */
+function dropConfetti(): void {
+  document.getElementById("confetti")?.remove();
+  if (reducedMotion()) return;
+  const layer = document.createElement("div");
+  layer.id = "confetti";
+  layer.className = "confetti";
+  layer.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < CONFETTI_PIECES; i++) {
+    const piece = document.createElement("span");
+    // Presentation only: randomness here never reaches the simulation.
+    piece.style.setProperty("--x", `${Math.random() * 100}%`);
+    piece.style.setProperty("--drift", `${(Math.random() - 0.5) * 160}px`);
+    piece.style.setProperty("--delay", `${Math.random() * 400}ms`);
+    piece.style.setProperty("--spin", `${360 + Math.random() * 540}deg`);
+    piece.style.background = CONFETTI_COLORS[i % CONFETTI_COLORS.length]!;
+    layer.append(piece);
+  }
+  layer.addEventListener("animationend", (event) => {
+    if (event.target === layer.lastElementChild) layer.remove();
+  });
+  $("result-screen").append(layer);
+  // Falls back to removal if animations never run (hidden tab, for example).
+  setTimeout(() => layer.remove(), 3000);
+}
+
+/** Congratulates a player who beat an earlier best of the same rules. */
+function celebrate(beaten: boolean): void {
+  $("best-celebration").hidden = !beaten;
+  if (beaten) dropConfetti();
+  else document.getElementById("confetti")?.remove();
 }
 
 /** The finished match whose record was already saved. */
 let recordedFor: GameState | undefined;
-/** That match's record, to mark the bests it set. */
-let latest: MatchRecord | undefined;
 
-/** Shows a best and, when the match just played set it, a "New best" cue. */
-function showBest(id: string, best: MatchRecord | undefined, text: string) {
+/** Shows a best, with a "New best" cue when the match just played set it. */
+function showBest(id: string, text: string | undefined, isNew: boolean) {
   const cell = $(id);
-  cell.textContent = best ? text : "—";
-  if (best && best === latest) {
+  cell.textContent = text ?? "—";
+  if (text && isNew) {
     const cue = document.createElement("span");
     cue.className = "best-new";
     cue.textContent = "New best";
@@ -39,6 +81,7 @@ function render(
   records: readonly MatchRecord[],
   available: boolean,
   ruleset: string,
+  set: readonly BestKind[] = [],
 ) {
   $("result-bests-unavailable").hidden = available;
   $("result-bests").classList.toggle("unavailable", !available);
@@ -47,13 +90,13 @@ function render(
     `Matches played ${bests.played} · won ${bests.won}`;
   showBest(
     "best-time",
-    bests.fastest,
-    bests.fastest ? formatMatchTime(bests.fastest.tick) : "",
+    bests.fastest && formatMatchTime(bests.fastest.tick),
+    set.includes("fastest"),
   );
   showBest(
     "best-lost",
-    bests.fewestLost,
-    bests.fewestLost ? bests.fewestLost.you.lost.toLocaleString() : "",
+    bests.fewestLost?.you.lost.toLocaleString(),
+    set.includes("fewestLost"),
   );
 }
 
@@ -67,19 +110,19 @@ export function showPersonalBests(state: GameState): void {
   const record = recordOf(state);
   if (!record) return;
   recordedFor = state;
-  latest = record;
   const store = browserRecordStore(),
     loaded = loadRecords(store),
     records = addRecord(loaded.records, record),
-    saved = loaded.available && saveRecords(records, store);
-  render(records, saved, record.ruleset);
+    saved = loaded.available && saveRecords(records, store),
+    { first, beaten } = bestsSetBy(loaded.records, record);
+  render(records, saved, record.ruleset, [...first, ...beaten]);
+  celebrate(saved && beaten.length > 0);
 }
 
 export function bindPersonalBests(): void {
   $("clear-records").addEventListener("click", () => {
-    const store = browserRecordStore(),
-      cleared = clearRecords(store);
-    latest = undefined;
+    const cleared = clearRecords(browserRecordStore());
+    celebrate(false);
     render([], cleared, recordedFor ? rulesetId(recordedFor.map) : "");
   });
 }
