@@ -8,6 +8,7 @@ import { EffectsRenderer } from "./EffectsRenderer";
 import { RallyRenderer } from "./RallyRenderer";
 import { drawMines } from "./mines";
 import { drawAirstrikes } from "./airstrikes";
+import { drawBaseBlasts } from "./base-blast";
 import { TerrainRenderer } from "./TerrainRenderer";
 import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
@@ -106,6 +107,13 @@ export class BattlefieldRenderer {
     }
     this.effects.render(state, g);
     drawAirstrikes(g, state, interpolation);
+    drawBaseBlasts(
+      g,
+      this.groundMarks,
+      state,
+      state.tick + interpolation,
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    );
   }
   reset(): void {
     this.entities.reset();

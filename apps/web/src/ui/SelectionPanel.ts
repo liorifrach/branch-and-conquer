@@ -8,6 +8,7 @@ import {
 } from "@bac/simulation";
 import { updateBuildButtons } from "./build-buttons";
 import { updateSellButton } from "./sell-button";
+import { updateBaseBlastButton } from "./base-blast-button";
 import { placingBuilding } from "../input/building";
 import { targetingAirstrike } from "../input/airstrike";
 import { view } from "../game/session";
@@ -102,6 +103,7 @@ export class SelectionPanel {
         : ready.reason;
       airstrike.setAttribute("aria-description", airstrike.title);
     }
+    updateBaseBlastButton(selected);
     updateBuildButtons(selected);
     updateSellButton(selected);
     $("portrait").hidden = !first;

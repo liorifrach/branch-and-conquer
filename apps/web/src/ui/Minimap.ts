@@ -1,7 +1,8 @@
 import type { Battlefield, GameState, Point } from "@bac/shared";
 import { AttackAlertDisplay } from "./attack-alert-display";
 import { TILE } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { BASE_BLAST_RADIUS, DEFINITIONS } from "@bac/content";
+import { chargingBaseBlasts } from "@bac/simulation";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { TEAM_COLORS } from "../art/entity-textures";
 import { TILE_PIXELS } from "../rendering/metrics";
@@ -145,6 +146,25 @@ export class Minimap {
       c.lineWidth = 1;
       c.strokeRect(x + 0.5, y + 0.5, right - x - 1, bottom - y - 1);
     }
+    // A charging Base Blast's danger zone, so it is seen from anywhere.
+    for (const blast of chargingBaseBlasts(state)) {
+      const hq = state.entities.find((e) => e.id === blast.headquartersId);
+      if (!hq) continue;
+      c.fillStyle = "rgba(224, 64, 44, 0.3)";
+      c.strokeStyle = "#ff7a5c";
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.arc(
+        hq.x * toMini,
+        hq.y * toMini,
+        BASE_BLAST_RADIUS * toMini,
+        0,
+        Math.PI * 2,
+      );
+      c.fill();
+      c.stroke();
+    }
+
     this.alerts.draw(c, state, toMini);
   }
 }
