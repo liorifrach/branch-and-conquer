@@ -167,14 +167,8 @@ export function createBattlefield(): Battlefield {
   paintRidge(3, 25, 11, 27, 1.25);
   // South valley mountain spine framing the contested South Valley crossing
   paintRidge(15, 43, 24, 41, 1.35);
-  // Central highland bluff north of the West Mid-Island Bridge highway
-  paintRidge(18, 21, 23, 20, 1.2);
   // South-central canyon ridge separating mid-south approach from the main highway
-  paintRidge(22, 31, 27, 33, 1.2);
-  // Mid Island twin bastion outcrops (tactical cover without blocking bridges/crystals)
-  setSymmetric(33, 21, TERRAIN_ROCK);
-  setSymmetric(34, 21, TERRAIN_ROCK);
-  setSymmetric(33, 22, TERRAIN_ROCK);
+  paintRidge(21, 30, 26, 31, 1.2);
 
   // 5. Dense organic forest groves along flanks, base outskirts, and river bends
   paintForestBlob(6, 20, 3.6, 2.8); // NW Timberland guarding expansion approach
@@ -262,20 +256,24 @@ export function createBattlefield(): Battlefield {
   paintPlateauSymmetric(33, 19, 36, 21, ELEVATION_HIGH_GROUND);
   paintRampSymmetric(34, 22, 35, 22);
 
-  // (b) West & East Bridge Overlook Hills (+1) commanding the main river crossings
-  paintPlateauSymmetric(19, 20, 22, 22, ELEVATION_HIGH_GROUND);
+  // (b) Broad West & East Bridge Overlook Hills (+1) commanding the main river crossings
+  paintPlateauSymmetric(18, 20, 23, 22, ELEVATION_HIGH_GROUND);
   paintRampSymmetric(20, 23, 21, 23);
 
-  // (c) South & North Flank Overlook Ridges (+1) guarding valley approaches
-  paintPlateauSymmetric(24, 35, 27, 37, ELEVATION_HIGH_GROUND);
-  paintRampSymmetric(23, 35, 23, 36);
+  // (c) Elongated South & North Flank Overlook Ridges (+1) guarding wadi approaches
+  paintPlateauSymmetric(22, 35, 28, 37, ELEVATION_HIGH_GROUND);
+  paintRampSymmetric(21, 35, 21, 36);
   paintRampSymmetric(25, 38, 26, 38);
 
-  // (d) South & North Sunken Crystal Valleys (-1) with 3-tile-wide ramp mouths
-  paintPlateauSymmetric(29, 39, 34, 43, ELEVATION_VALLEY);
-  paintRampSymmetric(28, 40, 28, 42);
+  // (d) Rear Base Highland Knolls (+1) behind Blue & Red HQs with direct ramp spurs
+  paintPlateauSymmetric(4, 44, 9, 46, ELEVATION_HIGH_GROUND);
+  paintRampSymmetric(6, 43, 7, 43);
+
+  // (e) Elongated South & North Sunken Crystal Wadis (-1) with 3-tile-wide ramp mouths
+  paintPlateauSymmetric(27, 39, 35, 43, ELEVATION_VALLEY);
+  paintRampSymmetric(26, 40, 26, 42);
   paintRampSymmetric(30, 38, 32, 38);
-  paintRampSymmetric(35, 39, 35, 41);
+  paintRampSymmetric(36, 39, 36, 41);
 
   const makeVantage = (
     id: number,
