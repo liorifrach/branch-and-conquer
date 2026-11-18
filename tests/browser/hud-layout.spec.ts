@@ -24,6 +24,14 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
   await page.goto("/");
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await page.getByRole("button", { name: "Start skirmish" }).click();
+  await expect(page.locator("#produce-soldier")).toBeEnabled();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+  });
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
 
   const viewport = page.viewportSize()!;
   const sidebar = page.locator(".sidebar");
@@ -48,10 +56,12 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
     foldLimit,
   );
 
-  // In the opening unselected state, the first four production rows fit inside the fold;
-  // fitting the fifth unit (Medic) and populated queue at 1366x768 remains tracked on #120/#158.
+  // In the settled opening unselected state, the first five production rows
+  // (Sentinel through Harvester) fit inside the 1366x768 fold; fitting all six
+  // units (including Medic) and a populated queue remains tracked on #120/#158.
   for (const id of [
     "#produce-soldier",
+    "#produce-artillery",
     "#produce-tank",
     "#produce-shielded-sentinel",
     "#produce-harvester",
@@ -59,6 +69,7 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
     expect(await bottomEdge(page.locator(id))).toBeLessThanOrEqual(foldLimit);
   }
   if (viewport.height >= 1000) {
+    // At 1920x1080 with an empty queue, all six units and the queue fit without scroll.
     const fitsWithoutScroll = await sidebar.evaluate(
       (el) => el.scrollHeight <= el.clientHeight,
     );

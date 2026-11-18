@@ -254,13 +254,13 @@
     0 8px 24px #1f82e055;
 }
 .result-actions .result-menu {
-  background: linear-gradient(180deg, #e04f47 0%, #a92320 55%, #781515 100%);
-  border: 1px solid #ff8c82;
-  color: #ffffff;
-  text-shadow: 0 1px 3px #300606;
+  background: linear-gradient(180deg, #273742 0%, #18242c 55%, #111920 100%);
+  border: 1px solid #6e8794;
+  color: #d6e4ec;
+  text-shadow: 0 1px 2px #050b10;
   box-shadow:
-    inset 0 2px 0 #ffb3ac77,
-    0 8px 24px #c9262255;
+    inset 0 1px 0 #9ab3c244,
+    0 6px 16px #00000066;
 }
 .result-actions .primary-button:hover,
 .result-actions .result-menu:hover {

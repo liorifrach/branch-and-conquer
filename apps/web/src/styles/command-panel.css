@@ -105,10 +105,10 @@
   color: #5d73566b;
 }
 #selection-description {
-  font-size: 10px;
-  color: #9aaa95;
+  font-size: 11px;
+  color: #bcccb6;
   line-height: 1.35;
-  min-height: 14px;
+  min-height: 15px;
   margin: 3px 0 6px;
 }
 .selection-health {
@@ -227,11 +227,11 @@
   align-items: center;
   text-align: left;
   gap: 9px;
-  margin-bottom: 6px;
+  margin-bottom: 5px;
   border: 1px solid #61706b;
   border-left: 3px solid #9bb49a;
   background: linear-gradient(110deg, #334644, #233234);
-  padding: 6px 8px;
+  padding: 5px 8px;
   border-radius: 3px;
 }
 .production-button > span:nth-child(2) {
