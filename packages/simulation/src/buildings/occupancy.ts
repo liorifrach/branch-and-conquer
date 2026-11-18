@@ -55,7 +55,16 @@ export function blockedByStructure(
   x: number,
   y: number,
 ): boolean {
-  for (const entity of state.entities)
-    if (isBuilding(entity) && footprintCovers(entity, x, y)) return true;
-  return false;
+  return structureAt(state, x, y) !== undefined;
+}
+
+export function structureAt(
+  state: Readonly<GameState>,
+  x: number,
+  y: number,
+): (Entity & { kind: BuildingKind }) | undefined {
+  return state.entities.find(
+    (entity): entity is Entity & { kind: BuildingKind } =>
+      isBuilding(entity) && footprintCovers(entity, x, y),
+  );
 }
