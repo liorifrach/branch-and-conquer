@@ -35,7 +35,7 @@ export function validateCommand(
     produce: ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
     airstrike: ["headquartersId", "tileX", "tileY"],
-    cancel: ["headquartersId"],
+    cancel: ["headquartersId", "productionId"],
     build: ["buildingKind", "tileX", "tileY"],
     "cancel-build": ["buildingId"],
     repair: ["buildingId"],
@@ -87,10 +87,19 @@ export function validateCommand(
     const hq = state.entities.find((e) => e.id === c.headquartersId);
     if (!hq || hq.owner !== c.playerId || hq.kind !== "headquarters")
       return { ok: false, reason: "Select your headquarters." };
-    if (c.type === "cancel")
+    if (c.type === "cancel") {
+      if (Object.hasOwn(c, "productionId"))
+        return Number.isSafeInteger(c.productionId) &&
+          hq.queue.some((item) => item.id === c.productionId)
+          ? { ok: true }
+          : {
+              ok: false,
+              reason: "That unit is no longer in the production queue.",
+            };
       return hq.queue.length
         ? { ok: true }
         : { ok: false, reason: "Production queue is empty." };
+    }
     if (!isUnitKind(c.kind)) return { ok: false, reason: "Unknown unit type." };
     const pending = state.commands.filter(
       (cmd) => cmd.type === "produce" && cmd.playerId === c.playerId,
