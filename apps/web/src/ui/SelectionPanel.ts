@@ -10,6 +10,7 @@ import {
 } from "@bac/simulation";
 import { updateBuildButtons } from "./build-buttons";
 import { updateSellButton } from "./sell-button";
+import { updateReturnCargoButton } from "./return-cargo-button";
 import { placingBuilding } from "../input/building";
 import { targetingAirstrike } from "../input/airstrike";
 import { view } from "../game/session";
@@ -140,6 +141,7 @@ export class SelectionPanel {
     }
     updateBuildButtons(selected);
     updateSellButton(selected);
+    updateReturnCargoButton(selected);
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
     $<HTMLButtonElement>("attack-move").disabled =
