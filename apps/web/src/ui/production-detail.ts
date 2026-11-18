@@ -16,7 +16,11 @@ let pointed: UnitKind | null = null;
 let focused: UnitKind | null = null;
 /** Which of the two the player used last; that one is shown. */
 let lastInput: "pointer" | "focus" = "pointer";
-/** Where the pointer last was, to tell a real move from a synthetic one. */
+/**
+ * Where the pointer last was inside the grid, to tell a real move from a
+ * synthetic one. Cleared when the pointer leaves, so coming back in, even to
+ * the same spot, is a deliberate move.
+ */
 let pointerAt: { x: number; y: number } | null = null;
 let drawn = "";
 
@@ -118,6 +122,7 @@ export function bindProductionDetail(): void {
   });
   grid.addEventListener("pointerleave", () => {
     pointed = null;
+    pointerAt = null;
     updateProductionDetail();
   });
   grid.addEventListener("focusin", (event) => {

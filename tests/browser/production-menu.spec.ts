@@ -202,6 +202,19 @@ test("keyboard focus takes over from a parked pointer, and Enter queues", async 
   await expect(page.locator(`#produce-${third}`)).toBeFocused();
   await settled(page);
   await expect(detail).toHaveText(describe(third!));
+  // The review's re-entry case: with focus on the third tile, the pointer
+  // leaves the grid and comes back to exactly the spot on the first tile it
+  // rested on. Coming back in is deliberate, so the line follows the pointer
+  // even though its coordinates did not change.
+  const outside = (await page.locator("#selection-title").boundingBox())!;
+  await page.mouse.move(outside.x + 5, outside.y + 5);
+  await expect(detail).toHaveText(describe(third!));
+  await page.mouse.move(parked.x + 10, parked.y + 10);
+  await settled(page);
+  await expect(detail).toHaveText(describe(first!));
+  await page.waitForTimeout(300);
+  await settled(page);
+  await expect(detail).toHaveText(describe(first!));
   // Native Enter buys the focused unit.
   await page.locator(`#produce-${first}`).focus();
   await page.keyboard.press("Enter");
