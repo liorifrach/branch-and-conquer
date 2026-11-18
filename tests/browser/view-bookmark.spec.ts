@@ -165,7 +165,7 @@ test("B returns to the view H left, at its zoom, once, without touching selectio
   expect(errors).toEqual([]);
 });
 
-test("H again at headquarters, a pan and a zoom there keep the bookmark", async ({
+test("H again at headquarters, then a pan, a zoom and a minimap move keep the bookmark", async ({
   page,
 }) => {
   const errors = await start(page);
@@ -192,9 +192,111 @@ test("H again at headquarters, a pan and a zoom there keep the bookmark", async 
     .poll(async () => (await currentView(page)).zoom, WAIT)
     .toBeCloseTo(zoom * 1.1, 3);
   await drawn(page);
+  // A minimap move elsewhere keeps it too.
+  const looked = await currentView(page);
+  const minimap = page.locator("#minimap");
+  const box = (await minimap.boundingBox())!;
+  await minimap.click({
+    position: { x: box.width * 0.3, y: box.height * 0.8 },
+  });
+  await expect
+    .poll(async () => sameView(await currentView(page), looked), WAIT)
+    .toBe(false);
+  await drawn(page);
+  expect(sameView(await currentView(page), fight)).toBe(false);
 
   await pressAndSettle(page, "b", (v) => sameView(v, fight));
   await expect(message(page)).toHaveText(RETURNED);
+  expect(errors).toEqual([]);
+});
+
+test("while placing a building, H and B move the camera but keep the placement instruction", async ({
+  page,
+}) => {
+  const errors = await start(page);
+  const fight = await goToFight(page);
+  const home = await atHeadquarters(page);
+  await page.locator("#home").click();
+  await expect
+    .poll(async () => {
+      const v = await currentView(page);
+      return !sameView(v, fight) && home(v);
+    }, WAIT)
+    .toBe(true);
+  await drawn(page);
+  await pressAndSettle(page, "b", (v) => sameView(v, fight));
+
+  const build = page.getByRole("button", { name: /Build Turret/ });
+  await build.click();
+  await expect(build).toHaveAttribute("aria-pressed", "true");
+  const instruction = await message(page).innerText();
+  expect(instruction).toMatch(/^Choose a site for the Turret/);
+
+  await pressAndSettle(page, "h", home);
+  await expect(message(page)).toHaveText(instruction);
+  await pressAndSettle(page, "b", (v) => sameView(v, fight));
+  await expect(message(page)).toHaveText(instruction);
+  // Placement is still armed.
+  await expect(build).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  expect(errors).toEqual([]);
+});
+
+test("B clamps a saved zoom that the larger window no longer allows", async ({
+  page,
+}) => {
+  const errors = await start(page);
+  const size = page.viewportSize()!;
+  // In a small window the whole-map fit is below 0.42, so the camera can
+  // zoom out further than at the supported sizes.
+  const wide = (await currentView(page)).halfW;
+  await page.setViewportSize({ width: 900, height: 560 });
+  await expect
+    .poll(async () => (await currentView(page)).halfW, WAIT)
+    .toBeLessThan(wide);
+  await drawn(page);
+  const map = await page.evaluate(() => window.__BAC__!.snapshot().state.map);
+  const r = (await page.locator("#game").boundingBox())!;
+  const fit = Math.min(
+    r.width / (map.width * 40 + 100),
+    r.height / (map.height * 40 + 60),
+  );
+  const limit = Math.min(0.42, fit);
+  expect(limit).toBeLessThan(0.41);
+
+  // Zoom out step by step (each step asserted) to the small window's limit.
+  await page.locator("#game").hover();
+  let zoom = (await currentView(page)).zoom;
+  for (let steps = 0; zoom > limit + 1e-3; steps++) {
+    expect(steps).toBeLessThan(25);
+    const expected = Math.max(limit, zoom * 0.9);
+    await page.mouse.wheel(0, 200);
+    await expect
+      .poll(async () => (await currentView(page)).zoom, WAIT)
+      .toBeCloseTo(expected, 3);
+    zoom = expected;
+  }
+  await drawn(page);
+  const minimap = page.locator("#minimap");
+  const box = (await minimap.boundingBox())!;
+  await minimap.click({
+    position: { x: box.width * 0.7, y: box.height * 0.5 },
+  });
+  await drawn(page);
+  const saved = await currentView(page);
+  expect(saved.zoom).toBeCloseTo(limit, 3);
+  await pressAndSettle(page, "h", await atHeadquarters(page));
+
+  // Back to the supported size, where 0.42 is the zoom-out limit.
+  await page.setViewportSize(size);
+  await expect
+    .poll(async () => (await currentView(page)).halfW, WAIT)
+    .toBeGreaterThan(saved.halfW);
+  await drawn(page);
+  await page.keyboard.press("b");
+  await expect(message(page)).toHaveText(RETURNED);
+  await drawn(page);
+  expect((await currentView(page)).zoom).toBeCloseTo(0.42, 3);
   expect(errors).toEqual([]);
 });
 
