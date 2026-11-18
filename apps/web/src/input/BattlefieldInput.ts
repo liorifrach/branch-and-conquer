@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import type { Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { canTarget, distance, isBuilding, isUnit } from "@bac/simulation";
+import { distance, isBuilding, isUnit } from "@bac/simulation";
 import {
   cancelPlacement,
   handlePlacementClick,
@@ -13,6 +13,7 @@ import { view, issue } from "../game/session";
 import { onSilhouette } from "../art/units3d";
 import { altitudeOf } from "../art/presentation";
 import { pickAt } from "./pick";
+import { planEnemyClick } from "./attack-orders";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
 import { selectedUnits, stopSelected } from "./selection";
@@ -249,12 +250,7 @@ export class BattlefieldInput {
       view.message = "Select units before issuing an order.";
       return;
     }
-    // An attack order is refused if any unit in it cannot hit the target, so
-    // send it only to the units whose weapon can (a Sentinel and an Aircraft
-    // selected together against an enemy Aircraft: the Sentinel attacks).
-    const attackers = target
-      ? soldiers.filter((e) => canTarget(e, target))
-      : [];
+    const plan = planEnemyClick(soldiers, target, 0);
     if (
       start.button === 2 &&
       !view.attackMode &&
@@ -267,12 +263,16 @@ export class BattlefieldInput {
         entityIds: soldiers.map((e) => e.id),
         targetId: target.id,
       });
-    } else if (target && target.owner !== 0 && attackers.length) {
+    } else if (target && plan.type === "attack") {
       issue({
         type: "attack",
-        entityIds: attackers.map((e) => e.id),
+        entityIds: plan.attackers.map((e) => e.id),
         targetId: target.id,
       });
+    } else if (plan.type === "refuse") {
+      // Nothing selected can hit that enemy, so issue no order at all.
+      view.message = "Selected units cannot hit that target.";
+      return;
     } else {
       const deposit = view.state.map.deposits.find(
         (d) => distance(d, destination) < 1600 && d.amount > 0,

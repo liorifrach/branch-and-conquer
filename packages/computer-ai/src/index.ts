@@ -44,18 +44,18 @@ export class SkirmishOpponent implements OpponentStrategy {
       state.players[playerId].credits >= DEFINITIONS[kind].cost
     )
       result.push({ ...base, type: "produce", headquartersId: hq.id, kind });
+    const idle = fighters.filter((e) => e.order.type === "idle");
     // The first enemy (in entity order) within 6,500 units that at least one
-    // of its fighters can hit, so an enemy it cannot answer never hides a
-    // raider it can.
+    // idle fighter can hit, so an enemy that nobody free to respond can answer
+    // (one only a busy unit could hit) never hides a raider that they can.
     const threat = state.entities.find(
       (e) =>
         e.owner !== playerId &&
         distance(e, hq) < 6500 &&
-        fighters.some((fighter) => canTarget(fighter, e)),
+        idle.some((fighter) => canTarget(fighter, e)),
     );
     const attack =
       state.tick >= 1800 && state.tick % 600 === 0 && fighters.length >= 4;
-    const idle = fighters.filter((e) => e.order.type === "idle");
     // Only units whose weapon can hit the threat are sent against it.
     const responders = threat ? idle.filter((e) => canTarget(e, threat)) : [];
     if (threat && responders.length)
