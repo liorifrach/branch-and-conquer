@@ -8,6 +8,16 @@ const WORLD_TO_SCREEN = 0.04;
 /** The normal five-second deadline for readiness waits (docs/testing.md). */
 const WAIT = { timeout: 5000 };
 
+/**
+ * Per-scenario deadline. Each scenario boots the WebGL renderer, which alone
+ * took 4.5-5.3 s at 1920×1080 on one CPU of the dev container, and the capture
+ * scenario reads back three screenshots (6.6 s there). The slowest scenario
+ * took 14.8 s on one CPU; the maintainer's isolated pipeline ran this spec
+ * about 1.8 times slower, which leaves too little of a 30 s default. 60 s
+ * matches sell.spec.ts and sentinel-targets.spec.ts. Assertions keep `WAIT`.
+ */
+test.describe.configure({ timeout: 60_000 });
+
 type Point = { x: number; y: number };
 type Tile = { tileX: number; tileY: number };
 
@@ -76,12 +86,13 @@ async function drawnSettled(page: Page) {
 async function startAiming(page: Page, errors: string[]) {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
-  await page.waitForFunction(
-    () => !!window.__BAC__?.screenPoint(1),
-    null,
-    WAIT,
-  );
+  // Booting the WebGL renderer is startup, not an assertion: like the other
+  // specs (smoke, sell, airstrike), wait for it within the test's own
+  // deadline. Under software WebGL at 1920×1080 it can take longer than the
+  // five-second assertion deadline, which every wait after startup keeps.
+  await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
   const airstrike = page.getByRole("button", { name: /Airstrike/ });
@@ -99,11 +110,18 @@ async function startAiming(page: Page, errors: string[]) {
  * While the camera pans, compares the outline drawn in each frame with the
  * tile under the cursor in that same frame. The rAF callback runs after
  * Phaser's step, so both describe the frame just drawn: the headquarters'
- * screen points come from that frame's camera view.
+ * screen points come from that frame's camera view. Sampling stops once the
+ * cursor has crossed `tiles` different tiles, or after `maxFrames` frames, so
+ * slow software-rendered frames do not stretch the scenario.
  */
-async function sampleWhilePanning(page: Page, pointer: Point, frames: number) {
+async function sampleWhilePanning(
+  page: Page,
+  pointer: Point,
+  tiles: number,
+  maxFrames: number,
+) {
   return page.evaluate(
-    async ([px, count]) => {
+    async ([px, wanted, count]) => {
       const bac = window.__BAC__!;
       const s = bac.snapshot().state;
       const a = s.entities.find((e) => e.id === 1)!,
@@ -121,11 +139,39 @@ async function sampleWhilePanning(page: Page, pointer: Point, frames: number) {
           drawn: outline.length === 3 ? outline[1]!.tileX : null,
           under: Math.floor((a.x + (px - sa.x) / scale) / 1000),
         });
+        if (new Set(samples.map((s) => s.under)).size >= wanted) break;
       }
       return samples;
     },
-    [pointer.x, frames] as [number, number],
+    [pointer.x, tiles, maxFrames] as [number, number, number],
   );
+}
+
+/** The closest wheel zoom-out limit (`MIN_ZOOM` in BattlefieldCamera.ts). */
+const MIN_ZOOM = 0.42;
+
+/**
+ * Zooms out with native wheel steps until the camera's zoom-out limit, one
+ * step at a time: each step must reach the exact expected zoom (0.9 times the
+ * previous one, clamped to the limit) before the next is sent, and no step is
+ * sent once the limit is reached. The whole map fits at `MIN_ZOOM` at both
+ * supported sizes, so the limit is `MIN_ZOOM`, not a smaller fit zoom.
+ */
+async function zoomOutToLimit(page: Page) {
+  await page.locator("#game").hover();
+  let zoom = (await cameraTransform(page)).zoom;
+  let steps = 0;
+  while (zoom > MIN_ZOOM + 1e-3) {
+    expect(steps++, "wheel steps to the zoom-out limit").toBeLessThan(20);
+    const expected = Math.max(MIN_ZOOM, zoom * 0.9);
+    await page.mouse.wheel(0, 200);
+    await expect
+      .poll(async () => (await cameraTransform(page)).zoom, WAIT)
+      .toBeCloseTo(expected, 3);
+    zoom = expected;
+  }
+  await drawnSettled(page);
+  return steps;
 }
 
 /**
@@ -165,7 +211,7 @@ async function resolveStrike(page: Page) {
   return result;
 }
 
-test("outlines the run under the pointer in every frame of a pan, after zoom, and the strike hits exactly the outline", async ({
+test("outlines the run under the pointer in every frame of a pan and after a wheel step, and the strike hits exactly the outline", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -176,9 +222,10 @@ test("outlines the run under the pointer in every frame of a pan, after zoom, an
   const first = await tileUnder(page, pointer);
   await expect.poll(() => aim(page)).toEqual(around(first));
 
-  // Hold D without moving the mouse: in every drawn frame the outline is under the cursor.
+  // Hold D without moving the mouse: in every drawn frame the outline is under
+  // the cursor, until the cursor has crossed three tiles.
   await page.keyboard.down("d");
-  const samples = await sampleWhilePanning(page, pointer, 40);
+  const samples = await sampleWhilePanning(page, pointer, 3, 40);
   await page.keyboard.up("d");
   const aimed = samples.filter((s) => s.drawn !== null);
   expect(new Set(aimed.map((s) => s.under)).size).toBeGreaterThan(1);
@@ -211,49 +258,43 @@ test("outlines the run under the pointer in every frame of a pan, after zoom, an
     finished: true,
   });
   expect(inner.tiles).toEqual(interior);
+  expect(errors).toEqual([]);
+});
 
-  // Zoom out to the whole map and aim at the far (east) edge column.
-  await expect(airstrike).toBeEnabled();
-  await airstrike.click();
-  await page.locator("#game").hover();
-  for (let i = 0; i < 18; i++) await page.mouse.wheel(0, 200);
-  await drawnSettled(page);
+test("at the whole-map zoom the outline shows only the in-bounds tiles at both edges, and each strike hits exactly them", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  const { airstrike, pointer } = await startAiming(page, errors);
+  const before = await spent(page);
+  // The row the pointer starts on, away from both headquarters.
+  const row = (await tileUnder(page, pointer)).tileY;
+  expect(await zoomOutToLimit(page)).toBeGreaterThan(0);
   const width = await page.evaluate(
     () => window.__BAC__!.snapshot().state.map.width,
   );
-  const edge = { tileX: width - 1, tileY: first.tileY };
-  const edgeScreen = await screenOfTile(page, edge);
-  await page.mouse.move(edgeScreen.x, edgeScreen.y);
+
+  // The east edge: two columns, one purchase.
+  const east = { tileX: width - 1, tileY: row };
+  const eastScreen = await screenOfTile(page, east);
+  await page.mouse.move(eastScreen.x, eastScreen.y);
   await drawnSettled(page);
-  expect(await tileUnder(page, edgeScreen)).toEqual(edge);
-  await expect.poll(() => aim(page)).toEqual(run(edge, [width - 2, width - 1]));
-  const outlined = await aim(page);
-  await page.mouse.click(edgeScreen.x, edgeScreen.y);
+  expect(await tileUnder(page, eastScreen)).toEqual(east);
+  await expect.poll(() => aim(page)).toEqual(run(east, [width - 2, width - 1]));
+  await page.mouse.click(eastScreen.x, eastScreen.y);
   await expect.poll(() => aim(page)).toEqual([]);
   const outer = await resolveStrike(page);
   expect(outer).toMatchObject({
     flights: 1,
-    spent: before + 300,
+    spent: before + 150,
     finished: true,
   });
-  expect(outer.tiles).toEqual(outlined);
+  expect(outer.tiles).toEqual(run(east, [width - 2, width - 1]));
 
-  // The west edge too: wait for income to cover a third strike (exact paused
-  // ticks, bounded), then aim at column 0 and confirm.
-  await page.getByRole("button", { name: /^Pause/ }).click();
-  const funded = await page.evaluate(() => {
-    const game = window.__BAC__!;
-    for (let i = 0; i < 6000; i++) {
-      if (game.snapshot().state.players[0].credits >= 150) return true;
-      game.advance(1);
-    }
-    return game.snapshot().state.players[0].credits >= 150;
-  });
-  expect(funded).toBe(true);
-  await page.getByRole("button", { name: /^Resume/ }).click();
+  // The west edge with the starting credits that remain (360 - 150).
   await expect(airstrike).toBeEnabled();
   await airstrike.click();
-  const west = { tileX: 0, tileY: first.tileY };
+  const west = { tileX: 0, tileY: row };
   const westScreen = await screenOfTile(page, west);
   await page.mouse.move(westScreen.x, westScreen.y);
   await drawnSettled(page);
@@ -264,7 +305,7 @@ test("outlines the run under the pointer in every frame of a pan, after zoom, an
   const third = await resolveStrike(page);
   expect(third).toMatchObject({
     flights: 1,
-    spent: before + 450,
+    spent: before + 300,
     finished: true,
   });
   expect(third.tiles).toEqual(run(west, [0, 1]));
