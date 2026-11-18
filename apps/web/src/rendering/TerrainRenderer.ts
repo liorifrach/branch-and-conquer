@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import type { Battlefield, GameState } from "@bac/shared";
+import { vantageOwner } from "@bac/simulation";
 import { TERRAIN_SHEET } from "../art/units3d";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 
@@ -88,6 +89,8 @@ export class TerrainRenderer {
     { image: Phaser.GameObjects.Image; frame: number }[]
   >();
   private depleted = new Map<number, boolean>();
+  private vantageGraphics?: Phaser.GameObjects.Graphics;
+  private vantageStateKey = "";
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -173,9 +176,11 @@ export class TerrainRenderer {
       }
       this.crystals.set(deposit.id, crystals);
     }
+    this.vantageGraphics = this.scene.add.graphics().setDepth(2);
+    this.vantageStateKey = "";
   }
 
-  /** Shows exhausted crystals on deposits that have run out. */
+  /** Shows exhausted crystals on deposits that have run out and updates vantage beacons. */
   render(state: GameState): void {
     for (const deposit of state.map.deposits) {
       const depleted = deposit.amount <= 0;
@@ -184,12 +189,46 @@ export class TerrainRenderer {
       for (const { image, frame } of this.crystals.get(deposit.id) ?? [])
         image.setFrame(depleted ? frame + TERRAIN_SHEET.depletedOffset : frame);
     }
+    const vps = state.map.vantagePoints ?? [];
+    if (this.vantageGraphics && vps.length > 0) {
+      const owners = vps.map((vp) => vantageOwner(state, vp));
+      const key = owners.map((o) => (o === null ? "n" : String(o))).join(",");
+      if (key !== this.vantageStateKey) {
+        this.vantageStateKey = key;
+        const g = this.vantageGraphics;
+        g.clear();
+        for (let i = 0; i < vps.length; i++) {
+          const vp = vps[i]!;
+          const owner = owners[i];
+          const cx = vp.x * scale;
+          const cy = vp.y * scale;
+          const color =
+            owner === 0 ? 0x4ea8de : owner === 1 ? 0xe05745 : 0xd8cfb0;
+          g.fillStyle(color, owner === null ? 0.14 : 0.24);
+          g.fillCircle(cx, cy, TILE_PIXELS * 0.36);
+          g.lineStyle(2, color, 0.88);
+          g.strokeCircle(cx, cy, TILE_PIXELS * 0.42);
+          // Diamond beacon crosshair
+          const r = TILE_PIXELS * 0.22;
+          g.beginPath();
+          g.moveTo(cx, cy - r);
+          g.lineTo(cx + r, cy);
+          g.lineTo(cx, cy + r);
+          g.lineTo(cx - r, cy);
+          g.closePath();
+          g.strokePath();
+        }
+      }
+    }
   }
 
   reset(map: Battlefield, seed: number): void {
     for (const image of this.rocks) image.destroy();
     for (const crystals of this.crystals.values())
       for (const { image } of crystals) image.destroy();
+    this.vantageGraphics?.destroy();
+    this.vantageGraphics = undefined;
+    this.vantageStateKey = "";
     this.rocks = [];
     this.crystals.clear();
     this.depleted.clear();

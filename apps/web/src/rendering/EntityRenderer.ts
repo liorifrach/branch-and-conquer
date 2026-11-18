@@ -5,7 +5,11 @@ import { DEFINITIONS, HARVEST_CAPACITY } from "@bac/content";
 import { PRESENTATION } from "../art/presentation";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
-import { isBuilding } from "@bac/simulation";
+import {
+  entityElevation,
+  isBuilding,
+  maxEffectiveRange,
+} from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
 import { drawHealAura, drawHealerBadge } from "./heal-aura";
 
@@ -130,6 +134,15 @@ export class EntityRenderer {
         g.strokeEllipse(x, ringY, radius * 2, radius * 0.85);
         g.fillStyle(0xd1e6a4, 0.9);
         g.fillCircle(x, ringY + radius * 0.43, 2);
+        const baseRange = DEFINITIONS[entity.kind].range;
+        if (baseRange > 0 && entityElevation(state, entity) > 0) {
+          ground.lineStyle(1, 0xd8ec9c, 0.34);
+          ground.strokeCircle(
+            x,
+            y,
+            maxEffectiveRange(state, entity, baseRange) * scale,
+          );
+        }
         if (
           entity.order.type === "move" ||
           entity.order.type === "attack-move"

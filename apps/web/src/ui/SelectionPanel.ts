@@ -3,6 +3,8 @@ import type { Entity } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import {
   airstrikeAvailability,
+  entityElevation,
+  hasVantageBonus,
   isUnit,
   validateCommand,
 } from "@bac/simulation";
@@ -32,6 +34,40 @@ export class SelectionPanel {
         ? "Move together. Right click an enemy to engage."
         : describeOrder(first)
       : "Select a unit on the battlefield, or return to your headquarters.";
+    const terrainBadge = $("selection-terrain");
+    if (!first) {
+      terrainBadge.hidden = true;
+      terrainBadge.textContent = "";
+      terrainBadge.title = "";
+      terrainBadge.classList.remove("valley");
+    } else {
+      const elev = entityElevation(view.state, first);
+      const vantage = hasVantageBonus(view.state, first);
+      if (vantage) {
+        terrainBadge.hidden = false;
+        terrainBadge.textContent = "⌖ VANTAGE (+2 RNG · +15% DMG)";
+        terrainBadge.title =
+          "Controlled Vantage Point: +2 tile range, +15% downhill damage, and 3-tile forward turret construction.";
+        terrainBadge.classList.remove("valley");
+      } else if (elev > 0) {
+        terrainBadge.hidden = false;
+        terrainBadge.textContent = "▲ HIGH GROUND (+1 RNG · +15% DMG)";
+        terrainBadge.title =
+          "High Ground: +1 tile range and +15% damage against lower targets.";
+        terrainBadge.classList.remove("valley");
+      } else if (elev < 0) {
+        terrainBadge.hidden = false;
+        terrainBadge.textContent = "▼ VALLEY (-20% UPHILL)";
+        terrainBadge.title =
+          "Valley Floor: -0.5 tile range and -20% damage when firing uphill.";
+        terrainBadge.classList.add("valley");
+      } else {
+        terrainBadge.hidden = true;
+        terrainBadge.textContent = "";
+        terrainBadge.title = "";
+        terrainBadge.classList.remove("valley");
+      }
+    }
     const health = selected.reduce((sum, e) => sum + e.health, 0),
       maxHealth = selected.reduce((sum, e) => sum + e.maxHealth, 0);
     $("health-label").textContent = first ? "INTEGRITY" : "NO SELECTION";

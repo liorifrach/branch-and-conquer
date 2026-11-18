@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import type { Battlefield } from "@bac/shared";
+import { TERRAIN_RAMP, type Battlefield } from "@bac/shared";
 import meadowUrl from "./verdant-meadow.webp";
 import { TILE_PIXELS } from "../rendering/metrics";
 import { TEAM_COLORS } from "./entity-textures";
@@ -480,8 +480,255 @@ export function drawSurface(
     c.fillRect(0, 0, width, height);
   }
   biomeUnderlays(c, map);
+  topographyRelief(c, random, map);
   roadNetwork(c, random, map);
   waterAndBridges(c, random, map);
   motorPool(c, 8.5 * TILE_PIXELS, 37.5 * TILE_PIXELS, 0);
   motorPool(c, 63.5 * TILE_PIXELS, 10.5 * TILE_PIXELS, 1);
+}
+
+/**
+ * Renders 3D-shaded hill plateaus (+1), sunken crystal valleys (-1),
+ * continuous mountain ridge massifs, graded ramp spurs, and vantage pads.
+ */
+function topographyRelief(
+  c: CanvasRenderingContext2D,
+  random: () => number,
+  map: Battlefield,
+): void {
+  const { width, height, terrain, elevation, vantagePoints } = map;
+  const elevAt = (x: number, y: number): number => {
+    if (!elevation || x < 0 || y < 0 || x >= width || y >= height) return 0;
+    return elevation[y * width + x] ?? 0;
+  };
+  const terrainAt = (x: number, y: number): number => {
+    if (x < 0 || y < 0 || x >= width || y >= height) return 0;
+    return terrain[y * width + x] ?? 0;
+  };
+
+  // 1. Continuous 3D mountain massif bases beneath connected rock ridges
+  c.save();
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (terrainAt(x, y) !== 1) continue;
+      const px = (x + 0.5) * TILE_PIXELS;
+      const py = (y + 0.5) * TILE_PIXELS;
+      const r = TILE_PIXELS * 0.88;
+      // SE cast shadow
+      c.fillStyle = "#141d1648";
+      c.beginPath();
+      c.ellipse(px + 9, py + 11, r * 1.05, r * 0.82, 0.2, 0, Math.PI * 2);
+      c.fill();
+      // Rock massif base with NW sunlit highlight and SE shaded slope
+      const grad = c.createLinearGradient(px - r, py - r, px + r, py + r);
+      grad.addColorStop(0, "#b8b5a255");
+      grad.addColorStop(0.45, "#74736652");
+      grad.addColorStop(1, "#2f332c68");
+      c.fillStyle = grad;
+      c.beginPath();
+      c.ellipse(px, py, r, r * 0.8, -0.15, 0, Math.PI * 2);
+      c.fill();
+    }
+  }
+  c.restore();
+
+  if (!elevation) return;
+
+  // 2. Sunken crystal valleys (-1): recessed basin shading and rim slopes
+  c.save();
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (elevAt(x, y) >= 0) continue;
+      const rx = x * TILE_PIXELS;
+      const ry = y * TILE_PIXELS;
+      c.fillStyle = "#192d234a";
+      c.fillRect(rx, ry, TILE_PIXELS + 1, TILE_PIXELS + 1);
+      if (elevAt(x, y - 1) >= 0 && terrainAt(x, y - 1) !== TERRAIN_RAMP) {
+        const g = c.createLinearGradient(rx, ry, rx, ry + 18);
+        g.addColorStop(0, "#0d191378");
+        g.addColorStop(1, "#0d191300");
+        c.fillStyle = g;
+        c.fillRect(rx, ry, TILE_PIXELS + 1, 18);
+      }
+      if (elevAt(x - 1, y) >= 0 && terrainAt(x - 1, y) !== TERRAIN_RAMP) {
+        const g = c.createLinearGradient(rx, ry, rx + 18, ry);
+        g.addColorStop(0, "#0d191370");
+        g.addColorStop(1, "#0d191300");
+        c.fillStyle = g;
+        c.fillRect(rx, ry, 18, TILE_PIXELS + 1);
+      }
+      if (elevAt(x, y + 1) >= 0 && terrainAt(x, y + 1) !== TERRAIN_RAMP) {
+        const g = c.createLinearGradient(
+          rx,
+          ry + TILE_PIXELS - 14,
+          rx,
+          ry + TILE_PIXELS,
+        );
+        g.addColorStop(0, "#9ab07c00");
+        g.addColorStop(1, "#9ab07c38");
+        c.fillStyle = g;
+        c.fillRect(rx, ry + TILE_PIXELS - 14, TILE_PIXELS + 1, 14);
+      }
+    }
+  }
+  c.restore();
+
+  // 3. Elevated hill plateaus (+1): 3D escarpment walls, SE drop shadows, NW sunlit crests, and contours
+  c.save();
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (elevAt(x, y) <= 0) continue;
+      const rx = x * TILE_PIXELS;
+      const ry = y * TILE_PIXELS;
+
+      // Cast drop shadow onto lower south/east neighbors
+      if (elevAt(x, y + 1) <= 0) {
+        const sg = c.createLinearGradient(
+          rx,
+          ry + TILE_PIXELS,
+          rx,
+          ry + TILE_PIXELS + 24,
+        );
+        sg.addColorStop(0, "#101b1378");
+        sg.addColorStop(0.55, "#2b282048");
+        sg.addColorStop(1, "#101b1300");
+        c.fillStyle = sg;
+        c.fillRect(rx - 4, ry + TILE_PIXELS - 2, TILE_PIXELS + 8, 26);
+      }
+      if (elevAt(x + 1, y) <= 0) {
+        const sg = c.createLinearGradient(
+          rx + TILE_PIXELS,
+          ry,
+          rx + TILE_PIXELS + 22,
+          ry,
+        );
+        sg.addColorStop(0, "#101b1370");
+        sg.addColorStop(0.55, "#2b282042");
+        sg.addColorStop(1, "#101b1300");
+        c.fillStyle = sg;
+        c.fillRect(rx + TILE_PIXELS - 2, ry - 4, 24, TILE_PIXELS + 8);
+      }
+
+      // Warm sunlit highland turf
+      c.fillStyle = "#88995a3e";
+      c.fillRect(rx, ry, TILE_PIXELS + 1, TILE_PIXELS + 1);
+
+      // Subtle internal contour ring
+      c.strokeStyle = "#b8c78624";
+      c.lineWidth = 1.2;
+      c.strokeRect(rx + 6, ry + 6, TILE_PIXELS - 12, TILE_PIXELS - 12);
+
+      // Cliff escarpment borders where adjacent tile is lower and not a ramp
+      if (elevAt(x, y - 1) <= 0 && terrainAt(x, y - 1) !== TERRAIN_RAMP) {
+        const g = c.createLinearGradient(rx, ry - 6, rx, ry + 14);
+        g.addColorStop(0, "#6d655288");
+        g.addColorStop(0.45, "#d6d4a882");
+        g.addColorStop(1, "#d6d4a800");
+        c.fillStyle = g;
+        c.fillRect(rx, ry - 6, TILE_PIXELS + 1, 20);
+      }
+      if (elevAt(x - 1, y) <= 0 && terrainAt(x - 1, y) !== TERRAIN_RAMP) {
+        const g = c.createLinearGradient(rx - 6, ry, rx + 14, ry);
+        g.addColorStop(0, "#6d655288");
+        g.addColorStop(0.45, "#d6d4a878");
+        g.addColorStop(1, "#d6d4a800");
+        c.fillStyle = g;
+        c.fillRect(rx - 6, ry, 20, TILE_PIXELS + 1);
+      }
+      if (elevAt(x, y + 1) <= 0 && terrainAt(x, y + 1) !== TERRAIN_RAMP) {
+        // Steep rocky south cliff face
+        const g = c.createLinearGradient(
+          rx,
+          ry + TILE_PIXELS - 12,
+          rx,
+          ry + TILE_PIXELS + 12,
+        );
+        g.addColorStop(0, "#9b8e6c66");
+        g.addColorStop(0.45, "#59524398");
+        g.addColorStop(1, "#27251f90");
+        c.fillStyle = g;
+        c.fillRect(rx, ry + TILE_PIXELS - 12, TILE_PIXELS + 1, 24);
+        // Vertical cliff striations
+        c.strokeStyle = "#22201a66";
+        c.lineWidth = 1.4;
+        for (let sx = rx + 6; sx < rx + TILE_PIXELS - 4; sx += 9) {
+          c.beginPath();
+          c.moveTo(sx, ry + TILE_PIXELS - 10);
+          c.lineTo(sx + (random() - 0.5) * 3, ry + TILE_PIXELS + 9);
+          c.stroke();
+        }
+      }
+      if (elevAt(x + 1, y) <= 0 && terrainAt(x + 1, y) !== TERRAIN_RAMP) {
+        // Steep rocky east cliff face
+        const g = c.createLinearGradient(
+          rx + TILE_PIXELS - 12,
+          ry,
+          rx + TILE_PIXELS + 12,
+          ry,
+        );
+        g.addColorStop(0, "#9b8e6c66");
+        g.addColorStop(0.45, "#59524394");
+        g.addColorStop(1, "#27251f8c");
+        c.fillStyle = g;
+        c.fillRect(rx + TILE_PIXELS - 12, ry, 24, TILE_PIXELS + 1);
+      }
+    }
+  }
+  c.restore();
+
+  // 4. Graded dirt & stone ramp spurs (TERRAIN_RAMP)
+  c.save();
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (terrainAt(x, y) !== TERRAIN_RAMP) continue;
+      const rx = x * TILE_PIXELS;
+      const ry = y * TILE_PIXELS;
+      const grad = c.createLinearGradient(
+        rx,
+        ry,
+        rx + TILE_PIXELS,
+        ry + TILE_PIXELS,
+      );
+      grad.addColorStop(0, "#b99e6e88");
+      grad.addColorStop(1, "#8d744d88");
+      c.fillStyle = grad;
+      c.fillRect(rx + 2, ry + 2, TILE_PIXELS - 4, TILE_PIXELS - 4);
+      // Retaining step treads
+      c.strokeStyle = "#57462d70";
+      c.lineWidth = 2;
+      const verticalSlope =
+        elevAt(x, y - 1) !== elevAt(x, y) || elevAt(x, y + 1) !== elevAt(x, y);
+      for (let step = 8; step < TILE_PIXELS - 4; step += 10) {
+        c.beginPath();
+        if (verticalSlope) {
+          c.moveTo(rx + 5, ry + step);
+          c.lineTo(rx + TILE_PIXELS - 5, ry + step);
+        } else {
+          c.moveTo(rx + step, ry + 5);
+          c.lineTo(rx + step, ry + TILE_PIXELS - 5);
+        }
+        c.stroke();
+      }
+    }
+  }
+  c.restore();
+
+  // 5. Stone survey pads under Vantage Points
+  if (vantagePoints && vantagePoints.length > 0) {
+    c.save();
+    for (const vp of vantagePoints) {
+      const cx = (vp.tileX + 0.5) * TILE_PIXELS;
+      const cy = (vp.tileY + 0.5) * TILE_PIXELS;
+      c.fillStyle = "#484d4278";
+      c.beginPath();
+      c.arc(cx, cy, TILE_PIXELS * 0.44, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = "#d5cfa888";
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.arc(cx, cy, TILE_PIXELS * 0.34, 0, Math.PI * 2);
+      c.stroke();
+    }
+    c.restore();
+  }
 }
