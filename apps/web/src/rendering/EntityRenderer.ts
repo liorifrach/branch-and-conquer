@@ -149,28 +149,15 @@ export class EntityRenderer {
         }
       }
       if (
-        selected ||
-        entity.health < entity.maxHealth ||
-        entity.shield < entity.maxShield ||
-        isBuilding(entity)
+        entity.kind !== "headquarters" &&
+        (selected ||
+          entity.health < entity.maxHealth ||
+          entity.shield < entity.maxShield ||
+          isBuilding(entity))
       ) {
-        const width =
-            entity.kind === "headquarters"
-              ? 58
-              : isBuilding(entity)
-                ? 32
-                : entity.kind === "tank"
-                  ? 36
-                  : 27,
-          barY =
-            y -
-            (sheet
-              ? sheet.height + 6
-              : entity.kind === "headquarters"
-                ? 53
-                : isBuilding(entity)
-                  ? 30
-                  : 20);
+        const building = isBuilding(entity);
+        const width = building ? 32 : entity.kind === "tank" ? 36 : 27;
+        const barY = y - (sheet ? sheet.height + 6 : building ? 30 : 20);
         g.fillStyle(0x0a1715, 0.9);
         g.fillRect(
           x - width / 2 - 1,
