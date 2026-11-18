@@ -6,7 +6,20 @@ import type {
 } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { headquarters, distance } from "@bac/simulation";
-import { baseBlastRetreat } from "./base-blast-retreat";
+import {
+  baseBlastRetreat,
+  FIRST_WAVE_TICK,
+  regroupAfterBlast,
+  siegeBlast,
+  WAVE_EVERY,
+} from "./base-blast-tactics";
+
+export {
+  baseBlastRetreat,
+  REACTION_TICKS,
+  regroupAfterBlast,
+  siegeBlast,
+} from "./base-blast-tactics";
 
 /** The opponent keeps at most one tank per this many fighters. */
 const FIGHTERS_PER_TANK = 4;
@@ -15,8 +28,8 @@ const FIGHTERS_PER_TANK = 4;
 export class SkirmishOpponent implements OpponentStrategy {
   commands(state: Readonly<GameState>, playerId: PlayerId = 1): GameCommand[] {
     if (state.outcome !== "playing") return [];
-    // An enemy Base Blast is charging: only get out of its zone, checked
-    // every tick, and give no other orders until it has gone off.
+    // A Base Blast it has noticed is charging (an enemy one, or its own):
+    // only get out of its zone, checked every tick, until it has gone off.
     const retreat = baseBlastRetreat(state, playerId);
     if (retreat) return retreat;
     if (state.tick % 20 !== 0) return [];
@@ -25,6 +38,11 @@ export class SkirmishOpponent implements OpponentStrategy {
     if (!hq || !enemy) return [];
     const result: GameCommand[] = [];
     const base = { playerId, tick: state.tick };
+    // Its own Base Blast when its base is under siege.
+    const blast = siegeBlast(state, playerId);
+    if (blast) result.push(blast);
+    // After an enemy blast, fighters go home until the next attack wave.
+    result.push(...regroupAfterBlast(state, playerId));
     const units = state.entities.filter((e) => e.owner === playerId);
     const harvesters = units.filter((e) => e.kind === "harvester");
     const fighters = units.filter(
@@ -54,7 +72,9 @@ export class SkirmishOpponent implements OpponentStrategy {
       (e) => e.owner !== playerId && distance(e, hq) < 6500,
     );
     const attack =
-      state.tick >= 1800 && state.tick % 600 === 0 && fighters.length >= 4;
+      state.tick >= FIRST_WAVE_TICK &&
+      state.tick % WAVE_EVERY === 0 &&
+      fighters.length >= 4;
     const idle = fighters.filter((e) => e.order.type === "idle");
     if (threat && idle.length)
       result.push({

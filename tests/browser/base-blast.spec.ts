@@ -62,8 +62,10 @@ test("a confirmed Base Blast charges a visible zone, the opponent retreats and u
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
 
-  // Red Sentinels besiege the blue headquarters; one blue Sentinel stands
-  // inside the zone too (staged positions, as an attack would bring them).
+  // Red Sentinels besiege the blue headquarters from near their firing range
+  // (3.5-4 tiles; they fire from up to 4.35), close enough to be inside the
+  // zone and far enough to escape after the opponent's reaction time. One
+  // blue Sentinel stands inside the zone too (staged positions).
   const all = await entities(page),
     hq = all.find((e) => e.owner === 0 && e.kind === "headquarters")!,
     red = all.filter((e) => e.owner === 1 && e.kind === "soldier"),
@@ -72,7 +74,7 @@ test("a confirmed Base Blast charges a visible zone, the opponent retreats and u
     page,
     `const s = session.view.state;
      arg.red.forEach((id, i) => Object.assign(s.entities.find((e) => e.id === id),
-       { x: arg.x + 2000 + i * 300, y: arg.y - 1200 + i * 600, path: [],
+       { x: arg.x + 3500 + i * 150, y: arg.y - 1200 + i * 700, path: [],
          order: { type: "attack", targetId: arg.hq } }));
      Object.assign(s.entities.find((e) => e.id === arg.blue),
        { x: arg.x + 1500, y: arg.y + 1800, path: [], order: { type: "idle" },

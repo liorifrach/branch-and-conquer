@@ -7,7 +7,7 @@ import {
   submitCommand,
 } from "@bac/simulation";
 import { TILE } from "@bac/shared";
-import { SkirmishOpponent } from "@bac/computer-ai";
+import { baseBlastRetreat, SkirmishOpponent } from "@bac/computer-ai";
 describe("opponent scenarios", () => {
   it("a player can win by expanding the economy, defending, and assembling an assault", () => {
     const state = createGame(),
@@ -16,6 +16,15 @@ describe("opponent scenarios", () => {
     for (let i = 0; i < 18000 && state.outcome === "playing"; i++) {
       for (const command of opponent.commands(state, 1))
         submitCommand(state, command);
+      // Like a human, the player pulls back from a Base Blast once it has
+      // noticed the charge (the opponent fires one when its base is under
+      // siege, #219), then resumes the orders below after it has gone off.
+      const retreat = baseBlastRetreat(state, 0);
+      if (retreat) {
+        for (const command of retreat) submitCommand(state, command);
+        step(state);
+        continue;
+      }
       if (state.tick % 20 === 0) {
         const hq = headquarters(state, 0)!;
         const army = state.entities.filter(
@@ -92,7 +101,12 @@ describe("opponent scenarios", () => {
     }
     expect(state.outcome).toBe("blue");
     expect(state.players[0].gathered).toBeGreaterThan(3000);
-  });
+    // The assault did meet the opponent's Base Blast, and still won.
+    expect(state.baseBlasts.map((blast) => blast.owner)).toContain(1);
+    // A whole headless match: about 3 s alone, but it ran past the default
+    // 5 s while the other test files share the CPU, so it gets the same
+    // explicit budget as the complete-skirmish scenario below.
+  }, 30000);
 
   it("can finish a complete headless skirmish through normal orders", () => {
     const state = createGame();
