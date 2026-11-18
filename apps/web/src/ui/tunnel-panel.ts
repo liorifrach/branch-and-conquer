@@ -4,7 +4,7 @@ import {
   TUNNEL_TILE_COST,
   tunnelLength,
 } from "@bac/content";
-import { TICKS_PER_SECOND } from "@bac/shared";
+import { TILE, TICKS_PER_SECOND } from "@bac/shared";
 import { tunnelOpen, tunnelReadiness, tunnelQuote } from "@bac/simulation";
 import { view } from "../game/session";
 import {
@@ -51,6 +51,27 @@ export function updateTunnelPanel(): void {
   if (placingTunnel())
     markup += `<p id="tunnel-quote">${quote?.ok && "cost" in quote ? `${quote.tiles} blocks × ${TUNNEL_TILE_COST} = ${quote.cost} credits` : "Choose two legal entrances to see the total price."}</p>`;
   for (const t of view.state.tunnels) {
+    const first = t.route[0]!,
+      last = t.route.at(-1)!;
+    const estimatedSeconds = (["soldier", "medic"] as const).map((kind) =>
+      (
+        (Math.ceil(
+          tunnelLength(t.route) /
+            Math.max(
+              1,
+              Math.floor(
+                (DEFINITIONS[kind].speed * TUNNEL_SPEED_PERCENT) / 100,
+              ),
+            ),
+        ) +
+          1) /
+        TICKS_PER_SECOND
+      ).toFixed(1),
+    );
+    const estimate =
+      estimatedSeconds[0] === estimatedSeconds[1]
+        ? `${estimatedSeconds[0]}s`
+        : `${estimatedSeconds[0]}s Sentinel / ${estimatedSeconds[1]}s Medic`;
     const units = view.state.entities.filter(
       (e) => e.tunnel?.id === t.id && e.health > 0,
     );
@@ -75,6 +96,7 @@ export function updateTunnelPanel(): void {
             ? "Open · shared access"
             : "Closed";
     markup += `<div class="tunnel-summary" data-tunnel-id="${t.id}"><strong>${t.owner === 0 ? "Blue" : "Red"}-built tunnel · shared</strong><p>${status} · ${t.route.length - 2} blocks · ${t.cost} credits · ${units.length} inside</p>`;
+    markup += `<p>(${Math.floor(first.x / TILE)},${Math.floor(first.y / TILE)}) ↔ (${Math.floor(last.x / TILE)},${Math.floor(last.y / TILE)}) · ~${estimate} underground. Approach, fighting and exit queues add time.</p>`;
     for (const e of units.slice(0, 3)) {
       const transit = e.tunnel!;
       const left =

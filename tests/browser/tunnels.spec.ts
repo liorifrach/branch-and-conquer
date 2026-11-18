@@ -70,6 +70,10 @@ async function build(page: Page) {
   await expect(page.locator("#tunnel-panel")).toContainText(
     "Open · shared access",
   );
+  await expect(page.locator("#tunnel-panel")).toContainText("(9,16) ↔ (15,16)");
+  await expect(page.locator("#tunnel-panel")).toContainText(
+    "~4.5s underground",
+  );
   return t;
 }
 
