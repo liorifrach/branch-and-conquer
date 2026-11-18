@@ -50,12 +50,17 @@ export class CameraControls {
 
   update(): void {
     const camera = this.activeCamera();
-    this.element.hidden = !camera;
+    if (this.element.hidden !== !camera) this.element.hidden = !camera;
     if (!camera) return;
     const { percent, canZoomIn, canZoomOut } = camera.zoomState();
     const label = `${percent}%`;
     if (this.level.textContent !== label) this.level.textContent = label;
-    this.zoomIn.setAttribute("aria-disabled", String(!canZoomIn));
-    this.zoomOut.setAttribute("aria-disabled", String(!canZoomOut));
+    // Leave accessibility attributes alone when the camera has not changed.
+    const inDisabled = String(!canZoomIn);
+    const outDisabled = String(!canZoomOut);
+    if (this.zoomIn.getAttribute("aria-disabled") !== inDisabled)
+      this.zoomIn.setAttribute("aria-disabled", inDisabled);
+    if (this.zoomOut.getAttribute("aria-disabled") !== outDisabled)
+      this.zoomOut.setAttribute("aria-disabled", outDisabled);
   }
 }

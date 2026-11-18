@@ -41,10 +41,7 @@ async function expectOverview(page: Page) {
   );
 }
 
-test("camera buttons support keyboard use, both limits, responsive overview and restart", async ({
-  page,
-}, info) => {
-  test.setTimeout(60_000);
+async function startPaused(page: Page) {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
@@ -67,6 +64,15 @@ test("camera buttons support keyboard use, both limits, responsive overview and 
   await page.getByRole("button", { name: /^Pause/ }).click();
   const snapshot = () => page.evaluate(() => window.__BAC__!.snapshot());
   const frozen = await snapshot();
+  return { controls, zoomIn, zoomOut, fit, level, snapshot, frozen, errors };
+}
+
+test("camera buttons support keyboard use and preserve focus at both limits", async ({
+  page,
+}, info) => {
+  test.setTimeout(60_000);
+  const { zoomIn, zoomOut, fit, level, snapshot, frozen, errors } =
+    await startPaused(page);
 
   // Tab reaches each action, and Enter/Space operate it without toggling pause.
   await zoomOut.focus();
@@ -80,16 +86,6 @@ test("camera buttons support keyboard use, both limits, responsive overview and 
   await page.keyboard.press("Space");
   await expectOverview(page);
   expect(await snapshot()).toEqual(frozen);
-
-  const size = page.viewportSize()!;
-  await page.setViewportSize({
-    width: size.width - 220,
-    height: size.height - 140,
-  });
-  await expectOverview(page);
-  await page.setViewportSize(size);
-  await expectOverview(page);
-  await page.screenshot({ path: info.outputPath("fit-map.png") });
 
   await zoomIn.focus();
   for (
@@ -128,6 +124,27 @@ test("camera buttons support keyboard use, both limits, responsive overview and 
   await expect(fit).toBeFocused();
   await page.keyboard.press("Enter");
   await expectOverview(page);
+  expect(await snapshot()).toEqual(frozen);
+  expect(errors).toEqual([]);
+});
+
+test("overview follows resize until manual zoom and resets with the match", async ({
+  page,
+}, info) => {
+  test.setTimeout(60_000);
+  const { fit, zoomIn, level, snapshot, frozen, errors } =
+    await startPaused(page);
+  await fit.click();
+  await expectOverview(page);
+  const size = page.viewportSize()!;
+  await page.setViewportSize({
+    width: size.width - 220,
+    height: size.height - 140,
+  });
+  await expectOverview(page);
+  await page.setViewportSize(size);
+  await expectOverview(page);
+  await page.screenshot({ path: info.outputPath("fit-map.png") });
 
   // Wheel input updates the indicator and leaves automatic fit-on-resize.
   const field = (await page.locator("#game canvas").boundingBox())!;

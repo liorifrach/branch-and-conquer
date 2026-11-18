@@ -97,6 +97,7 @@ export class BattlefieldCamera {
       this.minZoom(),
       Math.min(MAX_ZOOM, camera.zoom * factor),
     );
+    if (zoom === camera.zoom) return;
     // Use current scroll/zoom rather than Phaser's last-rendered transform:
     // several wheel events may arrive before the next render.
     const offset = pointer

@@ -105,6 +105,26 @@ describe("whole-map camera overview", () => {
     expect(raw.zoom).toBeGreaterThan(smallZoom);
   });
 
+  it.each([
+    [72, 48, 0.9],
+    [6, 4, 1.1],
+  ])(
+    "keeps fit mode when zoom is already clamped on a %sx%s map",
+    (width, height, factor) => {
+      view.state.map.width = width;
+      view.state.map.height = height;
+      const { raw, controller } = setup();
+      controller.fitMap();
+      const zoom = raw.zoom;
+      controller.zoomBy(factor);
+      expect(raw.zoom).toBe(zoom);
+      raw.width = 200;
+      raw.height = 150;
+      controller.resize();
+      expectWholeMap(controller);
+    },
+  );
+
   it.each(["zoom", "minimap", "home", "pan"])(
     "leaves auto-fit after manual %s navigation",
     (action) => {
