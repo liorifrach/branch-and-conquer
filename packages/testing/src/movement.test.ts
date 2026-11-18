@@ -34,7 +34,8 @@ describe("movement scenarios", () => {
       (e) => e.owner === 0 && e.kind === "soldier",
     );
     const path = findPath(state, tileCenter(15, 11), tileCenter(20, 11));
-    expect(path.length).toBeGreaterThan(5);
+    // Rocks block the straight row, so the path detours off it.
+    expect(path.some((p) => Math.floor(p.y / 1000) !== 11)).toBe(true);
     for (const p of path)
       expect(
         walkable(state, Math.floor(p.x / 1000), Math.floor(p.y / 1000)),

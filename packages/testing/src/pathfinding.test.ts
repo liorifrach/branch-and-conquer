@@ -1,0 +1,191 @@
+import { describe, expect, it } from "vitest";
+import {
+  createGame,
+  findPath,
+  hashState,
+  headquarters,
+  restore,
+  serialize,
+  spawnEntity,
+  step,
+  submitCommand,
+} from "@bac/simulation";
+import { tileCenter } from "@bac/content";
+import { TILE, type GameState, type Point } from "@bac/shared";
+import { advance } from "./index";
+
+const tile = (p: Point): [number, number] => [
+  Math.floor(p.x / TILE),
+  Math.floor(p.y / TILE),
+];
+
+/**
+ * The default map with no rocks and only the two headquarters (the match
+ * ends without them): open ground away from the bases.
+ */
+function openField(): GameState {
+  const state = createGame();
+  state.map = { ...state.map, terrain: state.map.terrain.map(() => 0) };
+  state.entities = state.entities.filter((e) => e.kind === "headquarters");
+  return state;
+}
+
+function rock(state: GameState, x: number, y: number) {
+  state.map.terrain[y * state.map.width + x] = 1;
+}
+
+/** Each step of a path, with the tile it starts from. */
+function steps(from: Point, path: Point[]) {
+  return path.map((p, i) => [tile(i ? path[i - 1]! : from), tile(p)] as const);
+}
+
+describe("pathfinding: A* with diagonal moves (#221)", () => {
+  it("takes a straight diagonal across open ground", () => {
+    const state = openField();
+    const path = findPath(state, tileCenter(10, 5), tileCenter(15, 10));
+    expect(path.map(tile)).toEqual([11, 12, 13, 14, 15].map((x) => [x, x - 5]));
+  });
+
+  it("finds the shortest mix of diagonal and straight steps", () => {
+    const state = openField();
+    // Three diagonal and four straight steps, seven in all; a straight-only
+    // path would need ten.
+    const path = findPath(state, tileCenter(10, 5), tileCenter(17, 8));
+    expect(path).toHaveLength(7);
+    expect(path.at(-1)).toEqual(tileCenter(17, 8));
+  });
+
+  it("never cuts the corner of a rock", () => {
+    const state = openField();
+    rock(state, 11, 5);
+    const path = findPath(state, tileCenter(10, 5), tileCenter(11, 6));
+    // The diagonal would pass the rock's corner, so it goes around it.
+    expect(path.map(tile)).toEqual([
+      [10, 6],
+      [11, 6],
+    ]);
+    for (const [[ax, ay], [bx, by]] of steps(tileCenter(10, 5), path))
+      if (ax !== bx && ay !== by) {
+        expect(state.map.terrain[ay * state.map.width + bx]).toBe(0);
+        expect(state.map.terrain[by * state.map.width + ax]).toBe(0);
+      }
+  });
+
+  it("reaches only what straight steps could: no squeezing through a diagonal gap", () => {
+    const state = openField();
+    // A tile walled in on its four sides, open only at its corners.
+    for (const [x, y] of [
+      [12, 11],
+      [11, 12],
+      [13, 12],
+      [12, 13],
+    ] as const)
+      rock(state, x, y);
+    expect(findPath(state, tileCenter(5, 5), tileCenter(12, 12))).toEqual([]);
+  });
+
+  it("does not squeeze diagonally past a unit it is avoiding", () => {
+    const state = openField();
+    const width = state.map.width;
+    const occupied = new Set([5 * width + 11]);
+    const path = findPath(
+      state,
+      tileCenter(10, 5),
+      tileCenter(11, 6),
+      occupied,
+    );
+    expect(path.map(tile)).toEqual([
+      [10, 6],
+      [11, 6],
+    ]);
+  });
+
+  it("always returns the same path for the same inputs", () => {
+    const first = createGame(),
+      second = createGame();
+    const a = findPath(first, tileCenter(3, 3), tileCenter(36, 24));
+    const b = findPath(second, tileCenter(3, 3), tileCenter(36, 24));
+    expect(a.length).toBeGreaterThan(0);
+    expect(a).toEqual(b);
+    expect(findPath(first, tileCenter(3, 3), tileCenter(36, 24))).toEqual(a);
+  });
+
+  it("continues a diagonal walk identically from a snapshot", () => {
+    const state = openField();
+    const unit = spawnEntity(state, "soldier", 0, tileCenter(5, 5));
+    submitCommand(state, {
+      type: "move",
+      playerId: 0,
+      tick: 0,
+      entityIds: [unit.id],
+      destination: tileCenter(15, 15),
+    });
+    advance(state, 20);
+    const copy = restore(serialize(state));
+    advance(state, 200);
+    advance(copy, 200);
+    expect(hashState(copy)).toBe(hashState(state));
+    expect(tile(unit)).toEqual([15, 15]);
+  });
+});
+
+describe("Harvesters pass through their own side's units (#221, #222)", () => {
+  /** A Harvester walking east along row 10 toward an open tile. */
+  function walk(blocker: "own" | "enemy") {
+    const state = openField();
+    const harvester = spawnEntity(state, "harvester", 0, tileCenter(5, 10));
+    harvester.order = { type: "move", destination: tileCenter(12, 10) };
+    // A wall of three units across its row; the enemy's are unarmed too.
+    for (const y of [9, 10, 11])
+      spawnEntity(
+        state,
+        blocker === "own" ? "soldier" : "harvester",
+        blocker === "own" ? 0 : 1,
+        tileCenter(8, y),
+      ).order = { type: "idle" };
+    let blocked = 0;
+    for (let t = 0; t < 400 && harvester.order.type === "move"; t++) {
+      step(state);
+      if (harvester.blockedTicks > 0) blocked++;
+    }
+    return { harvester, blocked };
+  }
+
+  it("walks straight through its own side's units", () => {
+    const { harvester, blocked } = walk("own");
+    expect(harvester.order.type).toBe("idle");
+    expect(tile(harvester)).toEqual([12, 10]);
+    expect(blocked).toBe(0);
+  });
+
+  it("is still blocked by the other side's units", () => {
+    // (Walking head-on into a solid wall of units can wedge a unit in a
+    // notch, as before #221; that is outside this change.)
+    const { harvester, blocked } = walk("enemy");
+    expect(blocked).toBeGreaterThan(0);
+    expect(tile(harvester)[0]).toBeLessThan(9);
+  });
+
+  it("lets Harvesters sharing a field each earn about what one alone does", () => {
+    const income = (count: number) => {
+      const state = createGame();
+      state.entities = state.entities.filter(
+        (e) => e.owner === 0 || e.kind === "headquarters",
+      );
+      const hq = headquarters(state, 0)!;
+      state.players[0].credits = 10_000;
+      for (let i = 1; i < count; i++)
+        submitCommand(state, {
+          type: "produce",
+          kind: "harvester",
+          headquartersId: hq.id,
+          playerId: 0,
+          tick: state.tick,
+        });
+      advance(state, 3000);
+      return state.players[0].gathered / count;
+    };
+    // Before #221, four on one field each earned about a quarter less.
+    expect(income(4)).toBeGreaterThanOrEqual(0.9 * income(1));
+  });
+});

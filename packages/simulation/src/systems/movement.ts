@@ -6,10 +6,22 @@ import { isUnit } from "../buildings/occupancy";
 
 export const ARRIVAL_DISTANCE = 160;
 
+/**
+ * Whether `mover` may pass through `other`: a Harvester ignores its own
+ * side's units, as workers do in most RTS games, so it can't be pinned by
+ * Sentinels at a rally point or by other Harvesters at a shared field.
+ * Combat units still collide with everything.
+ */
+export function passesThrough(mover: Entity, other: Entity): boolean {
+  return mover.kind === "harvester" && other.owner === mover.owner;
+}
+
 export function occupiedTiles(state: GameState, entity: Entity): Set<number> {
   return new Set(
     state.entities
-      .filter((e) => e.id !== entity.id && isUnit(e))
+      .filter(
+        (e) => e.id !== entity.id && isUnit(e) && !passesThrough(entity, e),
+      )
       .map(
         (e) =>
           Math.floor(e.y / TILE) * state.map.width + Math.floor(e.x / TILE),
@@ -65,6 +77,7 @@ export function move(
       (e) =>
         e.id !== entity.id &&
         isUnit(e) &&
+        !passesThrough(entity, e) &&
         Math.hypot(e.x - x, e.y - y) <
           DEFINITIONS[e.kind].radius + DEFINITIONS[entity.kind].radius,
     );

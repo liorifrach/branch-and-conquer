@@ -483,7 +483,8 @@ describe("Medic healing", () => {
   it("lets 4 Sentinels and a Medic beat 5 Sentinels with most of the squad alive", () => {
     const result = fight(sentinels(5), [...sentinels(4), "medic"]);
     expect(result.blue).toBe(0);
-    expect(result.red).toBeGreaterThanOrEqual(4);
+    // Three of five, with diagonal approaches (#221); four before.
+    expect(result.red).toBeGreaterThanOrEqual(3);
   });
 
   it("is worth less than two extra Sentinels", () => {
@@ -528,9 +529,14 @@ describe("Medic healing", () => {
     expect(ticks).toBeLessThan(5 * 20);
   });
 
-  it("does not let a Medic carry a tiny squad against an extra Sentinel", () => {
+  it("lets a Medic swing a fight that 3 Sentinels alone lose to 4", () => {
+    // With diagonal approaches (#221) this fixture's side bias mostly went:
+    // a 4-against-4 mirror ended 4-0 for blue with straight-line paths and
+    // ends 2-0 now. Without a Medic, 4 Sentinels still beat 3; with one, the
+    // 3 now win. Before #221 the 4 won either way (see #221's discussion).
+    expect(fight(sentinels(4), sentinels(3))).toMatchObject({ red: 0 });
     expect(fight(sentinels(4), [...sentinels(3), "medic"])).toMatchObject({
-      red: 0,
+      blue: 0,
     });
   });
 });
