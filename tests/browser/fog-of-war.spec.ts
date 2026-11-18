@@ -37,12 +37,17 @@ async function screenOf(page: Page, world: Point): Promise<Point> {
     ([x, y]) => {
       const bac = window.__BAC__!,
         state = bac.snapshot().state;
-      // Two entities give the current world-to-screen transform.
-      const [a, b] = state.entities;
-      const pa = bac.screenPoint(a!.id)!,
-        pb = bac.screenPoint(b!.id)!;
-      const scale = (pb.x - pa.x) / (b!.x - a!.x);
-      return { x: pa.x + (x! - a!.x) * scale, y: pa.y + (y! - a!.y) * scale };
+      // Two entities give the current world-to-screen transform: the first
+      // and the drawn one farthest from it across, so a unit passing above
+      // or below it cannot make the scale divide by a tiny distance.
+      const a = state.entities[0]!;
+      const b = state.entities
+        .filter((e) => e.id !== a.id && bac.screenPoint(e.id))
+        .sort((p, q) => Math.abs(q.x - a.x) - Math.abs(p.x - a.x))[0]!;
+      const pa = bac.screenPoint(a.id)!,
+        pb = bac.screenPoint(b.id)!;
+      const scale = (pb.x - pa.x) / (b.x - a.x);
+      return { x: pa.x + (x! - a.x) * scale, y: pa.y + (y! - a.y) * scale };
     },
     [world.x, world.y] as const,
   );
