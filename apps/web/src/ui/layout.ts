@@ -12,6 +12,7 @@ import { almanacDialog } from "./almanac";
 import { researchButton } from "./research-button";
 import { damageStat } from "./selection-damage";
 import { classesStat } from "./selection-classes";
+import { SELECT_ARMY_SHORTCUT } from "../input/action-shortcuts";
 import { cameraControlsMarkup } from "./camera-controls";
 import { idleHarvestersButton } from "./idle-harvesters-button";
 export function mountLayout(root: HTMLElement): void {
@@ -56,7 +57,7 @@ export function mountLayout(root: HTMLElement): void {
         <div id="queue" class="queue"><p class="empty-queue">Queue a unit to reinforce your base.</p></div>
       </section>
       <section class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><h2>Break their command.</h2><p>Destroy the red headquarters.<br>Protect your harvesters.</p></div></section>
-      <button id="select-army" class="army-button">Select combat units <span id="army-count">03</span></button>
+      <button id="select-army" class="army-button">Select combat units <kbd>${SELECT_ARMY_SHORTCUT}</kbd><span id="army-count">03</span></button>
     </aside>
   </main>
   <footer class="statusbar"><div><span class="status-dot"></span><span id="message" role="status">Ready to take the field.</span></div><button id="toggle-control-hint" type="button" aria-controls="control-hint" aria-expanded="true" hidden>Hide control hint</button></footer>
