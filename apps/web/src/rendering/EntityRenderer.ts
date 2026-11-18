@@ -50,7 +50,17 @@ export class EntityRenderer {
     g: Phaser.GameObjects.Graphics,
     ground: Phaser.GameObjects.Graphics = g,
   ): void {
-    beginDamageFrame();
+    // The camera's view in simulation units, to choose which fires to draw.
+    const view = this.scene.cameras?.main?.worldView;
+    beginDamageFrame(
+      state.entities,
+      view && {
+        x: view.x / scale,
+        y: view.y / scale,
+        width: view.width / scale,
+        height: view.height / scale,
+      },
+    );
     const current = new Set(state.entities.map((e) => e.id));
     for (const [id, sprite] of this.sprites)
       if (!current.has(id)) {

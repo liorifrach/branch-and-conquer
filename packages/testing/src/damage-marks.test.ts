@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Entity } from "@bac/shared";
-import { showsDamage } from "../../../apps/web/src/rendering/damage";
+import {
+  FULL_FIRE_LIMIT,
+  fullFires,
+  showsDamage,
+} from "../../../apps/web/src/rendering/damage";
 
 const at = (kind: Entity["kind"], health: number, maxHealth = 300) => ({
   kind,
@@ -43,5 +47,37 @@ describe("battle damage marks", () => {
     expect(showsDamage(building)).toBe(true);
     building.health = 150;
     expect(showsDamage(building)).toBe(false);
+  });
+});
+
+describe("the full fire", () => {
+  const burning = (id: number, x: number, health = 50) => ({
+    id,
+    kind: "tank" as const,
+    health,
+    maxHealth: 300,
+    construction: 0,
+    x,
+    y: 1000,
+  });
+  const view = { x: 0, y: 0, width: 10000, height: 10000 };
+
+  it(`is drawn for at most ${FULL_FIRE_LIMIT} entities, in view first`, () => {
+    const inView = Array.from({ length: 6 }, (_, i) => burning(i + 1, 1000)),
+      outside = Array.from({ length: 6 }, (_, i) => burning(i + 20, 50000, 10));
+    const chosen = fullFires([...outside, ...inView], view);
+    expect(chosen.size).toBe(FULL_FIRE_LIMIT);
+    for (const e of inView) expect(chosen.has(e.id)).toBe(true);
+  });
+
+  it("goes to the most damaged, then the oldest, and skips healthy entities", () => {
+    const entities = [
+      burning(5, 1000, 90),
+      burning(3, 1000, 20),
+      burning(4, 1000, 20),
+      burning(1, 1000, 300),
+    ];
+    expect([...fullFires(entities, view, 2)]).toEqual([3, 4]);
+    expect(fullFires(entities, view).has(1)).toBe(false);
   });
 });

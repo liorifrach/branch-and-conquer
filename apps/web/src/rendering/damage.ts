@@ -9,6 +9,13 @@ type Graphics = Phaser.GameObjects.Graphics;
 const SCORCHED = 0x6f665e;
 
 /**
+ * At most this many damaged entities get the full fire each frame; the rest
+ * are only scorched and cracked. Each full fire costs CPU every frame, and a
+ * large fight could otherwise take the whole frame budget.
+ */
+export const FULL_FIRE_LIMIT = 8;
+
+/**
  * True when an entity should be drawn with battle damage: a kind with
  * `damageMarks`, finished (not a construction site), alive and at one third
  * of its maximum health or less.
@@ -24,8 +31,52 @@ export function showsDamage(
   );
 }
 
+type Burning = Pick<
+  Entity,
+  "id" | "kind" | "health" | "maxHealth" | "construction" | "x" | "y"
+>;
+
+/** A rectangle in world units, such as the camera's view. */
+export interface WorldRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * The damaged entities that get the full fire, at most `limit`: those in the
+ * view first, then the most damaged, then the oldest (lowest id), so the
+ * choice is stable from frame to frame.
+ */
+export function fullFires(
+  entities: readonly Burning[],
+  view: WorldRect | undefined,
+  limit = FULL_FIRE_LIMIT,
+): Set<number> {
+  const visible = (e: Burning) =>
+    !view ||
+    (e.x >= view.x &&
+      e.x <= view.x + view.width &&
+      e.y >= view.y &&
+      e.y <= view.y + view.height);
+  return new Set(
+    entities
+      .filter(showsDamage)
+      .map((e) => ({
+        e,
+        seen: visible(e) ? 0 : 1,
+        share: e.health / e.maxHealth,
+      }))
+      .sort((a, b) => a.seen - b.seen || a.share - b.share || a.e.id - b.e.id)
+      .slice(0, limit)
+      .map(({ e }) => e.id),
+  );
+}
+
 let drawn: number[] = [];
 let drawing: number[] = [];
+let burning = new Set<number>();
 /**
  * Fire light, drawn with additive blending so it brightens what is under it
  * instead of covering it. It sits just under the overlay layer (depth 10000),
@@ -38,11 +89,18 @@ export function drawnDamage(): readonly number[] {
   return drawn;
 }
 
-/** Call once per frame before the entities are drawn. */
-export function beginDamageFrame(): void {
+/**
+ * Call once per frame before the entities are drawn, with the camera's view
+ * in world units (simulation units) when there is one.
+ */
+export function beginDamageFrame(
+  entities: readonly Burning[],
+  view?: WorldRect,
+): void {
   drawn = drawing;
   drawing = [];
   light?.clear();
+  burning = fullFires(entities, view);
 }
 
 function lightLayer(g: Graphics): Graphics {
@@ -69,11 +127,11 @@ function soft(
   radius: number,
   color: number,
   alpha: number,
-  rings = 5,
+  rings: number,
 ): void {
   for (let ring = 0; ring < rings; ring++) {
     g.fillStyle(color, alpha / rings);
-    g.fillCircle(x, y, radius * (1 - (ring / rings) * 0.75));
+    g.fillCircle(x, y, radius * (1 - (ring / rings) * 0.7));
   }
 }
 
@@ -86,7 +144,7 @@ function tongue(
   width: number,
   sway: number,
 ): void {
-  const steps = 8,
+  const steps = 5,
     left: { x: number; y: number }[] = [],
     right: { x: number; y: number }[] = [];
   for (let step = 0; step <= steps; step++) {
@@ -104,10 +162,9 @@ function tongue(
 
 /** Flame colors from the outer edge to the white-hot core. */
 const FLAME = [
-  { color: 0x9c260c, alpha: 0.88, scale: 1 },
-  { color: 0xe4511a, alpha: 0.92, scale: 0.78 },
-  { color: 0xf7a23a, alpha: 0.95, scale: 0.55 },
-  { color: 0xfff1c4, alpha: 1, scale: 0.3 },
+  { color: 0xc23812, alpha: 0.9, scale: 1 },
+  { color: 0xf7a23a, alpha: 0.95, scale: 0.62 },
+  { color: 0xfff1c4, alpha: 1, scale: 0.32 },
 ];
 
 interface Spot {
@@ -125,8 +182,8 @@ interface Spot {
 function breach(g: Graphics, spot: Spot): void {
   const points: { x: number; y: number }[] = [],
     radius = spot.height * 0.24;
-  for (let corner = 0; corner < 7; corner++) {
-    const angle = (corner / 7) * Math.PI * 2,
+  for (let corner = 0; corner < 6; corner++) {
+    const angle = (corner / 6) * Math.PI * 2,
       r = radius * (0.65 + hash(spot.seed + corner) * 0.5);
     points.push({
       x: spot.x + Math.cos(angle) * r,
@@ -156,28 +213,22 @@ function fire(
     spot.height * 1.8,
     0xff5a14,
     0.16 * pulse,
-    6,
+    3,
   );
-  soft(
-    add,
-    x,
-    y - spot.height * 0.35,
-    spot.height * 0.7,
-    0xffa040,
-    0.16 * pulse,
-    4,
-  );
-  // Several licks of flame, each with its own height and rhythm.
-  for (let lick = 0; lick < 3; lick++) {
+  // A main lick and a smaller one beside it, each with its own rhythm.
+  for (let lick = 0; lick < 2; lick++) {
     const s = seed + lick * 5.7,
-      offset = (lick - 1) * spot.height * 0.22 + (hash(s) - 0.5) * 3,
+      side = hash(seed + 4) > 0.5 ? 1 : -1,
+      offset = lick * side * spot.height * 0.3,
       flicker = reduced
         ? 0.9
         : 0.7 +
           0.18 * Math.sin(time * (1.3 + hash(s + 1)) + s) +
           0.12 * Math.sin(time * 3.1 + s * 2),
-      h = spot.height * (lick === 1 ? 1 : 0.68) * flicker,
-      sway = reduced ? 0 : Math.sin(time * 0.6 + s) * spot.height * 0.3;
+      h = spot.height * (lick === 0 ? 1 : 0.65) * flicker,
+      sway =
+        (reduced ? 0 : Math.sin(time * 0.6 + s) * spot.height * 0.3) *
+        (lick === 0 ? 1 : -0.7);
     for (const layer of FLAME) {
       g.fillStyle(layer.color, layer.alpha);
       tongue(
@@ -185,13 +236,15 @@ function fire(
         x + offset,
         y,
         h * layer.scale,
-        h * 0.3 * layer.scale,
+        h * 0.32 * layer.scale,
         sway * layer.scale,
       );
     }
     // The hot core also adds light, so it glows instead of looking painted.
-    add.fillStyle(0xffd27a, 0.35);
-    tongue(add, x + offset, y, h * 0.45, h * 0.14, sway * 0.45);
+    if (lick === 0) {
+      add.fillStyle(0xffd27a, 0.35);
+      tongue(add, x, y, h * 0.45, h * 0.14, sway * 0.45);
+    }
   }
   if (reduced) return;
   // A few embers that rise, drift and fade.
@@ -213,7 +266,7 @@ function fire(
  * drifts with the wind (to the right) as it rises.
  */
 function smoke(g: Graphics, spot: Spot, size: number, time: number): void {
-  const puffs = 9;
+  const puffs = 6;
   for (let puff = 0; puff < puffs; puff++) {
     const phase = (time * 0.016 + puff / puffs + hash(spot.seed) * 0.3) % 1,
       fadeIn = Math.min(1, phase * 5),
@@ -225,18 +278,18 @@ function smoke(g: Graphics, spot: Spot, size: number, time: number): void {
         phase * phase * size * 0.35 +
         Math.sin(phase * 4 + spot.seed) * spot.height * 0.2,
       spot.y - spot.height * 0.8 - phase * size * 0.9,
-      spot.height * 0.45 + phase * spot.height * 1.4,
+      spot.height * 0.5 + phase * spot.height * 1.5,
       shade,
-      0.55 * (1 - phase) * fadeIn,
-      3,
+      0.5 * (1 - phase) * fadeIn,
+      2,
     );
   }
 }
 
-/** Cracks in the armor, glowing where they reach a fire. */
+/** Cracks in the armor, glowing near a fire when `add` is given. */
 function cracks(
   g: Graphics,
-  add: Graphics,
+  add: Graphics | undefined,
   x: number,
   y: number,
   size: number,
@@ -247,7 +300,8 @@ function cracks(
     let cx = x + (hash(s) - 0.5) * size * 0.45,
       cy = y + (hash(s + 1) - 0.5) * size * 0.24,
       angle = hash(s + 2) * Math.PI * 2;
-    soft(g, cx, cy, size * 0.12, 0x15100c, 0.4, 3);
+    g.fillStyle(0x15100c, 0.25);
+    g.fillEllipse(cx, cy, size * 0.2, size * 0.11);
     const points = [{ x: cx, y: cy }];
     for (let segment = 0; segment < 4; segment++) {
       angle += (hash(s + 3 + segment) - 0.5) * 1.5;
@@ -258,6 +312,7 @@ function cracks(
     }
     g.lineStyle(Math.max(1, size * 0.016), 0x0f0b08, 0.95);
     g.strokePoints(points as Phaser.Math.Vector2[]);
+    if (!add) continue;
     // A faint ember glow along the first part of the crack.
     add.lineStyle(Math.max(1, size * 0.008), 0xff7a2a, 0.5);
     add.strokePoints(points.slice(0, 3) as Phaser.Math.Vector2[]);
@@ -265,9 +320,10 @@ function cracks(
 }
 
 /**
- * Draws a badly damaged entity scorched, cracked and burning: fires break
- * out of breaches in its armor, light up the ground and its lower half, throw
- * embers and send up soft smoke. Larger entities burn in more places.
+ * Draws a badly damaged entity scorched and cracked. Up to
+ * `FULL_FIRE_LIMIT` of them (chosen in `beginDamageFrame`) also burn: fires
+ * break out of breaches in the armor, light up the ground and the hull,
+ * throw embers and send up soft smoke; larger entities burn in more places.
  * Otherwise it clears the tint (after a repair, for example). `time` is the
  * tick plus the frame's interpolation, so the fire moves smoothly between
  * ticks. With reduced motion the fire is still, without embers or smoke.
@@ -284,12 +340,8 @@ export function drawDamage(
     if (sprite.isTinted) sprite.clearTint();
     return;
   }
-  // Read only for a damaged entity, and safe where there is no window.
-  const reduced =
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   drawing.push(entity.id);
-  const add = lightLayer(g),
+  const full = burning.has(entity.id),
     sheet = entitySheet(entity.kind),
     // The visible body: a large baked frame (the Headquarters) has wide
     // empty margins, so it is capped; vehicle frames match their body.
@@ -299,9 +351,19 @@ export function drawDamage(
     ),
     // A baked vehicle stands on its position; a flat sprite is centered on it.
     centerY = sheet ? y - sheet.height * 0.45 : y,
+    seed = entity.id * 7.31;
+  if (!full) {
+    sprite.setTint(SCORCHED);
+    cracks(g, undefined, x, centerY, size, seed);
+    return;
+  }
+  // Read only for a burning entity, and safe where there is no window.
+  const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    add = lightLayer(g),
     fires = size >= 110 ? 4 : size >= 60 ? 3 : 2,
     height = Math.min(26, Math.max(13, size * 0.22)),
-    seed = entity.id * 7.31,
     glow = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(time * 1.3 + seed);
   // Scorched on top, lit warm from below by its own fire.
   const warm = (0x96 << 16) | (Math.round(0x74 + glow * 0x10) << 8) | 0x60;
@@ -314,8 +376,7 @@ export function drawDamage(
     seed: seed + i * 11,
   }));
   for (const spot of spots) breach(g, spot);
-  if (!reduced)
-    for (const spot of spots.slice(0, 2)) smoke(g, spot, size, time);
+  if (!reduced) smoke(g, spots[0]!, size, time);
   for (const spot of [...spots].sort((a, b) => a.y - b.y))
     fire(g, add, spot, time, reduced);
 }
