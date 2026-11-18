@@ -5,6 +5,7 @@ import { view, issue } from "../game/session";
 import { toggleAirstrike } from "../input/airstrike";
 import { guardStaleFocus } from "../input/focused-control";
 import { toggleAttackMove } from "../input/attack-move";
+import { produceUnit } from "../input/production";
 import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
 import { bindBuildButtons } from "./build-buttons";
@@ -54,10 +55,7 @@ export function bindControls(battle: BattleScene): void {
   $("attack-move").addEventListener("click", toggleAttackMove);
   $("help").addEventListener("click", () => openPausingDialog("help-dialog"));
   for (const kind of UNIT_KINDS)
-    $(`produce-${kind}`).addEventListener("click", () => {
-      const hq = headquarters(view.state, 0);
-      if (hq) issue({ type: "produce", headquartersId: hq.id, kind });
-    });
+    $(`produce-${kind}`).addEventListener("click", () => produceUnit(kind));
   $("cancel-production").addEventListener("click", () => {
     const hq = headquarters(view.state, 0);
     if (hq) issue({ type: "cancel", headquartersId: hq.id });

@@ -8,6 +8,7 @@ import { resultScreen } from "./result-screen";
 import { fullscreenButton } from "./fullscreen";
 import { settingsDialog } from "./settings-dialog";
 import { almanacDialog } from "./almanac";
+import { SELECT_ARMY_SHORTCUT } from "../input/action-shortcuts";
 export function mountLayout(root: HTMLElement): void {
   root.innerHTML = `
   <header class="topbar">
@@ -48,7 +49,7 @@ export function mountLayout(root: HTMLElement): void {
         <button id="cancel-production" class="text-button" title="Refund for the last unit at its current progress. Training continues until the cancellation is processed." hidden>Cancel last</button>
       </section>
       <section class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><h2>Break their command.</h2><p>Destroy the red headquarters.<br>Protect your harvesters.</p></div></section>
-      <button id="select-army" class="army-button">Select combat units <span id="army-count">03</span></button>
+      <button id="select-army" class="army-button">Select combat units <kbd>${SELECT_ARMY_SHORTCUT}</kbd><span id="army-count">03</span></button>
     </aside>
   </main>
   <footer class="statusbar"><div><span class="status-dot"></span><span id="message" role="status">Ready to take the field.</span></div><button id="toggle-control-hint" type="button" aria-controls="control-hint" aria-expanded="true" hidden>Hide control hint</button></footer>
