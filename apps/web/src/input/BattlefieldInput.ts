@@ -74,7 +74,7 @@ export class BattlefieldInput {
     });
     this.scene.input.keyboard!.on("keydown-E", (event: KeyboardEvent) => {
       if (event.repeat || !this.firstDelivery(event)) return;
-      toggleAttackMove();
+      if (view.state.outcome === "playing") toggleAttackMove();
     });
     this.scene.input.keyboard!.on("keydown-X", (event: KeyboardEvent) => {
       if (event.repeat || !this.firstDelivery(event)) return;
@@ -85,7 +85,8 @@ export class BattlefieldInput {
     );
     this.scene.input.keyboard!.on("keydown-ESC", (event: KeyboardEvent) => {
       // A repeated delivery must not clear a group selected just afterwards.
-      if (!this.firstDelivery(event)) return;
+      if (!this.firstDelivery(event) || view.state.outcome !== "playing")
+        return;
       if (targetingAirstrike()) {
         cancelAirstrike();
         view.message = "Airstrike cancelled.";
