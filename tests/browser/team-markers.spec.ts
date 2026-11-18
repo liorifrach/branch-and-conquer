@@ -84,17 +84,10 @@ test("the paused minimap and battlefield use the persistent team marker setting"
   await marks.check();
   await closeSettings();
   await page.getByRole("button", { name: /^Resume/ }).click();
-  await expect
-    .poll(
-      async () =>
-        markerPixels(page, await page.locator("#game canvas").screenshot()),
-      {
-        timeout: 15_000,
-      },
-    )
-    .toBeGreaterThan(20);
-
-  await page.screenshot({ path: test.info().outputPath("team-markers.png") });
+  const battlefield = await page.locator("#game canvas").screenshot({
+    path: test.info().outputPath("team-markers.png"),
+  });
+  expect(await markerPixels(page, battlefield)).toBeGreaterThan(20);
   await page.addStyleTag({
     content: "#game canvas, #minimap { filter: grayscale(1) }",
   });
