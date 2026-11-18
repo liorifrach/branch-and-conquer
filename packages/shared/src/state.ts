@@ -1,5 +1,5 @@
 import type { PlayerId, Point, Battlefield } from "./world";
-import type { Entity } from "./entities";
+import type { Entity, EntityKind } from "./entities";
 import type { GameCommand } from "./commands";
 
 export interface PlayerState {
@@ -21,6 +21,13 @@ export interface BattleEvent {
     | "airstrike-impact"
     | "heal"
     | "heal-pulse";
+  /** Captured on the damage tick. Older snapshots have position-only shots. */
+  hit?: {
+    shooterKind: EntityKind;
+    targetId: number;
+    targetKind: EntityKind;
+    shield: "none" | "absorbed" | "broken";
+  };
   entityId: number;
   from: Point;
   to: Point;
