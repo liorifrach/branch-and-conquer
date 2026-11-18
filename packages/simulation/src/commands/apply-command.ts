@@ -1,13 +1,8 @@
-import {
-  TILE,
-  type Entity,
-  type GameCommand,
-  type GameState,
-} from "@bac/shared";
+import { type Entity, type GameCommand, type GameState } from "@bac/shared";
 import { DEFINITIONS, POPULATION_LIMIT, QUEUE_LIMIT } from "@bac/content";
 import { escortTarget, headquarters } from "../entities";
 import { setOrder } from "../orders";
-import { nearestWalkable, walkable } from "../pathfinding";
+import { applyMoveOrders } from "./move-orders";
 import { applyRally } from "./rally";
 import { productionRefund } from "../systems/production";
 import { placeMine } from "../systems/mines";
@@ -16,6 +11,7 @@ import { scheduleAirstrike } from "../systems/airstrikes";
 import { cancelBuilding, placeBuilding } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
 import { startRepair } from "../buildings/repair";
+import { sellEntities } from "./sell";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "place-mine")
@@ -25,6 +21,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "build") return placeBuilding(state, command);
   if (command.type === "cancel-build") return cancelBuilding(state, command);
   if (command.type === "repair") return startRepair(state, command);
+  if (command.type === "sell") return sellEntities(state, command);
   if (command.type === "produce" || command.type === "cancel") {
     const hq = headquarters(state, command.playerId);
     if (!hq || hq.id !== command.headquartersId) return;
@@ -62,39 +59,10 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     .filter(
       (e): e is Entity => !!e && e.owner === command.playerId && isUnit(e),
     );
-  const columns = Math.ceil(Math.sqrt(entities.length));
-  entities.forEach((entity, index) => {
+  if (command.type === "move" || command.type === "attack-move")
+    return applyMoveOrders(state, command, entities);
+  for (const entity of entities) {
     switch (command.type) {
-      case "move":
-      case "attack-move": {
-        const destination = {
-          x: Math.max(
-            0,
-            Math.min(
-              state.map.width * TILE - 1,
-              command.destination.x +
-                ((index % columns) - (columns - 1) / 2) * 650,
-            ),
-          ),
-          y: Math.max(
-            0,
-            Math.min(
-              state.map.height * TILE - 1,
-              command.destination.y +
-                (Math.floor(index / columns) - (columns - 1) / 2) * 650,
-            ),
-          ),
-        };
-        const goal = walkable(
-          state,
-          Math.floor(destination.x / TILE),
-          Math.floor(destination.y / TILE),
-        )
-          ? destination
-          : nearestWalkable(state, destination);
-        if (goal) setOrder(entity, { type: command.type, destination: goal });
-        break;
-      }
       case "stop":
         setOrder(entity, { type: "idle" });
         break;
@@ -110,5 +78,5 @@ export function applyCommand(state: GameState, command: GameCommand): void {
           setOrder(entity, { type: "harvest", depositId: command.depositId });
         break;
     }
-  });
+  }
 }

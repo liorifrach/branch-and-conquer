@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import type { Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { distance, isUnit } from "@bac/simulation";
+import { distance, isBuilding, isUnit } from "@bac/simulation";
 import {
   cancelPlacement,
   handlePlacementClick,
@@ -94,7 +94,7 @@ export class BattlefieldInput {
     });
     this.scene.input.keyboard!.on("keydown-E", (event: KeyboardEvent) => {
       if (event.repeat || !this.firstDelivery(event)) return;
-      toggleAttackMove();
+      if (view.state.outcome === "playing") toggleAttackMove();
     });
     this.scene.input.keyboard!.on("keydown-X", (event: KeyboardEvent) => {
       if (event.repeat || !this.firstDelivery(event)) return;
@@ -105,7 +105,8 @@ export class BattlefieldInput {
     );
     this.scene.input.keyboard!.on("keydown-ESC", (event: KeyboardEvent) => {
       // A repeated delivery must not clear a group selected just afterwards.
-      if (!this.firstDelivery(event)) return;
+      if (!this.firstDelivery(event) || view.state.outcome !== "playing")
+        return;
       if (targetingAirstrike()) {
         cancelAirstrike();
         view.message = "Airstrike cancelled.";
@@ -335,7 +336,10 @@ export class BattlefieldInput {
         issue({
           type: view.attackMode ? "attack-move" : "move",
           entityIds: units.map((e) => e.id),
-          destination,
+          destination:
+            target && isBuilding(target)
+              ? { x: target.x, y: target.y }
+              : destination,
         });
     }
     this.marker = { x: world.x, y: world.y, tick: view.state.tick };
