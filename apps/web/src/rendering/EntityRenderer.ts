@@ -8,6 +8,8 @@ import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
 import { isBuilding } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
 import { drawHealAura, drawHealerBadge } from "./heal-aura";
+import { drawBattlefieldTeamMarker } from "./team-markers";
+import { settings } from "../settings";
 
 const SHIELD_BREAK_TICKS = 10;
 
@@ -49,6 +51,8 @@ export class EntityRenderer {
     g: Phaser.GameObjects.Graphics,
     ground: Phaser.GameObjects.Graphics = g,
   ): void {
+    const showTeamMarkers = settings().teamMarkers;
+    const zoom = this.scene.cameras.main.zoom;
     const current = new Set(state.entities.map((e) => e.id));
     for (const [id, sprite] of this.sprites)
       if (!current.has(id)) {
@@ -90,6 +94,14 @@ export class EntityRenderer {
       const radius = PRESENTATION[entity.kind].selectionRadius;
       // A baked sprite is anchored at its position; flat sprites are centered on it.
       const ringY = sheet ? y : y + radius * 0.35;
+      if (showTeamMarkers)
+        drawBattlefieldTeamMarker(
+          g,
+          entity.owner,
+          x,
+          ringY + radius * 0.43 + 7 / zoom,
+          zoom,
+        );
       if (entity.maxShield > 0) {
         const previousShield = this.previousShields.get(entity.id);
         if (
