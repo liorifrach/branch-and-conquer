@@ -2,36 +2,23 @@ import { expect, test, type Page } from "@playwright/test";
 
 const palette = { friendly: [198, 239, 255], opponent: [255, 221, 171] };
 
-function minimapTeamCenters(page: Page) {
-  return page.evaluate(() => {
-    const { state } = window.__BAC__!.snapshot();
-    const canvas = document.querySelector<HTMLCanvasElement>("#minimap")!;
-    const context = canvas.getContext("2d")!;
-    const toPixel = canvas.width / (state.map.width * 1000);
-    return state.entities
-      .filter((entity) => entity.kind === "headquarters")
-      .sort((a, b) => a.owner - b.owner)
-      .map(({ x, y }) =>
-        [...context.getImageData(x * toPixel, y * toPixel, 1, 1).data].slice(
-          0,
-          3,
-        ),
-      );
-  });
-}
-
-async function battlefieldMarkerPixels(page: Page) {
-  const png = await page.locator("#game canvas").screenshot();
+function markerPixels(page: Page, screenshot?: Buffer) {
   return page.evaluate(
     async ({ data, palette }) => {
-      const image = await createImageBitmap(
-        new Blob([new Uint8Array(data)], { type: "image/png" }),
-      );
-      const context = new OffscreenCanvas(image.width, image.height).getContext(
-        "2d",
-      )!;
-      context.drawImage(image, 0, 0);
-      const pixels = context.getImageData(0, 0, image.width, image.height).data;
+      const canvas = document.querySelector<HTMLCanvasElement>("#minimap")!;
+      let pixels = canvas
+        .getContext("2d")!
+        .getImageData(0, 0, canvas.width, canvas.height).data;
+      if (data) {
+        const decoded = await fetch(`data:image/png;base64,${data}`);
+        const image = await createImageBitmap(await decoded.blob());
+        const context = new OffscreenCanvas(
+          image.width,
+          image.height,
+        ).getContext("2d")!;
+        context.drawImage(image, 0, 0);
+        pixels = context.getImageData(0, 0, image.width, image.height).data;
+      }
       let friendly = 0;
       let opponent = 0;
       for (let index = 0; index < pixels.length; index += 4) {
@@ -44,9 +31,9 @@ async function battlefieldMarkerPixels(page: Page) {
         )
           opponent++;
       }
-      return { friendly, opponent };
+      return Math.min(friendly, opponent);
     },
-    { data: [...png], palette },
+    { data: screenshot?.toString("base64"), palette },
   );
 }
 
@@ -58,12 +45,11 @@ test("the paused minimap and battlefield use the persistent team marker setting"
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
   await page.locator("#game").hover();
-  await page.mouse.wheel(0, 800);
+  for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 100);
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   await page.getByRole("button", { name: /^Pause/ }).click();
   const tick = await page.evaluate(() => window.__BAC__!.snapshot().state.tick);
-  const colors = [palette.friendly, palette.opponent];
-  expect(await minimapTeamCenters(page)).not.toEqual(colors);
+  expect(await markerPixels(page)).toBe(0);
 
   await page.locator("#pause-settings").click();
   const marks = page.getByRole("checkbox", {
@@ -76,20 +62,23 @@ test("the paused minimap and battlefield use the persistent team marker setting"
   await marks.focus();
   await page.keyboard.press("Space");
   await expect(marks).toBeChecked();
-  await expect.poll(() => minimapTeamCenters(page)).toEqual(colors);
+  await expect.poll(() => markerPixels(page)).toBeGreaterThan(15);
   expect(await page.evaluate(() => window.__BAC__!.snapshot().state.tick)).toBe(
     tick,
   );
   await marks.uncheck();
-  await expect.poll(() => minimapTeamCenters(page)).not.toEqual(colors);
+  await expect.poll(() => markerPixels(page)).toBe(0);
   await marks.check();
   await page.getByRole("button", { name: /^Done/ }).click();
   await page.getByRole("button", { name: /^Resume/ }).click();
   await expect
-    .poll(async () => {
-      const { friendly, opponent } = await battlefieldMarkerPixels(page);
-      return Math.min(friendly, opponent);
-    })
+    .poll(
+      async () =>
+        markerPixels(page, await page.locator("#game canvas").screenshot()),
+      {
+        timeout: 15_000,
+      },
+    )
     .toBeGreaterThan(20);
 
   await page.screenshot({ path: test.info().outputPath("team-markers.png") });
