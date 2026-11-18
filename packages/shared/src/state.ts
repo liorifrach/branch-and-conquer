@@ -18,6 +18,7 @@ export interface BattleEvent {
     | "destroyed"
     | "produced"
     | "delivered"
+    | "crystal-pickup"
     | "airstrike-impact"
     | "heal"
     | "heal-pulse";
