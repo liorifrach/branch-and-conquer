@@ -18,6 +18,7 @@ export function createGame(seed = 2026): GameState {
     randomState: seed >>> 0 || 1,
     tick: 0,
     nextId: 1,
+    nextProductionId: 1,
     map,
     entities: [],
     players: [player(), player()],
