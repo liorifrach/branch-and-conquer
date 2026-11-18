@@ -104,3 +104,70 @@ describe("cancel a specific production item", () => {
     expect(hq.queue.map((item) => item.id)).toEqual([2]);
   });
 });
+
+describe("production identity in snapshots", () => {
+  it.each([null, 1.5, 0, -1, 1, Number.MAX_SAFE_INTEGER + 1])(
+    "rejects present invalid or colliding nextProductionId %s",
+    (counter) => {
+      const { state } = queue(["soldier", "soldier"]);
+      const snapshot = JSON.parse(serialize(state));
+      snapshot.nextProductionId = counter;
+      expect(() => restore(JSON.stringify(snapshot))).toThrow(
+        "Invalid production identity",
+      );
+    },
+  );
+
+  it("rejects a queue ID duplicated across headquarters", () => {
+    const { state, hq } = queue(["soldier", "soldier"]);
+    const red = headquarters(state, 1)!;
+    red.queue.push({ ...hq.queue[0]! });
+    expect(() => restore(serialize(state))).toThrow(
+      "Invalid production identity",
+    );
+  });
+
+  it.each([
+    "missing item ID",
+    "missing counter",
+    "null item ID",
+    "fractional item ID",
+  ])("rejects mixed or invalid queue fields: %s", (field) => {
+    const { state } = queue(["soldier", "soldier"]);
+    const snapshot = JSON.parse(serialize(state));
+    const item = snapshot.entities[0].queue[0];
+    if (field === "missing item ID") delete item.id;
+    if (field === "missing counter") delete snapshot.nextProductionId;
+    if (field === "null item ID") item.id = null;
+    if (field === "fractional item ID") item.id = 1.5;
+    expect(() => restore(JSON.stringify(snapshot))).toThrow(
+      "Invalid production identity",
+    );
+  });
+
+  it("rejects a pending cancellation that could target an ID assigned in the future", () => {
+    const { state, hq } = queue(["soldier", "soldier"]);
+    expect(cancel(state, hq.queue[0]!.id).ok).toBe(true);
+    const snapshot = JSON.parse(serialize(state));
+    snapshot.commands[0].productionId = state.nextProductionId;
+    expect(() => restore(JSON.stringify(snapshot))).toThrow(
+      "Invalid production identity",
+    );
+  });
+
+  it("preserves a stale pending cancellation without retargeting the next unit", () => {
+    const { state, hq } = queue(["soldier", "soldier"]);
+    const [first, second] = hq.queue;
+    const ticks = first!.remaining;
+    expect(cancel(state, first!.id, state.tick + ticks).ok).toBe(true);
+    advance(state, ticks);
+    expect(state.commands).toHaveLength(1);
+    const saved = restore(serialize(state));
+    step(saved);
+    step(state);
+    expect(serialize(saved)).toEqual(serialize(state));
+    expect(headquarters(saved, 0)!.queue.map((item) => item.id)).toEqual([
+      second!.id,
+    ]);
+  });
+});

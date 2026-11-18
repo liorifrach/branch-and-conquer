@@ -5,6 +5,45 @@ export function serialize(state: GameState): string {
   return JSON.stringify(state);
 }
 
+const validProductionId = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+
+/** Migrate wholly legacy queues and reject IDs that could alias another item. */
+function restoreProductionIds(state: GameState): void {
+  const legacy = !Object.hasOwn(state, "nextProductionId");
+  const invalid = () => new Error("Invalid production identity in snapshot");
+  if (legacy) state.nextProductionId = 1;
+  else if (!validProductionId(state.nextProductionId)) throw invalid();
+
+  const seen = new Set<number>();
+  for (const entity of state.entities) {
+    if (!Array.isArray(entity.queue)) throw invalid();
+    for (const item of entity.queue) {
+      if (!item || typeof item !== "object") throw invalid();
+      if (legacy) {
+        if (Object.hasOwn(item, "id")) throw invalid();
+        item.id = state.nextProductionId++;
+      } else if (
+        !validProductionId(item.id) ||
+        item.id >= state.nextProductionId ||
+        seen.has(item.id)
+      )
+        throw invalid();
+      seen.add(item.id);
+    }
+  }
+
+  for (const command of state.commands) {
+    if (command?.type !== "cancel" || !Object.hasOwn(command, "productionId"))
+      continue;
+    // Cancellations can legitimately refer to an already completed item, but
+    // must never refer to an ID that could be assigned to a future item.
+    const id = command.productionId;
+    if (legacy || !validProductionId(id) || id >= state.nextProductionId)
+      throw invalid();
+  }
+}
+
 export function restore(snapshot: string): GameState {
   const state = JSON.parse(snapshot) as GameState;
   if (
@@ -20,9 +59,6 @@ export function restore(snapshot: string): GameState {
   if (!Object.hasOwn(state, "airstrikes")) state.airstrikes = [];
   if (!Array.isArray(state.airstrikes))
     throw new Error("Invalid pending airstrikes");
-  // Older version 1 snapshots have no IDs for individual queue items.
-  const legacyProduction = !Object.hasOwn(state, "nextProductionId");
-  if (legacyProduction) state.nextProductionId = 1;
   // Version 1 snapshots made before building placement lack construction state.
   for (const entity of state.entities) {
     if (
@@ -31,8 +67,6 @@ export function restore(snapshot: string): GameState {
       !Object.hasOwn(DEFINITIONS, entity.kind)
     )
       throw new Error("Unsupported or invalid snapshot");
-    if (legacyProduction)
-      for (const item of entity.queue) item.id = state.nextProductionId++;
     entity.construction ??= 0;
     entity.repair ??= null;
     entity.nextRepairTick ??= 0;
@@ -56,6 +90,7 @@ export function restore(snapshot: string): GameState {
     )
       throw new Error("Unsupported or invalid snapshot");
   }
+  restoreProductionIds(state);
   for (const player of state.players) player.nextBuildTick ??= 0;
   return state;
 }
