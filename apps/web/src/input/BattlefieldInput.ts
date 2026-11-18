@@ -18,6 +18,7 @@ import { selectedUnits, stopSelected } from "./selection";
 import { rallySelectedHeadquarters } from "./rally";
 import { focusedControl, isUsable } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
+import { jumpToHeadquarters, returnToPreviousView } from "./view-return";
 import {
   assignControlGroup,
   controlGroupSlot,
@@ -81,8 +82,13 @@ export class BattlefieldInput {
       stopSelected();
     });
     this.scene.input.keyboard!.on("keydown-H", () =>
-      this.camera.focusHeadquarters(),
+      jumpToHeadquarters(this.camera),
     );
+    this.scene.input.keyboard!.on("keydown-B", (event: KeyboardEvent) => {
+      // A second delivery of the same press would report "no view" right after returning.
+      if (event.repeat || !this.firstDelivery(event)) return;
+      returnToPreviousView(this.camera);
+    });
     this.scene.input.keyboard!.on("keydown-ESC", (event: KeyboardEvent) => {
       // A repeated delivery must not clear a group selected just afterwards.
       if (!this.firstDelivery(event)) return;
