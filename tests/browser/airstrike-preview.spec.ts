@@ -11,10 +11,11 @@ const WAIT = { timeout: 5000 };
 /**
  * Per-scenario deadline. Each scenario boots the WebGL renderer, which alone
  * took 4.5-5.3 s at 1920×1080 on one CPU of the dev container, and the capture
- * scenario reads back three screenshots (6.6 s there). The slowest scenario
- * took 14.8 s on one CPU; the maintainer's isolated pipeline ran this spec
- * about 1.8 times slower, which leaves too little of a 30 s default. 60 s
- * matches sell.spec.ts and sentinel-targets.spec.ts. Assertions keep `WAIT`.
+ * scenario reads back three screenshots (6.6 s there). Over three repeats on
+ * one CPU the slowest scenario took 16.4 s; the maintainer's isolated pipeline
+ * ran the old spec about 1.8 times slower than one CPU here, which leaves too
+ * little of a 30 s default. 60 s matches sell.spec.ts and
+ * sentinel-targets.spec.ts. Assertions keep `WAIT`.
  */
 test.describe.configure({ timeout: 60_000 });
 
