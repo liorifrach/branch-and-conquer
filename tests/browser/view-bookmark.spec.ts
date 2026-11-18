@@ -339,6 +339,134 @@ test("the Headquarters button saves the view too, and restart clears it", async 
   expect(errors).toEqual([]);
 });
 
+const KEYS = {
+  H: { key: "h", code: "KeyH", keyCode: 72 },
+  B: { key: "b", code: "KeyB", keyCode: 66 },
+  Q: { key: "q", code: "KeyQ", keyCode: 81 },
+} as const;
+
+/**
+ * Presses each key (down then up) synchronously in one task, so no frame runs
+ * between them, and returns the status line after every event. Phaser
+ * re-processes its queued key events when another one arrives, so a handler
+ * can see the same press again (the method of keyboard-delivery.spec.ts).
+ */
+function pressWithinOneFrame(page: Page, keys: (keyof typeof KEYS)[]) {
+  const events = keys.flatMap((name) =>
+    (["keydown", "keyup"] as const).map((type) => ({ type, ...KEYS[name] })),
+  );
+  return page.evaluate(async (events) => {
+    const session = "/src/game/session.ts";
+    const { view } = await import(/* @vite-ignore */ session);
+    (document.activeElement as HTMLElement | null)?.blur();
+    const messages: string[] = [];
+    for (const { type, key, code, keyCode } of events) {
+      const event = new KeyboardEvent(type, {
+        key,
+        code,
+        bubbles: true,
+        cancelable: true,
+      });
+      // Phaser routes by the legacy keyCode, which the constructor ignores.
+      Object.defineProperty(event, "keyCode", { get: () => keyCode });
+      Object.defineProperty(event, "which", { get: () => keyCode });
+      document.body.dispatchEvent(event);
+      messages.push(view.message);
+    }
+    return messages;
+  }, events);
+}
+
+test("a replayed H press does not undo B's return when keys share a frame", async ({
+  page,
+}) => {
+  const errors = await start(page);
+  const fight = await goToFight(page);
+
+  // H saves the fight and B returns to it; B's release and Q replay the
+  // queued H, which must not jump home and save a new bookmark.
+  expect(await pressWithinOneFrame(page, ["H", "B", "Q"])).toEqual([
+    HINT,
+    HINT,
+    RETURNED,
+    RETURNED,
+    RETURNED,
+    RETURNED,
+  ]);
+  await drawn(page);
+  expect(sameView(await currentView(page), fight)).toBe(true);
+
+  // The bookmark stays used up.
+  await page.keyboard.press("b");
+  await expect(message(page)).toHaveText(NOTHING);
+  await drawn(page);
+  expect(sameView(await currentView(page), fight)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("while H is held, its repeats leave the camera and the bookmark alone", async ({
+  page,
+}) => {
+  const errors = await start(page);
+  const fight = await goToFight(page);
+  const home = await atHeadquarters(page);
+  const before = await currentView(page);
+  await page.keyboard.down("h");
+  await expect
+    .poll(async () => {
+      const v = await currentView(page);
+      return !sameView(v, before) && home(v);
+    }, WAIT)
+    .toBe(true);
+  await drawn(page);
+  await expect(message(page)).toHaveText(HINT);
+
+  // Still holding H, look elsewhere with the minimap.
+  const atHome = await currentView(page);
+  const minimap = page.locator("#minimap");
+  const box = (await minimap.boundingBox())!;
+  await minimap.click({
+    position: { x: box.width * 0.3, y: box.height * 0.8 },
+  });
+  await expect
+    .poll(async () => sameView(await currentView(page), atHome), WAIT)
+    .toBe(false);
+  await drawn(page);
+  const elsewhere = await currentView(page);
+
+  // Playwright sends a second down of a held key as a repeat, as the OS does.
+  // Phaser's H Key hides it today; the handler's own check keeps that if not.
+  await page.keyboard.down("h");
+  await page.keyboard.up("h");
+  await drawn(page);
+  expect(sameView(await currentView(page), elsewhere)).toBe(true);
+
+  await pressAndSettle(page, "b", (v) => sameView(v, fight));
+  await expect(message(page)).toHaveText(RETURNED);
+  expect(errors).toEqual([]);
+});
+
+test("Ctrl, Alt and Cmd + B leave the bookmark for a plain B", async ({
+  page,
+}) => {
+  const errors = await start(page);
+  const fight = await goToFight(page);
+  await pressAndSettle(page, "h", await atHeadquarters(page));
+  await expect(message(page)).toHaveText(HINT);
+  const atHome = await currentView(page);
+
+  for (const chord of ["Control+b", "Alt+b", "Meta+b"]) {
+    await page.keyboard.press(chord);
+    await drawn(page);
+    expect(sameView(await currentView(page), atHome)).toBe(true);
+    await expect(message(page)).toHaveText(HINT);
+  }
+
+  await pressAndSettle(page, "b", (v) => sameView(v, fight));
+  await expect(message(page)).toHaveText(RETURNED);
+  expect(errors).toEqual([]);
+});
+
 test("after a resize, B returns to the same terrain within the new bounds", async ({
   page,
 }) => {

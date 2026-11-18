@@ -81,10 +81,16 @@ export class BattlefieldInput {
       if (event.repeat || !this.firstDelivery(event)) return;
       stopSelected();
     });
-    this.scene.input.keyboard!.on("keydown-H", () =>
-      jumpToHeadquarters(this.camera),
-    );
+    this.scene.input.keyboard!.on("keydown-H", (event: KeyboardEvent) => {
+      // A second delivery of the same press would jump home again after B and
+      // save a new bookmark. (As a Key, H already hides held-key repeats;
+      // the repeat check keeps that if it stops being one.)
+      if (event.repeat || !this.firstDelivery(event)) return;
+      jumpToHeadquarters(this.camera);
+    });
     this.scene.input.keyboard!.on("keydown-B", (event: KeyboardEvent) => {
+      // Leave Ctrl/Cmd/Alt + B to the browser, as control groups do.
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
       // A second delivery of the same press would report "no view" right after returning.
       if (event.repeat || !this.firstDelivery(event)) return;
       returnToPreviousView(this.camera);
