@@ -26,9 +26,13 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     const hq = headquarters(state, command.playerId);
     if (!hq || hq.id !== command.headquartersId) return;
     if (command.type === "cancel") {
-      const last = hq.queue.pop();
-      if (last)
-        state.players[command.playerId].credits += productionRefund(last);
+      const index =
+        command.productionId === undefined
+          ? hq.queue.length - 1
+          : hq.queue.findIndex((item) => item.id === command.productionId);
+      if (index < 0) return;
+      const [item] = hq.queue.splice(index, 1);
+      state.players[command.playerId].credits += productionRefund(item!);
       return;
     }
     const def = DEFINITIONS[command.kind];
@@ -43,6 +47,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       return;
     state.players[command.playerId].credits -= def.cost;
     hq.queue.push({
+      id: state.nextProductionId++,
       kind: command.kind,
       total: def.buildTicks,
       remaining: def.buildTicks,
