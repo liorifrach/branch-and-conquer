@@ -88,7 +88,7 @@ export class EntityRenderer {
       drawBarrel(g, entity, x, y, state.tick);
       drawConstruction(g, entity, x, y);
       drawRepair(g, entity, x, y);
-      drawDamage(g, sprite, entity, x, y, state.tick);
+      drawDamage(g, sprite, entity, x, y, state.tick + interpolation);
       const selected = selectedIds.includes(entity.id);
       const radius = PRESENTATION[entity.kind].selectionRadius;
       // A baked sprite is anchored at its position; flat sprites are centered on it.

@@ -97,7 +97,8 @@ test("vehicles and buildings show battle damage at one third of their health", a
   const all = await entities(page),
     tank = all.find((e) => e.owner === 0 && e.kind === "tank")!,
     turret = all.find((e) => e.owner === 0 && e.kind === "turret")!,
-    sentinel = all.find((e) => e.owner === 0 && e.kind === "soldier")!;
+    sentinel = all.find((e) => e.owner === 0 && e.kind === "soldier")!,
+    harvester = all.find((e) => e.owner === 0 && e.kind === "harvester")!;
   expect(turret.construction, "the Turret is finished").toBe(0);
 
   // Above one third nothing is marked.
@@ -112,13 +113,15 @@ test("vehicles and buildings show battle damage at one third of their health", a
        { x: arg.x, y: arg.y, path: [], order: { type: "idle" } });`,
     { id: tank.id, x: hq.x + 7000, y: hq.y - 5000 },
   );
-  // At one third and below: the Tank and the Turret, not a Sentinel.
+  // At one third and below: the Tank, the Turret and a Harvester, not a
+  // Sentinel.
   await setHealth(page, tank.id, Math.floor(tank.maxHealth / 4));
   await setHealth(page, turret.id, Math.floor(turret.maxHealth / 3));
   await setHealth(page, sentinel.id, 1);
+  await setHealth(page, harvester.id, Math.floor(harvester.maxHealth / 5));
   await frames(page);
   expect(await damaged(page)).toEqual(
-    [tank.id, turret.id].sort((a, b) => a - b),
+    [tank.id, turret.id, harvester.id].sort((a, b) => a - b),
   );
   await capture(page, info, "damage-marks.png");
 
@@ -146,13 +149,15 @@ test("vehicles and buildings show battle damage at one third of their health", a
   await page.emulateMedia({ reducedMotion: "reduce" });
   await frames(page);
   expect(await damaged(page)).toEqual(
-    [tank.id, turret.id].sort((a, b) => a - b),
+    [tank.id, turret.id, harvester.id].sort((a, b) => a - b),
   );
   await capture(page, info, "damage-marks-reduced-motion.png");
 
   // A repair above one third removes the Turret's marks.
   await setHealth(page, turret.id, Math.ceil((turret.maxHealth * 2) / 3));
   await frames(page);
-  expect(await damaged(page)).toEqual([tank.id]);
+  expect(await damaged(page)).toEqual(
+    [tank.id, harvester.id].sort((a, b) => a - b),
+  );
   expect(errors).toEqual([]);
 });

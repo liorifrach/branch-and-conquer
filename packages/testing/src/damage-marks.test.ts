@@ -19,21 +19,17 @@ describe("battle damage marks", () => {
     expect(showsDamage(at("tank", 101, 301))).toBe(false);
   });
 
-  it("are shown for vehicles and buildings, not other units", () => {
+  it("are shown for vehicles and buildings, not infantry", () => {
     for (const kind of [
       "headquarters",
       "tank",
       "artillery",
       "turret",
       "sniper-tower",
-    ] as const)
-      expect(showsDamage(at(kind, 10)), kind).toBe(true);
-    for (const kind of [
-      "soldier",
-      "shielded-sentinel",
-      "medic",
       "harvester",
     ] as const)
+      expect(showsDamage(at(kind, 10)), kind).toBe(true);
+    for (const kind of ["soldier", "shielded-sentinel", "medic"] as const)
       expect(showsDamage(at(kind, 10)), kind).toBe(false);
   });
 

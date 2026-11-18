@@ -81,6 +81,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 25,
     hitRadius: 650,
     symbol: "▱",
+    damageMarks: true,
   },
   headquarters: {
     draw: drawHeadquarters,
