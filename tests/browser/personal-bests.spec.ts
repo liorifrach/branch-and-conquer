@@ -134,7 +134,7 @@ test("finished matches are recorded once and their bests persist until cleared",
   await expect(page.locator("#best-time .best-new")).toHaveText("New best");
   // Losses only equal the earlier best, so that best is not new.
   await expect(page.locator("#best-lost .best-new")).toHaveCount(0);
-  await expect(page.locator("#confetti span")).toHaveCount(40);
+  await expect(page.locator("#confetti span")).toHaveCount(100);
   await page.screenshot({
     path: info.outputPath("personal-bests-confetti.png"),
   });
@@ -148,7 +148,7 @@ test("finished matches are recorded once and their bests persist until cleared",
   ).toBe(true);
   await expectCardFits(page, info, "personal-bests-celebration.png");
   // It falls once and removes itself.
-  await expect(page.locator("#confetti")).toHaveCount(0, { timeout: 5000 });
+  await expect(page.locator("#confetti")).toHaveCount(0, { timeout: 9000 });
 
   // Clear records empties the stored list and the shown bests.
   await page.getByRole("button", { name: "Clear records" }).click();

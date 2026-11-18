@@ -303,7 +303,7 @@ dialog dd {
   height: 11px;
   border-radius: 1px;
   opacity: 0;
-  animation: confetti-fall 1.9s var(--delay) cubic-bezier(0.3, 0.6, 0.5, 1)
+  animation: confetti-fall 3.5s var(--delay) cubic-bezier(0.3, 0.6, 0.5, 1)
     forwards;
 }
 @keyframes confetti-fall {

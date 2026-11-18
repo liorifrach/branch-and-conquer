@@ -20,7 +20,7 @@ export function personalBestsBlock(): string {
   return `<section id="result-bests" class="result-bests" aria-labelledby="result-bests-title"><h3 id="result-bests-title">Personal bests</h3><p id="best-celebration" class="best-celebration" role="status" hidden>Well done! New personal best.</p><dl><div><dt>Fastest victory</dt><dd id="best-time">—</dd></div><div><dt>Fewest losses in a victory</dt><dd id="best-lost">—</dd></div></dl><p class="result-bests-footer"><span id="result-record">Matches played 0 · won 0</span><button id="clear-records" type="button" class="text-button">Clear records</button></p><p id="result-bests-unavailable" class="result-bests-unavailable" hidden>Records are unavailable in this browser.</p></section>`;
 }
 
-const CONFETTI_PIECES = 40;
+const CONFETTI_PIECES = 100;
 const CONFETTI_COLORS = ["#c8e38d", "#96d0db", "#e8c66a", "#d5e5b8", "#e48a6a"];
 const reducedMotion = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -42,7 +42,7 @@ function dropConfetti(): void {
     // Presentation only: randomness here never reaches the simulation.
     piece.style.setProperty("--x", `${Math.random() * 100}%`);
     piece.style.setProperty("--drift", `${(Math.random() - 0.5) * 160}px`);
-    piece.style.setProperty("--delay", `${Math.random() * 400}ms`);
+    piece.style.setProperty("--delay", `${Math.random() * 1500}ms`);
     piece.style.setProperty("--spin", `${360 + Math.random() * 540}deg`);
     piece.style.background = CONFETTI_COLORS[i % CONFETTI_COLORS.length]!;
     layer.append(piece);
@@ -52,7 +52,7 @@ function dropConfetti(): void {
   });
   $("result-screen").append(layer);
   // Falls back to removal if animations never run (hidden tab, for example).
-  setTimeout(() => layer.remove(), 3000);
+  setTimeout(() => layer.remove(), 6500);
 }
 
 /** Congratulates a player who beat an earlier best of the same rules. */
