@@ -1,3 +1,4 @@
+import { pieceStatsText } from "./piece-stats";
 import {
   TICKS_PER_SECOND,
   type Production,
@@ -47,11 +48,9 @@ export class ProductionPanel {
             : validation.reason;
       const button = $<HTMLButtonElement>(`produce-${kind}`);
       button.disabled = !!reason;
-      button.title = reason || `Produce ${DEFINITIONS[kind].name}`;
-      button.setAttribute(
-        "aria-description",
-        reason || `Produce ${DEFINITIONS[kind].name}`,
-      );
+      button.title =
+        reason || `Produce ${DEFINITIONS[kind].name} · ${pieceStatsText(kind)}`;
+      button.setAttribute("aria-description", button.title);
       const feedback = $(`unavailable-${kind}`);
       feedback.textContent = reason;
       feedback.hidden = !reason;

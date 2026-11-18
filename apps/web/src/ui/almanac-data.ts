@@ -1,3 +1,4 @@
+import { pieceStats } from "./piece-stats";
 import { TICKS_PER_SECOND, TILE, type EntityKind } from "@bac/shared";
 import {
   BUILD_RADIUS_TILES,
@@ -88,9 +89,7 @@ export function damagePerSecond(kind: EntityKind): number | undefined {
 export function almanacEntry(kind: EntityKind): AlmanacEntry {
   const def = DEFINITIONS[kind];
   const isUnit = def.category === "unit";
-  const headline: AlmanacStat[] = [
-    { label: "Health", value: String(def.health) },
-  ];
+  const headline: AlmanacStat[] = pieceStats(kind);
   if (def.shield > 0)
     headline.push({ label: "Shield", value: String(def.shield) });
   const details: AlmanacStat[] = [];
@@ -102,10 +101,7 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       { label: "Damage / s", value: oneDecimal(dps) },
       { label: "Range", value: tiles(def.range) },
     );
-    details.push(
-      { label: "Damage per shot", value: String(def.damage) },
-      { label: "Time between shots", value: seconds(def.cooldown) },
-    );
+    details.push({ label: "Time between shots", value: seconds(def.cooldown) });
     const heal = HEALERS[kind];
     if (heal) {
       details.push(

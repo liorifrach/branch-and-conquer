@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  MINE_DAMAGE,
   BUILD_RADIUS_TILES,
   CONSTRUCTIBLE_KINDS,
   DEFINITIONS,
@@ -97,13 +98,13 @@ test("lists every troop and building with stats taken from the game data", async
         `Damage / s${decimal((def.damage * TICKS_PER_SECOND) / def.cooldown)}`,
       );
       expect(headline).toContain(`Range${decimal(def.range / TILE)} tiles`);
-      expect(details).toContain(`Damage per shot${def.damage}`);
+      expect(headline).toContain(`Damage per hit${def.damage}`);
       expect(details).toContain(
         `Time between shots${decimal(def.cooldown / TICKS_PER_SECOND)} s`,
       );
     } else {
       // Units without a weapon never show zero combat figures.
-      expect(text).not.toContain("Damage");
+      expect(headline).toContain("Damage per hitNo attack");
     }
     if (def.category === "unit") {
       expect(details).toContain(
@@ -180,4 +181,26 @@ test("opens from the pause panel and keeps the match paused when closed", async 
   await page.getByRole("button", { name: "Close almanac" }).click();
   await expect(dialog(page)).toBeHidden();
   await expect(page.locator("#paused-banner")).toBeVisible();
+});
+
+test("shows one piece's health and hit damage in the match and clears them for a group", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  const soldier = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
+  await page.mouse.click(soldier.x, soldier.y);
+  const stats = page.locator("#piece-stats");
+  await expect(stats).toHaveText(
+    `Max health: ${DEFINITIONS.soldier.health} · Damage per hit: ${DEFINITIONS.soldier.damage} · Mine damage: ${MINE_DAMAGE}`,
+  );
+  await expect(page.locator("#produce-soldier")).toHaveAttribute(
+    "title",
+    `Produce Sentinel · ${await stats.innerText()}`,
+  );
+  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  await page.mouse.click(hq.x, hq.y);
+  await expect(stats).toContainText("Damage per hit: No attack");
+  await expect(stats).toContainText("Airstrike damage:");
+  await page.locator("#select-army").click();
+  await expect(stats).toBeHidden();
 });

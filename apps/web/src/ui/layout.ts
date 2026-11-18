@@ -34,6 +34,7 @@ export function mountLayout(root: HTMLElement): void {
         <div class="selection-title"><h1 id="selection-title">Your forces</h1><span id="selection-count">00</span></div>
         <div class="portrait-wrap"><canvas id="portrait" hidden></canvas><span id="portrait-placeholder">⌖</span><span class="portrait-team">BLUE DIVISION</span></div>
         <p id="selection-description">Select a unit on the battlefield, or return to your headquarters.</p>
+        <p id="piece-stats" class="piece-stats" hidden></p>
         <div class="selection-health"><span id="health-label">NO SELECTION</span><span id="health-value">—</span></div>
         <div class="health-track"><span id="health-fill"></span></div>
         <div id="selection-shield" class="selection-health selection-shield" hidden><span id="shield-label">NO SHIELD</span><span id="shield-value">—</span></div>
