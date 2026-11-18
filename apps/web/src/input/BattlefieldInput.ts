@@ -18,6 +18,7 @@ import { selectedUnits, stopSelected } from "./selection";
 import { rallySelectedHeadquarters } from "./rally";
 import { focusedControl, isUsable } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
+import { jumpToHeadquarters, returnToPreviousView } from "./view-return";
 import {
   assignControlGroup,
   controlGroupSlot,
@@ -100,9 +101,20 @@ export class BattlefieldInput {
       if (event.repeat || !this.firstDelivery(event)) return;
       stopSelected();
     });
-    this.scene.input.keyboard!.on("keydown-H", () =>
-      this.camera.focusHeadquarters(),
-    );
+    this.scene.input.keyboard!.on("keydown-H", (event: KeyboardEvent) => {
+      // A second delivery of the same press would jump home again after B and
+      // save a new bookmark. (As a Key, H already hides held-key repeats;
+      // the repeat check keeps that if it stops being one.)
+      if (event.repeat || !this.firstDelivery(event)) return;
+      jumpToHeadquarters(this.camera);
+    });
+    this.scene.input.keyboard!.on("keydown-B", (event: KeyboardEvent) => {
+      // Leave Ctrl/Cmd/Alt + B to the browser, as control groups do.
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      // A second delivery of the same press would report "no view" right after returning.
+      if (event.repeat || !this.firstDelivery(event)) return;
+      returnToPreviousView(this.camera);
+    });
     this.scene.input.keyboard!.on("keydown-ESC", (event: KeyboardEvent) => {
       // A repeated delivery must not clear a group selected just afterwards.
       if (!this.firstDelivery(event) || view.state.outcome !== "playing")
@@ -155,13 +167,9 @@ export class BattlefieldInput {
     );
     this.scene.input.on(
       "wheel",
-      (
-        _p: Phaser.Input.Pointer,
-        _objects: unknown,
-        _dx: number,
-        dy: number,
-      ) => {
-        this.camera.zoomBy(dy > 0 ? 0.9 : 1.1);
+      (p: Phaser.Input.Pointer, _objects: unknown, _dx: number, dy: number) => {
+        if (!dy || p.event.target !== this.scene.game.canvas) return;
+        this.camera.zoomBy(dy > 0 ? 0.9 : 1.1, p);
       },
     );
   }
