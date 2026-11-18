@@ -181,10 +181,7 @@ describe("building near the rally point", () => {
     expect(s.players[0].nextBuildTick).toBe(0);
   });
 
-  it("documents the boundary: a recruit ordered to an old flag keeps that order if the tile is built on later", () => {
-    // Only the current flag is protected (#77 scope). A recruit already
-    // heading to a previous flag is not re-planned when a building takes
-    // that tile; this stays open in #77.
+  it("redirects a recruit to a tile next to a building placed on its old rally destination", () => {
     const s = createGame();
     s.players[0].credits = 100_000;
     const before = new Set(s.entities.map((e) => e.id));
@@ -202,11 +199,22 @@ describe("building near the rally point", () => {
     expect(setRally(s, 0, old.x, old.y + 3).ok).toBe(true);
     step(s);
     expect(build(s, 0, old.x, old.y).ok).toBe(true);
-    advance(s, 1500);
-    expect(walking!.order).toEqual({
-      type: "attack-move",
-      destination: tileCenter(old.x, old.y),
-    });
+    step(s);
+    const order = walking!.order;
+    expect(order.type).toBe("attack-move");
+    if (order.type !== "attack-move") throw new Error("Expected attack-move");
+    expect(
+      Math.abs(Math.floor(order.destination.x / TILE) - old.x) +
+        Math.abs(Math.floor(order.destination.y / TILE) - old.y),
+    ).toBe(1);
+    advance(s, 200);
+    expect(walking!.order.type).toBe("idle");
+    expect(Math.floor(walking!.x / TILE)).toBe(
+      Math.floor(order.destination.x / TILE),
+    );
+    expect(Math.floor(walking!.y / TILE)).toBe(
+      Math.floor(order.destination.y / TILE),
+    );
   });
 
   it("continues identically from a snapshot taken after a refused build", () => {

@@ -93,6 +93,7 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | Headquarters → Build Turret → click    | Build a turret near your base (270 credits)        |
 | Headquarters → Build Sniper Tower      | A long-range tower near your base (300 credits)    |
 | Damaged building → Repair              | Restore health over 10 s (cost scales with damage) |
+| Sell (units or buildings near base)    | Refund half the price, scaled by health and shield |
 | Headquarters → Airstrike → left click  | Call a three-missile flyover (150 credits)         |
 | Headquarters selected + right click    | Set the rally point for new combat units           |
 | E, then click / X                      | Attack move / stop                                 |

@@ -445,6 +445,96 @@ describe("queued aircraft", () => {
   });
 });
 
+describe("a group of aircraft given one destination", () => {
+  const groupMove = (s: GameState, planes: Entity[], x: number, y: number) =>
+    submitCommand(s, {
+      type: "move",
+      playerId: 0,
+      tick: s.tick,
+      entityIds: planes.map((p) => p.id),
+      destination: { x, y },
+    });
+  const spawnThree = (s: GameState) =>
+    [0, 1, 2].map((i) =>
+      idle(spawnEntity(s, "aircraft", 0, tileCenter(8, 10 + i))),
+    );
+  const allApart = (planes: Entity[]) => {
+    for (const a of planes)
+      for (const b of planes)
+        if (a.id < b.id) expect(distance(a, b)).toBeGreaterThan(500);
+  };
+
+  it("spreads out on open ground and over a rock", () => {
+    for (const [x, y] of [
+      [tileCenter(13, 12).x, tileCenter(13, 12).y],
+      [tileCenter(17, 11).x, tileCenter(17, 11).y],
+    ] as const) {
+      const s = emptyGame();
+      const planes = spawnThree(s);
+      expect(groupMove(s, planes, x, y).ok).toBe(true);
+      advance(s, 120);
+      allApart(planes);
+    }
+  });
+
+  it("keeps its spread when the click lands on a building, where ground units take separate edge tiles", () => {
+    const s = emptyGame();
+    const turret = spawnEntity(s, "turret", 0, tileCenter(13, 12));
+    const planes = spawnThree(s);
+    expect(groupMove(s, planes, turret.x, turret.y).ok).toBe(true);
+    advance(s, 120);
+    allApart(planes);
+    // They hover around the building rather than being sent to its edge.
+    for (const plane of planes)
+      expect(distance(plane, turret)).toBeLessThan(2000);
+  });
+
+  it("is not redirected when a structure is built on its destination, unlike a Sentinel", () => {
+    const s = emptyGame();
+    s.players[0].credits = 1000;
+    const hq = headquarters(s, 0)!;
+    const tileX = Math.floor(hq.x / TILE) + 4,
+      tileY = Math.floor(hq.y / TILE) + 3;
+    const site = tileCenter(tileX, tileY);
+    const plane = idle(
+      spawnEntity(s, "aircraft", 0, tileCenter(tileX + 4, tileY)),
+    );
+    const sentinel = idle(
+      spawnEntity(s, "soldier", 0, tileCenter(tileX + 4, tileY + 1)),
+    );
+    for (const unit of [plane, sentinel])
+      expect(
+        submitCommand(s, {
+          type: "move",
+          playerId: 0,
+          tick: s.tick,
+          entityIds: [unit.id],
+          destination: site,
+        }).ok,
+      ).toBe(true);
+    step(s);
+    const before = (unit: Entity) =>
+      unit.order.type === "move" ? { ...unit.order.destination } : null;
+    const planeGoal = before(plane),
+      sentinelGoal = before(sentinel);
+    expect(planeGoal).toEqual(site);
+    expect(
+      submitCommand(s, {
+        type: "build",
+        playerId: 0,
+        tick: s.tick,
+        buildingKind: "turret",
+        tileX,
+        tileY,
+      }).ok,
+    ).toBe(true);
+    step(s);
+    // The Sentinel's goal moved off the new footprint; the aircraft's did not.
+    expect(before(plane)).toEqual(planeGoal);
+    expect(before(sentinel)).not.toEqual(sentinelGoal);
+  });
+});
+
 describe("snapshots and replay", () => {
   it("continues identically from a snapshot taken mid-flight", () => {
     const s = createGame();

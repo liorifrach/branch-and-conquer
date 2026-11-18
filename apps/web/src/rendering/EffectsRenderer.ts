@@ -5,6 +5,7 @@ import { view } from "../game/session";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { muzzle } from "./buildings";
+import { drawArtilleryShot } from "./artillery-shot";
 
 const SHOT_LIFETIME = 8;
 const IMPACT_LIFETIME = 12;
@@ -71,6 +72,8 @@ export class EffectsRenderer {
       const shooter =
         event.type === "shot" ? this.kinds.get(event.entityId) : undefined;
       const shooterLift = shooter === undefined ? 0 : altitudeOf(shooter);
+      const artillery =
+        shooter !== undefined && PRESENTATION[shooter]?.tracer === "artillery";
       const heavy =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "heavy";
       if (event.type === "airstrike-impact" && age < 12) {
@@ -91,7 +94,9 @@ export class EffectsRenderer {
         };
         const fromX = start.x,
           fromY = start.y;
-        if (heavy && age < SHOT_LIFETIME) {
+        if (artillery) {
+          drawArtilleryShot(g, { x: fromX, y: fromY }, { x, y }, age, reduced);
+        } else if (heavy && age < SHOT_LIFETIME) {
           // A slow, heavy shot: a thick team-tinted trail with a bright core
           // that lingers, and a larger hit, so it reads apart from rifle fire.
           // The trail leaves from the end of the drawn barrel, when there is one.
@@ -130,6 +135,7 @@ export class EffectsRenderer {
           }
         }
         if (
+          !artillery &&
           !reduced &&
           age >= SHOT_LIFETIME &&
           age < SHOT_LIFETIME + IMPACT_LIFETIME
@@ -190,7 +196,11 @@ export class EffectsRenderer {
           event.type === "destroyed" ||
           event.type === "produced")
       )
-        sound(event.type === "shot" && heavy ? "heavy-shot" : event.type);
+        sound(
+          event.type === "shot" && (heavy || artillery)
+            ? "heavy-shot"
+            : event.type,
+        );
     }
     // step() has finished every tick before state.tick when rendering begins.
     this.nextSoundTick = state.tick;

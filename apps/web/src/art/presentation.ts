@@ -8,6 +8,7 @@ import { drawHeadquarters } from "./units/headquarters";
 import { drawTurret } from "./units/turret";
 import { drawSniperTower } from "./units/sniper-tower";
 import { drawMedic } from "./units/medic";
+import { drawArtillery } from "./units/artillery";
 
 interface EntityPresentation {
   draw(context: CanvasRenderingContext2D, accent: string): void;
@@ -24,7 +25,7 @@ interface EntityPresentation {
   /** Shows a ring around the barrel's pivot that fills until the next shot. */
   reloadRing?: boolean;
   /** `heavy` shots draw a thicker tracer and play a lower sound. */
-  tracer?: "light" | "heavy";
+  tracer?: "light" | "heavy" | "artillery";
   /**
    * Screen pixels at zoom 1 that the drawn body is lifted above the
    * simulation position, which stays on the ground under it (and under its
@@ -72,6 +73,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 500,
     symbol: "△",
     altitude: 34,
+  },
+  artillery: {
+    draw: drawArtillery,
+    textureSize: 96,
+    displaySize: 72,
+    selectionRadius: 29,
+    hitRadius: 750,
+    symbol: "◉",
+    tracer: "artillery",
   },
   medic: {
     draw: drawMedic,
