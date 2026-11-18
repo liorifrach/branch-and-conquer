@@ -1,5 +1,6 @@
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import { FOOTPRINT, isBuildingKind } from "@bac/content";
+import { isAirborne } from "../targeting";
 import type { BuildingKind } from "@bac/shared";
 
 /** True for stationary entities that occupy tiles (headquarters, turrets, …). */
@@ -15,7 +16,7 @@ export function isUnit(entity: Entity): boolean {
 }
 
 export function isGroundUnit(entity: Entity): boolean {
-  return isUnit(entity) && entity.kind !== "anti-tank-drone";
+  return isUnit(entity) && !isAirborne(entity);
 }
 
 /** The tile containing an entity or a world point. */
@@ -59,7 +60,16 @@ export function blockedByStructure(
   x: number,
   y: number,
 ): boolean {
-  for (const entity of state.entities)
-    if (isBuilding(entity) && footprintCovers(entity, x, y)) return true;
-  return false;
+  return structureAt(state, x, y) !== undefined;
+}
+
+export function structureAt(
+  state: Readonly<GameState>,
+  x: number,
+  y: number,
+): (Entity & { kind: BuildingKind }) | undefined {
+  return state.entities.find(
+    (entity): entity is Entity & { kind: BuildingKind } =>
+      isBuilding(entity) && footprintCovers(entity, x, y),
+  );
 }

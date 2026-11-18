@@ -42,7 +42,7 @@ export function production(state: GameState, hq: Entity): void {
       type: "attack-move",
       destination: rallyPosition(state, hq, unit),
     });
-  if (unit.kind === "anti-tank-drone")
+  if (DEFINITIONS[unit.kind].behavior === "intercept")
     setOrder(unit, {
       type: "move",
       destination: rallyPosition(state, hq, unit),

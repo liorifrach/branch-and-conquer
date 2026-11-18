@@ -9,6 +9,7 @@ import {
   spawnEntity,
   step,
   submitCommand,
+  tileOf,
 } from "@bac/simulation";
 import { advance } from "./index";
 
@@ -138,5 +139,139 @@ describe("Anti-Tank Drone", () => {
     expect(tank.health).toBe(tank.maxHealth);
     expect(guard.health).toBe(guard.maxHealth);
     expect(state.entities.some((e) => e.id === drone.id)).toBe(false);
+  });
+});
+
+function queueUnit(state: GameState, kind: "soldier" | "anti-tank-drone") {
+  expect(
+    submitCommand(state, {
+      type: "produce",
+      kind,
+      playerId: 0,
+      tick: state.tick,
+      headquartersId: headquarters(state, 0)!.id,
+    }).ok,
+  ).toBe(true);
+}
+
+describe("flight and group order boundaries", () => {
+  it("flies onto rock, passes over a ground unit, and leaves an enemy mine armed", () => {
+    const { state, drone } = setup();
+    const parkedUnit = spawnEntity(state, "harvester", 1, tileCenter(16, 11));
+    parkedUnit.order = { type: "idle" };
+    state.mines.push({ owner: 1, tileX: 16, tileY: 11 });
+    const destination = tileCenter(17, 11);
+    expect(state.map.terrain[11 * state.map.width + 17]).toBe(1);
+    expect(
+      submitCommand(state, {
+        type: "move",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [drone.id],
+        destination,
+      }).ok,
+    ).toBe(true);
+    advance(state, 20);
+    expect(drone).toMatchObject({
+      ...destination,
+      health: profile.health,
+      order: { type: "idle" },
+    });
+    expect(state.mines).toEqual([{ owner: 1, tileX: 16, tileY: 11 }]);
+  });
+
+  it("allows a turret below a hovering drone without redirecting the drone's move", () => {
+    const { state, drone } = setup();
+    drone.x = 10500;
+    drone.y = 14500;
+    const order = {
+      type: "move",
+      playerId: 0,
+      tick: state.tick,
+      entityIds: [drone.id],
+      destination: tileCenter(10, 14),
+    };
+    expect(submitCommand(state, order).ok).toBe(true);
+    expect(
+      submitCommand(state, {
+        type: "build",
+        playerId: 0,
+        tick: state.tick,
+        buildingKind: "turret",
+        tileX: 10,
+        tileY: 14,
+      }).ok,
+    ).toBe(true);
+    step(state);
+    expect(state.entities.some((e) => e.kind === "turret")).toBe(true);
+    expect(drone).toMatchObject({
+      x: 10500,
+      y: 14500,
+      order: { type: "idle" },
+    });
+  });
+
+  it("uses the same first ground exit even with a drone above it", () => {
+    const state = createGame();
+    state.entities = state.entities.filter((e) => e.kind === "headquarters");
+    const first = tileCenter(7, 11);
+    spawnEntity(state, "anti-tank-drone", 0, first);
+    queueUnit(state, "soldier");
+    advance(state, DEFINITIONS.soldier.buildTicks);
+    expect(state.events.find((e) => e.type === "produced")?.from).toEqual(
+      first,
+    );
+  });
+
+  it.each(["anti-tank-drone", "soldier"] as const)(
+    "%s trains but waits to launch when all ground exits are occupied",
+    (kind) => {
+      const state = createGame();
+      state.entities = state.entities.filter((e) => e.kind === "headquarters");
+      state.players[0].credits = 1000;
+      const hq = headquarters(state, 0)!;
+      queueUnit(state, kind);
+      step(state);
+      const { tileX, tileY } = tileOf(hq);
+      for (let dy = -4; dy <= 4; dy++)
+        for (let dx = -4; dx <= 4; dx++)
+          if (Math.max(Math.abs(dx), Math.abs(dy)) >= 2) {
+            const blocker = spawnEntity(
+              state,
+              "harvester",
+              0,
+              tileCenter(tileX + dx, tileY + dy),
+            );
+            blocker.order = { type: "idle" };
+          }
+      advance(state, DEFINITIONS[kind].buildTicks);
+      expect(hq.queue[0]?.remaining).toBe(0);
+      expect(state.players[0].produced).toBe(0);
+      state.entities = state.entities.filter((e) => e.kind === "headquarters");
+      step(state);
+      expect(hq.queue).toHaveLength(0);
+      expect(state.players[0].produced).toBe(1);
+    },
+  );
+
+  it("leaves the drone and a tank untouched by mixed attack-move without an explicit intercept", () => {
+    const { state, drone, tank } = setup();
+    const sentinel = spawnEntity(state, "soldier", 0, tileCenter(12, 8));
+    const start = { x: drone.x, y: drone.y };
+    expect(
+      submitCommand(state, {
+        type: "attack-move",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [drone.id, sentinel.id],
+        destination: tileCenter(15, 8),
+      }).ok,
+    ).toBe(true);
+    advance(state, 50);
+    expect(drone).toMatchObject({ ...start, order: { type: "idle" } });
+    expect(sentinel.x).toBeGreaterThan(14000);
+    expect(tank.health).toBe(tank.maxHealth);
+    tank.health = 0;
+    expect(attack(state, drone, tank).ok).toBe(false);
   });
 });

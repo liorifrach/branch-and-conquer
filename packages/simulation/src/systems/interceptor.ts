@@ -1,5 +1,5 @@
 import type { Entity, GameState, Point } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { ANTI_TANK_DRONE_IMPACT_FRACTION, DEFINITIONS } from "@bac/content";
 import { applyDamage, type DamageObserver } from "../entities";
 import { distance } from "../geometry";
 import { setOrder } from "../orders";
@@ -23,7 +23,11 @@ export function updateInterceptor(
   observer?: DamageObserver,
 ): void {
   const order = entity.order;
-  if (order.type === "move" || order.type === "attack-move") {
+  if (order.type === "attack-move") {
+    setOrder(entity, { type: "idle" });
+    return;
+  }
+  if (order.type === "move") {
     fly(entity, order.destination);
     if (distance(entity, order.destination) === 0)
       setOrder(entity, { type: "idle" });
@@ -43,7 +47,11 @@ export function updateInterceptor(
   }
   fly(entity, target);
   if (distance(entity, target) <= drone.range + DEFINITIONS.tank.radius) {
-    applyDamage(target, Math.ceil(target.maxHealth / 2), observer);
+    applyDamage(
+      target,
+      Math.ceil(target.maxHealth * ANTI_TANK_DRONE_IMPACT_FRACTION),
+      observer,
+    );
     entity.health = 0;
   }
 }

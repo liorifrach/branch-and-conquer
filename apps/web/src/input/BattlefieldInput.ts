@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import type { Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { distance, isUnit } from "@bac/simulation";
+import { distance, isBuilding, isUnit } from "@bac/simulation";
 import {
   cancelPlacement,
   handlePlacementClick,
@@ -230,7 +230,9 @@ export class BattlefieldInput {
       } else view.selected = [];
       return;
     }
-    const units = selectedUnits(),
+    const units = selectedUnits().filter(
+        (e) => !view.attackMode || DEFINITIONS[e.kind].behavior !== "intercept",
+      ),
       soldiers = units.filter((e) => DEFINITIONS[e.kind].damage > 0),
       escorts = soldiers.filter(
         (e) => DEFINITIONS[e.kind].behavior === "combat",
@@ -264,7 +266,9 @@ export class BattlefieldInput {
       });
     } else if (target && target.owner !== 0 && soldiers.length) {
       const attackers = soldiers.filter(
-        (e) => e.kind !== "anti-tank-drone" || target.kind === "tank",
+        (e) =>
+          DEFINITIONS[e.kind].behavior !== "intercept" ||
+          target.kind === "tank",
       );
       if (attackers.length)
         issue({
@@ -293,7 +297,10 @@ export class BattlefieldInput {
         issue({
           type: view.attackMode ? "attack-move" : "move",
           entityIds: units.map((e) => e.id),
-          destination,
+          destination:
+            target && isBuilding(target)
+              ? { x: target.x, y: target.y }
+              : destination,
         });
     }
     this.marker = { x: world.x, y: world.y, tick: view.state.tick };

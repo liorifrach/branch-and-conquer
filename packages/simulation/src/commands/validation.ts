@@ -162,7 +162,7 @@ export function validateCommand(
       return { ok: false, reason: "Selected units cannot attack." };
     if (
       target.kind !== "tank" &&
-      units.some((e) => e!.kind === "anti-tank-drone")
+      units.some((e) => DEFINITIONS[e!.kind].behavior === "intercept")
     )
       return {
         ok: false,

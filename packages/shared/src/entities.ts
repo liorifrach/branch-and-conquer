@@ -3,6 +3,7 @@ import type { PlayerId, Point } from "./world";
 export type EntityKind =
   | "headquarters"
   | "soldier"
+  | "artillery"
   | "tank"
   | "anti-tank-drone"
   | "shielded-sentinel"
@@ -20,10 +21,14 @@ export type UnitKind = Exclude<EntityKind, BuildingKind>;
 /** Buildings players can place on the battlefield. */
 export type ConstructibleKind = Exclude<BuildingKind, "headquarters">;
 
+/** The layer an entity occupies. Ground is the default. */
+export type Layer = "ground" | "air";
+
 export interface UnitDefinition {
   name: string;
   description: string;
   category: "unit" | "building";
+  layer?: Layer;
   /** `defense` fires at enemies in range and never moves. */
   behavior: "combat" | "harvest" | "stationary" | "defense" | "intercept";
   health: number;
