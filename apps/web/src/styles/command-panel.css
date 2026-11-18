@@ -24,12 +24,6 @@
   font-weight: 600;
   color: #96d0db;
 }
-#match-time {
-  font-size: 11px;
-  letter-spacing: 1px;
-  color: #a5b5a2;
-  font-variant-numeric: tabular-nums;
-}
 .selection-panel {
   padding-top: 17px;
 }
@@ -154,6 +148,7 @@
 .build-button,
 #cancel-build,
 #repair,
+#return-cargo,
 #sell {
   grid-column: 1 / -1;
 }
@@ -355,6 +350,14 @@
 .army-button > span {
   color: var(--accent);
   font-variant-numeric: tabular-nums;
+}
+/* Keep the shortcut beside the label and the unit count at the right edge. */
+.army-button kbd {
+  margin: 0 auto 0 8px;
+}
+.production-button strong kbd {
+  margin-left: 8px;
+  vertical-align: middle;
 }
 
 .unit-symbol canvas {
