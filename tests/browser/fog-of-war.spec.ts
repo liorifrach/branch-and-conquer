@@ -337,3 +337,45 @@ test("a crystal field at the shroud edge stays wholly hidden until discovered", 
   });
   expect(errors).toEqual([]);
 });
+
+test("the whole battlefield is revealed once the match ends", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await start(page);
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  const enemyHq = (await snapshot(page)).state.entities.find(
+    (e) => e.id === ENEMY_HQ,
+  )!;
+  const hqTile = {
+    x: Math.floor(enemyHq.x / TILE),
+    y: Math.floor(enemyHq.y / TILE),
+  };
+  expect(await minimapShroud(page, hqTile.x, hqTile.y)).toBe(true);
+  // Staged outcome: Blue's headquarters is set to zero health, so the next
+  // tick decides the match as its destruction in combat would.
+  await page.evaluate(async () => {
+    const session = "/src/game/session.ts";
+    const { view } = await import(/* @vite-ignore */ session);
+    view.state.entities.find(
+      (e: { owner: number; kind: string }) =>
+        e.owner === 0 && e.kind === "headquarters",
+    ).health = 0;
+  });
+  await page.evaluate(() => window.__BAC__!.advance(1));
+  await page
+    .locator("#result-screen")
+    .getByRole("button", { name: "Inspect battlefield" })
+    .click();
+  // The enemy base, never explored, is drawn on the field and the minimap.
+  await focus(page, enemyHq);
+  const at = (await page.evaluate(
+    (id) => window.__BAC__!.screenPoint(id),
+    ENEMY_HQ,
+  ))!;
+  expect(at).not.toBeNull();
+  await expect.poll(() => shroudAt(page, at)).toBe(false);
+  await expect.poll(() => minimapShroud(page, hqTile.x, hqTile.y)).toBe(false);
+  expect(errors).toEqual([]);
+});

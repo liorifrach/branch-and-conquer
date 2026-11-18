@@ -559,6 +559,28 @@ describe("fog of war: snapshots and replays", () => {
   });
 });
 
+describe("fog of war: the end of the match", () => {
+  it("reveals the whole battlefield to both players once the match ends", () => {
+    const state = createGame();
+    const red = headquarters(state, 1)!,
+      blue = headquarters(state, 0)!;
+    state.mines.push({ owner: 1, tileX: 20, tileY: 14 });
+    expect(observe(state, 0).entities).not.toContain(red);
+    blue.health = 0;
+    step(state);
+    expect(state.outcome).toBe("red");
+    for (const player of [0, 1] as const) {
+      const seen = observe(state, player);
+      expect(seen.entities).toEqual(state.entities);
+      expect(seen.mines).toEqual(state.mines);
+      expect(seen.map.deposits).toEqual(state.map.deposits);
+      expect(seen.explored[player].every((t) => t === 1)).toBe(true);
+    }
+    // The real exploration is untouched.
+    expect(state.explored[0].every((t) => t === 1)).toBe(false);
+  });
+});
+
 describe("fog of war: the computer opponent plays fair", () => {
   it("issues the same orders whatever lies on ground it has not explored", () => {
     const state = createGame();

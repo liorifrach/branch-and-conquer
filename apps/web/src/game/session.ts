@@ -5,6 +5,7 @@ import { recordCommand } from "../diagnostics";
 export interface GameView {
   state: GameState;
   selected: number[];
+  inspectingResult: boolean;
   paused: boolean;
   started: boolean;
   attackMode: boolean;
@@ -13,6 +14,7 @@ export interface GameView {
 export const view: GameView = {
   state: createGame(),
   selected: [],
+  inspectingResult: false,
   paused: false,
   started: false,
   attackMode: false,

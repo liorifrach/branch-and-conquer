@@ -17,6 +17,19 @@ export function pointExplored(
   return isExplored(state, player, tileX, tileY);
 }
 
+/** Every tile explored, kept per map so finished-match frames allocate nothing. */
+const allExplored = new WeakMap<GameState["map"], number[]>();
+
+/** The whole battlefield, unhidden, for a match that has ended. */
+function revealed(state: Readonly<GameState>): GameState {
+  let tiles = allExplored.get(state.map);
+  if (!tiles) {
+    tiles = state.map.terrain.map(() => 1);
+    allExplored.set(state.map, tiles);
+  }
+  return { ...state, explored: [tiles, tiles] };
+}
+
 /**
  * Whether `player` can see `entity`: always for their own, otherwise when it
  * stands on an explored tile (a building on any tile of its footprint).
@@ -53,12 +66,17 @@ export function canObserve(
  *   a shot from the shroud is seen and heard landing without revealing where
  *   it came from or what fired it.
  *
+ * Once the match has ended, nothing is hidden any more: both players see the
+ * whole battlefield, every entity, mine and event, as the result screen's
+ * battlefield inspection shows it.
+ *
  * The result shares unchanged objects with `state`; treat it as read-only.
  */
 export function observe(
   state: Readonly<GameState>,
   player: PlayerId,
 ): GameState {
+  if (state.outcome !== "playing") return revealed(state);
   const hidden = {
     credits: 0,
     gathered: 0,
