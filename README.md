@@ -44,7 +44,9 @@ If you use nvm, `nvm install` and `nvm use` select the version recorded in `.nvm
 
 About 70 students will develop this game using AI coding agents. Follow [CONTRIBUTING](CONTRIBUTING.md) for the working issue-claim process, validation, and PR review. Maintainers review periodically and merge ready contributions or request fixes on the same PR. You are responsible for understanding and validating your agent's work.
 
-Before coding, check ownership, **assign yourself to an available issue and post a short scope, completion, and validation comment**. Keep one active implementation at a time; you may claim another once its PR is tested and ready for review. See [claim and coordinate](CONTRIBUTING.md#1-claim-and-coordinate) for competing claims, collaboration, and releasing work.
+Before coding, check ownership, **assign yourself to an available issue and post a short scope, completion, and validation comment**. See [claim and coordinate](CONTRIBUTING.md#1-claim-and-coordinate) for competing claims, collaboration, and releasing work.
+
+**You can start another issue while waiting for review.** Once your current PR is tested and ready for review, you may claim another available issue and begin work; you do not need to wait for a review, approval or merge. Keep one active implementation at a time: draft PRs count, but tested PRs awaiting review do not. You still own feedback and fixes on earlier PRs, so prioritize requested fixes and address outstanding repairs before starting further work. Reviewing classmates' PRs also helps everyone move forward.
 
 Each student must create at least **5 significant PRs**, open at least **5 useful issues**, and submit substantive reviews on at least **5 classmates' PRs**. See [what counts and what to submit](CONTRIBUTING.md#individual-contribution-requirements). Submit your individual PDF to Moodle only at the end of the assignment.
 
