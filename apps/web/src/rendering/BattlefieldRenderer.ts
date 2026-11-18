@@ -3,6 +3,7 @@ import type { Point } from "@bac/shared";
 import type { BattlefieldInput } from "../input/BattlefieldInput";
 import { view } from "../game/session";
 import { createEntityTextures, createGround } from "../art";
+import { HealthOverlay } from "./HealthOverlay";
 import { EntityRenderer } from "./EntityRenderer";
 import { EffectsRenderer } from "./EffectsRenderer";
 import { RallyRenderer } from "./RallyRenderer";
@@ -20,6 +21,7 @@ export class BattlefieldRenderer {
   /** Drawn on the ground, under units and terrain objects (heal auras). */
   private readonly groundMarks: Phaser.GameObjects.Graphics;
   private readonly entities: EntityRenderer;
+  private readonly health: HealthOverlay;
   private readonly terrain: TerrainRenderer;
   private readonly effects = new EffectsRenderer();
   private readonly rally = new RallyRenderer();
@@ -34,6 +36,7 @@ export class BattlefieldRenderer {
     this.overlays = scene.add.graphics().setDepth(10000);
     this.groundMarks = scene.add.graphics().setDepth(-0.5);
     this.entities = new EntityRenderer(scene);
+    this.health = new HealthOverlay(scene);
   }
   render(
     previousPositions: ReadonlyMap<number, Point>,
@@ -122,11 +125,13 @@ export class BattlefieldRenderer {
         feedback.marker.y + 4,
       );
     }
+    this.health.render(state, previousPositions, interpolation, g);
     this.effects.render(state, g);
     drawAirstrikes(g, state, interpolation);
   }
   reset(): void {
     this.entities.reset();
+    this.health.reset();
     this.effects.reset();
     this.ground.destroy();
     this.scene.textures.remove("battlefield");

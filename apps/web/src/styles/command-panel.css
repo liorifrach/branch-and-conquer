@@ -389,6 +389,14 @@
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
+/* Keep the shortcut beside the label and the unit count at the right edge. */
+.army-button kbd {
+  margin: 0 auto 0 8px;
+}
+.production-button strong kbd {
+  margin-left: 8px;
+  vertical-align: middle;
+}
 
 .unit-symbol canvas {
   width: 100%;
