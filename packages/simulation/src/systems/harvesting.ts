@@ -54,7 +54,8 @@ export function harvesting(state: GameState, entity: Entity): void {
   const hq = headquarters(state, entity.owner);
   if (!hq) return;
   if (order.type === "return-cargo") {
-    if (hq.health > 0 && entity.cargo > 0 && !deliver(state, entity, hq)) return;
+    if (hq.health > 0 && entity.cargo > 0 && !deliver(state, entity, hq))
+      return;
     setOrder(entity, { type: "harvest", depositId: order.depositId });
     return;
   }
