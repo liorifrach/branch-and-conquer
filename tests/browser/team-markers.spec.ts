@@ -51,7 +51,10 @@ test("the paused minimap and battlefield use the persistent team marker setting"
   const tick = await page.evaluate(() => window.__BAC__!.snapshot().state.tick);
   expect(await markerPixels(page)).toBe(0);
 
-  await page.locator("#pause-settings").click();
+  const openSettings = () => page.locator("#pause-settings").click();
+  const closeSettings = () =>
+    page.getByRole("button", { name: /^Done/ }).click();
+  await openSettings();
   const marks = page.getByRole("checkbox", {
     name: "High-contrast team markers",
   });
@@ -62,14 +65,20 @@ test("the paused minimap and battlefield use the persistent team marker setting"
   await marks.focus();
   await page.keyboard.press("Space");
   await expect(marks).toBeChecked();
+  // Read the minimap after the dialog's backdrop blur is gone. The match
+  // underneath remains paused, so a settings change alone must redraw it.
+  await closeSettings();
   await expect.poll(() => markerPixels(page)).toBeGreaterThan(15);
   expect(await page.evaluate(() => window.__BAC__!.snapshot().state.tick)).toBe(
     tick,
   );
+  await openSettings();
   await marks.uncheck();
+  await closeSettings();
   await expect.poll(() => markerPixels(page)).toBe(0);
+  await openSettings();
   await marks.check();
-  await page.getByRole("button", { name: /^Done/ }).click();
+  await closeSettings();
   await page.getByRole("button", { name: /^Resume/ }).click();
   await expect
     .poll(
