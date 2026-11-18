@@ -17,7 +17,7 @@ import { formatMatchTime } from "./match-summary";
 
 /** The personal-bests block of the result card. */
 export function personalBestsBlock(): string {
-  return `<section id="result-bests" class="result-bests" aria-labelledby="result-bests-title"><h3 id="result-bests-title">Personal bests</h3><p id="best-celebration" class="best-celebration" role="status" hidden>Well done! New personal best.</p><dl><div><dt>Fastest victory</dt><dd id="best-time">—</dd></div><div><dt>Fewest losses in a victory</dt><dd id="best-lost">—</dd></div></dl><p class="result-bests-footer"><span id="result-record">Matches played 0 · won 0</span><button id="clear-records" type="button" class="text-button">Clear records</button></p><p id="result-bests-unavailable" class="result-bests-unavailable" hidden>Records are unavailable in this browser.</p></section>`;
+  return `<section id="result-bests" class="result-bests" aria-labelledby="result-bests-title"><div class="result-bests-head"><h3 id="result-bests-title">Personal bests</h3><span id="result-record">Matches played 0 · won 0</span><button id="clear-records" type="button" class="text-button">Clear records</button></div><p id="best-celebration" class="best-celebration" role="status" hidden>Well done! New personal best.</p><dl><div><dt>Fastest victory</dt><dd id="best-time">—</dd></div><div><dt>Fewest losses in a victory</dt><dd id="best-lost">—</dd></div></dl><p id="result-bests-unavailable" class="result-bests-unavailable" hidden>Records are unavailable in this browser.</p></section>`;
 }
 
 const CONFETTI_PIECES = 100;

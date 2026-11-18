@@ -111,6 +111,16 @@ test("finished matches are recorded once and their bests persist until cleared",
       new Promise((done) => requestAnimationFrame(() => setTimeout(done, 500))),
   );
   expect(await storedCount(page)).toBe(2);
+  // Inspecting the battlefield and returning shows the card again for the
+  // same match, without recording it again.
+  await page.getByRole("button", { name: "Inspect battlefield" }).click();
+  await expect(page.locator("#result-screen")).toBeHidden();
+  await page.locator("#return-to-results").click();
+  await expect(page.locator("#result-screen")).toBeVisible();
+  await expect(page.locator("#result-record")).toHaveText(
+    "Matches played 2 · won 1",
+  );
+  expect(await storedCount(page)).toBe(2);
 
   // After a reload, a slower victory is counted but does not beat the time.
   await page.reload();
