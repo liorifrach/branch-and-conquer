@@ -148,6 +148,7 @@
 .build-button,
 #cancel-build,
 #repair,
+#return-cargo,
 #sell {
   grid-column: 1 / -1;
 }
