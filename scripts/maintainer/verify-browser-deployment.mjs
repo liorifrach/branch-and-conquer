@@ -106,6 +106,10 @@ export function browserBootstrapObserver(
             });
             return;
           }
+          // Phaser decodes already downloaded images through same-origin blob
+          // URLs. These are in-browser derived data, not served static files.
+          // Their ordinary HTTP source responses are still hashed below.
+          if (parsed.protocol === "blob:") return;
           try {
             const bytes =
               response.status() === 200
@@ -270,11 +274,11 @@ export async function verifyBrowserDeployment(
     } else mkdirSync(parent);
   }
   const manifest = deploymentManifest(work, revision);
+  const started = Date.now();
   const browser = await chromium.launch({
     args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   });
-  const started = Date.now(),
-    observations = [];
+  const observations = [];
   try {
     await waitForBrowserDeployment(
       browserBootstrapObserver(browser, baseUrl, manifest, revision, output),
