@@ -51,8 +51,9 @@ export class EntityRenderer {
     g: Phaser.GameObjects.Graphics,
     ground: Phaser.GameObjects.Graphics = g,
   ): void {
-    const showTeamMarkers = settings().teamMarkers;
-    const zoom = this.scene.cameras.main.zoom;
+    const teamMarkerZoom = settings().teamMarkers
+      ? this.scene.cameras.main.zoom
+      : null;
     const current = new Set(state.entities.map((e) => e.id));
     for (const [id, sprite] of this.sprites)
       if (!current.has(id)) {
@@ -94,13 +95,13 @@ export class EntityRenderer {
       const radius = PRESENTATION[entity.kind].selectionRadius;
       // A baked sprite is anchored at its position; flat sprites are centered on it.
       const ringY = sheet ? y : y + radius * 0.35;
-      if (showTeamMarkers)
+      if (teamMarkerZoom !== null)
         drawBattlefieldTeamMarker(
           g,
           entity.owner,
           x,
-          ringY + radius * 0.43 + 7 / zoom,
-          zoom,
+          ringY + radius * 0.43 + 7 / teamMarkerZoom,
+          teamMarkerZoom,
         );
       if (entity.maxShield > 0) {
         const previousShield = this.previousShields.get(entity.id);
