@@ -16,6 +16,8 @@ let pointed: UnitKind | null = null;
 let focused: UnitKind | null = null;
 /** Which of the two the player used last; that one is shown. */
 let lastInput: "pointer" | "focus" = "pointer";
+/** Where the pointer last was, to tell a real move from a synthetic one. */
+let pointerAt: { x: number; y: number } | null = null;
 let drawn = "";
 
 function kindOf(target: Element | null): UnitKind | null {
@@ -43,7 +45,21 @@ export function detailedKind(): UnitKind | null {
   return chooseDetail(pointed, focused, lastInput);
 }
 
-/** The idle line: every blocked unit, grouped by reason, or a prompt. */
+/**
+ * Whether a pointer event is the player moving the mouse. Browsers also send
+ * pointer moves at an unchanged position when content scrolls or reflows
+ * under a resting cursor (for example when keyboard focus scrolls the
+ * sidebar); those must not take the line back from keyboard focus.
+ */
+export function movedPointer(
+  previous: { x: number; y: number } | null,
+  x: number,
+  y: number,
+): boolean {
+  return !previous || previous.x !== x || previous.y !== y;
+}
+
+/** The idle line: a prompt, then every blocked unit grouped by reason. */
 export function idleMarkup(reasons: Readonly<Record<string, string>>): string {
   const byReason = new Map<string, string[]>();
   for (const [kind, reason] of Object.entries(reasons))
@@ -54,13 +70,16 @@ export function idleMarkup(reasons: Readonly<Record<string, string>>): string {
       ]);
   if (byReason.size === 0) return IDLE;
   const all = Object.keys(reasons).length;
-  return [...byReason]
-    .map(([reason, names]) =>
-      names.length === all
-        ? `<em>${escapeHtml(reason)}</em>`
-        : `<em>${escapeHtml(names.join(", "))}: ${escapeHtml(reason)}</em>`,
-    )
-    .join("");
+  return (
+    IDLE +
+    [...byReason]
+      .map(([reason, names]) =>
+        names.length === all
+          ? `<em>${escapeHtml(reason)}</em>`
+          : `<em>${escapeHtml(names.join(", "))}: ${escapeHtml(reason)}</em>`,
+      )
+      .join("")
+  );
 }
 
 /** What the detail line says for `kind` with its current blocking `reason`. */
@@ -92,7 +111,9 @@ export function bindProductionDetail(): void {
   // watches the pointer and asks which tile lies under it.
   grid.addEventListener("pointermove", (event) => {
     pointed = kindOf(document.elementFromPoint(event.clientX, event.clientY));
-    lastInput = "pointer";
+    if (movedPointer(pointerAt, event.clientX, event.clientY))
+      lastInput = "pointer";
+    pointerAt = { x: event.clientX, y: event.clientY };
     updateProductionDetail();
   });
   grid.addEventListener("pointerleave", () => {
