@@ -1,12 +1,13 @@
 import type Phaser from "phaser";
 import type { GameState, Point } from "@bac/shared";
 import { entityTexture } from "../art";
-import { DEFINITIONS, HARVEST_CAPACITY } from "@bac/content";
+import { DEFINITIONS } from "@bac/content";
 import { PRESENTATION } from "../art/presentation";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
 import { isBuilding } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
+import { HarvesterCargo } from "./harvester-cargo";
 import { drawHealAura, drawHealerBadge } from "./heal-aura";
 
 const SHIELD_BREAK_TICKS = 10;
@@ -40,7 +41,10 @@ export class EntityRenderer {
   private sprites = new Map<number, Phaser.GameObjects.Image>();
   private previousShields = new Map<number, number>();
   private shieldBreakTick = new Map<number, number>();
-  constructor(private readonly scene: Phaser.Scene) {}
+  private readonly cargo: HarvesterCargo;
+  constructor(private readonly scene: Phaser.Scene) {
+    this.cargo = new HarvesterCargo(scene);
+  }
   render(
     state: GameState,
     selectedIds: readonly number[],
@@ -53,6 +57,7 @@ export class EntityRenderer {
     for (const [id, sprite] of this.sprites)
       if (!current.has(id)) {
         sprite.destroy();
+        this.cargo.remove(id);
         this.sprites.delete(id);
         this.previousShields.delete(id);
         this.shieldBreakTick.delete(id);
@@ -194,14 +199,16 @@ export class EntityRenderer {
           }
         }
       }
-      if (DEFINITIONS[entity.kind].behavior === "harvest" && entity.cargo > 0) {
-        g.fillStyle(0xd9e895);
-        g.fillRect(x - 12, y + 23, (24 * entity.cargo) / HARVEST_CAPACITY, 2);
-      }
+      if (DEFINITIONS[entity.kind].behavior === "harvest")
+        this.cargo.update(entity, x, y, g);
     }
+    this.cargo.drawPickups(state, interpolation, g);
   }
   reset(): void {
-    for (const sprite of this.sprites.values()) sprite.destroy();
+    for (const [id, sprite] of this.sprites) {
+      sprite.destroy();
+      this.cargo.remove(id);
+    }
     this.sprites.clear();
     this.previousShields.clear();
     this.shieldBreakTick.clear();
