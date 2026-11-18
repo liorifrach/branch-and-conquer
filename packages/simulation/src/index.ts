@@ -7,6 +7,11 @@ export type { SellSummary } from "./commands/sell";
 export { productionRefund } from "./systems/production";
 export { step } from "./step";
 export { airstrikeAvailability } from "./systems/airstrikes";
+export {
+  baseBlastAvailability,
+  baseBlastProgress,
+  chargingBaseBlasts,
+} from "./systems/base-blast";
 export { serialize, restore, hashState } from "./serialization";
 export { findPath, nearestWalkable, walkable } from "./pathfinding";
 export {

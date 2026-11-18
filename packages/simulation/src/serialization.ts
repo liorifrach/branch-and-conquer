@@ -59,6 +59,9 @@ export function restore(snapshot: string): GameState {
   if (!Object.hasOwn(state, "airstrikes")) state.airstrikes = [];
   if (!Array.isArray(state.airstrikes))
     throw new Error("Invalid pending airstrikes");
+  // Snapshots made before the Base Blast (#219) have no blast list.
+  if (!Object.hasOwn(state, "baseBlasts")) state.baseBlasts = [];
+  if (!Array.isArray(state.baseBlasts)) throw new Error("Invalid Base Blasts");
   // Version 1 snapshots made before building placement lack construction state.
   for (const entity of state.entities) {
     if (

@@ -6,6 +6,7 @@ import type {
 } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { headquarters, distance } from "@bac/simulation";
+import { baseBlastRetreat } from "./base-blast-retreat";
 
 /** The opponent keeps at most one tank per this many fighters. */
 const FIGHTERS_PER_TANK = 4;
@@ -13,7 +14,12 @@ const FIGHTERS_PER_TANK = 4;
 /** Economy first, local defense, then increasingly frequent attacks. No hidden income. */
 export class SkirmishOpponent implements OpponentStrategy {
   commands(state: Readonly<GameState>, playerId: PlayerId = 1): GameCommand[] {
-    if (state.outcome !== "playing" || state.tick % 20 !== 0) return [];
+    if (state.outcome !== "playing") return [];
+    // An enemy Base Blast is charging: only get out of its zone, checked
+    // every tick, and give no other orders until it has gone off.
+    const retreat = baseBlastRetreat(state, playerId);
+    if (retreat) return retreat;
+    if (state.tick % 20 !== 0) return [];
     const hq = headquarters(state, playerId),
       enemy = headquarters(state, playerId === 0 ? 1 : 0);
     if (!hq || !enemy) return [];

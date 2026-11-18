@@ -8,6 +8,7 @@ import { productionRefund } from "../systems/production";
 import { placeMine } from "../systems/mines";
 
 import { scheduleAirstrike } from "../systems/airstrikes";
+import { startBaseBlast } from "../systems/base-blast";
 import { cancelBuilding, placeBuilding } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
 import { startRepair } from "../buildings/repair";
@@ -17,6 +18,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "place-mine")
     return placeMine(state, command.playerId, command.sentinelId);
   if (command.type === "airstrike") return scheduleAirstrike(state, command);
+  if (command.type === "base-blast") return startBaseBlast(state, command);
   if (command.type === "set-rally") return applyRally(state, command);
   if (command.type === "build") return placeBuilding(state, command);
   if (command.type === "cancel-build") return cancelBuilding(state, command);

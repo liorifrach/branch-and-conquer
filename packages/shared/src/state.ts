@@ -20,7 +20,8 @@ export interface BattleEvent {
     | "delivered"
     | "airstrike-impact"
     | "heal"
-    | "heal-pulse";
+    | "heal-pulse"
+    | "base-blast";
   entityId: number;
   from: Point;
   to: Point;
@@ -41,8 +42,20 @@ export interface AirstrikeFlight {
   startTick: number;
 }
 
+/**
+ * A player's once-per-match Base Blast. It stays in the state after it
+ * detonates, so a player who used it can't start another.
+ */
+export interface BaseBlast {
+  owner: PlayerId;
+  headquartersId: number;
+  /** Tick of the command that started the charge. */
+  startTick: number;
+}
+
 export interface GameState {
   airstrikes: AirstrikeFlight[];
+  baseBlasts: BaseBlast[];
   mines: CrystalMine[];
   version: 1;
   seed: number;
