@@ -1,12 +1,13 @@
 import type { DamageObserver } from "../entities";
 import { TILE, type Entity, type GameState } from "@bac/shared";
 import { applyDamage, escortTarget } from "../entities";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, SPLASH } from "@bac/content";
 import { distance } from "../geometry";
 import { event } from "../events";
 import { setOrder } from "../orders";
 import { move } from "./movement";
 import { releaseHealPulse, treatWounded } from "./healing";
+import { explode } from "./splash";
 
 export function inRange(
   entity: Entity,
@@ -69,7 +70,17 @@ export function updateCombatUnit(
     if (inRange(entity, target, def.range)) {
       entity.facing = Math.atan2(target.y - entity.y, target.x - entity.x);
       if (entity.nextAttack <= state.tick) {
-        applyDamage(target, def.damage, observer);
+        const splash = SPLASH[entity.kind];
+        if (splash)
+          explode(
+            state,
+            entity,
+            { x: target.x, y: target.y },
+            def.damage,
+            splash.radius,
+            observer,
+          );
+        else applyDamage(target, def.damage, observer);
         entity.nextAttack = state.tick + def.cooldown;
         event(state, "shot", entity, target);
         releaseHealPulse(state, entity);

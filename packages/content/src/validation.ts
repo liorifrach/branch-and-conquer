@@ -1,4 +1,19 @@
 import type { EntityKind, UnitDefinition } from "@bac/shared";
+import type { SplashProfile } from "./splash";
+
+/** A blast needs a positive whole radius and a weapon to fire it. */
+export function validateSplash(
+  definitions: Record<EntityKind, UnitDefinition>,
+  splash: Partial<Record<EntityKind, SplashProfile>>,
+): void {
+  for (const [kind, profile] of Object.entries(splash)) {
+    const radius = profile?.radius;
+    if (typeof radius !== "number" || !Number.isInteger(radius) || radius <= 0)
+      throw new Error(`Invalid ${kind} splash: expected a positive integer`);
+    if (!(kind in definitions) || definitions[kind as EntityKind].damage <= 0)
+      throw new Error(`Invalid ${kind} splash: the kind has no weapon`);
+  }
+}
 
 export function validateDefinitions(
   definitions: Record<EntityKind, UnitDefinition>,

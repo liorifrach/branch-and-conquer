@@ -83,7 +83,7 @@ Play your change as well. Use `pnpm benchmark` for performance work and `pnpm te
 
 ## Play
 
-Harvesters collect crystals and deliver them automatically. Use the command panel to produce harvesters, Sentinels, Tanks and Medics. A Medic fights weakly, but it heals the most wounded troops around it with every shot and keeps treating them between fights. Destroy the red headquarters to win.
+Harvesters collect crystals and deliver them automatically. Use the command panel to produce harvesters, Sentinels, Tanks, Medics and Grenadiers. A Medic fights weakly, but it heals the most wounded troops around it with every shot and keeps treating them between fights. A Grenadier's grenade bursts on its target and damages every enemy unit and building in the blast, never your own. Destroy the red headquarters to win.
 
 | Control                                | Action                                             |
 | -------------------------------------- | -------------------------------------------------- |

@@ -1,0 +1,54 @@
+import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
+import { DEFINITIONS, FOOTPRINT } from "@bac/content";
+import { applyDamage, type DamageObserver } from "../entities";
+import { isBuilding, tileOf } from "../buildings/occupancy";
+
+/**
+ * Whether a blast of `radius` around `center` reaches an entity: a unit when
+ * the blast touches its body, a building when it touches any part of its
+ * footprint. Integer arithmetic keeps the result exact and deterministic.
+ */
+export function blastReaches(
+  entity: Entity,
+  center: Point,
+  radius: number,
+): boolean {
+  if (isBuilding(entity)) {
+    const { tileX, tileY } = tileOf(entity);
+    const half = FOOTPRINT[entity.kind];
+    const left = (tileX - half) * TILE,
+      right = (tileX + half + 1) * TILE,
+      top = (tileY - half) * TILE,
+      bottom = (tileY + half + 1) * TILE;
+    const dx = center.x - Math.max(left, Math.min(center.x, right)),
+      dy = center.y - Math.max(top, Math.min(center.y, bottom));
+    return dx * dx + dy * dy <= radius * radius;
+  }
+  const reach = radius + DEFINITIONS[entity.kind].radius;
+  const dx = entity.x - center.x,
+    dy = entity.y - center.y;
+  return dx * dx + dy * dy <= reach * reach;
+}
+
+/**
+ * Bursts a shot from `shooter` at `center`: every living enemy unit and
+ * building the blast reaches takes `damage` once (shields absorb first, as
+ * for any hit). The shooter's own side is never damaged. Entities are visited
+ * in stable state order, so the result is deterministic.
+ */
+export function explode(
+  state: GameState,
+  shooter: Entity,
+  center: Point,
+  damage: number,
+  radius: number,
+  observer?: DamageObserver,
+): void {
+  for (const entity of state.entities)
+    if (
+      entity.owner !== shooter.owner &&
+      entity.health > 0 &&
+      blastReaches(entity, center, radius)
+    )
+      applyDamage(entity, damage, observer);
+}

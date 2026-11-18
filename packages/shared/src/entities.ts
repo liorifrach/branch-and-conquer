@@ -9,7 +9,8 @@ export type EntityKind =
   | "harvester"
   | "turret"
   | "sniper-tower"
-  | "medic";
+  | "medic"
+  | "grenadier";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind = "headquarters" | "turret" | "sniper-tower";

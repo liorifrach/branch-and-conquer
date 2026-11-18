@@ -1,12 +1,15 @@
 import { DEFINITIONS } from "./units";
-import { validateDefinitions } from "./validation";
+import { validateDefinitions, validateSplash } from "./validation";
+import { SPLASH } from "./splash";
 validateDefinitions(DEFINITIONS);
+validateSplash(DEFINITIONS, SPLASH);
 export { DEFINITIONS };
 export { UNIT_KINDS, isUnitKind } from "./units";
-export { validateDefinitions };
+export { validateDefinitions, validateSplash };
 export { tileCenter } from "./coordinates";
 export { createBattlefield } from "./maps/verdant-divide";
 export * from "./rules";
 export * from "./airstrikes";
 export * from "./buildings";
 export * from "./healing";
+export * from "./splash";
