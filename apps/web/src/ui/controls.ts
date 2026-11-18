@@ -12,6 +12,7 @@ import { bindSellButton } from "./sell-button";
 import { bindMainMenu } from "./main-menu";
 import { bindSettings, openPausingDialog } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
+import { bindPersonalBests } from "./personal-bests";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
   $("download-diagnostics").addEventListener("click", () =>
@@ -20,6 +21,7 @@ export function bindControls(battle: BattleScene): void {
   bindSettings();
   bindControlHint();
   bindMainMenu(battle);
+  bindPersonalBests();
   $("restart").addEventListener("click", () => {
     $("result-screen").hidden = true;
     battle.restart();

@@ -1,0 +1,85 @@
+import type { GameState } from "@bac/shared";
+import {
+  addRecord,
+  browserRecordStore,
+  clearRecords,
+  loadRecords,
+  personalBests,
+  recordOf,
+  rulesetId,
+  saveRecords,
+  type MatchRecord,
+} from "../records";
+import { $ } from "./dom";
+import { formatMatchTime } from "./match-summary";
+
+/** The personal-bests block of the result card. */
+export function personalBestsBlock(): string {
+  return `<section id="result-bests" class="result-bests" aria-labelledby="result-bests-title"><h3 id="result-bests-title">Personal bests</h3><dl><div><dt>Fastest victory</dt><dd id="best-time">—</dd></div><div><dt>Fewest losses in a victory</dt><dd id="best-lost">—</dd></div></dl><p class="result-bests-footer"><span id="result-record">Matches played 0 · won 0</span><button id="clear-records" type="button" class="text-button">Clear records</button></p><p id="result-bests-unavailable" class="result-bests-unavailable" hidden>Records are unavailable in this browser.</p></section>`;
+}
+
+/** The finished match whose record was already saved. */
+let recordedFor: GameState | undefined;
+/** That match's record, to mark the bests it set. */
+let latest: MatchRecord | undefined;
+
+/** Shows a best and, when the match just played set it, a "New best" cue. */
+function showBest(id: string, best: MatchRecord | undefined, text: string) {
+  const cell = $(id);
+  cell.textContent = best ? text : "—";
+  if (best && best === latest) {
+    const cue = document.createElement("span");
+    cue.className = "best-new";
+    cue.textContent = "New best";
+    cell.append(" ", cue);
+  }
+}
+
+function render(
+  records: readonly MatchRecord[],
+  available: boolean,
+  ruleset: string,
+) {
+  $("result-bests-unavailable").hidden = available;
+  $("result-bests").classList.toggle("unavailable", !available);
+  const bests = personalBests(records, ruleset);
+  $("result-record").textContent =
+    `Matches played ${bests.played} · won ${bests.won}`;
+  showBest(
+    "best-time",
+    bests.fastest,
+    bests.fastest ? formatMatchTime(bests.fastest.tick) : "",
+  );
+  showBest(
+    "best-lost",
+    bests.fewestLost,
+    bests.fewestLost ? bests.fewestLost.you.lost.toLocaleString() : "",
+  );
+}
+
+/**
+ * Saves a finished match once and shows the bests of its ruleset. The result
+ * card is refreshed every frame after a match ends, so later calls for the
+ * same match change nothing; a restarted match is a new state object.
+ */
+export function showPersonalBests(state: GameState): void {
+  if (state === recordedFor) return;
+  const record = recordOf(state);
+  if (!record) return;
+  recordedFor = state;
+  latest = record;
+  const store = browserRecordStore(),
+    loaded = loadRecords(store),
+    records = addRecord(loaded.records, record),
+    saved = loaded.available && saveRecords(records, store);
+  render(records, saved, record.ruleset);
+}
+
+export function bindPersonalBests(): void {
+  $("clear-records").addEventListener("click", () => {
+    const store = browserRecordStore(),
+      cleared = clearRecords(store);
+    latest = undefined;
+    render([], cleared, recordedFor ? rulesetId(recordedFor.map) : "");
+  });
+}
