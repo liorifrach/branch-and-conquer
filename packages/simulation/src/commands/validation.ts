@@ -22,6 +22,7 @@ import { isUnit } from "../buildings/occupancy";
 import { repairCheck } from "../buildings/repair";
 import { canObserve } from "../observation";
 import { validateSell } from "./sell";
+import { validateReturnCargo } from "./return-cargo";
 
 export function validateCommand(
   state: GameState,
@@ -46,6 +47,7 @@ export function validateCommand(
     attack: ["entityIds", "targetId"],
     escort: ["entityIds", "targetId"],
     harvest: ["entityIds", "depositId"],
+    "return-cargo": ["harvesterId"],
     stop: ["entityIds"],
     sell: ["entityIds"],
   };
@@ -84,6 +86,10 @@ export function validateCommand(
   if (c.type === "place-mine")
     return validateMine(state, c.playerId, c.sentinelId);
   if (c.type === "sell") return validateSell(state, c.playerId, c.entityIds);
+  if (c.type === "return-cargo") {
+    const result = validateReturnCargo(state, c.playerId, c.harvesterId);
+    return result.ok ? { ok: true } : result;
+  }
   if (c.type === "produce" || c.type === "cancel") {
     const hq = state.entities.find((e) => e.id === c.headquartersId);
     if (!hq || hq.owner !== c.playerId || hq.kind !== "headquarters")
