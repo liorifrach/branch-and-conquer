@@ -216,15 +216,16 @@
 }
 .result-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: 16px;
+  gap: 12px;
 }
 .result-actions .primary-button,
 .result-actions .result-menu {
   width: auto;
-  min-width: 170px;
+  min-width: 150px;
   margin-top: 0;
-  padding: 12px 24px;
+  padding: 12px 18px;
   border-radius: 4px;
   font-size: 13px;
   font-weight: 700;

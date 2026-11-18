@@ -51,7 +51,7 @@ export class BattleScene extends Phaser.Scene {
     selection.selectArmy();
   }
   selectHeadquarters(): void {
-    selection.selectHeadquarters();
+    if (!view.inspectingResult) selection.selectHeadquarters();
     this.focusHeadquarters();
   }
   /** Development test hook: advances the match by exact ticks. */
@@ -75,6 +75,7 @@ export class BattleScene extends Phaser.Scene {
     view.message = "Ready to take the field.";
   }
   private reset(): void {
+    view.inspectingResult = false;
     view.state = createGame();
     view.selected = [];
     clearControlGroups();
@@ -89,7 +90,10 @@ export class BattleScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     this.cameraController?.remember();
     if (!this.battlefieldRenderer || !this.loop.advance(delta)) return;
-    if (view.started && !view.paused && view.state.outcome === "playing")
+    if (
+      view.inspectingResult ||
+      (view.started && !view.paused && view.state.outcome === "playing")
+    )
       this.cameraController.pan(this.controls.keys, delta);
     this.battlefieldRenderer.render(
       this.loop.previousPositions,

@@ -110,10 +110,12 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
   await expect(result.locator(".result-summary")).toBeVisible();
 
   const restartBtn = page.locator("#restart");
+  const inspectBtn = page.locator("#inspect-battlefield");
   const menuBtn = page.locator("#result-menu");
   // Let result entrance animation finish before taking byte-comparison captures.
   await page.waitForTimeout(550);
   const restartUnfocused = await restartBtn.screenshot();
+  const inspectUnfocused = await inspectBtn.screenshot();
   const menuUnfocused = await menuBtn.screenshot();
 
   await tabToId(page, "restart");
@@ -125,6 +127,16 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
 
   await page.keyboard.press("Tab");
   expect(await page.evaluate(() => document.activeElement?.id)).toBe(
+    "inspect-battlefield",
+  );
+  expect(await inspectBtn.evaluate((el) => el.matches(":focus-visible"))).toBe(
+    true,
+  );
+  const inspectFocused = await inspectBtn.screenshot();
+  expect(inspectFocused.equals(inspectUnfocused)).toBe(false);
+
+  await page.keyboard.press("Tab");
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe(
     "result-menu",
   );
   expect(await menuBtn.evaluate((el) => el.matches(":focus-visible"))).toBe(
@@ -133,6 +145,10 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
   const menuFocused = await menuBtn.screenshot();
   expect(menuFocused.equals(menuUnfocused)).toBe(false);
 
+  await page.keyboard.press("Shift+Tab");
+  expect(await page.evaluate(() => document.activeElement?.id)).toBe(
+    "inspect-battlefield",
+  );
   await page.keyboard.press("Shift+Tab");
   expect(await page.evaluate(() => document.activeElement?.id)).toBe("restart");
   expect(await restartBtn.evaluate((el) => el.matches(":focus-visible"))).toBe(
