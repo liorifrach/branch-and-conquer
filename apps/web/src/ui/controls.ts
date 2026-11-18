@@ -10,6 +10,7 @@ import { downloadDiagnostics } from "../diagnostics";
 import { bindBuildButtons } from "./build-buttons";
 import { bindSellButton } from "./sell-button";
 import { bindProductionDetail } from "./production-detail";
+import { bindResultInspection } from "./result-screen";
 import { bindMainMenu } from "./main-menu";
 import { bindSettings, openPausingDialog } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
@@ -21,6 +22,7 @@ export function bindControls(battle: BattleScene): void {
   bindSettings();
   bindControlHint();
   bindMainMenu(battle);
+  bindResultInspection();
   $("restart").addEventListener("click", () => {
     $("result-screen").hidden = true;
     battle.restart();
