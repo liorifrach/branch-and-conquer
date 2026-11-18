@@ -264,7 +264,20 @@ describe("Sentinel Weapons research", () => {
       const medic = spawnEntity(state, "medic", owner, tileCenter(13, 25));
       const turret = spawnEntity(state, "turret", owner, tileCenter(14, 26));
       turret.construction = 0;
-      for (const unit of [tank, medic, turret]) {
+      const sniper = spawnEntity(
+        state,
+        "sniper-tower",
+        owner,
+        tileCenter(15, 22),
+      );
+      sniper.construction = 0;
+      const artillery = spawnEntity(
+        state,
+        "artillery",
+        owner,
+        tileCenter(11, 22),
+      );
+      for (const unit of [tank, medic, turret, sniper, artillery]) {
         expect(weaponDamage(state, unit)).toBe(DEFINITIONS[unit.kind].damage);
         expect(measuredShot(state, unit)).toBe(DEFINITIONS[unit.kind].damage);
       }
@@ -614,6 +627,27 @@ describe("Sentinel Weapons research", () => {
           "Invalid research state",
         );
       }
+    });
+
+    it("rejects a pending research command for an unknown upgrade on restore", () => {
+      const state = createGame();
+      advance(state, 100);
+      const hq = state.entities.find(
+        (e) => e.owner === 0 && e.kind === "headquarters",
+      )!;
+      const data = JSON.parse(serialize(state)) as {
+        commands: Record<string, unknown>[];
+      };
+      data.commands.push({
+        type: "research",
+        playerId: 0,
+        tick: state.tick + 5,
+        headquartersId: hq.id,
+        upgrade: "laser",
+      });
+      expect(() => restore(JSON.stringify(data))).toThrow(
+        "Invalid research command",
+      );
     });
 
     it("accepts valid in-progress and completed research on restore", () => {

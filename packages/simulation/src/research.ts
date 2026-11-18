@@ -138,4 +138,9 @@ export function restoreResearch(state: GameState): void {
         throw new Error("Invalid research state");
     }
   }
+  // Pending research commands reach credit reservation (`availableCredits`)
+  // without passing `researchCheck` again, so an unknown upgrade must not load.
+  for (const command of state.commands)
+    if (command.type === "research" && !isUpgradeKind(command.upgrade))
+      throw new Error("Invalid research command");
 }
