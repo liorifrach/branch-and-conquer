@@ -25,6 +25,8 @@ interface EntityPresentation {
   reloadRing?: boolean;
   /** `heavy` shots draw a thicker tracer and play a lower sound. */
   tracer?: "light" | "heavy" | "artillery";
+  /** Its destruction leaves a rising plume of smoke (heavy units, buildings). */
+  wreckSmoke?: boolean;
 }
 
 export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
@@ -44,6 +46,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 700,
     symbol: "▣",
     tracer: "heavy",
+    wreckSmoke: true,
   },
   "shielded-sentinel": {
     draw: drawShieldedSentinel,
@@ -85,6 +88,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 64,
     hitRadius: 1650,
     symbol: "⌖",
+    wreckSmoke: true,
   },
   turret: {
     draw: drawTurret,
@@ -94,6 +98,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 600,
     symbol: "◈",
     barrel: { pivotY: 10, length: 22, width: 6 },
+    wreckSmoke: true,
   },
   "sniper-tower": {
     draw: drawSniperTower,
@@ -105,5 +110,6 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     barrel: { pivotY: 13, length: 30, width: 4 },
     reloadRing: true,
     tracer: "heavy",
+    wreckSmoke: true,
   },
 };
