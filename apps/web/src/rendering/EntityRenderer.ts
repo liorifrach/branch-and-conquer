@@ -7,7 +7,7 @@ import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
 import { isBuilding } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
-import { beginDamageFrame, drawDamage } from "./damage";
+import { DamageEffects } from "./damage";
 import { drawHealAura, drawHealerBadge } from "./heal-aura";
 
 const SHIELD_BREAK_TICKS = 10;
@@ -41,7 +41,10 @@ export class EntityRenderer {
   private sprites = new Map<number, Phaser.GameObjects.Image>();
   private previousShields = new Map<number, number>();
   private shieldBreakTick = new Map<number, number>();
-  constructor(private readonly scene: Phaser.Scene) {}
+  private readonly damage: DamageEffects;
+  constructor(private readonly scene: Phaser.Scene) {
+    this.damage = new DamageEffects(scene);
+  }
   render(
     state: GameState,
     selectedIds: readonly number[],
@@ -52,7 +55,7 @@ export class EntityRenderer {
   ): void {
     // The camera's view in simulation units, to choose which fires to draw.
     const view = this.scene.cameras?.main?.worldView;
-    beginDamageFrame(
+    this.damage.begin(
       state.entities,
       view && {
         x: view.x / scale,
@@ -98,7 +101,7 @@ export class EntityRenderer {
       drawBarrel(g, entity, x, y, state.tick);
       drawConstruction(g, entity, x, y);
       drawRepair(g, entity, x, y);
-      drawDamage(g, sprite, entity, x, y, state.tick + interpolation);
+      this.damage.draw(sprite, entity, x, y, state.tick + interpolation);
       const selected = selectedIds.includes(entity.id);
       const radius = PRESENTATION[entity.kind].selectionRadius;
       // A baked sprite is anchored at its position; flat sprites are centered on it.
@@ -218,5 +221,6 @@ export class EntityRenderer {
     this.sprites.clear();
     this.previousShields.clear();
     this.shieldBreakTick.clear();
+    this.damage.reset();
   }
 }

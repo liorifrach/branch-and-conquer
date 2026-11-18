@@ -14,8 +14,10 @@ const entities = (page: Page) =>
   page.evaluate(
     () => window.__BAC__!.snapshot().state.entities as unknown as Entity[],
   );
-const damaged = (page: Page) =>
-  page.evaluate(() => window.__BAC__!.damaged().sort((a, b) => a - b));
+const drawnDamage = (page: Page) =>
+  page.evaluate(() => window.__BAC__!.damaged());
+const damaged = async (page: Page) =>
+  (await drawnDamage(page)).map((d) => d.id).sort((a, b) => a - b);
 const advance = (page: Page, ticks: number) =>
   page.evaluate((ticks) => window.__BAC__!.advance(ticks), ticks);
 /** Waits for two rendered frames, so the renderer has seen the new state. */
@@ -123,6 +125,14 @@ test("vehicles and buildings show battle damage at one third of their health", a
   expect(await damaged(page)).toEqual(
     [tank.id, turret.id, harvester.id].sort((a, b) => a - b),
   );
+  // Each fire is drawn just above its own sprite, not on one layer above
+  // every sprite, so a sprite in front of it still hides it; with three
+  // damaged entities all of them burn.
+  for (const drawn of await drawnDamage(page)) {
+    expect(drawn.full).toBe(true);
+    expect(drawn.depth).toBeGreaterThan(drawn.spriteDepth);
+    expect(drawn.depth).toBeLessThan(drawn.spriteDepth + 1);
+  }
   await capture(page, info, "damage-marks.png");
 
   // A damaged Tank is still selected with a native click (resume for it).

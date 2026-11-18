@@ -74,40 +74,21 @@ export function fullFires(
   );
 }
 
-let drawn: number[] = [];
-let drawing: number[] = [];
-let burning = new Set<number>();
-/**
- * Fire light, drawn with additive blending so it brightens what is under it
- * instead of covering it. It sits just under the overlay layer (depth 10000),
- * so health bars and markers stay on top. Created on first use.
- */
-let light: Graphics | undefined;
-
-/** Ids of the entities drawn with damage in the last frame (for checks). */
-export function drawnDamage(): readonly number[] {
-  return drawn;
+/** What the last frame drew with damage, for development checks. */
+export interface DrawnDamage {
+  id: number;
+  /** Whether it got the full fire (see `FULL_FIRE_LIMIT`). */
+  full: boolean;
+  /** Depth of its damage layer and of its sprite. */
+  depth: number;
+  spriteDepth: number;
 }
 
-/**
- * Call once per frame before the entities are drawn, with the camera's view
- * in world units (simulation units) when there is one.
- */
-export function beginDamageFrame(
-  entities: readonly Burning[],
-  view?: WorldRect,
-): void {
-  drawn = drawing;
-  drawing = [];
-  light?.clear();
-  burning = fullFires(entities, view);
-}
+let lastDrawn: readonly DrawnDamage[] = [];
 
-function lightLayer(g: Graphics): Graphics {
-  // A restarted scene destroys its game objects; make a new layer then.
-  if (!light?.scene || light.scene !== g.scene)
-    light = g.scene.add.graphics().setDepth(9999).setBlendMode("ADD");
-  return light;
+/** The entities drawn with damage in the last frame (development checks). */
+export function drawnDamage(): readonly DrawnDamage[] {
+  return lastDrawn;
 }
 
 /** A stable pseudo-random number in [0, 1) for a seed: no `Math.random`. */
@@ -319,64 +300,140 @@ function cracks(
   }
 }
 
+interface Layers {
+  /** Cracks, breaches, flames and smoke. */
+  fx: Graphics;
+  /** Fire light with additive blending, for a burning entity only. */
+  light?: Graphics;
+}
+
 /**
- * Draws a badly damaged entity scorched and cracked. Up to
- * `FULL_FIRE_LIMIT` of them (chosen in `beginDamageFrame`) also burn: fires
- * break out of breaches in the armor, light up the ground and the hull,
- * throw embers and send up soft smoke; larger entities burn in more places.
- * Otherwise it clears the tint (after a repair, for example). `time` is the
- * tick plus the frame's interpolation, so the fire moves smoothly between
- * ticks. With reduced motion the fire is still, without embers or smoke.
+ * Battle damage for the entities of one scene. Each damaged entity gets its
+ * own layers just above its sprite's depth, so a sprite in front of it (a
+ * taller building lower on the screen) still hides its fire, while health
+ * bars and markers on the overlay layer stay on top. Layers are created when
+ * an entity becomes damaged and destroyed when it is repaired or removed.
  */
-export function drawDamage(
-  g: Graphics,
-  sprite: Phaser.GameObjects.Image,
-  entity: Entity,
-  x: number,
-  y: number,
-  time: number,
-): void {
-  if (!showsDamage(entity)) {
-    if (sprite.isTinted) sprite.clearTint();
-    return;
+export class DamageEffects {
+  private readonly layers = new Map<number, Layers>();
+  private burning = new Set<number>();
+  private drawing: DrawnDamage[] = [];
+
+  constructor(private readonly scene: Phaser.Scene) {}
+
+  /**
+   * Call once per frame before the entities are drawn, with the camera's
+   * view in simulation units when there is one.
+   */
+  begin(entities: readonly Burning[], view?: WorldRect): void {
+    lastDrawn = this.drawing;
+    this.drawing = [];
+    this.burning = fullFires(entities, view);
+    const damaged = new Set(entities.filter(showsDamage).map((e) => e.id));
+    for (const [id, layers] of this.layers) {
+      if (!damaged.has(id)) {
+        this.drop(id);
+        continue;
+      }
+      layers.fx.clear();
+      if (layers.light && !this.burning.has(id)) {
+        layers.light.destroy();
+        delete layers.light;
+      } else layers.light?.clear();
+    }
   }
-  drawing.push(entity.id);
-  const full = burning.has(entity.id),
-    sheet = entitySheet(entity.kind),
-    // The visible body: a large baked frame (the Headquarters) has wide
-    // empty margins, so it is capped; vehicle frames match their body.
-    size = Math.min(
-      sheet?.displaySize ?? PRESENTATION[entity.kind].displaySize,
-      140,
-    ),
-    // A baked vehicle stands on its position; a flat sprite is centered on it.
-    centerY = sheet ? y - sheet.height * 0.45 : y,
-    seed = entity.id * 7.31;
-  if (!full) {
-    sprite.setTint(SCORCHED);
-    cracks(g, undefined, x, centerY, size, seed);
-    return;
+
+  /**
+   * Draws a badly damaged entity scorched and cracked. Up to
+   * `FULL_FIRE_LIMIT` of them (chosen in `begin`) also burn: fires break out
+   * of breaches in the armor, light up the ground and the hull, throw embers
+   * and send up soft smoke; larger entities burn in more places. Otherwise
+   * it clears the tint (after a repair, for example). `time` is the tick
+   * plus the frame's interpolation, so the fire moves smoothly between ticks.
+   * With reduced motion the fire is still, without embers or smoke.
+   */
+  draw(
+    sprite: Phaser.GameObjects.Image,
+    entity: Entity,
+    x: number,
+    y: number,
+    time: number,
+  ): void {
+    if (!showsDamage(entity)) {
+      if (sprite.isTinted) sprite.clearTint();
+      return;
+    }
+    const full = this.burning.has(entity.id),
+      layers = this.layersOf(entity.id, full),
+      g = layers.fx.setDepth(sprite.depth + 0.01),
+      sheet = entitySheet(entity.kind),
+      // The visible body: a large baked frame (the Headquarters) has wide
+      // empty margins, so it is capped; vehicle frames match their body.
+      size = Math.min(
+        sheet?.displaySize ?? PRESENTATION[entity.kind].displaySize,
+        140,
+      ),
+      // A baked vehicle stands on its position; a flat sprite is centered.
+      centerY = sheet ? y - sheet.height * 0.45 : y,
+      seed = entity.id * 7.31;
+    this.drawing.push({
+      id: entity.id,
+      full,
+      depth: g.depth,
+      spriteDepth: sprite.depth,
+    });
+    if (!full) {
+      sprite.setTint(SCORCHED);
+      cracks(g, undefined, x, centerY, size, seed);
+      return;
+    }
+    // Read only for a burning entity, and safe where there is no window.
+    const reduced =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      add = layers.light!.setDepth(sprite.depth + 0.02),
+      fires = size >= 110 ? 4 : size >= 60 ? 3 : 2,
+      height = Math.min(26, Math.max(13, size * 0.22)),
+      glow = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(time * 1.3 + seed);
+    // Scorched on top, lit warm from below by its own fire.
+    const warm = (0x96 << 16) | (Math.round(0x74 + glow * 0x10) << 8) | 0x60;
+    sprite.setTint(SCORCHED, SCORCHED, warm, warm);
+    cracks(g, add, x, centerY, size, seed);
+    const spots: Spot[] = Array.from({ length: fires }, (_, i) => ({
+      x: x + (hash(seed + i * 3) - 0.5) * size * 0.5,
+      y: centerY + (hash(seed + i * 3 + 1) - 0.5) * size * 0.2,
+      height: height * (0.8 + hash(seed + i * 3 + 2) * 0.4),
+      seed: seed + i * 11,
+    }));
+    for (const spot of spots) breach(g, spot);
+    if (!reduced) smoke(g, spots[0]!, size, time);
+    for (const spot of [...spots].sort((a, b) => a.y - b.y))
+      fire(g, add, spot, time, reduced);
   }
-  // Read only for a burning entity, and safe where there is no window.
-  const reduced =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-    add = lightLayer(g),
-    fires = size >= 110 ? 4 : size >= 60 ? 3 : 2,
-    height = Math.min(26, Math.max(13, size * 0.22)),
-    glow = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(time * 1.3 + seed);
-  // Scorched on top, lit warm from below by its own fire.
-  const warm = (0x96 << 16) | (Math.round(0x74 + glow * 0x10) << 8) | 0x60;
-  sprite.setTint(SCORCHED, SCORCHED, warm, warm);
-  cracks(g, add, x, centerY, size, seed);
-  const spots: Spot[] = Array.from({ length: fires }, (_, i) => ({
-    x: x + (hash(seed + i * 3) - 0.5) * size * 0.5,
-    y: centerY + (hash(seed + i * 3 + 1) - 0.5) * size * 0.2,
-    height: height * (0.8 + hash(seed + i * 3 + 2) * 0.4),
-    seed: seed + i * 11,
-  }));
-  for (const spot of spots) breach(g, spot);
-  if (!reduced) smoke(g, spots[0]!, size, time);
-  for (const spot of [...spots].sort((a, b) => a.y - b.y))
-    fire(g, add, spot, time, reduced);
+
+  /** Destroys every layer (a new match or scene). */
+  reset(): void {
+    for (const id of [...this.layers.keys()]) this.drop(id);
+    this.burning.clear();
+    this.drawing = [];
+    lastDrawn = [];
+  }
+
+  private layersOf(id: number, full: boolean): Layers {
+    let layers = this.layers.get(id);
+    if (!layers) {
+      layers = { fx: this.scene.add.graphics() };
+      this.layers.set(id, layers);
+    }
+    if (full && !layers.light)
+      layers.light = this.scene.add.graphics().setBlendMode("ADD");
+    return layers;
+  }
+
+  private drop(id: number): void {
+    const layers = this.layers.get(id);
+    layers?.fx.destroy();
+    layers?.light?.destroy();
+    this.layers.delete(id);
+  }
 }
