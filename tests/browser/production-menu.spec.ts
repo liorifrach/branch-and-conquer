@@ -192,11 +192,12 @@ test("keyboard focus takes over from a parked pointer, and Enter queues", async 
   await page.waitForTimeout(300);
   await settled(page);
   await expect(detail).toHaveText(describe(second!));
-  // A real pointer move takes the line back.
-  const other = (await page.locator(`#produce-${third}`).boundingBox())!;
-  await page.mouse.move(other.x + 10, other.y + 10);
-  await expect(detail).toHaveText(describe(third!));
-  // Tab again: focus takes over once more.
+  // A real pointer move takes the line back, here onto the first tile,
+  // away from both the focused tile and the next one.
+  await page.mouse.move(parked.x + 10, parked.y + 10);
+  await expect(detail).toHaveText(describe(first!));
+  // Tab again with the pointer resting there: focus takes over once more,
+  // so the line changes from the hovered first tile to the third.
   await page.keyboard.press("Tab");
   await expect(page.locator(`#produce-${third}`)).toBeFocused();
   await settled(page);
