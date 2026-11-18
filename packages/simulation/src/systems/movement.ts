@@ -7,13 +7,25 @@ import { isUnit } from "../buildings/occupancy";
 export const ARRIVAL_DISTANCE = 160;
 
 /**
- * Whether `mover` may pass through `other`: a Harvester ignores its own
- * side's units, as workers do in most RTS games, so it can't be pinned by
- * Sentinels at a rally point or by other Harvesters at a shared field.
- * Combat units still collide with everything.
+ * Ticks a Harvester must be blocked before it may slip through its own
+ * side's other units (half a second).
+ */
+export const HARVESTER_UNSTICK_TICKS = 10;
+
+/**
+ * Whether `mover` may pass through `other`. A Harvester always passes its own
+ * side's Harvesters, so they never queue for one spot at a shared field
+ * (#222). It passes its side's other units only once it has been blocked for
+ * HARVESTER_UNSTICK_TICKS, so ordinarily it walks around Sentinels like any
+ * unit, but it can't be pinned idle between them (at a rally point, say).
+ * Enemy units and buildings always block it, and combat units collide as
+ * before.
  */
 export function passesThrough(mover: Entity, other: Entity): boolean {
-  return mover.kind === "harvester" && other.owner === mover.owner;
+  if (mover.kind !== "harvester" || other.owner !== mover.owner) return false;
+  return (
+    other.kind === "harvester" || mover.blockedTicks >= HARVESTER_UNSTICK_TICKS
+  );
 }
 
 export function occupiedTiles(state: GameState, entity: Entity): Set<number> {

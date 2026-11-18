@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createGame,
   findPath,
+  HARVESTER_UNSTICK_TICKS,
   hashState,
   headquarters,
   restore,
@@ -10,7 +11,7 @@ import {
   step,
   submitCommand,
 } from "@bac/simulation";
-import { tileCenter } from "@bac/content";
+import { DEFINITIONS, tileCenter } from "@bac/content";
 import { TILE, type GameState, type Point } from "@bac/shared";
 import { advance } from "./index";
 
@@ -100,6 +101,29 @@ describe("pathfinding: A* with diagonal moves (#221)", () => {
     ]);
   });
 
+  it("moves no faster diagonally than straight", () => {
+    const speed = (to: Point) => {
+      const state = openField();
+      const unit = spawnEntity(state, "soldier", 0, tileCenter(10, 5));
+      unit.order = { type: "move", destination: to };
+      let fastest = 0;
+      for (let t = 0; t < 40; t++) {
+        const before = { x: unit.x, y: unit.y };
+        step(state);
+        fastest = Math.max(
+          fastest,
+          Math.hypot(unit.x - before.x, unit.y - before.y),
+        );
+      }
+      return fastest;
+    };
+    const limit = DEFINITIONS.soldier.speed;
+    // Rounding to integer positions can add under one unit per axis.
+    expect(speed(tileCenter(20, 15))).toBeLessThanOrEqual(limit + 1);
+    expect(speed(tileCenter(20, 5))).toBeLessThanOrEqual(limit + 1);
+    expect(speed(tileCenter(20, 15))).toBeGreaterThan(limit - 2);
+  });
+
   it("always returns the same path for the same inputs", () => {
     const first = createGame(),
       second = createGame();
@@ -129,18 +153,17 @@ describe("pathfinding: A* with diagonal moves (#221)", () => {
   });
 });
 
-describe("Harvesters pass through their own side's units (#221, #222)", () => {
-  /** A Harvester walking east along row 10 toward an open tile. */
-  function walk(blocker: "own" | "enemy") {
+describe("Harvesters and their own side's units (#221, #222)", () => {
+  /** A Harvester walking east along row 10 into a wall of three units. */
+  function walk(wall: "own harvesters" | "own sentinels" | "enemy harvesters") {
     const state = openField();
     const harvester = spawnEntity(state, "harvester", 0, tileCenter(5, 10));
     harvester.order = { type: "move", destination: tileCenter(12, 10) };
-    // A wall of three units across its row; the enemy's are unarmed too.
     for (const y of [9, 10, 11])
       spawnEntity(
         state,
-        blocker === "own" ? "soldier" : "harvester",
-        blocker === "own" ? 0 : 1,
+        wall === "own sentinels" ? "soldier" : "harvester",
+        wall === "enemy harvesters" ? 1 : 0,
         tileCenter(8, y),
       ).order = { type: "idle" };
     let blocked = 0;
@@ -151,19 +174,45 @@ describe("Harvesters pass through their own side's units (#221, #222)", () => {
     return { harvester, blocked };
   }
 
-  it("walks straight through its own side's units", () => {
-    const { harvester, blocked } = walk("own");
-    expect(harvester.order.type).toBe("idle");
+  it("walks straight through its own side's Harvesters", () => {
+    const { harvester, blocked } = walk("own harvesters");
     expect(tile(harvester)).toEqual([12, 10]);
     expect(blocked).toBe(0);
+  });
+
+  it("is blocked by its own Sentinels, then slips through instead of idling", () => {
+    const { harvester, blocked } = walk("own sentinels");
+    expect(blocked).toBeGreaterThanOrEqual(HARVESTER_UNSTICK_TICKS);
+    expect(harvester.order.type).toBe("idle");
+    expect(tile(harvester)).toEqual([12, 10]);
   });
 
   it("is still blocked by the other side's units", () => {
     // (Walking head-on into a solid wall of units can wedge a unit in a
     // notch, as before #221; that is outside this change.)
-    const { harvester, blocked } = walk("enemy");
+    const { harvester, blocked } = walk("enemy harvesters");
     expect(blocked).toBeGreaterThan(0);
     expect(tile(harvester)[0]).toBeLessThan(9);
+  });
+
+  it("keeps delivering past Sentinels gathering at its rally point", () => {
+    // Red's new Sentinels gather in ranks on its Harvester's route. With
+    // diagonal paths the Harvester walks into their one-tile gap, which is
+    // passable only exactly sideways, and stayed pinned there idle for the
+    // whole match until it could slip through its own units.
+    for (const owner of [0, 1] as const) {
+      const state = createGame();
+      for (let i = 0; i < 2; i++)
+        submitCommand(state, {
+          type: "produce",
+          kind: "soldier",
+          headquartersId: headquarters(state, owner)!.id,
+          playerId: owner,
+          tick: state.tick,
+        });
+      advance(state, 1500);
+      expect(state.players[owner].gathered).toBeGreaterThan(0);
+    }
   });
 
   it("lets Harvesters sharing a field each earn about what one alone does", () => {
