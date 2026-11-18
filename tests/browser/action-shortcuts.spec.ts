@@ -95,9 +95,10 @@ test("R queues one Sentinel only with the headquarters selected; G selects comba
   await expect
     .poll(async () => (await acceptedCommands(page)).slice(before.length))
     .toEqual(["produce", "produce"]);
-  expect((await production(page)).balance).toBe(
-    start.balance - 2 * SENTINEL_COST,
-  );
+  // An accepted command is applied on the next simulation tick.
+  await expect
+    .poll(async () => (await production(page)).balance)
+    .toBe(start.balance - 2 * SENTINEL_COST);
 
   // Ctrl+R belongs to the browser; the game does not queue a unit for it.
   // (Dispatched as a synthetic event so the page does not actually reload.)
