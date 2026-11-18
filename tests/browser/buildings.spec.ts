@@ -25,7 +25,17 @@ async function tilePoint(page: Page, tileX: number, tileY: number) {
 const state = (page: Page) =>
   page.evaluate(() => window.__BAC__!.snapshot().state);
 
-test("placement preview follows a stationary pointer during camera pan", async ({
+async function placementHover(page: Page) {
+  return page.evaluate(async () => {
+    const path = "/src/input/building.ts";
+    const building = (await import(
+      path
+    )) as typeof import("../../apps/web/src/input/building");
+    return building.hoveredTile();
+  });
+}
+
+test("placement preview and native click agree during a held camera pan", async ({
   page,
 }) => {
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
@@ -33,58 +43,83 @@ test("placement preview follows a stationary pointer during camera pan", async (
   await page.getByRole("button", { name: /Build Turret/ }).click();
   const site = await tilePoint(page, 10, 13);
   await page.mouse.move(site.x, site.y);
-  const hover = () =>
-    page.evaluate(async () => {
-      const path = "/src/input/building.ts";
-      const building = await import(/* @vite-ignore */ path);
-      return building.hoveredTile() as
-        { tileX: number; tileY: number } | undefined;
-    });
-  await expect.poll(hover).toEqual({ tileX: 10, tileY: 13 });
-  await page.keyboard.down("d");
-  await page.waitForTimeout(350);
-  await page.keyboard.up("d");
-  const expected = await page.evaluate(
-    ([x, y]) => {
-      const game = window.__BAC__!;
-      const s = game.snapshot().state;
-      const a = s.entities.find((e) => e.id === 1)!;
-      const b = s.entities.find((e) => e.id === 3)!;
-      const pa = game.screenPoint(1)!;
-      const pb = game.screenPoint(3)!;
-      return {
-        tileX: Math.floor(
-          (a.x + (x! - pa.x) / ((pb.x - pa.x) / (b.x - a.x))) / 1000,
-        ),
-        tileY: Math.floor(
-          (a.y + (y! - pa.y) / ((pb.y - pa.y) / (b.y - a.y))) / 1000,
-        ),
+  await expect
+    .poll(() => placementHover(page))
+    .toEqual({ tileX: 10, tileY: 13 });
+
+  const sample = await page.evaluateHandle(async (point) => {
+    const rendererPath = "/src/game/create-renderer.ts";
+    const buildingPath = "/src/input/building.ts";
+    const { battle } = (await import(
+      rendererPath
+    )) as typeof import("../../apps/web/src/game/create-renderer");
+    const { hoveredTile } = (await import(
+      buildingPath
+    )) as typeof import("../../apps/web/src/input/building");
+    const outcome = new Promise<{
+      firstMismatch?: { expected: number; actual?: number };
+      tileX: number;
+    }>((resolve) => {
+      const events = battle.sys.game.events;
+      const inspectFrame = () => {
+        const x = battle.scale.transformX(point.x + window.scrollX);
+        const y = battle.scale.transformY(point.y + window.scrollY);
+        const world = battle.cameras.main.getWorldPoint(x, y);
+        const expected = Math.floor(Math.round(world.x / 0.04) / 1000);
+        const actual = hoveredTile()?.tileX;
+        if (actual !== expected || expected >= 11) {
+          events.off("postrender", inspectFrame);
+          resolve({
+            firstMismatch:
+              actual !== expected ? { expected, actual } : undefined,
+            tileX: expected,
+          });
+        }
       };
-    },
-    [site.x, site.y],
-  );
-  expect(expected).not.toEqual({ tileX: 10, tileY: 13 });
-  await expect.poll(hover).toEqual(expected);
-  // No mousemove between the preview check and the click.
-  const message = await page.locator("#message").innerText();
-  await page.mouse.down();
-  await page.mouse.up();
-  if (message === "Left click to build the Turret.") {
+      events.on("postrender", inspectFrame);
+    });
+    return { outcome };
+  }, site);
+  await page.keyboard.down("d");
+  try {
+    const result = await sample.evaluate(({ outcome }) => outcome);
+    expect(result.firstMismatch).toBeUndefined();
+    expect(result.tileX).toBe(11);
+    // Record the displayed preview immediately before the native mouseup buys it.
+    const clickedPreview = await page.evaluateHandle(async () => {
+      const path = "/src/input/building.ts";
+      const { hoveredTile } = (await import(
+        path
+      )) as typeof import("../../apps/web/src/input/building");
+      const outcome = new Promise<ReturnType<typeof hoveredTile>>((resolve) => {
+        window.addEventListener("mouseup", () => resolve(hoveredTile()), {
+          capture: true,
+          once: true,
+        });
+      });
+      return { outcome };
+    });
+    await page.mouse.down();
+    await page.mouse.up();
+    const expected = await clickedPreview.evaluate(({ outcome }) => outcome);
+    await clickedPreview.dispose();
+    expect(expected).toBeDefined();
     await expect
-      .poll(async () =>
-        (await state(page)).entities.some(
-          (e) =>
-            e.kind === "turret" &&
-            Math.floor(e.x / 1000) === expected.tileX &&
-            Math.floor(e.y / 1000) === expected.tileY,
-        ),
-      )
-      .toBe(true);
-  } else {
-    await expect(page.locator("#message")).toHaveText(message);
-    expect((await state(page)).entities.some((e) => e.kind === "turret")).toBe(
-      false,
-    );
+      .poll(async () => {
+        const turret = (await state(page)).entities.find(
+          (e) => e.kind === "turret",
+        );
+        return (
+          turret && {
+            tileX: Math.floor(turret.x / 1000),
+            tileY: Math.floor(turret.y / 1000),
+          }
+        );
+      })
+      .toEqual(expected);
+  } finally {
+    await sample.dispose();
+    await page.keyboard.up("d");
   }
 });
 
@@ -94,6 +129,11 @@ test.beforeEach(async ({ page }) => {
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.getByRole("button", { name: /^Resume/ }).click();
+  await page.waitForFunction(
+    () => window.__BAC__!.viewDrawn(),
+    {},
+    { timeout: 5000 },
+  );
 });
 
 test("zoom refreshes the placement preview and leaving the field clears it", async ({
@@ -113,9 +153,24 @@ test("zoom refreshes the placement preview and leaving the field clears it", asy
         { tileX: number; tileY: number } | undefined;
     });
   await expect.poll(hover).toEqual({ tileX: 12, tileY: 13 });
+  const zoom = () =>
+    page.evaluate(async () => {
+      const path = "/src/game/create-renderer.ts";
+      const { battle } = (await import(
+        path
+      )) as typeof import("../../apps/web/src/game/create-renderer");
+      return battle.cameras.main.zoom;
+    });
+  let expectedZoom = await zoom();
   for (let i = 0; i < 4; i++) {
+    expectedZoom *= 0.9;
     await page.mouse.wheel(0, 500);
-    await page.waitForTimeout(100);
+    await expect.poll(zoom).toBeCloseTo(expectedZoom, 10);
+    await page.waitForFunction(
+      () => window.__BAC__!.viewDrawn(),
+      {},
+      { timeout: 5000 },
+    );
   }
   const expected = async () => {
     const s = await state(page);
@@ -147,6 +202,51 @@ test("zoom refreshes the placement preview and leaving the field clears it", asy
   await expect.poll(hover).toBeUndefined();
   await page.keyboard.press("Escape");
   await expect(build).toHaveAttribute("aria-pressed", "false");
+});
+
+test("minimap camera movement clears placement hover and pause cancels it", async ({
+  page,
+}) => {
+  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  await page.mouse.click(hq.x, hq.y);
+  const build = page.getByRole("button", { name: /Build Turret/ });
+  await build.click();
+  const site = await tilePoint(page, 10, 13);
+  await page.mouse.move(site.x, site.y);
+  await expect
+    .poll(() => placementHover(page))
+    .toEqual({ tileX: 10, tileY: 13 });
+  const minimap = page.locator("#minimap");
+  const bounds = (await minimap.boundingBox())!;
+  const { map, entities } = await state(page);
+  const home = entities.find((entity) => entity.id === 1)!;
+  await minimap.click({
+    position: {
+      x: ((home.x / 1000 + 4) / map.width) * bounds.width,
+      y: (home.y / 1000 / map.height) * bounds.height,
+    },
+  });
+  await page.waitForFunction(
+    () => window.__BAC__!.viewDrawn(),
+    {},
+    { timeout: 5000 },
+  );
+  const newHq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  expect(newHq).not.toEqual(hq);
+  await expect.poll(() => placementHover(page)).toBeUndefined();
+  await expect(build).toHaveAttribute("aria-pressed", "true");
+  const newSite = await tilePoint(page, 10, 13);
+  await page.mouse.move(newSite.x, newSite.y);
+  await expect
+    .poll(() => placementHover(page))
+    .toEqual({ tileX: 10, tileY: 13 });
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await expect.poll(() => placementHover(page)).toBeUndefined();
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  await expect(build).toHaveAttribute("aria-pressed", "false");
+  expect((await state(page)).entities.some((e) => e.kind === "turret")).toBe(
+    false,
+  );
 });
 
 test("builds a turret from the headquarters with preview, cancel and cooldown", async ({

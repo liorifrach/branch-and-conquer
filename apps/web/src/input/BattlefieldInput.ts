@@ -39,6 +39,8 @@ export class BattlefieldInput {
   box: { x: number; y: number; width: number; height: number } | null = null;
   marker: { x: number; y: number; tick: number } | null = null;
   private pointerClient: { x: number; y: number } | undefined;
+  private readonly placementMatrix =
+    new Phaser.GameObjects.Components.TransformMatrix();
   /**
    * Phaser re-dispatches every queued key event on each key press or release
    * until its next frame, so one physical press can arrive more than once.
@@ -59,11 +61,14 @@ export class BattlefieldInput {
     };
     window.addEventListener("pointermove", trackPointer);
     window.addEventListener("blur", clearPointer);
-    document.addEventListener("pointerleave", clearPointer);
+    document.documentElement.addEventListener("pointerleave", clearPointer);
     this.scene.events.once("shutdown", () => {
       window.removeEventListener("pointermove", trackPointer);
       window.removeEventListener("blur", clearPointer);
-      document.removeEventListener("pointerleave", clearPointer);
+      document.documentElement.removeEventListener(
+        "pointerleave",
+        clearPointer,
+      );
     });
     this.scene.input.mouse?.disableContextMenu();
     // Space is deliberately not a Phaser Key: a Key captures it, so a focused
@@ -199,14 +204,28 @@ export class BattlefieldInput {
       updatePlacementHover(undefined);
       return;
     }
-    const rect = canvas.getBoundingClientRect();
-    const x = ((pointer.x - rect.left) * this.scene.scale.width) / rect.width;
-    const y = ((pointer.y - rect.top) * this.scene.scale.height) / rect.height;
-    const world = this.scene.cameras.main.getWorldPoint(x, y);
-    updatePlacementHover({
-      x: Math.round(world.x / scale),
-      y: Math.round(world.y / scale),
-    });
+    const camera = this.scene.cameras.main;
+    const originX = camera.width * camera.originX;
+    const originY = camera.height * camera.originY;
+    const scrollX = camera.useBounds
+      ? camera.clampX(camera.scrollX)
+      : camera.scrollX;
+    const scrollY = camera.useBounds
+      ? camera.clampY(camera.scrollY)
+      : camera.scrollY;
+    // Scene updates run before Camera.preRender. Build the upcoming transform
+    // with Phaser's Float32 matrix operations so it rounds like the native click.
+    const matrix = this.placementMatrix
+      .applyITRS(originX, originY, 0, camera.zoomX, camera.zoomY)
+      .translate(-scrollX - originX, -scrollY - originY);
+    matrix.e += camera.x;
+    matrix.f += camera.y;
+    const x = this.scene.scale.transformX(pointer.x + window.scrollX);
+    const y = this.scene.scale.transformY(pointer.y + window.scrollY);
+    updatePlacementHover(this.roundWorld(matrix.applyInverse(x, y)));
+  }
+  private roundWorld(world: Point): Point {
+    return { x: Math.round(world.x / scale), y: Math.round(world.y / scale) };
   }
   private pointerUp(p: Phaser.Input.Pointer): void {
     const start = this.pointerStart;
@@ -221,10 +240,7 @@ export class BattlefieldInput {
       return;
     }
     const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
-    const destination = {
-      x: Math.round(world.x / scale),
-      y: Math.round(world.y / scale),
-    };
+    const destination = this.roundWorld(world);
     if (
       handlePlacementClick(start.button, Boolean(this.box), destination) ||
       handleAirstrikeClick(start.button, Boolean(this.box), destination)

@@ -15,7 +15,7 @@ function canPlaceNow(): boolean {
 }
 
 export function placingBuilding(): ConstructibleKind | undefined {
-  if (placing && !canPlaceNow()) placing = undefined;
+  if (placing && !canPlaceNow()) cancelPlacement();
   return placing;
 }
 
