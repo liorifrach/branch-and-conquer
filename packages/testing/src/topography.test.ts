@@ -1,0 +1,238 @@
+import { describe, expect, it } from "vitest";
+import {
+  ELEVATION_HIGH_GROUND,
+  ELEVATION_PLAIN,
+  ELEVATION_VALLEY,
+  TERRAIN_RAMP,
+  TILE,
+} from "@bac/shared";
+import { DEFINITIONS, tileCenter } from "@bac/content";
+import {
+  canTraverseElevation,
+  controlledVantagePoints,
+  createGame,
+  effectiveAttackDamage,
+  effectiveAttackRange,
+  elevationAdjustedSpeed,
+  entityElevation,
+  findPath,
+  hasVantageBonus,
+  restore,
+  serialize,
+  siteCheck,
+  spawnEntity,
+  step,
+  submitCommand,
+  tileElevation,
+  vantageOwner,
+} from "@bac/simulation";
+
+describe("tactical topography", () => {
+  it("builds a 180-degree symmetric elevation grid and reachable vantage points", () => {
+    const state = createGame();
+    const { width, height, elevation, terrain, vantagePoints } = state.map;
+    expect(elevation).toBeDefined();
+    expect(elevation).toHaveLength(width * height);
+    expect(vantagePoints).toBeDefined();
+    expect(vantagePoints).toHaveLength(6);
+
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const a = elevation![y * width + x];
+        const b = elevation![(height - 1 - y) * width + (width - 1 - x)];
+        expect(a).toBe(b);
+      }
+    }
+
+    const blueHq = tileCenter(8, 36);
+    const redHq = tileCenter(63, 11);
+    for (const vp of vantagePoints!) {
+      expect(tileElevation(state, vp.tileX, vp.tileY)).toBe(
+        ELEVATION_HIGH_GROUND,
+      );
+      expect(terrain[vp.tileY * width + vp.tileX]).toBe(0);
+      expect(findPath(state, blueHq, vp).length).toBeGreaterThan(0);
+      expect(findPath(state, redHq, vp).length).toBeGreaterThan(0);
+    }
+  });
+
+  it("blocks direct cliff movement and routes units through TERRAIN_RAMP spurs", () => {
+    const state = createGame();
+    // (19, 19) is plain (0) and (19, 20) is West Bridge Overlook high ground (+1) with no ramp at (19, 19) or (19, 20)
+    expect(tileElevation(state, 19, 19)).toBe(ELEVATION_PLAIN);
+    expect(tileElevation(state, 19, 20)).toBe(ELEVATION_HIGH_GROUND);
+    expect(canTraverseElevation(state, 19, 19, 19, 20)).toBe(false);
+
+    // (20, 23) is a ramp tile (TERRAIN_RAMP) connecting plain (0) to high ground (20, 22) (+1)
+    expect(state.map.terrain[23 * state.map.width + 20]).toBe(TERRAIN_RAMP);
+    expect(canTraverseElevation(state, 20, 23, 20, 22)).toBe(true);
+    expect(canTraverseElevation(state, 20, 22, 20, 23)).toBe(true);
+
+    // Path from north of the cliff (19, 19) onto the plateau (20, 21) must route around via the south ramp (y=23)
+    const path = findPath(state, tileCenter(19, 19), tileCenter(20, 21));
+    expect(path.length).toBeGreaterThan(3);
+    const crossesRamp = path.some((pt) => {
+      const tx = Math.floor(pt.x / TILE);
+      const ty = Math.floor(pt.y / TILE);
+      return state.map.terrain[ty * state.map.width + tx] === TERRAIN_RAMP;
+    });
+    expect(crossesRamp).toBe(true);
+  });
+
+  it("adjusts movement speed to 80% when climbing uphill and 110% when descending", () => {
+    const state = createGame();
+    const baseSpeed = DEFINITIONS.soldier.speed;
+    const onPlain = { x: tileCenter(20, 23).x, y: tileCenter(20, 23).y };
+    const onHill = { x: tileCenter(20, 22).x, y: tileCenter(20, 22).y };
+
+    expect(elevationAdjustedSpeed(state, onPlain, onHill, baseSpeed)).toBe(
+      Math.floor((baseSpeed * 80) / 100),
+    );
+    expect(elevationAdjustedSpeed(state, onHill, onPlain, baseSpeed)).toBe(
+      Math.floor((baseSpeed * 110) / 100),
+    );
+    expect(elevationAdjustedSpeed(state, onPlain, onPlain, baseSpeed)).toBe(
+      baseSpeed,
+    );
+  });
+
+  it("applies deterministic high-ground range/damage bonuses and uphill cover penalties", () => {
+    const state = createGame();
+    const hillPos = { ...tileCenter(21, 21), owner: 0 as const }; // E = +1, no vantage captured yet
+    const plainPos = { ...tileCenter(21, 24), owner: 1 as const }; // E = 0
+    const valleyPos = { ...tileCenter(31, 41), owner: 1 as const }; // E = -1
+
+    expect(tileElevation(state, 21, 21)).toBe(ELEVATION_HIGH_GROUND);
+    expect(tileElevation(state, 21, 24)).toBe(ELEVATION_PLAIN);
+    expect(tileElevation(state, 31, 41)).toBe(ELEVATION_VALLEY);
+
+    const baseRange = DEFINITIONS.soldier.range; // 4400
+    const baseDamage = DEFINITIONS.soldier.damage; // 13
+
+    // Downhill (+1 -> 0): +1000 range, +15% damage (round(13 * 1.15) = 15)
+    expect(effectiveAttackRange(state, hillPos, plainPos, baseRange)).toBe(
+      baseRange + 1000,
+    );
+    expect(effectiveAttackDamage(state, hillPos, plainPos, baseDamage)).toBe(
+      15,
+    );
+
+    // Two-step downhill (+1 -> -1): +2000 range, +30% damage (round(13 * 1.30) = 17)
+    expect(effectiveAttackRange(state, hillPos, valleyPos, baseRange)).toBe(
+      baseRange + 2000,
+    );
+    expect(effectiveAttackDamage(state, hillPos, valleyPos, baseDamage)).toBe(
+      17,
+    );
+
+    // Uphill (0 -> +1): -500 range, -20% damage (round(13 * 0.80) = 10)
+    expect(effectiveAttackRange(state, plainPos, hillPos, baseRange)).toBe(
+      baseRange - 500,
+    );
+    expect(effectiveAttackDamage(state, plainPos, hillPos, baseDamage)).toBe(
+      10,
+    );
+
+    // Live combat verification: high-ground Sentinel hits a target 5000 units away (beyond 4400 base range)
+    const hillSoldier = spawnEntity(state, "soldier", 0, tileCenter(21, 22));
+    const plainTarget = spawnEntity(state, "harvester", 1, tileCenter(21, 27));
+    const initialHealth = plainTarget.health;
+    step(state);
+    expect(plainTarget.health).toBe(initialHealth - 15);
+    expect(entityElevation(state, hillSoldier)).toBe(ELEVATION_HIGH_GROUND);
+  });
+
+  it("captures vantage points, grants +1000 aura range, and unlocks 3-tile forward turret construction", () => {
+    const state = createGame();
+    state.players[0].credits = 2000;
+    const westBridgeVp = state.map.vantagePoints!.find((vp) => vp.id === 3)!;
+    expect(westBridgeVp.tileX).toBe(20);
+    expect(westBridgeVp.tileY).toBe(21);
+
+    // Uncontrolled initially: building on the hill (22, 21) fails with "Too far from your headquarters."
+    expect(vantageOwner(state, westBridgeVp)).toBeNull();
+    expect(siteCheck(state, 0, "turret", 22, 21)).toEqual({
+      ok: false,
+      reason: "Too far from your headquarters.",
+    });
+
+    // Harvesters alone do not capture vantage points
+    const harvester = spawnEntity(state, "harvester", 0, westBridgeVp);
+    expect(vantageOwner(state, westBridgeVp)).toBeNull();
+    harvester.health = 0;
+
+    // Friendly Sentinel on the vantage point captures it
+    const scout = spawnEntity(state, "soldier", 0, westBridgeVp);
+    expect(vantageOwner(state, westBridgeVp)).toBe(0);
+    expect(controlledVantagePoints(state, 0).map((vp) => vp.id)).toContain(3);
+    expect(hasVantageBonus(state, scout)).toBe(true);
+
+    // Range from hill with controlled vantage point against plain target: +1000 (hill) + 1000 (vantage) = +2000
+    const plainPos = { ...tileCenter(20, 25), owner: 1 as const };
+    expect(
+      effectiveAttackRange(state, scout, plainPos, DEFINITIONS.soldier.range),
+    ).toBe(DEFINITIONS.soldier.range + 2000);
+
+    // Contested when an enemy combat unit enters the control radius
+    const redContester = spawnEntity(state, "soldier", 1, {
+      x: westBridgeVp.x + 400,
+      y: westBridgeVp.y,
+    });
+    expect(vantageOwner(state, westBridgeVp)).toBeNull();
+    state.entities = state.entities.filter((e) => e.id !== redContester.id);
+    expect(vantageOwner(state, westBridgeVp)).toBe(0);
+
+    // Forward construction within 3 tiles on the same high-ground plateau is now legal
+    expect(siteCheck(state, 0, "turret", 22, 21)).toEqual({ ok: true });
+    expect(siteCheck(state, 0, "sniper-tower", 22, 20)).toEqual({ ok: true });
+
+    // Building directly on the Vantage Point tile or on a ramp tile is rejected
+    expect(siteCheck(state, 0, "turret", 20, 21)).toEqual({
+      ok: false,
+      reason: "Keep ramps and vantage points clear.",
+    });
+    expect(siteCheck(state, 0, "turret", 20, 23)).toEqual({
+      ok: false,
+      reason: "Keep ramps and vantage points clear.",
+    });
+
+    // Submitting the forward build command places the turret on the hill
+    const res = submitCommand(state, {
+      type: "build",
+      playerId: 0,
+      tick: state.tick,
+      buildingKind: "turret",
+      tileX: 22,
+      tileY: 21,
+    });
+    expect(res).toEqual({ ok: true });
+    step(state);
+    const turret = state.entities.find(
+      (e) =>
+        e.kind === "turret" &&
+        e.owner === 0 &&
+        Math.floor(e.x / TILE) === 22 &&
+        Math.floor(e.y / TILE) === 21,
+    );
+    expect(turret).toBeDefined();
+  });
+
+  it("preserves topography in snapshots and hydrates legacy snapshots without elevation", () => {
+    const state = createGame();
+    const roundTrip = restore(serialize(state));
+    expect(roundTrip.map.elevation).toEqual(state.map.elevation);
+    expect(roundTrip.map.vantagePoints).toEqual(state.map.vantagePoints);
+
+    const legacyRaw = JSON.parse(serialize(state)) as {
+      map: { elevation?: number[]; vantagePoints?: unknown[] };
+    };
+    delete legacyRaw.map.elevation;
+    delete legacyRaw.map.vantagePoints;
+    const hydrated = restore(JSON.stringify(legacyRaw));
+    expect(hydrated.map.elevation).toHaveLength(
+      state.map.width * state.map.height,
+    );
+    expect(hydrated.map.elevation?.every((v) => v === 0)).toBe(true);
+    expect(hydrated.map.vantagePoints).toEqual([]);
+  });
+});
