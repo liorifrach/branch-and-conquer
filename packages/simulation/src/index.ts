@@ -33,3 +33,11 @@ export {
 } from "./buildings/repair";
 
 export type { DamageObserver } from "./entities";
+export { sameBattlefield, battleDistance, tunnelEligible } from "./layers";
+export {
+  tunnelQuote,
+  tunnelReadiness,
+  tunnelForEntrance,
+  tunnelRefund,
+} from "./tunnels/construction";
+export { validateTunnelEntry, tunnelOpen } from "./tunnels/transit";

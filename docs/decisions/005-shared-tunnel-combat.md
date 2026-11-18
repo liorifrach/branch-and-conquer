@@ -1,0 +1,33 @@
+# Shared tunnels and underground combat
+
+Issue #217 adds a pair of attackable entrances usable by either player. Only ordinary Sentinels and Medics enter. The builder pays 20 credits per underground tile, excluding entrances. Troops move at 80% speed, fight/heal en route and automatically continue to the opposite exit.
+
+## Construction
+
+`content/src/tunnels.ts` defines balance and the horizontal-then-vertical cardinal route. Entrances are 2–24 steps apart; terrain and buildings above do not divert it. The first follows the eight-tile headquarters radius. Both follow surface ground, clearance and occupancy rules; their combined footprints must preserve surface connectivity. The second is exempt only from the headquarters-radius check.
+
+`build-tunnel` reserves/rechecks the entire quote and both sites, then creates both entrances atomically. Construction takes 200 ticks and shares the ordinary 400-tick building cooldown. There is at most one connection per builder. Entrances are buildings but excluded from `ConstructibleKind`: they cannot be bought separately. Their definition has zero individual price; the connection records the actual amount paid. Canceling either unfinished entrance removes both and refunds the unbuilt share exactly once. Completed entrances cannot be sold or repaired.
+
+`enter-tunnel` names a player's own eligible units and either player's completed entrance. Units approach on the surface first. Entry changes neither ownership nor credits. Ordinary move commands retain ordinary surface navigation.
+
+## State and combat
+
+`GameState.tunnels` stores connection/entrance IDs, route, paid cost and collapse state. IDs share `nextId`. Travelling entities have optional `tunnel` state: connection ID, original entrance and integer progress from route[0]. They stay in `entities` and count toward population. There are no authoritative renderer objects or wall-clock timers.
+
+The tunnel system replaces the ordinary unit update while approaching/inside. Stable entity ordering, cooldowns, shield-first damage and Medic healing remain. Combat/healing distance is progress along the route, preventing shortcuts across bends. Single-file movement prevents passing through others. Opponents engage in normal weapon range. Occupied entrances/exits wait; arrivals automatically obtain legal unoccupied adjacent exit tiles and become idle. Surface orders, including ones queued before entry, cannot replace underground travel.
+
+Each connection is a separate combat space. `sameBattlefield` guards surface acquisition/explicit attacks; `battleDistance` guards healing. Ground collision, production exits, formation reservations, building sites, mines and airstrike footprints exclude underground units. `tunnelId` on events separates underground effects from surface gunfire/healing. New abilities, targeting layers and fog consumers must preserve these boundaries.
+
+Maintenance runs before/after unit updates. Losing either entrance disables both. Survivors return beside their original entrance, waiting for legal space if necessary. A collapsed connection remains serialized until no survivor refers to it; units are never silently deleted.
+
+## Presentation and opponent
+
+Two placement clicks preview route and exact quote. Shared arrows and a neutral dashed route distinguish access from builder color; selecting an entrance highlights both ends. Right-click with eligible troops to enter; use attack mode to attack an enemy entrance. Underground troops appear as colored route markers with health bars and Medic crosses. The sidebar reports shared access, combat, occupants and movement-only ETA; fights and blocked exits delay arrival.
+
+The opponent may use either player's connection when its approach, slowed transit and onward walk improve an assault route by at least one tile of equivalent walking distance. It uses the same validated entry command. It does not build tunnels in this version.
+
+## Compatibility and validation
+
+Same-engine snapshots retain routes, progress, cooldowns, pending commands and collapse recovery. Legacy version-1 snapshots without tunnels gain an empty list. Trusted restore checks tunnel structure/references; it is not an untrusted-upload API. These changed rules/content do not promise cross-build replay hashes or outcomes.
+
+Scenarios cover costs/reservations, stale sites, both owners, eligibility, transit, combat/healing isolation, real mine/airstrike controls, blocked exits, collapse, snapshots and legal opponent use. Browser evidence separates ordinary construction/travel from explicitly seeded opposing squads. Balance remains provisional. Connections may cross without joining. Junctions, route editing, automatic surface pathfinding through tunnels and manual underground steering are outside this scope.

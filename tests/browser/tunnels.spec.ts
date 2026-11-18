@@ -1,0 +1,242 @@
+import { expect, test, type Page } from "@playwright/test";
+import { fileURLToPath } from "node:url";
+
+// Fixture setup only. All orders still pass through the real simulation boundary.
+const engineUrl = `/@fs/${fileURLToPath(new URL("../../packages/simulation/src/index.ts", import.meta.url)).replaceAll("\\", "/")}`;
+const snapshot = (page: Page) =>
+  page.evaluate(() => window.__BAC__!.snapshot());
+const drawn = (page: Page) =>
+  expect
+    .poll(() => page.evaluate(() => window.__BAC__!.viewDrawn()))
+    .toBe(true);
+
+async function tilePoint(page: Page, tileX: number, tileY: number) {
+  return page.evaluate(
+    ([x, y]) => {
+      const game = window.__BAC__!,
+        s = game.snapshot().state;
+      const a = s.entities.find((e) => e.id === 1)!,
+        b = s.entities.find((e) => e.id === 6)!;
+      const pa = game.screenPoint(1)!,
+        pb = game.screenPoint(6)!;
+      const scale = (pb.x - pa.x) / (b.x - a.x);
+      return {
+        x: pa.x + ((x! + 0.5) * 1000 - a.x) * scale,
+        y: pa.y + ((y! + 0.5) * 1000 - a.y) * scale,
+      };
+    },
+    [tileX, tileY],
+  );
+}
+
+async function clickEntity(page: Page, id: number, shift = false) {
+  await drawn(page);
+  const p = await page.evaluate((id) => window.__BAC__!.screenPoint(id)!, id);
+  if (shift) await page.keyboard.down("Shift");
+  try {
+    await page.mouse.click(p.x, p.y);
+  } finally {
+    if (shift) await page.keyboard.up("Shift");
+  }
+}
+
+async function build(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+  await clickEntity(page, 1);
+  await page.locator("#build-tunnel").click();
+  const start = await tilePoint(page, 9, 16),
+    end = await tilePoint(page, 15, 16);
+  await page.mouse.click(start.x, start.y);
+  await page.mouse.move(end.x, end.y);
+  await expect(page.locator("#tunnel-quote")).toHaveText(
+    "5 blocks × 20 = 100 credits",
+  );
+  const before = (await snapshot(page)).state.players[0];
+  await page.mouse.click(end.x, end.y);
+  await expect
+    .poll(async () => (await snapshot(page)).state.tunnels.length)
+    .toBe(1);
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  const after = (await snapshot(page)).state.players[0];
+  expect(
+    before.credits - before.gathered - (after.credits - after.gathered),
+  ).toBe(100);
+  const t = (await snapshot(page)).state.tunnels[0]!;
+  expect(t.cost).toBe(100);
+  expect(t.route).toHaveLength(7);
+  await page.evaluate(() => window.__BAC__!.advance(220));
+  await expect(page.locator("#tunnel-panel")).toContainText(
+    "Open · shared access",
+  );
+  return t;
+}
+
+test("native tunnel quote, construction and automatic Sentinel travel to the other exit", async ({
+  page,
+}, info) => {
+  test.setTimeout(60_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const t = await build(page);
+  await page.screenshot({ path: info.outputPath("shared-tunnel-built.png") });
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  await expect(page.locator("#paused-banner")).toBeHidden();
+  await clickEntity(page, 3);
+  const entrance = await page.evaluate(
+    (id) => window.__BAC__!.screenPoint(id)!,
+    t.entrances[0],
+  );
+  await page.mouse.click(entrance.x, entrance.y, { button: "right" });
+  await expect
+    .poll(async () => {
+      const u = (await snapshot(page)).state.entities.find((e) => e.id === 3)!;
+      return u.order.type === "enter-tunnel" || !!u.tunnel;
+    })
+    .toBe(true);
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await page.evaluate(() => {
+    const g = window.__BAC__!;
+    for (
+      let i = 0;
+      i < 150 && !g.snapshot().state.entities.find((e) => e.id === 3)!.tunnel;
+      i++
+    )
+      g.advance(1);
+  });
+  expect(
+    (await snapshot(page)).state.entities.find((e) => e.id === 3)!.tunnel?.id,
+  ).toBe(t.id);
+  await expect(page.locator("#selection-description")).toContainText(
+    "Underground",
+  );
+  await expect(page.locator("#tunnel-panel")).toContainText("1 inside");
+  await page.locator("#tunnel-panel").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("underground-travel.png") });
+  await page.evaluate(() => window.__BAC__!.advance(180));
+  const unit = (await snapshot(page)).state.entities.find((e) => e.id === 3)!;
+  expect(unit.tunnel).toBeUndefined();
+  expect(unit.order.type).toBe("idle");
+  expect(Math.abs(unit.x - 15500) + Math.abs(unit.y - 16500)).toBe(1000);
+  await page.screenshot({ path: info.outputPath("automatic-exit.png") });
+  expect(errors).toEqual([]);
+});
+
+test("controlled opposing squads fight underground after native entry and a Tank is refused", async ({
+  page,
+}, info) => {
+  test.setTimeout(60_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const t = await build(page);
+  // Explicit fixture: relocate neither controls nor camera, seed units in the
+  // paused ordinary match, then submit the enemy's legal command. The app has
+  // no second human UI; this is not opponent-production/economy evidence.
+  const ids = await page.evaluate(async (engine) => {
+    const sessionPath = "/src/game/session.ts";
+    const { view } = (await import(
+      /* @vite-ignore */ sessionPath
+    )) as typeof import("../../apps/web/src/game/session");
+    const sim = (await import(
+      /* @vite-ignore */ engine
+    )) as typeof import("../../packages/simulation/src/index");
+    const s = view.state;
+    s.entities = s.entities.filter(
+      (e) => e.kind === "headquarters" || e.kind === "tunnel-entrance",
+    );
+    view.selected = [];
+    const blue = sim.spawnEntity(s, "soldier", 0, { x: 9500, y: 17500 });
+    const medic = sim.spawnEntity(s, "medic", 0, { x: 9500, y: 18500 });
+    const tank = sim.spawnEntity(s, "tank", 0, { x: 11500, y: 18500 });
+    const red = sim.spawnEntity(s, "soldier", 1, { x: 15500, y: 17500 });
+    const redMedic = sim.spawnEntity(s, "medic", 1, { x: 15500, y: 18500 });
+    for (const u of [blue, medic, tank, red, redMedic])
+      u.order = { type: "idle" };
+    const result = sim.submitCommand(s, {
+      type: "enter-tunnel",
+      playerId: 1,
+      tick: s.tick,
+      entityIds: [red.id, redMedic.id],
+      entranceId: s.tunnels[0]!.entrances[1],
+    });
+    if (!result.ok) throw new Error(result.reason);
+    return {
+      blue: blue.id,
+      medic: medic.id,
+      tank: tank.id,
+      red: red.id,
+      redMedic: redMedic.id,
+    };
+  }, engineUrl);
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  await expect(page.locator("#paused-banner")).toBeHidden();
+  await clickEntity(page, ids.tank);
+  let entrance = await page.evaluate(
+    (id) => window.__BAC__!.screenPoint(id)!,
+    t.entrances[0],
+  );
+  await page.mouse.click(entrance.x, entrance.y, { button: "right" });
+  await expect(page.locator("#message")).toHaveText(
+    "Only your surface Sentinels and Medics can enter tunnels.",
+  );
+  expect(
+    (await snapshot(page)).state.entities.find((e) => e.id === ids.tank)!.order
+      .type,
+  ).toBe("idle");
+  await clickEntity(page, ids.blue);
+  await clickEntity(page, ids.medic, true);
+  await expect.poll(async () => (await snapshot(page)).selected.length).toBe(2);
+  entrance = await page.evaluate(
+    (id) => window.__BAC__!.screenPoint(id)!,
+    t.entrances[0],
+  );
+  await page.mouse.click(entrance.x, entrance.y, { button: "right" });
+  await expect
+    .poll(
+      async () =>
+        (await snapshot(page)).state.entities.find((e) => e.id === ids.blue)!
+          .order.type,
+    )
+    .toBe("enter-tunnel");
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await page.evaluate(() => window.__BAC__!.advance(60));
+  const s = (await snapshot(page)).state;
+  expect(s.events.some((e) => e.type === "shot" && e.tunnelId === t.id)).toBe(
+    true,
+  );
+  expect(s.events.some((e) => e.type === "heal" && e.tunnelId === t.id)).toBe(
+    true,
+  );
+  expect(
+    s.entities.some((e) => e.tunnel?.id === t.id && e.health < e.maxHealth),
+  ).toBe(true);
+  await expect(page.locator("#tunnel-panel")).toContainText(
+    "Fighting underground",
+  );
+  await page.evaluate(() => {
+    const game = window.__BAC__!;
+    for (let i = 0; i < 20; i++) {
+      game.advance(1);
+      const s = game.snapshot().state;
+      if (
+        s.events.some(
+          (e) =>
+            e.type === "shot" &&
+            e.tunnelId !== undefined &&
+            e.tick === s.tick - 1,
+        )
+      )
+        break;
+    }
+  });
+  await page.locator("#tunnel-panel").scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: info.outputPath("controlled-underground-encounter.png"),
+  });
+  await page.evaluate(() => window.__BAC__!.advance(800));
+  expect(
+    (await snapshot(page)).state.entities.some((e) => e.tunnel?.id === t.id),
+  ).toBe(false);
+  expect(errors).toEqual([]);
+});

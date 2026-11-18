@@ -14,6 +14,7 @@ import { bindMainMenu } from "./main-menu";
 import { bindSettings, openPausingDialog } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
+import { bindTunnelControls } from "./tunnel-panel";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
   $("download-diagnostics").addEventListener("click", () =>
@@ -52,6 +53,7 @@ export function bindControls(battle: BattleScene): void {
   });
   $("airstrike").addEventListener("click", toggleAirstrike);
   bindBuildButtons();
+  bindTunnelControls();
   bindSellButton();
   $("attack-move").addEventListener("click", toggleAttackMove);
   $("help").addEventListener("click", () => openPausingDialog("help-dialog"));

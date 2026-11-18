@@ -66,7 +66,7 @@ export function rallyPosition(
   unit: Entity,
 ): Point {
   const others = state.entities.filter(
-    (e) => e.id !== unit.id && isUnit(e) && e.health > 0,
+    (e) => e.id !== unit.id && !e.tunnel && isUnit(e) && e.health > 0,
   );
   const exits = productionExits(hq);
   const radius = DEFINITIONS[unit.kind].radius;

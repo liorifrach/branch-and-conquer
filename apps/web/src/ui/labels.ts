@@ -1,6 +1,12 @@
 import type { Entity } from "@bac/shared";
 import { DEFINITIONS, HARVEST_CAPACITY } from "@bac/content";
 export function describeOrder(entity: Entity): string {
+  if (entity.tunnel)
+    return "Underground · moves at 80% speed · fights en route · exits automatically";
+  if (entity.order.type === "enter-tunnel")
+    return "Approaching shared tunnel · travels to the opposite exit";
+  if (entity.kind === "tunnel-entrance" && entity.construction === 0)
+    return "Shared tunnel · right click with Sentinels or Medics to enter · use attack mode to attack";
   if (entity.construction > 0) {
     const total = DEFINITIONS[entity.kind].buildTicks;
     const done = Math.floor(((total - entity.construction) / total) * 100);

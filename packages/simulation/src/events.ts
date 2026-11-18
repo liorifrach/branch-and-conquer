@@ -14,5 +14,6 @@ export function event(
     from: point(entity),
     to: point(to),
     owner: entity.owner,
+    ...(entity.tunnel ? { tunnelId: entity.tunnel.id } : {}),
   });
 }

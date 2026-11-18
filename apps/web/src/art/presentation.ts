@@ -1,4 +1,5 @@
 import type { EntityKind } from "@bac/shared";
+import { drawTunnelEntrance } from "./units/tunnel-entrance";
 import { drawShieldedSentinel } from "./units/shielded-sentinel";
 import { drawSoldier } from "./units/soldier";
 import { drawHarvester } from "./units/harvester";
@@ -28,6 +29,14 @@ interface EntityPresentation {
 }
 
 export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
+  "tunnel-entrance": {
+    draw: drawTunnelEntrance,
+    textureSize: 64,
+    displaySize: 48,
+    selectionRadius: 22,
+    hitRadius: 600,
+    symbol: "↔",
+  },
   soldier: {
     draw: drawSoldier,
     textureSize: 64,

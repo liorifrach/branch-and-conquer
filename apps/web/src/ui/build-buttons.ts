@@ -14,6 +14,7 @@ import {
   repairCheck,
   repairCooldownRemaining,
   repairPrice,
+  tunnelRefund,
 } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { placingBuilding, togglePlacement } from "../input/building";
@@ -106,7 +107,7 @@ export function updateBuildButtons(selected: Entity[]): void {
     const def = DEFINITIONS[site.kind];
     cancel.disabled = !active;
     $("cancel-build-refund").textContent =
-      `+◆ ${Math.floor((def.cost * site.construction) / def.buildTicks)}`;
+      `+◆ ${site.kind === "tunnel-entrance" ? tunnelRefund(view.state, site.id) : Math.floor((def.cost * site.construction) / def.buildTicks)}`;
   }
   const building = selectedOwnBuilding();
   const repair = $<HTMLButtonElement>("repair");

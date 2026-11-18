@@ -112,6 +112,12 @@ The plane drops on the selected tile and each horizontal neighbor. Each missile 
 
 The in-game **Field manual** has the full controls. Current play targets desktop keyboard and mouse in a modern browser with WebGL graphics available. The Canvas battlefield renderer is not supported. If graphics cannot start, the game shows browser/acceleration guidance and a Retry action.
 
+## Shared tunnels
+
+Select headquarters and choose **Build shared tunnel**, then click two entrance tiles. The horizontal-then-vertical route costs **20 credits per underground block**, excluding entrances; the preview shows the total before purchase. The first entrance stays near your headquarters and both take 10 seconds to finish. Both players can use the completed connection, although only its builder pays. Only ordinary Sentinels and Medics enter: select them and right-click either entrance. They move at **80% speed**, fight and heal inside their own tunnel, then continue and exit automatically. Route rings and the Shared tunnels panel show troops underground. Occupied exits wait; losing either entrance collapses the tunnel and returns survivors to their original side. Use attack mode to attack an enemy entrance. Canceling an unfinished entrance refunds the unbuilt fraction of the paid pair.
+
+See [the tunnel design](docs/decisions/005-shared-tunnel-combat.md) for placement, combat and snapshot rules.
+
 ## License and assets
 
 Original code and artwork are [MIT licensed](LICENSE). Check [asset attribution](ASSETS.md) and record the source and license whenever you add third-party assets.

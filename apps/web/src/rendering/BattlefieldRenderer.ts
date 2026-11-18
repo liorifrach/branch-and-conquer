@@ -12,6 +12,7 @@ import { TerrainRenderer } from "./TerrainRenderer";
 import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
+import { drawTunnels, drawTunnelPreview } from "./tunnels";
 export class BattlefieldRenderer {
   private ground: Phaser.GameObjects.Image;
   private readonly overlays: Phaser.GameObjects.Graphics;
@@ -68,6 +69,8 @@ export class BattlefieldRenderer {
       );
     }
     drawMines(g, state.mines);
+    drawTunnels(g, state, view.selected);
+    drawTunnelPreview(g, state);
     const placing = placingBuilding();
     if (placing) drawPlacementPreview(g, state, placing, hoveredTile());
     this.rally.render(g);

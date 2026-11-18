@@ -6,6 +6,7 @@ import type {
 } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { headquarters, distance } from "@bac/simulation";
+import { tunnelAssault } from "./tunnel-routes";
 
 /** The opponent keeps at most one tank per this many fighters. */
 const FIGHTERS_PER_TANK = 4;
@@ -22,7 +23,10 @@ export class SkirmishOpponent implements OpponentStrategy {
     const units = state.entities.filter((e) => e.owner === playerId);
     const harvesters = units.filter((e) => e.kind === "harvester");
     const fighters = units.filter(
-      (e) => DEFINITIONS[e.kind].behavior === "combat",
+      (e) =>
+        !e.tunnel &&
+        e.order.type !== "enter-tunnel" &&
+        DEFINITIONS[e.kind].behavior === "combat",
     );
     const queued = (kind: string) =>
       hq.queue.filter((p) => p.kind === kind).length;
@@ -45,7 +49,7 @@ export class SkirmishOpponent implements OpponentStrategy {
     )
       result.push({ ...base, type: "produce", headquartersId: hq.id, kind });
     const threat = state.entities.find(
-      (e) => e.owner !== playerId && distance(e, hq) < 6500,
+      (e) => !e.tunnel && e.owner !== playerId && distance(e, hq) < 6500,
     );
     const attack =
       state.tick >= 1800 && state.tick % 600 === 0 && fighters.length >= 4;
@@ -57,6 +61,8 @@ export class SkirmishOpponent implements OpponentStrategy {
         entityIds: idle.map((e) => e.id),
         targetId: threat.id,
       });
+    else if (attack && state.tunnels.length)
+      result.push(...tunnelAssault(state, playerId, fighters, enemy));
     else if (attack)
       result.push({
         ...base,

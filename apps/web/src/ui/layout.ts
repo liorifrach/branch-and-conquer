@@ -9,6 +9,7 @@ import { fullscreenButton } from "./fullscreen";
 import { settingsDialog } from "./settings-dialog";
 import { almanacDialog } from "./almanac";
 import { idleHarvestersButton } from "./idle-harvesters-button";
+import { tunnelMarkup } from "./tunnel-panel";
 export function mountLayout(root: HTMLElement): void {
   root.innerHTML = `
   <header class="topbar">
@@ -32,6 +33,7 @@ export function mountLayout(root: HTMLElement): void {
     <aside class="sidebar" aria-label="Command panel">
       <div class="sidebar-header"><span class="eyebrow">BLUE COMMAND</span><span id="match-time">00:00</span></div>
       <section class="selection-panel">
+        <section id="tunnel-panel" aria-label="Tunnel routes and underground troops" hidden></section>
         <div class="selection-title"><h1 id="selection-title">Your forces</h1><span id="selection-count">00</span></div>
         <div class="portrait-wrap"><canvas id="portrait" hidden></canvas><span id="portrait-placeholder">⌖</span><span class="portrait-team">BLUE DIVISION</span></div>
         <p id="selection-description">Select a unit on the battlefield, or return to your headquarters.</p>
@@ -42,6 +44,7 @@ export function mountLayout(root: HTMLElement): void {
         <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button><button id="airstrike" aria-pressed="false" hidden><span>Airstrike</span><span>◆ ${AIRSTRIKE_COST}</span></button>${buildButtons()}${sellButton()}</div>
       </section>
       <section class="production-panel">
+        ${tunnelMarkup()}
         <div class="section-heading"><h2>Base production</h2><span id="population">4 / 60</span></div>
         ${productionButtons()}
         <div class="queue-heading"><span>PRODUCTION QUEUE</span><span id="queue-count">0 / 5</span></div>

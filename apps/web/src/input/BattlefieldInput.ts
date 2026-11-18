@@ -9,6 +9,12 @@ import {
   updatePlacementHover,
 } from "./building";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
+import {
+  cancelTunnelPlacement,
+  handleTunnelPlacementClick,
+  placingTunnel,
+  updateTunnelHover,
+} from "./tunnels";
 import { view, issue } from "../game/session";
 import { onSilhouette } from "../art/units3d";
 import { pickAt } from "./pick";
@@ -124,6 +130,11 @@ export class BattlefieldInput {
         view.message = "Airstrike cancelled.";
         return;
       }
+      if (placingTunnel()) {
+        cancelTunnelPlacement();
+        view.message = "Tunnel construction cancelled.";
+        return;
+      }
       if (placingBuilding()) {
         cancelPlacement();
         view.message = "Construction cancelled.";
@@ -199,6 +210,7 @@ export class BattlefieldInput {
     else recallControlGroup(slot);
   }
   reset(): void {
+    cancelTunnelPlacement();
     cancelAirstrike();
     cancelPlacement();
     this.pointerStart = null;
@@ -207,7 +219,7 @@ export class BattlefieldInput {
   }
   /** Recalculate after camera changes even when the mouse has not moved. */
   updatePlacement(): void {
-    if (!placingBuilding()) return;
+    if (!placingBuilding() && !placingTunnel()) return;
     const pointer = this.pointerClient;
     const canvas = this.scene.game.canvas;
     if (
@@ -215,6 +227,7 @@ export class BattlefieldInput {
       document.elementFromPoint(pointer.x, pointer.y) !== canvas
     ) {
       updatePlacementHover(undefined);
+      updateTunnelHover(undefined);
       return;
     }
     const camera = this.scene.cameras.main;
@@ -236,6 +249,7 @@ export class BattlefieldInput {
     const x = this.scene.scale.transformX(pointer.x + window.scrollX);
     const y = this.scene.scale.transformY(pointer.y + window.scrollY);
     updatePlacementHover(this.roundWorld(matrix.applyInverse(x, y)));
+    updateTunnelHover(this.roundWorld(matrix.applyInverse(x, y)));
   }
   private roundWorld(world: Point): Point {
     return { x: Math.round(world.x / scale), y: Math.round(world.y / scale) };
@@ -255,6 +269,11 @@ export class BattlefieldInput {
     const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
     const destination = this.roundWorld(world);
     if (
+      handleTunnelPlacementClick(
+        start.button,
+        Boolean(this.box),
+        destination,
+      ) ||
       handlePlacementClick(start.button, Boolean(this.box), destination) ||
       handleAirstrikeClick(start.button, Boolean(this.box), destination)
     ) {
@@ -268,6 +287,7 @@ export class BattlefieldInput {
           (e) =>
             e.owner === 0 &&
             isUnit(e) &&
+            !e.tunnel &&
             e.x * scale >= box.x &&
             e.x * scale <= box.x + box.width &&
             e.y * scale >= box.y &&
@@ -308,6 +328,18 @@ export class BattlefieldInput {
         return;
       }
       view.message = "Select units before issuing an order.";
+      return;
+    }
+    if (
+      start.button === 2 &&
+      !view.attackMode &&
+      target?.kind === "tunnel-entrance"
+    ) {
+      issue({
+        type: "enter-tunnel",
+        entityIds: units.map((e) => e.id),
+        entranceId: target.id,
+      });
       return;
     }
     if (

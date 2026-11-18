@@ -9,7 +9,7 @@ export const ARRIVAL_DISTANCE = 160;
 export function occupiedTiles(state: GameState, entity: Entity): Set<number> {
   return new Set(
     state.entities
-      .filter((e) => e.id !== entity.id && isUnit(e))
+      .filter((e) => e.id !== entity.id && !e.tunnel && isUnit(e))
       .map(
         (e) =>
           Math.floor(e.y / TILE) * state.map.width + Math.floor(e.x / TILE),
@@ -64,6 +64,7 @@ export function move(
     return !state.entities.some(
       (e) =>
         e.id !== entity.id &&
+        !e.tunnel &&
         isUnit(e) &&
         Math.hypot(e.x - x, e.y - y) <
           DEFINITIONS[e.kind].radius + DEFINITIONS[entity.kind].radius,

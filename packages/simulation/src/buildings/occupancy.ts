@@ -40,6 +40,7 @@ export function footprintCovers(
  * splash damage) use this so multi-tile buildings are hit on every tile.
  */
 export function occupiesTile(entity: Entity, x: number, y: number): boolean {
+  if (entity.tunnel) return false;
   if (isBuilding(entity)) return footprintCovers(entity, x, y);
   const tile = tileOf(entity);
   return tile.tileX === x && tile.tileY === y;

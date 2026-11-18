@@ -4,6 +4,7 @@ import { isUnit } from "@bac/simulation";
 import { view } from "../game/session";
 import { settings, updateSettings } from "../settings";
 import { $ } from "./dom";
+import { placingTunnel } from "../input/tunnels";
 
 export function bindControlHint(): void {
   const toggle = $("toggle-control-hint");
@@ -17,6 +18,12 @@ function nextAction(
   airstrike: boolean,
   placement: boolean,
 ): string {
+  if (placingTunnel())
+    return "Choose two entrances to preview the tunnel price. Both sides can enter. Esc cancels.";
+  if (selected.length && selected.every((e) => e.tunnel))
+    return "Underground troops fight en route and exit automatically.";
+  if (selected.length === 1 && selected[0]?.kind === "tunnel-entrance")
+    return "Right-click this entrance with Sentinels or Medics to travel. The enemy can use it too. E enables an attack on an enemy entrance.";
   if (airstrike) return "Click the center of the airstrike. Esc cancels.";
   if (placement)
     return "Click open ground near headquarters to build. Esc cancels.";

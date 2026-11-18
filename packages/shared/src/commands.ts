@@ -1,5 +1,6 @@
 import type { PlayerId, Point } from "./world";
 import type { ConstructibleKind, UnitKind } from "./entities";
+import type { TunnelTile } from "./tunnels";
 
 export interface CommandBase {
   playerId: PlayerId;
@@ -7,6 +8,12 @@ export interface CommandBase {
 }
 
 export type GameCommand =
+  | (CommandBase & { type: "build-tunnel"; start: TunnelTile; end: TunnelTile })
+  | (CommandBase & {
+      type: "enter-tunnel";
+      entityIds: number[];
+      entranceId: number;
+    })
   | (CommandBase & { type: "place-mine"; sentinelId: number })
   | (CommandBase & {
       type: "airstrike";

@@ -18,6 +18,7 @@ export function pickAt(
 ): Entity | undefined {
   const reach = (e: Entity) => clickDistance(e, point);
   return [...entities]
+    .filter((e) => !e.tunnel)
     .sort((a, b) => reach(a) - reach(b))
     .find(
       (e) =>

@@ -26,10 +26,10 @@ export function redirectBlockedDestinations(
   const key = ({ tileX, tileY }: Tile) => tileY * state.map.width + tileX;
   const blocked = new Set(footprint.map(key));
   const units = state.entities.filter(
-    (unit) => unit.health > 0 && isUnit(unit),
+    (unit) => unit.health > 0 && !unit.tunnel && isUnit(unit),
   );
   const affected = orderedUnits.filter((unit) => {
-    if (unit.health <= 0 || !isUnit(unit)) return false;
+    if (unit.health <= 0 || unit.tunnel || !isUnit(unit)) return false;
     const order = travelOrder(unit);
     return order && blocked.has(key(tileOf(order.destination)));
   });

@@ -58,6 +58,10 @@ export class EntityRenderer {
         this.shieldBreakTick.delete(id);
       }
     for (const entity of state.entities) {
+      if (entity.tunnel) {
+        this.sprites.get(entity.id)?.setVisible(false);
+        continue;
+      }
       // Pre-rendered 3D sprites use one frame per direction instead of rotating.
       const sheet = entitySheet(entity.kind);
       let sprite = this.sprites.get(entity.id);
@@ -73,6 +77,7 @@ export class EntityRenderer {
         this.sprites.set(entity.id, sprite);
       }
       const previous = previousPositions.get(entity.id) ?? entity;
+      sprite.setVisible(true);
       const x = (previous.x + (entity.x - previous.x) * interpolation) * scale,
         y = (previous.y + (entity.y - previous.y) * interpolation) * scale;
       const size = sheet?.displaySize ?? PRESENTATION[entity.kind].displaySize;

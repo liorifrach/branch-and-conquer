@@ -1,4 +1,5 @@
 import type { PlayerId, Point } from "./world";
+import type { TunnelTransit } from "./tunnels";
 
 export type EntityKind =
   | "headquarters"
@@ -9,16 +10,21 @@ export type EntityKind =
   | "harvester"
   | "turret"
   | "sniper-tower"
+  | "tunnel-entrance"
   | "medic";
 
 /** Stationary kinds that occupy tiles and block movement. */
-export type BuildingKind = "headquarters" | "turret" | "sniper-tower";
+export type BuildingKind =
+  "headquarters" | "turret" | "sniper-tower" | "tunnel-entrance";
 
 /** Mobile kinds produced at the headquarters. */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;
 
 /** Buildings players can place on the battlefield. */
-export type ConstructibleKind = Exclude<BuildingKind, "headquarters">;
+export type ConstructibleKind = Exclude<
+  BuildingKind,
+  "headquarters" | "tunnel-entrance"
+>;
 
 export interface UnitDefinition {
   name: string;
@@ -39,6 +45,7 @@ export interface UnitDefinition {
 
 export type Order =
   | { type: "idle" }
+  | { type: "enter-tunnel"; entranceId: number }
   | { type: "move" | "attack-move"; destination: Point }
   | { type: "attack"; targetId: number }
   | { type: "escort"; targetId: number }
@@ -52,6 +59,8 @@ export interface Production {
 }
 
 export interface Entity extends Point {
+  /** Absent on the surface; serializable underground position and destination. */
+  tunnel?: TunnelTransit;
   id: number;
   owner: PlayerId;
   kind: EntityKind;

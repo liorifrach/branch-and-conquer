@@ -15,6 +15,7 @@ import { describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
 import { drawPortrait } from "../art/portraits";
 import { updateControlHint } from "./control-hint";
+import { placingTunnel } from "../input/tunnels";
 export class SelectionPanel {
   private portraitKey = "";
   constructor(private readonly scene: Phaser.Scene) {}
@@ -29,7 +30,9 @@ export class SelectionPanel {
     $("selection-count").textContent = String(selected.length).padStart(2, "0");
     $("selection-description").textContent = first
       ? selected.length > 1
-        ? "Move together. Right click an enemy to engage."
+        ? selected.every((e) => e.tunnel)
+          ? "Underground squad · fights en route and exits automatically"
+          : "Move together. Right click an enemy to engage."
         : describeOrder(first)
       : "Select a unit on the battlefield, or return to your headquarters.";
     const health = selected.reduce((sum, e) => sum + e.health, 0),
@@ -67,6 +70,7 @@ export class SelectionPanel {
     const mine = $<HTMLButtonElement>("place-mine");
     mine.hidden =
       selected.length !== 1 ||
+      !!first?.tunnel ||
       (first?.kind !== "soldier" && first?.kind !== "shielded-sentinel");
     if (!mine.hidden && first) {
       const result = validateCommand(view.state, {
@@ -86,7 +90,7 @@ export class SelectionPanel {
     const airstrike = $<HTMLButtonElement>("airstrike");
     airstrike.hidden = selected.length !== 1 || first?.kind !== "headquarters";
     const targeting = targetingAirstrike();
-    const placement = placingBuilding();
+    const placement = placingBuilding() || placingTunnel();
     updateControlHint(selected, targeting, !!placement);
     airstrike.setAttribute("aria-pressed", String(targeting));
     airstrike.classList.toggle("active", targeting);
@@ -107,11 +111,15 @@ export class SelectionPanel {
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
     $<HTMLButtonElement>("attack-move").disabled =
-      !selected.some((e) => isUnit(e) && DEFINITIONS[e.kind].damage > 0) ||
+      !selected.some(
+        (e) => !e.tunnel && isUnit(e) && DEFINITIONS[e.kind].damage > 0,
+      ) ||
       view.paused ||
       !view.started;
     $<HTMLButtonElement>("stop").disabled =
-      !selected.some(isUnit) || view.paused || !view.started;
+      !selected.some((e) => !e.tunnel && isUnit(e)) ||
+      view.paused ||
+      !view.started;
     $("attack-move").classList.toggle("active", view.attackMode);
     $("game").classList.toggle(
       "attack-cursor",

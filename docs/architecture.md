@@ -80,6 +80,12 @@ The 40×28 map uses deterministic breadth-first shortest paths on a uniform-cost
 
 This implementation has limits worth considering when proposing navigation work: it has no formation planner, routes can be inefficient in dense traffic, and an open tile in a disconnected area can remain unreachable until the order is replaced or stopped. Move and attack-move orders aimed at rock or a building footprint resolve to a nearby open tile and complete there. Establish a reproducible scenario before treating a particular interaction as a confirmed defect.
 
+## Shared tunnels
+
+`GameState.tunnels` holds the paid route and entrance IDs; optional `Entity.tunnel` holds integer underground progress and the original entrance. `tunnels/construction.ts` owns atomic pair pricing, validation and refunds. `tunnels/transit.ts` owns approach, slowed movement, same-connection combat, automatic exits and collapse recovery. Entrances are buildings but are excluded from ordinary individually constructible kinds.
+
+`layers.ts` separates each connection from the surface and from other connections. Targeting, healing, collision, production exits, formation reservations, placement and area effects must preserve that separation; underground units still count toward population. The browser previews the same quote as validation, then draws route markers and a shared-access panel. The opponent can submit the same legal entry command. See [the tunnel decision](decisions/005-shared-tunnel-combat.md) for complete lifecycle, compatibility and validation rules.
+
 ## Browser graphics support
 
 The battlefield requires WebGL. Renderer startup acquires the context that Phaser will use and selects `Phaser.WEBGL` explicitly; there is no Canvas fallback. Null, rejected or already-lost contexts show an accessible support message with a full-page Retry before match controls, UI timers, the minimap loop or development observations are installed. The existing Phaser handling of context loss during a running match is unchanged. Headless verification uses software WebGL, while the unavailable-device scenarios deliberately disable or reject context creation. Canvas feature parity is outside the supported platform contract.

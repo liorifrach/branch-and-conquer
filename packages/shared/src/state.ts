@@ -1,6 +1,7 @@
 import type { PlayerId, Point, Battlefield } from "./world";
 import type { Entity } from "./entities";
 import type { GameCommand } from "./commands";
+import type { TunnelConnection } from "./tunnels";
 
 export interface PlayerState {
   credits: number;
@@ -12,6 +13,8 @@ export interface PlayerState {
 }
 
 export interface BattleEvent {
+  /** Present for underground events; never drawn as surface gunfire. */
+  tunnelId?: number;
   tick: number;
   type:
     | "shot"
@@ -42,6 +45,7 @@ export interface AirstrikeFlight {
 }
 
 export interface GameState {
+  tunnels: TunnelConnection[];
   airstrikes: AirstrikeFlight[];
   mines: CrystalMine[];
   version: 1;

@@ -27,6 +27,7 @@ export function production(state: GameState, hq: Entity): void {
     const occupied = state.entities.some(
       (entity) =>
         isUnit(entity) &&
+        !entity.tunnel &&
         distance(entity, candidate) <
           DEFINITIONS[entity.kind].radius + DEFINITIONS[item.kind].radius,
     );

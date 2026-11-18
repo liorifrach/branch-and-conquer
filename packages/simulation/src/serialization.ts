@@ -1,5 +1,6 @@
 import type { GameState } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
+import { restoreTunnels } from "./tunnels/snapshots";
 
 export function serialize(state: GameState): string {
   return JSON.stringify(state);
@@ -91,6 +92,7 @@ export function restore(snapshot: string): GameState {
       throw new Error("Unsupported or invalid snapshot");
   }
   restoreProductionIds(state);
+  restoreTunnels(state);
   for (const player of state.players) player.nextBuildTick ??= 0;
   return state;
 }

@@ -5,6 +5,7 @@ import { MatchPanel } from "./MatchPanel";
 import { SelectionPanel } from "./SelectionPanel";
 import { ProductionPanel } from "./ProductionPanel";
 import { ControlGroupPanel } from "./ControlGroupPanel";
+import { updateTunnelPanel } from "./tunnel-panel";
 export class CommandPanel {
   private readonly match = new MatchPanel();
   private readonly selection: SelectionPanel;
@@ -23,5 +24,6 @@ export class CommandPanel {
     );
     this.production.update(state, hq);
     this.controlGroups.update();
+    updateTunnelPanel();
   }
 }

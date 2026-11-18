@@ -21,6 +21,9 @@ import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
 import { repairCheck } from "../buildings/repair";
 import { validateSell } from "./sell";
+import { tunnelQuote } from "../tunnels/construction";
+import { validateTunnelEntry } from "../tunnels/transit";
+import { sameBattlefield } from "../layers";
 
 export function validateCommand(
   state: GameState,
@@ -32,6 +35,8 @@ export function validateCommand(
     return { ok: false, reason: "Invalid command." };
   const c = input as Record<string, unknown>;
   const fields: Record<string, string[]> = {
+    "build-tunnel": ["start", "end"],
+    "enter-tunnel": ["entityIds", "entranceId"],
     produce: ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
     airstrike: ["headquartersId", "tileX", "tileY"],
@@ -69,6 +74,10 @@ export function validateCommand(
     return { ok: false, reason: "Invalid player or command tick." };
   if (state.commands.length >= 512)
     return { ok: false, reason: "Command queue is full." };
+  if (c.type === "build-tunnel")
+    return tunnelQuote(state, c.playerId, c.start, c.end);
+  if (c.type === "enter-tunnel")
+    return validateTunnelEntry(state, c.playerId, c.entityIds, c.entranceId);
   if (c.type === "airstrike") {
     if (!validStrikeTile(state, c.tileX, c.tileY))
       return { ok: false, reason: "Choose a tile inside the battlefield." };
@@ -135,6 +144,11 @@ export function validateCommand(
   );
   if (units.some((e) => !e || e.owner !== c.playerId || !isUnit(e)))
     return { ok: false, reason: "Orders require your own units." };
+  if (units.some((e) => e?.tunnel))
+    return {
+      ok: false,
+      reason: "Underground units automatically continue to the opposite exit.",
+    };
   if (
     c.type === "escort" &&
     (!escortTarget(state, c.playerId, c.targetId) ||
@@ -172,6 +186,11 @@ export function validateCommand(
     units.some((e) => DEFINITIONS[e!.kind].damage <= 0)
   )
     return { ok: false, reason: "Selected units cannot attack." };
+  if (c.type === "attack") {
+    const target = state.entities.find((e) => e.id === c.targetId);
+    if (target && units.some((e) => !sameBattlefield(e!, target)))
+      return { ok: false, reason: "That target is underground." };
+  }
   if (
     c.type === "harvest" &&
     (units.some((e) => DEFINITIONS[e!.kind].behavior !== "harvest") ||

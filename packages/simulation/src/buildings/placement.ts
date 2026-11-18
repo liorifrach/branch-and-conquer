@@ -58,15 +58,19 @@ export function footprintTiles(
 export function siteCheck(
   state: Readonly<GameState>,
   owner: PlayerId,
-  kind: ConstructibleKind,
+  kind: Exclude<BuildingKind, "headquarters">,
   tileX: number,
   tileY: number,
+  { withinBuildRadius = true }: { withinBuildRadius?: boolean } = {},
 ): CommandResult {
   const { width, height, terrain } = state.map;
   const hq = headquarters(state, owner);
   if (!hq) return { ok: false, reason: "Your headquarters is required." };
   const home = tileOf(hq);
-  if (Math.hypot(tileX - home.tileX, tileY - home.tileY) > BUILD_RADIUS_TILES)
+  if (
+    withinBuildRadius &&
+    Math.hypot(tileX - home.tileX, tileY - home.tileY) > BUILD_RADIUS_TILES
+  )
     return { ok: false, reason: "Too far from your headquarters." };
   // New recruits are ordered to the rally tile; a building there would leave
   // them pushing against it forever.
@@ -107,7 +111,7 @@ export function siteCheck(
       return { ok: false, reason: "Crystals are in the way." };
     if (
       state.entities.some((e) => {
-        if (!isUnit(e) || e.health <= 0) return false;
+        if (!isUnit(e) || e.tunnel || e.health <= 0) return false;
         const t = tileOf(e);
         return t.tileX === x && t.tileY === y;
       })
@@ -235,7 +239,11 @@ export function buildReadiness(
     };
   if (
     includeQueued &&
-    state.commands.some((c) => c.type === "build" && c.playerId === owner)
+    state.commands.some(
+      (c) =>
+        (c.type === "build" || c.type === "build-tunnel") &&
+        c.playerId === owner,
+    )
   )
     return { ok: false, reason: "Construction is already ordered." };
   const credits = includeQueued

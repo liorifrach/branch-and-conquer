@@ -29,6 +29,7 @@ export const FOOTPRINT: Record<BuildingKind, number> = {
   headquarters: 1,
   turret: 0,
   "sniper-tower": 0,
+  "tunnel-entrance": 0,
 };
 
 export function isBuildingKind(kind: EntityKind): kind is BuildingKind {
@@ -39,7 +40,9 @@ export const CONSTRUCTIBLE_KINDS = (
   Object.keys(DEFINITIONS) as EntityKind[]
 ).filter(
   (kind): kind is ConstructibleKind =>
-    isBuildingKind(kind) && kind !== "headquarters",
+    isBuildingKind(kind) &&
+    kind !== "headquarters" &&
+    kind !== "tunnel-entrance",
 );
 
 export function isConstructibleKind(

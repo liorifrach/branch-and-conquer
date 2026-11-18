@@ -37,6 +37,7 @@ export class EffectsRenderer {
     // unit's shots look or sound.
     for (const e of state.entities) this.kinds.set(e.id, e.kind);
     for (const event of state.events) {
+      if (event.tunnelId !== undefined) continue;
       const age = state.tick - event.tick;
       const x = event.to.x * scale,
         y = event.to.y * scale;

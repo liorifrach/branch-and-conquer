@@ -28,6 +28,7 @@ function placement(
     (e) =>
       e.id === sentinelId &&
       e.owner === owner &&
+      !e.tunnel &&
       (e.kind === "soldier" || e.kind === "shielded-sentinel") &&
       e.health > 0,
   );
@@ -89,6 +90,7 @@ export function resolveMines(
       (e) =>
         e.owner !== mine.owner &&
         isUnit(e) &&
+        !e.tunnel &&
         e.health > 0 &&
         sameTile(e, mine.tileX, mine.tileY),
     );

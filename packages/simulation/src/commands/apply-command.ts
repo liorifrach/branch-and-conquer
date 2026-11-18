@@ -12,8 +12,20 @@ import { cancelBuilding, placeBuilding } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
 import { startRepair } from "../buildings/repair";
 import { sellEntities } from "./sell";
+import { buildTunnel } from "../tunnels/construction";
+import { orderTunnelEntry } from "../tunnels/transit";
+import { sameBattlefield } from "../layers";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
+  if (command.type === "build-tunnel")
+    return buildTunnel(state, command.playerId, command.start, command.end);
+  if (command.type === "enter-tunnel")
+    return orderTunnelEntry(
+      state,
+      command.playerId,
+      command.entityIds,
+      command.entranceId,
+    );
   if (command.type === "place-mine")
     return placeMine(state, command.playerId, command.sentinelId);
   if (command.type === "airstrike") return scheduleAirstrike(state, command);
@@ -62,7 +74,8 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   const entities = [...new Set(command.entityIds)]
     .map((id) => state.entities.find((e) => e.id === id))
     .filter(
-      (e): e is Entity => !!e && e.owner === command.playerId && isUnit(e),
+      (e): e is Entity =>
+        !!e && !e.tunnel && e.owner === command.playerId && isUnit(e),
     );
   if (command.type === "move" || command.type === "attack-move")
     return applyMoveOrders(state, command, entities);
@@ -72,7 +85,13 @@ export function applyCommand(state: GameState, command: GameCommand): void {
         setOrder(entity, { type: "idle" });
         break;
       case "attack":
-        if (DEFINITIONS[entity.kind].damage > 0)
+        if (
+          DEFINITIONS[entity.kind].damage > 0 &&
+          state.entities.some(
+            (target) =>
+              target.id === command.targetId && sameBattlefield(entity, target),
+          )
+        )
           setOrder(entity, { type: "attack", targetId: command.targetId });
         break;
       case "escort":

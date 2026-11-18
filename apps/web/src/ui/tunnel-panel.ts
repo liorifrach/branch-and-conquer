@@ -1,0 +1,101 @@
+import {
+  DEFINITIONS,
+  TUNNEL_SPEED_PERCENT,
+  TUNNEL_TILE_COST,
+  tunnelLength,
+} from "@bac/content";
+import { TICKS_PER_SECOND } from "@bac/shared";
+import { tunnelOpen, tunnelReadiness, tunnelQuote } from "@bac/simulation";
+import { view } from "../game/session";
+import {
+  placingTunnel,
+  toggleTunnelPlacement,
+  tunnelPlacement,
+} from "../input/tunnels";
+import { $ } from "./dom";
+
+export function tunnelMarkup(): string {
+  return `<button id="build-tunnel" class="build-button" type="button" aria-pressed="false" hidden><span>Build shared tunnel</span><span>${TUNNEL_TILE_COST}/block</span></button>`;
+}
+
+export function bindTunnelControls(): void {
+  $("build-tunnel").addEventListener("click", toggleTunnelPlacement);
+}
+
+export function updateTunnelPanel(): void {
+  const button = $<HTMLButtonElement>("build-tunnel");
+  button.hidden =
+    view.selected.length !== 1 ||
+    !view.state.entities.some(
+      (e) =>
+        e.id === view.selected[0] && e.owner === 0 && e.kind === "headquarters",
+    );
+  const ready = tunnelReadiness(view.state, 0);
+  button.disabled =
+    !view.started ||
+    view.paused ||
+    view.state.outcome !== "playing" ||
+    (!placingTunnel() && !ready.ok);
+  button.setAttribute("aria-pressed", String(placingTunnel()));
+  button.title = ready.ok
+    ? "Choose two entrances. Only Sentinels and Medics may enter; the enemy can use your tunnel too."
+    : ready.reason;
+  const panel = $("tunnel-panel");
+  panel.hidden =
+    !view.started || (!view.state.tunnels.length && !placingTunnel());
+  if (panel.hidden) return;
+  const { start, hover } = tunnelPlacement();
+  const quote =
+    start && hover ? tunnelQuote(view.state, 0, start, hover) : undefined;
+  let markup = `<h2>Shared tunnels</h2><p>Sentinel / Medic only · ${TUNNEL_SPEED_PERCENT}% speed · enemies may enter</p>`;
+  if (placingTunnel())
+    markup += `<p id="tunnel-quote">${quote?.ok && "cost" in quote ? `${quote.tiles} blocks × ${TUNNEL_TILE_COST} = ${quote.cost} credits` : "Choose two legal entrances to see the total price."}</p>`;
+  for (const t of view.state.tunnels) {
+    const units = view.state.entities.filter(
+      (e) => e.tunnel?.id === t.id && e.health > 0,
+    );
+    const fighting = view.state.events.some(
+      (e) =>
+        e.tunnelId === t.id &&
+        e.type === "shot" &&
+        view.state.tick - e.tick < 20,
+    );
+    const remaining = Math.max(
+      ...t.entrances.map(
+        (id) => view.state.entities.find((e) => e.id === id)?.construction ?? 0,
+      ),
+    );
+    const status = t.collapsed
+      ? "Collapsed · returning survivors"
+      : remaining
+        ? `Building · ${Math.ceil(remaining / TICKS_PER_SECOND)} s`
+        : fighting
+          ? "Fighting underground"
+          : tunnelOpen(view.state, t)
+            ? "Open · shared access"
+            : "Closed";
+    markup += `<div class="tunnel-summary" data-tunnel-id="${t.id}"><strong>${t.owner === 0 ? "Blue" : "Red"}-built tunnel · shared</strong><p>${status} · ${t.route.length - 2} blocks · ${t.cost} credits · ${units.length} inside</p>`;
+    for (const e of units.slice(0, 3)) {
+      const transit = e.tunnel!;
+      const left =
+        transit.entry === 0
+          ? tunnelLength(t.route) - transit.progress
+          : transit.progress;
+      const seconds = Math.ceil(
+        left /
+          Math.max(
+            1,
+            Math.floor(
+              (DEFINITIONS[e.kind].speed * TUNNEL_SPEED_PERCENT) / 100,
+            ),
+          ) /
+          TICKS_PER_SECOND,
+      );
+      markup += `<p class="tunnel-traveler">${e.owner === 0 ? "Blue" : "Red"} ${DEFINITIONS[e.kind].name} · ${Math.max(0, e.health)} HP · ${t.collapsed ? "Waiting for space at original entrance" : left === 0 ? "Waiting for exit" : `~${seconds} s to exit, excluding combat/waiting`}</p>`;
+    }
+    if (units.length > 3)
+      markup += `<p>+${units.length - 3} more underground</p>`;
+    markup += "</div>";
+  }
+  if (panel.innerHTML !== markup) panel.innerHTML = markup;
+}
