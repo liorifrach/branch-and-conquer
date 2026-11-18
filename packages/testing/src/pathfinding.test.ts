@@ -3,6 +3,9 @@ import {
   createGame,
   findPath,
   HARVESTER_UNSTICK_TICKS,
+  siteCheck,
+  tileOf,
+  walkable,
   hashState,
   headquarters,
   restore,
@@ -14,6 +17,7 @@ import {
 import { DEFINITIONS, tileCenter } from "@bac/content";
 import { TILE, type GameState, type Point } from "@bac/shared";
 import { advance } from "./index";
+import { productionExitTiles } from "../../simulation/src/systems/spawn-perimeter";
 
 const tile = (p: Point): [number, number] => [
   Math.floor(p.x / TILE),
@@ -213,6 +217,84 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
       advance(state, 1500);
       expect(state.players[owner].gathered).toBeGreaterThan(0);
     }
+  });
+
+  it("never ends up inside an enemy unit or a building, even after being stuck", () => {
+    // Walled in on all sides: own Sentinels to the east (it may slip through
+    // those once stuck), an enemy Harvester to the north, own Turrets to the
+    // south and west. It must never overlap the enemy or stand on a building.
+    const state = openField();
+    const harvester = spawnEntity(state, "harvester", 0, tileCenter(20, 10));
+    harvester.order = { type: "move", destination: tileCenter(20, 4) };
+    const enemy = spawnEntity(state, "harvester", 1, tileCenter(20, 9));
+    enemy.order = { type: "idle" };
+    for (const [x, y] of [
+      [19, 10],
+      [20, 11],
+    ] as const)
+      spawnEntity(state, "turret", 0, tileCenter(x, y));
+    spawnEntity(state, "soldier", 0, tileCenter(21, 10)).order = {
+      type: "idle",
+    };
+    const reach =
+      DEFINITIONS.harvester.radius + DEFINITIONS.harvester.radius - 1;
+    let unstuck = false;
+    for (let t = 0; t < 400; t++) {
+      step(state);
+      if (harvester.blockedTicks >= HARVESTER_UNSTICK_TICKS) unstuck = true;
+      expect(
+        Math.hypot(harvester.x - enemy.x, harvester.y - enemy.y),
+      ).toBeGreaterThan(reach);
+      const [x, y] = tile(harvester);
+      expect(walkable(state, x, y)).toBe(true);
+    }
+    expect(unstuck).toBe(true);
+  });
+
+  it("leaves building placement and production exits as they were", () => {
+    const state = createGame();
+    const hq = headquarters(state, 0)!;
+    // A Harvester standing on a site still blocks a building there.
+    const site = tileOf(hq);
+    const harvester = spawnEntity(
+      state,
+      "harvester",
+      0,
+      tileCenter(site.tileX + 4, site.tileY),
+    );
+    harvester.order = { type: "idle" };
+    expect(siteCheck(state, 0, "turret", site.tileX + 4, site.tileY).ok).toBe(
+      false,
+    );
+    // A Harvester parked on a production exit still makes a new unit spawn
+    // elsewhere instead of on top of it.
+    const exit = productionExitTiles(hq).next().value!;
+    Object.assign(harvester, tileCenter(exit.tileX, exit.tileY));
+    hq.queue = [{ kind: "soldier", remaining: 1, total: 1, id: 1 }];
+    step(state);
+    const recruit = state.entities.at(-1)!;
+    expect(recruit.kind).toBe("soldier");
+    expect(
+      Math.hypot(recruit.x - harvester.x, recruit.y - harvester.y),
+    ).toBeGreaterThanOrEqual(
+      DEFINITIONS.harvester.radius + DEFINITIONS.soldier.radius,
+    );
+  });
+
+  it("continues identically from a snapshot taken while slipping through", () => {
+    const state = openField();
+    const harvester = spawnEntity(state, "harvester", 0, tileCenter(5, 10));
+    harvester.order = { type: "move", destination: tileCenter(12, 10) };
+    for (const y of [9, 10, 11])
+      spawnEntity(state, "soldier", 0, tileCenter(8, y)).order = {
+        type: "idle",
+      };
+    while (harvester.blockedTicks < HARVESTER_UNSTICK_TICKS) step(state);
+    const copy = restore(serialize(state));
+    advance(state, 200);
+    advance(copy, 200);
+    expect(hashState(copy)).toBe(hashState(state));
+    expect(tile(harvester)).toEqual([12, 10]);
   });
 
   it("lets Harvesters sharing a field each earn about what one alone does", () => {
