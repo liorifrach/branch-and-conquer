@@ -7,6 +7,7 @@ import { setOrder } from "../orders";
 import { walkable } from "../pathfinding";
 import { productionExitTiles } from "./spawn-perimeter";
 import { isUnit } from "../buildings/occupancy";
+import { rallyPosition } from "./rally-formation";
 
 export function productionRefund(item: Production): number {
   return Math.floor(
@@ -37,7 +38,10 @@ export function production(state: GameState, hq: Entity): void {
   if (!position) return; // Ready units wait for a free exit; payment is never lost.
   const unit = spawnEntity(state, item.kind, hq.owner, position);
   if (DEFINITIONS[item.kind].behavior === "combat")
-    setOrder(unit, { type: "attack-move", destination: { ...hq.rally } });
+    setOrder(unit, {
+      type: "attack-move",
+      destination: rallyPosition(state, hq, unit),
+    });
   hq.queue.shift();
   state.players[hq.owner].produced++;
   event(state, "produced", unit, unit);

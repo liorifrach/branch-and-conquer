@@ -112,8 +112,7 @@ describe("building near the rally point", () => {
   it("keeps recruits usable: a build on the flag while they walk there is refused", () => {
     // The #77 reproduction: four Sentinels queued, then a Turret on the flag
     // while the first is still on its way. The refused build must leave the
-    // match exactly as if nobody had tried it. (Whether every recruit then
-    // reaches "idle" is #46's crowding, which #48 addresses separately.)
+    // match exactly as if nobody had tried it. Each recruit can settle in its own formation slot.
     const match = () => {
       const s = createGame();
       s.players[0].credits = 100_000;
@@ -132,12 +131,14 @@ describe("building near the rally point", () => {
     expect(turrets(s)).toHaveLength(0);
     const units = recruits(s, before, 0);
     expect(units).toHaveLength(4);
-    // Gathered at the flag rather than held off by a building.
+    // Gathered in separate slots near the flag rather than blocked by a building.
     const centre = headquarters(s, 0)!.rally;
-    for (const unit of units)
+    for (const unit of units) {
+      expect(unit.order.type).toBe("idle");
       expect(Math.hypot(unit.x - centre.x, unit.y - centre.y)).toBeLessThan(
-        TILE,
+        4 * TILE,
       );
+    }
   });
 
   it("allows the old flag tile once the flag moves, and new recruits gather at the new flag", () => {
@@ -156,10 +157,12 @@ describe("building near the rally point", () => {
     expect(units).toHaveLength(3);
     const centre = headquarters(s, 0)!.rally;
     expect(centre).toEqual(tileCenter(old.x, old.y + 3));
-    for (const unit of units)
+    for (const unit of units) {
+      expect(unit.order.type).toBe("idle");
       expect(Math.hypot(unit.x - centre.x, unit.y - centre.y)).toBeLessThan(
-        TILE,
+        4 * TILE,
       );
+    }
   });
 
   it("rechecks at execution: a flag moved onto the site earlier in the same tick refuses the build at no cost", () => {
@@ -178,13 +181,13 @@ describe("building near the rally point", () => {
     expect(s.players[0].nextBuildTick).toBe(0);
   });
 
-  it("documents the boundary: a recruit ordered to an old flag keeps that order if the tile is built on later", () => {
-    // Only the current flag is protected (#77 scope). A recruit already
-    // heading to a previous flag is not re-planned when a building takes
-    // that tile; this stays open in #77.
+  it("redirects a recruit to a tile next to a building placed on its old rally destination", () => {
     const s = createGame();
     s.players[0].credits = 100_000;
     const before = new Set(s.entities.map((e) => e.id));
+    // Keep this boundary case outside the production exits reserved by #48.
+    expect(setRally(s, 0, 10, 14).ok).toBe(true);
+    step(s);
     const old = rallyTile(s, 0);
     queueSentinels(s, 0, 1);
     advance(s, 100);
@@ -196,11 +199,22 @@ describe("building near the rally point", () => {
     expect(setRally(s, 0, old.x, old.y + 3).ok).toBe(true);
     step(s);
     expect(build(s, 0, old.x, old.y).ok).toBe(true);
-    advance(s, 1500);
-    expect(walking!.order).toEqual({
-      type: "attack-move",
-      destination: tileCenter(old.x, old.y),
-    });
+    step(s);
+    const order = walking!.order;
+    expect(order.type).toBe("attack-move");
+    if (order.type !== "attack-move") throw new Error("Expected attack-move");
+    expect(
+      Math.abs(Math.floor(order.destination.x / TILE) - old.x) +
+        Math.abs(Math.floor(order.destination.y / TILE) - old.y),
+    ).toBe(1);
+    advance(s, 200);
+    expect(walking!.order.type).toBe("idle");
+    expect(Math.floor(walking!.x / TILE)).toBe(
+      Math.floor(order.destination.x / TILE),
+    );
+    expect(Math.floor(walking!.y / TILE)).toBe(
+      Math.floor(order.destination.y / TILE),
+    );
   });
 
   it("continues identically from a snapshot taken after a refused build", () => {

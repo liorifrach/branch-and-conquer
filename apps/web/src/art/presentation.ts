@@ -6,6 +6,8 @@ import { drawTank } from "./units/tank";
 import { drawHeadquarters } from "./units/headquarters";
 import { drawTurret } from "./units/turret";
 import { drawSniperTower } from "./units/sniper-tower";
+import { drawMedic } from "./units/medic";
+import { drawArtillery } from "./units/artillery";
 
 interface EntityPresentation {
   draw(context: CanvasRenderingContext2D, accent: string): void;
@@ -22,7 +24,7 @@ interface EntityPresentation {
   /** Shows a ring around the barrel's pivot that fills until the next shot. */
   reloadRing?: boolean;
   /** `heavy` shots draw a thicker tracer and play a lower sound. */
-  tracer?: "light" | "heavy";
+  tracer?: "light" | "heavy" | "artillery";
 }
 
 export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
@@ -50,6 +52,23 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 21,
     hitRadius: 500,
     symbol: "◉",
+  },
+  artillery: {
+    draw: drawArtillery,
+    textureSize: 96,
+    displaySize: 72,
+    selectionRadius: 29,
+    hitRadius: 750,
+    symbol: "◉",
+    tracer: "artillery",
+  },
+  medic: {
+    draw: drawMedic,
+    textureSize: 64,
+    displaySize: 46,
+    selectionRadius: 19,
+    hitRadius: 500,
+    symbol: "✚",
   },
   harvester: {
     draw: drawHarvester,

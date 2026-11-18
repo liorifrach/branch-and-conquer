@@ -31,7 +31,7 @@ test.beforeEach(async ({ page }) => {
   await page.getByRole("button", { name: /^Resume/ }).click();
 });
 
-test("minimap right-click orders units without moving the camera", async ({
+test("minimap right-click orders units, sets HQ rally, and cancels targeting without moving camera", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -60,6 +60,31 @@ test("minimap right-click orders units without moving the camera", async ({
   expect(
     Math.hypot(hqAfter.x - hqBefore.x, hqAfter.y - hqBefore.y),
   ).toBeLessThan(4);
+
+  // Minimap right-click while HQ is selected sets rally without moving camera,
+  // and right-clicking minimap while targeting cancels targeting cleanly.
+  const hqPt = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  await page.mouse.click(hqPt.x, hqPt.y);
+  await minimap.click({
+    button: "right",
+    position: { x: box.width * 0.45, y: box.height * 0.6 },
+  });
+  await expect
+    .poll(async () => {
+      const s = await state(page);
+      return s.entities.find((e) => e.id === 1)!.rally.x;
+    })
+    .toBeGreaterThan(15_000);
+
+  const buildBtn = page.getByRole("button", { name: /Build Turret/ });
+  await buildBtn.click();
+  await expect(buildBtn).toHaveAttribute("aria-pressed", "true");
+  await minimap.click({
+    button: "right",
+    position: { x: box.width * 0.6, y: box.height * 0.3 },
+  });
+  await expect(buildBtn).toHaveAttribute("aria-pressed", "false");
+
   expect(errors).toEqual([]);
 });
 
@@ -76,13 +101,34 @@ test("Shift+right-click queues waypoints, double-click selects visible units of 
     .poll(() => page.evaluate(() => window.__BAC__!.snapshot().selected))
     .toEqual([3, 4, 5]);
 
+  // Shift+double-click Harvester adds it to the existing Sentinel selection
+  const harvesterPt = await page.evaluate(() =>
+    window.__BAC__!.screenPoint(2)!,
+  );
+  await page.keyboard.down("Shift");
+  await page.mouse.dblclick(harvesterPt.x, harvesterPt.y);
+  await page.keyboard.up("Shift");
+  await expect
+    .poll(() => page.evaluate(() => window.__BAC__!.snapshot().selected))
+    .toEqual([3, 4, 5, 2]);
+
   // Select Sentinel #3 individually and queue a 2-leg path with Shift + right-click
   await page.keyboard.press("Escape");
-  const s3 = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
-  await page.mouse.click(s3.x, s3.y);
+  const s3Start = await page.evaluate(() => {
+    const s = window.__BAC__!.snapshot().state;
+    const u = s.entities.find((e) => e.id === 3)!;
+    return {
+      screen: window.__BAC__!.screenPoint(3)!,
+      tx: Math.floor(u.x / 1000),
+      ty: Math.floor(u.y / 1000),
+    };
+  });
+  await page.mouse.click(s3Start.screen.x, s3Start.screen.y);
 
-  const leg1 = await tilePoint(page, 11, 13);
-  const leg2 = await tilePoint(page, 11, 16);
+  const targetTileX = s3Start.tx + 2;
+  const targetTileY = s3Start.ty + 2;
+  const leg1 = await tilePoint(page, s3Start.tx + 2, s3Start.ty);
+  const leg2 = await tilePoint(page, targetTileX, targetTileY);
   await page.mouse.click(leg1.x, leg1.y, { button: "right" });
   await page.keyboard.down("Shift");
   await page.mouse.click(leg2.x, leg2.y, { button: "right" });
@@ -101,12 +147,19 @@ test("Shift+right-click queues waypoints, double-click selects visible units of 
   const arrived = (await state(page)).entities.find((e) => e.id === 3)!;
   expect(arrived.order.type).toBe("idle");
   expect(arrived.waypoints ?? []).toEqual([]);
-  expect(Math.hypot(arrived.x - 11_500, arrived.y - 16_500)).toBeLessThan(350);
+  expect(
+    Math.hypot(
+      arrived.x - (targetTileX * 1000 + 500),
+      arrived.y - (targetTileY * 1000 + 500),
+    ),
+  ).toBeLessThan(350);
 
-  // Field manual documents all 3 new controls
+  // Field manual documents all new controls without losing Artillery/Sell
   await page.getByRole("button", { name: /^Resume/ }).click();
   await page.getByRole("button", { name: "How to play" }).click();
   const help = page.locator("#help-dialog");
+  await expect(help).toContainText("Artillery");
+  await expect(help).toContainText("Sell");
   await expect(help).toContainText("Double-click unit");
   await expect(help).toContainText("Shift + right click ground");
   await expect(help).toContainText("Right click minimap");

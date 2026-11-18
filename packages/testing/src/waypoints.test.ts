@@ -159,4 +159,55 @@ describe("queued movement waypoints", () => {
       true,
     );
   });
+
+  it("handles queued orders aimed at a building without dropping active waypoints", () => {
+    const state = createGame();
+    const hq = state.entities.find(
+      (e) => e.owner === 0 && e.kind === "headquarters",
+    )!;
+    const firstLeg = tileCenter(12, 12);
+
+    // Idle unit queued onto a building redirects its immediate order to a free edge tile.
+    expect(
+      submitCommand(state, {
+        type: "move",
+        playerId: 0,
+        tick: 0,
+        entityIds: [4],
+        destination: { x: hq.x, y: hq.y },
+        queued: true,
+      }).ok,
+    ).toBe(true);
+    // Moving unit queued onto a building keeps its current order and appends a walkable waypoint.
+    expect(
+      submitCommand(state, {
+        type: "move",
+        playerId: 0,
+        tick: 0,
+        entityIds: [3],
+        destination: firstLeg,
+      }).ok,
+    ).toBe(true);
+    expect(
+      submitCommand(state, {
+        type: "attack-move",
+        playerId: 0,
+        tick: 0,
+        entityIds: [3],
+        destination: { x: hq.x, y: hq.y },
+        queued: true,
+      }).ok,
+    ).toBe(true);
+
+    step(state);
+    const s3 = state.entities.find((e) => e.id === 3)!;
+    const s4 = state.entities.find((e) => e.id === 4)!;
+    expect(s4.order.type).toBe("move");
+    expect(
+      distance(s4.order.type === "move" ? s4.order.destination : s4, hq),
+    ).toBeGreaterThan(900);
+    expect(s3.order).toEqual({ type: "move", destination: firstLeg });
+    expect(s3.waypoints).toHaveLength(1);
+    expect(s3.waypoints![0]!.type).toBe("attack-move");
+  });
 });

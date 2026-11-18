@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import type { EntityKind, Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { distance, isUnit } from "@bac/simulation";
+import { distance, isBuilding, isUnit } from "@bac/simulation";
 import {
   cancelPlacement,
   handlePlacementClick,
@@ -16,9 +16,8 @@ import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
 import { selectedUnits, stopSelected } from "./selection";
 import { issueGroundOrder } from "./ground-order";
+import { focusedControl, isUsable } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
-
-const DOUBLE_CLICK_MS = 400;
 import {
   assignControlGroup,
   controlGroupSlot,
@@ -29,6 +28,8 @@ import {
   handleAirstrikeClick,
   targetingAirstrike,
 } from "./airstrike";
+
+const DOUBLE_CLICK_MS = 400;
 export class BattlefieldInput {
   keys!: Record<string, Phaser.Input.Keyboard.Key>;
   pointerStart: {
@@ -53,19 +54,35 @@ export class BattlefieldInput {
   }
   private bind(): void {
     this.scene.input.mouse?.disableContextMenu();
+    // Space is deliberately not a Phaser Key: a Key captures it, so a focused
+    // button or dialog could never receive it, and a Key also hides held-key
+    // repeats from the handler below, which must prevent each one's scroll.
     this.keys = this.scene.input.keyboard!.addKeys(
-      "W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,ESC,Q,H,F",
+      "W,A,S,D,UP,DOWN,LEFT,RIGHT,ESC,Q,H,F",
     ) as Record<string, Phaser.Input.Keyboard.Key>;
     this.scene.input.keyboard!.on("keydown-SPACE", (event: KeyboardEvent) => {
-      if ((event.target as HTMLElement)?.closest("button,dialog")) return;
+      // Decide each press once. Phaser may deliver it again later in the frame,
+      // after a native activation has hidden or closed the control it targeted.
+      if (!this.firstDelivery(event)) return;
+      // An enabled, visible focused button, summary or dialog handles Space itself.
+      const control = focusedControl(event.target);
+      if (control && isUsable(control)) return;
       event.preventDefault();
+      // A hidden or disabled control has not lost focus yet: release it, and
+      // count the press as the page's.
+      if (control) (event.target as HTMLElement).blur();
+      if (event.repeat) return;
       if (view.started && view.state.outcome === "playing")
         view.paused = !view.paused;
     });
     this.scene.input.keyboard!.on("keydown-E", (event: KeyboardEvent) => {
-      if (!event.repeat) toggleAttackMove();
+      if (event.repeat || !this.firstDelivery(event)) return;
+      toggleAttackMove();
     });
-    this.scene.input.keyboard!.on("keydown-X", () => stopSelected());
+    this.scene.input.keyboard!.on("keydown-X", (event: KeyboardEvent) => {
+      if (event.repeat || !this.firstDelivery(event)) return;
+      stopSelected();
+    });
     this.scene.input.keyboard!.on("keydown-H", () =>
       this.camera.focusHeadquarters(),
     );
@@ -132,7 +149,10 @@ export class BattlefieldInput {
       },
     );
   }
-  /** True only the first time Phaser delivers this event to a handler. */
+  /**
+   * True only the first time Phaser delivers this event to a guarded handler.
+   * The record is shared, so guard at most one handler per key.
+   */
   private firstDelivery(event: KeyboardEvent): boolean {
     if (this.handledKeys.has(event)) return false;
     this.handledKeys.add(event);
@@ -302,7 +322,13 @@ export class BattlefieldInput {
             entityIds: soldiers.map((e) => e.id),
             destination,
           });
-      } else issueGroundOrder(destination, p.event.shiftKey);
+      } else
+        issueGroundOrder(
+          target && isBuilding(target)
+            ? { x: target.x, y: target.y }
+            : destination,
+          p.event.shiftKey,
+        );
     }
     this.marker = { x: world.x, y: world.y, tick: view.state.tick };
     view.attackMode = false;

@@ -5,6 +5,7 @@ import { view } from "../game/session";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { muzzle } from "./buildings";
+import { drawArtilleryShot } from "./artillery-shot";
 
 const SHOT_LIFETIME = 8;
 const IMPACT_LIFETIME = 12;
@@ -41,6 +42,8 @@ export class EffectsRenderer {
         y = event.to.y * scale;
       const shooter =
         event.type === "shot" ? this.kinds.get(event.entityId) : undefined;
+      const artillery =
+        shooter !== undefined && PRESENTATION[shooter]?.tracer === "artillery";
       const heavy =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "heavy";
       if (event.type === "airstrike-impact" && age < 12) {
@@ -58,7 +61,9 @@ export class EffectsRenderer {
           : null) ?? { x: event.from.x * scale, y: event.from.y * scale };
         const fromX = start.x,
           fromY = start.y;
-        if (heavy && age < SHOT_LIFETIME) {
+        if (artillery) {
+          drawArtilleryShot(g, { x: fromX, y: fromY }, { x, y }, age, reduced);
+        } else if (heavy && age < SHOT_LIFETIME) {
           // A slow, heavy shot: a thick team-tinted trail with a bright core
           // that lingers, and a larger hit, so it reads apart from rifle fire.
           // The trail leaves from the end of the drawn barrel, when there is one.
@@ -97,6 +102,7 @@ export class EffectsRenderer {
           }
         }
         if (
+          !artillery &&
           !reduced &&
           age >= SHOT_LIFETIME &&
           age < SHOT_LIFETIME + IMPACT_LIFETIME
@@ -119,6 +125,14 @@ export class EffectsRenderer {
             );
           }
         }
+      }
+      if (event.type === "heal" && age < 10) {
+        const fade = (10 - age) / 10;
+        g.lineStyle(1.5, 0x8dffb0, fade * 0.8);
+        g.strokeCircle(x, y, reduced ? 9 : 5 + age * 0.8);
+        g.fillStyle(0x8dffb0, fade);
+        g.fillRect(x - 3, y - 1 - (reduced ? 0 : age), 6, 2);
+        g.fillRect(x - 1, y - 3 - (reduced ? 0 : age), 2, 6);
       }
       if (event.type === "destroyed" && age < DESTRUCTION_LIFETIME) {
         const progress = age / DESTRUCTION_LIFETIME,
@@ -149,7 +163,11 @@ export class EffectsRenderer {
           event.type === "destroyed" ||
           event.type === "produced")
       )
-        sound(event.type === "shot" && heavy ? "heavy-shot" : event.type);
+        sound(
+          event.type === "shot" && (heavy || artillery)
+            ? "heavy-shot"
+            : event.type,
+        );
     }
     // step() has finished every tick before state.tick when rendering begins.
     this.nextSoundTick = state.tick;
