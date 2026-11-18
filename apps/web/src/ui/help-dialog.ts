@@ -42,8 +42,9 @@ export function helpDialog(): string {
       <dt>1–9</dt><dd>Select a control group</dd>
       <dt>WASD / arrows</dt><dd>Pan the camera</dd>
       <dt>Click / drag minimap</dt><dd>Move the camera across the battlefield</dd>
-      <dt>Mouse wheel / H</dt><dd>Zoom / focus headquarters</dd>
+      <dt>Mouse wheel / H</dt><dd>Zoom toward the mouse pointer / focus headquarters</dd>
       <dt>B</dt><dd>Return to the view you left with H or the Headquarters button</dd>
+      <dt>Camera controls above the minimap</dt><dd>Use minus and plus to zoom around the center of your view; the percentage shows the current zoom. Fit map shows the whole battlefield and keeps it fitted when you resize, until you move or zoom again. Tab between these buttons and press Enter or Space to use them, including while paused or inspecting the final battlefield.</dd>
       <dt>Space / Escape</dt><dd>Pause / clear selection</dd>
       </dl>
     </section>

@@ -34,13 +34,22 @@ test("an action that only appears in an explanation returns its mouse gesture", 
   ]);
 });
 
-test("search finds the camera return shortcut from main", async ({ page }) => {
+test("search finds the camera return and zoom controls from main", async ({
+  page,
+}) => {
   await openFromMenu(page);
   await search(page).fill("return to the view");
   await expect(terms(page)).toHaveText(["B"]);
   await expect(descriptions(page)).toHaveText([
     "Return to the view you left with H or the Headquarters button",
   ]);
+  await search(page).fill("mouse pointer");
+  await expect(terms(page)).toHaveText(["Mouse wheel / H"]);
+  await search(page).fill("fit map");
+  await expect(terms(page)).toHaveText(["Camera controls above the minimap"]);
+  await expect(descriptions(page)).toContainText(
+    "Fit map shows the whole battlefield",
+  );
 });
 
 test("the sidebar action names lead to the attack-move and rally gestures", async ({

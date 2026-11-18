@@ -9,6 +9,7 @@ import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
 import { bindBuildButtons } from "./build-buttons";
 import { bindSellButton } from "./sell-button";
+import { bindReturnCargoButton } from "./return-cargo-button";
 import { bindResultInspection } from "./result-screen";
 import { bindMainMenu } from "./main-menu";
 import { bindFieldManual } from "./help-dialog";
@@ -55,6 +56,7 @@ export function bindControls(battle: BattleScene): void {
   $("airstrike").addEventListener("click", toggleAirstrike);
   bindBuildButtons();
   bindSellButton();
+  bindReturnCargoButton();
   $("attack-move").addEventListener("click", toggleAttackMove);
   for (const kind of UNIT_KINDS)
     $(`produce-${kind}`).addEventListener("click", () => {
