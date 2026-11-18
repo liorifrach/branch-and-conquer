@@ -209,7 +209,7 @@ test("keyboard focus takes over from a parked pointer, and Enter queues", async 
   await expect(page.locator("#queue")).toContainText(name(first!));
 });
 
-test("with the headquarters selected and a full queue, the grid stays whole and Cancel works", async ({
+test("with the headquarters selected and a full queue, the grid stays whole and a queued unit can be cancelled", async ({
   page,
 }) => {
   await start(page);
@@ -243,10 +243,19 @@ test("with the headquarters selected and a full queue, the grid stays whole and 
     expect(box.height).toBeCloseTo(first.height, 0);
     expect(box.width).toBeCloseTo(first.width, 0);
   }
-  const cancel = page.locator("#cancel-production");
+  // Each queued unit has its own Cancel (#162); the last row's is reached
+  // by scrolling the sidebar and removes that unit, keeping the others.
+  const last = page.locator("#queue .queue-item").nth(4);
+  const cancel = last.locator(".queue-cancel");
   await cancel.scrollIntoViewIfNeeded();
   await expect(cancel).toBeInViewport();
-  await expect(cancel).toHaveText(new RegExp(`^Cancel ${name(queued[4]!)}`));
+  await expect(cancel).toHaveAttribute(
+    "aria-label",
+    new RegExp(`^Cancel ${name(queued[4]!)} · Refund \\d+ credits$`),
+  );
   await cancel.click();
   await expect(page.locator("#queue-count")).toHaveText("4 / 5");
+  await expect(page.locator("#queue .queue-item strong")).toHaveText(
+    queued.slice(0, 4).map(name),
+  );
 });
