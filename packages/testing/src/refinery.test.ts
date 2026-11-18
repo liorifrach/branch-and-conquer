@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { DEFINITIONS, HARVEST_CAPACITY, tileCenter } from "@bac/content";
+import {
+  DEFINITIONS,
+  HARVEST_CAPACITY,
+  REPAIR_TICKS,
+  tileCenter,
+} from "@bac/content";
 import {
   createGame,
   hashState,
@@ -132,8 +137,8 @@ describe("Refinery expansion", () => {
     expect(state.players[0].credits).toBe(credits + HARVEST_CAPACITY);
   });
 
-  it("rejects depleted sites and sells a completed outpost beyond HQ range", () => {
-    const { state, deposit } = setup();
+  it("keeps an existing outpost active after depletion and supports repair and sale at the outpost", () => {
+    const { state, hq, deposit, harvester } = setup();
     expect(siteCheck(state, 0, "refinery", 20, 7)).toEqual({
       ok: false,
       reason: "Crystals are in the way.",
@@ -143,6 +148,32 @@ describe("Refinery expansion", () => {
     deposit.amount = 0;
     expect(siteCheck(state, 0, "refinery", 20, 10).ok).toBe(false);
     const refinery = spawnEntity(state, "refinery", 0, tileCenter(20, 10));
+    applyDamage(refinery, 80);
+    expect(
+      submitCommand(state, {
+        type: "repair",
+        playerId: 0,
+        buildingId: refinery.id,
+        tick: state.tick,
+      }),
+    ).toEqual({ ok: true });
+
+    // The last partial load can unload while repairs are underway.
+    for (const field of state.map.deposits) field.amount = 0;
+    harvester.cargo = 40;
+    expect(runToDelivery(state, harvester.id).to).toEqual(
+      deliveredAt(refinery),
+    );
+    for (let i = 0; i < REPAIR_TICKS; i++) step(state);
+    expect(refinery.health).toBe(DEFINITIONS.refinery.health);
+
+    harvester.x = deposit.x;
+    harvester.y = deposit.y;
+    harvester.cargo = 40;
+    step(state);
+    expect(harvester.order).toMatchObject({
+      delivery: { buildingId: refinery.id },
+    });
     expect(
       submitCommand(state, {
         type: "sell",
@@ -157,5 +188,7 @@ describe("Refinery expansion", () => {
     expect(state.players[0].credits).toBe(
       credits + DEFINITIONS.refinery.cost / 2,
     );
+    expect(harvester.cargo).toBe(40);
+    expect(runToDelivery(state, harvester.id).to).toEqual(deliveredAt(hq));
   });
 });

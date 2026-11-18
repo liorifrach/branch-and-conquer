@@ -7,6 +7,7 @@ import {
   HARVEST_AMOUNT,
   HARVEST_CAPACITY,
   HARVEST_TICKS,
+  REFINERY_RADIUS_TILES,
 } from "../../packages/content/src";
 import { TICKS_PER_SECOND, TILE } from "../../packages/shared/src";
 import { almanacEntries } from "../../apps/web/src/ui/almanac-data";
@@ -120,7 +121,7 @@ test("lists every troop and building with stats taken from the game data", async
         `Gather rate${decimal((HARVEST_AMOUNT * TICKS_PER_SECOND) / HARVEST_TICKS)}/s`,
       );
       // It explains that travel and delivery are not in the gather rate.
-      expect(text).toContain("Travel and delivery");
+      expect(text).toContain("Travel to the nearest reachable drop-off");
     }
     if (def.category === "building") {
       // Every building shows the square of tiles it blocks.
@@ -131,7 +132,10 @@ test("lists every troop and building with stats taken from the game data", async
     } else {
       expect(text).not.toContain("Footprint");
     }
-    if ((CONSTRUCTIBLE_KINDS as string[]).includes(kind)) {
+    if (kind === "refinery") {
+      expect(details).toContain(`Deposit radius${REFINERY_RADIUS_TILES} tiles`);
+      expect(text).toContain("nearby deposit runs dry");
+    } else if ((CONSTRUCTIBLE_KINDS as string[]).includes(kind)) {
       // Buildings players place say how far from the headquarters they go.
       expect(details).toContain(`Build radius${BUILD_RADIUS_TILES} tiles`);
       expect(text).toContain(`within ${BUILD_RADIUS_TILES} tiles`);
