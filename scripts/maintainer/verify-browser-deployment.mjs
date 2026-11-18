@@ -172,7 +172,6 @@ export function browserBootstrapObserver(
       const ready = (async () => {
         const start = page.getByRole("button", {
           name: "Start skirmish",
-          exact: true,
         });
         await expect
           .poll(
