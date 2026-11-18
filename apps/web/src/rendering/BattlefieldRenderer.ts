@@ -17,7 +17,7 @@ export class BattlefieldRenderer {
   private readonly overlays: Phaser.GameObjects.Graphics;
   /** Drawn on the ground, under units and terrain objects (heal auras). */
   private readonly groundMarks: Phaser.GameObjects.Graphics;
-  private readonly entities: EntityRenderer;
+  readonly entities: EntityRenderer;
   private readonly terrain: TerrainRenderer;
   private readonly effects = new EffectsRenderer();
   private readonly rally = new RallyRenderer();

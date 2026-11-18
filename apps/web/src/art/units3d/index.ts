@@ -8,6 +8,8 @@ import headquarters0 from "./headquarters-0.png";
 import headquarters1 from "./headquarters-1.png";
 import soldier0 from "./soldier-0.png";
 import soldier1 from "./soldier-1.png";
+import drone0 from "./anti-tank-drone-0.png";
+import drone1 from "./anti-tank-drone-1.png";
 import tank0 from "./tank-0.png";
 import tank1 from "./tank-1.png";
 import medic0 from "./medic-0.png";
@@ -47,6 +49,16 @@ interface EntitySheet {
 }
 
 const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
+  "anti-tank-drone": {
+    urls: { 0: drone0, 1: drone1 },
+    frame: 64,
+    directional: true,
+    standing: false,
+    displaySize: 60,
+    origin: { x: 0.5, y: 0.5 },
+    height: 19,
+    silhouette: true,
+  },
   soldier: {
     urls: { 0: soldier0, 1: soldier1 },
     frame: 96,
@@ -169,33 +181,26 @@ export function clickDistance(
 }
 
 /**
- * True when a clicked point lands on a visible pixel of an entity's drawn
- * sprite, for sheets marked `silhouette`. The point and the entity are in
- * simulation units; the test is independent of the camera zoom.
+ * Test the pixels of the image as it was last drawn, including its facing,
+ * in-between position, altitude and bank. The pointer is in simulation units.
  */
 export function onSilhouette(
-  scene: Phaser.Scene,
-  entity: Point & { kind: EntityKind; owner: PlayerId; facing: number },
+  kind: EntityKind,
+  sprite: Phaser.GameObjects.Image | undefined,
   point: Point,
 ): boolean {
-  const sheet = SHEETS[entity.kind],
-    key = sheetTexture(entity.kind, entity.owner);
-  if (!sheet?.silhouette || !scene.textures.exists(key)) return false;
-  const pixels = sheet.frame / sheet.displaySize;
-  const x = Math.floor(
-      sheet.origin.x * sheet.frame +
-        (point.x - entity.x) * WORLD_TO_SCREEN * pixels,
-    ),
-    y = Math.floor(
-      sheet.origin.y * sheet.frame +
-        (point.y - entity.y) * WORLD_TO_SCREEN * pixels,
-    );
-  if (x < 0 || y < 0 || x >= sheet.frame || y >= sheet.frame) return false;
-  const alpha = scene.textures.getPixelAlpha(
+  if (!sprite || !SHEETS[kind]?.silhouette) return false;
+  const local = sprite
+    .getWorldTransformMatrix()
+    .applyInverse(point.x * WORLD_TO_SCREEN, point.y * WORLD_TO_SCREEN);
+  const x = Math.floor(local.x + sprite.displayOriginX),
+    y = Math.floor(local.y + sprite.displayOriginY);
+  if (x < 0 || y < 0 || x >= sprite.width || y >= sprite.height) return false;
+  const alpha = sprite.scene.textures.getPixelAlpha(
     x,
     y,
-    key,
-    sheetFrame(entity.kind, entity.facing),
+    sprite.texture.key,
+    sprite.frame.name,
   );
   return (alpha ?? 0) > 128;
 }

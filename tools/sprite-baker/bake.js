@@ -143,9 +143,11 @@ window.bake = async (name) => {
   for (const team of sheet.teams ? TEAMS : [null]) {
     const image = createImage(size * sheet.frames.length, size);
     for (const [i, frame] of sheet.frames.entries()) {
-      if (!loaded.has(frame.model))
-        loaded.set(frame.model, await loadModel(frame));
-      const { pivot, materials } = loaded.get(frame.model);
+      const key = frame.pose
+        ? `${frame.model}/${frame.pose.clip}/${frame.pose.time}`
+        : frame.model;
+      if (!loaded.has(key)) loaded.set(key, await loadModel(frame));
+      const { pivot, materials } = loaded.get(key);
       if (team)
         for (const material of materials) {
           material.userData.base ??= material.color.clone();

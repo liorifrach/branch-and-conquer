@@ -19,6 +19,8 @@ export interface BattleEvent {
     | "produced"
     | "delivered"
     | "airstrike-impact"
+    | "drone-impact"
+    | "drone-splash-hit"
     | "heal"
     | "heal-pulse";
   entityId: number;

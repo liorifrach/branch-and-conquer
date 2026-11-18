@@ -3,7 +3,8 @@ import type { GameState, Point } from "@bac/shared";
 import { entityTexture } from "../art";
 import { DEFINITIONS, HARVEST_CAPACITY } from "@bac/content";
 import { PRESENTATION } from "../art/presentation";
-import { WORLD_TO_SCREEN as scale } from "./metrics";
+import { droneFlightPose, drawDroneShadow } from "./drone-flight";
+import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
 import { isBuilding } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
@@ -40,7 +41,14 @@ export class EntityRenderer {
   private sprites = new Map<number, Phaser.GameObjects.Image>();
   private previousShields = new Map<number, number>();
   private shieldBreakTick = new Map<number, number>();
+  private readonly motion = globalThis.matchMedia?.(
+    "(prefers-reduced-motion: reduce)",
+  );
   constructor(private readonly scene: Phaser.Scene) {}
+
+  spriteFor(id: number): Phaser.GameObjects.Image | undefined {
+    return this.sprites.get(id);
+  }
   render(
     state: GameState,
     selectedIds: readonly number[],
@@ -77,7 +85,22 @@ export class EntityRenderer {
         y = (previous.y + (entity.y - previous.y) * interpolation) * scale;
       const size = sheet?.displaySize ?? PRESENTATION[entity.kind].displaySize;
       sprite.setPosition(x, y).setDisplaySize(size, size).setDepth(y);
-      if (sheet) sprite.setFrame(sheetFrame(entity.kind, entity.facing));
+      if (entity.kind === "anti-tank-drone") {
+        const flight = droneFlightPose(
+          entity.id,
+          entity.facing,
+          state.tick,
+          interpolation,
+          entity.x - previous.x,
+          this.motion?.matches ?? false,
+        );
+        drawDroneShadow(ground, x, y);
+        sprite
+          .setY(y - flight.lift)
+          .setDepth(state.map.height * TILE_PIXELS + y)
+          .setFrame(flight.frame)
+          .setRotation(flight.bank);
+      } else if (sheet) sprite.setFrame(sheetFrame(entity.kind, entity.facing));
       else if (!isBuilding(entity)) sprite.setRotation(entity.facing);
       // Sites under construction are drawn faded until they become active.
       sprite.setAlpha(entity.construction > 0 ? 0.55 : 1);
@@ -126,10 +149,11 @@ export class EntityRenderer {
         }
       }
       if (selected) {
-        g.lineStyle(1.5, 0xbad787, 0.9);
-        g.strokeEllipse(x, ringY, radius * 2, radius * 0.85);
-        g.fillStyle(0xd1e6a4, 0.9);
-        g.fillCircle(x, ringY + radius * 0.43, 2);
+        const ring = entity.kind === "anti-tank-drone" ? ground : g;
+        ring.lineStyle(1.5, 0xbad787, 0.9);
+        ring.strokeEllipse(x, ringY, radius * 2, radius * 0.85);
+        ring.fillStyle(0xd1e6a4, 0.9);
+        ring.fillCircle(x, ringY + radius * 0.43, 2);
         if (
           entity.order.type === "move" ||
           entity.order.type === "attack-move"
@@ -158,7 +182,7 @@ export class EntityRenderer {
                   ? 36
                   : 27,
           barY =
-            y -
+            sprite.y -
             (sheet
               ? sheet.height + 6
               : entity.kind === "headquarters"

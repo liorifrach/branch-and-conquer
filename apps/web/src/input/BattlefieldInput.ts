@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { Point } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, isDroneTarget } from "@bac/content";
 import { distance, isBuilding, isUnit } from "@bac/simulation";
 import {
   cancelPlacement,
@@ -50,6 +50,9 @@ export class BattlefieldInput {
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly camera: BattlefieldCamera,
+    private readonly spriteFor: (
+      id: number,
+    ) => Phaser.GameObjects.Image | undefined,
   ) {
     this.bind();
   }
@@ -263,16 +266,18 @@ export class BattlefieldInput {
     }
     if (this.box && start.button === 0) {
       const box = this.box;
+      const contains = (x: number, y: number) =>
+        x >= box.x &&
+        x <= box.x + box.width &&
+        y >= box.y &&
+        y <= box.y + box.height;
       const ids = view.state.entities
-        .filter(
-          (e) =>
-            e.owner === 0 &&
-            isUnit(e) &&
-            e.x * scale >= box.x &&
-            e.x * scale <= box.x + box.width &&
-            e.y * scale >= box.y &&
-            e.y * scale <= box.y + box.height,
-        )
+        .filter((e) => {
+          if (e.owner !== 0 || !isUnit(e)) return false;
+          if (contains(e.x * scale, e.y * scale)) return true;
+          const body = e.kind === "anti-tank-drone" && this.spriteFor(e.id);
+          return !!body && contains(body.x, body.y);
+        })
         .map((e) => e.id);
       view.selected = p.event.shiftKey
         ? [...new Set([...view.selected, ...ids])]
@@ -282,7 +287,7 @@ export class BattlefieldInput {
     }
     this.box = null;
     const target = pickAt(view.state.entities, destination, (e) =>
-      onSilhouette(this.scene, e, destination),
+      onSilhouette(e.kind, this.spriteFor(e.id), destination),
     );
     if (start.button === 0 && !view.attackMode) {
       if (target?.owner === 0) {
@@ -331,7 +336,7 @@ export class BattlefieldInput {
       const attackers = soldiers.filter(
         (e) =>
           DEFINITIONS[e.kind].behavior !== "intercept" ||
-          target.kind === "tank",
+          isDroneTarget(target.kind),
       );
       if (attackers.length)
         issue({
@@ -339,7 +344,8 @@ export class BattlefieldInput {
           entityIds: attackers.map((e) => e.id),
           targetId: target.id,
         });
-      else view.message = "Anti-tank drones can only target enemy Tanks.";
+      else
+        view.message = "Choose an enemy Tank or infantry unit for the drone.";
     } else {
       const deposit = view.state.map.deposits.find(
         (d) => distance(d, destination) < 1600 && d.amount > 0,

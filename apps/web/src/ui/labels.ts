@@ -24,7 +24,7 @@ export function describeOrder(entity: Entity): string {
     return "Advancing · engage on contact";
   if (entity.order.type === "move") return "Moving to destination";
   if (DEFINITIONS[entity.kind].behavior === "intercept")
-    return "Awaiting orders · Right click an enemy Tank";
+    return "Awaiting orders · Right-click an enemy Tank or infantry unit";
   return DEFINITIONS[entity.kind].damage > 0
     ? "Holding position · weapons ready"
     : "Awaiting orders";
