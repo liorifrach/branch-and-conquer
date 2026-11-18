@@ -46,7 +46,9 @@ export function bindGameSpeed(update: (speed: GameSpeed) => void): void {
       input.checked = input.value === gameSpeed;
     const badge = $("game-speed-badge");
     badge.hidden = gameSpeed === "normal";
-    badge.textContent = GAME_SPEED_BADGES[gameSpeed];
-    badge.title = `Game speed: ${GAME_SPEED_LABELS[gameSpeed]}`;
+    badge.textContent = `Speed ${GAME_SPEED_BADGES[gameSpeed]}`;
+    // Match speed, not camera pan speed; the clock still shows game time.
+    badge.title = `Game speed: ${GAME_SPEED_LABELS[gameSpeed]} (${GAME_SPEED_BADGES[gameSpeed]})`;
+    badge.setAttribute("aria-label", badge.title);
   });
 }

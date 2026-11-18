@@ -15,7 +15,7 @@ const chooseSpeed = async (page: Page, label: RegExp) => {
   await page.getByRole("radio", { name: label }).check();
 };
 
-test("Game speed is chosen in Settings, shown by the clock, remembered, and only changes the pace", async ({
+test("Game speed is chosen in Settings, shown by the clock, and remembered; pause still stops time", async ({
   page,
 }) => {
   test.setTimeout(KEYBOARD_TEST_BUDGET);
@@ -26,6 +26,11 @@ test("Game speed is chosen in Settings, shown by the clock, remembered, and only
   // Choose Fast from the main menu's Settings.
   const menu = page.getByRole("navigation", { name: "Main menu" });
   await menu.getByRole("button", { name: "Settings" }).click();
+  // Match speed and camera pan speed are separate, clearly named choices.
+  await expect(page.getByRole("group", { name: "Game speed" })).toBeVisible();
+  await expect(
+    page.getByRole("group", { name: "Camera pan speed" }),
+  ).toBeVisible();
   await chooseSpeed(page, /^Fast ×1\.5$/);
   expect(
     await page.evaluate(() =>
@@ -34,13 +39,12 @@ test("Game speed is chosen in Settings, shown by the clock, remembered, and only
   ).toMatchObject({ gameSpeed: "fast", panSpeed: "normal" });
   await page.keyboard.press("Escape");
   await expect(badge).toBeVisible();
-  await expect(badge).toHaveText("×1.5");
-  await expect(badge).toHaveAttribute("title", "Game speed: Fast");
+  await expect(badge).toHaveText("Speed ×1.5");
+  await expect(badge).toHaveAttribute("title", "Game speed: Fast (×1.5)");
 
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
   await focusBody(page);
-  const fast = await ticksDuring(page, 2000);
 
   // Switch to Slow mid-match from the pause panel; the match continues from
   // the same tick.
@@ -50,23 +54,25 @@ test("Game speed is chosen in Settings, shown by the clock, remembered, and only
   await page.locator("#pause-settings").click();
   await chooseSpeed(page, /^Slow ×0\.5$/);
   await page.keyboard.press("Escape");
-  await expect(badge).toHaveText("×0.5");
+  await expect(badge).toHaveText("Speed ×0.5");
   // Still paused: no time passes at any speed.
-  expect(await ticksDuring(page, 500)).toBe(0);
+  expect(await ticksDuring(page, 300)).toBe(0);
   expect(await tick(page)).toBe(pausedAt);
   await focusBody(page);
   await page.keyboard.press("Space");
   await expect(page.locator("#paused-banner")).toBeHidden();
-  const slow = await ticksDuring(page, 2000);
-  // Fast (1.5×) is three times Slow (0.5×). Software-rendered frames are
-  // uneven, so only require a clear difference.
-  expect(fast).toBeGreaterThan(slow * 1.8);
-  expect(slow).toBeGreaterThan(0);
+  // The match resumes at the new speed. How many ticks each speed runs per
+  // real second is checked with injected frame times in match-loop.test.ts,
+  // not with a wall-clock wait here.
+  await page.waitForFunction(
+    (at) => window.__BAC__!.snapshot().state.tick > at,
+    pausedAt,
+  );
 
   // The choice survives a reload; Normal hides the badge again.
   await page.reload();
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
-  await expect(badge).toHaveText("×0.5");
+  await expect(badge).toHaveText("Speed ×0.5");
   await menu.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByRole("radio", { name: /^Slow ×0\.5$/ })).toBeChecked();
   await chooseSpeed(page, /^Normal ×1$/);

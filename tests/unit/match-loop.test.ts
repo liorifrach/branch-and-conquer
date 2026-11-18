@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { createGame } from "../../packages/simulation/src/index";
+import { createGame, hashState } from "../../packages/simulation/src/index";
+import { formatMatchTime } from "../../apps/web/src/ui/match-summary";
 import { MatchLoop } from "../../apps/web/src/game/MatchLoop";
 import { view } from "../../apps/web/src/game/session";
 
@@ -91,6 +92,7 @@ test("game speed changes only the pace: every speed, even switched mid-match, re
   const TICKS = 600;
   new MatchLoop().stepTicks(TICKS);
   const expected = JSON.stringify(view.state);
+  const expectedHash = hashState(view.state);
   for (const speeds of [[0.5], [1], [1.5], [1.5, 0.5, 1]]) {
     view.state = createGame();
     const loop = new MatchLoop();
@@ -100,6 +102,7 @@ test("game speed changes only the pace: every speed, even switched mid-match, re
       loop.advance(16, speeds[Math.floor(frame / 200) % speeds.length]);
     expect(view.state.tick).toBe(TICKS);
     expect(JSON.stringify(view.state)).toBe(expected);
+    expect(hashState(view.state)).toBe(expectedHash);
   }
 });
 test.each([0, -1, NaN, Infinity])(
@@ -115,4 +118,31 @@ test("pause still stops time at any game speed", () => {
   view.paused = true;
   new MatchLoop().advance(250, 1.5);
   expect(view.state.tick).toBe(0);
+});
+
+test("fractional frame time carries over between frames at slow and fast speed", () => {
+  view.started = true;
+  // 30 ms frames: Slow adds 15 ms and Fast 45 ms of game time per frame;
+  // a 50 ms tick runs once enough has accumulated, never early or late.
+  const slow = new MatchLoop();
+  const slowTicks = Array.from({ length: 10 }, () => {
+    slow.advance(30, 0.5);
+    return view.state.tick;
+  });
+  expect(slowTicks).toEqual([0, 0, 0, 1, 1, 1, 2, 2, 2, 3]);
+  view.state = createGame();
+  const fast = new MatchLoop();
+  const fastTicks = Array.from({ length: 10 }, () => {
+    fast.advance(30, 1.5);
+    return view.state.tick;
+  });
+  expect(fastTicks).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+});
+test("the match clock reports game time: one real second at Fast is 1.5 game seconds", () => {
+  view.started = true;
+  const loop = new MatchLoop();
+  for (let frame = 0; frame < 40 * 40; frame++) loop.advance(25, 1.5);
+  // 40 real seconds at 1.5x is one minute of game time.
+  expect(view.state.tick).toBe(60 * 20);
+  expect(formatMatchTime(view.state.tick)).toBe("01:00");
 });
