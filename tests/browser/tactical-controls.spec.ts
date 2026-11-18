@@ -27,8 +27,15 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await page.getByRole("button", { name: "Start skirmish" }).click();
+  await expect(page.locator("#start-screen")).toBeHidden();
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.getByRole("button", { name: /^Resume/ }).click();
+  await expect(page.locator("#paused-banner")).toBeHidden();
+  await page.waitForFunction(
+    () => window.__BAC__!.viewDrawn(),
+    {},
+    { timeout: 5000 },
+  );
 });
 
 test("minimap right-click orders units, sets HQ rally, and cancels targeting without moving camera", async ({
