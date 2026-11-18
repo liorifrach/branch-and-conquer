@@ -21,6 +21,7 @@ import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
 import { repairCheck } from "../buildings/repair";
 import { validateSell } from "./sell";
+import { validateReturnCargo } from "./return-cargo";
 
 export function validateCommand(
   state: GameState,
@@ -35,7 +36,7 @@ export function validateCommand(
     produce: ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
     airstrike: ["headquartersId", "tileX", "tileY"],
-    cancel: ["headquartersId"],
+    cancel: ["headquartersId", "productionId"],
     build: ["buildingKind", "tileX", "tileY"],
     "cancel-build": ["buildingId"],
     repair: ["buildingId"],
@@ -45,6 +46,7 @@ export function validateCommand(
     attack: ["entityIds", "targetId"],
     escort: ["entityIds", "targetId"],
     harvest: ["entityIds", "depositId"],
+    "return-cargo": ["harvesterId"],
     stop: ["entityIds"],
     sell: ["entityIds"],
   };
@@ -83,14 +85,27 @@ export function validateCommand(
   if (c.type === "place-mine")
     return validateMine(state, c.playerId, c.sentinelId);
   if (c.type === "sell") return validateSell(state, c.playerId, c.entityIds);
+  if (c.type === "return-cargo") {
+    const result = validateReturnCargo(state, c.playerId, c.harvesterId);
+    return result.ok ? { ok: true } : result;
+  }
   if (c.type === "produce" || c.type === "cancel") {
     const hq = state.entities.find((e) => e.id === c.headquartersId);
     if (!hq || hq.owner !== c.playerId || hq.kind !== "headquarters")
       return { ok: false, reason: "Select your headquarters." };
-    if (c.type === "cancel")
+    if (c.type === "cancel") {
+      if (Object.hasOwn(c, "productionId"))
+        return Number.isSafeInteger(c.productionId) &&
+          hq.queue.some((item) => item.id === c.productionId)
+          ? { ok: true }
+          : {
+              ok: false,
+              reason: "That unit is no longer in the production queue.",
+            };
       return hq.queue.length
         ? { ok: true }
         : { ok: false, reason: "Production queue is empty." };
+    }
     if (!isUnitKind(c.kind)) return { ok: false, reason: "Unknown unit type." };
     const pending = state.commands.filter(
       (cmd) => cmd.type === "produce" && cmd.playerId === c.playerId,
