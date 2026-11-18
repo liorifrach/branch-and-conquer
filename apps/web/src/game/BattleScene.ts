@@ -51,7 +51,7 @@ export class BattleScene extends Phaser.Scene {
     selection.selectArmy();
   }
   selectHeadquarters(): void {
-    selection.selectHeadquarters();
+    if (!view.inspectingResult) selection.selectHeadquarters();
     this.focusHeadquarters();
   }
   /** Development test hook: advances the match by exact ticks. */

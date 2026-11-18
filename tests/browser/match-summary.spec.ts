@@ -99,6 +99,11 @@ async function inspectFinalBattlefield(page: Page, keyboard = false) {
   await expect(back).toBeVisible();
   await expect(back).toBeFocused();
   const backBox = (await back.boundingBox())!;
+  const home = page.locator("#home");
+  await expect(home).toBeVisible();
+  await expect(home).toBeEnabled();
+  const homeBox = (await home.boundingBox())!;
+  expect(backBox.y + backBox.height).toBeLessThan(homeBox.y);
   const viewportSize = page.viewportSize()!;
   expect(backBox.x).toBeGreaterThanOrEqual(0);
   expect(backBox.y).toBeGreaterThanOrEqual(0);
@@ -127,6 +132,18 @@ async function inspectFinalBattlefield(page: Page, keyboard = false) {
   await field.hover();
   await page.mouse.wheel(0, 150);
   await expect.poll(point).not.toEqual(panned);
+  if (
+    before.state.entities.some(
+      (e) => e.owner === 0 && e.kind === "headquarters",
+    )
+  ) {
+    const awayFromHome = await point();
+    await home.click();
+    await expect.poll(point).not.toEqual(awayFromHome);
+    expect(await snapshot()).toEqual(before);
+  } else {
+    await home.click({ trial: true });
+  }
   await field.click({ button: "right" });
   await page.keyboard.press("e");
   await page.keyboard.press("x");
