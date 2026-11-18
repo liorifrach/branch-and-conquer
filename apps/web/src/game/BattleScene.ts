@@ -5,6 +5,7 @@ import { BattlefieldInput } from "../input/BattlefieldInput";
 import { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import * as selection from "../input/selection";
 import { clearControlGroups } from "../input/control-groups";
+import { jumpToHeadquarters } from "../input/view-return";
 import { sound } from "../audio";
 import { MatchLoop, type StepResult } from "./MatchLoop";
 import { view } from "./session";
@@ -51,8 +52,8 @@ export class BattleScene extends Phaser.Scene {
     selection.selectArmy();
   }
   selectHeadquarters(): void {
-    selection.selectHeadquarters();
-    this.focusHeadquarters();
+    if (!view.inspectingResult) selection.selectHeadquarters();
+    jumpToHeadquarters(this.cameraController);
   }
   /** Development test hook: advances the match by exact ticks. */
   stepTicks(count: number): StepResult {
@@ -75,6 +76,7 @@ export class BattleScene extends Phaser.Scene {
     view.message = "Ready to take the field.";
   }
   private reset(): void {
+    view.inspectingResult = false;
     view.state = createGame();
     view.selected = [];
     clearControlGroups();
@@ -89,8 +91,12 @@ export class BattleScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     this.cameraController?.remember();
     if (!this.battlefieldRenderer || !this.loop.advance(delta)) return;
-    if (view.started && !view.paused && view.state.outcome === "playing")
+    if (
+      view.inspectingResult ||
+      (view.started && !view.paused && view.state.outcome === "playing")
+    )
       this.cameraController.pan(this.controls.keys, delta);
+    this.controls.updatePlacement();
     this.battlefieldRenderer.render(
       this.loop.previousPositions,
       this.loop.interpolation,

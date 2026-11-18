@@ -9,6 +9,7 @@ import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
 import { bindBuildButtons } from "./build-buttons";
 import { bindSellButton } from "./sell-button";
+import { bindResultInspection } from "./result-screen";
 import { bindMainMenu } from "./main-menu";
 import { bindSettings, openPausingDialog } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
@@ -22,6 +23,7 @@ export function bindControls(battle: BattleScene): void {
   bindControlHint();
   bindMainMenu(battle);
   bindIdleHarvestersButton(() => battle.camera);
+  bindResultInspection();
   $("restart").addEventListener("click", () => {
     $("result-screen").hidden = true;
     battle.restart();
@@ -58,8 +60,16 @@ export function bindControls(battle: BattleScene): void {
       const hq = headquarters(view.state, 0);
       if (hq) issue({ type: "produce", headquartersId: hq.id, kind });
     });
-  $("cancel-production").addEventListener("click", () => {
+  $("queue").addEventListener("click", (event) => {
+    const button = (event.target as Element).closest<HTMLButtonElement>(
+      "button[data-production-id]",
+    );
     const hq = headquarters(view.state, 0);
-    if (hq) issue({ type: "cancel", headquartersId: hq.id });
+    if (button && !button.disabled && hq)
+      issue({
+        type: "cancel",
+        headquartersId: hq.id,
+        productionId: Number(button.dataset.productionId),
+      });
   });
 }
