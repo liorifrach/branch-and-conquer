@@ -8,6 +8,7 @@ import {
   HARVEST_TICKS,
   HEADQUARTERS_CLEARANCE_TILES,
   HEALERS,
+  REFINERY_RADIUS_TILES,
   isBuildingKind,
   isConstructibleKind,
 } from "@bac/content";
@@ -56,6 +57,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "Your income. Gathers crystals and delivers them automatically, so each extra Harvester raises your credits per minute. It cannot fight, so protect it.",
   headquarters:
     "Your base. Produces every unit and receives crystal deliveries. If it falls, the match is lost.",
+  refinery:
+    "A forward drop-off for your Harvesters. Build near crystals to shorten their trips and escort them if the expansion is exposed.",
   turret:
     "A fixed gun that guards your base on its own. Place it where attacks arrive; it outranges a Sentinel but cannot move, so a large enough group still overwhelms it.",
   "sniper-tower":
@@ -131,7 +134,7 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       value: seconds((HARVEST_CAPACITY / HARVEST_AMOUNT) * HARVEST_TICKS),
     });
     note =
-      "Gather rate counts only time spent at a deposit. Travel and delivery to your headquarters take extra, so income is lower the farther the crystals are.";
+      "Gather rate counts only time spent at a deposit. Travel to the nearest reachable drop-off takes extra time, so income is lower the farther the crystals are.";
   }
 
   if (isUnit) {
@@ -145,7 +148,14 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
     details.push({ label: "Build time", value: seconds(def.buildTicks) });
   if (isBuildingKind(kind))
     details.push({ label: "Footprint", value: footprint(FOOTPRINT[kind]) });
-  if (isConstructibleKind(kind)) {
+  if (kind === "refinery") {
+    details.push({
+      label: "Deposit radius",
+      value: `${REFINERY_RADIUS_TILES} tiles`,
+    });
+    note =
+      "A completed Refinery accepts crystals even after the nearby deposit runs dry. It can be repaired or sold at its outpost.";
+  } else if (isConstructibleKind(kind)) {
     details.push({
       label: "Build radius",
       value: `${BUILD_RADIUS_TILES} tiles`,

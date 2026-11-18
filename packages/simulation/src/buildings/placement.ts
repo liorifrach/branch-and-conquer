@@ -13,6 +13,7 @@ import {
   FOOTPRINT,
   HEADQUARTERS_CLEARANCE_TILES,
   isConstructibleKind,
+  REFINERY_RADIUS_TILES,
 } from "@bac/content";
 import { headquarters } from "../entities";
 import { walkable } from "../pathfinding";
@@ -66,7 +67,23 @@ export function siteCheck(
   const hq = headquarters(state, owner);
   if (!hq) return { ok: false, reason: "Your headquarters is required." };
   const home = tileOf(hq);
-  if (Math.hypot(tileX - home.tileX, tileY - home.tileY) > BUILD_RADIUS_TILES)
+  if (kind === "refinery") {
+    const nearDeposit = state.map.deposits.some(
+      (deposit) =>
+        deposit.amount > 0 &&
+        Math.hypot(
+          tileX - Math.floor(deposit.x / TILE),
+          tileY - Math.floor(deposit.y / TILE),
+        ) <= REFINERY_RADIUS_TILES,
+    );
+    if (!nearDeposit)
+      return {
+        ok: false,
+        reason: "Build the Refinery near an active crystal deposit.",
+      };
+  } else if (
+    Math.hypot(tileX - home.tileX, tileY - home.tileY) > BUILD_RADIUS_TILES
+  )
     return { ok: false, reason: "Too far from your headquarters." };
   // New recruits are ordered to the rally tile; a building there would leave
   // them pushing against it forever.

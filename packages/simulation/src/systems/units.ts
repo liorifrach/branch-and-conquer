@@ -36,5 +36,9 @@ export function updateUnit(
   entity: Entity,
   observer?: DamageObserver,
 ): void {
+  if (entity.construction > 0) {
+    entity.construction--;
+    return;
+  }
   behaviors[DEFINITIONS[entity.kind].behavior](state, entity, observer);
 }

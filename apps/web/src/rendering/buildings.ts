@@ -6,13 +6,17 @@ import type {
   GameState,
   Point,
 } from "@bac/shared";
-import { BUILD_RADIUS_TILES, DEFINITIONS, REPAIR_TICKS } from "@bac/content";
+import {
+  BUILD_RADIUS_TILES,
+  DEFINITIONS,
+  REFINERY_RADIUS_TILES,
+  REPAIR_TICKS,
+} from "@bac/content";
 import {
   footprintTiles,
   headquarters,
   isBuilding,
   siteCheck,
-  tileOf,
 } from "@bac/simulation";
 import { PRESENTATION } from "../art/presentation";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
@@ -23,7 +27,7 @@ const VALID = 0xbad787;
 const INVALID = 0xf2735e;
 
 /**
- * Placement preview: the build range around the headquarters, the footprint
+ * Placement preview: the build range around the relevant landmarks, the footprint
  * under the pointer (green when legal, red otherwise) and the building's
  * weapon range. Uses the simulation's own site rules.
  */
@@ -35,13 +39,26 @@ export function drawPlacementPreview(
 ): void {
   const hq = headquarters(state, 0);
   if (!hq) return;
-  const home = tileOf(hq);
-  const cx = (home.tileX + 0.5) * TILE_PIXELS,
-    cy = (home.tileY + 0.5) * TILE_PIXELS;
-  g.fillStyle(VALID, 0.05);
-  g.fillCircle(cx, cy, (BUILD_RADIUS_TILES + 0.5) * TILE_PIXELS);
-  g.lineStyle(1.5, VALID, 0.55);
-  g.strokeCircle(cx, cy, (BUILD_RADIUS_TILES + 0.5) * TILE_PIXELS);
+  const landmarks =
+    kind === "refinery"
+      ? state.map.deposits.filter((deposit) => deposit.amount > 0)
+      : [hq];
+  const radius =
+    kind === "refinery" ? REFINERY_RADIUS_TILES : BUILD_RADIUS_TILES;
+  for (const landmark of landmarks) {
+    g.fillStyle(VALID, 0.05);
+    g.fillCircle(
+      landmark.x * scale,
+      landmark.y * scale,
+      (radius + 0.5) * TILE_PIXELS,
+    );
+    g.lineStyle(1.5, VALID, 0.55);
+    g.strokeCircle(
+      landmark.x * scale,
+      landmark.y * scale,
+      (radius + 0.5) * TILE_PIXELS,
+    );
+  }
   if (!hover) return;
   const ok = siteCheck(state, 0, kind, hover.tileX, hover.tileY).ok;
   const color = ok ? VALID : INVALID;

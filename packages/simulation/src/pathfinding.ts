@@ -56,9 +56,19 @@ export function findPath(
   const goal = nearestWalkable(state, destination);
   if (!goal) return [];
   const width = state.map.width;
-  const start = Math.floor(from.y / TILE) * width + Math.floor(from.x / TILE);
   const end = Math.floor(goal.y / TILE) * width + Math.floor(goal.x / TILE);
-  if (start === end) return [goal];
+  return findPathToAny(state, from, (tile) => tile === end, occupied);
+}
+
+/** Finds the shortest route to any matching walkable tile in stable neighbor order. */
+export function findPathToAny(
+  state: GameState,
+  from: Point,
+  isGoal: (tile: number) => boolean,
+  occupied = new Set<number>(),
+): Point[] {
+  const width = state.map.width;
+  const start = Math.floor(from.y / TILE) * width + Math.floor(from.x / TILE);
   const parents = new Int32Array(width * state.map.height).fill(-1);
   const queue = new Int32Array(parents.length);
   let read = 0,
@@ -69,6 +79,15 @@ export function findPath(
     const current = queue[read++]!;
     const x = current % width,
       y = Math.floor(current / width);
+    if (isGoal(current)) {
+      const path: Point[] = [];
+      let cursor = current;
+      do {
+        path.push(tileCenter(cursor % width, Math.floor(cursor / width)));
+        cursor = parents[cursor]!;
+      } while (cursor !== start);
+      return path.reverse();
+    }
     for (const [dx, dy] of directions) {
       const nx = x + dx,
         ny = y + dy,
@@ -76,19 +95,10 @@ export function findPath(
       if (
         !walkable(state, nx, ny) ||
         parents[next] !== -1 ||
-        (next !== end && occupied.has(next))
+        (occupied.has(next) && !isGoal(next))
       )
         continue;
       parents[next] = current;
-      if (next === end) {
-        const path: Point[] = [];
-        let cursor = end;
-        while (cursor !== start) {
-          path.push(tileCenter(cursor % width, Math.floor(cursor / width)));
-          cursor = parents[cursor]!;
-        }
-        return path.reverse();
-      }
       queue[write++] = next;
     }
   }

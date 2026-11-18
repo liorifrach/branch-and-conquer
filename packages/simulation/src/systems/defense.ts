@@ -14,10 +14,6 @@ export function updateDefense(
   building: Entity,
   observer?: DamageObserver,
 ): void {
-  if (building.construction > 0) {
-    building.construction--;
-    return;
-  }
   const def = DEFINITIONS[building.kind];
   const target = nearestEnemy(state, building, def.range);
   if (!target || !inRange(building, target, def.range)) return;

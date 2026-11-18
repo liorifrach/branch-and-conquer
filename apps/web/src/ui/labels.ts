@@ -9,12 +9,13 @@ export function describeOrder(entity: Entity): string {
   if (entity.repair) return "Repairing · health restores over time";
   if (DEFINITIONS[entity.kind].behavior === "defense")
     return "Guarding · fires at enemies in range";
+  if (entity.kind === "refinery") return "Active · accepts crystal deliveries";
   if (entity.kind === "headquarters")
     return entity.queue.length
       ? "Production active · Right click ground to set rally"
       : "Awaiting production orders · Right click ground to set rally";
   if (entity.order.type === "harvest")
-    return entity.cargo >= HARVEST_CAPACITY
+    return entity.order.delivery || entity.cargo >= HARVEST_CAPACITY
       ? "Returning resources"
       : `Harvesting · ${entity.cargo}/${HARVEST_CAPACITY} carried`;
   if (entity.order.type === "escort")

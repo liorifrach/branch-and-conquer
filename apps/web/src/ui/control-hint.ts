@@ -1,4 +1,4 @@
-import type { Entity } from "@bac/shared";
+import type { ConstructibleKind, Entity } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { isUnit } from "@bac/simulation";
 import { view } from "../game/session";
@@ -15,11 +15,13 @@ export function bindControlHint(): void {
 function nextAction(
   selected: Entity[],
   airstrike: boolean,
-  placement: boolean,
+  placement: ConstructibleKind | undefined,
 ): string {
   if (airstrike) return "Click the center of the airstrike. Esc cancels.";
   if (placement)
-    return "Click open ground near headquarters to build. Esc cancels.";
+    return placement === "refinery"
+      ? "Click open ground near active crystals to build. Esc cancels."
+      : "Click open ground near headquarters to build. Esc cancels.";
   if (view.attackMode)
     return selected.some(isUnit)
       ? "Click a destination to attack-move. Esc cancels."
@@ -36,7 +38,7 @@ function nextAction(
 export function updateControlHint(
   selected: Entity[],
   airstrike: boolean,
-  placement: boolean,
+  placement: ConstructibleKind | undefined,
 ): void {
   const toggle = $("toggle-control-hint");
   const hint = $("control-hint");

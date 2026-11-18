@@ -3,6 +3,8 @@ import { DEFINITIONS } from "./units";
 
 /** Buildings may be placed within this many tiles of their owner's headquarters. */
 export const BUILD_RADIUS_TILES = 8;
+/** Refineries may be placed this far from an active crystal deposit. */
+export const REFINERY_RADIUS_TILES = 3;
 /** Ticks a player must wait between building placements (20 s). */
 export const BUILD_COOLDOWN_TICKS = 400;
 /** Ticks over which a repair restores health (10 s). */
@@ -29,6 +31,7 @@ export const FOOTPRINT: Record<BuildingKind, number> = {
   headquarters: 1,
   turret: 0,
   "sniper-tower": 0,
+  refinery: 0,
 };
 
 export function isBuildingKind(kind: EntityKind): kind is BuildingKind {

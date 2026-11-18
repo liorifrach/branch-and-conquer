@@ -9,10 +9,12 @@ export type EntityKind =
   | "harvester"
   | "turret"
   | "sniper-tower"
-  | "medic";
+  | "medic"
+  | "refinery";
 
 /** Stationary kinds that occupy tiles and block movement. */
-export type BuildingKind = "headquarters" | "turret" | "sniper-tower";
+export type BuildingKind =
+  "headquarters" | "turret" | "sniper-tower" | "refinery";
 
 /** Mobile kinds produced at the headquarters. */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;
@@ -42,7 +44,11 @@ export type Order =
   | { type: "move" | "attack-move"; destination: Point }
   | { type: "attack"; targetId: number }
   | { type: "escort"; targetId: number }
-  | { type: "harvest"; depositId: number | null };
+  | {
+      type: "harvest";
+      depositId: number | null;
+      delivery?: { buildingId: number; destination: Point };
+    };
 
 export interface Production {
   kind: UnitKind;

@@ -42,8 +42,11 @@ export function togglePlacement(kind: ConstructibleKind): void {
     return;
   }
   enterTargeting("placement");
+  hover = undefined;
   placing = kind;
-  view.message = `Choose a site for the ${DEFINITIONS[kind].name} near your headquarters. Escape or right click cancels.`;
+  const landmark =
+    kind === "refinery" ? "an active crystal deposit" : "your headquarters";
+  view.message = `Choose a site for the ${DEFINITIONS[kind].name} near ${landmark}. Escape or right click cancels.`;
 }
 
 /** Tracks the pointer so the preview and status line follow it. */
