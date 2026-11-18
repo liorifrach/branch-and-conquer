@@ -23,11 +23,7 @@ export class BattlefieldRenderer {
   private readonly rally = new RallyRenderer();
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
-    createGround(scene, view.state.map, view.state.seed);
-    this.ground = scene.add
-      .image(0, 0, "battlefield")
-      .setOrigin(0)
-      .setDepth(-1);
+    this.ground = createGround(scene, view.state.map, view.state.seed);
     this.terrain = new TerrainRenderer(scene, view.state.map, view.state.seed);
     this.overlays = scene.add.graphics().setDepth(10000);
     this.groundMarks = scene.add.graphics().setDepth(-0.5);
@@ -112,11 +108,7 @@ export class BattlefieldRenderer {
     this.effects.reset();
     this.ground.destroy();
     this.scene.textures.remove("battlefield");
-    createGround(this.scene, view.state.map, view.state.seed);
-    this.ground = this.scene.add
-      .image(0, 0, "battlefield")
-      .setOrigin(0)
-      .setDepth(-1);
+    this.ground = createGround(this.scene, view.state.map, view.state.seed);
     this.terrain.reset(view.state.map, view.state.seed);
   }
 }
