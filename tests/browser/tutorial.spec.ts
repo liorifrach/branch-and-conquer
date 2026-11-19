@@ -1,0 +1,276 @@
+import { expect, test, type Page } from "@playwright/test";
+import type { Point } from "../../packages/shared/src";
+import {
+  TUTORIAL_BONUS,
+  TUTORIAL_KINDS,
+} from "../../packages/computer-ai/src/tutorial";
+
+const { harvester: HARVESTER, unit: UNIT, building: BUILDING } = TUTORIAL_KINDS;
+
+/**
+ * The guided first match (#182), played with real clicks: each step card
+ * holds the battlefield until its order is given, the order then runs to its
+ * result, and the next card appears.
+ */
+
+const state = (page: Page) =>
+  page.evaluate(() => window.__BAC__!.snapshot().state);
+
+/**
+ * Screen position of a world point. The camera scales both axes alike, so
+ * the headquarters and the farthest other own entity give the scale.
+ */
+async function screenOf(page: Page, point: Point) {
+  return page.evaluate((p) => {
+    const game = window.__BAC__!;
+    const own = game.snapshot().state.entities.filter((e) => e.owner === 0);
+    const hq = own.find((e) => e.kind === "headquarters")!;
+    const far = (e: { x: number; y: number }) =>
+      Math.hypot(e.x - hq.x, e.y - hq.y);
+    const other = own.reduce((a, b) => (far(b) > far(a) ? b : a));
+    const pa = game.screenPoint(hq.id)!,
+      pb = game.screenPoint(other.id)!;
+    const scale = Math.hypot(pb.x - pa.x, pb.y - pa.y) / far(other);
+    return {
+      x: pa.x + (p.x - hq.x) * scale,
+      y: pa.y + (p.y - hq.y) * scale,
+    };
+  }, point);
+}
+
+async function entityPoint(page: Page, id: number) {
+  const point = await page.evaluate(
+    (id) => window.__BAC__!.screenPoint(id),
+    id,
+  );
+  return point!;
+}
+
+const ids = async (page: Page, kind: string) =>
+  (await state(page)).entities
+    .filter((e) => e.owner === 0 && e.kind === kind)
+    .map((e) => e.id);
+
+/** Runs time forward until the next card holds; returns the ticks run. */
+const advance = (page: Page) =>
+  page.evaluate(() => window.__BAC__!.advance(3000).advanced);
+
+const card = (page: Page) => page.getByRole("region", { name: "Tutorial" });
+
+/** The card for step `n` waits for its order, and time stands still. */
+async function expectHolding(page: Page, n: number) {
+  await expect(card(page)).toContainText(`STEP ${n} OF 6`);
+  await expect(card(page)).toContainText("YOUR MOVE");
+  const tick = (await state(page)).tick;
+  await page.waitForTimeout(400);
+  expect((await state(page)).tick).toBe(tick);
+}
+
+async function selectHeadquarters(page: Page) {
+  const [hq] = await ids(page, "headquarters");
+  const point = await entityPoint(page, hq!);
+  await page.mouse.click(point.x, point.y);
+}
+
+async function boxSelect(page: Page, units: number[]) {
+  const points = await Promise.all(units.map((id) => entityPoint(page, id)));
+  const xs = points.map((p) => p.x),
+    ys = points.map((p) => p.y);
+  await page.mouse.move(Math.min(...xs) - 25, Math.min(...ys) - 25);
+  await page.mouse.down();
+  await page.mouse.move(Math.max(...xs) + 25, Math.max(...ys) + 25, {
+    steps: 5,
+  });
+  await page.mouse.up();
+}
+
+test("teaches six steps in order, holding the battlefield for each order", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "New here? Play the tutorial" })
+    .click();
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
+  expect((await state(page)).players[0].credits).toBe(360 + TUTORIAL_BONUS);
+
+  // 1. Gather: the Harvester is sent to the crystals and delivers a load.
+  await expectHolding(page, 1);
+  const [harvester] = await ids(page, HARVESTER);
+  let point = await entityPoint(page, harvester!);
+  await page.mouse.click(point.x, point.y);
+  const deposit = (await state(page)).map.deposits[0]!;
+  point = await screenOf(page, deposit);
+  await page.mouse.click(point.x, point.y, { button: "right" });
+  expect(await advance(page)).toBeGreaterThan(0);
+
+  // 2. Train the basic fighter at headquarters.
+  await expectHolding(page, 2);
+  await selectHeadquarters(page);
+  await page.locator(`#produce-${UNIT}`).click();
+  expect(await advance(page)).toBeGreaterThan(0);
+  expect(await ids(page, UNIT)).toHaveLength(4);
+
+  // 3. Build the cheapest building beside the base.
+  await expectHolding(page, 3);
+  await selectHeadquarters(page);
+  await page.locator(`#build-${BUILDING}`).click();
+  const hq = (await state(page)).entities.find(
+    (e) => e.owner === 0 && e.kind === "headquarters",
+  )!;
+  point = await screenOf(page, { x: hq.x + 3000, y: hq.y + 4000 });
+  await page.mouse.click(point.x, point.y);
+  expect(await advance(page)).toBeGreaterThan(0);
+  expect(await ids(page, BUILDING)).toHaveLength(1);
+
+  // 4. Scout: box-select the fighters and send them into the dark.
+  await expectHolding(page, 4);
+  const fighters = await ids(page, UNIT);
+  await boxSelect(page, fighters);
+  point = await screenOf(page, { x: hq.x + 9000, y: hq.y });
+  await page.mouse.click(point.x, point.y, { button: "right" });
+  expect(await advance(page)).toBeGreaterThan(0);
+
+  // 5. Attack: an enemy fighter walks into view; attack it as a group.
+  await expectHolding(page, 5);
+  const walker = await page.evaluate(async () => {
+    const path = "/src/game/create-renderer.ts";
+    const { battle } = (await import(
+      /* @vite-ignore */ path
+    )) as typeof import("../../apps/web/src/game/create-renderer");
+    return battle.tutorial!.walker!;
+  });
+  await boxSelect(page, await ids(page, UNIT));
+  point = await entityPoint(page, walker);
+  await page.mouse.click(point.x, point.y, { button: "right" });
+  expect(await advance(page)).toBeGreaterThan(0);
+  expect((await state(page)).entities.some((e) => e.id === walker)).toBe(false);
+
+  // 6. Airstrike on open ground.
+  await expectHolding(page, 6);
+  await selectHeadquarters(page);
+  await page.locator("#airstrike").click();
+  point = await screenOf(page, { x: hq.x + 6000, y: hq.y - 4000 });
+  await page.mouse.click(point.x, point.y);
+  // Nothing holds after the last step, so run only the strike's own time.
+  expect(await page.evaluate(() => window.__BAC__!.advance(300).advanced)).toBe(
+    300,
+  );
+
+  // Done: the last card. Playing on, nothing holds and Red fights back.
+  await expect(card(page).getByRole("heading")).toHaveText(
+    "You're ready, commander.",
+  );
+  await card(page)
+    .getByRole("button", { name: /Keep playing this match/ })
+    .click();
+  await expect(card(page)).toBeHidden();
+  const red = async () =>
+    (await state(page)).entities.filter((e) => e.owner === 1).length;
+  const before = await red();
+  expect(
+    await page.evaluate(() => window.__BAC__!.advance(1200).advanced),
+  ).toBe(1200);
+  // Red trains an army again, as in any skirmish.
+  expect(await red()).toBeGreaterThan(before);
+  expect((await state(page)).outcome).toBe("playing");
+});
+
+test("the last card starts a fresh skirmish", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "New here? Play the tutorial" })
+    .click();
+  await expect(card(page)).toBeVisible();
+  // Finish every step at once, as if played.
+  await page.evaluate(async () => {
+    const path = "/src/game/create-renderer.ts";
+    const { battle } = (await import(
+      /* @vite-ignore */ path
+    )) as typeof import("../../apps/web/src/game/create-renderer");
+    Object.assign(battle.tutorial!, { index: 6 });
+  });
+  await card(page)
+    .getByRole("button", { name: "Start a fresh skirmish" })
+    .click();
+  await expect(card(page)).toBeHidden();
+  expect((await state(page)).players[0].credits).toBe(360);
+  expect(await page.evaluate(() => window.__BAC__!.advance(50).advanced)).toBe(
+    50,
+  );
+});
+
+test("ending the tutorial returns to the menu, and a skirmish starts as usual", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "New here? Play the tutorial" })
+    .click();
+  await expect(card(page)).toBeVisible();
+  await card(page).getByRole("button", { name: "End tutorial" }).click();
+  await expect(page.locator("#start-screen")).toBeVisible();
+  await page.getByRole("button", { name: /Start skirmish/ }).click();
+  await expect(card(page)).toBeHidden();
+  expect((await state(page)).players[0].credits).toBe(360);
+  // A skirmish never holds.
+  expect(await page.evaluate(() => window.__BAC__!.advance(50).advanced)).toBe(
+    50,
+  );
+});
+
+test("restarting from the pause menu starts the tutorial again", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "New here? Play the tutorial" })
+    .click();
+  await expectHolding(page, 1);
+  const [harvester] = await ids(page, HARVESTER);
+  let point = await entityPoint(page, harvester!);
+  await page.mouse.click(point.x, point.y);
+  point = await screenOf(page, (await state(page)).map.deposits[0]!);
+  await page.mouse.click(point.x, point.y, { button: "right" });
+  await advance(page);
+  await expectHolding(page, 2);
+
+  await page.keyboard.press("Space");
+  await expect(page.locator("#paused-banner")).toBeVisible();
+  await page.locator("#restart-match").click();
+  await expectHolding(page, 1);
+  const restarted = await state(page);
+  expect(restarted.tick).toBe(0);
+  expect(restarted.players[0].credits).toBe(360 + TUTORIAL_BONUS);
+});
+
+test("says why a step must wait, and lets time run until it can", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "New here? Play the tutorial" })
+    .click();
+  await expectHolding(page, 1);
+  const [harvester] = await ids(page, HARVESTER);
+  let point = await entityPoint(page, harvester!);
+  await page.mouse.click(point.x, point.y);
+  point = await screenOf(page, (await state(page)).map.deposits[0]!);
+  await page.mouse.click(point.x, point.y, { button: "right" });
+  await advance(page);
+  await expectHolding(page, 2);
+
+  // Every credit spent: training must wait for income.
+  await page.evaluate(async () => {
+    const path = "/src/game/session.ts";
+    const { view } = (await import(
+      /* @vite-ignore */ path
+    )) as typeof import("../../apps/web/src/game/session");
+    view.state.players[0].credits = 0;
+  });
+  await expect(card(page)).toContainText("NOT YET");
+  await expect(card(page)).toContainText("Not enough credits.");
+  // Time runs until a delivery pays for it, then the card holds again.
+  expect(await advance(page)).toBeGreaterThan(0);
+  await expectHolding(page, 2);
+});

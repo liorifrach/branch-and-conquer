@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { createGame } from "@bac/simulation";
+import { createTutorialGame, Tutorial } from "@bac/computer-ai";
 import { BattlefieldRenderer } from "../rendering/BattlefieldRenderer";
 import { BattlefieldInput } from "../input/BattlefieldInput";
 import { BattlefieldCamera } from "../camera/BattlefieldCamera";
@@ -23,6 +24,8 @@ export class BattleScene extends Phaser.Scene {
   private controls!: BattlefieldInput;
   private cameraController!: BattlefieldCamera;
   private readonly loop = new MatchLoop();
+  /** Which kind of match `restart` starts again. */
+  private mode: "skirmish" | "tutorial" = "skirmish";
   constructor() {
     super("battlefield");
   }
@@ -70,6 +73,27 @@ export class BattleScene extends Phaser.Scene {
   stepTicks(count: number): StepResult {
     return this.loop.stepTicks(count);
   }
+  /** The guided first match in progress, or null in a skirmish (#182). */
+  get tutorial(): Tutorial | null {
+    return this.loop.tutorial;
+  }
+  /** Whether the tutorial holds the battlefield still for an order. */
+  get holding(): boolean {
+    return this.loop.holding;
+  }
+  /** Starts the guided first match from the main menu. */
+  startTutorial(): void {
+    this.mode = "tutorial";
+    this.reset();
+    this.start();
+    view.message = "Tutorial: follow the card to learn the basics.";
+  }
+  /** Leaves the tutorial for a new, ordinary skirmish. */
+  startSkirmish(): void {
+    this.mode = "skirmish";
+    this.reset();
+    this.start();
+  }
   start(): void {
     view.started = true;
     view.paused = false;
@@ -82,18 +106,19 @@ export class BattleScene extends Phaser.Scene {
   }
   /** Discards the current match and waits on the main menu. */
   returnToMenu(): void {
+    this.mode = "skirmish";
     this.reset();
     view.started = false;
     view.message = "Ready to take the field.";
   }
   private reset(): void {
     view.inspectingResult = false;
-    view.state = createGame();
+    view.state = this.mode === "tutorial" ? createTutorialGame() : createGame();
     view.selected = [];
     clearControlGroups();
     view.paused = false;
     view.attackMode = false;
-    this.loop.reset();
+    this.loop.reset(this.mode === "tutorial" ? new Tutorial(view.state) : null);
     resetDiagnostics();
     this.controls.reset();
     this.battlefieldRenderer.reset();

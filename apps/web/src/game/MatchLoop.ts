@@ -1,6 +1,6 @@
 import { TICKS_PER_SECOND } from "@bac/shared";
 import { step, submitCommand, type DamageObserver } from "@bac/simulation";
-import { SkirmishOpponent } from "@bac/computer-ai";
+import { SkirmishOpponent, type Tutorial } from "@bac/computer-ai";
 import {
   capturePositions,
   type PreviousPosition,
@@ -21,13 +21,20 @@ export interface StepResult {
 export class MatchLoop {
   private accumulator = 0;
   private readonly opponent = new SkirmishOpponent();
+  /** The guided first match being played, if any (#182). */
+  tutorial: Tutorial | null = null;
   private readonly damageObserver: DamageObserver = {
     owner: 0,
     hit: (victim) => attackAlerts.record(victim, view.state.tick),
   };
   previousPositions = new Map<number, PreviousPosition>();
+  /** Whether a tutorial step holds the battlefield still for an order. */
+  get holding(): boolean {
+    return this.tutorial?.holding(view.state) ?? false;
+  }
   get interpolation(): number {
-    if (view.paused || view.state.outcome !== "playing") return 1;
+    if (view.paused || view.state.outcome !== "playing" || this.holding)
+      return 1;
     return this.accumulator / (1000 / TICKS_PER_SECOND);
   }
 
@@ -37,10 +44,17 @@ export class MatchLoop {
       view.state.entities,
       this.previousPositions,
     );
-    for (const command of this.opponent.commands(view.state, 1)) {
+    // During a tutorial the opponent only does what the tutorial asks; once
+    // it is complete, the opponent plays as in any skirmish.
+    const opponent =
+      this.tutorial && this.tutorial.step !== null
+        ? this.tutorial.commands(view.state)
+        : this.opponent.commands(view.state, 1);
+    for (const command of opponent) {
       if (submitCommand(view.state, command).ok) recordCommand(command);
     }
     step(view.state, this.damageObserver);
+    this.tutorial?.update(view.state);
   }
 
   /** Real-time play: runs as many ticks as the elapsed frame time allows. */
@@ -50,11 +64,16 @@ export class MatchLoop {
         this.accumulator = 0;
         return false;
       }
-      this.accumulator += Math.min(delta, 250);
+      // A tutorial fast-forwards its waits for training and construction.
+      this.accumulator += Math.min(delta, 250) * (this.tutorial?.speed ?? 1);
       while (
         this.accumulator >= 1000 / TICKS_PER_SECOND &&
         view.state.outcome === "playing"
       ) {
+        if (this.holding) {
+          this.accumulator = 0;
+          break;
+        }
         this.tick();
         this.accumulator -= 1000 / TICKS_PER_SECOND;
       }
@@ -66,7 +85,8 @@ export class MatchLoop {
    * Synthetic stepping for development tests. Runs exactly `count` ticks
    * through the same path as real-time play, independent of frame timing.
    * Works while paused (pause only stops the real-time clock), does nothing
-   * before the match starts, and stops at the tick where the match ends.
+   * before the match starts, and stops at the tick where the match ends or
+   * where a tutorial step starts holding for the player's order.
    */
   stepTicks(count: number): StepResult {
     if (!Number.isSafeInteger(count) || count < 1 || count > MAX_STEP_TICKS)
@@ -77,7 +97,8 @@ export class MatchLoop {
     while (
       advanced < count &&
       view.started &&
-      view.state.outcome === "playing"
+      view.state.outcome === "playing" &&
+      !this.holding
     ) {
       this.tick();
       advanced++;
@@ -85,7 +106,9 @@ export class MatchLoop {
     return { advanced, tick: view.state.tick, outcome: view.state.outcome };
   }
 
-  reset(): void {
+  /** Starts a new match: a tutorial when one is given, else a skirmish. */
+  reset(tutorial: Tutorial | null = null): void {
+    this.tutorial = tutorial;
     this.accumulator = 0;
     this.previousPositions.clear();
     attackAlerts.reset();
