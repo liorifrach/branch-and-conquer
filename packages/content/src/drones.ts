@@ -37,3 +37,9 @@ export const DRONE_BLAST_TILES = 1;
 export const DRONE_INTERCEPT_WEAPONS: readonly WeaponClass[] = Object.freeze([
   "rifle",
 ]);
+
+/**
+ * How far a drone in flight sees, in world units: its owner explores the
+ * ground under and around it, so a strike shows what it hit.
+ */
+export const DRONE_VISION = 2500;

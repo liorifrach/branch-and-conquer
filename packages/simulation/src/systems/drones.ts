@@ -1,10 +1,12 @@
 import type { DamageObserver } from "../entities";
-import type {
-  CommandResult,
-  Entity,
-  GameCommand,
-  GameState,
-  PlayerId,
+import {
+  TILE,
+  type CommandResult,
+  type DroneFlight,
+  type Entity,
+  type GameCommand,
+  type GameState,
+  type PlayerId,
 } from "@bac/shared";
 import {
   DEFINITIONS,
@@ -16,12 +18,14 @@ import {
   DRONE_MAX_STOCK,
   DRONE_RENEW_TICKS,
   DRONE_SPEED,
+  DRONE_VISION,
   tileCenter,
 } from "@bac/content";
 import { applyDamage } from "../entities";
 import { occupiesTile } from "../buildings/occupancy";
 import { weaponDamage } from "../research";
 import { validStrikeTile } from "./airstrikes";
+import { isExplored } from "./vision";
 
 /**
  * Strike drones (#159). Each player holds a small stock that renews over
@@ -114,6 +118,27 @@ function renewStock(state: GameState): void {
   }
 }
 
+/**
+ * A drone's own vision: its owner explores every tile whose centre lies
+ * within DRONE_VISION of it, like a unit's vision (systems/vision.ts).
+ */
+function droneVision(state: GameState, drone: DroneFlight): void {
+  const { width, height } = state.map;
+  const explored = state.explored[drone.owner];
+  const reach = DRONE_VISION * DRONE_VISION;
+  const left = Math.max(0, Math.floor((drone.x - DRONE_VISION) / TILE)),
+    right = Math.min(width - 1, Math.floor((drone.x + DRONE_VISION) / TILE)),
+    top = Math.max(0, Math.floor((drone.y - DRONE_VISION) / TILE)),
+    bottom = Math.min(height - 1, Math.floor((drone.y + DRONE_VISION) / TILE));
+  for (let y = top; y <= bottom; y++) {
+    const dy = y * TILE + TILE / 2 - drone.y;
+    for (let x = left; x <= right; x++) {
+      const dx = x * TILE + TILE / 2 - drone.x;
+      if (dx * dx + dy * dy <= reach) explored[y * width + x] = 1;
+    }
+  }
+}
+
 /** Whether `entity` can shoot drones down right now. */
 function interceptor(state: GameState, entity: Entity): boolean {
   const definition = DEFINITIONS[entity.kind];
@@ -179,6 +204,16 @@ export function resolveDrones(
     for (const entity of state.entities) {
       if (drone.health <= 0) break;
       if (entity.owner === drone.owner || !interceptor(state, entity)) continue;
+      // Like any shot, only at what the shooter's side can observe.
+      if (
+        !isExplored(
+          state,
+          entity.owner,
+          Math.floor(drone.x / TILE),
+          Math.floor(drone.y / TILE),
+        )
+      )
+        continue;
       const range = DEFINITIONS[entity.kind].range;
       const dx = drone.x - entity.x,
         dy = drone.y - entity.y;
@@ -213,11 +248,14 @@ export function resolveDrones(
     if (length <= DRONE_SPEED) {
       drone.x = target.x;
       drone.y = target.y;
+      // It sees the blast it causes.
+      droneVision(state, drone);
       explode(state, drone.owner, drone.tileX, drone.tileY, observer);
       return false;
     }
     drone.x += Math.round((dx / length) * DRONE_SPEED);
     drone.y += Math.round((dy / length) * DRONE_SPEED);
+    droneVision(state, drone);
     return true;
   });
 }

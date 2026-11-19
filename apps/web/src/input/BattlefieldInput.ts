@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { Point } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { canAttack, DEFINITIONS } from "@bac/content";
 import { distance, isBuilding, isUnit } from "@bac/simulation";
 import {
   cancelPlacement,
@@ -9,13 +9,13 @@ import {
   updatePlacementHover,
 } from "./building";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
-import { view, issue } from "../game/session";
+import { view, issue, observed } from "../game/session";
 import { onSilhouette } from "../art/units3d";
 import { pickAt } from "./pick";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
 import { selectArmy, selectedUnits, stopSelected } from "./selection";
-import { rallySelectedHeadquarters } from "./rally";
+import { issueGroundOrder } from "./ground-order";
 import { focusedControl, isUsable } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
 import { jumpToHeadquarters, returnToPreviousView } from "./view-return";
@@ -36,6 +36,8 @@ import {
   targetingAirstrike,
 } from "./airstrike";
 import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
+
+const DOUBLE_CLICK_MS = 400;
 export class BattlefieldInput {
   keys!: Record<string, Phaser.Input.Keyboard.Key>;
   pointerStart: {
@@ -46,6 +48,7 @@ export class BattlefieldInput {
   } | null = null;
   box: { x: number; y: number; width: number; height: number } | null = null;
   marker: { x: number; y: number; tick: number } | null = null;
+  private lastUnitClick: { id: number; time: number } | null = null;
   private pointerClient: { x: number; y: number } | undefined;
   private readonly placementMatrix =
     new Phaser.GameObjects.Components.TransformMatrix();
@@ -67,10 +70,16 @@ export class BattlefieldInput {
     const clearPointer = () => {
       this.pointerClient = undefined;
     };
+    const interruptClick = (event: PointerEvent) => {
+      if (event.button !== 0 || event.target !== this.scene.game.canvas)
+        this.lastUnitClick = null;
+    };
+    window.addEventListener("pointerdown", interruptClick, true);
     window.addEventListener("pointermove", trackPointer);
     window.addEventListener("blur", clearPointer);
     document.documentElement.addEventListener("pointerleave", clearPointer);
     this.scene.events.once("shutdown", () => {
+      window.removeEventListener("pointerdown", interruptClick, true);
       window.removeEventListener("pointermove", trackPointer);
       window.removeEventListener("blur", clearPointer);
       document.documentElement.removeEventListener(
@@ -224,6 +233,7 @@ export class BattlefieldInput {
     this.pointerStart = null;
     this.box = null;
     this.marker = null;
+    this.lastUnitClick = null;
   }
   /** Recalculate after camera changes even when the mouse has not moved. */
   updatePlacement(): void {
@@ -262,6 +272,8 @@ export class BattlefieldInput {
   }
   private pointerUp(p: Phaser.Input.Pointer): void {
     const start = this.pointerStart;
+    const previousClick = this.lastUnitClick;
+    this.lastUnitClick = null;
     this.pointerStart = null;
     if (
       !start ||
@@ -302,58 +314,106 @@ export class BattlefieldInput {
       return;
     }
     this.box = null;
-    const target = pickAt(view.state.entities, destination, (e) =>
+    // Unexplored ground hides enemies, so a click there cannot pick one.
+    const target = pickAt(observed().entities, destination, (e) =>
       onSilhouette(this.scene, e, destination),
     );
     if (start.button === 0 && !view.attackMode) {
       if (target?.owner === 0) {
-        view.selected = p.event.shiftKey
-          ? [...new Set([...view.selected, target.id])]
-          : [target.id];
+        const now = performance.now();
+        const isDoubleClick =
+          isUnit(target) &&
+          previousClick !== null &&
+          previousClick.id === target.id &&
+          now - previousClick.time <= DOUBLE_CLICK_MS;
+        if (isDoubleClick) {
+          const camView = this.scene.cameras.main.worldView;
+          const visibleIds = view.state.entities
+            .filter(
+              (e) =>
+                e.owner === 0 &&
+                e.kind === target.kind &&
+                e.x * scale >= camView.x &&
+                e.x * scale <= camView.right &&
+                e.y * scale >= camView.y &&
+                e.y * scale <= camView.bottom,
+            )
+            .map((e) => e.id);
+          view.selected = p.event.shiftKey
+            ? [...new Set([...view.selected, ...visibleIds])]
+            : visibleIds.length
+              ? visibleIds
+              : [target.id];
+        } else {
+          view.selected = p.event.shiftKey
+            ? [...new Set([...view.selected, target.id])]
+            : [target.id];
+          this.lastUnitClick = isUnit(target)
+            ? { id: target.id, time: now }
+            : null;
+        }
         sound("order");
-      } else view.selected = [];
+      } else {
+        view.selected = [];
+      }
       return;
     }
-    const units = selectedUnits(),
-      soldiers = units.filter((e) => DEFINITIONS[e.kind].damage > 0),
+    const units = selectedUnits().filter(
+        (e) => !view.attackMode || DEFINITIONS[e.kind].behavior !== "intercept",
+      ),
+      soldiers = units.filter((e) => canAttack(e.kind)),
+      escorts = soldiers.filter(
+        (e) => DEFINITIONS[e.kind].behavior === "combat",
+      ),
       harvesters = units.filter(
         (e) => DEFINITIONS[e.kind].behavior === "harvest",
       );
     if (!units.length) {
-      const rally = view.attackMode
-        ? undefined
-        : rallySelectedHeadquarters(destination);
-      if (rally !== undefined) {
-        if (rally)
-          this.marker = { x: world.x, y: world.y, tick: view.state.tick };
-        return;
-      }
-      view.message = "Select units before issuing an order.";
+      if (issueGroundOrder(destination, p.event.shiftKey))
+        this.marker = { x: world.x, y: world.y, tick: view.state.tick };
       return;
     }
     if (
       start.button === 2 &&
       !view.attackMode &&
+      !p.event.shiftKey &&
       target?.owner === 0 &&
       target.kind === "harvester" &&
-      soldiers.length
+      escorts.length
     ) {
       issue({
         type: "escort",
-        entityIds: soldiers.map((e) => e.id),
+        entityIds: escorts.map((e) => e.id),
         targetId: target.id,
       });
-    } else if (target && target.owner !== 0 && soldiers.length) {
-      issue({
-        type: "attack",
-        entityIds: soldiers.map((e) => e.id),
-        targetId: target.id,
-      });
+    } else if (
+      !p.event.shiftKey &&
+      target &&
+      target.owner !== 0 &&
+      soldiers.length
+    ) {
+      const attackers = soldiers.filter(
+        (e) =>
+          DEFINITIONS[e.kind].behavior !== "intercept" ||
+          target.kind === "tank",
+      );
+      if (attackers.length)
+        issue({
+          type: "attack",
+          entityIds: attackers.map((e) => e.id),
+          targetId: target.id,
+        });
+      else view.message = "Anti-tank drones can only target enemy Tanks.";
     } else {
-      const deposit = view.state.map.deposits.find(
+      const deposit = observed().map.deposits.find(
         (d) => distance(d, destination) < 1600 && d.amount > 0,
       );
-      if (deposit && harvesters.length && !view.attackMode) {
+      if (
+        deposit &&
+        harvesters.length &&
+        !view.attackMode &&
+        !p.event.shiftKey
+      ) {
         issue({
           type: "harvest",
           entityIds: harvesters.map((e) => e.id),
@@ -366,14 +426,12 @@ export class BattlefieldInput {
             destination,
           });
       } else
-        issue({
-          type: view.attackMode ? "attack-move" : "move",
-          entityIds: units.map((e) => e.id),
-          destination:
-            target && isBuilding(target)
-              ? { x: target.x, y: target.y }
-              : destination,
-        });
+        issueGroundOrder(
+          target && isBuilding(target)
+            ? { x: target.x, y: target.y }
+            : destination,
+          p.event.shiftKey,
+        );
     }
     this.marker = { x: world.x, y: world.y, tick: view.state.tick };
     view.attackMode = false;

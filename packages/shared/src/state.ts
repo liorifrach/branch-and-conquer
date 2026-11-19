@@ -1,5 +1,5 @@
 import type { PlayerId, Point, Battlefield } from "./world";
-import type { Entity } from "./entities";
+import type { Entity, EntityKind } from "./entities";
 import type { GameCommand } from "./commands";
 
 /** One-time research a player can buy at its headquarters. */
@@ -23,26 +23,41 @@ export interface PlayerState {
   nextDroneTick: number;
 }
 
-export interface BattleEvent {
+export type BattleEvent = {
   tick: number;
-  type:
-    | "shot"
-    | "destroyed"
-    | "produced"
-    | "delivered"
-    | "crystal-pickup"
-    | "airstrike-impact"
-    | "drone-launch"
-    | "drone-impact"
-    | "drone-down"
-    | "intercept"
-    | "heal"
-    | "heal-pulse";
+  /** Captured on the damage tick. Older snapshots have position-only shots. */
+  hit?: {
+    shooterKind: EntityKind;
+    targetId: number;
+    targetKind: EntityKind;
+    shield: "none" | "absorbed" | "broken";
+  };
   entityId: number;
   from: Point;
   to: Point;
   owner: PlayerId;
-}
+} & (
+  | {
+      type: "delivered";
+      /** Older snapshots can contain deliveries without these presentation details. */
+      amount?: number;
+      receiverKind?: EntityKind;
+    }
+  | {
+      type:
+        | "shot"
+        | "destroyed"
+        | "produced"
+        | "crystal-pickup"
+        | "airstrike-impact"
+        | "drone-launch"
+        | "drone-impact"
+        | "drone-down"
+        | "intercept"
+        | "heal"
+        | "heal-pulse";
+    }
+);
 
 export interface CrystalMine {
   owner: PlayerId;
@@ -77,6 +92,11 @@ export interface GameState {
   airstrikes: AirstrikeFlight[];
   drones: DroneFlight[];
   mines: CrystalMine[];
+  /**
+   * Each player's explored tiles, row-major like `map.terrain`: 1 once any of
+   * the player's entities has seen the tile. Exploration is permanent.
+   */
+  explored: [number[], number[]];
   version: 1;
   seed: number;
   randomState: number;
