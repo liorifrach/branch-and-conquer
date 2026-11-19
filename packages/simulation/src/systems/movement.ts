@@ -21,6 +21,7 @@ export function move(
   state: GameState,
   entity: Entity,
   destination: Point,
+  speedLimit = DEFINITIONS[entity.kind].speed,
 ): boolean {
   if (distance(entity, destination) < ARRIVAL_DISTANCE) {
     entity.path = [];
@@ -55,7 +56,7 @@ export function move(
   )
     target = destination;
   const length = distance(entity, target);
-  const speed = Math.min(DEFINITIONS[entity.kind].speed, length);
+  const speed = Math.min(speedLimit, length);
   const dx = Math.round(((target.x - entity.x) / Math.max(length, 1)) * speed);
   const dy = Math.round(((target.y - entity.y) / Math.max(length, 1)) * speed);
   const canOccupy = (x: number, y: number): boolean => {

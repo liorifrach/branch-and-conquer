@@ -98,7 +98,15 @@ export function observe(
       ...state.map,
       deposits: state.map.deposits.filter(seen),
     },
-    entities: state.entities.filter((e) => canObserve(state, player, e)),
+    entities: state.entities
+      .filter((e) => canObserve(state, player, e))
+      .map((e) => {
+        if (e.owner === player || !e.passageMove) return e;
+        // A formation's private plan can identify members still in the shroud.
+        const visible = { ...e };
+        delete visible.passageMove;
+        return visible;
+      }),
     mines: state.mines.filter(
       (m) => m.owner === player || inBuildArea(state, player, m.tileX, m.tileY),
     ),

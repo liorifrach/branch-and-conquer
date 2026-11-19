@@ -83,6 +83,18 @@ export interface Production {
   total: number;
 }
 
+export interface PassageMove {
+  group: string;
+  rank: number;
+  entry: Point;
+  exit: Point;
+  rally: Point;
+  goal: Point;
+  phase: "entry" | "exit" | "rally" | "ready" | "advance";
+  bestDistance: number | null;
+  progressTick: number;
+}
+
 export interface Entity extends Point {
   id: number;
   owner: PlayerId;
@@ -93,6 +105,7 @@ export interface Entity extends Point {
   maxShield: number;
   order: Order;
   waypoints?: QueuedOrder[];
+  passageMove?: PassageMove;
   path: Point[];
   pathGoal: string;
   blockedTicks: number;

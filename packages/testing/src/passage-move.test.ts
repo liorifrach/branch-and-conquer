@@ -1,0 +1,220 @@
+import { describe, expect, it } from "vitest";
+import { tileCenter } from "@bac/content";
+import {
+  createGame,
+  hashState,
+  observe,
+  restore,
+  serialize,
+  spawnEntity,
+  step,
+  submitCommand,
+} from "@bac/simulation";
+import {
+  TILE,
+  type Entity,
+  type GameState,
+  type PlayerId,
+  type Point,
+} from "@bac/shared";
+import { advance } from "./index";
+
+const wall = 19;
+const gap = 13;
+const opening = tileCenter(wall, gap);
+
+function scenario(owner: PlayerId = 0, blocked = true) {
+  const state = createGame();
+  state.entities = state.entities.filter(
+    (unit) => unit.kind === "headquarters",
+  );
+  state.map.terrain.fill(0);
+  if (blocked)
+    for (let y = 0; y < state.map.height; y++)
+      if (y !== gap) state.map.terrain[y * state.map.width + wall] = 1;
+  const point = (x: number, y: number) =>
+    tileCenter(owner === 0 ? x : 2 * wall - x, y);
+  const group = [
+    spawnEntity(state, "soldier", owner, point(11, 12)),
+    spawnEntity(state, "tank", owner, point(9, 14)),
+    spawnEntity(state, "soldier", owner, point(12, 14)),
+    spawnEntity(state, "tank", owner, point(7, 12)),
+  ];
+  const goal = point(27, gap);
+  const farSide = (unit: Point) =>
+    owner === 0 ? unit.x >= (wall + 1) * TILE : unit.x < wall * TILE;
+  return { state, owner, group, goal, point, farSide };
+}
+
+function sendMove(
+  state: GameState,
+  group: Entity[],
+  destination: Point,
+  queued = false,
+) {
+  expect(
+    submitCommand(state, {
+      type: "move",
+      playerId: group[0]!.owner,
+      entityIds: group.map((unit) => unit.id),
+      tick: state.tick,
+      destination,
+      queued,
+    }),
+  ).toEqual({ ok: true });
+}
+
+const settled = (units: Entity[]) =>
+  units.every((unit) => unit.order.type === "idle");
+
+describe("mixed movement through a narrow passage", () => {
+  it.each([0, 1] as const)(
+    "keeps owner %i's mixed group together through the gap and stops on separate tiles",
+    (owner) => {
+      const { state, group, goal, farSide } = scenario(owner);
+      sendMove(state, group, goal);
+      step(state);
+      let heldAfterCrossing = false;
+      let previous = new Map(group.map((unit) => [unit.id, unit.x]));
+      for (let tick = 0; tick < 500 && !settled(group); tick++) {
+        step(state);
+        if (!group.every(farSide)) {
+          expect(
+            group.filter((unit) => farSide(unit) && unit.order.type === "idle"),
+          ).toHaveLength(0);
+          for (const unit of group.filter(farSide)) {
+            expect(Math.abs(unit.x - opening.x)).toBeLessThan(4 * TILE);
+            if (unit.x === previous.get(unit.id)) heldAfterCrossing = true;
+          }
+        }
+        previous = new Map(group.map((unit) => [unit.id, unit.x]));
+      }
+      expect(heldAfterCrossing).toBe(true);
+      expect(settled(group)).toBe(true);
+      expect(group.every(farSide)).toBe(true);
+      expect(
+        group.every(
+          (unit) => Math.hypot(unit.x - goal.x, unit.y - goal.y) < 2 * TILE,
+        ),
+      ).toBe(true);
+      expect(
+        new Set(
+          group.map(
+            (unit) =>
+              `${Math.floor(unit.x / TILE)},${Math.floor(unit.y / TILE)}`,
+          ),
+        ).size,
+      ).toBe(group.length);
+      const tiles = group.map(({ x, y }) => ({ x, y }));
+      advance(state, 100);
+      expect(group.map(({ x, y }) => ({ x, y }))).toEqual(tiles);
+    },
+  );
+
+  it("forms the column when the first selected unit is already at the entrance", () => {
+    const { state, group, goal, point, farSide } = scenario();
+    Object.assign(group[0]!, point(18, gap));
+    sendMove(state, group, goal);
+    step(state);
+    expect(group.every((unit) => unit.passageMove)).toBe(true);
+    advance(state, 500);
+    expect(group.every(farSide)).toBe(true);
+    expect(settled(group)).toBe(true);
+  });
+
+  it("stops the entire group even with members inside the passage", () => {
+    const { state, group, goal } = scenario();
+    sendMove(state, group, goal);
+    advance(state, 95);
+    expect(group.some((unit) => Math.floor(unit.x / TILE) === wall)).toBe(true);
+    const locations = group.map(({ x, y }) => ({ x, y }));
+    expect(
+      submitCommand(state, {
+        type: "stop",
+        playerId: 0,
+        entityIds: group.map((unit) => unit.id),
+        tick: state.tick,
+      }),
+    ).toEqual({ ok: true });
+    step(state);
+    expect(settled(group)).toBe(true);
+    expect(group.every((unit) => !unit.passageMove)).toBe(true);
+    expect(group.map(({ x, y }) => ({ x, y }))).toEqual(locations);
+  });
+
+  it("continues identically after restoring a match in the middle of the crossing", () => {
+    const { state, group, goal, farSide } = scenario();
+    sendMove(state, group, goal);
+    advance(state, 125);
+    expect(group.some(farSide)).toBe(true);
+    expect(group.every(farSide)).toBe(false);
+    const resumed = restore(serialize(state));
+    advance(state, 340);
+    advance(resumed, 340);
+    expect(settled(group)).toBe(true);
+    expect(hashState(resumed)).toBe(hashState(state));
+  });
+
+  it("applies a replacement order immediately and frees the rest of the group", () => {
+    const { state, group, goal, point, farSide } = scenario();
+    sendMove(state, group, goal);
+    advance(state, 100);
+    const redirected = group.find(farSide)!;
+    const destination = point(22, 9);
+    sendMove(state, [redirected], destination);
+    step(state);
+    expect(redirected.order).toEqual({ type: "move", destination });
+    expect(redirected.passageMove).toBeUndefined();
+    advance(state, 450);
+    expect(settled(group)).toBe(true);
+    expect(
+      Math.hypot(redirected.x - destination.x, redirected.y - destination.y),
+    ).toBeLessThan(200);
+  });
+
+  it("keeps a queued waypoint and executes it after regrouping", () => {
+    const { state, group, goal, point } = scenario();
+    sendMove(state, group, goal);
+    advance(state, 110);
+    const unit = group[0]!;
+    const destination = point(25, 9);
+    sendMove(state, [unit], destination, true);
+    step(state);
+    expect(unit.passageMove).toBeDefined();
+    expect(unit.waypoints).toEqual([{ type: "move", destination }]);
+    advance(state, 550);
+    expect(settled(group)).toBe(true);
+    expect(
+      Math.hypot(unit.x - destination.x, unit.y - destination.y),
+    ).toBeLessThan(200);
+  });
+
+  it("keeps ordinary open-ground movement at each unit's own pace", () => {
+    const { state, group, goal } = scenario(0, false);
+    sendMove(state, group, goal);
+    step(state);
+    expect(
+      group.every((unit) => !unit.passageMove && unit.order.type === "move"),
+    ).toBe(true);
+    expect(group[0]!.x - tileCenter(11, 12).x).toBe(85);
+    expect(
+      Math.hypot(
+        group[1]!.x - tileCenter(9, 14).x,
+        group[1]!.y - tileCenter(9, 14).y,
+      ),
+    ).toBe(55);
+  });
+
+  it("does not expose the other side's crossing plan through the fog", () => {
+    const { state, group, goal } = scenario();
+    state.explored[1].fill(1);
+    sendMove(state, group, goal);
+    step(state);
+    expect(group.every((unit) => unit.passageMove)).toBe(true);
+    const observedGroup = observe(state, 1).entities.filter((unit) =>
+      group.some(({ id }) => unit.id === id),
+    );
+    expect(observedGroup).toHaveLength(group.length);
+    expect(observedGroup.every((unit) => !unit.passageMove)).toBe(true);
+  });
+});
