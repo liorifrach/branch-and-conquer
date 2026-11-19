@@ -55,14 +55,18 @@ function nearestSite(state: GameState, owner: PlayerId) {
 }
 
 /**
- * Sets a drop at `owner`'s nearest site. The opponent decides on ticks that
- * are multiples of 20; 2420 is neither an announcement nor a wave tick.
+ * The opponent decides on ticks that are multiples of 20. This one, shortly
+ * after the first landing, is neither an announcement nor a wave tick
+ * (checked in the control test).
  */
+const DECISION = SUPPLY_DROP.firstLandTick + 20;
+
+/** Sets a drop at `owner`'s nearest site. */
 function drop(
   state: GameState,
   owner: PlayerId,
   phase: "announced" | "landed",
-  tick = SUPPLY_DROP.firstLandTick + 20,
+  tick = DECISION,
 ) {
   const site = nearestSite(state, owner);
   state.tick = tick;
@@ -117,8 +121,13 @@ describe("computer opponent and supply drops", () => {
   );
 
   it("does nothing new without a drop (control)", () => {
+    const announce = SUPPLY_DROP.firstLandTick - SUPPLY_DROP.noticeTicks;
+    expect(DECISION % 20).toBe(0);
+    expect(DECISION >= announce).toBe(true);
+    expect((DECISION - announce) % SUPPLY_DROP.intervalTicks).not.toBe(0);
+    expect(DECISION >= 1800 && DECISION % 600 === 0).toBe(false);
     const state = field(1);
-    state.tick = SUPPLY_DROP.firstLandTick + 20;
+    state.tick = DECISION;
     expect(state.supplyDrop).toBeNull();
     const commands = new SkirmishOpponent().commands(state, 1);
     expect(commands.filter((c) => c.type === "attack-move")).toEqual([]);

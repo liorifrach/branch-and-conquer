@@ -7,12 +7,13 @@ import {
   tileCenter,
   validateSupplySites,
 } from "@bac/content";
-import type {
-  Entity,
-  EntityKind,
-  GameState,
-  PlayerId,
-  Point,
+import {
+  TICKS_PER_SECOND,
+  type Entity,
+  type EntityKind,
+  type GameState,
+  type PlayerId,
+  type Point,
 } from "@bac/shared";
 import {
   createGame,
@@ -30,6 +31,8 @@ import { advance } from "./index";
 /** The tick whose step announces the first drop. */
 const ANNOUNCE = SUPPLY_DROP.firstLandTick - SUPPLY_DROP.noticeTicks;
 const CAPTURE = SUPPLY_DROP.captureTicks;
+/** Match time in ticks: `seconds(90)` is 1:30. */
+const seconds = (s: number) => s * TICKS_PER_SECOND;
 
 /** Only both headquarters remain, so nothing else captures, fights or earns. */
 function battlefield(seed?: number): GameState {
@@ -145,9 +148,9 @@ function expectCaptureAfterFullHold(state: GameState, owner: PlayerId): void {
 describe("supply drop content", () => {
   it("defines the approved timing, radius and reward", () => {
     expect(SUPPLY_DROP).toEqual({
-      firstLandTick: 2400,
+      firstLandTick: 600,
       intervalTicks: 1800,
-      noticeTicks: 600,
+      noticeTicks: 300,
       lifetimeTicks: 900,
       captureTicks: 100,
       radius: 1500,
@@ -241,7 +244,7 @@ describe("supply drop content", () => {
 });
 
 describe("supply drop schedule", () => {
-  it("announces nothing before the notice tick, then lands the first crate at 2:00", () => {
+  it("announces nothing before 0:15, then lands the first crate at 0:30", () => {
     const state = battlefield();
     const seedState = state.randomState;
     while (state.tick < ANNOUNCE) {
@@ -250,12 +253,14 @@ describe("supply drop schedule", () => {
     }
     expect(state.randomState).toBe(seedState);
     expect(supplyDropPhase(state)).toEqual({ phase: "none" });
+    // The step resolving tick 0:15 announces the drop for 0:30.
+    expect(state.tick).toBe(seconds(15));
     step(state);
     expect(state.randomState).not.toBe(seedState);
     expect(state.supplyDrop).toEqual({
       tileX: expect.any(Number),
       tileY: expect.any(Number),
-      landTick: SUPPLY_DROP.firstLandTick,
+      landTick: seconds(30),
       holder: null,
       progress: 0,
     });
@@ -279,6 +284,13 @@ describe("supply drop schedule", () => {
   it("repeats every interval, advances the generator only at announcements, and is stable per seed", () => {
     const drops = schedule(2026, 4);
     expect(drops).toHaveLength(4);
+    // Announced at 0:15, 1:45, 3:15 and 4:45; landing 15 s later.
+    expect(drops.map((d) => d.announcedAt)).toEqual(
+      [15, 105, 195, 285].map(seconds),
+    );
+    expect(drops.map((d) => d.landTick)).toEqual(
+      [30, 120, 210, 300].map(seconds),
+    );
     drops.forEach((drop, k) => {
       expect(drop.announcedAt).toBe(ANNOUNCE + k * SUPPLY_DROP.intervalTicks);
       expect(drop.landTick).toBe(
@@ -340,7 +352,8 @@ describe("supply drop schedule", () => {
 
   it("a snapshot taken before an announcement announces the same drop", () => {
     const state = createGame();
-    advance(state, 1000, [0, 1]);
+    advance(state, ANNOUNCE - 100, [0, 1]);
+    expect(state.supplyDrop).toBeNull();
     const restored = restore(serialize(state));
     advance(state, ANNOUNCE + 1 - state.tick, [0, 1]);
     advance(restored, ANNOUNCE + 1 - restored.tick, [0, 1]);
@@ -567,6 +580,7 @@ describe("supply drop snapshots", () => {
   it("a snapshot saved before supply drops existed loads with no drop and continues", () => {
     const state = createGame();
     advance(state, 100, [0, 1]);
+    expect(state.tick).toBeLessThan(ANNOUNCE);
     const legacy = JSON.parse(serialize(state)) as Record<string, unknown>;
     expect(legacy.supplyDrop).toBeNull();
     delete legacy.supplyDrop;
@@ -612,7 +626,7 @@ describe("supply drop snapshots", () => {
     ["a negative tileY", (s) => (s.supplyDrop.tileY = -1)],
     ["a tileX outside the map", (s) => (s.supplyDrop.tileX = 40)],
     ["a tileY outside the map", (s) => (s.supplyDrop.tileY = 28)],
-    ["a string landTick", (s) => (s.supplyDrop.landTick = "2400")],
+    ["a string landTick", (s) => (s.supplyDrop.landTick = "600")],
     ["a null landTick", (s) => (s.supplyDrop.landTick = null)],
     ["holder 2", (s) => (s.supplyDrop.holder = 2)],
     ["a string holder", (s) => (s.supplyDrop.holder = "0")],

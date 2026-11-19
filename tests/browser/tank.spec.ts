@@ -171,7 +171,9 @@ async function standOnOpenGround(
       let entity = template;
       if (kind) {
         // A new unit (the enemy tank): a fresh entity, so its sprite is
-        // created with that kind's sheet.
+        // created with that kind's sheet. Movement state is reset as in
+        // spawnEntity: the template may be walking (e.g. to a supply crate),
+        // and its heading would pick a different sprite frame.
         entity = {
           ...structuredClone(template),
           id: s.nextId++,
@@ -179,6 +181,9 @@ async function standOnOpenGround(
           health: 450,
           maxHealth: 450,
           nextAttack: 0,
+          facing: template.owner === 0 ? 0 : Math.PI,
+          pathGoal: "",
+          blockedTicks: 0,
         };
         s.entities.push(entity);
       }

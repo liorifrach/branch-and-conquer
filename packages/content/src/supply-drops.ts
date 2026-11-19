@@ -4,11 +4,11 @@
  * simulation ticks (20 per second); `radius` is in world units.
  */
 export interface SupplyDropRules {
-  /** Tick on which the first crate lands (2:00). */
+  /** Tick on which the first crate lands (0:30). */
   firstLandTick: number;
   /** Ticks between consecutive landings (90 s). */
   intervalTicks: number;
-  /** Ticks between the announcement and the landing (30 s). */
+  /** Ticks between the announcement and the landing (15 s). */
   noticeTicks: number;
   /** Ticks a landed crate stays before it expires unclaimed (45 s). */
   lifetimeTicks: number;
@@ -21,9 +21,9 @@ export interface SupplyDropRules {
 }
 
 export const SUPPLY_DROP: Readonly<SupplyDropRules> = Object.freeze({
-  firstLandTick: 2400,
+  firstLandTick: 600,
   intervalTicks: 1800,
-  noticeTicks: 600,
+  noticeTicks: 300,
   lifetimeTicks: 900,
   captureTicks: 100,
   radius: 1500,

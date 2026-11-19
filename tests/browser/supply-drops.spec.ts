@@ -14,6 +14,12 @@ import type { view as gameView } from "../../apps/web/src/game/session";
 
 /** SUPPLY_DROP.reward; the status text shows it too. */
 const REWARD = 250;
+/** SUPPLY_DROP.firstLandTick: the first crate lands at 0:30. */
+const FIRST_LAND = 600;
+/** SUPPLY_DROP.noticeTicks: it is announced 15 s earlier. */
+const NOTICE = 300;
+/** SUPPLY_DROP.lifetimeTicks. */
+const LIFETIME = 900;
 /** Changed pixels that count as a drawn marker in the clipped battlefield. */
 const MARKER_PIXELS = 80;
 /** Changed pixels that count as a drawn marker on the minimap near the site. */
@@ -261,16 +267,20 @@ test("a supply drop is announced, lands and is captured by Sentinels sent with n
   const first = await untilAnnounced(page);
   expect(first.drop).not.toBeNull();
   const announcedAt = first.tick - 1;
-  await expect(alert).toHaveText(/^Supply drop in 0:(29|30)$/);
+  expect(announcedAt).toBe(FIRST_LAND - NOTICE);
+  expect(first.drop.landTick).toBe(FIRST_LAND);
+  await expect(alert).toHaveText(/^Supply drop in 0:(14|15)$/);
   await expect(
     page.getByRole("status").filter({ hasText: /^Supply drop in / }),
   ).toBeVisible();
 
   // Pass 2: the same seed after a native restart repeats the drop, so the
-  // site can be framed before it is announced.
+  // site can be framed before it is announced. The match runs live only
+  // until the pause; the camera is framed while paused at the notice tick.
   await page.getByRole("button", { name: "Restart skirmish" }).click();
   await expect(alert).toHaveText("");
   await pause(page);
+  expect((await state(page)).tick).toBeLessThan(announcedAt);
   await disarmRed(page);
   await advanceTo(page, announcedAt);
   expect(await supplyDrop(page)).toBeNull();
@@ -302,7 +312,7 @@ test("a supply drop is announced, lands and is captured by Sentinels sent with n
   // Announcement: same site, landing marker on the battlefield and minimap.
   await page.evaluate(() => window.__BAC__!.advance(1));
   expect(await supplyDrop(page)).toEqual(first.drop);
-  await expect(alert).toHaveText(/^Supply drop in 0:(29|30)$/);
+  await expect(alert).toHaveText(/^Supply drop in 0:(14|15)$/);
   await expect
     .poll(
       async () =>
@@ -324,8 +334,9 @@ test("a supply drop is announced, lands and is captured by Sentinels sent with n
     )
     .toBeGreaterThan(MARKER_PIXELS + noise);
   await page.screenshot({ path: info.outputPath("supply-announced.png") });
-  await advanceTo(page, first.drop.landTick - 300);
-  await expect(alert).toHaveText(/^Supply drop in 0:1[45]$/);
+  // Mid-notice: the countdown follows the simulation, 5 s before landing.
+  await advanceTo(page, first.drop.landTick - 100);
+  await expect(alert).toHaveText(/^Supply drop in 0:0[45]$/);
 
   // Landing: the crate and capture ring replace the landing marker.
   await advanceTo(page, first.drop.landTick + 1);
@@ -379,10 +390,10 @@ test("a supply drop is announced, lands and is captured by Sentinels sent with n
           return structuredClone(view.state);
         },
       ),
-    { path: sessionPath, expiry: first.drop.landTick + 900 },
+    { path: sessionPath, expiry: first.drop.landTick + LIFETIME },
   );
   expect(end.supplyDrop).toBeNull();
-  expect(end.tick).toBeLessThan(first.drop.landTick + 900);
+  expect(end.tick).toBeLessThan(first.drop.landTick + LIFETIME);
   expect(
     end.players[0].credits -
       beforeCapture.players[0].credits -
