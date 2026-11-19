@@ -12,7 +12,18 @@ The current game is a playable starting point: gather crystals, produce an army,
 
 [Play the current game](https://branch-and-conquer.david-kalmanson.workers.dev) · [Production screenshot gallery](https://github.com/dk8827/branch-and-conquer/blob/game-history/README.md) · [Private course repository](https://github.com/dk8827/branch-and-conquer)
 
-![A skirmish on Verdant Divide, with the battlefield and unit command panel](docs/images/battlefield.png)
+<table>
+  <tr>
+    <th>Original</th>
+    <th>Latest verified production</th>
+  </tr>
+  <tr>
+    <td><a href="https://github.com/dk8827/branch-and-conquer/blob/86110f31e1b38ed8ac0573d9fcb84d88221bd326/docs/images/battlefield.png"><img src="https://github.com/dk8827/branch-and-conquer/blob/86110f31e1b38ed8ac0573d9fcb84d88221bd326/docs/images/battlefield.png?raw=true" width="420" alt="Original game screenshot: the early battlefield and command panel"></a></td>
+    <td><a href="https://github.com/dk8827/branch-and-conquer/blob/game-history/images/latest.jpg"><img src="https://github.com/dk8827/branch-and-conquer/blob/game-history/images/latest.jpg?raw=true" width="420" alt="Latest verified production screenshot of Branch and Conquer"></a></td>
+  </tr>
+</table>
+
+The original stays fixed; the latest image updates automatically after each verified production release. Click either image for the full-size view.
 
 ## Get the game running
 
@@ -33,7 +44,9 @@ If you use nvm, `nvm install` and `nvm use` select the version recorded in `.nvm
 
 About 70 students will develop this game using AI coding agents. Follow [CONTRIBUTING](CONTRIBUTING.md) for the working issue-claim process, validation, and PR review. Maintainers review periodically and merge ready contributions or request fixes on the same PR. You are responsible for understanding and validating your agent's work.
 
-Before coding, check ownership, **assign yourself to an available issue and post a short scope, completion, and validation comment**. Keep one active implementation at a time; you may claim another once its PR is tested and ready for review. See [claim and coordinate](CONTRIBUTING.md#1-claim-and-coordinate) for competing claims, collaboration, and releasing work.
+Before coding, check ownership, **assign yourself to an available issue and post a short scope, completion, and validation comment**. See [claim and coordinate](CONTRIBUTING.md#1-claim-and-coordinate) for competing claims, collaboration, and releasing work.
+
+**You can start another issue while waiting for review.** Once your current PR is tested and ready for review, you may claim another available issue and begin work; you do not need to wait for a review, approval or merge. Keep one active implementation at a time: draft PRs count, but tested PRs awaiting review do not. You still own feedback and fixes on earlier PRs, so prioritize requested fixes and address outstanding repairs before starting further work. Reviewing classmates' PRs also helps everyone move forward.
 
 Each student must create at least **5 significant PRs**, open at least **5 useful issues**, and submit substantive reviews on at least **5 classmates' PRs**. See [what counts and what to submit](CONTRIBUTING.md#individual-contribution-requirements). Submit your individual PDF to Moodle only at the end of the assignment.
 
@@ -70,29 +83,39 @@ Play your change as well. Use `pnpm benchmark` for performance work and `pnpm te
 
 ## Play
 
-Harvesters collect crystals and deliver them automatically. Use the command panel to produce harvesters and Sentinels. Destroy the red headquarters to win.
+Elapsed match time stays in the top bar while you scroll the command panel. The clock pauses with the match and resets when you restart. Use the mouse wheel over the battlefield to zoom toward the point under the pointer; near map edges, the camera keeps the view inside its bounds.
+
+The camera controls above the minimap show the current zoom percentage. Use **− / +** to zoom around the center of your view, or **Fit map** to see the entire battlefield. Fit map keeps the overview complete when you resize the window; moving or zooming the camera returns to normal navigation. Tab between the buttons and press Enter or Space to activate them. These controls also work while paused and while inspecting a completed match.
+
+Harvesters collect crystals and deliver them automatically. Use the command panel to produce harvesters, Sentinels, Tanks and Medics. A Medic fights weakly, but it heals the most wounded troops around it with every shot and keeps treating them between fights. Destroy the red headquarters to win.
 
 | Control                                | Action                                             |
 | -------------------------------------- | -------------------------------------------------- |
 | Left click / drag                      | Select one / multiple units                        |
 | Shift + select                         | Add to your selection                              |
 | Right click ground, enemy, or crystals | Move, attack, or harvest                           |
-| Right click a friendly Harvester       | Escort it with selected Sentinels                  |
+| Right click a friendly Harvester       | Escort it with selected combat units               |
 | Place mine (one Sentinel selected)     | Spend 50 credits to mark its current tile          |
 | Headquarters → Build Turret → click    | Build a turret near your base (270 credits)        |
+| Headquarters → Build Sniper Tower      | A long-range tower near your base (300 credits)    |
 | Damaged building → Repair              | Restore health over 10 s (cost scales with damage) |
+| Sell (units or buildings near base)    | Refund half the price, scaled by health and shield |
 | Headquarters → Airstrike → left click  | Call a three-missile flyover (150 credits)         |
-| Headquarters selected + right click    | Set the rally point for new Sentinels              |
+| Headquarters → Sentinel Weapons        | Research +3 Sentinel damage (150 credits, 30 s)    |
+| Headquarters selected + right click    | Set the rally point for new combat units           |
 | E, then click / X                      | Attack move / stop                                 |
+| Headquarters selected + R              | Queue a Sentinel                                   |
+| G                                      | Select all combat units                            |
 | Shift + 1–9 / 1–9                      | Save / select a control group                      |
 | WASD or arrows / mouse wheel           | Pan / zoom                                         |
 | Click or drag the minimap              | Move the camera                                    |
 | H / Escape                             | Focus headquarters / clear selection               |
+| B                                      | Return to the view left by H or Headquarters       |
 | Space                                  | Pause; restart is available in the pause panel     |
 
-Turrets can be placed on open ground within 8 tiles of your headquarters. Each takes 12 seconds to build and stays inactive until finished, and a player can place one building every 20 seconds, so defenses need to be planned ahead. Units path around buildings, and enemies can destroy them with weapons or airstrikes. Damaged buildings can be repaired: the price is proportional to the damage, health returns over 10 seconds, and each building can be repaired again 30 seconds after a repair starts.
+Turrets and Sniper Towers can be placed on open ground within 8 tiles of your headquarters. A Turret takes 12 seconds to build and a Sniper Tower 15; each stays inactive until finished, and a player can place one building every 20 seconds, so defenses need to be planned ahead. A Sniper Tower reaches 7 tiles, much farther than a Turret, but fires one heavy shot every 4 seconds; the ring on its platform shows the reload, and a group that rushes it in between can destroy it. Units path around buildings, and enemies can destroy them with weapons or airstrikes. Damaged buildings can be repaired: the price is proportional to the damage, health returns over 10 seconds, and each building can be repaired again 30 seconds after a repair starts.
 
-The plane drops on the selected tile and each horizontal neighbor. Each missile deals 35 damage to friendly and enemy units and buildings on its tile at impact; headquarters are not damaged. Escape or right click cancels targeting before purchase.
+The plane drops on the selected tile and each horizontal neighbor. Each missile deals 80 damage to friendly and enemy units and buildings on its tile at impact; headquarters are not damaged. Escape or right click cancels targeting before purchase.
 
 The in-game **Field manual** has the full controls. Current play targets desktop keyboard and mouse in a modern browser with WebGL graphics available. The Canvas battlefield renderer is not supported. If graphics cannot start, the game shows browser/acceleration guidance and a Retry action.
 

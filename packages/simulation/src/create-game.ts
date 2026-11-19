@@ -1,21 +1,34 @@
-import type { GameState } from "@bac/shared";
+import {
+  DEFAULT_DIFFICULTY,
+  isDifficulty,
+  type Difficulty,
+  type GameState,
+} from "@bac/shared";
 import { createBattlefield, tileCenter } from "@bac/content";
 import { spawnEntity } from "./entities";
 
-export function createGame(seed = 2026): GameState {
+export function createGame(
+  seed = 2026,
+  difficulty: Difficulty = DEFAULT_DIFFICULTY,
+): GameState {
+  if (!isDifficulty(difficulty))
+    throw new RangeError("Unsupported opponent difficulty");
   const player = () => ({
     credits: 360,
     gathered: 0,
     lost: 0,
     produced: 0,
     nextBuildTick: 0,
+    upgrades: {},
   });
   const state: GameState = {
     version: 1,
     seed: seed >>> 0,
+    difficulty,
     randomState: seed >>> 0 || 1,
     tick: 0,
     nextId: 1,
+    nextProductionId: 1,
     map: createBattlefield(),
     entities: [],
     players: [player(), player()],

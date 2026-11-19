@@ -1,15 +1,30 @@
 import type { PlayerId, Point } from "./world";
 
-export type EntityKind = "headquarters" | "soldier" | "harvester" | "turret";
+export type EntityKind =
+  | "headquarters"
+  | "soldier"
+  | "artillery"
+  | "tank"
+  | "shielded-sentinel"
+  | "harvester"
+  | "turret"
+  | "sniper-tower"
+  | "medic";
 
 /** Stationary kinds that occupy tiles and block movement. */
-export type BuildingKind = "headquarters" | "turret";
+export type BuildingKind = "headquarters" | "turret" | "sniper-tower";
 
 /** Mobile kinds produced at the headquarters. */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;
 
 /** Buildings players can place on the battlefield. */
 export type ConstructibleKind = Exclude<BuildingKind, "headquarters">;
+
+/** How a weapon's shots interact with armor (see `DAMAGE_PERCENT`). */
+export type WeaponClass = "rifle" | "cannon";
+
+/** How a piece's armor reduces or amplifies incoming shots. */
+export type ArmorClass = "light" | "heavy" | "structure";
 
 export interface UnitDefinition {
   name: string;
@@ -25,6 +40,11 @@ export interface UnitDefinition {
   damage: number;
   range: number;
   cooldown: number;
+  shield: number;
+  /** Armor class that scales incoming shots. */
+  armor: ArmorClass;
+  /** Weapon class of each shot; `null` exactly when `damage` is 0. */
+  weapon: WeaponClass | null;
 }
 
 export type Order =
@@ -32,9 +52,11 @@ export type Order =
   | { type: "move" | "attack-move"; destination: Point }
   | { type: "attack"; targetId: number }
   | { type: "escort"; targetId: number }
+  | { type: "return-cargo"; depositId: number | null }
   | { type: "harvest"; depositId: number | null };
 
 export interface Production {
+  id: number;
   kind: UnitKind;
   remaining: number;
   total: number;
@@ -46,6 +68,8 @@ export interface Entity extends Point {
   kind: EntityKind;
   health: number;
   maxHealth: number;
+  shield: number;
+  maxShield: number;
   order: Order;
   path: Point[];
   pathGoal: string;
@@ -65,4 +89,6 @@ export interface Entity extends Point {
   repair: { remaining: number; amount: number } | null;
   /** First tick at which this building may start another repair. */
   nextRepairTick: number;
+  /** First tick at which a healer's pulse may heal this unit again. */
+  nextHealTick: number;
 }

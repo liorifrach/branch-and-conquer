@@ -12,4 +12,7 @@ export const soldierDefinition: UnitDefinition = {
   damage: 13,
   range: 3000,
   cooldown: 15,
+  shield: 0,
+  armor: "light",
+  weapon: "rifle",
 };

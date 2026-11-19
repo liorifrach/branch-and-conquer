@@ -7,8 +7,10 @@ export const TEAMS = [
   { ring: "#f57d68", paint: "#dc4a34" },
 ];
 
-/** SHA-256 of each unmodified source model in models/. */
+/** SHA-256 of each source model in models/. */
 export const MODELS = {
+  "rock-moss-set":
+    "451599a92e375059fda4c11fc9265e35dde547df6dbc65a6f0572b4d72ae9e88",
   soldier: "d1395255f7cfa8f766369e37e724fa44e2895a46a719d17f720c9c78b014a901",
   harvester: "45851ac7cb29e01f68b6d70b1bb14767ba6ea0920c2eae6b4a19fcea57d1f805",
   headquarters:
@@ -22,7 +24,15 @@ export const MODELS = {
   "rock-3": "c9504983124efc901f5009d52244299bfd30e9f696cf85abcb3729598fd0a325",
   "rock-large-1":
     "a67266c78c6a1c76c2355a00642ed2d4bf829ecda2972cdf708c744de79e50fc",
+  tank: "54362a8834bf2920a1de44fc9cdbd258730c6498bbe223f3a0d49001b1474a4f",
 };
+
+/** Models published as binary glTF; they keep the .glb of the original. */
+const BINARY_MODELS = ["tank", "rock-moss-set"];
+
+/** File name of a model in models/. */
+export const modelFile = (name) =>
+  `${name}.${BINARY_MODELS.includes(name) ? "glb" : "gltf"}`;
 
 /** Sixteen frames of one model, frame i facing the screen angle i × 22.5°. */
 const directions = (frame) =>
@@ -51,12 +61,14 @@ const SOLDIER_WEAPONS = [
  * Sheet fields:
  * - `frame`: frame size in pixels; `half`: half of the visible height in
  *   scene units; `lookAt`: height the camera aims at.
+ * - `columns`: number of frames per row (defaults to all frames in one row).
  * - `teams`: one file per team (`name-0.png`, `name-1.png`) instead of one.
- * - `paint`: material painted in the team color; `tint`: how strongly every
- *   other material is tinted toward it (0..1).
+ * - `paint`: material (or list of materials) painted in the team color;
+ *   `tint`: how strongly every other material is tinted toward it (0..1);
+ *   `colors`: fixed colors for named materials, the same for both teams.
  * - `ring`, `shadow`: radii in pixels of the team ring and the ground shadow.
  * Frame fields:
- * - `model`: file in models/ without the extension.
+ * - `model`: file in models/ without the extension (see modelFile).
  * - `fit`: "height" scales the model to `size` units tall and keeps its own
  *   origin; "footprint" scales its longest side to `size` and centers it.
  * - `facing`: screen angle the model's front points at; `forward`: extra yaw
@@ -74,12 +86,40 @@ export const SHEETS = {
     paint: "Character_Main",
     ring: 17,
     shadow: 19,
+    columns: 16,
+    frames: [
+      { clip: "Idle_Shoot", time: 0 },
+      ...Array.from({ length: 8 }, (_, phase) => ({
+        clip: "Run_Gun",
+        time: phase / 8,
+      })),
+    ].flatMap((pose) =>
+      directions({
+        model: "soldier",
+        fit: "height",
+        size: 1,
+        pose,
+        hide: SOLDIER_WEAPONS,
+      }),
+    ),
+  },
+  // The Sentinel's model as a field medic: white helmet and vest, team-colored
+  // trousers, and a pistol instead of the rifle.
+  medic: {
+    frame: 96,
+    half: 0.72,
+    lookAt: 0.5,
+    teams: true,
+    paint: "Pants",
+    colors: { Character_Main: "#e9efec" },
+    ring: 17,
+    shadow: 19,
     frames: directions({
       model: "soldier",
       fit: "height",
       size: 1,
       pose: { clip: "Idle_Shoot", time: 0 },
-      hide: SOLDIER_WEAPONS,
+      hide: ["AK", ...SOLDIER_WEAPONS.filter((name) => name !== "Pistol")],
     }),
   },
   harvester: {
@@ -92,6 +132,16 @@ export const SHEETS = {
     shadow: 22,
     frames: directions({ model: "harvester", fit: "footprint", size: 0.95 }),
   },
+  tank: {
+    frame: 96,
+    half: 0.72,
+    lookAt: 0.3,
+    teams: true,
+    paint: ["Tank_Main", "Tank_Main2"],
+    ring: 24,
+    shadow: 26,
+    frames: directions({ model: "tank", fit: "footprint", size: 1.05 }),
+  },
   headquarters: {
     frame: 256,
     half: 0.9,
@@ -101,6 +151,23 @@ export const SHEETS = {
     ring: 0,
     shadow: 72,
     frames: [{ model: "headquarters", fit: "footprint", size: 1.1, yaw: 0.6 }],
+  },
+  "moss-rocks": {
+    frame: 256,
+    half: 0.72,
+    lookAt: 0.3,
+    teams: false,
+    ring: 0,
+    shadow: 78,
+    featherShadow: true,
+    outline: false,
+    frames: [0.55, 1.3, 0.35, 2.1, 0.65, 1.8].map((yaw, index) => ({
+      model: "rock-moss-set",
+      mesh: `rock_moss_set_01_rock0${index + 1}`,
+      fit: "footprint",
+      size: [0.86, 0.82, 0.92, 0.89, 0.77, 0.9][index],
+      yaw,
+    })),
   },
   terrain: {
     frame: 96,

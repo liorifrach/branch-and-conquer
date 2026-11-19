@@ -1,23 +1,23 @@
 import { createGame, submitCommand } from "@bac/simulation";
-import type { Difficulty, GameState, PlayerCommand } from "@bac/shared";
+import type { GameState, PlayerCommand } from "@bac/shared";
 import { sound } from "../audio";
 import { recordCommand } from "../diagnostics";
 export interface GameView {
   state: GameState;
   selected: number[];
+  inspectingResult: boolean;
   paused: boolean;
   started: boolean;
   attackMode: boolean;
-  difficulty: Difficulty;
   message: string;
 }
 export const view: GameView = {
   state: createGame(),
   selected: [],
+  inspectingResult: false,
   paused: false,
   started: false,
   attackMode: false,
-  difficulty: "normal",
   message: "Select your headquarters to produce units.",
 };
 /** Submits a player command; returns whether it was accepted. */

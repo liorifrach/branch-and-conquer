@@ -1,16 +1,15 @@
 import type { GameState, Entity } from "@bac/shared";
-import { TICKS_PER_SECOND } from "@bac/shared";
 import { DEFINITIONS, POPULATION_LIMIT } from "@bac/content";
 import { view } from "../game/session";
 import { $ } from "./dom";
-const formatTime = (tick: number) => {
-  const seconds = Math.floor(tick / TICKS_PER_SECOND);
-  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
-};
+import { formatMatchTime } from "./match-summary";
+import { showResult } from "./result-screen";
+import { updateIdleHarvestersButton } from "./idle-harvesters-button";
 export class MatchPanel {
   update(state: GameState, units: Entity[]): void {
+    updateIdleHarvestersButton(units);
     $("credits").textContent = state.players[0].credits.toLocaleString();
-    $("match-time").textContent = formatTime(state.tick);
+    $("match-time").textContent = formatMatchTime(state.tick);
     $("population").textContent = `${units.length} / ${POPULATION_LIMIT}`;
     $("army-count").textContent = String(
       units.filter((e) => DEFINITIONS[e.kind].damage > 0).length,
@@ -23,23 +22,6 @@ export class MatchPanel {
     $("message").textContent = view.attackMode
       ? "Attack move: click a destination on the battlefield."
       : view.message;
-    if (state.outcome !== "playing") {
-      $("result-screen").hidden = false;
-      $("result-title").textContent =
-        state.outcome === "blue"
-          ? "Victory."
-          : state.outcome === "draw"
-            ? "Mutual destruction."
-            : "Command lost.";
-      $("result-description").textContent =
-        state.outcome === "blue"
-          ? "Red headquarters destroyed. The field is yours."
-          : state.outcome === "draw"
-            ? "Both headquarters were destroyed."
-            : "Your headquarters was destroyed. Regroup and try another approach.";
-      $("result-gathered").textContent =
-        state.players[0].gathered.toLocaleString();
-      $("result-produced").textContent = String(state.players[0].produced);
-    }
+    if (state.outcome !== "playing") showResult(state);
   }
 }

@@ -1,6 +1,9 @@
 import type { PlayerId, Point, Battlefield } from "./world";
-import type { Entity } from "./entities";
+import type { Entity, EntityKind } from "./entities";
 import type { GameCommand } from "./commands";
+
+/** One-time research a player can buy at its headquarters. */
+export type UpgradeKind = "sentinel-weapons";
 
 export interface PlayerState {
   credits: number;
@@ -9,11 +12,31 @@ export interface PlayerState {
   produced: number;
   /** First tick at which this player may place another building. */
   nextBuildTick: number;
+  /**
+   * Research bought by this player: the tick at which each upgrade takes
+   * effect. A missing key means the upgrade has not been bought.
+   */
+  upgrades: Partial<Record<UpgradeKind, number>>;
 }
 
 export interface BattleEvent {
   tick: number;
-  type: "shot" | "destroyed" | "produced" | "delivered" | "airstrike-impact";
+  type:
+    | "shot"
+    | "destroyed"
+    | "produced"
+    | "delivered"
+    | "crystal-pickup"
+    | "airstrike-impact"
+    | "heal"
+    | "heal-pulse";
+  /** Captured on the damage tick. Older snapshots have position-only shots. */
+  hit?: {
+    shooterKind: EntityKind;
+    targetId: number;
+    targetKind: EntityKind;
+    shield: "none" | "absorbed" | "broken";
+  };
   entityId: number;
   from: Point;
   to: Point;
@@ -34,14 +57,24 @@ export interface AirstrikeFlight {
   startTick: number;
 }
 
+export const DIFFICULTIES = ["normal", "hard"] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
+export const DEFAULT_DIFFICULTY: Difficulty = "normal";
+
+export function isDifficulty(value: unknown): value is Difficulty {
+  return value === "normal" || value === "hard";
+}
+
 export interface GameState {
   airstrikes: AirstrikeFlight[];
   mines: CrystalMine[];
   version: 1;
   seed: number;
+  difficulty: Difficulty;
   randomState: number;
   tick: number;
   nextId: number;
+  nextProductionId: number;
   map: Battlefield;
   entities: Entity[];
   players: [PlayerState, PlayerState];
@@ -50,12 +83,6 @@ export interface GameState {
   outcome: "playing" | "blue" | "red" | "draw";
 }
 
-export type Difficulty = "normal" | "hard";
-
 export interface OpponentStrategy {
-  commands(
-    state: Readonly<GameState>,
-    playerId: PlayerId,
-    difficulty?: Difficulty,
-  ): GameCommand[];
+  commands(state: Readonly<GameState>, playerId: PlayerId): GameCommand[];
 }

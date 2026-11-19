@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createGame, headquarters, step, submitCommand } from "@bac/simulation";
+import {
+  createGame,
+  headquarters,
+  productionRefund,
+  step,
+  submitCommand,
+} from "@bac/simulation";
 import { SkirmishOpponent } from "@bac/computer-ai";
 import { advance } from "./index";
 describe("economy scenarios", () => {
@@ -65,6 +71,38 @@ describe("economy scenarios", () => {
     expect(hq.queue).toHaveLength(0);
     expect(state.players[0].credits).toBe(99);
   });
+
+  it.each([
+    [100, 90], // Waiting behind another item.
+    [49, 44], // Partial progress rounds down.
+    [0, 0], // Finished, waiting for a free exit.
+  ])(
+    "quotes and pays the same refund at %i ticks remaining",
+    (remaining, refund) => {
+      const state = createGame();
+      const hq = headquarters(state, 0)!;
+      const item = {
+        id: state.nextProductionId++,
+        kind: "soldier" as const,
+        total: 100,
+        remaining,
+      };
+      hq.queue.push(item);
+      const before = state.players[0].credits;
+      expect(productionRefund(item)).toBe(refund);
+      expect(
+        submitCommand(state, {
+          type: "cancel",
+          headquartersId: hq.id,
+          playerId: 0,
+          tick: state.tick,
+        }).ok,
+      ).toBe(true);
+      step(state);
+      expect(hq.queue).toHaveLength(0);
+      expect(state.players[0].credits - before).toBe(refund);
+    },
+  );
 
   it("computer opponent harvests, produces, and launches an attack", () => {
     const state = createGame(),

@@ -10,6 +10,7 @@ import {
   openSync,
   closeSync,
   rmSync,
+  renameSync,
 } from "node:fs";
 import { resolve, dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,6 +31,7 @@ import {
   matchingReceipt,
 } from "./receipt.mjs";
 import {
+  browserTiming,
   requirementsFor,
   requirementsDigest,
   matchingControlReview,
@@ -47,6 +49,7 @@ import { staticPublisherConfig } from "./publisher-config.mjs";
 import { matchEvidence } from "./match-evidence.mjs";
 import { readArtifact } from "./artifacts.mjs";
 import { storagePath, workspaceStorage } from "./storage.mjs";
+import { planQueue } from "./queue-plan.mjs";
 import {
   IntegrationLedger,
   assertMayVerifyMain,
@@ -340,9 +343,10 @@ async function verify(sha, ref, metadata, requirements = requirementsFor([])) {
       result.checks.push({
         command,
         exitCode: 0,
-        seconds: Math.round((Date.now() - started) / 1000),
+        seconds: Math.ceil((Date.now() - started) / 1000),
       });
     }
+    result.browserTiming = browserTiming(result.checks, fullMatch);
     clean(work);
     const build = JSON.parse(
       readArtifact(work, "apps/web/dist/build-info.json", 65536).toString(),
@@ -596,6 +600,14 @@ function releaseIO() {
         sha,
         result.work,
       ]);
+      // Node HTTP integrity and a browser's own asset request path can diverge
+      // during rollout. Establish bounded bootstrap convergence without retrying
+      // or weakening the functional suite that follows.
+      container(
+        result.work,
+        `node scripts/maintainer/verify-browser-deployment.mjs ${production} ${sha} /work output/production-readiness`,
+        "bridge",
+      );
       // Real hosted assets get the same production assertions, with no credentials.
       container(
         result.work,
@@ -744,7 +756,7 @@ save(resolve(lock, "owner.json"), {
 try {
   ledger = new ReleaseLedger(STATE);
   integration = new IntegrationLedger(STATE);
-  if (action === "scan") {
+  if (action === "scan" || action === "queue-plan") {
     const queue = [];
     for (let page = 1; ; page++) {
       const prs = await api(
@@ -760,6 +772,7 @@ try {
           head: pr.head.sha,
           base: pr.base.sha,
           updatedAt: pr.updated_at,
+          createdAt: pr.created_at,
           needsAttention:
             !previous ||
             previous.head !== pr.head.sha ||
@@ -770,7 +783,19 @@ try {
       }
       if (prs.length < 100) break;
     }
-    console.log(JSON.stringify({ queue }, null, 2));
+    if (action === "queue-plan") {
+      const path = resolve(STATE, "cycle-state.json");
+      const state = load(path) ?? {};
+      const plan = planQueue(
+        queue,
+        state.queuePlanning,
+        state.queueHandoffs,
+        new Date().toISOString(),
+      );
+      save(path + ".tmp", { ...state, queuePlanning: plan });
+      renameSync(path + ".tmp", path);
+      console.log(JSON.stringify(plan, null, 2));
+    } else console.log(JSON.stringify({ queue }, null, 2));
   } else if (action === "inspect") {
     const { pr } = await candidate(api, number);
     const files = await filesFor(api, number);
@@ -1129,7 +1154,7 @@ try {
   else if (action === "preview") await publish(true);
   else
     throw new Error(
-      "Usage: scan | test-pr N [--full-match] | review-controls N --review-file FILE [--recovery] | review N --head SHA --event EVENT --review-file FILE | attest N --review-file FILE | note-review N | update-branch N | retry-gate N | merge N [--recovery] | verify-main [--full-match] | integration-status | publish-main [--recovery] | release-status | storage-status | freeze --reason-file FILE | resume --reason-file FILE | rollback --reason-file FILE [--revision SHA] | protect-history | cleanup [--apply] | sync-main | preview N",
+      "Usage: scan | queue-plan | test-pr N [--full-match] | review-controls N --review-file FILE [--recovery] | review N --head SHA --event EVENT --review-file FILE | attest N --review-file FILE | note-review N | update-branch N | retry-gate N | merge N [--recovery] | verify-main [--full-match] | integration-status | publish-main [--recovery] | release-status | storage-status | freeze --reason-file FILE | resume --reason-file FILE | rollback --reason-file FILE [--revision SHA] | protect-history | cleanup [--apply] | sync-main | preview N",
     );
 } finally {
   rmSync(lock, { recursive: true, force: true });

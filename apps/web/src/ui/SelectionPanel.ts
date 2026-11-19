@@ -1,3 +1,4 @@
+import { pieceAbilityStat } from "./piece-stats";
 import type Phaser from "phaser";
 import type { Entity } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
@@ -7,14 +8,21 @@ import {
   validateCommand,
 } from "@bac/simulation";
 import { updateBuildButtons } from "./build-buttons";
+import { updateSellButton } from "./sell-button";
+import { updateReturnCargoButton } from "./return-cargo-button";
 import { placingBuilding } from "../input/building";
 import { targetingAirstrike } from "../input/airstrike";
 import { view } from "../game/session";
 import { describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
 import { drawPortrait } from "../art/portraits";
+import { updateControlHint } from "./control-hint";
+import { updateResearchButton } from "./research-button";
+import { updateDamageStat } from "./selection-damage";
+import { updateClassesStat } from "./selection-classes";
 export class SelectionPanel {
   private portraitKey = "";
+  private statsKind?: Entity["kind"];
   constructor(private readonly scene: Phaser.Scene) {}
   update(selected: Entity[]): void {
     const first = selected[0];
@@ -30,12 +38,35 @@ export class SelectionPanel {
         ? "Move together. Right click an enemy to engage."
         : describeOrder(first)
       : "Select a unit on the battlefield, or return to your headquarters.";
+    const kind = selected.length === 1 ? first?.kind : undefined;
+    if (kind !== this.statsKind) {
+      const stat = kind && pieceAbilityStat(kind);
+      const ability = $("selection-ability");
+      ability.hidden = !stat;
+      ability.textContent = stat ? `${stat.label}: ${stat.value}` : "";
+      this.statsKind = kind;
+    }
     const health = selected.reduce((sum, e) => sum + e.health, 0),
       maxHealth = selected.reduce((sum, e) => sum + e.maxHealth, 0);
     $("health-label").textContent = first ? "INTEGRITY" : "NO SELECTION";
     $("health-value").textContent = first ? `${health} / ${maxHealth}` : "—";
     $("health-fill").style.width =
       `${maxHealth ? (health / maxHealth) * 100 : 0}%`;
+    const shield = selected.reduce((sum, e) => sum + e.shield, 0);
+    const maxShield = selected.reduce((sum, e) => sum + e.maxShield, 0);
+    const hasShield = maxShield > 0;
+    $("selection-shield").hidden = !hasShield;
+    $("shield-track").hidden = !hasShield;
+    $("selection-shield").classList.toggle(
+      "depleted",
+      hasShield && shield === 0,
+    );
+    $("shield-label").textContent = hasShield ? "SHIELD" : "NO SHIELD";
+    $("shield-value").textContent = hasShield
+      ? `${shield} / ${maxShield}`
+      : "—";
+    $("shield-fill").style.width =
+      `${hasShield ? (shield / maxShield) * 100 : 0}%`;
     // Redrawn whenever the selected kind or owner changes, and after the
     // selection empties (restart, for example), from the current artwork.
     const key = first ? `${first.kind}-${first.owner}` : "";
@@ -48,7 +79,9 @@ export class SelectionPanel {
       }
     }
     const mine = $<HTMLButtonElement>("place-mine");
-    mine.hidden = selected.length !== 1 || first?.kind !== "soldier";
+    mine.hidden =
+      selected.length !== 1 ||
+      (first?.kind !== "soldier" && first?.kind !== "shielded-sentinel");
     if (!mine.hidden && first) {
       const result = validateCommand(view.state, {
         type: "place-mine",
@@ -67,6 +100,11 @@ export class SelectionPanel {
     const airstrike = $<HTMLButtonElement>("airstrike");
     airstrike.hidden = selected.length !== 1 || first?.kind !== "headquarters";
     const targeting = targetingAirstrike();
+    const placement = placingBuilding();
+    updateControlHint(selected, targeting, !!placement);
+    updateResearchButton(selected);
+    updateDamageStat(selected);
+    updateClassesStat(selected);
     airstrike.setAttribute("aria-pressed", String(targeting));
     airstrike.classList.toggle("active", targeting);
     if (!airstrike.hidden && first) {
@@ -82,6 +120,8 @@ export class SelectionPanel {
       airstrike.setAttribute("aria-description", airstrike.title);
     }
     updateBuildButtons(selected);
+    updateSellButton(selected);
+    updateReturnCargoButton(selected);
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
     $<HTMLButtonElement>("attack-move").disabled =
@@ -93,7 +133,7 @@ export class SelectionPanel {
     $("attack-move").classList.toggle("active", view.attackMode);
     $("game").classList.toggle(
       "attack-cursor",
-      view.attackMode || targeting || !!placingBuilding(),
+      view.attackMode || targeting || !!placement,
     );
   }
 }

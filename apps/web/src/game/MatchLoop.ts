@@ -1,6 +1,11 @@
-import { TICKS_PER_SECOND, type Point } from "@bac/shared";
-import { step, submitCommand } from "@bac/simulation";
+import { TICKS_PER_SECOND } from "@bac/shared";
+import { step, submitCommand, type DamageObserver } from "@bac/simulation";
 import { SkirmishOpponent } from "@bac/computer-ai";
+import {
+  capturePositions,
+  type PreviousPosition,
+} from "../rendering/sentinel-stride";
+import { attackAlerts } from "./attack-alerts";
 import { view } from "./session";
 import { recordCommand } from "../diagnostics";
 
@@ -16,24 +21,26 @@ export interface StepResult {
 export class MatchLoop {
   private accumulator = 0;
   private readonly opponent = new SkirmishOpponent();
-  previousPositions = new Map<number, Point>();
+  private readonly damageObserver: DamageObserver = {
+    owner: 0,
+    hit: (victim) => attackAlerts.record(victim, view.state.tick),
+  };
+  previousPositions = new Map<number, PreviousPosition>();
   get interpolation(): number {
-    return view.paused ? 1 : this.accumulator / (1000 / TICKS_PER_SECOND);
+    if (view.paused || view.state.outcome !== "playing") return 1;
+    return this.accumulator / (1000 / TICKS_PER_SECOND);
   }
 
   /** One simulation tick, shared by real-time play and synthetic stepping. */
   private tick(): void {
-    this.previousPositions = new Map(
-      view.state.entities.map((e) => [e.id, { x: e.x, y: e.y }]),
+    this.previousPositions = capturePositions(
+      view.state.entities,
+      this.previousPositions,
     );
-    for (const command of this.opponent.commands(
-      view.state,
-      1,
-      view.difficulty,
-    )) {
+    for (const command of this.opponent.commands(view.state, 1)) {
       if (submitCommand(view.state, command).ok) recordCommand(command);
     }
-    step(view.state);
+    step(view.state, this.damageObserver);
   }
 
   /** Real-time play: runs as many ticks as the elapsed frame time allows. */
@@ -44,7 +51,10 @@ export class MatchLoop {
         return false;
       }
       this.accumulator += Math.min(delta, 250);
-      while (this.accumulator >= 1000 / TICKS_PER_SECOND) {
+      while (
+        this.accumulator >= 1000 / TICKS_PER_SECOND &&
+        view.state.outcome === "playing"
+      ) {
         this.tick();
         this.accumulator -= 1000 / TICKS_PER_SECOND;
       }
@@ -78,5 +88,6 @@ export class MatchLoop {
   reset(): void {
     this.accumulator = 0;
     this.previousPositions.clear();
+    attackAlerts.reset();
   }
 }

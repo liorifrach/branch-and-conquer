@@ -1,13 +1,16 @@
 import Phaser from "phaser";
+import { isDifficulty, type Difficulty } from "@bac/shared";
 import { createGame } from "@bac/simulation";
 import { BattlefieldRenderer } from "../rendering/BattlefieldRenderer";
 import { BattlefieldInput } from "../input/BattlefieldInput";
 import { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import * as selection from "../input/selection";
 import { clearControlGroups } from "../input/control-groups";
+import { jumpToHeadquarters } from "../input/view-return";
 import { sound } from "../audio";
 import { MatchLoop, type StepResult } from "./MatchLoop";
 import { view } from "./session";
+import { preloadSurface } from "../art/battlefield-surface";
 import { preloadSheets } from "../art/units3d";
 import { resetDiagnostics } from "../diagnostics";
 export class BattleScene extends Phaser.Scene {
@@ -24,6 +27,7 @@ export class BattleScene extends Phaser.Scene {
   }
   preload(): void {
     preloadSheets(this);
+    preloadSurface(this);
   }
   create(): void {
     this.battlefieldRenderer = new BattlefieldRenderer(this);
@@ -49,12 +53,19 @@ export class BattleScene extends Phaser.Scene {
     selection.selectArmy();
   }
   selectHeadquarters(): void {
-    selection.selectHeadquarters();
-    this.focusHeadquarters();
+    if (!view.inspectingResult) selection.selectHeadquarters();
+    jumpToHeadquarters(this.cameraController);
   }
   /** Development test hook: advances the match by exact ticks. */
   stepTicks(count: number): StepResult {
     return this.loop.stepTicks(count);
+  }
+  /** Sets the match difficulty before a skirmish begins. */
+  setDifficulty(difficulty: Difficulty): void {
+    if (view.started) return;
+    if (!isDifficulty(difficulty))
+      throw new RangeError("Unsupported opponent difficulty");
+    view.state.difficulty = difficulty;
   }
   start(): void {
     view.started = true;
@@ -73,7 +84,9 @@ export class BattleScene extends Phaser.Scene {
     view.message = "Ready to take the field.";
   }
   private reset(): void {
-    view.state = createGame();
+    const difficulty = view.state.difficulty;
+    view.inspectingResult = false;
+    view.state = createGame(2026, difficulty);
     view.selected = [];
     clearControlGroups();
     view.paused = false;
@@ -87,8 +100,12 @@ export class BattleScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     this.cameraController?.remember();
     if (!this.battlefieldRenderer || !this.loop.advance(delta)) return;
-    if (view.started && !view.paused && view.state.outcome === "playing")
+    if (
+      view.inspectingResult ||
+      (view.started && !view.paused && view.state.outcome === "playing")
+    )
       this.cameraController.pan(this.controls.keys, delta);
+    this.controls.updatePlacement();
     this.battlefieldRenderer.render(
       this.loop.previousPositions,
       this.loop.interpolation,

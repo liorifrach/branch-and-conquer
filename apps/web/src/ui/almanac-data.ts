@@ -1,15 +1,27 @@
-import { TICKS_PER_SECOND, TILE, type EntityKind } from "@bac/shared";
+import { pieceStats } from "./piece-stats";
 import {
+  TICKS_PER_SECOND,
+  TILE,
+  type ArmorClass,
+  type EntityKind,
+  type WeaponClass,
+} from "@bac/shared";
+import {
+  ARMOR_LABELS,
   BUILD_RADIUS_TILES,
+  DAMAGE_PERCENT,
   DEFINITIONS,
   FOOTPRINT,
   HARVEST_AMOUNT,
   HARVEST_CAPACITY,
   HARVEST_TICKS,
   HEADQUARTERS_CLEARANCE_TILES,
+  HEALERS,
   isBuildingKind,
   isConstructibleKind,
+  WEAPON_LABELS,
 } from "@bac/content";
+import { weaponNote } from "./damage-class-text";
 
 /**
  * Almanac entries derived from the merged content definitions, so new kinds
@@ -44,12 +56,21 @@ export interface AlmanacEntry {
 const ROLES: Partial<Record<EntityKind, string>> = {
   soldier:
     "Your core fighter. Cheap and quick to build: mass them to attack, hold ground or escort Harvesters.",
+  tank: "Your heavy hitter. Costs over three times as much as a Sentinel and takes three times as long to build, but takes much more damage and lands far heavier shots: lead an assault with it, or break a turret.",
+  "shielded-sentinel":
+    "A durable Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
+  artillery:
+    "A mobile siege gun that can hit the enemy base from friendly territory. Right-click an enemy to prioritize it during the long reload cycle.",
+  medic:
+    "Keeps your squad alive. It shoots from behind the Sentinels, and every shot heals the most wounded troops in its circle. Between fights it keeps treating the wounded, so your army is back to full strength before the next battle.",
   harvester:
     "Your income. Gathers crystals and delivers them automatically, so each extra Harvester raises your credits per minute. It cannot fight, so protect it.",
   headquarters:
     "Your base. Produces every unit and receives crystal deliveries. If it falls, the match is lost.",
   turret:
     "A fixed gun that guards your base on its own. Place it where attacks arrive; it outranges a Sentinel but cannot move, so a large enough group still overwhelms it.",
+  "sniper-tower":
+    "A lookout that covers far more ground than a Turret. It picks off lone raiders before they get close, which suits guarding Harvesters, but its long reload leaves an opening: a group that rushes it between shots destroys it.",
 };
 
 const seconds = (ticks: number) => {
@@ -68,6 +89,29 @@ const footprint = (half: number) => {
 const oneDecimal = (value: number) =>
   Number.isInteger(value) ? String(value) : value.toFixed(1);
 
+/**
+ * How weapon classes differ from full damage against `armor`, e.g. "Rifles
+ * deal 50% and cannons deal 125% of their damage against heavy armor.", or
+ * undefined when every weapon deals full damage to it. `except` leaves out
+ * the piece's own weapon, which its weapon note already covers.
+ */
+export function armorNote(
+  armor: ArmorClass,
+  except?: WeaponClass | null,
+): string | undefined {
+  const changed = (Object.keys(DAMAGE_PERCENT) as WeaponClass[])
+    .filter(
+      (weapon) => weapon !== except && DAMAGE_PERCENT[weapon][armor] !== 100,
+    )
+    .map(
+      (weapon) =>
+        `${WEAPON_LABELS[weapon].toLowerCase()}s deal ${DAMAGE_PERCENT[weapon][armor]}%`,
+    );
+  if (!changed.length) return undefined;
+  const text = `${changed.join(" and ")} of their damage against ${ARMOR_LABELS[armor].toLowerCase()} armor.`;
+  return text[0]!.toUpperCase() + text.slice(1);
+}
+
 /** Damage per second for kinds that can fire; undefined otherwise. */
 export function damagePerSecond(kind: EntityKind): number | undefined {
   const def = DEFINITIONS[kind];
@@ -78,9 +122,9 @@ export function damagePerSecond(kind: EntityKind): number | undefined {
 export function almanacEntry(kind: EntityKind): AlmanacEntry {
   const def = DEFINITIONS[kind];
   const isUnit = def.category === "unit";
-  const headline: AlmanacStat[] = [
-    { label: "Health", value: String(def.health) },
-  ];
+  const headline: AlmanacStat[] = pieceStats(kind);
+  if (def.shield > 0)
+    headline.push({ label: "Shield", value: String(def.shield) });
   const details: AlmanacStat[] = [];
   let note: string | undefined;
   const dps = damagePerSecond(kind);
@@ -90,10 +134,20 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       { label: "Damage / s", value: oneDecimal(dps) },
       { label: "Range", value: tiles(def.range) },
     );
-    details.push(
-      { label: "Damage per shot", value: String(def.damage) },
-      { label: "Time between shots", value: seconds(def.cooldown) },
-    );
+    details.push({ label: "Time between shots", value: seconds(def.cooldown) });
+    if (def.weapon)
+      details.push({ label: "Weapon", value: WEAPON_LABELS[def.weapon] });
+    const heal = HEALERS[kind];
+    if (heal) {
+      details.push(
+        {
+          label: "Heal per shot",
+          value: `${heal.amount} to ${heal.maxTargets} allies`,
+        },
+        { label: "Heal radius", value: tiles(heal.radius) },
+      );
+      note = `Each shot, and each treatment between fights, heals the ${heal.maxTargets} most wounded friendly units within ${tiles(heal.radius)}. A unit can be healed once every ${seconds(heal.lockoutTicks)}, so extra Medics spread their healing instead of stacking it. A Medic heals itself only when another wounded ally is nearby.`;
+    }
   } else if (def.behavior === "harvest") {
     // Economic units show what they earn, not zero combat figures.
     headline.push(
@@ -111,6 +165,7 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       "Gather rate counts only time spent at a deposit. Travel and delivery to your headquarters take extra, so income is lower the farther the crystals are.";
   }
 
+  details.push({ label: "Armor", value: ARMOR_LABELS[def.armor] });
   if (isUnit) {
     details.push({
       label: "Speed",
@@ -129,6 +184,14 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
     });
     note = `Build it on open ground within ${BUILD_RADIUS_TILES} tiles of your headquarters, keeping ${HEADQUARTERS_CLEARANCE_TILES} tiles clear around the headquarters so units can leave it.`;
   }
+
+  // Counter information sits with the class rows it explains: damage per shot
+  // is before armor, from the weapon's side, then the piece's own armor.
+  const counters = [
+    def.weapon ? weaponNote(def.weapon) : undefined,
+    armorNote(def.armor, def.weapon),
+  ].filter((text): text is string => text !== undefined);
+  for (const counter of counters) note = note ? `${note} ${counter}` : counter;
 
   return {
     kind,

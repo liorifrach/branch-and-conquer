@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-export const POLICY_VERSION = 2;
+export const POLICY_VERSION = 4;
 export const REQUIRED = [
   "pnpm check",
   "node --test scripts/game-history.test.mjs",
@@ -21,11 +21,15 @@ const controlFiles = new Set([
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
   ".prettierignore",
+  // Full-skirmish test harness maintenance; simulation implementation stays student-owned.
+  "packages/testing/src/opponent.test.ts",
   "scripts/capture-production.mjs",
   "scripts/publish-game-history.mjs",
   "scripts/game-history.mjs",
   "scripts/verify-deployment.mjs",
   "scripts/test-match.mjs",
+  "tests/browser/smoke.spec.ts",
+  "tests/browser/complete-match.spec.ts",
   "tests/browser/match-controls.ts",
   "tests/browser/match-controls.spec.ts",
 ]);
@@ -59,6 +63,7 @@ export function requirementsFor(files) {
       (path.startsWith("apps/web/src/") && /\.[cm]?[jt]sx?$/.test(path)) ||
       path === "apps/web/index.html" ||
       path === "tests/browser/full-match.spec.ts" ||
+      path === "tests/browser/complete-match.spec.ts" ||
       path === "tests/browser/match-controls.ts" ||
       path === "tests/browser/match-controls.spec.ts" ||
       path === "scripts/test-match.mjs" ||
@@ -69,6 +74,7 @@ export function requirementsFor(files) {
   return {
     policyVersion: POLICY_VERSION,
     fullMatch,
+    browserBudgetSeconds: 600,
     controls: controlChanges(files),
     commands: [...REQUIRED, ...(fullMatch ? ["pnpm test:match"] : [])],
   };
@@ -102,4 +108,28 @@ export function matchingControlReview(review, pr, tree, requirements) {
     Number.isFinite(Date.parse(review.reviewedAt)) &&
     review.authority === "existing-project-maintenance",
   );
+}
+
+/** Combined required browser wall time, including server/browser startup. */
+export function browserTiming(checks, fullMatch = false) {
+  const commands = [
+    "pnpm test:browser",
+    "pnpm test:production",
+    ...(fullMatch ? ["pnpm test:match"] : []),
+  ];
+  let seconds = 0;
+  for (const command of commands) {
+    const matches = checks.filter((check) => check.command === command);
+    if (
+      matches.length !== 1 ||
+      matches[0].exitCode !== 0 ||
+      !Number.isFinite(matches[0].seconds) ||
+      matches[0].seconds < 0
+    )
+      throw new Error(`Missing or invalid browser timing for ${command}`);
+    seconds += matches[0].seconds;
+  }
+  if (seconds > 600)
+    throw new Error(`Required browser checks took ${seconds}s; budget is 600s`);
+  return { seconds, budgetSeconds: 600, commands };
 }

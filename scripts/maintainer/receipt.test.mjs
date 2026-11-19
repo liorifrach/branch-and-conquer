@@ -20,7 +20,7 @@ const pr = {
 const tree = "d".repeat(40);
 const receipt = {
   schema: 1,
-  policyVersion: 2,
+  policyVersion: 4,
   requirementsDigest: requirementsDigest(requirementsFor([])),
   repository: REPOSITORY,
   pr: 20,
@@ -32,7 +32,7 @@ const receipt = {
   logDigest: "f".repeat(64),
   completedAt: "2026-11-10T12:00:00Z",
   reviewed: true,
-  checks: REQUIRED.map((command) => ({ command, exitCode: 0 })),
+  checks: REQUIRED.map((command) => ({ command, exitCode: 0, seconds: 1 })),
 };
 function comment(value = receipt, user = MAINTAINER_ID) {
   return {
@@ -71,6 +71,7 @@ test("an ordinary green suite cannot replace a required complete match, includin
   value.checks = requirements.commands.map((command) => ({
     command,
     exitCode: 0,
+    seconds: 1,
   }));
   value.fullMatch = true;
   assert.equal(matchingReceipt(pr, tree, [comment(value)], requirements), null);
@@ -97,7 +98,11 @@ test("control review must identify the exact current head, base, merge, tree and
     ...receipt,
     requirementsDigest: requirementsDigest(requirements),
     fullMatch: true,
-    checks: requirements.commands.map((command) => ({ command, exitCode: 0 })),
+    checks: requirements.commands.map((command) => ({
+      command,
+      exitCode: 0,
+      seconds: 1,
+    })),
     matchEvidence: { passedTests: 1, reportDigest: "3".repeat(64) },
   };
   assert.equal(matchingReceipt(pr, tree, [comment(value)], requirements), null);
@@ -169,6 +174,35 @@ test("missing, failed, or unreviewed checks fail closed", () => {
         body: `${MARKER}\n\`\`\`json\n{bad\n\`\`\``,
       },
     ]),
+    null,
+  );
+});
+
+test("a receipt cannot bypass the combined browser budget or omit timing evidence", () => {
+  for (const seconds of [601, undefined, NaN, -1]) {
+    const checks = receipt.checks.map((check) =>
+      check.command === "pnpm test:browser" ? { ...check, seconds } : check,
+    );
+    assert.equal(
+      matchingReceipt(pr, tree, [comment({ ...receipt, checks })]),
+      null,
+    );
+  }
+});
+
+test("the doubled 600-second boundary passes, but 601 seconds and old-policy receipts do not", () => {
+  const timed = (seconds) => ({
+    ...receipt,
+    checks: receipt.checks.map((check) =>
+      check.command === "pnpm test:browser"
+        ? { ...check, seconds: seconds - 1 }
+        : check,
+    ),
+  });
+  assert.ok(matchingReceipt(pr, tree, [comment(timed(600))]));
+  assert.equal(matchingReceipt(pr, tree, [comment(timed(601))]), null);
+  assert.equal(
+    matchingReceipt(pr, tree, [comment({ ...receipt, policyVersion: 3 })]),
     null,
   );
 });

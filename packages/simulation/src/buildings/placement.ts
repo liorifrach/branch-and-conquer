@@ -1,6 +1,7 @@
 import {
   TICKS_PER_SECOND,
   TILE,
+  type BuildingKind,
   type CommandResult,
   type ConstructibleKind,
   type GameState,
@@ -39,7 +40,7 @@ export function buildCooldownRemaining(
 
 /** Every tile a building of `kind` would cover if placed on (tileX, tileY). */
 export function footprintTiles(
-  kind: ConstructibleKind,
+  kind: BuildingKind,
   tileX: number,
   tileY: number,
 ): { x: number; y: number }[] {
@@ -90,6 +91,11 @@ export function siteCheck(
         ok: false,
         reason: "Move the rally point before building here.",
       };
+    // A mine only fires when an enemy unit steps on its tile; under a building
+    // nothing can, so it would stay on the map (and count towards the mine
+    // limit) without ever being able to trigger.
+    if (state.mines.some((m) => m.tileX === x && m.tileY === y))
+      return { ok: false, reason: "Mine occupies this tile." };
     if (
       state.map.deposits.some(
         (d) =>

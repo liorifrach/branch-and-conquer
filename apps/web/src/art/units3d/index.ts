@@ -8,12 +8,17 @@ import headquarters0 from "./headquarters-0.png";
 import headquarters1 from "./headquarters-1.png";
 import soldier0 from "./soldier-0.png";
 import soldier1 from "./soldier-1.png";
+import tank0 from "./tank-0.png";
+import tank1 from "./tank-1.png";
+import medic0 from "./medic-0.png";
+import medic1 from "./medic-1.png";
 import terrain from "./terrain.png";
+import mossRocks from "./moss-rocks.png";
 
 /**
  * Pre-rendered 3D sprites. Sheets are baked offline by tools/sprite-baker from
- * glTF models. A unit sheet has one row of frames per team, frame 0 facing
- * right and turning clockwise on screen. See tools/sprite-baker/README.md.
+ * glTF models. Each team has a sheet. Row zero holds the default headings,
+ * clockwise from the right. Sentinel run poses occupy the following rows.
  */
 export { DIRECTIONS, directionFrame };
 
@@ -37,7 +42,7 @@ interface EntitySheet {
   /**
    * True when a click anywhere on the sprite's visible pixels selects or
    * targets the entity, in addition to its hit radius around the position.
-   * Used for a building whose drawing rises far above its footprint.
+   * Used for a building or vehicle whose drawing rises far above its position.
    */
   silhouette?: boolean;
 }
@@ -45,6 +50,27 @@ interface EntitySheet {
 const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
   soldier: {
     urls: { 0: soldier0, 1: soldier1 },
+    frame: 96,
+    directional: true,
+    standing: true,
+    displaySize: 80,
+    origin: { x: 0.5, y: 0.699 },
+    height: 37,
+  },
+  tank: {
+    urls: { 0: tank0, 1: tank1 },
+    frame: 96,
+    directional: true,
+    standing: false,
+    displaySize: 84,
+    origin: { x: 0.5, y: 0.619 },
+    height: 32,
+    // The hull and turret rise about 35 pixels above the position at zoom 1,
+    // beyond the 700-unit hit radius, so clicks on them use the sprite.
+    silhouette: true,
+  },
+  medic: {
+    urls: { 0: medic0, 1: medic1 },
     frame: 96,
     directional: true,
     standing: true,
@@ -88,8 +114,15 @@ export function sheetFrame(kind: EntityKind, facing: number): number {
   return SHEETS[kind]?.directional ? directionFrame(facing) : 0;
 }
 
+export const ROCK_SHEET = {
+  texture: "moss-rocks",
+  frame: 256,
+  origin: { x: 0.5, y: 0.619 },
+  frames: [0, 1, 2, 3, 4, 5],
+} as const;
+
 /**
- * Rocks and crystals share one sheet. `frames` lists where each group is, and
+ * The original terrain sheet supplies crystals. `frames` lists each group, and
  * `origin` is the middle of an object's base inside a frame. Each crystal
  * frame has an exhausted version `depletedOffset` frames later, drawn when its
  * deposit is empty. It is a separate baked image rather than a runtime tint,
@@ -101,7 +134,6 @@ export const TERRAIN_SHEET = {
   displaySize: 84,
   origin: { x: 0.5, y: 0.619 },
   frames: {
-    rocks: [0, 1, 2, 3],
     largeCrystals: [4, 5],
     smallCrystals: [6, 7],
   },
@@ -116,6 +148,10 @@ export function preloadSheets(scene: Phaser.Scene): void {
         sheet.urls[owner],
         { frameWidth: sheet.frame, frameHeight: sheet.frame },
       );
+  scene.load.spritesheet(ROCK_SHEET.texture, mossRocks, {
+    frameWidth: ROCK_SHEET.frame,
+    frameHeight: ROCK_SHEET.frame,
+  });
   scene.load.spritesheet(TERRAIN_SHEET.texture, terrain, {
     frameWidth: TERRAIN_SHEET.frame,
     frameHeight: TERRAIN_SHEET.frame,

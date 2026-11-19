@@ -1,35 +1,172 @@
 import type Phaser from "phaser";
-import type { GameState } from "@bac/shared";
+import type { EntityKind, GameState } from "@bac/shared";
+import { PRESENTATION } from "../art/presentation";
 import { view } from "../game/session";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
+import { muzzle } from "./buildings";
+import { drawArtilleryShot } from "./artillery-shot";
+
+const SHOT_LIFETIME = 8;
+const IMPACT_LIFETIME = 12;
+const DESTRUCTION_LIFETIME = 24;
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+function lerp(from: number, to: number, progress: number): number {
+  return from + (to - from) * progress;
+}
+
 export class EffectsRenderer {
   private nextSoundTick = 0;
+  /**
+   * Every shooter's kind seen this match. A shot stays on screen for several
+   * ticks, so its effect must not depend on the shooter still being alive.
+   * Entity ids are never reused within a match.
+   */
+  private readonly kinds = new Map<number, EntityKind>();
+
   render(state: GameState, g: Phaser.GameObjects.Graphics): void {
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
+    // Heavy shots are chosen per kind through `tracer: "heavy"` (the Sniper
+    // Tower and the Tank), so a balance change to damage does not change how a
+    // unit's shots look or sound.
+    for (const e of state.entities) this.kinds.set(e.id, e.kind);
     for (const event of state.events) {
       const age = state.tick - event.tick;
       const x = event.to.x * scale,
         y = event.to.y * scale;
+      const shooter =
+        event.type === "shot" ? this.kinds.get(event.entityId) : undefined;
+      const rifle = event.hit && !PRESENTATION[event.hit.shooterKind].tracer;
+      const artillery =
+        shooter !== undefined && PRESENTATION[shooter]?.tracer === "artillery";
+      const heavy =
+        shooter !== undefined && PRESENTATION[shooter]?.tracer === "heavy";
       if (event.type === "airstrike-impact" && age < 12) {
         g.fillStyle(0xffcf72, (12 - age) / 16);
         g.fillCircle(x, y, reduced ? 13 : 8 + age);
       }
-      if (event.type === "shot" && age < 3) {
-        g.lineStyle(
-          1.7,
-          event.owner === 0 ? 0xe3f6cf : 0xffc89e,
-          (3 - age) / 3,
-        );
-        g.lineBetween(event.from.x * scale, event.from.y * scale, x, y);
-        g.fillStyle(0xffe5aa, (3 - age) / 3);
-        g.fillCircle(x, y, 3);
+      if (event.type === "shot") {
+        const start = (shooter !== undefined
+          ? muzzle(
+              shooter,
+              event.from.x * scale,
+              event.from.y * scale,
+              Math.atan2(event.to.y - event.from.y, event.to.x - event.from.x),
+            )
+          : null) ?? { x: event.from.x * scale, y: event.from.y * scale };
+        const fromX = start.x,
+          fromY = start.y;
+        if (artillery) {
+          drawArtilleryShot(g, { x: fromX, y: fromY }, { x, y }, age, reduced);
+        } else if (heavy && age < SHOT_LIFETIME) {
+          // A slow, heavy shot: a thick team-tinted trail with a bright core
+          // that lingers, and a larger hit, so it reads apart from rifle fire.
+          // The trail leaves from the end of the drawn barrel, when there is one.
+          const fade = (SHOT_LIFETIME - age) / SHOT_LIFETIME;
+          g.lineStyle(4, event.owner === 0 ? 0x9fdcf7 : 0xf7a48f, 0.5 * fade);
+          g.lineBetween(fromX, fromY, x, y);
+          g.lineStyle(1.5, 0xfffbe8, fade);
+          g.lineBetween(fromX, fromY, x, y);
+          g.fillStyle(0xffe5aa, fade);
+          g.fillCircle(x, y, reduced ? 5 : 3 + (SHOT_LIFETIME - age) * 0.6);
+        } else if (!heavy && age < SHOT_LIFETIME) {
+          const progress = clamp(age / SHOT_LIFETIME, 0, 1),
+            alpha = 1 - progress,
+            beamColor = event.owner === 0 ? 0xe3f6cf : 0xffc89e;
+          if (rifle) {
+            // Hitscan rifles reach the target on the damage tick. The fading trail is a follow-through.
+            if (age < 3) {
+              const fade = 1 - age / 3;
+              g.lineStyle(1.6, beamColor, fade);
+              g.lineBetween(fromX, fromY, x, y - 10);
+              if (!reduced) {
+                g.fillStyle(0xffe5aa, fade);
+                g.fillCircle(fromX, fromY, 4);
+              }
+            }
+          } else if (reduced) {
+            g.lineStyle(2, beamColor, alpha);
+            g.lineBetween(fromX, fromY, x, y);
+            g.fillStyle(0xfff3c4, alpha);
+            g.fillCircle(x, y, 3);
+          } else {
+            const tailProgress = clamp(progress - 0.35, 0, 1),
+              headX = lerp(fromX, x, progress),
+              headY = lerp(fromY, y, progress),
+              tailX = lerp(fromX, x, tailProgress),
+              tailY = lerp(fromY, y, tailProgress);
+            g.lineStyle(3.6, 0x18251b, alpha * 0.45);
+            g.lineBetween(tailX, tailY, headX, headY);
+            g.lineStyle(2.4, beamColor, alpha);
+            g.lineBetween(tailX, tailY, headX, headY);
+            g.fillStyle(0xfff3c4, alpha);
+            g.fillCircle(headX, headY, 3.5);
+            if (age < 3) {
+              g.fillStyle(0xffe5aa, (3 - age) / 4);
+              g.fillCircle(fromX, fromY, 4 + (2 - age) * 2);
+            }
+          }
+        }
+        if (
+          !artillery &&
+          !rifle &&
+          !reduced &&
+          age >= SHOT_LIFETIME &&
+          age < SHOT_LIFETIME + IMPACT_LIFETIME
+        ) {
+          const impactAge = age - SHOT_LIFETIME,
+            impactAlpha = (IMPACT_LIFETIME - impactAge) / IMPACT_LIFETIME,
+            impactRadius = (heavy ? 6 : 4) + impactAge * (heavy ? 2.2 : 1.8);
+          g.lineStyle(heavy ? 2.2 : 1.5, 0xffd77d, impactAlpha * 0.8);
+          g.strokeCircle(x, y, impactRadius);
+          for (let particle = 0; particle < 4; particle++) {
+            const angle =
+                (event.entityId * 1.7 + particle * Math.PI * 0.5) %
+                (Math.PI * 2),
+              length = impactRadius * 0.75;
+            g.lineBetween(
+              x + Math.cos(angle) * impactRadius * 0.4,
+              y + Math.sin(angle) * impactRadius * 0.4,
+              x + Math.cos(angle) * length,
+              y + Math.sin(angle) * length,
+            );
+          }
+        }
       }
-      if (event.type === "destroyed" && age < 18 && !reduced) {
-        g.fillStyle(age < 5 ? 0xffd095 : 0x27352d, (18 - age) / 22);
-        g.fillCircle(x, y, 7 + age * 1.2);
+      if (event.type === "heal" && age < 10) {
+        const fade = (10 - age) / 10;
+        g.lineStyle(1.5, 0x8dffb0, fade * 0.8);
+        g.strokeCircle(x, y, reduced ? 9 : 5 + age * 0.8);
+        g.fillStyle(0x8dffb0, fade);
+        g.fillRect(x - 3, y - 1 - (reduced ? 0 : age), 6, 2);
+        g.fillRect(x - 1, y - 3 - (reduced ? 0 : age), 2, 6);
+      }
+      if (event.type === "destroyed" && age < DESTRUCTION_LIFETIME) {
+        const progress = age / DESTRUCTION_LIFETIME,
+          alpha = 1 - progress;
+        g.fillStyle(0xffd095, alpha * 0.85);
+        g.fillCircle(x, y, reduced ? 14 : 7 + progress * 18);
+        if (!reduced) {
+          g.fillStyle(0x27352d, alpha * 0.7);
+          g.fillCircle(x, y, 4 + progress * 10);
+          for (let shard = 0; shard < 8; shard++) {
+            const angle =
+                (event.entityId * 0.9 + shard * Math.PI * 0.25) % (Math.PI * 2),
+              distance = 6 + progress * 24,
+              size = Math.max(1, 3 - progress * 2);
+            g.fillCircle(
+              x + Math.cos(angle) * distance,
+              y + Math.sin(angle) * distance,
+              size,
+            );
+          }
+        }
       }
       if (
         event.tick >= this.nextSoundTick &&
@@ -39,12 +176,17 @@ export class EffectsRenderer {
           event.type === "destroyed" ||
           event.type === "produced")
       )
-        sound(event.type);
+        sound(
+          event.type === "shot" && (heavy || artillery)
+            ? "heavy-shot"
+            : event.type,
+        );
     }
     // step() has finished every tick before state.tick when rendering begins.
     this.nextSoundTick = state.tick;
   }
   reset(): void {
     this.nextSoundTick = 0;
+    this.kinds.clear();
   }
 }
