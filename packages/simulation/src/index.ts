@@ -15,6 +15,7 @@ export {
   trenchReadiness,
   validateTrench,
 } from "./systems/trenches";
+export { MAX_WAYPOINTS } from "./orders";
 export { serialize, restore, hashState } from "./serialization";
 export {
   researchCheck,
