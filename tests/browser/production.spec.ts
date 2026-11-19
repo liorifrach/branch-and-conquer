@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import {
   beginSelectionObservation,
   finishSelectionObservation,
@@ -42,8 +42,10 @@ test("the production build plays, explains unavailable actions, and exports issu
   await expect(page.locator("#portrait")).toBeVisible();
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)));
   const observation = await finishSelectionObservation(page);
+  const timingPath = info.outputPath("first-selection-performance.json");
+  await writeFile(timingPath, JSON.stringify(observation, null, 2));
   await info.attach("first-selection-performance", {
-    body: Buffer.from(JSON.stringify(observation, null, 2)),
+    path: timingPath,
     contentType: "application/json",
   });
   expect(observation.longest).toBeLessThan(400);
