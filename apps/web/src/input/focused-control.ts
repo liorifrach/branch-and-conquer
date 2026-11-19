@@ -22,8 +22,10 @@ export function focusedControl(target: EventTarget | null): HTMLElement | null {
 }
 
 /**
- * Whether a key event's target is a form field that moves with the arrow
- * keys: a radio group, a range slider, a text field or a select. Buttons,
+ * Whether a key event's target is a form field, which may use the arrow keys:
+ * any input (a radio group, a range slider, a text field, and also a
+ * checkbox, where the browser's own handling is harmless), a select or a
+ * textarea. Buttons,
  * summaries and dialogs are not included: they do not use the arrow keys, so
  * the arrow keys still pan the camera, and never scroll the page, while one of
  * them has focus.
