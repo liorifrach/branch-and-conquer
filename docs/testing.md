@@ -23,6 +23,12 @@ Scenarios in `packages/testing` exercise harvesting and delivery, production and
 
 Add scenarios for a new rule and its interactions with existing systems. For a repair, reproduce the problem and demonstrate that the scenario detects it before the fix. Preserve deterministic results when changing update order or navigation; explain an intentional compatibility change in the PR.
 
+### Full-skirmish functional deadlines
+
+`pnpm test` still runs every headless case once. The `unit` Vitest project keeps the existing five-second deadline; the `skirmish` project contains only `packages/testing/src/opponent.test.ts` and gives its full-skirmish cases 30 seconds. Both cases retain their 18,000-tick bounds, legal player/opponent commands and outcome/economy assertions. The second case already had an explicit 30-second deadline. Issue #243 reports the first case taking roughly 15–19 seconds on Windows unchanged main; the isolated maintainer run took about three seconds. These host-dependent observations do not establish a cross-host game-performance regression.
+
+The longer functional deadline does not make the simulation faster, delay a successful test, change browser deadlines or replace a benchmark. The combined required browser budget remains 300 seconds. Keep failures and investigate a wrong outcome or an exceeded functional deadline rather than repeating unchanged work until green. A focused diagnostic can use `pnpm exec vitest run --project skirmish`; it does not replace `pnpm check`. Avoid a global `--testTimeout` override when reporting the normal configured checks.
+
 ## Browser requirements
 
 Use a current desktop browser with WebGL graphics available. The battlefield does not fall back to Phaser's Canvas renderer. If context creation returns null, throws or returns an already-lost context, the startup screen explains the requirement and offers a keyboard-accessible full-page Retry. Enable graphics acceleration or update the browser/graphics driver if necessary. Canvas 2D remains in use for text, minimap and artwork utilities.
