@@ -15,9 +15,11 @@ import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { targetingAirstrike } from "../input/airstrike";
+import { onSettingsChange, settings, type TerrainStyle } from "../settings";
 import { drawRangeRings, rangeRings } from "./range-rings";
 export class BattlefieldRenderer {
   private ground: Phaser.GameObjects.Image;
+  private terrainStyle: TerrainStyle;
   private readonly overlays: Phaser.GameObjects.Graphics;
   /** Drawn on the ground, under units and terrain objects (heal auras). */
   private readonly groundMarks: Phaser.GameObjects.Graphics;
@@ -29,12 +31,29 @@ export class BattlefieldRenderer {
   private readonly rally = new RallyRenderer();
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
-    this.ground = createGround(scene, view.state.map, view.state.seed);
-    this.terrain = new TerrainRenderer(scene, view.state.map, view.state.seed);
+    this.terrainStyle = settings().terrainStyle;
+    this.ground = createGround(
+      scene,
+      view.state.map,
+      view.state.seed,
+      this.terrainStyle,
+    );
+    this.terrain = new TerrainRenderer(
+      scene,
+      view.state.map,
+      view.state.seed,
+      this.terrainStyle,
+    );
     this.overlays = scene.add.graphics().setDepth(10000);
     this.groundMarks = scene.add.graphics().setDepth(-0.5);
     this.entities = new EntityRenderer(scene);
     this.health = new HealthOverlay(scene);
+    const stop = onSettingsChange((next) => {
+      if (next.terrainStyle === this.terrainStyle) return;
+      this.terrainStyle = next.terrainStyle;
+      this.rebuildTerrain();
+    });
+    scene.events.once("shutdown", stop);
   }
   render(
     previousPositions: ReadonlyMap<number, Point>,
@@ -136,14 +155,24 @@ export class BattlefieldRenderer {
     this.effects.render(state, g);
     drawAirstrikes(g, state, interpolation);
   }
+  private rebuildTerrain(): void {
+    this.ground.destroy();
+    this.scene.textures.remove("battlefield");
+    this.ground = createGround(
+      this.scene,
+      view.state.map,
+      view.state.seed,
+      this.terrainStyle,
+    );
+    this.terrain.reset(view.state.map, view.state.seed, this.terrainStyle);
+  }
+
   reset(): void {
     this.entities.reset();
     this.health.reset();
     this.effects.reset();
     this.smoke.reset();
-    this.ground.destroy();
-    this.scene.textures.remove("battlefield");
-    this.ground = createGround(this.scene, view.state.map, view.state.seed);
-    this.terrain.reset(view.state.map, view.state.seed);
+    this.terrainStyle = settings().terrainStyle;
+    this.rebuildTerrain();
   }
 }

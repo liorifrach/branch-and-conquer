@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import type { Battlefield, GameState } from "@bac/shared";
+import { settings, type TerrainStyle } from "../settings";
 import { ROCK_SHEET, TERRAIN_SHEET } from "../art/units3d";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 
@@ -27,11 +28,12 @@ export class TerrainRenderer {
     private readonly scene: Phaser.Scene,
     map: Battlefield,
     seed: number,
+    style: TerrainStyle = settings().terrainStyle,
   ) {
-    this.build(map, seed);
+    this.build(map, seed, style);
   }
 
-  private build(map: Battlefield, seed: number): void {
+  private build(map: Battlefield, seed: number, style: TerrainStyle): void {
     // Seeded so a match always looks the same; it never affects the simulation.
     let value = (seed ^ 0x9e3779b9) >>> 0;
     const random = () => {
@@ -50,20 +52,31 @@ export class TerrainRenderer {
     for (let y = 0; y < map.height; y++)
       for (let x = 0; x < map.width; x++)
         if (map.terrain[y * map.width + x] === 1) {
-          const baseY = (y + 0.6) * TILE_PIXELS;
-          const rockSize = displaySize * ROCK_SCALE;
-          this.rocks.push(
-            this.scene.add
-              .image(
+          if (style === "realistic") {
+            const baseY = (y + 0.6) * TILE_PIXELS;
+            const rockSize = displaySize * ROCK_SCALE;
+            this.rocks.push(
+              this.scene.add
+                .image(
+                  (x + 0.5) * TILE_PIXELS,
+                  baseY,
+                  ROCK_SHEET.texture,
+                  pick(ROCK_SHEET.frames),
+                )
+                .setOrigin(ROCK_SHEET.origin.x, ROCK_SHEET.origin.y)
+                .setDisplaySize(rockSize, rockSize)
+                .setDepth(baseY),
+            );
+          } else {
+            this.rocks.push(
+              place(
                 (x + 0.5) * TILE_PIXELS,
-                baseY,
-                ROCK_SHEET.texture,
-                pick(ROCK_SHEET.frames),
-              )
-              .setOrigin(ROCK_SHEET.origin.x, ROCK_SHEET.origin.y)
-              .setDisplaySize(rockSize, rockSize)
-              .setDepth(baseY),
-          );
+                (y + 0.6) * TILE_PIXELS,
+                pick(frames.rocks),
+                displaySize * ROCK_SCALE,
+              ),
+            );
+          }
         }
     for (const deposit of map.deposits) {
       const crystals: { image: Phaser.GameObjects.Image; frame: number }[] = [];
@@ -95,13 +108,17 @@ export class TerrainRenderer {
     }
   }
 
-  reset(map: Battlefield, seed: number): void {
+  reset(
+    map: Battlefield,
+    seed: number,
+    style: TerrainStyle = settings().terrainStyle,
+  ): void {
     for (const image of this.rocks) image.destroy();
     for (const crystals of this.crystals.values())
       for (const { image } of crystals) image.destroy();
     this.rocks = [];
     this.crystals.clear();
     this.depleted.clear();
-    this.build(map, seed);
+    this.build(map, seed, style);
   }
 }
