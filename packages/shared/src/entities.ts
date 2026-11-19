@@ -58,6 +58,11 @@ export interface UnitDefinition {
   weapon: WeaponClass | null;
 }
 
+export interface QueuedOrder {
+  type: "move" | "attack-move";
+  destination: Point;
+}
+
 export type Order =
   | { type: "idle" }
   | { type: "move" | "attack-move"; destination: Point }
@@ -82,6 +87,7 @@ export interface Entity extends Point {
   shield: number;
   maxShield: number;
   order: Order;
+  waypoints?: QueuedOrder[];
   path: Point[];
   pathGoal: string;
   blockedTicks: number;
