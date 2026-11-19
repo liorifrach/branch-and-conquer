@@ -111,3 +111,9 @@ The standalone real-time movement/production waits and secondary menu return pat
 ### First-selection performance evidence
 
 The production smoke keeps the 400ms long-task guard for the first portrait selection. It waits for document fonts and two animation frames before opening that observation window; it does not select or warm the portrait first. The existing native journey still exercises immediate startup controls. This guard measures selection after the initial scene settles, not overlapping cold-start performance or a cross-machine benchmark. Each run attaches the raw bounded long-task observations before asserting the unchanged threshold. Startup overlap was previously indistinguishable from portrait work in that measurement. A passing run alone does not explain an earlier failure.
+
+### Portrait and live-capture recovery
+
+Baked portraits prepare one small CPU crop per immutable image/rectangle, shared by production tiles, selection and the Almanac. A different image, source URL or region gets a new crop; mutable canvas sources remain fresh. This avoids re-copying a large animation sheet on a later selection, but is not a claim that it explains every long task. The existing <400 ms selection guard, raw timing evidence and required checks remain.
+
+The production gallery waits for at least one second of genuine simulation-clock progress before capture. It still verifies the full live revision, fonts, absence of the development hook and page errors. The former three-second condition exceeded the unchanged 30-second wait on both rejected and previous verified builds under isolated software rendering. This changes capture timing, not simulation speed or gameplay; no clock, frame, source or rendering hook is used to stage production history.
