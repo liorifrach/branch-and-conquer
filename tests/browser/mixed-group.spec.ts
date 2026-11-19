@@ -39,8 +39,8 @@ async function units(page: Page, ids: number[]) {
   );
 }
 
-async function startGroup(page: Page) {
-  const { state, ids } = mixedGroupFixture();
+async function startGroup(page: Page, startsInPassage = false) {
+  const { state, ids } = mixedGroupFixture(startsInPassage);
   await page.route(
     (url) => url.pathname === "/src/game/session.ts",
     async (route) => {
@@ -65,49 +65,53 @@ async function startGroup(page: Page) {
   return ids;
 }
 
-test("a mixed group crosses a one-tile gap and settles on the far side", async ({
-  page,
-}) => {
-  const ids = await startGroup(page);
-  const waitedForTanks = await page.evaluate(
-    ({ selected, exit, regroupLimit }) => {
-      const game = window.__BAC__!;
-      for (let tick = 0; tick < 900; tick++) {
-        game.advance(1);
-        const group = game
-          .snapshot()
-          .state.entities.filter((unit) => selected.includes(unit.id));
-        const tanksAreThrough = group.every(
-          (unit) => unit.kind !== "tank" || unit.x >= exit,
-        );
-        const sentinelLeftTheCrossing = group.some(
-          (unit) => unit.kind === "soldier" && unit.x >= regroupLimit,
-        );
-        if (sentinelLeftTheCrossing && !tanksAreThrough) return false;
-        if (group.every((unit) => unit.order.type === "idle")) return true;
-      }
-      return false;
-    },
-    {
-      selected: ids,
-      exit: (crossing.x + 1) * TILE,
-      regroupLimit: (crossing.x + 4) * TILE,
-    },
-  );
-  expect(waitedForTanks).toBe(true);
-  const group = await units(page, ids);
-  expect(
-    group.every(
-      (unit) =>
-        unit.order.type === "idle" &&
-        unit.x >= (crossing.x + 1) * TILE &&
-        Math.hypot(unit.x - destination.x, unit.y - destination.y) <= 2 * TILE,
-    ),
-  ).toBe(true);
-  expect(new Set(group.map((unit) => `${unit.x},${unit.y}`)).size).toBe(
-    ids.length,
-  );
-});
+for (const [title, startsInPassage] of [
+  ["a mixed group crosses a one-tile gap and settles on the far side", false],
+  ["a mixed group regroups when its first unit starts inside the gap", true],
+] as const) {
+  test(title, async ({ page }) => {
+    const ids = await startGroup(page, startsInPassage);
+    const waitedForTanks = await page.evaluate(
+      ({ selected, exit, regroupLimit }) => {
+        const game = window.__BAC__!;
+        for (let tick = 0; tick < 900; tick++) {
+          game.advance(1);
+          const group = game
+            .snapshot()
+            .state.entities.filter((unit) => selected.includes(unit.id));
+          const tanksAreThrough = group.every(
+            (unit) => unit.kind !== "tank" || unit.x >= exit,
+          );
+          const sentinelLeftTheCrossing = group.some(
+            (unit) => unit.kind === "soldier" && unit.x >= regroupLimit,
+          );
+          if (sentinelLeftTheCrossing && !tanksAreThrough) return false;
+          if (group.every((unit) => unit.order.type === "idle")) return true;
+        }
+        return false;
+      },
+      {
+        selected: ids,
+        exit: (crossing.x + 1) * TILE,
+        regroupLimit: (crossing.x + 4) * TILE,
+      },
+    );
+    expect(waitedForTanks).toBe(true);
+    const group = await units(page, ids);
+    expect(
+      group.every(
+        (unit) =>
+          unit.order.type === "idle" &&
+          unit.x >= (crossing.x + 1) * TILE &&
+          Math.hypot(unit.x - destination.x, unit.y - destination.y) <=
+            2 * TILE,
+      ),
+    ).toBe(true);
+    expect(new Set(group.map((unit) => `${unit.x},${unit.y}`)).size).toBe(
+      ids.length,
+    );
+  });
+}
 
 test("a new move redirects a mixed group while it is crossing", async ({
   page,

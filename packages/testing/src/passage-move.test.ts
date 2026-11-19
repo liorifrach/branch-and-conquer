@@ -122,6 +122,54 @@ describe("mixed movement through a narrow passage", () => {
     expect(settled(group)).toBe(true);
   });
 
+  it.each([0, 1] as const)(
+    "drains the passage before admitting the column when owner %i's first unit starts inside",
+    (owner) => {
+      const { state, group, goal, farSide } = scenario(owner);
+      const occupant = group[0]!;
+      Object.assign(occupant, opening);
+      sendMove(state, group, goal);
+      step(state);
+      expect(occupant.passageMove).toMatchObject({ rank: 0, phase: "exit" });
+      expect(group.slice(1).map((unit) => unit.passageMove?.phase)).toEqual([
+        "entry",
+        "entry",
+        "entry",
+      ]);
+      for (let tick = 0; tick < 500 && !settled(group); tick++) {
+        step(state);
+        if (!farSide(occupant)) {
+          expect(
+            group.slice(1).every((unit) => Math.floor(unit.x / TILE) !== wall),
+          ).toBe(true);
+        }
+        if (!group.every(farSide)) {
+          expect(
+            group.every(
+              (unit) =>
+                Math.abs(unit.x - opening.x) < 4 * TILE || !farSide(unit),
+            ),
+          ).toBe(true);
+        }
+      }
+      expect(settled(group)).toBe(true);
+      expect(group.every(farSide)).toBe(true);
+      expect(
+        group.every(
+          (unit) => Math.hypot(unit.x - goal.x, unit.y - goal.y) < 2.5 * TILE,
+        ),
+      ).toBe(true);
+      expect(
+        new Set(
+          group.map(
+            (unit) =>
+              `${Math.floor(unit.x / TILE)},${Math.floor(unit.y / TILE)}`,
+          ),
+        ).size,
+      ).toBe(group.length);
+    },
+  );
+
   it("stops the entire group even with members inside the passage", () => {
     const { state, group, goal } = scenario();
     sendMove(state, group, goal);

@@ -104,6 +104,57 @@ function slots(
   return found;
 }
 
+interface MemberRoute {
+  unit: Entity;
+  start: Point;
+  path: Point[];
+}
+
+function crossingQueue(
+  routes: readonly MemberRoute[],
+  { entry, exit, direction }: Passage,
+) {
+  const queue: {
+    unit: Entity;
+    phase: "entry" | "exit";
+    distanceToPhase: number;
+  }[] = [];
+  for (const { unit, start, path } of routes) {
+    const entryIndex = path.findIndex((point) => samePoint(point, entry));
+    const exitIndex = path.findIndex((point) => samePoint(point, exit));
+    const forward =
+      (start.x - entry.x) * direction.x + (start.y - entry.y) * direction.y;
+    const lateral =
+      (start.x - entry.x) * direction.y - (start.y - entry.y) * direction.x;
+    const exitForward =
+      (exit.x - entry.x) * direction.x + (exit.y - entry.y) * direction.y;
+    const alreadyInside =
+      lateral === 0 &&
+      forward >= 0 &&
+      forward < exitForward &&
+      exitIndex === distance(start, exit) / TILE - 1;
+    if (alreadyInside) {
+      queue.push({
+        unit,
+        phase: "exit",
+        distanceToPhase: distance(unit, exit),
+      });
+    } else if (entryIndex >= 0 && exitIndex > entryIndex) {
+      queue.push({ unit, phase: "entry", distanceToPhase: entryIndex });
+    } else {
+      return;
+    }
+  }
+  return queue.sort((a, b) => {
+    if (a.phase !== b.phase) return a.phase === "exit" ? -1 : 1;
+    return (
+      a.distanceToPhase - b.distanceToPhase ||
+      distance(a.unit, entry) - distance(b.unit, entry) ||
+      a.unit.id - b.unit.id
+    );
+  });
+}
+
 export function planPassageMove(
   state: GameState,
   ordered: Entity[],
@@ -120,35 +171,42 @@ export function planPassageMove(
 
   const { tileX, tileY } = tileOf(destination);
   const goal = tileCenter(tileX, tileY);
-  const first = units.reduce((a, b) => (a.id < b.id ? a : b));
-  const firstRoute = findPath(state, first, goal);
-  const start = tileOf(first);
-  const passage = findPassage(state, [
-    tileCenter(start.tileX, start.tileY),
-    ...firstRoute,
-  ]);
-  if (!passage) return false;
-  const { entry, exit, direction } = passage;
-  const queue = units.map((unit) => {
-    const route = unit === first ? firstRoute : findPath(state, unit, goal);
+  const byId = [...units].sort((a, b) => a.id - b.id);
+  const routeOf = (unit: Entity): MemberRoute => {
+    const { tileX, tileY } = tileOf(unit);
     return {
       unit,
-      entryIndex: route.findIndex((point) => samePoint(point, entry)),
-      exitIndex: route.findIndex((point) => samePoint(point, exit)),
+      start: tileCenter(tileX, tileY),
+      path: findPath(state, unit, goal),
     };
-  });
-  if (
-    queue.some(
-      ({ entryIndex, exitIndex }) => entryIndex < 0 || exitIndex <= entryIndex,
-    )
-  )
-    return false;
-  queue.sort(
-    (a, b) =>
-      a.entryIndex - b.entryIndex ||
-      distance(a.unit, entry) - distance(b.unit, entry) ||
-      a.unit.id - b.unit.id,
-  );
+  };
+  const first = routeOf(byId[0]!);
+  const locate = ({ start, path }: MemberRoute) =>
+    findPassage(state, [start, ...path]);
+  const firstPassage = locate(first);
+  const startsInThroat =
+    narrow(state, first.start, { x: TILE, y: 0 }) ||
+    narrow(state, first.start, { x: 0, y: TILE });
+  if (!firstPassage && !startsInThroat) return false;
+
+  const routes = [first, ...byId.slice(1).map(routeOf)];
+  let passage = firstPassage;
+  let queue = passage && crossingQueue(routes, passage);
+  // A route starting in the throat may miss its own entrance. Use a trailing
+  // member's route and let anyone already inside exit ahead of the column.
+  if (!queue && startsInThroat) {
+    for (const route of routes.slice(1)) {
+      const candidate = locate(route);
+      if (!candidate) continue;
+      const candidateQueue = crossingQueue(routes, candidate);
+      if (!candidateQueue) continue;
+      passage = candidate;
+      queue = candidateQueue;
+      break;
+    }
+  }
+  if (!passage || !queue) return false;
+  const { entry, exit, direction } = passage;
 
   const memberIds = new Set(units.map(({ id }) => id));
   const occupied = new Set(
@@ -175,7 +233,7 @@ export function planPassageMove(
   final.sort(compare);
   const targets = new Map(layout.map(({ rank }, i) => [rank, final[i]!]));
   const group = `${state.tick}:${[...memberIds].sort((a, b) => a - b).join(",")}`;
-  queue.forEach(({ unit }, rank) => {
+  queue.forEach(({ unit, phase }, rank) => {
     setOrder(unit, { type: "move", destination: targets.get(rank)! });
     unit.passageMove = {
       group,
@@ -184,7 +242,7 @@ export function planPassageMove(
       exit,
       rally: regroup[rank]!,
       goal,
-      phase: "entry",
+      phase,
       bestDistance: null,
       progressTick: state.tick,
     };

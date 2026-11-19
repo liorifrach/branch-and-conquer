@@ -93,7 +93,8 @@ This implementation has limits worth considering when proposing navigation work:
 A plain Move order for a mixed group of Sentinels and Tanks uses single-file
 movement when their routes share a straight, one-tile-wide passage. Units queue
 as they approach, gather at separate positions beyond the opening, and then
-move to free positions near the chosen destination at the group's pace. If a
+move to free positions near the chosen destination at the group's pace. A
+member already inside the opening heads straight out before the rest enter. If a
 settled ally blocks the exact final position, a unit that has already crossed
 can stop nearby. A replacement order or Stop releases the selected unit
 immediately. Shift-queued orders still run after arrival. The crossing plan

@@ -5,7 +5,7 @@ export const crossing = { x: 19, y: 13 };
 export const destination = tileCenter(25, 13);
 export const redirect = tileCenter(14, 17);
 
-export function mixedGroupFixture() {
+export function mixedGroupFixture(startsInPassage = false) {
   const state = createGame();
   state.entities = state.entities.filter(
     (entity) => entity.kind === "headquarters",
@@ -19,7 +19,12 @@ export function mixedGroupFixture() {
   state.players[1].credits = 0;
 
   const formation = [
-    spawnEntity(state, "soldier", 0, tileCenter(15, 12)),
+    spawnEntity(
+      state,
+      "soldier",
+      0,
+      startsInPassage ? tileCenter(crossing.x, crossing.y) : tileCenter(15, 12),
+    ),
     spawnEntity(state, "soldier", 0, tileCenter(15, 14)),
     spawnEntity(state, "tank", 0, tileCenter(14, 12)),
     spawnEntity(state, "tank", 0, tileCenter(14, 14)),
