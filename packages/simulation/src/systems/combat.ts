@@ -1,7 +1,7 @@
 import type { DamageObserver } from "../entities";
 import { TILE, type Entity, type GameState } from "@bac/shared";
 import { applyDamage, escortTarget } from "../entities";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, RETALIATION_TICKS } from "@bac/content";
 import { distance } from "../geometry";
 import { event } from "../events";
 import { advanceMoveOrder, setOrder } from "../orders";
@@ -42,6 +42,8 @@ export function fireShot(
   const def = DEFINITIONS[attacker.kind];
   const shield = target.shield;
   applyDamage(target, shotDamage(state, attacker, target), observer);
+  target.lastAttackerId = attacker.id;
+  target.lastAttackedTick = state.tick;
   attacker.nextAttack = state.tick + def.cooldown;
   event(state, "shot", attacker, target, {
     shooterKind: attacker.kind,
@@ -54,6 +56,29 @@ export function fireShot(
           ? "absorbed"
           : "broken",
   });
+}
+
+/**
+ * The living enemy that shot `entity` within the last `RETALIATION_TICKS`,
+ * if any. Only consulted when no enemy is inside the unit's own search
+ * range, so it lets units answer longer-ranged attackers without changing
+ * which target they pick in an ordinary fight.
+ */
+export function retaliationTarget(
+  state: GameState,
+  entity: Entity,
+): Entity | undefined {
+  if (
+    entity.lastAttackerId === null ||
+    state.tick - entity.lastAttackedTick > RETALIATION_TICKS
+  )
+    return undefined;
+  return state.entities.find(
+    (e) =>
+      e.id === entity.lastAttackerId &&
+      e.owner !== entity.owner &&
+      e.health > 0,
+  );
 }
 
 export function updateCombatUnit(
@@ -85,11 +110,15 @@ export function updateCombatUnit(
     );
     if (!target) setOrder(entity, { type: "idle" });
   } else if (entity.order.type !== "move")
-    target = nearestEnemy(
-      state,
-      entity,
-      def.range + (entity.order.type === "attack-move" ? 2000 : 0),
-    );
+    // Idle and attack-moving units answer a longer-ranged attacker once
+    // nothing is within their own reach. Move and escort orders keep the
+    // player's intent; an explicit attack order already names its target.
+    target =
+      nearestEnemy(
+        state,
+        entity,
+        def.range + (entity.order.type === "attack-move" ? 2000 : 0),
+      ) ?? retaliationTarget(state, entity);
   if (target) {
     if (inRange(entity, target, def.range)) {
       entity.facing = Math.atan2(target.y - entity.y, target.x - entity.x);

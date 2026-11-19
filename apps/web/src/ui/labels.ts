@@ -26,7 +26,7 @@ export function describeOrder(entity: Entity): string {
     return "Advancing · engage on contact";
   if (entity.order.type === "move") return "Moving to destination";
   return DEFINITIONS[entity.kind].damage > 0
-    ? "Holding position · weapons ready"
+    ? "Standing by · returns fire"
     : "Awaiting orders";
 }
 export const unitName = (entity: Entity): string =>
