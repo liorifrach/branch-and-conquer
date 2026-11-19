@@ -18,6 +18,7 @@ import {
   findPath,
   maxEffectiveRange,
   hasVantageBonus,
+  revealVision,
   restore,
   serialize,
   siteCheck,
@@ -137,6 +138,7 @@ describe("tactical topography", () => {
     // Live combat verification: high-ground Sentinel hits a target 5000 units away (beyond 4400 base range)
     const hillSoldier = spawnEntity(state, "soldier", 0, tileCenter(21, 22));
     const plainTarget = spawnEntity(state, "harvester", 1, tileCenter(21, 27));
+    revealVision(state);
     const initialHealth = plainTarget.health;
     step(state);
     expect(plainTarget.health).toBe(initialHealth - 15);

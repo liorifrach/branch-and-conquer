@@ -11,6 +11,7 @@ import {
 } from "@bac/shared";
 import {
   BUILD_RADIUS_TILES,
+  CONSTRUCTIBLE_KINDS,
   DEFINITIONS,
   FOOTPRINT,
   HEADQUARTERS_CLEARANCE_TILES,
@@ -29,7 +30,7 @@ import {
   blockedByStructure,
   footprintCovers,
   isBuilding,
-  isUnit,
+  isGroundUnit,
   tileOf,
 } from "./occupancy";
 
@@ -57,6 +58,27 @@ export function footprintTiles(
   for (let y = tileY - half; y <= tileY + half; y++)
     for (let x = tileX - half; x <= tileX + half; x++) tiles.push({ x, y });
   return tiles;
+}
+
+/**
+ * Whether `owner` may build on any tile covering (tileX, tileY): a site's
+ * centre lies within the build radius of their headquarters, and its
+ * footprint may reach a little further. Nobody may lay a mine here, so the
+ * only mines on a buildable tile are the builder's own.
+ */
+export function inBuildArea(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+  tileX: number,
+  tileY: number,
+): boolean {
+  const hq = headquarters(state, owner);
+  if (!hq) return false;
+  const home = tileOf(hq),
+    reach =
+      BUILD_RADIUS_TILES +
+      Math.max(...CONSTRUCTIBLE_KINDS.map((kind) => FOOTPRINT[kind]));
+  return Math.hypot(tileX - home.tileX, tileY - home.tileY) <= reach;
 }
 
 /**
@@ -130,7 +152,7 @@ export function siteCheck(
       return { ok: false, reason: "Crystals are in the way." };
     if (
       state.entities.some((e) => {
-        if (!isUnit(e) || e.health <= 0) return false;
+        if (!isGroundUnit(e) || e.health <= 0) return false;
         const t = tileOf(e);
         return t.tileX === x && t.tileY === y;
       })

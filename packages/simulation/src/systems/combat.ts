@@ -4,10 +4,12 @@ import { applyDamage, escortTarget } from "../entities";
 import { DEFINITIONS } from "@bac/content";
 import { distance } from "../geometry";
 import { event } from "../events";
-import { setOrder } from "../orders";
+import { advanceMoveOrder, setOrder } from "../orders";
 import { move } from "./movement";
+import { canObserve } from "../observation";
 import { releaseHealPulse, treatWounded } from "./healing";
 import { effectiveAttackDamage, effectiveAttackRange } from "../topography";
+import { spotted } from "./siege";
 import { shotDamage } from "../damage";
 
 export function inRange(
@@ -18,6 +20,12 @@ export function inRange(
   return distance(entity, target) <= range + DEFINITIONS[target.kind].radius;
 }
 
+/**
+ * The nearest living enemy within `range` that `entity`'s owner can observe
+ * (for a weapon that needs a spotter, that its side currently sees).
+ * Units and defenses never acquire an enemy on unexplored ground, so automatic
+ * targeting cannot reveal or follow what the shroud hides.
+ */
 export function nearestEnemy(
   state: GameState,
   entity: Entity,
@@ -28,7 +36,10 @@ export function nearestEnemy(
       (e) =>
         e.owner !== entity.owner &&
         e.health > 0 &&
-        inRange(entity, e, effectiveAttackRange(state, entity, e, range)),
+        inRange(entity, e, effectiveAttackRange(state, entity, e, range)) &&
+        canObserve(state, entity.owner, e) &&
+        (!DEFINITIONS[entity.kind].needsSpotter ||
+          spotted(state, entity.owner, e)),
     )
     .sort(
       (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
@@ -90,7 +101,10 @@ export function updateCombatUnit(
         entity.order.type === "attack" &&
         e.id === entity.order.targetId &&
         e.owner !== entity.owner &&
-        e.health > 0,
+        e.health > 0 &&
+        // A target that moves onto unexplored ground is lost, so an order by
+        // id cannot follow an enemy the owner can no longer see.
+        canObserve(state, entity.owner, e),
     );
     if (!target) setOrder(entity, { type: "idle" });
   } else if (entity.order.type !== "move")
@@ -108,7 +122,10 @@ export function updateCombatUnit(
       )
     ) {
       entity.facing = Math.atan2(target.y - entity.y, target.x - entity.x);
-      if (entity.nextAttack <= state.tick) {
+      // No spotter, no fire: a weapon that needs a spotter keeps its order
+      // but holds fire until its side currently sees the target.
+      const clear = !def.needsSpotter || spotted(state, entity.owner, target);
+      if (clear && entity.nextAttack <= state.tick) {
         fireShot(state, entity, target, observer);
         releaseHealPulse(state, entity);
       }
@@ -117,7 +134,7 @@ export function updateCombatUnit(
     treatWounded(state, entity);
     if (entity.order.type === "move" || entity.order.type === "attack-move") {
       if (move(state, entity, entity.order.destination))
-        setOrder(entity, { type: "idle" });
+        advanceMoveOrder(entity);
     }
   }
 }

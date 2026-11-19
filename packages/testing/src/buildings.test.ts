@@ -24,6 +24,7 @@ import {
 } from "@bac/simulation";
 import { TILE, type GameState, type PlayerId } from "@bac/shared";
 import { advance } from "./index";
+import { exploreAll } from "./explore";
 
 const TURRET = DEFINITIONS.turret;
 // Blue headquarters stands on tile (8, 37); (13, 37) is open ground in range.
@@ -49,11 +50,14 @@ const turrets = (s: GameState, owner?: PlayerId) =>
     (e) => e.kind === "turret" && (owner === undefined || e.owner === owner),
   );
 
-/** A battlefield with only the two headquarters, for isolated scenarios. */
+/**
+ * A battlefield with only the two headquarters, for isolated scenarios. It is
+ * fully explored: these scenarios measure combat, not scouting.
+ */
 function emptyGame(): GameState {
   const s = createGame();
   s.entities = s.entities.filter((e) => e.kind === "headquarters");
-  return s;
+  return exploreAll(s);
 }
 
 describe("building placement", () => {

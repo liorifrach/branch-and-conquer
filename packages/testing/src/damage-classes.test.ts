@@ -34,6 +34,7 @@ import {
   weaponDamage,
 } from "@bac/simulation";
 import type { DamageObserver } from "@bac/simulation";
+import { exploreAll } from "./explore";
 import { advance } from "./index";
 
 /**
@@ -53,6 +54,7 @@ const EXPECTED_CLASSES: Record<
   EntityKind,
   { weapon: WeaponClass | null; armor: ArmorClass }
 > = {
+  "anti-tank-drone": { weapon: null, armor: "light" },
   soldier: { weapon: "rifle", armor: "light" },
   "shielded-sentinel": { weapon: "rifle", armor: "light" },
   medic: { weapon: "rifle", armor: "light" },
@@ -70,8 +72,12 @@ const EXPECTED_PERCENT: Record<WeaponClass, Record<ArmorClass, number>> = {
 };
 
 /** Only both headquarters remain, far out of every fixture's reach. */
+/**
+ * Only the headquarters, on a battlefield both sides have scouted (fog of war
+ * is not under test here), so units placed directly can see and attack.
+ */
 function emptyField(): GameState {
-  const state = createGame();
+  const state = exploreAll(createGame());
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
   return state;
 }
@@ -213,6 +219,7 @@ describe("armor and damage types: content", () => {
       headquarters: [2400, 0, 0, 0, 0, 0, 0, 0, 1350],
       soldier: [110, 0, 13, 3000, 15, 90, 100, 85, 185],
       artillery: [240, 0, 100, 32000, 160, 2500, 360, 55, 430],
+      "anti-tank-drone": [90, 0, 0, 180, 1, 500, 150, 240, 180],
       tank: [450, 0, 60, 3500, 45, 300, 300, 55, 300],
       "shielded-sentinel": [110, 100, 13, 3000, 15, 150, 150, 70, 185],
       harvester: [280, 0, 0, 0, 0, 220, 180, 60, 290],

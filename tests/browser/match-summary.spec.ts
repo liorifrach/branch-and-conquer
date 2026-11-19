@@ -237,36 +237,26 @@ test("result screen summarizes a real defeat, a staged victory and a staged draw
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
   for (let i = 0; i < 3; i++) await page.locator("#produce-soldier").click();
   await page.getByRole("button", { name: /^Pause/ }).click();
-  await page.evaluate(() => window.__BAC__!.advance(320));
-  await page.getByRole("button", { name: /^Resume/ }).click();
-  await expect(page.locator("#paused-banner")).toBeHidden();
-  // Send all 6 Sentinels on an attack-move across the map so Red also takes
-  // combat losses distinct from Match 1 before staging HQ destruction.
-  await page.getByRole("button", { name: /Select combat units/ }).click();
-  const minimap = page.locator("#minimap");
-  const mmBox = (await minimap.boundingBox())!;
-  await minimap.click({
-    position: { x: mmBox.width * 0.88, y: mmBox.height * 0.22 },
-  });
-  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
-  await page.locator("#attack-move").click();
-  const redHq = await page.evaluate(() => window.__BAC__!.screenPoint(6)!);
-  await page.mouse.click(redHq.x - 240, redHq.y + 180);
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          window.__BAC__!.snapshot().state.entities.find((e) => e.id === 3)
-            ?.order.type,
-      ),
-    )
-    .toBe("attack-move");
-  await page.getByRole("button", { name: /^Pause/ }).click();
-  await page.evaluate(() => window.__BAC__!.advance(1000));
+  await page.evaluate(() => window.__BAC__!.advance(900));
+  // Red also loses one more unit than in match 1 (its scout can fall to
+  // Blue's Sentinels there), so the stale-value guard below cannot pass or
+  // fail by coincidence.
+  await page.evaluate(
+    async ({ count }) => {
+      const path = "/src/game/session.ts";
+      const { view } = await import(/* @vite-ignore */ path);
+      const units = view.state.entities.filter(
+        (e: { owner: number; kind: string }) =>
+          e.owner === 1 && e.kind !== "headquarters",
+      );
+      for (const unit of units.slice(0, count)) unit.health = 0;
+    },
+    { count: defeat.red.lost },
+  );
   await stageHeadquartersLoss(page, [1]);
   const victory = await expectSummary(page, "Victory.");
   expect(victory.you.produced).toBeGreaterThanOrEqual(1);
-  expect(victory.red.lost).toBeGreaterThanOrEqual(1);
+  expect(victory.red.lost).toBeGreaterThan(defeat.red.lost);
   // Guard: every counter and the time differ from match 1, so a summary that
   // kept match 1 values would fail above rather than pass by coincidence.
   expect(victory.tick).not.toBe(defeat.tick);
