@@ -218,18 +218,23 @@ describe("tactical topography", () => {
     expect(turret).toBeDefined();
   });
 
-  it("includes a valley target in the displayed maximum range", () => {
+  it("displays only downhill range bonuses within firing distance", () => {
     const state = createGame();
-    const valley = state.map.elevation!.indexOf(ELEVATION_VALLEY);
-    const target = tileCenter(
-      valley % state.map.width,
-      Math.floor(valley / state.map.width),
-    );
-    const attacker = { ...state.map.vantagePoints![0]!, owner: 0 as const };
-    expect(maxEffectiveRange(state, attacker, 4000)).toBe(6000);
-    expect(maxEffectiveRange(state, attacker, 4000)).toBe(
-      effectiveAttackRange(state, attacker, target, 4000),
-    );
+    const overlook = state.map.vantagePoints![0]!;
+    const attacker = spawnEntity(state, "soldier", 0, overlook);
+    const base = DEFINITIONS.soldier.range;
+    expect(maxEffectiveRange(state, attacker, base)).toBe(5 * TILE);
+
+    // A valley diagonally inside the bounding box can still be outside the circle.
+    const setValley = (dx: number, dy: number) => {
+      state.map.elevation![
+        (overlook.tileY + dy) * state.map.width + overlook.tileX + dx
+      ] = ELEVATION_VALLEY;
+    };
+    setValley(5, 5);
+    expect(maxEffectiveRange(state, attacker, base)).toBe(5 * TILE);
+    setValley(5, 0);
+    expect(maxEffectiveRange(state, attacker, base)).toBe(6 * TILE);
   });
 
   it("rejects corrupt elevation and vantage records on restore", () => {

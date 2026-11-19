@@ -155,16 +155,39 @@ export function maxEffectiveRange(
 ): number {
   if (baseRange <= 0) return 0;
   const attackerE = entityElevation(state, attacker);
-  const highGroundBonus =
-    (attackerE -
-      (state.map.elevation?.includes(ELEVATION_VALLEY)
-        ? ELEVATION_VALLEY
-        : ELEVATION_PLAIN)) *
-    ELEVATION_RANGE_BONUS;
-  const vantageBonus = hasVantageBonus(state, attacker)
-    ? VANTAGE_RANGE_BONUS
-    : 0;
-  return baseRange + highGroundBonus + vantageBonus;
+  const { elevation, width, height } = state.map;
+  const levelRange =
+    baseRange + (hasVantageBonus(state, attacker) ? VANTAGE_RANGE_BONUS : 0);
+  if (!elevation) return levelRange;
+
+  // A lower tier extends the ring only if a target on that tier can be in range.
+  for (let tier = ELEVATION_VALLEY; tier < attackerE; tier++) {
+    const range = levelRange + (attackerE - tier) * ELEVATION_RANGE_BONUS;
+    const left = Math.max(0, Math.floor((attacker.x - range) / TILE));
+    const right = Math.min(width - 1, Math.floor((attacker.x + range) / TILE));
+    const top = Math.max(0, Math.floor((attacker.y - range) / TILE));
+    const bottom = Math.min(
+      height - 1,
+      Math.floor((attacker.y + range) / TILE),
+    );
+    for (let y = top; y <= bottom; y++) {
+      for (let x = left; x <= right; x++) {
+        if (elevation[y * width + x] !== tier) continue;
+        const dx = Math.max(
+          0,
+          x * TILE - attacker.x,
+          attacker.x - ((x + 1) * TILE - 1),
+        );
+        const dy = Math.max(
+          0,
+          y * TILE - attacker.y,
+          attacker.y - ((y + 1) * TILE - 1),
+        );
+        if (dx * dx + dy * dy <= range * range) return range;
+      }
+    }
+  }
+  return levelRange;
 }
 
 export function effectiveAttackDamage(
