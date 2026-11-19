@@ -8,6 +8,7 @@ import {
   walkable,
   hashState,
   headquarters,
+  passesThrough,
   restore,
   serialize,
   spawnEntity,
@@ -18,6 +19,7 @@ import { DEFINITIONS, tileCenter } from "@bac/content";
 import { TILE, type GameState, type Point } from "@bac/shared";
 import { advance } from "./index";
 import { productionExitTiles } from "../../simulation/src/systems/spawn-perimeter";
+import { setOrder } from "../../simulation/src/orders";
 
 const tile = (p: Point): [number, number] => [
   Math.floor(p.x / TILE),
@@ -177,6 +179,100 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
     }
     return { harvester, blocked };
   }
+
+  it("passes only its own units: never buildings, enemies, or as a combat unit", () => {
+    const state = openField();
+    const at = (
+      kind: Parameters<typeof spawnEntity>[1],
+      owner: 0 | 1,
+      x = 30,
+    ) => spawnEntity(state, kind, owner, tileCenter(x, 20));
+    const harvester = at("harvester", 0, 20);
+    const sentinel = at("soldier", 0, 21);
+    const ownHarvester = at("harvester", 0, 22);
+    const enemySentinel = at("soldier", 1, 23);
+    const enemyHarvester = at("harvester", 1, 24);
+    const turret = at("turret", 0, 25);
+    const hq = headquarters(state, 0)!;
+    for (const blocked of [0, HARVESTER_UNSTICK_TICKS - 1]) {
+      harvester.blockedTicks = blocked;
+      expect(passesThrough(harvester, ownHarvester)).toBe(true);
+      expect(passesThrough(harvester, sentinel)).toBe(false);
+    }
+    // From the threshold on, still only its own units.
+    for (const blocked of [HARVESTER_UNSTICK_TICKS, 1000]) {
+      harvester.blockedTicks = blocked;
+      expect(passesThrough(harvester, sentinel)).toBe(true);
+      expect(passesThrough(harvester, ownHarvester)).toBe(true);
+      for (const other of [
+        turret,
+        hq,
+        enemySentinel,
+        enemyHarvester,
+        harvester,
+      ])
+        expect(passesThrough(harvester, other)).toBe(false);
+    }
+    // A combat unit passes nothing, however long it has been blocked.
+    sentinel.blockedTicks = 1000;
+    for (const other of [harvester, ownHarvester, turret, enemySentinel])
+      expect(passesThrough(sentinel, other)).toBe(false);
+  });
+
+  it("counts refused forward steps, sidesteps included, and resets on a new order or path", () => {
+    // A Harvester walks east into three of its own idle Sentinels. Once its
+    // step is refused it slides around the middle one, moving every tick, and
+    // each such tick counts. It may pass on the tick the count reaches
+    // HARVESTER_UNSTICK_TICKS, and never overlaps a Sentinel before then.
+    const state = openField();
+    const harvester = spawnEntity(state, "harvester", 0, tileCenter(5, 10));
+    harvester.order = { type: "move", destination: tileCenter(12, 10) };
+    const wall = [9, 10, 11].map((y) => {
+      const sentinel = spawnEntity(state, "soldier", 0, tileCenter(8, y));
+      sentinel.order = { type: "idle" };
+      return sentinel;
+    });
+    const touching = DEFINITIONS.harvester.radius + DEFINITIONS.soldier.radius;
+    const overlaps = () =>
+      wall.some(
+        (s) => Math.hypot(s.x - harvester.x, s.y - harvester.y) < touching,
+      );
+    let firstBlocked = -1,
+      allowed = -1,
+      firstOverlap = -1,
+      slidWhileCounting = 0;
+    for (let t = 0; t < 200 && firstOverlap < 0; t++) {
+      const before = { x: harvester.x, y: harvester.y };
+      const count = harvester.blockedTicks;
+      step(state);
+      const moved = harvester.x !== before.x || harvester.y !== before.y;
+      if (harvester.blockedTicks === count + 1) {
+        if (firstBlocked < 0) firstBlocked = state.tick;
+        if (moved) slidWhileCounting++;
+      }
+      if (allowed < 0 && passesThrough(harvester, wall[1]!)) {
+        allowed = state.tick;
+        expect(harvester.blockedTicks).toBe(HARVESTER_UNSTICK_TICKS);
+      }
+      if (overlaps()) firstOverlap = state.tick;
+    }
+    expect(firstBlocked).toBeGreaterThan(0);
+    // Every counted tick here was a sidestep, not a standstill.
+    expect(slidWhileCounting).toBe(HARVESTER_UNSTICK_TICKS);
+    expect(allowed).toBe(firstBlocked + HARVESTER_UNSTICK_TICKS - 1);
+    expect(firstOverlap).toBeGreaterThan(allowed);
+
+    // A new order resets the count, and with it the permission.
+    setOrder(harvester, { type: "move", destination: tileCenter(12, 10) });
+    expect(harvester.blockedTicks).toBe(0);
+    expect(passesThrough(harvester, wall[1]!)).toBe(false);
+    // So does replanning to a new destination tile.
+    harvester.blockedTicks = HARVESTER_UNSTICK_TICKS + 3;
+    harvester.order = { type: "move", destination: tileCenter(14, 4) };
+    step(state);
+    expect(harvester.blockedTicks).toBeLessThanOrEqual(1);
+    expect(passesThrough(harvester, wall[1]!)).toBe(false);
+  });
 
   it("walks straight through its own side's Harvesters", () => {
     const { harvester, blocked } = walk("own harvesters");

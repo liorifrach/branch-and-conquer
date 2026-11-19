@@ -7,22 +7,37 @@ import { isUnit } from "../buildings/occupancy";
 export const ARRIVAL_DISTANCE = 160;
 
 /**
- * Ticks a Harvester must be blocked before it may slip through its own
- * side's other units (half a second).
+ * Blocked ticks after which a Harvester may slip through its own side's other
+ * units (half a second). See `passesThrough` for what counts as blocked.
  */
 export const HARVESTER_UNSTICK_TICKS = 10;
 
 /**
- * Whether `mover` may pass through `other`. A Harvester always passes its own
- * side's Harvesters, so they never queue for one spot at a shared field
- * (#222). It passes its side's other units only once it has been blocked for
- * HARVESTER_UNSTICK_TICKS, so ordinarily it walks around Sentinels like any
- * unit, but it can't be pinned idle between them (at a rally point, say).
- * Enemy units and buildings always block it, and combat units collide as
- * before.
+ * Whether `mover` may pass through `other`. Only a Harvester passes anything,
+ * and only its own side's units:
+ * - its own Harvesters, always, so they never queue for one spot at a shared
+ *   field (#222);
+ * - its own other units (Sentinels, Tanks, Medics, Artillery...) once its
+ *   `blockedTicks` reaches HARVESTER_UNSTICK_TICKS, so ordinarily it walks
+ *   around them like any unit, but it can't be pinned idle between them (at
+ *   a rally point, say).
+ * Buildings, enemy units and every other mover never pass. Callers still
+ * check terrain and building tiles separately (`walkable`).
+ *
+ * `blockedTicks` counts the ticks on which `move` refused the unit's forward
+ * step, including ticks on which it then sidestepped or backed off instead.
+ * A forward step that succeeds leaves it unchanged; it resets to 0 on a new
+ * order and whenever the unit replans its path (a new destination tile, an
+ * empty path, or 20 blocked ticks).
  */
 export function passesThrough(mover: Entity, other: Entity): boolean {
-  if (mover.kind !== "harvester" || other.owner !== mover.owner) return false;
+  if (
+    mover.kind !== "harvester" ||
+    other.owner !== mover.owner ||
+    other.id === mover.id ||
+    !isUnit(other)
+  )
+    return false;
   return (
     other.kind === "harvester" || mover.blockedTicks >= HARVESTER_UNSTICK_TICKS
   );
