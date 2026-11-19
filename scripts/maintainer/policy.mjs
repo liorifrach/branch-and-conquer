@@ -21,6 +21,8 @@ const controlFiles = new Set([
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
   ".prettierignore",
+  // Full-skirmish test harness maintenance; simulation implementation stays student-owned.
+  "packages/testing/src/opponent.test.ts",
   "scripts/capture-production.mjs",
   "scripts/publish-game-history.mjs",
   "scripts/game-history.mjs",

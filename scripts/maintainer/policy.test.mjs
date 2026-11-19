@@ -165,3 +165,24 @@ test("the combined required browser budget fails closed on absent, duplicate, in
       /invalid/,
     );
 });
+
+// The instructor requested test-deadline maintenance, including this explicit case.
+test("full-skirmish test maintenance needs control review and a complete match", () => {
+  const path = "packages/testing/src/opponent.test.ts";
+  assert.deepEqual(controlChanges([{ filename: path }]), [path]);
+  assert.equal(maintenanceOnly([{ filename: path }]), true);
+  assert.equal(requirementsFor([{ filename: path }]).fullMatch, true);
+  for (const filename of [
+    "packages/testing/src/index.ts",
+    "packages/computer-ai/src/opponent.ts",
+    "packages/simulation/src/systems/combat.ts",
+  ])
+    assert.equal(maintenanceOnly([{ filename }]), false);
+  const renamed = [
+    {
+      filename: path,
+      previous_filename: "packages/simulation/src/systems/combat.ts",
+    },
+  ];
+  assert.equal(maintenanceOnly(renamed), false);
+});
