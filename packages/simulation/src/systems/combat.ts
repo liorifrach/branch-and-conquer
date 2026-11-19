@@ -7,7 +7,8 @@ import { event } from "../events";
 import { setOrder } from "../orders";
 import { move } from "./movement";
 import { releaseHealPulse, treatWounded } from "./healing";
-import { autoTargetable, orderTargetCheck, shotDamage } from "../target-rules";
+import { autoTargetable, orderTargetCheck } from "../target-rules";
+import { shotDamage } from "../damage";
 
 export function inRange(
   entity: Entity,
@@ -74,7 +75,7 @@ export function updateCombatUnit(
     if (inRange(entity, target, def.range)) {
       entity.facing = Math.atan2(target.y - entity.y, target.x - entity.x);
       if (entity.nextAttack <= state.tick) {
-        applyDamage(target, shotDamage(entity), observer);
+        applyDamage(target, shotDamage(state, entity, target), observer);
         entity.nextAttack = state.tick + def.cooldown;
         event(state, "shot", entity, target);
         releaseHealPulse(state, entity);

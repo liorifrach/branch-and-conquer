@@ -6,9 +6,16 @@ export { sellCheck, sellRefund, sellSummary } from "./commands/sell";
 export type { SellSummary } from "./commands/sell";
 export { productionRefund } from "./systems/production";
 export { step } from "./step";
-export { autoTargetable, orderTargetCheck, shotDamage } from "./target-rules";
+export { autoTargetable, orderTargetCheck } from "./target-rules";
 export { airstrikeAvailability } from "./systems/airstrikes";
 export { serialize, restore, hashState } from "./serialization";
+export {
+  researchCheck,
+  researchComplete,
+  researchRemaining,
+  weaponDamage,
+} from "./research";
+export { shotDamage } from "./damage";
 export { findPath, nearestWalkable, walkable } from "./pathfinding";
 export {
   blockedByStructure,

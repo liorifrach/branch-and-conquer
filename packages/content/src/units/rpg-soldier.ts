@@ -18,4 +18,6 @@ export const rpgSoldierDefinition: UnitDefinition = {
   range: 3700,
   cooldown: 60,
   shield: 0,
+  armor: "light",
+  weapon: "cannon",
 };

@@ -21,6 +21,9 @@ import { advance } from "./index";
 
 const rpg = DEFINITIONS["rpg-soldier"];
 const reason = TARGET_RULES["rpg-soldier"]!.reason;
+// Rockets are a cannon weapon: 125% against a Tank's heavy armor (#146),
+// full damage against Artillery and Harvesters (light armor).
+const ROCKET_VS_TANK = 150;
 const other = (owner: PlayerId): PlayerId => (owner === 0 ? 1 : 0);
 
 /** A field with only the two headquarters and an RPG soldier for `owner`. */
@@ -79,6 +82,12 @@ describe("RPG soldier", () => {
     );
   });
 
+  it("fires a cannon weapon with light armor, so a rocket deals 150 to a Tank", () => {
+    expect(rpg.weapon).toBe("cannon");
+    expect(rpg.armor).toBe("light");
+    expect(Math.floor((rpg.damage * 125 + 50) / 100)).toBe(ROCKET_VS_TANK);
+  });
+
   it("classifies Tanks, Artillery and Harvesters as vehicles, other units as infantry", () => {
     expect(
       ["tank", "artillery", "harvester"].map((k) =>
@@ -111,7 +120,7 @@ describe("RPG soldier", () => {
       const tank = spawnNear(state, "tank", other(owner), launcher, 3000);
       for (const e of [sentinel, tank]) e.nextAttack = 1_000_000;
       step(state);
-      expect(tank.health).toBe(tank.maxHealth - rpg.damage);
+      expect(tank.health).toBe(tank.maxHealth - ROCKET_VS_TANK);
       expect(sentinel.health).toBe(sentinel.maxHealth);
     },
   );
@@ -123,7 +132,9 @@ describe("RPG soldier", () => {
       const vehicle = spawnNear(state, kind, 1, launcher, 3000);
       vehicle.nextAttack = 1_000_000;
       step(state);
-      expect(vehicle.health).toBe(vehicle.maxHealth - rpg.damage);
+      expect(vehicle.health).toBe(
+        vehicle.maxHealth - (kind === "tank" ? ROCKET_VS_TANK : rpg.damage),
+      );
     },
   );
 
@@ -236,7 +247,7 @@ describe("RPG soldier", () => {
     const tank = spawnNear(state, "tank", 1, launcher, 2500, -500);
     tank.nextAttack = 1_000_000;
     for (let i = 0; i < 2; i++) step(state);
-    expect(tank.health).toBe(tank.maxHealth - rpg.damage);
+    expect(tank.health).toBe(tank.maxHealth - ROCKET_VS_TANK);
   });
 
   it("continues identically from a snapshot taken mid-fight", () => {
