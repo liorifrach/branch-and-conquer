@@ -74,18 +74,19 @@ describe("aircraft definition", () => {
 describe("aircraft movement", () => {
   it("flies straight onto a rock tile, while a Sentinel stops on open ground", () => {
     const s = emptyGame();
-    const plane = spawnEntity(s, "aircraft", 0, tileCenter(12, 11));
-    const sentinel = spawnEntity(s, "soldier", 0, tileCenter(12, 13));
+    // (29, 12) is inside the large rock field in the middle of the map.
+    const plane = spawnEntity(s, "aircraft", 0, tileCenter(24, 12));
+    const sentinel = spawnEntity(s, "soldier", 0, tileCenter(24, 14));
     idle(plane);
     idle(sentinel);
-    expect(walkable(s, 17, 11)).toBe(false);
-    expect(move(s, plane, 17, 11).ok).toBe(true);
-    expect(move(s, sentinel, 17, 11).ok).toBe(true);
+    expect(walkable(s, 29, 12)).toBe(false);
+    expect(move(s, plane, 29, 12).ok).toBe(true);
+    expect(move(s, sentinel, 29, 12).ok).toBe(true);
     step(s);
     // The aircraft keeps the rock tile as its goal; the Sentinel's is moved.
     expect(plane.order).toEqual({
       type: "move",
-      destination: tileCenter(17, 11),
+      destination: tileCenter(29, 12),
     });
     expect(sentinel.order.type).toBe("move");
     if (sentinel.order.type === "move")
@@ -98,7 +99,7 @@ describe("aircraft movement", () => {
       ).toBe(true);
     advance(s, 40);
     expect(plane.order.type).toBe("idle");
-    expect(distance(plane, tileCenter(17, 11))).toBeLessThan(160);
+    expect(distance(plane, tileCenter(29, 12))).toBeLessThan(160);
   });
 
   it("holds a straight line over a building and keeps no path", () => {
@@ -572,12 +573,16 @@ describe("a group of aircraft given one destination", () => {
   it("spreads out on open ground and over a rock", () => {
     for (const [x, y] of [
       [tileCenter(13, 12).x, tileCenter(13, 12).y],
-      [tileCenter(17, 11).x, tileCenter(17, 11).y],
+      [tileCenter(29, 12).x, tileCenter(29, 12).y],
     ] as const) {
       const s = emptyGame();
+      // The second target is a rock tile.
+      if (x === tileCenter(29, 12).x) expect(walkable(s, 29, 12)).toBe(false);
       const planes = spawnThree(s);
       expect(groupMove(s, planes, x, y).ok).toBe(true);
-      advance(s, 120);
+      // The rock is 21 tiles away; give the flight time to settle.
+      advance(s, 200);
+      for (const plane of planes) expect(plane.order.type).toBe("idle");
       allApart(planes);
     }
   });
@@ -704,7 +709,7 @@ describe("snapshots and replay", () => {
     });
     advance(s, AIRCRAFT.buildTicks + 20, [1]);
     const plane = s.entities.find((e) => e.kind === "aircraft")!;
-    move(s, plane, 17, 11);
+    move(s, plane, 29, 12);
     advance(s, 10, [1]);
     const copy = restore(serialize(s));
     advance(s, 200, [1]);

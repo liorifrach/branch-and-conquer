@@ -107,7 +107,7 @@ test("a click on the Aircraft's drawn body selects it when it is drawn over a Se
   const simulation =
     "/@fs/" + resolve("packages/simulation/src/index.ts").replaceAll("\\", "/");
   // The Aircraft's body is drawn 850 simulation units above its ground
-  // position, so at (10500, 9350) it covers the Sentinel at (10500, 8500).
+  // position, so at (12500, 34350) it covers the Sentinel at (12500, 33500).
   const { sentinel, plane } = await page.evaluate(async (path) => {
     const session = "/src/game/session.ts";
     const { view }: { view: typeof View } = await import(
@@ -117,12 +117,12 @@ test("a click on the Aircraft's drawn body selects it when it is drawn over a Se
       /* @vite-ignore */ path
     );
     const sentinel = spawnEntity(view.state, "soldier", 0, {
-      x: 10500,
-      y: 8500,
+      x: 12500,
+      y: 33500,
     });
     const plane = spawnEntity(view.state, "aircraft", 0, {
-      x: 10500,
-      y: 9350,
+      x: 12500,
+      y: 34350,
     });
     return { sentinel: sentinel.id, plane: plane.id };
   }, simulation);
@@ -190,7 +190,7 @@ test("produces an Aircraft, selects it by its drawn body, and sends it over a ro
 
   // Order it onto a rock tile. A Sentinel given the same order is sent to
   // the nearest open tile instead, so the rock itself is the control.
-  const rock = await tilePoint(page, 17, 11);
+  const rock = await tilePoint(page, 19, 42);
   await page.mouse.click(rock.x, rock.y, { button: "right" });
   await expect
     .poll(async () => (await aircraft(page))!.order.type)
@@ -200,10 +200,10 @@ test("produces an Aircraft, selects it by its drawn body, and sends it over a ro
   // Its goal is the clicked point, on a rock tile, and was not moved.
   const goal = order.destination;
   expect([Math.floor(goal.x / 1000), Math.floor(goal.y / 1000)]).toEqual([
-    17, 11,
+    19, 42,
   ]);
   const map = (await state(page)).map;
-  expect(map.terrain[11 * map.width + 17]).not.toBe(0);
+  expect(map.terrain[42 * map.width + 19]).not.toBe(0);
   // Finish the flight in exact ticks rather than wall-clock time.
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.evaluate(() => window.__BAC__!.advance(200));
@@ -229,6 +229,6 @@ test("produces an Aircraft, selects it by its drawn body, and sends it over a ro
   expect([
     Math.floor(sentinelOrder.destination.x / 1000),
     Math.floor(sentinelOrder.destination.y / 1000),
-  ]).not.toEqual([17, 11]);
+  ]).not.toEqual([19, 42]);
   expect(errors).toEqual([]);
 });
