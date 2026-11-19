@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   clickCounts,
   countClicks,
+  focusBody,
   focusedTag,
   KEYBOARD_TEST_BUDGET,
   startMatch,
@@ -44,6 +45,14 @@ function currentMatch(page: Page) {
       contents: JSON.stringify(window.__BAC__!.snapshot()),
     };
   });
+}
+
+function setPaused(page: Page, paused: boolean) {
+  return page.evaluate(async (paused) => {
+    const session = "/src/game/session.ts";
+    const { view } = await import(/* @vite-ignore */ session);
+    view.paused = paused;
+  }, paused);
 }
 
 async function expectUnchanged(page: Page, before: string) {
@@ -91,7 +100,7 @@ test("one click only arms Restart skirmish; a second click restarts", async ({
   expect(errors).toEqual([]);
 });
 
-test("Escape, Space, a click elsewhere, a double-click and a resumed match never restart", async ({
+test("Escape, Space, a press or focus elsewhere, a double-click and a resumed match never restart", async ({
   page,
 }) => {
   test.setTimeout(KEYBOARD_TEST_BUDGET);
@@ -117,10 +126,20 @@ test("Escape, Space, a click elsewhere, a double-click and a resumed match never
   await expectDisarmed(page);
   await expectUnchanged(page, before);
 
-  // A pointer press anywhere else disarms.
+  // A pointer press anywhere else disarms, even when focus stays on the
+  // button (as in browsers that do not focus a clicked button).
   await restart(page).click();
   await expectArmed(page);
-  await banner(page).click({ position: { x: 8, y: 8 } });
+  await banner(page).dispatchEvent("pointerdown");
+  await expectDisarmed(page);
+  expect(await focusedTag(page)).toBe("BUTTON");
+  await expectUnchanged(page, before);
+
+  // Moving keyboard focus away, with no pointer press, disarms.
+  await restart(page).click();
+  await expectArmed(page);
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#pause-settings")).toBeFocused();
   await expectDisarmed(page);
   await expectUnchanged(page, before);
 
@@ -143,8 +162,23 @@ test("Escape, Space, a click elsewhere, a double-click and a resumed match never
   await expectArmed(page);
   await expectUnchanged(page, advanced);
 
+  // Resuming hides the banner, which resets the button even with no pointer
+  // press or focus change: armed without focus (as in browsers that do not
+  // focus a clicked button), then the match is resumed directly.
+  await focusBody(page);
+  await restart(page).dispatchEvent("click");
+  await expectArmed(page);
+  expect(await focusedTag(page)).toBe("BODY");
+  await setPaused(page, false);
+  await expect(banner(page)).toBeHidden();
+  await setPaused(page, true);
+  await expect(banner(page)).toBeVisible();
+  await expectDisarmed(page);
+
   // Space on the armed, focused button is the banner's resume key: it resumes
   // the same match instead of confirming.
+  await restart(page).click();
+  await expectArmed(page);
   await restart(page).focus();
   await page.keyboard.press("Space");
   await expect(banner(page)).toBeHidden();
