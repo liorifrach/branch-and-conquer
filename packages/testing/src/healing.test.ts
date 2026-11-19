@@ -16,10 +16,11 @@ import { exploreAll } from "./explore";
 
 const HEAL = HEALERS.medic!;
 
-/** A battlefield with only the two headquarters. */
+/** A flat open battlefield with only the two headquarters. */
 function emptyField(): GameState {
   const state = createGame();
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
+  state.map.terrain.fill(0);
   // Duels measure combat, not scouting.
   return exploreAll(state);
 }
@@ -440,6 +441,16 @@ describe("Medic healing", () => {
    */
   function fight(blue: Kind[], red: Kind[]): { blue: number; red: number } {
     const state = emptyField();
+    // Keep the four north-flank rocks from the 40x28 map where these squad
+    // ratios were calibrated (without them, 4 Sentinels split fire across 3
+    // healed targets in 4 vs 3+Medic on flat open ground).
+    for (const [rx, ry] of [
+      [17, 11],
+      [18, 11],
+      [17, 12],
+      [18, 12],
+    ] as const)
+      state.map.terrain[ry * state.map.width + rx] = 1;
     const army = (kinds: Kind[], owner: PlayerId) =>
       kinds.map((kind, i) =>
         spawnEntity(

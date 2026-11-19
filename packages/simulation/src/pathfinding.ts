@@ -1,17 +1,12 @@
 import { TILE, type GameState, type Point } from "@bac/shared";
-import { tileCenter } from "@bac/content";
-import { blockedByStructure } from "./buildings/occupancy";
+import { FOOTPRINT, tileCenter } from "@bac/content";
+import { blockedByStructure, isBuilding, tileOf } from "./buildings/occupancy";
 
 export function walkable(state: GameState, x: number, y: number): boolean {
   const { width, height, terrain } = state.map;
-  if (
-    x < 0 ||
-    y < 0 ||
-    x >= width ||
-    y >= height ||
-    terrain[y * width + x] !== 0
-  )
-    return false;
+  if (x < 0 || y < 0 || x >= width || y >= height) return false;
+  const tile = terrain[y * width + x];
+  if (tile !== 0 && tile !== 3) return false;
   return !blockedByStructure(state, x, y);
 }
 
@@ -29,12 +24,19 @@ export function nearestWalkable(state: GameState, point: Point): Point | null {
     radius <= Math.max(state.map.width, state.map.height);
     radius++
   ) {
+    let best: Point | null = null;
+    let bestDistSq = Infinity;
     for (let dy = -radius; dy <= radius; dy++) {
       for (let dx = -radius; dx <= radius; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
-        if (walkable(state, x + dx, y + dy)) return tileCenter(x + dx, y + dy);
+        const distSq = dx * dx + dy * dy;
+        if (distSq < bestDistSq && walkable(state, x + dx, y + dy)) {
+          bestDistSq = distSq;
+          best = tileCenter(x + dx, y + dy);
+        }
       }
     }
+    if (best) return best;
   }
   return null;
 }
@@ -54,6 +56,22 @@ const directions = [
   [-1, 1],
   [-1, -1],
 ] as const;
+
+/** Reusable scratch buffers, so a search allocates nothing per call (#137). */
+let scratchLen = 0;
+let blockedBuf = new Uint8Array(0);
+let parentsBuf = new Int32Array(0);
+let costBuf = new Int32Array(0);
+let closedBuf = new Uint8Array(0);
+
+function ensureScratch(len: number) {
+  if (len <= scratchLen) return;
+  scratchLen = len;
+  blockedBuf = new Uint8Array(len);
+  parentsBuf = new Int32Array(len);
+  costBuf = new Int32Array(len);
+  closedBuf = new Uint8Array(len);
+}
 
 /**
  * The cheapest cost between two tiles with straight and diagonal steps and
@@ -133,6 +151,9 @@ class OpenTiles {
  *
  * `occupied` tiles (units, when replanning around them) are avoided except
  * the destination, and a diagonal step never squeezes past one either.
+ *
+ * Building footprints are marked once per search and the search's arrays
+ * are reused between calls (#137), so it allocates nothing per tile.
  */
 export function findPath(
   state: GameState,
@@ -142,23 +163,42 @@ export function findPath(
 ): Point[] {
   const goal = nearestWalkable(state, destination);
   if (!goal) return [];
-  const { width, height } = state.map;
+  const { width, height, terrain } = state.map;
   const start = Math.floor(from.y / TILE) * width + Math.floor(from.x / TILE);
   const end = Math.floor(goal.y / TILE) * width + Math.floor(goal.x / TILE);
   if (start === end) return [goal];
   const endX = end % width,
     endY = Math.floor(end / width);
-  // Walkability is looked up lazily and remembered: 0 unknown, 1 yes, 2 no.
-  const open = new Uint8Array(width * height);
+  const total = width * height;
+  ensureScratch(total);
+  // Building footprints, marked once: the same tiles `walkable` refuses.
+  const blocked = blockedBuf;
+  blocked.fill(0, 0, total);
+  for (const entity of state.entities) {
+    if (!isBuilding(entity)) continue;
+    const { tileX, tileY } = tileOf(entity);
+    const half = FOOTPRINT[entity.kind];
+    for (
+      let by = Math.max(0, tileY - half);
+      by <= Math.min(height - 1, tileY + half);
+      by++
+    )
+      for (
+        let bx = Math.max(0, tileX - half);
+        bx <= Math.min(width - 1, tileX + half);
+        bx++
+      )
+        blocked[by * width + bx] = 1;
+  }
   const passable = (x: number, y: number): boolean => {
     if (x < 0 || y < 0 || x >= width || y >= height) return false;
     const i = y * width + x;
-    if (open[i] === 0) open[i] = walkable(state, x, y) ? 1 : 2;
-    return open[i] === 1;
+    const tile = terrain[i];
+    return (tile === 0 || tile === 3) && blocked[i] === 0;
   };
-  const cost = new Int32Array(width * height).fill(-1);
-  const parents = new Int32Array(width * height).fill(-1);
-  const done = new Uint8Array(width * height);
+  const cost = costBuf.fill(-1, 0, total);
+  const parents = parentsBuf.fill(-1, 0, total);
+  const done = closedBuf.fill(0, 0, total);
   const frontier = new OpenTiles();
   cost[start] = 0;
   frontier.push(

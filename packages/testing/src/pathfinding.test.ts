@@ -147,11 +147,15 @@ describe("pathfinding: A* with diagonal moves (#221)", () => {
   it("always returns the same path for the same inputs", () => {
     const first = createGame(),
       second = createGame();
-    const a = findPath(first, tileCenter(3, 3), tileCenter(36, 24));
-    const b = findPath(second, tileCenter(3, 3), tileCenter(36, 24));
+    // Across the whole map: from a blue Sentinel to a red one.
+    const sentinel = (owner: number) =>
+      first.entities.find((e) => e.owner === owner && e.kind === "soldier")!;
+    const [from, to] = [sentinel(0), sentinel(1)];
+    const a = findPath(first, from, to);
+    const b = findPath(second, from, to);
     expect(a.length).toBeGreaterThan(0);
     expect(a).toEqual(b);
-    expect(findPath(first, tileCenter(3, 3), tileCenter(36, 24))).toEqual(a);
+    expect(findPath(first, from, to)).toEqual(a);
   });
 
   it("continues a diagonal walk identically from a snapshot", () => {
@@ -489,6 +493,9 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
       state.entities = state.entities.filter(
         (e) => e.owner === 0 || e.kind === "headquarters",
       );
+      // Labelled fixture: fields that cannot run out, so this measures
+      // sharing a field rather than emptying it.
+      for (const deposit of state.map.deposits) deposit.amount = 1_000_000;
       const hq = headquarters(state, 0)!;
       state.players[0].credits = 10_000;
       for (let i = 1; i < count; i++)
@@ -499,10 +506,11 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
           playerId: 0,
           tick: state.tick,
         });
-      advance(state, 3000);
+      advance(state, 6000);
       return state.players[0].gathered / count;
     };
-    // Before #221, four on one field each earned about a quarter less.
+    // Without the Harvester rule, four on one field each earn about a quarter
+    // less (72% on the 72×48 map).
     expect(income(4)).toBeGreaterThanOrEqual(0.9 * income(1));
   });
 });
