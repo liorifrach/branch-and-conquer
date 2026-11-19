@@ -1,6 +1,12 @@
 import type { Battlefield, GameState, Point } from "@bac/shared";
 import { AttackAlertDisplay } from "./attack-alert-display";
-import { TILE } from "@bac/shared";
+import {
+  TERRAIN_FOREST,
+  TERRAIN_LAKE,
+  TERRAIN_MUD,
+  TERRAIN_ROCK,
+  TILE,
+} from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { TEAM_COLORS } from "../art/entity-textures";
@@ -76,11 +82,22 @@ export class Minimap {
     const c = layer.getContext("2d")!;
     c.fillStyle = "#3d5638";
     c.fillRect(0, 0, layer.width, layer.height);
-    c.fillStyle = "#8b9686";
     for (let y = 0; y < map.height; y++)
-      for (let x = 0; x < map.width; x++)
-        if (map.terrain[y * map.width + x] !== 0)
-          c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+      for (let x = 0; x < map.width; x++) {
+        const tile = map.terrain[y * map.width + x];
+        if (tile === 0) continue;
+        c.fillStyle =
+          tile === TERRAIN_LAKE
+            ? "#3b82a6"
+            : tile === TERRAIN_FOREST
+              ? "#214223"
+              : tile === TERRAIN_MUD
+                ? "#6e5236"
+                : tile === TERRAIN_ROCK
+                  ? "#8b9686"
+                  : "#8b9686";
+        c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+      }
     return layer;
   }
 

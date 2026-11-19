@@ -1,9 +1,10 @@
 import type Phaser from "phaser";
 import type { Entity } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, terrainLabel } from "@bac/content";
 import {
   airstrikeAvailability,
   isUnit,
+  tileOf,
   validateCommand,
 } from "@bac/simulation";
 import { updateBuildButtons } from "./build-buttons";
@@ -31,10 +32,21 @@ export class SelectionPanel {
           ? unitName(first)
           : "Your forces";
     $("selection-count").textContent = String(selected.length).padStart(2, "0");
+    const firstTerrain =
+      first && selected.length === 1 && isUnit(first)
+        ? (() => {
+            const { tileX, tileY } = tileOf(first);
+            return terrainLabel(
+              view.state.map.terrain[tileY * view.state.map.width + tileX] ?? 0,
+            );
+          })()
+        : null;
     $("selection-description").textContent = first
       ? selected.length > 1
         ? "Move together. Right click an enemy to engage."
-        : describeOrder(first)
+        : firstTerrain
+          ? `${describeOrder(first)} · ${firstTerrain}`
+          : describeOrder(first)
       : "Select a unit on the battlefield, or return to your headquarters.";
     const health = selected.reduce((sum, e) => sum + e.health, 0),
       maxHealth = selected.reduce((sum, e) => sum + e.maxHealth, 0);
