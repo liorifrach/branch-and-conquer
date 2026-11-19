@@ -142,7 +142,16 @@ describe("queued movement waypoints", () => {
         destination: tileCenter(12, 16),
         queued: true,
       });
-      advance(s, 80);
+      submitCommand(s, {
+        type: "move",
+        playerId: 0,
+        tick: 1,
+        entityIds: [3, 4],
+        destination: tileCenter(15, 16),
+        queued: true,
+      });
+      advance(s, 2);
+      expect(s.entities.find((e) => e.id === 3)!.waypoints).toHaveLength(2);
       const mid = split ? restore(serialize(s)) : s;
       advance(mid, 500);
       return hashState(mid);
@@ -158,6 +167,43 @@ describe("queued movement waypoints", () => {
     expect(hydrated.entities.every((e) => Array.isArray(e.waypoints))).toBe(
       true,
     );
+  });
+
+  it("rejects invalid persisted waypoints before stepping and accepts a replacement move", () => {
+    const state = createGame();
+    const unit = state.entities.find((e) => e.id === 3)!;
+    const leg = { type: "move" as const, destination: tileCenter(12, 12) };
+    for (const queue of [
+      [null],
+      [{ type: "move" }],
+      [{ ...leg, type: "attack" }],
+      [{ ...leg, destination: { x: -1, y: 12 } }],
+      [{ ...leg, destination: { x: 3.5, y: 12 } }],
+      Array(MAX_WAYPOINTS + 1).fill(leg),
+    ]) {
+      const snapshot = JSON.parse(serialize(state));
+      snapshot.entities.find(
+        (e: { id: number }) => e.id === unit.id,
+      ).waypoints = queue;
+      expect(() => restore(JSON.stringify(snapshot))).toThrow(
+        "Invalid unit waypoints",
+      );
+    }
+    unit.order = leg;
+    unit.waypoints = [leg];
+    const destination = tileCenter(13, 14);
+    expect(
+      submitCommand(state, {
+        type: "move",
+        playerId: 0,
+        tick: 0,
+        entityIds: [unit.id],
+        destination,
+      }).ok,
+    ).toBe(true);
+    step(state);
+    expect(unit.order).toEqual({ type: "move", destination });
+    expect(unit.waypoints).toEqual([]);
   });
 
   it("handles queued orders aimed at a building without dropping active waypoints", () => {

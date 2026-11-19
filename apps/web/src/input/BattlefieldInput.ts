@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import type { EntityKind, Point } from "@bac/shared";
+import type { Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { distance, isBuilding, isUnit } from "@bac/simulation";
 import {
@@ -47,7 +47,7 @@ export class BattlefieldInput {
   } | null = null;
   box: { x: number; y: number; width: number; height: number } | null = null;
   marker: { x: number; y: number; tick: number } | null = null;
-  private lastUnitClick: { kind: EntityKind; time: number } | null = null;
+  private lastUnitClick: { id: number; time: number } | null = null;
   private pointerClient: { x: number; y: number } | undefined;
   private readonly placementMatrix =
     new Phaser.GameObjects.Components.TransformMatrix();
@@ -307,7 +307,7 @@ export class BattlefieldInput {
         const isDoubleClick =
           isUnit(target) &&
           this.lastUnitClick !== null &&
-          this.lastUnitClick.kind === target.kind &&
+          this.lastUnitClick.id === target.id &&
           now - this.lastUnitClick.time <= DOUBLE_CLICK_MS;
         if (isDoubleClick) {
           const camView = this.scene.cameras.main.worldView;
@@ -333,7 +333,7 @@ export class BattlefieldInput {
             ? [...new Set([...view.selected, target.id])]
             : [target.id];
           this.lastUnitClick = isUnit(target)
-            ? { kind: target.kind, time: now }
+            ? { id: target.id, time: now }
             : null;
         }
         sound("order");

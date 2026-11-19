@@ -103,6 +103,12 @@ test("Shift+right-click queues waypoints, double-click selects visible units of 
 
   // Double-click friendly Sentinel selects all 3 visible Sentinels, excluding Harvester/HQ
   const sentinelPt = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
+  const second = await page.evaluate(() => window.__BAC__!.screenPoint(4)!);
+  await page.mouse.click(sentinelPt.x, sentinelPt.y);
+  await page.mouse.click(second.x, second.y);
+  await expect
+    .poll(() => page.evaluate(() => window.__BAC__!.snapshot().selected))
+    .toEqual([4]);
   await page.mouse.dblclick(sentinelPt.x, sentinelPt.y);
   await expect
     .poll(() => page.evaluate(() => window.__BAC__!.snapshot().selected))
