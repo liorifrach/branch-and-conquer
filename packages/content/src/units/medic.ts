@@ -16,6 +16,7 @@ export const medicDefinition: UnitDefinition = {
   movement: { speed: 85 },
   radius: 185,
   weapon: { class: "rifle", damage: 5, range: 4000, cooldown: 20 },
+  vision: 5500,
   shield: 0,
   armor: "light",
 };

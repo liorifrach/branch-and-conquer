@@ -8,6 +8,7 @@ export const headquartersDefinition: UnitDefinition = {
   cost: 0,
   buildTicks: 0,
   radius: 1350,
+  vision: 8500,
   shield: 0,
   armor: "structure",
 };

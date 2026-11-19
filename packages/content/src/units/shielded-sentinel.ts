@@ -11,6 +11,7 @@ export const shieldedSentinelDefinition: UnitDefinition = {
   movement: { speed: 70 },
   radius: 185,
   weapon: { class: "rifle", damage: 13, range: 3000, cooldown: 15 },
+  vision: 5000,
   shield: 100,
   armor: "light",
 };

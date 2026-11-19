@@ -11,6 +11,7 @@ export const tankDefinition: UnitDefinition = {
   movement: { speed: 55 },
   radius: 300,
   weapon: { class: "cannon", damage: 60, range: 3500, cooldown: 45 },
+  vision: 5000,
   shield: 0,
   armor: "heavy",
 };

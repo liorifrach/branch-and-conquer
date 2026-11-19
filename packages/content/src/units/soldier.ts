@@ -10,6 +10,7 @@ export const soldierDefinition: UnitDefinition = {
   movement: { speed: 85 },
   radius: 185,
   weapon: { class: "rifle", damage: 13, range: 3000, cooldown: 15 },
+  vision: 5000,
   shield: 0,
   armor: "light",
 };

@@ -11,6 +11,10 @@ export const artilleryDefinition: UnitDefinition = {
   movement: { speed: 55 },
   radius: 430,
   weapon: { class: "cannon", damage: 100, range: 32000, cooldown: 160 },
+  // It sees like a Tank. Beyond that it fires only at what one of its
+  // owner's units or buildings currently sees (needsSpotter).
+  vision: 5000,
+  needsSpotter: true,
   shield: 0,
   armor: "light",
 };

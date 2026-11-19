@@ -9,6 +9,7 @@ export const harvesterDefinition: UnitDefinition = {
   buildTicks: 180,
   movement: { speed: 60 },
   radius: 290,
+  vision: 4000,
   shield: 0,
   armor: "light",
 };
