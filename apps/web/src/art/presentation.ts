@@ -8,6 +8,7 @@ import { drawTurret } from "./units/turret";
 import { drawSniperTower } from "./units/sniper-tower";
 import { drawMedic } from "./units/medic";
 import { drawArtillery } from "./units/artillery";
+import { drawBulldozer } from "./units/bulldozer";
 
 interface EntityPresentation {
   draw(context: CanvasRenderingContext2D, accent: string): void;
@@ -81,6 +82,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 25,
     hitRadius: 650,
     symbol: "▱",
+    wreckSmoke: true,
+  },
+  bulldozer: {
+    draw: drawBulldozer,
+    textureSize: 96,
+    displaySize: 54,
+    selectionRadius: 26,
+    hitRadius: 680,
+    symbol: "⛨",
     wreckSmoke: true,
   },
   headquarters: {

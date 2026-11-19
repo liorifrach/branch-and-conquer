@@ -5,4 +5,5 @@ export function setOrder(entity: Entity, order: Order): void {
   entity.path = [];
   entity.pathGoal = "";
   entity.blockedTicks = 0;
+  entity.clearProgress = 0;
 }

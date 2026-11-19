@@ -16,6 +16,7 @@ export {
 } from "./research";
 export { shotDamage } from "./damage";
 export { findPath, nearestWalkable, walkable } from "./pathfinding";
+export { isClearableTile } from "./systems/clearing";
 export {
   blockedByStructure,
   footprintCovers,

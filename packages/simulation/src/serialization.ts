@@ -90,6 +90,12 @@ export function restore(snapshot: string): GameState {
       entity.nextHealTick < 0
     )
       throw new Error("Unsupported or invalid snapshot");
+    if (!Object.hasOwn(entity, "clearProgress")) entity.clearProgress = 0;
+    else if (
+      !Number.isSafeInteger(entity.clearProgress) ||
+      entity.clearProgress < 0
+    )
+      throw new Error("Unsupported or invalid snapshot");
   }
   restoreProductionIds(state);
   for (const player of state.players) player.nextBuildTick ??= 0;

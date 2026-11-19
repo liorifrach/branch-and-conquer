@@ -29,7 +29,8 @@ export interface BattleEvent {
     | "crystal-pickup"
     | "airstrike-impact"
     | "heal"
-    | "heal-pulse";
+    | "heal-pulse"
+    | "obstacle-cleared";
   entityId: number;
   from: Point;
   to: Point;

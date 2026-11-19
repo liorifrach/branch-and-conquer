@@ -57,6 +57,7 @@ const EXPECTED_CLASSES: Record<
   "shielded-sentinel": { weapon: "rifle", armor: "light" },
   medic: { weapon: "rifle", armor: "light" },
   harvester: { weapon: null, armor: "light" },
+  bulldozer: { weapon: null, armor: "heavy" },
   tank: { weapon: "cannon", armor: "heavy" },
   artillery: { weapon: "cannon", armor: "light" },
   turret: { weapon: "rifle", armor: "structure" },
@@ -219,6 +220,7 @@ describe("armor and damage types: content", () => {
       turret: [400, 0, 12, 4000, 10, 270, 240, 0, 450],
       "sniper-tower": [300, 0, 60, 7000, 80, 300, 300, 0, 450],
       medic: [130, 0, 5, 4000, 20, 120, 120, 85, 185],
+      bulldozer: [200, 0, 0, 0, 0, 120, 100, 75, 295],
     });
   });
 });

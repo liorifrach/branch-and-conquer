@@ -1,0 +1,239 @@
+import { describe, expect, it } from "vitest";
+import {
+  DEFINITIONS,
+  OBSTACLE_CLEAR_TICKS,
+  tileCenter,
+} from "../../packages/content/src";
+import {
+  createGame,
+  findPath,
+  headquarters,
+  isClearableTile,
+  placementCheck,
+  restore,
+  serialize,
+  spawnEntity,
+  step,
+  submitCommand,
+  walkable,
+} from "../../packages/simulation/src";
+
+describe("bulldozer obstacle clearing", () => {
+  it("produces a Bulldozer at the headquarters with expected stats", () => {
+    const state = createGame(42);
+    const hq = headquarters(state, 0)!;
+    const beforeCredits = state.players[0].credits;
+    const res = submitCommand(state, {
+      type: "produce",
+      playerId: 0,
+      tick: state.tick,
+      headquartersId: hq.id,
+      kind: "bulldozer",
+    });
+    expect(res).toEqual({ ok: true });
+    for (let i = 0; i <= DEFINITIONS.bulldozer.buildTicks + 2; i++) step(state);
+    expect(state.players[0].credits).toBe(
+      beforeCredits - DEFINITIONS.bulldozer.cost,
+    );
+    const dozer = state.entities.find(
+      (e) => e.owner === 0 && e.kind === "bulldozer",
+    );
+    expect(dozer).toBeDefined();
+    expect(dozer!.maxHealth).toBe(DEFINITIONS.bulldozer.health);
+    expect(DEFINITIONS.bulldozer.damage).toBe(0);
+    expect(DEFINITIONS.bulldozer.weapon).toBeNull();
+  });
+
+  it("drives to a rock, clears it over OBSTACLE_CLEAR_TICKS, opens pathing and building placement", () => {
+    const state = createGame(7);
+    // [7, 4] is a rock on verdant-divide; [6, 4] is open ground right beside it.
+    const rockX = 7;
+    const rockY = 4;
+    expect(isClearableTile(state, rockX, rockY)).toBe(true);
+    expect(walkable(state, rockX, rockY)).toBe(false);
+
+    const dozer = spawnEntity(state, "bulldozer", 0, tileCenter(4, 4));
+    const res = submitCommand(state, {
+      type: "clear-obstacle",
+      playerId: 0,
+      tick: state.tick,
+      entityIds: [dozer.id],
+      tileX: rockX,
+      tileY: rockY,
+    });
+    expect(res).toEqual({ ok: true });
+
+    let clearedEventTick = -1;
+    for (let i = 0; i < 200; i++) {
+      step(state);
+      if (state.events.some((e) => e.type === "obstacle-cleared")) {
+        clearedEventTick = state.tick;
+        break;
+      }
+    }
+    expect(clearedEventTick).toBeGreaterThan(OBSTACLE_CLEAR_TICKS);
+    expect(state.map.terrain[rockY * state.map.width + rockX]).toBe(0);
+    expect(walkable(state, rockX, rockY)).toBe(true);
+    expect(isClearableTile(state, rockX, rockY)).toBe(false);
+    expect(dozer.order.type).toBe("idle");
+    expect(dozer.clearProgress).toBe(0);
+
+    // Other units can now path directly onto the cleared tile.
+    const soldier = spawnEntity(state, "soldier", 0, tileCenter(6, 4));
+    const path = findPath(state, soldier, tileCenter(rockX, rockY));
+    expect(path.length).toBeGreaterThan(0);
+
+    // Buildings can be placed on a cleared rock within HQ build range.
+    const nearX = 9;
+    const nearY = 12;
+    state.map.terrain[nearY * state.map.width + nearX] = 1;
+    state.players[0].credits = 500;
+    expect(placementCheck(state, 0, "turret", nearX, nearY).ok).toBe(false);
+    dozer.x = tileCenter(8, 12).x;
+    dozer.y = tileCenter(8, 12).y;
+    expect(
+      submitCommand(state, {
+        type: "clear-obstacle",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [dozer.id],
+        tileX: nearX,
+        tileY: nearY,
+      }),
+    ).toEqual({ ok: true });
+    for (let i = 0; i <= OBSTACLE_CLEAR_TICKS + 2; i++) step(state);
+    expect(state.map.terrain[nearY * state.map.width + nearX]).toBe(0);
+    dozer.x = tileCenter(2, 4).x;
+    dozer.y = tileCenter(2, 4).y;
+    expect(placementCheck(state, 0, "turret", nearX, nearY)).toEqual({
+      ok: true,
+    });
+  });
+
+  it("cancels clearing cleanly if redirected or stopped mid-work", () => {
+    const state = createGame(11);
+    const rockX = 7;
+    const rockY = 4;
+    const dozer = spawnEntity(state, "bulldozer", 0, tileCenter(6, 4));
+    expect(
+      submitCommand(state, {
+        type: "clear-obstacle",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [dozer.id],
+        tileX: rockX,
+        tileY: rockY,
+      }),
+    ).toEqual({ ok: true });
+
+    for (let i = 0; i < Math.floor(OBSTACLE_CLEAR_TICKS / 2); i++) step(state);
+    expect(dozer.clearProgress).toBeGreaterThan(0);
+    expect(state.map.terrain[rockY * state.map.width + rockX]).toBe(1);
+
+    expect(
+      submitCommand(state, {
+        type: "stop",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [dozer.id],
+      }),
+    ).toEqual({ ok: true });
+    step(state);
+
+    expect(dozer.order.type).toBe("idle");
+    expect(dozer.clearProgress).toBe(0);
+    expect(state.map.terrain[rockY * state.map.width + rockX]).toBe(1);
+  });
+
+  it("rejects invalid clear-obstacle commands", () => {
+    const state = createGame(13);
+    const soldier = spawnEntity(state, "soldier", 0, tileCenter(6, 4));
+    const dozer = spawnEntity(state, "bulldozer", 0, tileCenter(6, 5));
+    const enemyDozer = spawnEntity(state, "bulldozer", 1, tileCenter(30, 20));
+
+    // Non-bulldozer unit
+    expect(
+      submitCommand(state, {
+        type: "clear-obstacle",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [soldier.id],
+        tileX: 7,
+        tileY: 4,
+      }).ok,
+    ).toBe(false);
+
+    // Open ground (not a rock)
+    expect(
+      submitCommand(state, {
+        type: "clear-obstacle",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [dozer.id],
+        tileX: 5,
+        tileY: 5,
+      }).ok,
+    ).toBe(false);
+
+    // Out-of-bounds tile
+    expect(
+      submitCommand(state, {
+        type: "clear-obstacle",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [dozer.id],
+        tileX: -1,
+        tileY: 4,
+      }).ok,
+    ).toBe(false);
+
+    // Enemy bulldozer
+    expect(
+      submitCommand(state, {
+        type: "clear-obstacle",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [enemyDozer.id],
+        tileX: 7,
+        tileY: 4,
+      }).ok,
+    ).toBe(false);
+  });
+
+  it("preserves clearing progress and cleared terrain across snapshot restore", () => {
+    const state = createGame(19);
+    const rockX = 7;
+    const rockY = 4;
+    const dozer = spawnEntity(state, "bulldozer", 0, tileCenter(6, 4));
+    submitCommand(state, {
+      type: "clear-obstacle",
+      playerId: 0,
+      tick: state.tick,
+      entityIds: [dozer.id],
+      tileX: rockX,
+      tileY: rockY,
+    });
+    for (let i = 0; i < 25; i++) step(state);
+    expect(dozer.clearProgress).toBe(25);
+
+    const restored = restore(serialize(state));
+    const restoredDozer = restored.entities.find((e) => e.id === dozer.id)!;
+    expect(restoredDozer.clearProgress).toBe(25);
+    expect(restoredDozer.order).toEqual({
+      type: "clear",
+      tileX: rockX,
+      tileY: rockY,
+    });
+
+    for (let i = 0; i < OBSTACLE_CLEAR_TICKS; i++) step(restored);
+    expect(restored.map.terrain[rockY * restored.map.width + rockX]).toBe(0);
+
+    // Legacy snapshot without clearProgress restores cleanly to 0.
+    const legacy = JSON.parse(serialize(createGame(21))) as {
+      entities: Record<string, unknown>[];
+    };
+    for (const entity of legacy.entities) delete entity.clearProgress;
+    const migrated = restore(JSON.stringify(legacy));
+    expect(migrated.entities.every((e) => e.clearProgress === 0)).toBe(true);
+  });
+});
