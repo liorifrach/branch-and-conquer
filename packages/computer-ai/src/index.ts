@@ -6,6 +6,7 @@ import type {
 } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { headquarters, distance } from "@bac/simulation";
+import { supplyDropCommands } from "./supply-drops";
 
 /** The opponent keeps at most one tank per this many fighters. */
 const FIGHTERS_PER_TANK = 4;
@@ -64,6 +65,7 @@ export class SkirmishOpponent implements OpponentStrategy {
         entityIds: fighters.map((e) => e.id),
         destination: { x: enemy.x, y: enemy.y },
       });
+    if (!threat) result.push(...supplyDropCommands(state, playerId, fighters));
     for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
       const deposit = state.map.deposits
         .filter((d) => d.amount > 0)
