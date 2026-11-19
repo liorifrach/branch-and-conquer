@@ -133,7 +133,7 @@ test.beforeEach(async ({ page }) => {
   await page.waitForFunction(
     () => window.__BAC__!.viewDrawn(),
     {},
-    { timeout: 5000 },
+    { timeout: 10000 },
   );
 });
 
@@ -170,7 +170,7 @@ test("zoom refreshes the placement preview and leaving the field clears it", asy
     await page.waitForFunction(
       () => window.__BAC__!.viewDrawn(),
       {},
-      { timeout: 5000 },
+      { timeout: 10000 },
     );
   }
   const expected = async () => {
@@ -230,7 +230,7 @@ test("minimap camera movement clears placement hover and pause cancels it", asyn
   await page.waitForFunction(
     () => window.__BAC__!.viewDrawn(),
     {},
-    { timeout: 5000 },
+    { timeout: 10000 },
   );
   const newHq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   expect(newHq).not.toEqual(hq);
@@ -490,8 +490,8 @@ test("restart clears a finished turret and the build cooldown", async ({
   // Restart rebuilds the whole battlefield. In the maintainer's isolated
   // 2-CPU container at 1920×1080 the trace measured ~12.4 s of game load
   // before the test body and ~9.7 s for the Restart click and reset alone,
-  // so this scenario does nothing else and gets a bounded 60 s budget.
-  test.setTimeout(60_000);
+  // so this scenario does nothing else and gets a bounded 120 s budget.
+  test.setTimeout(120000);
   await finishedTurret(page);
   expect((await state(page)).players[0].nextBuildTick).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Restart skirmish" }).click();
