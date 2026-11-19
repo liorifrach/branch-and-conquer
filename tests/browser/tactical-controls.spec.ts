@@ -178,3 +178,15 @@ test("Shift+right-click queues waypoints, double-click selects visible units of 
   await expect(help).toContainText("Right click minimap");
   expect(errors).toEqual([]);
 });
+
+test("a move order interrupts double-click selection", async ({ page }) => {
+  const sentinelPt = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
+  await page.mouse.click(sentinelPt.x, sentinelPt.y);
+  await page.mouse.click(sentinelPt.x + 12, sentinelPt.y + 5, {
+    button: "right",
+  });
+  await page.mouse.click(sentinelPt.x, sentinelPt.y);
+  expect(
+    await page.evaluate(() => window.__BAC__!.snapshot().selected),
+  ).toEqual([3]);
+});

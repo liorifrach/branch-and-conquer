@@ -69,10 +69,16 @@ export class BattlefieldInput {
     const clearPointer = () => {
       this.pointerClient = undefined;
     };
+    const interruptClick = (event: PointerEvent) => {
+      if (event.button !== 0 || event.target !== this.scene.game.canvas)
+        this.lastUnitClick = null;
+    };
+    window.addEventListener("pointerdown", interruptClick, true);
     window.addEventListener("pointermove", trackPointer);
     window.addEventListener("blur", clearPointer);
     document.documentElement.addEventListener("pointerleave", clearPointer);
     this.scene.events.once("shutdown", () => {
+      window.removeEventListener("pointerdown", interruptClick, true);
       window.removeEventListener("pointermove", trackPointer);
       window.removeEventListener("blur", clearPointer);
       document.documentElement.removeEventListener(
@@ -259,6 +265,8 @@ export class BattlefieldInput {
   }
   private pointerUp(p: Phaser.Input.Pointer): void {
     const start = this.pointerStart;
+    const previousClick = this.lastUnitClick;
+    this.lastUnitClick = null;
     this.pointerStart = null;
     if (
       !start ||
@@ -306,9 +314,9 @@ export class BattlefieldInput {
         const now = performance.now();
         const isDoubleClick =
           isUnit(target) &&
-          this.lastUnitClick !== null &&
-          this.lastUnitClick.id === target.id &&
-          now - this.lastUnitClick.time <= DOUBLE_CLICK_MS;
+          previousClick !== null &&
+          previousClick.id === target.id &&
+          now - previousClick.time <= DOUBLE_CLICK_MS;
         if (isDoubleClick) {
           const camView = this.scene.cameras.main.worldView;
           const visibleIds = view.state.entities
@@ -327,7 +335,6 @@ export class BattlefieldInput {
             : visibleIds.length
               ? visibleIds
               : [target.id];
-          this.lastUnitClick = null;
         } else {
           view.selected = p.event.shiftKey
             ? [...new Set([...view.selected, target.id])]
@@ -339,7 +346,6 @@ export class BattlefieldInput {
         sound("order");
       } else {
         view.selected = [];
-        this.lastUnitClick = null;
       }
       return;
     }
