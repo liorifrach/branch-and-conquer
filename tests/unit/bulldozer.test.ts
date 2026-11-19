@@ -22,6 +22,7 @@ describe("bulldozer obstacle clearing", () => {
   it("produces a Bulldozer at the headquarters with expected stats", () => {
     const state = createGame(42);
     const hq = headquarters(state, 0)!;
+    state.entities = state.entities.filter((e) => e.kind === "headquarters");
     const beforeCredits = state.players[0].credits;
     const res = submitCommand(state, {
       type: "produce",
@@ -46,9 +47,10 @@ describe("bulldozer obstacle clearing", () => {
 
   it("drives to a rock, clears it over OBSTACLE_CLEAR_TICKS, opens pathing and building placement", () => {
     const state = createGame(7);
-    // [7, 4] is a rock on verdant-divide; [6, 4] is open ground right beside it.
     const rockX = 7;
     const rockY = 4;
+    for (let x = 4; x <= 7; x++)
+      state.map.terrain[4 * state.map.width + x] = x === 7 ? 1 : 0;
     expect(isClearableTile(state, rockX, rockY)).toBe(true);
     expect(walkable(state, rockX, rockY)).toBe(false);
 
@@ -84,13 +86,14 @@ describe("bulldozer obstacle clearing", () => {
     expect(path.length).toBeGreaterThan(0);
 
     // Buildings can be placed on a cleared rock within HQ build range.
-    const nearX = 9;
-    const nearY = 12;
+    const home = headquarters(state, 0)!;
+    const nearX = Math.floor(home.x / 1000) + 4;
+    const nearY = Math.floor(home.y / 1000);
     state.map.terrain[nearY * state.map.width + nearX] = 1;
     state.players[0].credits = 500;
     expect(placementCheck(state, 0, "turret", nearX, nearY).ok).toBe(false);
-    dozer.x = tileCenter(8, 12).x;
-    dozer.y = tileCenter(8, 12).y;
+    dozer.x = tileCenter(nearX - 1, nearY).x;
+    dozer.y = tileCenter(nearX - 1, nearY).y;
     expect(
       submitCommand(state, {
         type: "clear-obstacle",
@@ -114,6 +117,8 @@ describe("bulldozer obstacle clearing", () => {
     const state = createGame(11);
     const rockX = 7;
     const rockY = 4;
+    for (let x = 4; x <= 7; x++)
+      state.map.terrain[4 * state.map.width + x] = x === 7 ? 1 : 0;
     const dozer = spawnEntity(state, "bulldozer", 0, tileCenter(6, 4));
     expect(
       submitCommand(state, {
@@ -147,6 +152,8 @@ describe("bulldozer obstacle clearing", () => {
 
   it("rejects invalid clear-obstacle commands", () => {
     const state = createGame(13);
+    state.map.terrain[4 * state.map.width + 7] = 1;
+    state.map.terrain[5 * state.map.width + 5] = 0;
     const soldier = spawnEntity(state, "soldier", 0, tileCenter(6, 4));
     const dozer = spawnEntity(state, "bulldozer", 0, tileCenter(6, 5));
     const enemyDozer = spawnEntity(state, "bulldozer", 1, tileCenter(30, 20));
@@ -204,6 +211,8 @@ describe("bulldozer obstacle clearing", () => {
     const state = createGame(19);
     const rockX = 7;
     const rockY = 4;
+    for (let x = 4; x <= 7; x++)
+      state.map.terrain[4 * state.map.width + x] = x === 7 ? 1 : 0;
     const dozer = spawnEntity(state, "bulldozer", 0, tileCenter(6, 4));
     submitCommand(state, {
       type: "clear-obstacle",

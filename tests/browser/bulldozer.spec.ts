@@ -53,16 +53,25 @@ test("Bulldozer can be produced, toggles Clear obstacle mode, and removes a rock
   await page.keyboard.press("Escape");
   await expect(clearButton).toHaveAttribute("aria-pressed", "false");
 
-  // Place Bulldozer right beside rock [7, 4] and issue clear-obstacle.
-  await page.evaluate(async (id) => {
+  // Stage the Bulldozer on open ground next to a real map rock.
+  const rockIndex = await page.evaluate(async (id) => {
     const sessionPath = "/src/game/session.ts";
     const { issue, view }: typeof SessionModule = await import(
       /* @vite-ignore */ sessionPath
     );
     const dozer = view.state.entities.find((e) => e.id === id)!;
-    dozer.x = 6500;
-    dozer.y = 4500;
-    issue({ type: "clear-obstacle", entityIds: [id], tileX: 7, tileY: 4 });
+    const { terrain, width } = view.state.map;
+    const index = terrain.findIndex(
+      (tile, i) => tile === 1 && i % width > 0 && terrain[i - 1] === 0,
+    );
+    if (index < 0)
+      throw new Error("Expected a rock with an open western neighbour");
+    const tileX = index % width,
+      tileY = Math.floor(index / width);
+    dozer.x = (tileX - 0.5) * 1000;
+    dozer.y = (tileY + 0.5) * 1000;
+    issue({ type: "clear-obstacle", entityIds: [id], tileX, tileY });
+    return index;
   }, dozerId!);
 
   // Advance halfway through clearing and verify live progress description.
@@ -73,13 +82,13 @@ test("Bulldozer can be produced, toggles Clear obstacle mode, and removes a rock
 
   // Finish clearing and verify terrain tile + Phaser rock sprite are removed.
   await page.evaluate(() => window.__BAC__!.advance(40));
-  const tile = await page.evaluate(async () => {
+  const tile = await page.evaluate(async (index) => {
     const sessionPath = "/src/game/session.ts";
     const { view }: typeof SessionModule = await import(
       /* @vite-ignore */ sessionPath
     );
-    return view.state.map.terrain[4 * view.state.map.width + 7];
-  });
+    return view.state.map.terrain[index];
+  }, rockIndex);
   expect(tile).toBe(0);
   await expect.poll(countRockSprites).toBe(rockCountBefore - 1);
   expect(errors).toEqual([]);
