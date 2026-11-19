@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import type { GameState, Point } from "@bac/shared";
+import type { GameState } from "@bac/shared";
 import { entityTexture } from "../art";
 import { DEFINITIONS } from "@bac/content";
 import { PRESENTATION } from "../art/presentation";
@@ -8,6 +8,7 @@ import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
 import { isBuilding } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
 import { activeRifleHits, drawRifleHit, recoil } from "./rifle-hit";
+import { sentinelFrame, type PreviousPosition } from "./sentinel-stride";
 import { HarvesterCargo } from "./harvester-cargo";
 import { drawHealAura, drawHealerBadge } from "./heal-aura";
 import { drawBattlefieldTeamMarker } from "./team-markers";
@@ -51,7 +52,7 @@ export class EntityRenderer {
   render(
     state: GameState,
     selectedIds: readonly number[],
-    previousPositions: ReadonlyMap<number, Point>,
+    previousPositions: ReadonlyMap<number, PreviousPosition>,
     interpolation: number,
     g: Phaser.GameObjects.Graphics,
     ground: Phaser.GameObjects.Graphics = g,
@@ -103,7 +104,11 @@ export class EntityRenderer {
         drawRifleHit(g, x, y, hit, reduced);
         hits.delete(entity.id);
       }
-      if (sheet) sprite.setFrame(sheetFrame(entity.kind, entity.facing));
+      if (entity.kind === "soldier") {
+        sprite.setFrame(
+          sentinelFrame(entity.facing, previous, entity, interpolation),
+        );
+      } else if (sheet) sprite.setFrame(sheetFrame(entity.kind, entity.facing));
       else if (!isBuilding(entity)) sprite.setRotation(entity.facing);
       // Sites under construction are drawn faded until they become active.
       sprite.setAlpha(entity.construction > 0 ? 0.55 : 1);
