@@ -15,7 +15,7 @@ import {
 import { isUnit } from "../buildings/occupancy";
 import { event } from "../events";
 import { distance } from "../geometry";
-import { setOrder } from "../orders";
+import { advanceMoveOrder, setOrder } from "../orders";
 import { walkable } from "../pathfinding";
 import { move } from "./movement";
 
@@ -119,7 +119,6 @@ export function updateBulldozer(state: GameState, entity: Entity): void {
   }
   entity.clearProgress = 0;
   if (entity.order.type === "move" || entity.order.type === "attack-move") {
-    if (move(state, entity, entity.order.destination))
-      setOrder(entity, { type: "idle" });
+    if (move(state, entity, entity.order.destination)) advanceMoveOrder(entity);
   }
 }

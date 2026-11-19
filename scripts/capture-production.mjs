@@ -14,6 +14,7 @@ if (url.protocol !== "https:") throw new Error("Production must use HTTPS");
 const output = resolve(destination);
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({
+  timeout: 60000,
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 try {
@@ -22,12 +23,14 @@ try {
     deviceScaleFactor: 1,
     reducedMotion: "reduce",
   });
+  page.setDefaultTimeout(60000);
+  page.setDefaultNavigationTimeout(60000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   async function verifyRevision() {
     const response = await page.request.get(
       new URL(`/build-info.json?capture=${revision}`, url).href,
-      { headers: { "Cache-Control": "no-cache" } },
+      { headers: { "Cache-Control": "no-cache" }, timeout: 60000 },
     );
     if (!response.ok())
       throw new Error("Production build information unavailable");
