@@ -149,11 +149,11 @@ test("the combined required browser budget fails closed on absent, duplicate, in
     "pnpm test:browser",
     "pnpm test:production",
     "pnpm test:match",
-  ].map((command) => ({ command, exitCode: 0, seconds: 100 }));
-  assert.equal(browserTiming(checks, true).seconds, 300);
+  ].map((command) => ({ command, exitCode: 0, seconds: 200 }));
+  assert.equal(browserTiming(checks, true).seconds, 600);
   assert.throws(
     () =>
-      browserTiming([{ ...checks[0], seconds: 101 }, ...checks.slice(1)], true),
+      browserTiming([{ ...checks[0], seconds: 201 }, ...checks.slice(1)], true),
     /budget/,
   );
   assert.throws(() => browserTiming(checks.slice(0, 2), true), /Missing/);
