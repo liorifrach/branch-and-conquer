@@ -2,6 +2,7 @@ import type { DamageObserver } from "../entities";
 import type { Entity, GameState } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { applyDamage } from "../entities";
+import { shotDamage } from "../damage";
 import { event } from "../events";
 import { inRange, nearestEnemy } from "./combat";
 import { effectiveAttackDamage, effectiveAttackRange } from "../topography";
@@ -34,7 +35,12 @@ export function updateDefense(
   if (building.nextAttack <= state.tick) {
     applyDamage(
       target,
-      effectiveAttackDamage(state, building, target, def.damage),
+      effectiveAttackDamage(
+        state,
+        building,
+        target,
+        shotDamage(state, building, target),
+      ),
       observer,
     );
     building.nextAttack = state.tick + def.cooldown;

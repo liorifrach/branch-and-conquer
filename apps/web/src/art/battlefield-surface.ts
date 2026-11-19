@@ -1,13 +1,17 @@
 import type Phaser from "phaser";
 import type { Battlefield } from "@bac/shared";
-import meadowUrl from "./verdant-meadow.webp";
+import meadowUrl from "./verdant-meadow.jpg";
+import meadowDetailUrl from "./meadow-detail.jpg";
 import { TILE_PIXELS } from "../rendering/metrics";
 import { TEAM_COLORS } from "./entity-textures";
 
 const MEADOW = "verdant-meadow";
+const MEADOW_DETAIL = "meadow-detail";
+const MEADOW_DETAIL_REPEAT = 256;
 
 export function preloadSurface(scene: Phaser.Scene): void {
   scene.load.image(MEADOW, meadowUrl);
+  scene.load.image(MEADOW_DETAIL, meadowDetailUrl);
 }
 
 function createUnderlayStamp(
@@ -496,7 +500,8 @@ export function drawSurface(
   random: () => number,
   map: Battlefield,
 ): void {
-  const { width, height } = c.canvas;
+  const width = map.width * TILE_PIXELS;
+  const height = map.height * TILE_PIXELS;
   c.fillStyle = "#566341";
   c.fillRect(0, 0, width, height);
   if (scene.textures.exists(MEADOW)) {
@@ -509,6 +514,22 @@ export function drawSurface(
     );
     c.fillStyle = "#233d3530";
     c.fillRect(0, 0, width, height);
+  }
+  if (scene.textures.exists(MEADOW_DETAIL)) {
+    const detail = scene.textures
+      .get(MEADOW_DETAIL)
+      .getSourceImage() as HTMLImageElement;
+    const pattern = c.createPattern(detail, "repeat");
+    if (pattern) {
+      const scale = MEADOW_DETAIL_REPEAT / detail.width;
+      pattern.setTransform(new DOMMatrix().scale(scale));
+      c.save();
+      c.globalCompositeOperation = "soft-light";
+      c.globalAlpha = 0.56;
+      c.fillStyle = pattern;
+      c.fillRect(0, 0, width, height);
+      c.restore();
+    }
   }
   biomeUnderlays(c, map);
   topographyRelief(c, random, map);

@@ -8,6 +8,7 @@ import { setOrder } from "../orders";
 import { move } from "./movement";
 import { releaseHealPulse, treatWounded } from "./healing";
 import { effectiveAttackDamage, effectiveAttackRange } from "../topography";
+import { shotDamage } from "../damage";
 
 export function inRange(
   entity: Entity,
@@ -80,7 +81,12 @@ export function updateCombatUnit(
       if (entity.nextAttack <= state.tick) {
         applyDamage(
           target,
-          effectiveAttackDamage(state, entity, target, def.damage),
+          effectiveAttackDamage(
+            state,
+            entity,
+            target,
+            shotDamage(state, entity, target),
+          ),
           observer,
         );
         entity.nextAttack = state.tick + def.cooldown;
