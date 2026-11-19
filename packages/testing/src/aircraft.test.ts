@@ -23,10 +23,15 @@ import {
   walkable,
 } from "@bac/simulation";
 import { advance } from "./index";
+import { exploreAll } from "./explore";
 
-/** A battlefield with only the two headquarters, for isolated scenarios. */
+/**
+ * A battlefield with only the two headquarters, for isolated scenarios, on a
+ * map both sides have scouted: under the fog of war, units placed directly
+ * would otherwise not acquire or attack enemies on unexplored ground.
+ */
 function emptyGame(): GameState {
-  const s = createGame();
+  const s = exploreAll(createGame());
   s.entities = s.entities.filter((e) => e.kind === "headquarters");
   return s;
 }
@@ -565,15 +570,49 @@ describe("a group of aircraft given one destination", () => {
     expect(before(plane)).toEqual(planeGoal);
     expect(before(sentinel)).not.toEqual(sentinelGoal);
   });
+
+  it("queues a Shift-click waypoint behind its current order instead of replacing it", () => {
+    const s = emptyGame();
+    const plane = idle(spawnEntity(s, "aircraft", 0, tileCenter(12, 12)));
+    const order = (x: number, y: number, queued: boolean) =>
+      submitCommand(s, {
+        type: "move",
+        playerId: 0,
+        tick: s.tick,
+        entityIds: [plane.id],
+        destination: tileCenter(x, y),
+        queued,
+      });
+    expect(order(16, 12, false).ok).toBe(true);
+    step(s);
+    expect(order(16, 16, true).ok).toBe(true);
+    step(s);
+    // The first leg is still its order and the second waits behind it.
+    expect(plane.order).toEqual({
+      type: "move",
+      destination: tileCenter(16, 12),
+    });
+    expect(plane.waypoints).toEqual([
+      { type: "move", destination: tileCenter(16, 16) },
+    ]);
+    advance(s, 120);
+    expect(distance(plane, tileCenter(16, 16))).toBeLessThan(160);
+    expect(plane.order.type).toBe("idle");
+    expect(plane.waypoints).toEqual([]);
+  });
 });
 
 describe("the Artillery", () => {
   it("shoots a ground unit across the map but never an aircraft", () => {
     const s = emptyGame();
-    // A red Aircraft and a red Harvester, equally far from a blue Artillery
-    // whose map-wide range covers both. Nothing else can hit the Aircraft.
+    // A red Aircraft and a red Harvester, about equally far from a blue
+    // Artillery whose map-wide range covers both; the Aircraft is a little
+    // nearer. The Artillery fires only at what a blue unit sees, so a blue
+    // Sentinel stands 4 to 4.5 tiles away: inside its sight (5 tiles), outside
+    // its own gun range (3 tiles), so it spots both without shooting either.
     const artillery = idle(spawnEntity(s, "artillery", 0, tileCenter(4, 12)));
-    const plane = idle(spawnEntity(s, "aircraft", 1, tileCenter(30, 10)));
+    idle(spawnEntity(s, "soldier", 0, tileCenter(26, 14)));
+    const plane = idle(spawnEntity(s, "aircraft", 1, tileCenter(30, 12)));
     plane.health = plane.maxHealth = 10000;
     const harvester = idle(spawnEntity(s, "harvester", 1, tileCenter(30, 14)));
     advance(s, 400);

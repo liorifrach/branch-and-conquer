@@ -32,6 +32,8 @@ interface EntityPresentation {
    * shadow). Clicks, box selection and shots use the lifted body.
    */
   altitude?: number;
+  /** Its destruction leaves a rising plume of smoke (vehicles and buildings). */
+  wreckSmoke?: boolean;
 }
 
 /** How high an entity kind's body is drawn above its position, in screen pixels. */
@@ -56,6 +58,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 700,
     symbol: "▣",
     tracer: "heavy",
+    wreckSmoke: true,
   },
   "shielded-sentinel": {
     draw: drawShieldedSentinel,
@@ -82,6 +85,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 750,
     symbol: "◉",
     tracer: "artillery",
+    wreckSmoke: true,
   },
   medic: {
     draw: drawMedic,
@@ -98,6 +102,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 25,
     hitRadius: 650,
     symbol: "▱",
+    wreckSmoke: true,
   },
   headquarters: {
     draw: drawHeadquarters,
@@ -106,6 +111,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 64,
     hitRadius: 1650,
     symbol: "⌖",
+    wreckSmoke: true,
   },
   turret: {
     draw: drawTurret,
@@ -115,6 +121,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 600,
     symbol: "◈",
     barrel: { pivotY: 10, length: 22, width: 6 },
+    wreckSmoke: true,
   },
   "sniper-tower": {
     draw: drawSniperTower,
@@ -126,5 +133,6 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     barrel: { pivotY: 13, length: 30, width: 4 },
     reloadRing: true,
     tracer: "heavy",
+    wreckSmoke: true,
   },
 };

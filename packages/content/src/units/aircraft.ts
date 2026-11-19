@@ -17,7 +17,14 @@ export const aircraftDefinition: UnitDefinition = {
   damage: 10,
   range: 2500,
   cooldown: 12,
+  // Sees as far as a Sentinel (and past its own 2500 range, as the fog of war
+  // rules require); a flyer's edge is its speed and terrain, not a wider view.
+  vision: 4000,
   shield: 0,
+  // A fragile frame with a light machine gun, like the Sentinel's rifle: full
+  // damage to light armor and structures, half to a Tank's heavy armor.
+  armor: "light",
+  weapon: "rifle",
   layer: "air",
   targets: ["ground"],
 };

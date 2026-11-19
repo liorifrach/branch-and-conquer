@@ -4,10 +4,13 @@ import { applyDamage, escortTarget } from "../entities";
 import { DEFINITIONS } from "@bac/content";
 import { distance } from "../geometry";
 import { event } from "../events";
-import { setOrder } from "../orders";
+import { advanceMoveOrder, setOrder } from "../orders";
 import { canTarget, isAirborne } from "../targeting";
 import { move } from "./movement";
+import { canObserve } from "../observation";
 import { releaseHealPulse, treatWounded } from "./healing";
+import { spotted } from "./siege";
+import { shotDamage } from "../damage";
 
 export function inRange(
   entity: Entity,
@@ -17,6 +20,12 @@ export function inRange(
   return distance(entity, target) <= range + DEFINITIONS[target.kind].radius;
 }
 
+/**
+ * The nearest living enemy within `range` that `entity`'s owner can observe
+ * (for a weapon that needs a spotter, that its side currently sees).
+ * Units and defenses never acquire an enemy on unexplored ground, so automatic
+ * targeting cannot reveal or follow what the shroud hides.
+ */
 export function nearestEnemy(
   state: GameState,
   entity: Entity,
@@ -30,6 +39,9 @@ export function nearestEnemy(
         e.health > 0 &&
         canTarget(entity, e) &&
         inRange(entity, e, range) &&
+        canObserve(state, entity.owner, e) &&
+        (!DEFINITIONS[entity.kind].needsSpotter ||
+          spotted(state, entity.owner, e)) &&
         // A ground unit shoots a flyer that comes into weapon range but never
         // picks one it cannot already hit: it would have to leave its post or
         // route to chase something faster that ignores the terrain. Leaving the
@@ -40,6 +52,30 @@ export function nearestEnemy(
     .sort(
       (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
     )[0];
+}
+
+/** Apply the shot and record the shield response before another attacker can fire. */
+export function fireShot(
+  state: GameState,
+  attacker: Entity,
+  target: Entity,
+  observer?: DamageObserver,
+): void {
+  const def = DEFINITIONS[attacker.kind];
+  const shield = target.shield;
+  applyDamage(target, shotDamage(state, attacker, target), observer);
+  attacker.nextAttack = state.tick + def.cooldown;
+  event(state, "shot", attacker, target, {
+    shooterKind: attacker.kind,
+    targetId: target.id,
+    targetKind: target.kind,
+    shield:
+      shield === target.shield
+        ? "none"
+        : target.shield > 0
+          ? "absorbed"
+          : "broken",
+  });
 }
 
 export function updateCombatUnit(
@@ -68,7 +104,10 @@ export function updateCombatUnit(
         e.id === entity.order.targetId &&
         e.owner !== entity.owner &&
         e.health > 0 &&
-        canTarget(entity, e),
+        canTarget(entity, e) &&
+        // A target that moves onto unexplored ground is lost, so an order by
+        // id cannot follow an enemy the owner can no longer see.
+        canObserve(state, entity.owner, e),
     );
     if (!target) setOrder(entity, { type: "idle" });
   } else if (entity.order.type !== "move")
@@ -80,10 +119,11 @@ export function updateCombatUnit(
   if (target) {
     if (inRange(entity, target, def.range)) {
       entity.facing = Math.atan2(target.y - entity.y, target.x - entity.x);
-      if (entity.nextAttack <= state.tick) {
-        applyDamage(target, def.damage, observer);
-        entity.nextAttack = state.tick + def.cooldown;
-        event(state, "shot", entity, target);
+      // No spotter, no fire: a weapon that needs a spotter keeps its order
+      // but holds fire until its side currently sees the target.
+      const clear = !def.needsSpotter || spotted(state, entity.owner, target);
+      if (clear && entity.nextAttack <= state.tick) {
+        fireShot(state, entity, target, observer);
         releaseHealPulse(state, entity);
       }
     } else move(state, entity, target);
@@ -91,7 +131,7 @@ export function updateCombatUnit(
     treatWounded(state, entity);
     if (entity.order.type === "move" || entity.order.type === "attack-move") {
       if (move(state, entity, entity.order.destination))
-        setOrder(entity, { type: "idle" });
+        advanceMoveOrder(entity);
     }
   }
 }

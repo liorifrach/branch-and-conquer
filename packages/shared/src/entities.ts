@@ -24,6 +24,12 @@ export type ConstructibleKind = Exclude<BuildingKind, "headquarters">;
 /** Whether an entity moves and is hit on the ground or flies above it. */
 export type Layer = "ground" | "air";
 
+/** How a weapon's shots interact with armor (see `DAMAGE_PERCENT`). */
+export type WeaponClass = "rifle" | "cannon";
+
+/** How a piece's armor reduces or amplifies incoming shots. */
+export type ArmorClass = "light" | "heavy" | "structure";
+
 export interface UnitDefinition {
   name: string;
   description: string;
@@ -38,11 +44,31 @@ export interface UnitDefinition {
   damage: number;
   range: number;
   cooldown: number;
+  /**
+   * How far this entity reveals the battlefield for its owner, in world
+   * units. At least its weapon range, so it never needs to shoot at
+   * something it has not revealed.
+   */
+  vision: number;
   shield: number;
   /** Where the entity is: `ground` (the default) or `air`. */
   layer?: Layer;
   /** Layers this entity's weapon can hit. Defaults to both. */
   targets?: readonly Layer[];
+  /**
+   * A long-range weapon whose range exceeds its sight: it fires only at
+   * enemies that one of its owner's units or buildings currently sees.
+   */
+  needsSpotter?: boolean;
+  /** Armor class that scales incoming shots. */
+  armor: ArmorClass;
+  /** Weapon class of each shot; `null` exactly when `damage` is 0. */
+  weapon: WeaponClass | null;
+}
+
+export interface QueuedOrder {
+  type: "move" | "attack-move";
+  destination: Point;
 }
 
 export type Order =
@@ -50,9 +76,11 @@ export type Order =
   | { type: "move" | "attack-move"; destination: Point }
   | { type: "attack"; targetId: number }
   | { type: "escort"; targetId: number }
+  | { type: "return-cargo"; depositId: number | null }
   | { type: "harvest"; depositId: number | null };
 
 export interface Production {
+  id: number;
   kind: UnitKind;
   remaining: number;
   total: number;
@@ -67,6 +95,7 @@ export interface Entity extends Point {
   shield: number;
   maxShield: number;
   order: Order;
+  waypoints?: QueuedOrder[];
   path: Point[];
   pathGoal: string;
   blockedTicks: number;

@@ -5,12 +5,15 @@ import { BattlefieldInput } from "../input/BattlefieldInput";
 import { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import * as selection from "../input/selection";
 import { clearControlGroups } from "../input/control-groups";
+import { jumpToHeadquarters } from "../input/view-return";
 import { sound } from "../audio";
 import { MatchLoop, type StepResult } from "./MatchLoop";
 import { view } from "./session";
 import { preloadSurface } from "../art/battlefield-surface";
 import { preloadSheets } from "../art/units3d";
 import { resetDiagnostics } from "../diagnostics";
+import { WORLD_TO_SCREEN } from "../rendering/metrics";
+import type { Point } from "@bac/shared";
 export class BattleScene extends Phaser.Scene {
   private markReady!: () => void;
   readonly ready = new Promise<void>((resolve) => {
@@ -41,6 +44,15 @@ export class BattleScene extends Phaser.Scene {
   focusHeadquarters(): void {
     this.cameraController.focusHeadquarters();
   }
+  /** Flashes an order ping on the battlefield at the given simulation coordinates. */
+  markOrder(destination: Point): void {
+    if (!this.controls) return;
+    this.controls.marker = {
+      x: destination.x * WORLD_TO_SCREEN,
+      y: destination.y * WORLD_TO_SCREEN,
+      tick: view.state.tick,
+    };
+  }
   selectedUnits() {
     return selection.selectedUnits();
   }
@@ -51,8 +63,8 @@ export class BattleScene extends Phaser.Scene {
     selection.selectArmy();
   }
   selectHeadquarters(): void {
-    selection.selectHeadquarters();
-    this.focusHeadquarters();
+    if (!view.inspectingResult) selection.selectHeadquarters();
+    jumpToHeadquarters(this.cameraController);
   }
   /** Development test hook: advances the match by exact ticks. */
   stepTicks(count: number): StepResult {
@@ -75,6 +87,7 @@ export class BattleScene extends Phaser.Scene {
     view.message = "Ready to take the field.";
   }
   private reset(): void {
+    view.inspectingResult = false;
     view.state = createGame();
     view.selected = [];
     clearControlGroups();
@@ -89,8 +102,12 @@ export class BattleScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     this.cameraController?.remember();
     if (!this.battlefieldRenderer || !this.loop.advance(delta)) return;
-    if (view.started && !view.paused && view.state.outcome === "playing")
+    if (
+      view.inspectingResult ||
+      (view.started && !view.paused && view.state.outcome === "playing")
+    )
       this.cameraController.pan(this.controls.keys, delta);
+    this.controls.updatePlacement();
     this.battlefieldRenderer.render(
       this.loop.previousPositions,
       this.loop.interpolation,
