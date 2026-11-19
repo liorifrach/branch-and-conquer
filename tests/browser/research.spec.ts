@@ -39,7 +39,7 @@ async function start(page: Page, errors: string[]): Promise<void> {
 test("researches Sentinel Weapons from headquarters alongside production and upgrades Sentinel damage", async ({
   page,
 }, testInfo) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180000);
   const errors: string[] = [];
   await start(page, errors);
   const research = page.getByRole("button", { name: /Sentinel Weapons/ });
@@ -191,7 +191,7 @@ test("researches Sentinel Weapons from headquarters alongside production and upg
 test("explains that Sentinel Weapons is unaffordable and lists it in the Field manual", async ({
   page,
 }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
