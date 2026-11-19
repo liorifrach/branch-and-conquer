@@ -19,10 +19,13 @@ import {
 } from "@bac/simulation";
 import type { Difficulty, GameCommand, GameState } from "@bac/shared";
 import {
+  assessEnemyTurtle,
+  chooseNextUnit,
   chooseRaidTarget,
   chooseTurretSite,
   DIFFICULTY_PROFILES,
   MAX_AI_TURRETS,
+  planArtilleryOrders,
   planBuildingRepairs,
   planTurretBuild,
   RAID_SQUAD_SIZE,
@@ -287,6 +290,62 @@ describe("opponent difficulty and snapshot persistence", () => {
     expect(repairPlan.commands).toHaveLength(1);
     expect(repairPlan.commands[0]!.type).toBe("repair");
     expect(submitCommand(repairState, repairPlan.commands[0]!).ok).toBe(true);
+  });
+
+  it("hard detects enemy turtling behind towers, holds small waves, scales economy, and shells towers with Artillery", () => {
+    const state = createGame(2026, "hard");
+    const redHq = headquarters(state, 1)!;
+    const blueHq = headquarters(state, 0)!;
+    const blueTurret = spawnEntity(state, "turret", 0, tileCenter(9, 13));
+    blueTurret.construction = 0;
+
+    const turtle = assessEnemyTurtle(state, 1, blueHq);
+    expect(turtle.enemyTurtling).toBe(true);
+    expect(turtle.enemyTowers).toBe(1);
+
+    // With 3 harvesters and 6 fighters against a turtler, Hard expands to a 4th Harvester.
+    spawnEntity(state, "harvester", 1, tileCenter(32, 11));
+    spawnEntity(state, "harvester", 1, tileCenter(32, 17));
+    for (let i = 0; i < 3; i++)
+      spawnEntity(state, "soldier", 1, tileCenter(31, 11 + i));
+    const harvesters = state.entities.filter(
+      (e) => e.owner === 1 && e.kind === "harvester",
+    );
+    const fighters = state.entities.filter(
+      (e) => e.owner === 1 && DEFINITIONS[e.kind].behavior === "combat",
+    );
+    expect(
+      chooseNextUnit(
+        redHq,
+        harvesters,
+        fighters,
+        [],
+        DIFFICULTY_PROFILES.hard,
+        turtle,
+      ),
+    ).toBe("harvester");
+
+    // Hard does not feed a small 6-unit wave into a turtling enemy at tick 1800.
+    state.tick = 1800;
+    const opponent = new SkirmishOpponent();
+    const tick1800Cmds = opponent.commands(state, 1);
+    expect(tick1800Cmds.some((c) => c.type === "attack-move")).toBe(false);
+
+    // Friendly Artillery stays in Red territory and targets Blue's defensive Turret.
+    const artillery = spawnEntity(state, "artillery", 1, tileCenter(31, 14));
+    const orders = planArtilleryOrders(
+      state,
+      { playerId: 1, tick: state.tick },
+      redHq,
+      [artillery],
+    );
+    expect(orders).toHaveLength(1);
+    expect(orders[0]).toMatchObject({
+      type: "attack",
+      entityIds: [artillery.id],
+      targetId: blueTurret.id,
+    });
+    expect(submitCommand(state, orders[0]!).ok).toBe(true);
   });
 
   it("hard decisively defeats normal head-to-head using the same legal commands and costs", () => {

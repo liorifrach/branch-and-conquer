@@ -18,13 +18,18 @@ export const RAID_SQUAD_SIZE = 6;
 /** Maximum defensive towers (Turret + Sniper Tower) built near HQ in Hard mode. */
 export const MAX_AI_TURRETS = 2;
 
+/** Maximum cross-map Artillery units Hard builds to break a turtling opponent. */
+export const MAX_AI_ARTILLERY = 2;
+
 export interface DifficultyProfile {
   /** Simulation ticks between AI decision cycles. */
   decisionInterval: number;
   /** Initial Harvester count reached before ramping combat production. */
   openingHarvesters: number;
-  /** Target number of Harvesters to maintain once combat army is active. */
+  /** Target number of Harvesters to maintain in an ordinary match. */
   targetHarvesters: number;
+  /** Expanded Harvester target when out-macroing a turtling opponent. */
+  antiTurtleHarvesters: number;
   /** Maximum items kept in the HQ production queue. */
   maxQueue: number;
   /** Maintain at most one Tank per this many combat units. */
@@ -37,6 +42,8 @@ export interface DifficultyProfile {
   useResearch: boolean;
   /** Whether to repair damaged defensive towers. */
   useRepairs: boolean;
+  /** Whether to adapt macro & build Artillery against a turtling opponent. */
+  useAntiTurtleSiege: boolean;
   /** Whether to synchronize fast infantry/Medics with slower advancing Tanks. */
   syncTankAdvance: boolean;
   /** Whether to scramble home defenders when Red's Harvesters are attacked. */
@@ -62,12 +69,14 @@ export const DIFFICULTY_PROFILES: Readonly<
     decisionInterval: 20,
     openingHarvesters: 2,
     targetHarvesters: 2,
+    antiTurtleHarvesters: 2,
     maxQueue: 2,
     fightersPerTank: FIGHTERS_PER_TANK,
     fightersPerMedic: 0,
     maxMedics: 0,
     useResearch: false,
     useRepairs: false,
+    useAntiTurtleSiege: false,
     syncTankAdvance: false,
     defendHarvesters: false,
     maxTurrets: 0,
@@ -81,12 +90,14 @@ export const DIFFICULTY_PROFILES: Readonly<
     decisionInterval: 10,
     openingHarvesters: 3,
     targetHarvesters: 3,
+    antiTurtleHarvesters: 4,
     maxQueue: 2,
     fightersPerTank: 3,
     fightersPerMedic: 5,
     maxMedics: 2,
     useResearch: true,
     useRepairs: true,
+    useAntiTurtleSiege: true,
     syncTankAdvance: true,
     defendHarvesters: true,
     maxTurrets: MAX_AI_TURRETS,

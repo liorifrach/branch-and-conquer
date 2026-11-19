@@ -13,6 +13,7 @@ import {
   HARVESTER_GUARD_RADIUS,
   type DifficultyProfile,
 } from "./profiles";
+import { planArtilleryOrders, type TurtleAssessment } from "./siege";
 
 /** How far ahead of advancing Tanks faster Sentinels/Medics may range before regrouping. */
 const TANK_PACE_LEAD = 4.5 * TILE;
@@ -160,7 +161,6 @@ function planTankPaceOrders(
   );
   if (advancingTanks.length === 0) return [];
 
-  // Lead advancing Tank = the advancing Tank closest to the enemy HQ.
   const leadTank = advancingTanks.sort(
     (a, b) => distance(a, enemy) - distance(b, enemy) || a.id - b.id,
   )[0]!;
@@ -176,7 +176,6 @@ function planTankPaceOrders(
   for (const unit of fighters) {
     if (skipIds.has(unit.id) || unit.kind === "tank") continue;
     if (unit.order.type !== "attack-move") continue;
-    // Never pull back units already in combat range of an enemy.
     const nearEnemy = enemies.some(
       (e) =>
         distance(unit, e) <=
@@ -217,7 +216,11 @@ function planTankPaceOrders(
   return commands;
 }
 
-/** Plans Hard-mode home/Harvester defense, surgical raids, and Tank-led combined-arms pushes. */
+/**
+ * Plans Hard-mode home/Harvester defense, surgical raids, Artillery bombardment,
+ * and anti-turtle siege pushes (holding forces rather than feeding small waves
+ * into enemy Turrets + Medics).
+ */
 export function planHardCombatOrders(
   state: Readonly<GameState>,
   base: { playerId: PlayerId; tick: number },
@@ -225,19 +228,28 @@ export function planHardCombatOrders(
   enemy: Entity,
   fighters: readonly Entity[],
   threat: Entity | undefined,
-  attack: boolean,
+  attackTick: boolean,
   profile: DifficultyProfile,
+  turtle?: TurtleAssessment,
 ): GameCommand[] {
   const result: GameCommand[] = [];
+  const artilleryUnits = fighters.filter((e) => e.kind === "artillery");
+  const mobileFighters = fighters.filter((e) => e.kind !== "artillery");
+
+  // Keep Artillery safely at home bombarding enemy towers, Medics, Tanks, and HQ.
+  if (artilleryUnits.length > 0) {
+    result.push(...planArtilleryOrders(state, base, hq, artilleryUnits));
+  }
+
   const skipSyncIds = new Set<number>();
   const choice = chooseRaidTarget(state, base.playerId, hq, enemy);
   const { raidingHarvesters, enemyHarvesters } = choice;
 
-  const idleHome = fighters.filter((e) => isHomeReady(e, hq));
-  const idleField = fighters.filter(
+  const idleHome = mobileFighters.filter((e) => isHomeReady(e, hq));
+  const idleField = mobileFighters.filter(
     (e) => e.order.type === "idle" && distance(e, hq) >= FIELD_RAIDER_DISTANCE,
   );
-  const retargetedRaiders = fighters.filter((e) => {
+  const retargetedRaiders = mobileFighters.filter((e) => {
     if (e.order.type !== "attack") return false;
     const targetId = e.order.targetId;
     return raidingHarvesters
@@ -273,7 +285,14 @@ export function planHardCombatOrders(
       for (const unit of fieldRaiders) skipSyncIds.add(unit.id);
     }
   } else {
-    const shouldLaunchRaid = !raidingHarvesters || choice.guardCount === 0;
+    const antiTurtle = Boolean(
+      profile.useAntiTurtleSiege && turtle?.enemyTurtling,
+    );
+    // Surgical 6-unit raids fire on unguarded Harvesters, or on a 1-Harvester
+    // opponent that is NOT fortified behind defensive towers.
+    const shouldLaunchRaid =
+      (raidingHarvesters && choice.guardCount === 0) ||
+      (!raidingHarvesters && !antiTurtle);
     const newSquad =
       !threat && shouldLaunchRaid && idleHome.length >= profile.raidSquadSize
         ? idleHome.slice(0, profile.raidSquadSize)
@@ -290,8 +309,8 @@ export function planHardCombatOrders(
       for (const unit of raiders) skipSyncIds.add(unit.id);
     }
 
-    if (attack) {
-      const baseAttackers = fighters.filter((e) => {
+    if (attackTick) {
+      const baseAttackers = mobileFighters.filter((e) => {
         if (skipSyncIds.has(e.id)) return false;
         const order = e.order;
         if (
@@ -304,7 +323,20 @@ export function planHardCombatOrders(
         }
         return true;
       });
-      if (baseAttackers.length >= profile.minAttackForce) {
+
+      // Against a turtling opponent behind defensive towers, do not feed small
+      // waves into their Turrets + Medics: hold forces to guard Artillery and
+      // only commit when Red has a decisive Tank-heavy siege advantage.
+      let requiredForce = profile.minAttackForce;
+      if (antiTurtle && turtle) {
+        const breachNeed = Math.max(
+          14,
+          turtle.enemyHomeDefenders + turtle.enemyTowers * 3,
+        );
+        requiredForce = artilleryUnits.length > 0 ? breachNeed + 4 : breachNeed;
+      }
+
+      if (baseAttackers.length >= requiredForce) {
         result.push({
           ...base,
           type: "attack-move",
@@ -318,7 +350,14 @@ export function planHardCombatOrders(
 
   if (profile.syncTankAdvance) {
     result.push(
-      ...planTankPaceOrders(state, base, hq, enemy, fighters, skipSyncIds),
+      ...planTankPaceOrders(
+        state,
+        base,
+        hq,
+        enemy,
+        mobileFighters,
+        skipSyncIds,
+      ),
     );
   }
 

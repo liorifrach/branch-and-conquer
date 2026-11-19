@@ -7,24 +7,31 @@ import type {
 } from "@bac/shared";
 import { DEFINITIONS, UPGRADES } from "@bac/content";
 import { researchCheck } from "@bac/simulation";
-import type { DifficultyProfile } from "./profiles";
+import { MAX_AI_ARTILLERY, type DifficultyProfile } from "./profiles";
+import type { TurtleAssessment } from "./siege";
 
 export interface ProductionPlan {
   commands: GameCommand[];
-  /** Credits still free for optional spending (airstrikes, towers, repairs). */
+  /** Credits still free for optional spending (towers, repairs) without stalling HQ savings. */
   creditsLeft: number;
 }
 
 /**
  * Chooses the next unit to produce at HQ using only legal costs and visible state.
  * Normal keeps the exact `harvester -> tank -> soldier` rule.
- * Hard builds a 3->4 Harvester economy feeding Tanks, Medics, and upgraded Sentinels.
+ * Hard builds a combined-arms army (Tanks, Medics, upgraded Sentinels) and,
+ * when the opponent turtles behind towers, expands to 4 Harvesters and builds
+ * cross-map Artillery once its home defense army is established.
  */
 export function chooseNextUnit(
   hq: Entity,
   harvesters: readonly Entity[],
   fighters: readonly Entity[],
+  towers: readonly Entity[],
   profile: DifficultyProfile,
+  turtle?: TurtleAssessment,
+  underSiege = false,
+  creditsLeft = 0,
 ): UnitKind {
   const queued = (kind: UnitKind) =>
     hq.queue.filter((p) => p.kind === kind).length;
@@ -36,23 +43,54 @@ export function chooseNextUnit(
     return "harvester";
   }
 
-  // Scale up to 4 Harvesters once the first combined-arms wave is established
-  // so surplus income sustains airstrikes, towers, and repairs alongside HQ output.
-  if (harvesterCount < profile.targetHarvesters && fighters.length >= 9) {
+  const antiTurtle = Boolean(
+    profile.useAntiTurtleSiege && turtle?.enemyTurtling,
+  );
+  const mobileFighters = fighters.filter((e) => e.kind !== "artillery");
+
+  // Against a turtling opponent, out-expand to 4 Harvesters once the opening
+  // army is out so Red can comfortably fund both Tanks/Medics and Artillery.
+  if (
+    antiTurtle &&
+    harvesterCount < profile.antiTurtleHarvesters &&
+    mobileFighters.length >= 6
+  ) {
     return "harvester";
   }
 
-  if (profile.fightersPerMedic > 0 && fighters.length >= 4) {
+  // Once Red already fields a dominant standing army (>= 18 mobile fighters)
+  // OR naturally accumulates 2,500 surplus credits against a turtling opponent,
+  // build cross-map Artillery without ever stalling early/mid-game army growth.
+  const artilleryCount = totalOf("artillery");
+  if (
+    antiTurtle &&
+    !underSiege &&
+    harvesters.length >= profile.antiTurtleHarvesters &&
+    towers.length >= 1 &&
+    artilleryCount < MAX_AI_ARTILLERY &&
+    (mobileFighters.length >= 18 + artilleryCount * 4 ||
+      creditsLeft >= DEFINITIONS.artillery.cost)
+  ) {
+    return "artillery";
+  }
+
+  if (profile.fightersPerMedic > 0 && mobileFighters.length >= 4) {
     const medics = totalOf("medic");
+    const maxMedics = antiTurtle ? profile.maxMedics + 1 : profile.maxMedics;
     const desiredMedics = Math.min(
-      profile.maxMedics,
-      Math.floor(fighters.length / profile.fightersPerMedic),
+      maxMedics,
+      Math.floor(mobileFighters.length / profile.fightersPerMedic),
     );
     if (medics < desiredMedics) return "medic";
   }
 
+  // Against defensive towers, Tanks (heavy armor: 50% rifle damage taken,
+  // 60 cannon damage dealt) crush Turrets far better than Sentinels.
+  const tankRatio = antiTurtle
+    ? Math.max(2, profile.fightersPerTank - 1)
+    : profile.fightersPerTank;
   const tanks = totalOf("tank");
-  if (tanks < Math.floor(fighters.length / profile.fightersPerTank)) {
+  if (tanks < Math.floor(mobileFighters.length / tankRatio)) {
     return "tank";
   }
 
@@ -62,7 +100,7 @@ export function chooseNextUnit(
 /**
  * Plans legal HQ unit production and (on Hard) Sentinel Weapons research.
  * Keeps HQ producing nonstop, starts Sentinel Weapons early, and protects
- * Tank/Harvester savings from optional tower/airstrike spending.
+ * expensive unit savings (Tank / Harvester / Artillery) from optional spending.
  */
 export function planHeadquartersProduction(
   state: Readonly<GameState>,
@@ -70,14 +108,26 @@ export function planHeadquartersProduction(
   hq: Entity,
   harvesters: readonly Entity[],
   fighters: readonly Entity[],
+  towers: readonly Entity[],
   creditsLeft: number,
   profile: DifficultyProfile,
+  turtle?: TurtleAssessment,
+  underSiege = false,
 ): ProductionPlan {
   const commands: GameCommand[] = [];
   const base = { playerId, tick: state.tick };
   let remaining = creditsLeft;
 
-  const kind = chooseNextUnit(hq, harvesters, fighters, profile);
+  const kind = chooseNextUnit(
+    hq,
+    harvesters,
+    fighters,
+    towers,
+    profile,
+    turtle,
+    underSiege,
+    remaining,
+  );
   const needCost = DEFINITIONS[kind].cost;
   let queuedUnit = false;
   if (hq.queue.length < profile.maxQueue && remaining >= needCost) {
@@ -91,12 +141,12 @@ export function planHeadquartersProduction(
     queuedUnit = true;
   }
 
-  // On Hard, research Sentinel Weapons (+3 Sentinel damage) as soon as HQ is
-  // busy and the opening economy is online so the 600-tick upgrade finishes early.
+  // On Hard, research Sentinel Weapons (+3 Sentinel damage) once HQ is active
+  // (or before saving for Artillery) so infantry waves hit harder all match.
   const hqBusy = hq.queue.length > 0 || queuedUnit;
   if (
     profile.useResearch &&
-    hqBusy &&
+    (hqBusy || kind === "artillery") &&
     harvesters.length >= profile.openingHarvesters &&
     fighters.length >= 6 &&
     remaining >= UPGRADES["sentinel-weapons"].cost &&
@@ -111,8 +161,8 @@ export function planHeadquartersProduction(
     remaining -= UPGRADES["sentinel-weapons"].cost;
   }
 
-  // If HQ wants an expensive unit (Tank or Harvester) and is saving up for it,
-  // protect those savings so optional purchases do not stall unit output.
+  // Protect savings when HQ is saving for an expensive unit (Tank, Harvester,
+  // or Artillery) so optional purchases do not reset the bank.
   const savingForUnit =
     !queuedUnit && hq.queue.length < profile.maxQueue && remaining < needCost;
   const spendableSurplus = savingForUnit ? 0 : remaining;

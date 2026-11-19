@@ -10,6 +10,7 @@ import { distance, headquarters } from "@bac/simulation";
 import { DEFENSE_RADIUS, DIFFICULTY_PROFILES } from "./profiles";
 import { planHeadquartersProduction } from "./production";
 import { findHomeThreat, planHardCombatOrders } from "./raids";
+import { assessEnemyTurtle } from "./siege";
 import { planBuildingRepairs, planTurretBuild } from "./turrets";
 
 export { DIFFICULTIES, type Difficulty } from "@bac/shared";
@@ -19,12 +20,18 @@ export {
   FIELD_RAIDER_DISTANCE,
   FIGHTERS_PER_TANK,
   HARVESTER_GUARD_RADIUS,
+  MAX_AI_ARTILLERY,
   MAX_AI_TURRETS,
   RAID_SQUAD_SIZE,
   type DifficultyProfile,
 } from "./profiles";
 export { chooseNextUnit, planHeadquartersProduction } from "./production";
 export { chooseRaidTarget, findHomeThreat, isHomeReady } from "./raids";
+export {
+  assessEnemyTurtle,
+  planArtilleryOrders,
+  type TurtleAssessment,
+} from "./siege";
 export {
   chooseTurretSite,
   planBuildingRepairs,
@@ -60,6 +67,9 @@ export class SkirmishOpponent implements OpponentStrategy {
       : state.entities.find(
           (e) => e.owner !== playerId && distance(e, hq) < DEFENSE_RADIUS,
         );
+    const turtle = profile.useAntiTurtleSiege
+      ? assessEnemyTurtle(state, playerId, enemy)
+      : undefined;
 
     const productionPlan = planHeadquartersProduction(
       state,
@@ -67,8 +77,11 @@ export class SkirmishOpponent implements OpponentStrategy {
       hq,
       harvesters,
       fighters,
+      towers,
       state.players[playerId].credits,
       profile,
+      turtle,
+      Boolean(threat),
     );
     result.push(...productionPlan.commands);
     let surplus = productionPlan.creditsLeft;
@@ -93,11 +106,10 @@ export class SkirmishOpponent implements OpponentStrategy {
     );
     if (turretPlan.command) result.push(turretPlan.command);
 
-    const attack =
+    const attackTick =
       state.tick >= profile.firstAttackTick &&
       (state.tick - profile.firstAttackTick) % profile.attackIntervalTicks ===
-        0 &&
-      fighters.length >= profile.minAttackForce;
+        0;
 
     if (profile.raidSquadSize > 0) {
       result.push(
@@ -108,8 +120,9 @@ export class SkirmishOpponent implements OpponentStrategy {
           enemy,
           fighters,
           threat,
-          attack,
+          attackTick,
           profile,
+          turtle,
         ),
       );
     } else {
@@ -121,7 +134,7 @@ export class SkirmishOpponent implements OpponentStrategy {
           entityIds: idle.map((e) => e.id),
           targetId: threat.id,
         });
-      } else if (attack) {
+      } else if (attackTick && fighters.length >= profile.minAttackForce) {
         result.push({
           ...base,
           type: "attack-move",
@@ -131,8 +144,10 @@ export class SkirmishOpponent implements OpponentStrategy {
       }
     }
 
+    const spreadHarvesters =
+      profile.targetHarvesters > 2 || profile.antiTurtleHarvesters > 2;
     const assignedPerDeposit = new Map<number, number>();
-    if (profile.targetHarvesters > 2) {
+    if (spreadHarvesters) {
       for (const harvester of harvesters) {
         if (
           harvester.order.type === "harvest" &&
@@ -145,17 +160,16 @@ export class SkirmishOpponent implements OpponentStrategy {
     }
     for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
       const available = state.map.deposits.filter((d) => d.amount > 0);
-      const deposit =
-        profile.targetHarvesters > 2
-          ? available.sort(
-              (a, b) =>
-                Number((assignedPerDeposit.get(a.id) ?? 0) >= 2) -
-                  Number((assignedPerDeposit.get(b.id) ?? 0) >= 2) ||
-                distance(a, harvester) - distance(b, harvester),
-            )[0]
-          : available.sort(
-              (a, b) => distance(a, harvester) - distance(b, harvester),
-            )[0];
+      const deposit = spreadHarvesters
+        ? available.sort(
+            (a, b) =>
+              Number((assignedPerDeposit.get(a.id) ?? 0) >= 2) -
+                Number((assignedPerDeposit.get(b.id) ?? 0) >= 2) ||
+              distance(a, harvester) - distance(b, harvester),
+          )[0]
+        : available.sort(
+            (a, b) => distance(a, harvester) - distance(b, harvester),
+          )[0];
       if (deposit) {
         assignedPerDeposit.set(
           deposit.id,
