@@ -51,14 +51,56 @@ export function findPath(
   state: GameState,
   from: Point,
   destination: Point,
-  occupied = new Set<number>(),
+  occupied?: ReadonlySet<number>,
 ): Point[] {
   const goal = nearestWalkable(state, destination);
   if (!goal) return [];
+  const end = tileIndex(state, goal);
+  return searchPath(state, from, (tile) => tile === end, occupied, end);
+}
+
+/** Find the nearest reachable tile center that satisfies an action's range. */
+export function findPathTo(
+  state: GameState,
+  from: Point,
+  accepts: (point: Point) => boolean,
+  occupied?: ReadonlySet<number>,
+): Point[] {
+  return searchPath(
+    state,
+    from,
+    (tile) =>
+      accepts(
+        tileCenter(tile % state.map.width, Math.floor(tile / state.map.width)),
+      ),
+    occupied,
+  );
+}
+
+function tileIndex(state: GameState, point: Point): number {
+  return (
+    Math.floor(point.y / TILE) * state.map.width + Math.floor(point.x / TILE)
+  );
+}
+
+function searchPath(
+  state: GameState,
+  from: Point,
+  accepts: (index: number) => boolean,
+  occupied?: ReadonlySet<number>,
+  allowedOccupiedTile?: number,
+): Point[] {
   const width = state.map.width;
-  const start = Math.floor(from.y / TILE) * width + Math.floor(from.x / TILE);
-  const end = Math.floor(goal.y / TILE) * width + Math.floor(goal.x / TILE);
-  if (start === end) return [goal];
+  const start = tileIndex(state, from);
+  const center = (index: number) =>
+    tileCenter(index % width, Math.floor(index / width));
+  const startCenter = center(start);
+  if (
+    walkable(state, start % width, Math.floor(start / width)) &&
+    accepts(start)
+  )
+    return [startCenter];
+
   const parents = new Int32Array(width * state.map.height).fill(-1);
   const queue = new Int32Array(parents.length);
   let read = 0,
@@ -74,17 +116,17 @@ export function findPath(
         ny = y + dy,
         next = ny * width + nx;
       if (
-        !walkable(state, nx, ny) ||
         parents[next] !== -1 ||
-        (next !== end && occupied.has(next))
+        (next !== allowedOccupiedTile && occupied?.has(next)) ||
+        !walkable(state, nx, ny)
       )
         continue;
       parents[next] = current;
-      if (next === end) {
+      if (accepts(next)) {
         const path: Point[] = [];
-        let cursor = end;
+        let cursor = next;
         while (cursor !== start) {
-          path.push(tileCenter(cursor % width, Math.floor(cursor / width)));
+          path.push(center(cursor));
           cursor = parents[cursor]!;
         }
         return path.reverse();

@@ -88,7 +88,19 @@ Placement is limited to `BUILD_RADIUS_TILES` of the owner's headquarters and kee
 
 The 40×28 map uses deterministic breadth-first shortest paths on a uniform-cost grid. Rocks and building footprints block movement. Mobile units use circular occupancy, deterministic sidesteps, and periodic rerouting around occupied tiles. Group orders spread destinations.
 
-This implementation has limits worth considering when proposing navigation work: it has no formation planner, routes can be inefficient in dense traffic, and an open tile in a disconnected area can remain unreachable until the order is replaced or stopped. Move and attack-move orders aimed at rock or a building footprint resolve to a nearby open tile and complete there. Establish a reproducible scenario before treating a particular interaction as a confirmed defect.
+Point orders complete within arrival distance. Ground orders aimed at a rock
+or building footprint still resolve to a nearby open tile. If a valid point
+has no route, the unit moves on to its next queued waypoint or goes idle.
+Temporary unit traffic uses the existing collision and rerouting rules.
+
+Combat and cargo delivery supply their own valid-position checks. Navigation
+searches for a reachable tile within that area, preferring a path around
+current unit traffic when searching for alternate endpoints. Combat retains
+its usual approach when it leads into range. A moving target can invalidate
+the planned endpoint.
+The actual position must satisfy the action's check before a shot or delivery.
+A disconnected area is retried periodically. Airborne movement keeps its own
+flight and arrival rules.
 
 ## Browser graphics support
 
