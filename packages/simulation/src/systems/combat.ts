@@ -35,6 +35,36 @@ export function nearestEnemy(
     )[0];
 }
 
+/** Apply the shot and record the shield response before another attacker can fire. */
+export function fireShot(
+  state: GameState,
+  attacker: Entity,
+  target: Entity,
+  observer?: DamageObserver,
+): void {
+  const def = DEFINITIONS[attacker.kind];
+  const shield = target.shield;
+  const damage = effectiveAttackDamage(
+    state,
+    attacker,
+    target,
+    shotDamage(state, attacker, target),
+  );
+  applyDamage(target, damage, observer);
+  attacker.nextAttack = state.tick + def.cooldown;
+  event(state, "shot", attacker, target, {
+    shooterKind: attacker.kind,
+    targetId: target.id,
+    targetKind: target.kind,
+    shield:
+      shield === target.shield
+        ? "none"
+        : target.shield > 0
+          ? "absorbed"
+          : "broken",
+  });
+}
+
 export function updateCombatUnit(
   state: GameState,
   entity: Entity,
@@ -79,18 +109,7 @@ export function updateCombatUnit(
     ) {
       entity.facing = Math.atan2(target.y - entity.y, target.x - entity.x);
       if (entity.nextAttack <= state.tick) {
-        applyDamage(
-          target,
-          effectiveAttackDamage(
-            state,
-            entity,
-            target,
-            shotDamage(state, entity, target),
-          ),
-          observer,
-        );
-        entity.nextAttack = state.tick + def.cooldown;
-        event(state, "shot", entity, target);
+        fireShot(state, entity, target, observer);
         releaseHealPulse(state, entity);
       }
     } else move(state, entity, target);

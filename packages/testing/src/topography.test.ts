@@ -141,6 +141,18 @@ describe("tactical topography", () => {
     step(state);
     expect(plainTarget.health).toBe(initialHealth - 15);
     expect(entityElevation(state, hillSoldier)).toBe(ELEVATION_HIGH_GROUND);
+    expect(state.events).toContainEqual(
+      expect.objectContaining({
+        type: "shot",
+        entityId: hillSoldier.id,
+        hit: {
+          shooterKind: "soldier",
+          targetId: plainTarget.id,
+          targetKind: "harvester",
+          shield: "none",
+        },
+      }),
+    );
   });
 
   it("captures vantage points, grants +1000 aura range, and unlocks 3-tile forward turret construction", () => {

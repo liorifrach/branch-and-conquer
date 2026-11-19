@@ -1,11 +1,8 @@
 import type { DamageObserver } from "../entities";
 import type { Entity, GameState } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { applyDamage } from "../entities";
-import { shotDamage } from "../damage";
-import { event } from "../events";
-import { inRange, nearestEnemy } from "./combat";
-import { effectiveAttackDamage, effectiveAttackRange } from "../topography";
+import { fireShot, inRange, nearestEnemy } from "./combat";
+import { effectiveAttackRange } from "../topography";
 
 /**
  * Stationary defenses: inactive while under construction, then fire at the
@@ -32,18 +29,6 @@ export function updateDefense(
   )
     return;
   building.facing = Math.atan2(target.y - building.y, target.x - building.x);
-  if (building.nextAttack <= state.tick) {
-    applyDamage(
-      target,
-      effectiveAttackDamage(
-        state,
-        building,
-        target,
-        shotDamage(state, building, target),
-      ),
-      observer,
-    );
-    building.nextAttack = state.tick + def.cooldown;
-    event(state, "shot", building, target);
-  }
+  if (building.nextAttack <= state.tick)
+    fireShot(state, building, target, observer);
 }
