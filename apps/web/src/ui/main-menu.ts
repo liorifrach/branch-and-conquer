@@ -44,9 +44,6 @@ export function bindMainMenu(battle: BattleScene): void {
     openPausingDialog("settings-dialog"),
   );
   bindAlmanac(battle);
-  $("menu-help").addEventListener("click", () =>
-    openPausingDialog("help-dialog"),
-  );
   $("pause-settings").addEventListener("click", () =>
     openPausingDialog("settings-dialog"),
   );
