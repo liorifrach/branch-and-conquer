@@ -257,6 +257,41 @@ async function frameSite(page: Page, drop: Drop): Promise<Box> {
   throw new Error("No camera position shows the site clear of the banner");
 }
 
+/**
+ * The status text is laid out on a single line: its text boxes share one
+ * top edge, and the element is no taller than one line plus its padding.
+ */
+async function expectOneLine(page: Page) {
+  const layout = await page.locator("#supply-alert").evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const tops = new Set(
+      [...range.getClientRects()]
+        .filter((rect) => rect.width > 0)
+        .map((rect) => Math.round(rect.top)),
+    );
+    const style = getComputedStyle(element);
+    const line = Math.max(
+      ...[...range.getClientRects()].map((rect) => rect.height),
+    );
+    return {
+      text: element.textContent,
+      lines: tops.size,
+      content:
+        element.getBoundingClientRect().height -
+        parseFloat(style.paddingTop) -
+        parseFloat(style.paddingBottom) -
+        parseFloat(style.borderTopWidth) -
+        parseFloat(style.borderBottomWidth),
+      line,
+    };
+  });
+  expect(layout.lines, JSON.stringify(layout)).toBe(1);
+  expect(layout.content, JSON.stringify(layout)).toBeLessThan(
+    1.5 * layout.line,
+  );
+}
+
 test("a supply drop is announced, lands and is captured by Sentinels sent with native input", async ({
   page,
 }, info) => {
@@ -279,6 +314,7 @@ test("a supply drop is announced, lands and is captured by Sentinels sent with n
   expect(first.drop.landTick).toBe(FIRST_LAND);
   expect({ tileX: first.drop.tileX, tileY: first.drop.tileY }).toEqual(CENTRE);
   await expect(alert).toHaveText(/^Supply drop in 0:(14|15)$/);
+  await expectOneLine(page);
   await expect(
     page.getByRole("status").filter({ hasText: /^Supply drop in / }),
   ).toBeVisible();
@@ -352,6 +388,7 @@ test("a supply drop is announced, lands and is captured by Sentinels sent with n
   // Landing: the crate and capture ring replace the landing marker.
   await advanceTo(page, first.drop.landTick + 1);
   await expect(alert).toHaveText("Supply crate landed — hold it for 5 s");
+  await expectOneLine(page);
   await expect
     .poll(
       async () =>
@@ -412,6 +449,7 @@ test("a supply drop is announced, lands and is captured by Sentinels sent with n
   ).toBe(REWARD);
   expect(end.players[1].credits).toBe(0);
   await expect(alert).toHaveText(`Supply captured: +${REWARD}`);
+  await expectOneLine(page);
   await expect
     .poll(async () =>
       Number((await page.locator("#credits").innerText()).replace(/\D/g, "")),
@@ -473,4 +511,53 @@ test("each match without a seed in the URL gets a fresh seed; a URL seed is kept
   expect(await restartSeed(page)).toBe(SEED);
   expect(await restartSeed(page)).toBe(SEED);
   expect(errors).toEqual([]);
+});
+
+test("the supply status clears when the match ends with a crate on the field", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const alert = page.locator("#supply-alert");
+  await start(page);
+  await advanceTo(page, FIRST_LAND + 1);
+  await expect(alert).toHaveText("Supply crate landed — hold it for 5 s");
+
+  // Staged victory, as in match-summary.spec.ts: Red's headquarters is set
+  // to zero health and the next tick removes it, with the crate still out.
+  await page.evaluate(async (path) => {
+    const { view }: { view: typeof gameView } = await import(
+      /* @vite-ignore */ path
+    );
+    view.state.entities.find(
+      (e) => e.owner === 1 && e.kind === "headquarters",
+    )!.health = 0;
+  }, sessionPath);
+  await page.evaluate(() => window.__BAC__!.advance(1));
+  const ended = await state(page);
+  expect(ended.outcome).toBe("blue");
+  expect(ended.supplyDrop).not.toBeNull();
+  await expect(page.locator("#result-screen")).toBeVisible();
+  await expect(alert).toHaveText("");
+
+  await page.getByRole("button", { name: "Inspect battlefield" }).click();
+  await expect(page.locator("#result-screen")).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Return to results" }),
+  ).toBeVisible();
+  await expect(alert).toHaveText("");
+  expect(errors).toEqual([]);
+});
+
+test("the field manual explains that Harvesters and buildings neither capture nor block", async ({
+  page,
+}) => {
+  await start(page);
+  await page.getByRole("button", { name: "How to play" }).click();
+  const manual = page.getByRole("dialog");
+  await expect(manual).toContainText("Field manual");
+  await expect(manual).toContainText(
+    "Harvesters and buildings neither capture nor block",
+  );
 });

@@ -32,6 +32,12 @@ export class SupplyDropAlert {
   }
 
   update(state: Readonly<GameState>): void {
+    // The result screen and the final battlefield show no crate status,
+    // even when a crate was still out when the match ended.
+    if (state.outcome !== "playing") {
+      this.show("", "");
+      return;
+    }
     const current = supplyDropPhase(state);
     if (current.phase === "announced") {
       if (this.show("announced", "Supply drop in "))

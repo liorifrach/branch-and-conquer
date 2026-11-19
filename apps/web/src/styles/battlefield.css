@@ -137,7 +137,8 @@
 }
 
 #supply-alert {
-  max-width: 200px;
+  /* One line for every phase; the panel is anchored right, so it grows left. */
+  white-space: nowrap;
   color: #ffe7a8;
   background: #19251df2;
   border-left: 3px solid #ffcf5a;
