@@ -15,7 +15,7 @@ const ROCK_SCALE = 0.86;
  * by it. This is drawing only: obstacles and deposits come from the map.
  */
 export class TerrainRenderer {
-  private rocks: Phaser.GameObjects.Image[] = [];
+  private rocks = new Map<number, Phaser.GameObjects.Image>();
   /** Crystal images of each deposit, with the frame each shows while full. */
   private crystals = new Map<
     number,
@@ -48,11 +48,13 @@ export class TerrainRenderer {
         .setDepth(y);
     const { frames, displaySize } = TERRAIN_SHEET;
     for (let y = 0; y < map.height; y++)
-      for (let x = 0; x < map.width; x++)
-        if (map.terrain[y * map.width + x] === 1) {
+      for (let x = 0; x < map.width; x++) {
+        const index = y * map.width + x;
+        if (map.terrain[index] === 1) {
           const baseY = (y + 0.6) * TILE_PIXELS;
           const rockSize = displaySize * ROCK_SCALE;
-          this.rocks.push(
+          this.rocks.set(
+            index,
             this.scene.add
               .image(
                 (x + 0.5) * TILE_PIXELS,
@@ -65,6 +67,7 @@ export class TerrainRenderer {
               .setDepth(baseY),
           );
         }
+      }
     for (const deposit of map.deposits) {
       const crystals: { image: Phaser.GameObjects.Image; frame: number }[] = [];
       for (let i = 0; i < CRYSTALS_PER_DEPOSIT; i++) {
@@ -84,8 +87,14 @@ export class TerrainRenderer {
     }
   }
 
-  /** Shows exhausted crystals on deposits that have run out. */
+  /** Shows exhausted crystals on deposits that have run out and removes cleared rocks. */
   render(state: GameState): void {
+    for (const [index, image] of this.rocks) {
+      if (state.map.terrain[index] === 0) {
+        image.destroy();
+        this.rocks.delete(index);
+      }
+    }
     for (const deposit of state.map.deposits) {
       const depleted = deposit.amount <= 0;
       if (this.depleted.get(deposit.id) === depleted) continue;
@@ -96,10 +105,10 @@ export class TerrainRenderer {
   }
 
   reset(map: Battlefield, seed: number): void {
-    for (const image of this.rocks) image.destroy();
+    for (const image of this.rocks.values()) image.destroy();
     for (const crystals of this.crystals.values())
       for (const { image } of crystals) image.destroy();
-    this.rocks = [];
+    this.rocks.clear();
     this.crystals.clear();
     this.depleted.clear();
     this.build(map, seed);

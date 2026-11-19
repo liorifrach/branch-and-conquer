@@ -64,6 +64,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "Keeps your squad alive. It shoots from behind the Sentinels, and every shot heals the most wounded troops in its circle. Between fights it keeps treating the wounded, so your army is back to full strength before the next battle.",
   harvester:
     "Your income. Gathers crystals and delivers them automatically, so each extra Harvester raises your credits per minute. It cannot fight, so protect it.",
+  bulldozer:
+    "Heavy engineering vehicle. Right-click a rock obstacle (or press C) to clear it into open ground, opening shorter attack lanes and new space for buildings. Unarmed, so escort it near the front.",
   headquarters:
     "Your base. Produces every unit and receives crystal deliveries. If it falls, the match is lost.",
   turret:

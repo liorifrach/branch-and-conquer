@@ -9,6 +9,7 @@ import {
 import { updateBuildButtons } from "./build-buttons";
 import { updateSellButton } from "./sell-button";
 import { updateReturnCargoButton } from "./return-cargo-button";
+import { updateClearObstacleButton } from "./clear-obstacle-button";
 import { placingBuilding } from "../input/building";
 import { targetingAirstrike } from "../input/airstrike";
 import { view } from "../game/session";
@@ -112,6 +113,7 @@ export class SelectionPanel {
     updateBuildButtons(selected);
     updateSellButton(selected);
     updateReturnCargoButton(selected);
+    updateClearObstacleButton(selected);
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
     $<HTMLButtonElement>("attack-move").disabled =

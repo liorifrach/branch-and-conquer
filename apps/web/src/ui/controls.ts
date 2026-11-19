@@ -12,6 +12,7 @@ import { bindBuildButtons } from "./build-buttons";
 import { bindSellButton } from "./sell-button";
 import { bindProductionDetail } from "./production-detail";
 import { bindReturnCargoButton } from "./return-cargo-button";
+import { bindClearObstacleButton } from "./clear-obstacle-button";
 import { bindResultInspection } from "./result-screen";
 import { bindMainMenu } from "./main-menu";
 import { bindSettings, openPausingDialog } from "./settings-dialog";
@@ -59,6 +60,7 @@ export function bindControls(battle: BattleScene): void {
   bindBuildButtons();
   bindSellButton();
   bindReturnCargoButton();
+  bindClearObstacleButton();
   $("attack-move").addEventListener("click", toggleAttackMove);
   $("help").addEventListener("click", () => openPausingDialog("help-dialog"));
   bindProductionDetail();

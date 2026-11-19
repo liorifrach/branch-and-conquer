@@ -13,7 +13,9 @@ import { drawAirstrikes } from "./airstrikes";
 import { TerrainRenderer } from "./TerrainRenderer";
 import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
-import { WORLD_TO_SCREEN as scale } from "./metrics";
+import { hoveredClearTile, targetingClearObstacle } from "../input/clearing";
+import { isClearableTile } from "@bac/simulation";
+import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { targetingAirstrike } from "../input/airstrike";
 import { drawRangeRings, rangeRings } from "./range-rings";
 export class BattlefieldRenderer {
@@ -82,6 +84,18 @@ export class BattlefieldRenderer {
     drawMines(g, state.mines);
     const placing = placingBuilding();
     if (placing) drawPlacementPreview(g, state, placing, hoveredTile());
+    if (targetingClearObstacle()) {
+      const hover = hoveredClearTile();
+      if (hover) {
+        const valid = isClearableTile(state, hover.tileX, hover.tileY);
+        const px = hover.tileX * TILE_PIXELS;
+        const py = hover.tileY * TILE_PIXELS;
+        g.fillStyle(valid ? 0x82e09b : 0xf0786c, 0.25);
+        g.fillRect(px, py, TILE_PIXELS, TILE_PIXELS);
+        g.lineStyle(2, valid ? 0x9cf0b2 : 0xf78c80, 0.9);
+        g.strokeRect(px + 1, py + 1, TILE_PIXELS - 2, TILE_PIXELS - 2);
+      }
+    }
     drawRangeRings(
       g,
       rangeRings(

@@ -1,13 +1,20 @@
 import Phaser from "phaser";
-import type { Point } from "@bac/shared";
+import { TILE, type Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { distance, isBuilding, isUnit } from "@bac/simulation";
+import { distance, isBuilding, isClearableTile, isUnit } from "@bac/simulation";
 import {
   cancelPlacement,
   handlePlacementClick,
   placingBuilding,
   updatePlacementHover,
 } from "./building";
+import {
+  cancelClearObstacle,
+  handleClearClick,
+  targetingClearObstacle,
+  toggleClearObstacle,
+  updateClearHover,
+} from "./clearing";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { view, issue } from "../game/session";
 import { onSilhouette } from "../art/units3d";
@@ -103,6 +110,11 @@ export class BattlefieldInput {
       if (event.repeat || !this.firstDelivery(event)) return;
       if (view.state.outcome === "playing") toggleAttackMove();
     });
+    this.scene.input.keyboard!.on("keydown-C", (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.repeat || !this.firstDelivery(event)) return;
+      if (view.state.outcome === "playing") toggleClearObstacle();
+    });
     this.scene.input.keyboard!.on("keydown-X", (event: KeyboardEvent) => {
       if (event.repeat || !this.firstDelivery(event)) return;
       stopSelected();
@@ -133,6 +145,11 @@ export class BattlefieldInput {
       if (placingBuilding()) {
         cancelPlacement();
         view.message = "Construction cancelled.";
+        return;
+      }
+      if (targetingClearObstacle()) {
+        cancelClearObstacle();
+        view.message = "Clear obstacle cancelled.";
         return;
       }
       view.attackMode = false;
@@ -214,20 +231,24 @@ export class BattlefieldInput {
   reset(): void {
     cancelAirstrike();
     cancelPlacement();
+    cancelClearObstacle();
     this.pointerStart = null;
     this.box = null;
     this.marker = null;
   }
   /** Recalculate after camera changes even when the mouse has not moved. */
   updatePlacement(): void {
-    if (!placingBuilding()) return;
+    const placing = Boolean(placingBuilding());
+    const clearing = targetingClearObstacle();
+    if (!placing && !clearing) return;
     const pointer = this.pointerClient;
     const canvas = this.scene.game.canvas;
     if (
       !pointer ||
       document.elementFromPoint(pointer.x, pointer.y) !== canvas
     ) {
-      updatePlacementHover(undefined);
+      if (placing) updatePlacementHover(undefined);
+      if (clearing) updateClearHover(undefined);
       return;
     }
     const camera = this.scene.cameras.main;
@@ -248,7 +269,9 @@ export class BattlefieldInput {
     matrix.f += camera.y;
     const x = this.scene.scale.transformX(pointer.x + window.scrollX);
     const y = this.scene.scale.transformY(pointer.y + window.scrollY);
-    updatePlacementHover(this.roundWorld(matrix.applyInverse(x, y)));
+    const world = this.roundWorld(matrix.applyInverse(x, y));
+    if (placing) updatePlacementHover(world);
+    if (clearing) updateClearHover(world);
   }
   private roundWorld(world: Point): Point {
     return { x: Math.round(world.x / scale), y: Math.round(world.y / scale) };
@@ -269,7 +292,8 @@ export class BattlefieldInput {
     const destination = this.roundWorld(world);
     if (
       handlePlacementClick(start.button, Boolean(this.box), destination) ||
-      handleAirstrikeClick(start.button, Boolean(this.box), destination)
+      handleAirstrikeClick(start.button, Boolean(this.box), destination) ||
+      handleClearClick(start.button, Boolean(this.box), destination)
     ) {
       this.box = null;
       return;
@@ -310,6 +334,9 @@ export class BattlefieldInput {
       soldiers = units.filter((e) => DEFINITIONS[e.kind].damage > 0),
       harvesters = units.filter(
         (e) => DEFINITIONS[e.kind].behavior === "harvest",
+      ),
+      bulldozers = units.filter(
+        (e) => DEFINITIONS[e.kind].behavior === "clear",
       );
     if (!units.length) {
       const rally = view.attackMode
@@ -345,7 +372,29 @@ export class BattlefieldInput {
       const deposit = view.state.map.deposits.find(
         (d) => distance(d, destination) < 1600 && d.amount > 0,
       );
-      if (deposit && harvesters.length && !view.attackMode) {
+      const tileX = Math.floor(destination.x / TILE);
+      const tileY = Math.floor(destination.y / TILE);
+      if (
+        bulldozers.length &&
+        !view.attackMode &&
+        isClearableTile(view.state, tileX, tileY)
+      ) {
+        issue({
+          type: "clear-obstacle",
+          entityIds: bulldozers.map((e) => e.id),
+          tileX,
+          tileY,
+        });
+        const others = units.filter(
+          (e) => DEFINITIONS[e.kind].behavior !== "clear",
+        );
+        if (others.length)
+          issue({
+            type: "move",
+            entityIds: others.map((e) => e.id),
+            destination,
+          });
+      } else if (deposit && harvesters.length && !view.attackMode) {
         issue({
           type: "harvest",
           entityIds: harvesters.map((e) => e.id),

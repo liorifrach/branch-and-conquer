@@ -20,6 +20,7 @@ export class Minimap {
   private readonly context: CanvasRenderingContext2D;
   private terrain: HTMLCanvasElement | null = null;
   private terrainMap: Battlefield | null = null;
+  private terrainObstacles = -1;
   private dragging = false;
   private readonly alerts = new AttackAlertDisplay();
   private lastKey = "";
@@ -107,9 +108,13 @@ export class Minimap {
     this.lastTeamMarkers = teamMarkers;
     const map = state.map,
       c = this.context;
-    if (this.terrainMap !== map) {
+    let obstacles = 0;
+    for (let i = 0; i < map.terrain.length; i++)
+      if (map.terrain[i] !== 0) obstacles++;
+    if (this.terrainMap !== map || obstacles !== this.terrainObstacles) {
       this.terrain = this.drawTerrain(map);
       this.terrainMap = map;
+      this.terrainObstacles = obstacles;
       this.canvas.width = this.terrain.width;
       this.canvas.height = this.terrain.height;
     }

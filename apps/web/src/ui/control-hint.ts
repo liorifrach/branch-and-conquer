@@ -2,6 +2,7 @@ import type { Entity } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { isUnit } from "@bac/simulation";
 import { view } from "../game/session";
+import { targetingClearObstacle } from "../input/clearing";
 import { settings, updateSettings } from "../settings";
 import { $ } from "./dom";
 
@@ -20,6 +21,8 @@ function nextAction(
   if (airstrike) return "Click the center of the airstrike. Esc cancels.";
   if (placement)
     return "Click open ground near headquarters to build. Esc cancels.";
+  if (targetingClearObstacle())
+    return "Click a rock obstacle to clear it. Esc cancels.";
   if (view.attackMode)
     return selected.some(isUnit)
       ? "Click a destination to attack-move. Esc cancels."
@@ -30,6 +33,8 @@ function nextAction(
     return "Right-click ground to move or an enemy to attack. E: attack-move. Shift + 1–9: save a group.";
   if (selected.some((e) => e.kind === "harvester"))
     return "Right-click crystals to harvest or ground to move.";
+  if (selected.some((e) => e.kind === "bulldozer"))
+    return "Right-click a rock obstacle to clear it, or press C to target.";
   return "Click a unit to select it. Shift-click to add units or drag to select a group.";
 }
 

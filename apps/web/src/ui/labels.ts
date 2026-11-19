@@ -1,5 +1,9 @@
 import type { Entity } from "@bac/shared";
-import { DEFINITIONS, HARVEST_CAPACITY } from "@bac/content";
+import {
+  DEFINITIONS,
+  HARVEST_CAPACITY,
+  OBSTACLE_CLEAR_TICKS,
+} from "@bac/content";
 export function describeOrder(entity: Entity): string {
   if (entity.construction > 0) {
     const total = DEFINITIONS[entity.kind].buildTicks;
@@ -19,6 +23,16 @@ export function describeOrder(entity: Entity): string {
       : `Harvesting · ${entity.cargo}/${HARVEST_CAPACITY} carried`;
   if (entity.order.type === "return-cargo")
     return `Returning to headquarters · ${entity.cargo} carried`;
+  if (entity.order.type === "clear") {
+    if (entity.clearProgress > 0) {
+      const done = Math.min(
+        100,
+        Math.floor((entity.clearProgress / OBSTACLE_CLEAR_TICKS) * 100),
+      );
+      return `Clearing obstacle · ${done}%`;
+    }
+    return "Moving to clear obstacle";
+  }
   if (entity.order.type === "escort")
     return `Escorting Harvester #${entity.order.targetId}`;
   if (entity.order.type === "attack") return "Engaging enemy";
