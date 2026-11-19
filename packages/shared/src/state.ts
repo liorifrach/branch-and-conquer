@@ -18,6 +18,7 @@ export interface BattleEvent {
     | "destroyed"
     | "produced"
     | "delivered"
+    | "crystal-pickup"
     | "airstrike-impact"
     | "heal"
     | "heal-pulse";
@@ -49,6 +50,7 @@ export interface GameState {
   randomState: number;
   tick: number;
   nextId: number;
+  nextProductionId: number;
   map: Battlefield;
   entities: Entity[];
   players: [PlayerState, PlayerState];
