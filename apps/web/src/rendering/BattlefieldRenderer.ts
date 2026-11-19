@@ -1,16 +1,18 @@
 import type Phaser from "phaser";
-import type { Point } from "@bac/shared";
 import type { BattlefieldInput } from "../input/BattlefieldInput";
-import { view } from "../game/session";
+import { observed, view } from "../game/session";
 import { createEntityTextures, createGround } from "../art";
+import type { PreviousPosition } from "./sentinel-stride";
 import { HealthOverlay } from "./HealthOverlay";
 import { EntityRenderer } from "./EntityRenderer";
 import { EffectsRenderer } from "./EffectsRenderer";
+import { DeliveryEffects } from "./DeliveryEffects";
 import { SmokeTracker, drawSmoke } from "./smoke";
 import { RallyRenderer } from "./RallyRenderer";
 import { drawMines } from "./mines";
 import { drawAirstrikes } from "./airstrikes";
 import { TerrainRenderer } from "./TerrainRenderer";
+import { ShroudRenderer } from "./ShroudRenderer";
 import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
@@ -26,7 +28,9 @@ export class BattlefieldRenderer {
   private readonly entities: EntityRenderer;
   private readonly health: HealthOverlay;
   private readonly terrain: TerrainRenderer;
+  private readonly shroud: ShroudRenderer;
   private readonly effects = new EffectsRenderer();
+  private readonly deliveries: DeliveryEffects;
   private readonly smoke = new SmokeTracker();
   private readonly rally = new RallyRenderer();
   constructor(private readonly scene: Phaser.Scene) {
@@ -44,9 +48,11 @@ export class BattlefieldRenderer {
       view.state.seed,
       this.terrainStyle,
     );
+    this.shroud = new ShroudRenderer(scene);
     this.overlays = scene.add.graphics().setDepth(10000);
     this.groundMarks = scene.add.graphics().setDepth(-0.5);
     this.entities = new EntityRenderer(scene);
+    this.deliveries = new DeliveryEffects(scene);
     this.health = new HealthOverlay(scene);
     const stop = onSettingsChange((next) => {
       if (next.terrainStyle === this.terrainStyle) return;
@@ -56,11 +62,12 @@ export class BattlefieldRenderer {
     scene.events.once("shutdown", stop);
   }
   render(
-    previousPositions: ReadonlyMap<number, Point>,
+    previousPositions: ReadonlyMap<number, PreviousPosition>,
     interpolation: number,
     feedback: Pick<BattlefieldInput, "box" | "marker">,
   ): void {
-    const state = view.state,
+    // Only what the player has explored is drawn; see `observed`.
+    const state = observed(),
       g = this.overlays;
     g.clear();
     this.groundMarks.clear();
@@ -83,8 +90,10 @@ export class BattlefieldRenderer {
       interpolation,
       g,
       this.groundMarks,
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     );
     this.terrain.render(state);
+    this.shroud.render(state);
     for (const deposit of state.map.deposits) {
       const x = deposit.x * scale,
         y = deposit.y * scale;
@@ -153,6 +162,7 @@ export class BattlefieldRenderer {
     }
     this.health.render(state, previousPositions, interpolation, g);
     this.effects.render(state, g);
+    this.deliveries.render(state, g, interpolation);
     drawAirstrikes(g, state, interpolation);
   }
   private rebuildTerrain(): void {
@@ -165,12 +175,15 @@ export class BattlefieldRenderer {
       this.terrainStyle,
     );
     this.terrain.reset(view.state.map, view.state.seed, this.terrainStyle);
+    this.terrain.render(observed());
   }
 
   reset(): void {
     this.entities.reset();
+    this.shroud.reset();
     this.health.reset();
     this.effects.reset();
+    this.deliveries.reset();
     this.smoke.reset();
     this.terrainStyle = settings().terrainStyle;
     this.rebuildTerrain();
