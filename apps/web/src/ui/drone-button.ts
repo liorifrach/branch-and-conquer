@@ -17,22 +17,41 @@ export function updateDroneButton(selected: Entity[]): void {
   if (button.hidden || !first) return;
   const player = view.state.players[0];
   const ready = Math.max(0, dronesReady(view.state, 0));
-  const stock = `${ready} / ${DRONE_MAX_STOCK}`;
-  const stockLabel = $("drone-stock");
-  if (stockLabel.textContent !== stock) stockLabel.textContent = stock;
+  const stock = `${ready} / ${DRONE_MAX_STOCK} ready`;
+  setText("drone-stock", stock);
+  // The next drone: a countdown and a bar that fills toward it, so the
+  // renewal is visible without opening a tooltip.
+  const full = player.drones >= DRONE_MAX_STOCK;
+  const left = Math.max(0, player.nextDroneTick - view.state.tick);
+  const every = `one every ${DRONE_RENEW_TICKS / TICKS_PER_SECOND / 60} min`;
+  const next = full
+    ? `Stock full · ${every}`
+    : `Next drone in ${clock(left)} · ${every}`;
+  setText("drone-next", next);
+  const progress = full ? 1 : 1 - left / DRONE_RENEW_TICKS;
+  const width = `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%`;
+  const fill = $("drone-progress-fill");
+  if (fill.style.width !== width) fill.style.width = width;
+  fill.classList.toggle("full", full);
   const result = droneAvailability(view.state, 0, first.id);
   button.disabled =
     !view.started ||
     view.paused ||
     view.state.outcome !== "playing" ||
     (!targeting && !result.ok);
-  const next =
-    player.drones < DRONE_MAX_STOCK
-      ? ` Next in ${Math.max(0, Math.ceil((player.nextDroneTick - view.state.tick) / TICKS_PER_SECOND))} s.`
-      : "";
-  const seconds = DRONE_RENEW_TICKS / TICKS_PER_SECOND / 60;
   button.title = result.ok
-    ? `Launch at a tile: heavy damage there and around it (not headquarters). ${stock} ready; one more every ${seconds} minutes.${next}`
-    : `${result.reason}${next}`;
+    ? `Launch at a tile: heavy damage there and around it (not headquarters). ${stock}. ${next}.`
+    : `${result.reason} ${next}.`;
   button.setAttribute("aria-description", button.title);
+}
+
+function setText(id: string, text: string): void {
+  const element = $(id);
+  if (element.textContent !== text) element.textContent = text;
+}
+
+/** Ticks as m:ss. */
+export function clock(ticks: number): string {
+  const seconds = Math.ceil(ticks / TICKS_PER_SECOND);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
