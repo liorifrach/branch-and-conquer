@@ -23,6 +23,7 @@ import { repairCheck } from "../buildings/repair";
 import { researchCheck } from "../research";
 import { validateSell } from "./sell";
 import { validateReturnCargo } from "./return-cargo";
+import { validateStorm } from "../systems/storms";
 
 export function validateCommand(
   state: GameState,
@@ -37,6 +38,7 @@ export function validateCommand(
     produce: ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
     airstrike: ["headquartersId", "tileX", "tileY"],
+    "storm-strike": ["beaconId", "tileX", "tileY"],
     research: ["headquartersId", "upgrade"],
     cancel: ["headquartersId", "productionId"],
     build: ["buildingKind", "tileX", "tileY"],
@@ -83,6 +85,8 @@ export function validateCommand(
       return { ok: false, reason: "Choose a tile inside the battlefield." };
     return airstrikeAvailability(state, c.playerId, c.headquartersId);
   }
+  if (c.type === "storm-strike")
+    return validateStorm(state, c.playerId, c.beaconId, c.tileX, c.tileY);
   if (c.type === "research")
     return researchCheck(state, c.playerId, c.headquartersId, c.upgrade);
   if (c.type === "set-rally") return validateRally(state, c);

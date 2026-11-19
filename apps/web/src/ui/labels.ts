@@ -1,4 +1,4 @@
-import type { Entity } from "@bac/shared";
+import { TICKS_PER_SECOND, type Entity } from "@bac/shared";
 import { DEFINITIONS, HARVEST_CAPACITY } from "@bac/content";
 export function describeOrder(entity: Entity): string {
   if (entity.construction > 0) {
@@ -7,6 +7,10 @@ export function describeOrder(entity: Entity): string {
     return `Under construction · ${done}% · inactive until complete`;
   }
   if (entity.repair) return "Repairing · health restores over time";
+  if (entity.kind === "storm-beacon")
+    return (entity.charge ?? 0) > 0
+      ? `Charging the storm · ready in ${Math.ceil((entity.charge ?? 0) / TICKS_PER_SECOND)} s`
+      : "Storm ready · Call storm to strike anywhere";
   if (DEFINITIONS[entity.kind].behavior === "defense")
     return "Guarding · fires at enemies in range";
   if (entity.kind === "headquarters")

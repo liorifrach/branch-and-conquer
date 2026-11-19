@@ -36,7 +36,7 @@ export function validateDefinitions(
       definition.health <= 0 ||
       definition.radius <= 0 ||
       !["unit", "building"].includes(definition.category) ||
-      !["combat", "harvest", "stationary", "defense"].includes(
+      !["combat", "harvest", "stationary", "defense", "beacon"].includes(
         definition.behavior,
       )
     )
@@ -53,6 +53,13 @@ export function validateDefinitions(
         definition.buildTicks <= 0)
     )
       throw new Error(`Invalid ${kind} defense`);
+    if (
+      definition.behavior === "beacon" &&
+      (definition.category !== "building" ||
+        definition.damage !== 0 ||
+        definition.buildTicks <= 0)
+    )
+      throw new Error(`Invalid ${kind} beacon`);
     if (
       definition.damage > 0 &&
       (definition.cooldown < 1 || definition.range < 1)

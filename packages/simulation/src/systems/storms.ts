@@ -1,0 +1,158 @@
+import type { DamageObserver } from "../entities";
+import type {
+  CommandResult,
+  Entity,
+  GameCommand,
+  GameState,
+  PlayerId,
+} from "@bac/shared";
+import {
+  STORM_CHARGE_TICKS,
+  STORM_DAMAGE,
+  STORM_RADIUS_TILES,
+  STORM_WARNING_TICKS,
+  tileCenter,
+} from "@bac/content";
+import { applyDamage } from "../entities";
+import { occupiesTile } from "../buildings/occupancy";
+import { validStrikeTile } from "./airstrikes";
+
+type StormCommand = Extract<GameCommand, { type: "storm-strike" }>;
+
+/** Every tile a storm centred on (tileX, tileY) strikes, clipped to the map. */
+export function stormTiles(
+  state: Readonly<Pick<GameState, "map">>,
+  tileX: number,
+  tileY: number,
+): { tileX: number; tileY: number }[] {
+  const tiles = [];
+  for (let y = tileY - STORM_RADIUS_TILES; y <= tileY + STORM_RADIUS_TILES; y++)
+    for (
+      let x = tileX - STORM_RADIUS_TILES;
+      x <= tileX + STORM_RADIUS_TILES;
+      x++
+    )
+      if (x >= 0 && y >= 0 && x < state.map.width && y < state.map.height)
+        tiles.push({ tileX: x, tileY: y });
+  return tiles;
+}
+
+/** A player's Storm Beacons, in stable entity order. */
+export function stormBeacons(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+): Entity[] {
+  return state.entities.filter(
+    (e) => e.kind === "storm-beacon" && e.owner === owner && e.health > 0,
+  );
+}
+
+/**
+ * Whether `owner` may call a storm from `beaconId` now. Shared by command
+ * validation, execution (without queued commands), the button and the opponent.
+ */
+export function stormAvailability(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+  beaconId: unknown,
+  includeQueued = true,
+): CommandResult {
+  const beacon = state.entities.find(
+    (e) =>
+      e.id === beaconId &&
+      e.kind === "storm-beacon" &&
+      e.owner === owner &&
+      e.health > 0,
+  );
+  if (!beacon) return { ok: false, reason: "Select your Storm Beacon." };
+  if (beacon.construction > 0)
+    return {
+      ok: false,
+      reason: "The Storm Beacon is still under construction.",
+    };
+  if ((beacon.charge ?? 0) > 0)
+    return { ok: false, reason: "The Storm Beacon is still charging." };
+  if (
+    includeQueued &&
+    state.commands.some(
+      (c) =>
+        c.type === "storm-strike" &&
+        c.playerId === owner &&
+        c.beaconId === beaconId,
+    )
+  )
+    return { ok: false, reason: "A storm is already being called." };
+  return { ok: true };
+}
+
+export function validateStorm(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+  beaconId: unknown,
+  tileX: unknown,
+  tileY: unknown,
+): CommandResult {
+  if (!validStrikeTile(state as GameState, tileX, tileY))
+    return { ok: false, reason: "Choose a tile inside the battlefield." };
+  return stormAvailability(state, owner, beaconId);
+}
+
+/** Calls the storm: the beacon starts charging again and the square is marked. */
+export function scheduleStorm(state: GameState, command: StormCommand): void {
+  const { playerId: owner, beaconId, tileX, tileY } = command;
+  if (
+    !validStrikeTile(state, tileX, tileY) ||
+    !stormAvailability(state, owner, beaconId, false).ok
+  )
+    return;
+  const beacon = state.entities.find((e) => e.id === beaconId)!;
+  beacon.charge = STORM_CHARGE_TICKS;
+  state.storms.push({
+    owner,
+    beaconId,
+    tileX,
+    tileY,
+    impactTick: state.tick + STORM_WARNING_TICKS,
+  });
+}
+
+/** The `beacon` behavior: build, then charge until a storm is ready. */
+export function updateBeacon(beacon: Entity): void {
+  if (beacon.construction > 0) {
+    beacon.construction--;
+    return;
+  }
+  if ((beacon.charge ?? 0) > 0) beacon.charge = (beacon.charge ?? 0) - 1;
+}
+
+/**
+ * Lands every storm due this tick. It strikes units and buildings of both
+ * players on any tile of the square, including the headquarters; a storm
+ * already called still lands if its beacon is destroyed meanwhile.
+ */
+export function resolveStorms(
+  state: GameState,
+  observer?: DamageObserver,
+): void {
+  if (!state.storms.length) return;
+  state.storms = state.storms.filter((storm) => {
+    if (storm.impactTick !== state.tick) return true;
+    const tiles = stormTiles(state, storm.tileX, storm.tileY);
+    for (const target of state.entities)
+      if (
+        target.health > 0 &&
+        tiles.some(({ tileX, tileY }) => occupiesTile(target, tileX, tileY))
+      )
+        applyDamage(target, STORM_DAMAGE, observer);
+    const center = tileCenter(storm.tileX, storm.tileY);
+    state.events.push({
+      tick: state.tick,
+      type: "storm-impact",
+      entityId: storm.beaconId,
+      owner: storm.owner,
+      from: center,
+      to: center,
+    });
+    return false;
+  });
+}

@@ -25,6 +25,7 @@ import {
   shortcutAction,
 } from "./action-shortcuts";
 import { produceFromShortcut } from "./production";
+import { cancelStorm, handleStormClick, targetingStorm } from "./storm";
 import {
   assignControlGroup,
   controlGroupSlot,
@@ -137,6 +138,11 @@ export class BattlefieldInput {
       if (targetingAirstrike()) {
         cancelAirstrike();
         view.message = "Airstrike cancelled.";
+        return;
+      }
+      if (targetingStorm()) {
+        cancelStorm();
+        view.message = "Storm cancelled.";
         return;
       }
       if (placingBuilding()) {
@@ -281,7 +287,8 @@ export class BattlefieldInput {
     const destination = this.roundWorld(world);
     if (
       handlePlacementClick(start.button, Boolean(this.box), destination) ||
-      handleAirstrikeClick(start.button, Boolean(this.box), destination)
+      handleAirstrikeClick(start.button, Boolean(this.box), destination) ||
+      handleStormClick(start.button, Boolean(this.box), destination)
     ) {
       this.box = null;
       return;

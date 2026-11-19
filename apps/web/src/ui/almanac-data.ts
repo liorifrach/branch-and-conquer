@@ -69,6 +69,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "Your base. Produces every unit and receives crystal deliveries. If it falls, the match is lost.",
   turret:
     "A fixed gun that guards your base on its own. Place it where attacks arrive; it outranges a Sentinel but cannot move, so a large enough group still overwhelms it.",
+  "storm-beacon":
+    "Your late-game trump card. Once built it charges for three minutes, then calls a lightning storm on any 3×3 square of the map. Both sides see its countdown and the marked square, so the enemy can scatter, or rush to destroy it first.",
   "sniper-tower":
     "A lookout that covers far more ground than a Turret. It picks off lone raiders before they get close, which suits guarding Harvesters, but its long reload leaves an opening: a group that rushes it between shots destroys it.",
 };

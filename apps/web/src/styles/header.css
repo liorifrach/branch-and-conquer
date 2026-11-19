@@ -152,3 +152,36 @@ kbd {
   color: #8b9d8a;
   letter-spacing: 0.6px;
 }
+.storm-status {
+  display: flex;
+  flex-shrink: 1;
+  gap: 6px;
+  min-width: 0;
+}
+.storm-status[hidden] {
+  display: none;
+}
+.storm-chip {
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font-size: 11px;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: #d8e4cf;
+}
+.storm-chip.owner-0 {
+  border-color: #73c8f5aa;
+}
+.storm-chip.owner-1 {
+  border-color: #f57d68aa;
+}
+.storm-chip.ready {
+  background: #f57d6833;
+  color: #fff2d6;
+  font-weight: 600;
+}
+.storm-chip.owner-0.ready {
+  background: #73c8f533;
+}

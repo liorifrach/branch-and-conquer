@@ -10,6 +10,7 @@ import { fullscreenButton } from "./fullscreen";
 import { settingsDialog } from "./settings-dialog";
 import { almanacDialog } from "./almanac";
 import { researchButton } from "./research-button";
+import { stormButton } from "./storm-status";
 import { damageStat } from "./selection-damage";
 import { classesStat } from "./selection-classes";
 import { SELECT_ARMY_SHORTCUT } from "../input/action-shortcuts";
@@ -22,6 +23,7 @@ export function mountLayout(root: HTMLElement): void {
     <div class="operation"><span class="live-dot"></span> SKIRMISH <span class="divider">/</span> VERDANT DIVIDE</div>
     <div class="resources"><span class="credit-icon" aria-hidden="true">◆</span><strong id="credits">360</strong><span>CREDITS</span></div>
     <div class="match-clock"><span>TIME</span><span id="match-time" aria-label="Elapsed match time">00:00</span></div>
+    <div id="storm-status" class="storm-status" role="status" aria-label="Storm Beacons" hidden></div>
     <div class="top-actions">${idleHarvestersButton()}<button id="help" class="icon-button" title="How to play" aria-label="How to play">?</button><button id="audio" class="icon-button" aria-pressed="true" aria-label="Toggle sound" title="Toggle sound">♪</button><button id="pause" class="small-button">Pause <kbd>SPACE</kbd></button></div>
   </header>
   <main class="command-layout">
@@ -49,7 +51,7 @@ export function mountLayout(root: HTMLElement): void {
         ${damageStat()}
         ${classesStat()}
         <p id="selection-ability" class="selection-ability" hidden></p>
-        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button><button id="airstrike" aria-pressed="false" hidden><span>Airstrike</span><span>◆ ${AIRSTRIKE_COST}</span></button>${researchButton()}${buildButtons()}${returnCargoButton()}${sellButton()}</div>
+        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button><button id="airstrike" aria-pressed="false" hidden><span>Airstrike</span><span>◆ ${AIRSTRIKE_COST}</span></button>${researchButton()}${stormButton()}${buildButtons()}${returnCargoButton()}${sellButton()}</div>
       </section>
       <section class="production-panel">
         <div class="section-heading"><h2>Base production</h2><span id="population">4 / 60</span></div>

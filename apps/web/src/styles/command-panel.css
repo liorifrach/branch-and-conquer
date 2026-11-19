@@ -152,6 +152,7 @@
 #place-mine,
 #airstrike,
 #research-sentinel-weapons,
+#call-storm,
 .build-button,
 #cancel-build,
 #repair,
@@ -452,4 +453,8 @@
   line-height: 1.35;
   margin: 0.25rem 0;
   font-variant-numeric: tabular-nums;
+}
+#call-storm.active {
+  border-color: #ffd27a;
+  box-shadow: inset 0 0 0 1px #ffd27a66;
 }

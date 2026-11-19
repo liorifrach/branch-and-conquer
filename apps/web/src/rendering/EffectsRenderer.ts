@@ -174,12 +174,15 @@ export class EffectsRenderer {
         !view.paused &&
         (event.type === "shot" ||
           event.type === "destroyed" ||
-          event.type === "produced")
+          event.type === "produced" ||
+          event.type === "storm-impact")
       )
         sound(
           event.type === "shot" && (heavy || artillery)
             ? "heavy-shot"
-            : event.type,
+            : event.type === "storm-impact"
+              ? "storm"
+              : event.type,
         );
     }
     // step() has finished every tick before state.tick when rendering begins.

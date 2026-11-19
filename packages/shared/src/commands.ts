@@ -16,6 +16,12 @@ export type GameCommand =
       tileY: number;
     })
   | (CommandBase & {
+      type: "storm-strike";
+      beaconId: number;
+      tileX: number;
+      tileY: number;
+    })
+  | (CommandBase & {
       type: "move" | "attack-move";
       entityIds: number[];
       destination: Point;

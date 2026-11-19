@@ -6,6 +6,7 @@ import { harvesting } from "./harvesting";
 import { move } from "./movement";
 import { updateCombatUnit } from "./combat";
 import { updateDefense } from "./defense";
+import { updateBeacon } from "./storms";
 function updateHarvester(state: GameState, entity: Entity): void {
   if (entity.order.type === "harvest" || entity.order.type === "return-cargo")
     harvesting(state, entity);
@@ -30,6 +31,7 @@ const behaviors: Record<
   harvest: updateHarvester,
   stationary: () => {},
   defense: updateDefense,
+  beacon: (_state, entity) => updateBeacon(entity),
 };
 export function updateUnit(
   state: GameState,

@@ -6,6 +6,7 @@ import { updateUnit } from "./systems/units";
 import { resolveOutcome } from "./systems/outcome";
 import { resolveMines } from "./systems/mines";
 import { resolveAirstrikes } from "./systems/airstrikes";
+import { resolveStorms } from "./systems/storms";
 import { resolveRepairs } from "./buildings/repair";
 
 export function step(state: GameState, observer?: DamageObserver): void {
@@ -21,6 +22,7 @@ export function step(state: GameState, observer?: DamageObserver): void {
   resolveRepairs(state);
   resolveMines(state, observer);
   resolveAirstrikes(state, observer);
+  resolveStorms(state, observer);
   resolveOutcome(state);
   state.events = state.events.filter((e) => state.tick - e.tick < 40);
   state.tick++;

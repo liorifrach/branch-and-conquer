@@ -5,7 +5,7 @@ import type {
   PlayerId,
   Point,
 } from "@bac/shared";
-import { DEFINITIONS, tileCenter } from "@bac/content";
+import { DEFINITIONS, STORM_CHARGE_TICKS, tileCenter } from "@bac/content";
 import { distance } from "./geometry";
 
 export function spawnEntity(
@@ -42,6 +42,7 @@ export function spawnEntity(
     repair: null,
     nextRepairTick: 0,
     nextHealTick: 0,
+    ...(def.behavior === "beacon" && { charge: STORM_CHARGE_TICKS }),
   };
   state.entities.push(entity);
   return entity;

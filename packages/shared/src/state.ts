@@ -29,7 +29,8 @@ export interface BattleEvent {
     | "crystal-pickup"
     | "airstrike-impact"
     | "heal"
-    | "heal-pulse";
+    | "heal-pulse"
+    | "storm-impact";
   /** Captured on the damage tick. Older snapshots have position-only shots. */
   hit?: {
     shooterKind: EntityKind;
@@ -57,8 +58,20 @@ export interface AirstrikeFlight {
   startTick: number;
 }
 
+/** A storm called from a Storm Beacon, visible to both players until it lands. */
+export interface StormStrike {
+  owner: PlayerId;
+  beaconId: number;
+  /** Centre tile of the struck square. */
+  tileX: number;
+  tileY: number;
+  /** The tick on which damage resolves. */
+  impactTick: number;
+}
+
 export interface GameState {
   airstrikes: AirstrikeFlight[];
+  storms: StormStrike[];
   mines: CrystalMine[];
   version: 1;
   seed: number;

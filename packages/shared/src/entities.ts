@@ -9,10 +9,12 @@ export type EntityKind =
   | "harvester"
   | "turret"
   | "sniper-tower"
-  | "medic";
+  | "medic"
+  | "storm-beacon";
 
 /** Stationary kinds that occupy tiles and block movement. */
-export type BuildingKind = "headquarters" | "turret" | "sniper-tower";
+export type BuildingKind =
+  "headquarters" | "turret" | "sniper-tower" | "storm-beacon";
 
 /** Mobile kinds produced at the headquarters. */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;
@@ -30,8 +32,11 @@ export interface UnitDefinition {
   name: string;
   description: string;
   category: "unit" | "building";
-  /** `defense` fires at enemies in range and never moves. */
-  behavior: "combat" | "harvest" | "stationary" | "defense";
+  /**
+   * `defense` fires at enemies in range and never moves; `beacon` charges a
+   * storm its owner can call anywhere on the map.
+   */
+  behavior: "combat" | "harvest" | "stationary" | "defense" | "beacon";
   health: number;
   cost: number;
   buildTicks: number;
@@ -97,4 +102,9 @@ export interface Entity extends Point {
   nextRepairTick: number;
   /** First tick at which a healer's pulse may heal this unit again. */
   nextHealTick: number;
+  /**
+   * Storm Beacons only: ticks left until the next storm can be called. It
+   * starts counting once construction completes and is 0 when ready.
+   */
+  charge?: number;
 }

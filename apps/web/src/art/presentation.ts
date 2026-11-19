@@ -8,6 +8,7 @@ import { drawTurret } from "./units/turret";
 import { drawSniperTower } from "./units/sniper-tower";
 import { drawMedic } from "./units/medic";
 import { drawArtillery } from "./units/artillery";
+import { drawStormBeacon } from "./units/storm-beacon";
 
 interface EntityPresentation {
   draw(context: CanvasRenderingContext2D, accent: string): void;
@@ -112,6 +113,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     barrel: { pivotY: 13, length: 30, width: 4 },
     reloadRing: true,
     tracer: "heavy",
+    wreckSmoke: true,
+  },
+  "storm-beacon": {
+    draw: drawStormBeacon,
+    textureSize: 160,
+    displaySize: 136,
+    selectionRadius: 52,
+    hitRadius: 1350,
+    symbol: "ϟ",
     wreckSmoke: true,
   },
 };

@@ -8,6 +8,7 @@ export { tileCenter } from "./coordinates";
 export { createBattlefield } from "./maps/verdant-divide";
 export * from "./rules";
 export * from "./airstrikes";
+export * from "./storm";
 export * from "./buildings";
 export * from "./healing";
 export * from "./upgrades";

@@ -1,5 +1,6 @@
 import { MAX_WAYPOINTS } from "./orders";
 import { TILE, type GameState } from "@bac/shared";
+import { STORM_CHARGE_TICKS, STORM_WARNING_TICKS } from "@bac/content";
 import { DEFINITIONS } from "@bac/content";
 import { restoreResearch } from "./research";
 
@@ -61,6 +62,27 @@ export function restore(snapshot: string): GameState {
   if (!Object.hasOwn(state, "airstrikes")) state.airstrikes = [];
   if (!Array.isArray(state.airstrikes))
     throw new Error("Invalid pending airstrikes");
+  // Version 1 snapshots made before Storm Beacons have no storm list.
+  if (!Object.hasOwn(state, "storms")) state.storms = [];
+  if (
+    !Array.isArray(state.storms) ||
+    !state.storms.every(
+      (s) =>
+        s &&
+        (s.owner === 0 || s.owner === 1) &&
+        Number.isSafeInteger(s.beaconId) &&
+        Number.isSafeInteger(s.tileX) &&
+        s.tileX >= 0 &&
+        s.tileX < state.map.width &&
+        Number.isSafeInteger(s.tileY) &&
+        s.tileY >= 0 &&
+        s.tileY < state.map.height &&
+        Number.isSafeInteger(s.impactTick) &&
+        s.impactTick >= state.tick &&
+        s.impactTick <= state.tick + STORM_WARNING_TICKS,
+    )
+  )
+    throw new Error("Invalid pending storms");
   // Version 1 snapshots made before building placement lack construction state.
   for (const entity of state.entities) {
     if (
@@ -110,6 +132,18 @@ export function restore(snapshot: string): GameState {
       entity.nextHealTick < 0
     )
       throw new Error("Unsupported or invalid snapshot");
+  }
+  for (const entity of state.entities) {
+    // Only Storm Beacons charge; their charge is a tick count in range.
+    const beacon = entity.kind === "storm-beacon";
+    if (
+      beacon
+        ? !Number.isSafeInteger(entity.charge) ||
+          entity.charge! < 0 ||
+          entity.charge! > STORM_CHARGE_TICKS
+        : Object.hasOwn(entity, "charge")
+    )
+      throw new Error("Invalid Storm Beacon charge");
   }
   restoreProductionIds(state);
   for (const player of state.players) player.nextBuildTick ??= 0;

@@ -8,6 +8,7 @@ import {
   type PlayerId,
 } from "@bac/shared";
 import {
+  BUILD_LIMIT,
   BUILD_RADIUS_TILES,
   DEFINITIONS,
   FOOTPRINT,
@@ -227,6 +228,17 @@ export function buildReadiness(
     return { ok: false, reason: "Unknown building type." };
   if (!headquarters(state, owner))
     return { ok: false, reason: "Your headquarters is required." };
+  const limit = BUILD_LIMIT[kind];
+  if (
+    limit !== undefined &&
+    state.entities.filter(
+      (e) => e.kind === kind && e.owner === owner && e.health > 0,
+    ).length >= limit
+  )
+    return {
+      ok: false,
+      reason: `You can have only ${limit} ${DEFINITIONS[kind].name}.`,
+    };
   const cooldown = buildCooldownRemaining(state, owner);
   if (cooldown > 0)
     return {
