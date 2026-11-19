@@ -42,6 +42,12 @@ export interface CrystalMine {
   tileY: number;
 }
 
+export interface Trench {
+  owner: PlayerId;
+  tileX: number;
+  tileY: number;
+}
+
 export interface AirstrikeFlight {
   owner: PlayerId;
   headquartersId: number;
@@ -53,6 +59,7 @@ export interface AirstrikeFlight {
 export interface GameState {
   airstrikes: AirstrikeFlight[];
   mines: CrystalMine[];
+  trenches: Trench[];
   version: 1;
   seed: number;
   randomState: number;

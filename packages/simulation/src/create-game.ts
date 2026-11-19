@@ -25,6 +25,7 @@ export function createGame(seed = 2026): GameState {
     events: [],
     outcome: "playing",
     mines: [],
+    trenches: [],
     airstrikes: [],
   };
   for (const owner of [0, 1] as const) {

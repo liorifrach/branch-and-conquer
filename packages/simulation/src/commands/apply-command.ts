@@ -6,6 +6,7 @@ import { applyMoveOrders } from "./move-orders";
 import { applyRally } from "./rally";
 import { productionRefund } from "../systems/production";
 import { placeMine } from "../systems/mines";
+import { digTrench } from "../systems/trenches";
 
 import { scheduleAirstrike } from "../systems/airstrikes";
 import { cancelBuilding, placeBuilding } from "../buildings/construction";
@@ -18,6 +19,7 @@ import { applyReturnCargo } from "./return-cargo";
 export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "place-mine")
     return placeMine(state, command.playerId, command.sentinelId);
+  if (command.type === "dig-trench") return digTrench(state, command);
   if (command.type === "airstrike") return scheduleAirstrike(state, command);
   if (command.type === "research") return startResearch(state, command);
   if (command.type === "set-rally") return applyRally(state, command);

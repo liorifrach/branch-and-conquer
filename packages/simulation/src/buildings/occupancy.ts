@@ -55,7 +55,10 @@ export function blockedByStructure(
   x: number,
   y: number,
 ): boolean {
-  return structureAt(state, x, y) !== undefined;
+  return (
+    structureAt(state, x, y) !== undefined ||
+    state.trenches.some((t) => t.tileX === x && t.tileY === y)
+  );
 }
 
 export function structureAt(
