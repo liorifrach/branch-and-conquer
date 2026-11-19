@@ -9,20 +9,20 @@ test("shows lakes, forests, and mud on the map, displays speed penalties in HUD,
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
 
-  // Verify the live map state includes lakes (2), forests (4), and mud (5).
+  // Verify the live map state includes lakes (2), dense forest (4), sparse forest (6), and mud (7).
   const counts = await page.evaluate(() => {
     const terrain = window.__BAC__!.snapshot().state.map.terrain;
     return {
       lakes: terrain.filter((t) => t === 2).length,
-      forests: terrain.filter((t) => t === 4).length,
-      mud: terrain.filter((t) => t === 5).length,
+      forests: terrain.filter((t) => t === 6).length,
+      mud: terrain.filter((t) => t === 7).length,
     };
   });
   expect(counts.lakes).toBeGreaterThan(0);
   expect(counts.forests).toBeGreaterThan(0);
   expect(counts.mud).toBeGreaterThan(0);
 
-  // Move a Sentinel onto the nearby forest grove at (4, 21) and verify HUD penalty label.
+  // Move a Sentinel onto the sparse forest and verify HUD penalty label.
   await page.evaluate(async () => {
     const session = "/src/game/session.ts";
     const { view } = await import(/* @vite-ignore */ session);
@@ -30,15 +30,16 @@ test("shows lakes, forests, and mud on the map, displays speed penalties in HUD,
       (e: { owner: number; kind: string }) =>
         e.owner === 0 && e.kind === "soldier",
     )!;
-    sentinel.x = 4 * 1000 + 500;
-    sentinel.y = 21 * 1000 + 500;
+    const tile = view.state.map.terrain.indexOf(6);
+    sentinel.x = ((tile % view.state.map.width) + 0.5) * 1000;
+    sentinel.y = (Math.floor(tile / view.state.map.width) + 0.5) * 1000;
     view.selected = [sentinel.id];
   });
   await expect(page.locator("#selection-description")).toContainText(
-    "In forest (−30% speed)",
+    "In sparse forest (−30% speed)",
   );
 
-  // Move the same Sentinel onto the mud patch at (23, 3) and verify HUD penalty label.
+  // Move the same Sentinel onto the mud patch and verify HUD penalty label.
   await page.evaluate(async () => {
     const session = "/src/game/session.ts";
     const { view } = await import(/* @vite-ignore */ session);
@@ -46,8 +47,9 @@ test("shows lakes, forests, and mud on the map, displays speed penalties in HUD,
       (e: { owner: number; kind: string }) =>
         e.owner === 0 && e.kind === "soldier",
     )!;
-    sentinel.x = 23 * 1000 + 500;
-    sentinel.y = 3 * 1000 + 500;
+    const tile = view.state.map.terrain.indexOf(7);
+    sentinel.x = ((tile % view.state.map.width) + 0.5) * 1000;
+    sentinel.y = (Math.floor(tile / view.state.map.width) + 0.5) * 1000;
     view.selected = [sentinel.id];
   });
   await expect(page.locator("#selection-description")).toContainText(

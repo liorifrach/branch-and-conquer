@@ -3,6 +3,7 @@ import { AttackAlertDisplay } from "./attack-alert-display";
 import {
   TERRAIN_FOREST,
   TERRAIN_LAKE,
+  TERRAIN_SPARSE_FOREST,
   TERRAIN_MUD,
   TERRAIN_ROCK,
   TILE,
@@ -103,21 +104,22 @@ export class Minimap {
     const c = layer.getContext("2d")!;
     c.fillStyle = "#3d5638";
     c.fillRect(0, 0, layer.width, layer.height);
+    const colors: Record<number, string> = {
+      [TERRAIN_ROCK]: "#8b9686",
+      [TERRAIN_LAKE]: "#225a75",
+      3: "#b79e76",
+      [TERRAIN_FOREST]: "#244222",
+      [TERRAIN_SPARSE_FOREST]: "#65834c",
+      [TERRAIN_MUD]: "#72543a",
+    };
     for (let y = 0; y < map.height; y++)
       for (let x = 0; x < map.width; x++) {
-        const tile = map.terrain[y * map.width + x];
-        if (tile === 0) continue;
-        c.fillStyle =
-          tile === TERRAIN_LAKE
-            ? "#3b82a6"
-            : tile === TERRAIN_FOREST
-              ? "#214223"
-              : tile === TERRAIN_MUD
-                ? "#6e5236"
-                : tile === TERRAIN_ROCK
-                  ? "#8b9686"
-                  : "#8b9686";
-        c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+        const tile = map.terrain[y * map.width + x]!;
+        const color = colors[tile];
+        if (color) {
+          c.fillStyle = color;
+          c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+        }
       }
     return layer;
   }

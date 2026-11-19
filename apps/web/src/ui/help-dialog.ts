@@ -24,7 +24,7 @@ export function helpDialog(): string {
       <dt>Double-click unit</dt><dd>Select all visible units of the same type</dd>
       <dt>Shift + select</dt><dd>Add units to your selection</dd>
       <dt>Tank</dt><dd>A heavy armored unit. It costs more and takes longer to build than a Sentinel, but hits harder.</dd>
-      <dt>Lakes, forests, and mud</dt><dd>Lakes block ground units and construction, though units can fire across them. Forests slow ground movement by 30% and mud slows it by 45%. Construction requires open ground. Units choose routes by tile count, so they may cross slow terrain.</dd>
+      <dt>Lakes, forests, and mud</dt><dd>Lakes block ground units and construction, though units can fire across them. Dense forest blocks ground movement. Sparse forests slow ground movement by 30% and mud slows it by 45%. Construction requires open ground. Units choose routes by tile count, so they may cross slow terrain.</dd>
       <dt>Artillery</dt><dd>Train a mobile siege gun to hit enemy units and buildings across the map, wherever one of your units or buildings currently sees them. Right-click an enemy to prioritize it.</dd>
       <dt>Shielded Sentinel</dt><dd>A heavy combat unit with a one-use energy shield.</dd>
       <dt>Place mine</dt><dd>Select one Sentinel to place a mine hidden from the enemy on its tile for 50 credits. Each team can have four. The first enemy unit on the tile takes 45 damage and the mine disappears.</dd>

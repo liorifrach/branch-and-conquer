@@ -1,6 +1,5 @@
 import {
-  TERRAIN_FOREST,
-  TERRAIN_LAKE,
+  TERRAIN_SPARSE_FOREST,
   TERRAIN_MUD,
   type Battlefield,
 } from "@bac/shared";
@@ -84,39 +83,6 @@ function drawMud(
   }
 }
 
-function drawLakes(
-  c: CanvasRenderingContext2D,
-  map: Battlefield,
-  random: () => number,
-): void {
-  const { width, height, terrain } = map;
-  // Pass 1: organic sandy shoreline across the whole lake
-  drawConnectedBlob(c, map, TERRAIN_LAKE, 0.62, "#9c9472");
-  // Pass 2: shallow turquoise water
-  drawConnectedBlob(c, map, TERRAIN_LAKE, 0.52, "#2d708e");
-  // Pass 3: deeper center blue
-  drawConnectedBlob(c, map, TERRAIN_LAKE, 0.38, "#1c4d6b");
-
-  // Pass 4: subtle horizontal wave highlights across the water
-  c.strokeStyle = "rgba(186, 228, 245, 0.36)";
-  c.lineWidth = 1.4;
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      if (terrain[y * width + x] !== TERRAIN_LAKE) continue;
-      const cx = (x + 0.5) * TILE_PIXELS;
-      const cy = (y + 0.5) * TILE_PIXELS;
-      for (let i = 0; i < 2; i++) {
-        const rx = cx + (random() - 0.5) * 20;
-        const ry = cy + (random() - 0.5) * 18;
-        c.beginPath();
-        c.moveTo(rx - 7, ry);
-        c.quadraticCurveTo(rx, ry - 1.5, rx + 7, ry);
-        c.stroke();
-      }
-    }
-  }
-}
-
 function drawForests(
   c: CanvasRenderingContext2D,
   map: Battlefield,
@@ -125,7 +91,7 @@ function drawForests(
   const { width, height, terrain } = map;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      if (terrain[y * width + x] !== TERRAIN_FOREST) continue;
+      if (terrain[y * width + x] !== TERRAIN_SPARSE_FOREST) continue;
       const cx = (x + 0.5) * TILE_PIXELS;
       const cy = (y + 0.5) * TILE_PIXELS;
 
@@ -135,11 +101,11 @@ function drawForests(
       c.arc(cx, cy, TILE_PIXELS * 0.58, 0, Math.PI * 2);
       c.fill();
 
-      // 3 layered tree canopies per forest tile
-      for (let i = 0; i < 3; i++) {
+      // Small, separated canopies leave the traversable floor visible.
+      for (let i = 0; i < 2; i++) {
         const tx = cx + (random() - 0.5) * 20;
         const ty = cy + (random() - 0.5) * 18;
-        const r = 8 + random() * 4.5;
+        const r = 5 + random() * 3;
 
         // Ground shadow
         c.fillStyle = "rgba(14, 24, 14, 0.42)";
@@ -183,6 +149,5 @@ export function drawTerrainFeatures(
   random: () => number,
 ): void {
   drawMud(c, map, random);
-  drawLakes(c, map, random);
   drawForests(c, map, random);
 }

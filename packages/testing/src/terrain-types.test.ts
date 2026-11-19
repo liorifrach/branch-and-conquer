@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   TERRAIN_FOREST,
+  TERRAIN_SPARSE_FOREST,
   TERRAIN_LAKE,
   TERRAIN_MUD,
   TERRAIN_OPEN,
@@ -10,6 +11,8 @@ import {
   createGame,
   findPath,
   placementCheck,
+  restore,
+  serialize,
   spawnEntity,
   step,
   submitCommand,
@@ -30,12 +33,50 @@ describe("new terrain types (lakes, forests, mud)", () => {
     }
     expect(terrain.includes(TERRAIN_LAKE)).toBe(true);
     expect(terrain.includes(TERRAIN_FOREST)).toBe(true);
+    expect(terrain.includes(TERRAIN_SPARSE_FOREST)).toBe(true);
     expect(terrain.includes(TERRAIN_MUD)).toBe(true);
+  });
+
+  it("keeps dense groves closed and sparse woodland and bridge tiles open", () => {
+    const state = createGame();
+    for (const [tile, allowed] of [
+      [TERRAIN_FOREST, false],
+      [TERRAIN_SPARSE_FOREST, true],
+      [3, true],
+    ] as const) {
+      const index = state.map.terrain.indexOf(tile);
+      expect(index).toBeGreaterThanOrEqual(0);
+      expect(
+        walkable(
+          state,
+          index % state.map.width,
+          Math.floor(index / state.map.width),
+        ),
+      ).toBe(allowed);
+    }
+  });
+
+  it("restores the slow forest and mud meaning of the 40×28 prototype", () => {
+    const state = createGame();
+    Object.assign(state.map, {
+      width: 40,
+      height: 28,
+      terrain: Array(40 * 28).fill(0),
+    });
+    state.explored = [Array(40 * 28).fill(0), Array(40 * 28).fill(0)];
+    state.map.terrain[0] = 4;
+    state.map.terrain[1] = 5;
+    expect(restore(serialize(state)).map.terrain.slice(0, 2)).toEqual([
+      TERRAIN_SPARSE_FOREST,
+      TERRAIN_MUD,
+    ]);
   });
 
   it("blocks ground movement on lakes while letting units route around and shoot across", () => {
     const state = createGame(2);
-    // Lake at (11..13, 2..3)
+    state.map.terrain.fill(TERRAIN_OPEN);
+    for (let y = 2; y <= 4; y++)
+      state.map.terrain[y * state.map.width + 12] = TERRAIN_LAKE;
     expect(state.map.terrain[2 * state.map.width + 12]).toBe(TERRAIN_LAKE);
     expect(walkable(state, 12, 2)).toBe(false);
 
@@ -80,7 +121,7 @@ describe("new terrain types (lakes, forests, mud)", () => {
     };
 
     const openDist = measureDistance(TERRAIN_OPEN);
-    const forestDist = measureDistance(TERRAIN_FOREST);
+    const forestDist = measureDistance(TERRAIN_SPARSE_FOREST);
     const mudDist = measureDistance(TERRAIN_MUD);
 
     expect(forestDist).toBeLessThan(openDist);
@@ -91,11 +132,11 @@ describe("new terrain types (lakes, forests, mud)", () => {
   it("forbids building placement on lakes, forests, and mud", () => {
     const state = createGame(4);
     state.players[0].credits = 2000;
-    // Place test tiles within 8 tiles of Blue HQ (5, 13)
+    // All sample sites are inside the Blue HQ construction radius.
     const samples: [number, number, number][] = [
-      [10, 11, TERRAIN_LAKE],
-      [10, 12, TERRAIN_FOREST],
-      [10, 13, TERRAIN_MUD],
+      [12, 36, TERRAIN_LAKE],
+      [12, 37, TERRAIN_SPARSE_FOREST],
+      [12, 38, TERRAIN_MUD],
     ];
     for (const [x, y, kind] of samples) {
       state.map.terrain[y * state.map.width + x] = kind;

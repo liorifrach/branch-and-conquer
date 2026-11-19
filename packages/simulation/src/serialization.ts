@@ -1,5 +1,10 @@
 import { MAX_WAYPOINTS } from "./orders";
-import { TILE, type GameState } from "@bac/shared";
+import {
+  TERRAIN_SPARSE_FOREST,
+  TERRAIN_MUD,
+  TILE,
+  type GameState,
+} from "@bac/shared";
 import { revealVision, unexplored } from "./systems/vision";
 import { DEFINITIONS } from "@bac/content";
 import { restoreResearch } from "./research";
@@ -56,6 +61,11 @@ export function restore(snapshot: string): GameState {
     !Number.isSafeInteger(state.tick)
   )
     throw new Error("Unsupported or invalid snapshot");
+  // The earlier 40×28 terrain prototype used 4 for slow forest and 5 for mud.
+  if (state.map.width === 40 && state.map.height === 28)
+    state.map.terrain = state.map.terrain.map((tile) =>
+      tile === 4 ? TERRAIN_SPARSE_FOREST : tile === 5 ? TERRAIN_MUD : tile,
+    );
   // Version 1 snapshots made before mine placement have no mine list.
   if (!Object.hasOwn(state, "mines")) state.mines = [];
   if (!Array.isArray(state.mines)) throw new Error("Invalid mine list");

@@ -7,13 +7,17 @@ export const TERRAIN_ROCK = 1;
 export const TERRAIN_LAKE = 2;
 /** 3 is reserved for road tiles in the expanded map (#137). */
 export const TERRAIN_FOREST = 4;
-export const TERRAIN_MUD = 5;
+export const TERRAIN_BRIDGE = 3;
+export const TERRAIN_SPARSE_FOREST = 6;
+export const TERRAIN_MUD = 7;
 
 export type TerrainKind =
   | typeof TERRAIN_OPEN
   | typeof TERRAIN_ROCK
   | typeof TERRAIN_LAKE
   | typeof TERRAIN_FOREST
+  | typeof TERRAIN_BRIDGE
+  | typeof TERRAIN_SPARSE_FOREST
   | typeof TERRAIN_MUD;
 
 export type PlayerId = 0 | 1;

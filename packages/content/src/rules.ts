@@ -1,4 +1,9 @@
-import { TERRAIN_FOREST, TERRAIN_MUD, TERRAIN_OPEN } from "@bac/shared";
+import {
+  TERRAIN_BRIDGE,
+  TERRAIN_SPARSE_FOREST,
+  TERRAIN_MUD,
+  TERRAIN_OPEN,
+} from "@bac/shared";
 
 export const HARVEST_CAPACITY = 100;
 
@@ -22,20 +27,23 @@ export const MUD_SPEED_PERCENT = 55;
 /** True for terrain tiles ground units can walk across (open, forest, mud). */
 export function terrainPassable(tile: number): boolean {
   return (
-    tile === TERRAIN_OPEN || tile === TERRAIN_FOREST || tile === TERRAIN_MUD
+    tile === TERRAIN_OPEN ||
+    tile === TERRAIN_BRIDGE ||
+    tile === TERRAIN_SPARSE_FOREST ||
+    tile === TERRAIN_MUD
   );
 }
 
 /** Deterministic movement speed multiplier (percentage) for a terrain tile. */
 export function terrainSpeedPercent(tile: number): number {
-  if (tile === TERRAIN_FOREST) return FOREST_SPEED_PERCENT;
+  if (tile === TERRAIN_SPARSE_FOREST) return FOREST_SPEED_PERCENT;
   if (tile === TERRAIN_MUD) return MUD_SPEED_PERCENT;
   return 100;
 }
 
 /** Short HUD label for slowing terrain, or null on open ground. */
 export function terrainLabel(tile: number): string | null {
-  if (tile === TERRAIN_FOREST) return "In forest (−30% speed)";
+  if (tile === TERRAIN_SPARSE_FOREST) return "In sparse forest (−30% speed)";
   if (tile === TERRAIN_MUD) return "In mud (−45% speed)";
   return null;
 }
