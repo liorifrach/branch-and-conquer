@@ -10,6 +10,7 @@ import { SmokeTracker, drawSmoke } from "./smoke";
 import { RallyRenderer } from "./RallyRenderer";
 import { drawMines } from "./mines";
 import { drawAirstrikes } from "./airstrikes";
+import { RainOverlay } from "./rain";
 import { TerrainRenderer } from "./TerrainRenderer";
 import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
@@ -27,6 +28,7 @@ export class BattlefieldRenderer {
   private readonly effects = new EffectsRenderer();
   private readonly smoke = new SmokeTracker();
   private readonly rally = new RallyRenderer();
+  private readonly rain: RainOverlay;
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
     this.ground = createGround(scene, view.state.map, view.state.seed);
@@ -35,6 +37,7 @@ export class BattlefieldRenderer {
     this.groundMarks = scene.add.graphics().setDepth(-0.5);
     this.entities = new EntityRenderer(scene);
     this.health = new HealthOverlay(scene);
+    this.rain = new RainOverlay(scene);
   }
   render(
     previousPositions: ReadonlyMap<number, PreviousPosition>,
@@ -136,6 +139,7 @@ export class BattlefieldRenderer {
     this.health.render(state, previousPositions, interpolation, g);
     this.effects.render(state, g);
     drawAirstrikes(g, state, interpolation);
+    this.rain.render(state, state.tick + interpolation);
   }
   reset(): void {
     this.entities.reset();
@@ -146,5 +150,6 @@ export class BattlefieldRenderer {
     this.scene.textures.remove("battlefield");
     this.ground = createGround(this.scene, view.state.map, view.state.seed);
     this.terrain.reset(view.state.map, view.state.seed);
+    this.rain.reset();
   }
 }

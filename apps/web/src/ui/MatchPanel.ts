@@ -3,6 +3,11 @@ import { DEFINITIONS, POPULATION_LIMIT } from "@bac/content";
 import { view } from "../game/session";
 import { $ } from "./dom";
 import { formatMatchTime } from "./match-summary";
+import {
+  RAIN_SPEED_PERCENT,
+  raining,
+  ticksUntilWeatherChange,
+} from "@bac/content";
 import { showResult } from "./result-screen";
 import { updateIdleHarvestersButton } from "./idle-harvesters-button";
 export class MatchPanel {
@@ -10,6 +15,13 @@ export class MatchPanel {
     updateIdleHarvestersButton(units);
     $("credits").textContent = state.players[0].credits.toLocaleString();
     $("match-time").textContent = formatMatchTime(state.tick);
+    const wet = raining(state.tick);
+    const change = formatMatchTime(ticksUntilWeatherChange(state.tick));
+    const weather = $("weather");
+    weather.classList.toggle("raining", wet);
+    weather.textContent = wet
+      ? `☂ Rain · −${100 - RAIN_SPEED_PERCENT}% speed · ${change}`
+      : `☀ Clear · rain in ${change}`;
     $("population").textContent = `${units.length} / ${POPULATION_LIMIT}`;
     $("army-count").textContent = String(
       units.filter((e) => DEFINITIONS[e.kind].damage > 0).length,

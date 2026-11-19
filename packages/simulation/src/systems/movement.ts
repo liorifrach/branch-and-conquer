@@ -1,5 +1,5 @@
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, RAIN_SPEED_PERCENT, raining } from "@bac/content";
 import { distance } from "../geometry";
 import { findPath, walkable } from "../pathfinding";
 import { isUnit } from "../buildings/occupancy";
@@ -55,7 +55,14 @@ export function move(
   )
     target = destination;
   const length = distance(entity, target);
-  const speed = Math.min(DEFINITIONS[entity.kind].speed, length);
+  // Rain slows every ground unit alike (content/src/weather.ts).
+  const base = DEFINITIONS[entity.kind].speed;
+  const speed = Math.min(
+    raining(state.tick)
+      ? Math.max(1, Math.floor((base * RAIN_SPEED_PERCENT) / 100))
+      : base,
+    length,
+  );
   const dx = Math.round(((target.x - entity.x) / Math.max(length, 1)) * speed);
   const dy = Math.round(((target.y - entity.y) / Math.max(length, 1)) * speed);
   const canOccupy = (x: number, y: number): boolean => {
