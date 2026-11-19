@@ -1,5 +1,6 @@
 import {
   TILE,
+  type ConstructibleKind,
   type Entity,
   type GameCommand,
   type GameState,
@@ -10,6 +11,8 @@ import {
   buildCooldownRemaining,
   buildReadiness,
   closestDeposit,
+  repairCheck,
+  repairPrice,
   siteCheck,
   tileOf,
 } from "@bac/simulation";
@@ -17,23 +20,24 @@ import type { DifficultyProfile } from "./profiles";
 
 export interface TurretPlan {
   command?: GameCommand;
-  /** Credits remaining for unit production on this tick after build or reserve. */
+  /** Credits remaining after ordering a tower (or unchanged if none built). */
   creditsLeft: number;
 }
 
-/** Picks a legal turret tile covering the headquarters front and nearby crystal lane. */
+/** Picks a legal defensive-tower tile covering the headquarters front and nearby crystal lane. */
 export function chooseTurretSite(
   state: Readonly<GameState>,
   playerId: PlayerId,
   hq: Entity,
   enemy: Entity,
-  turrets: readonly Entity[],
+  towers: readonly Entity[],
+  buildingKind: ConstructibleKind = "turret",
 ): { tileX: number; tileY: number } | undefined {
   const home = tileOf(hq);
   const dirX = Math.sign(enemy.x - hq.x) || -1;
   const deposit = closestDeposit(state as GameState, hq);
   const dirY = deposit ? Math.sign(deposit.y - hq.y) || 1 : 1;
-  const depositSideCovered = turrets.some((t) => (t.y - hq.y) * dirY > 0);
+  const depositSideCovered = towers.some((t) => (t.y - hq.y) * dirY > 0);
   const anchor = {
     x: home.tileX + 3 * dirX,
     y: home.tileY + (depositSideCovered ? -2 : 2) * dirY,
@@ -51,7 +55,7 @@ export function chooseTurretSite(
     ) {
       if (Math.hypot(x - home.tileX, y - home.tileY) > BUILD_RADIUS_TILES)
         continue;
-      const spaced = turrets.every(
+      const spaced = towers.every(
         (t) =>
           Math.hypot(Math.floor(t.x / TILE) - x, Math.floor(t.y / TILE) - y) >=
           2,
@@ -68,17 +72,17 @@ export function chooseTurretSite(
       a.x - b.x,
   );
   for (const candidate of candidates) {
-    if (siteCheck(state, playerId, "turret", candidate.x, candidate.y).ok)
+    if (siteCheck(state, playerId, buildingKind, candidate.x, candidate.y).ok)
       return { tileX: candidate.x, tileY: candidate.y };
   }
   return undefined;
 }
 
 /**
- * Decides whether to place or save for a defensive Turret using legal build rules.
- * Never reserves credits when no legal site exists, never builds while under
- * active home siege, builds from surplus when HQ is busy so unit production does
- * not stall, and subtracts turret cost only once on the tick ordered.
+ * Decides whether to place a defensive tower from surplus credits using legal build rules.
+ * Places a Turret first (anti-infantry) and a Sniper Tower second (anti-Tank, 7-tile range).
+ * Never reserves credits when no legal site exists, never builds while under active
+ * home siege, and subtracts tower cost only once on the tick ordered.
  */
 export function planTurretBuild(
   state: Readonly<GameState>,
@@ -87,40 +91,45 @@ export function planTurretBuild(
   enemy: Entity,
   harvesters: readonly Entity[],
   fighters: readonly Entity[],
-  turrets: readonly Entity[],
+  towers: readonly Entity[],
   profile: DifficultyProfile,
   creditsAvailable = state.players[playerId].credits,
   underSiege = false,
 ): TurretPlan {
-  // Require a larger standing army before investing in a second static Turret
-  // so early defense does not starve Red's mobile force.
-  const minFighters = profile.minFightersForTurret + turrets.length * 4;
-  const wantTurret =
+  const minFighters = profile.minFightersForTurret + towers.length * 4;
+  const wantTower =
     !underSiege &&
     profile.maxTurrets > 0 &&
-    harvesters.length >= profile.targetHarvesters &&
+    harvesters.length >= profile.openingHarvesters &&
     fighters.length >= minFighters &&
-    turrets.length < profile.maxTurrets &&
+    towers.length < profile.maxTurrets &&
     buildCooldownRemaining(state, playerId) === 0;
-  if (!wantTurret) return { creditsLeft: creditsAvailable };
+  if (!wantTower) return { creditsLeft: creditsAvailable };
 
-  const site = chooseTurretSite(state, playerId, hq, enemy, turrets);
+  const hasTurret = towers.some((t) => t.kind === "turret");
+  const buildingKind: ConstructibleKind = hasTurret ? "sniper-tower" : "turret";
+  const site = chooseTurretSite(
+    state,
+    playerId,
+    hq,
+    enemy,
+    towers,
+    buildingKind,
+  );
   if (!site) return { creditsLeft: creditsAvailable };
 
-  const cost = DEFINITIONS.turret.cost;
-  // Require enough surplus after HQ production/research (plus a small buffer
-  // when HQ is idle) so static defenses never stall Tanks or Medics.
+  const cost = DEFINITIONS[buildingKind].cost;
   const buffer = hq.queue.length > 0 ? 0 : DEFINITIONS.soldier.cost;
   if (
     creditsAvailable >= cost + buffer &&
-    buildReadiness(state, playerId, "turret").ok
+    buildReadiness(state, playerId, buildingKind).ok
   ) {
     return {
       command: {
         playerId,
         tick: state.tick,
         type: "build",
-        buildingKind: "turret",
+        buildingKind,
         tileX: site.tileX,
         tileY: site.tileY,
       },
@@ -128,4 +137,40 @@ export function planTurretBuild(
     };
   }
   return { creditsLeft: creditsAvailable };
+}
+
+/**
+ * Repairs finished defensive towers below 75% health using legal `repair`
+ * commands and normal repair costs/cooldowns (headquarters cannot be repaired).
+ */
+export function planBuildingRepairs(
+  state: Readonly<GameState>,
+  playerId: PlayerId,
+  towers: readonly Entity[],
+  creditsAvailable: number,
+): { commands: GameCommand[]; creditsLeft: number } {
+  const commands: GameCommand[] = [];
+  let remaining = creditsAvailable;
+  const damaged = towers.filter(
+    (b) =>
+      b.health > 0 && b.construction === 0 && b.health < b.maxHealth * 0.75,
+  );
+  damaged.sort(
+    (a, b) => a.health / a.maxHealth - b.health / b.maxHealth || a.id - b.id,
+  );
+
+  for (const building of damaged) {
+    const cost = repairPrice(building);
+    if (remaining < cost) continue;
+    if (!repairCheck(state, playerId, building.id).ok) continue;
+    commands.push({
+      playerId,
+      tick: state.tick,
+      type: "repair",
+      buildingId: building.id,
+    });
+    remaining -= cost;
+  }
+
+  return { commands, creditsLeft: remaining };
 }

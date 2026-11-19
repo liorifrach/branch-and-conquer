@@ -7,10 +7,11 @@ import {
 } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { distance, headquarters } from "@bac/simulation";
+import { planAirstrike } from "./airstrikes";
 import { DEFENSE_RADIUS, DIFFICULTY_PROFILES } from "./profiles";
 import { planHeadquartersProduction } from "./production";
 import { findHomeThreat, planHardCombatOrders } from "./raids";
-import { planTurretBuild } from "./turrets";
+import { planBuildingRepairs, planTurretBuild } from "./turrets";
 
 export { DIFFICULTIES, type Difficulty } from "@bac/shared";
 export {
@@ -23,9 +24,14 @@ export {
   RAID_SQUAD_SIZE,
   type DifficultyProfile,
 } from "./profiles";
+export { chooseAirstrikeTarget, planAirstrike } from "./airstrikes";
 export { chooseNextUnit, planHeadquartersProduction } from "./production";
 export { chooseRaidTarget, findHomeThreat, isHomeReady } from "./raids";
-export { chooseTurretSite, planTurretBuild } from "./turrets";
+export {
+  chooseTurretSite,
+  planBuildingRepairs,
+  planTurretBuild,
+} from "./turrets";
 
 /** Economy first, local defense, then increasingly frequent attacks. No hidden income. */
 export class SkirmishOpponent implements OpponentStrategy {
@@ -47,7 +53,9 @@ export class SkirmishOpponent implements OpponentStrategy {
     const fighters = units.filter(
       (e) => DEFINITIONS[e.kind].behavior === "combat",
     );
-    const turrets = units.filter((e) => e.kind === "turret");
+    const towers = units.filter(
+      (e) => e.kind === "turret" || e.kind === "sniper-tower",
+    );
 
     const threat = profile.defendHarvesters
       ? findHomeThreat(state, playerId, hq, harvesters)
@@ -65,6 +73,13 @@ export class SkirmishOpponent implements OpponentStrategy {
       profile,
     );
     result.push(...productionPlan.commands);
+    let surplus = productionPlan.creditsLeft;
+
+    if (profile.useRepairs) {
+      const repairPlan = planBuildingRepairs(state, playerId, towers, surplus);
+      result.push(...repairPlan.commands);
+      surplus = repairPlan.creditsLeft;
+    }
 
     const turretPlan = planTurretBuild(
       state,
@@ -73,12 +88,30 @@ export class SkirmishOpponent implements OpponentStrategy {
       enemy,
       harvesters,
       fighters,
-      turrets,
+      towers,
       profile,
-      productionPlan.creditsLeft,
+      surplus,
       Boolean(threat),
     );
     if (turretPlan.command) result.push(turretPlan.command);
+    surplus = turretPlan.creditsLeft;
+
+    const waitingForFirstTower =
+      !threat &&
+      profile.maxTurrets > 0 &&
+      towers.length === 0 &&
+      harvesters.length >= profile.openingHarvesters &&
+      fighters.length >= profile.minFightersForTurret;
+
+    if (
+      profile.useAirstrikes &&
+      !waitingForFirstTower &&
+      harvesters.length >= profile.openingHarvesters
+    ) {
+      const strikePlan = planAirstrike(state, playerId, hq, surplus);
+      if (strikePlan.command) result.push(strikePlan.command);
+      surplus = strikePlan.creditsLeft;
+    }
 
     const attack =
       state.tick >= profile.firstAttackTick &&

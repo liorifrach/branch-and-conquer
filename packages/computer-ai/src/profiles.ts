@@ -15,13 +15,15 @@ export const FIGHTERS_PER_TANK = 4;
 /** Combat squad size for Hard-mode Harvester/economy raids. */
 export const RAID_SQUAD_SIZE = 6;
 
-/** Maximum defensive Turrets built near headquarters in Hard mode. */
+/** Maximum defensive towers (Turret + Sniper Tower) built near HQ in Hard mode. */
 export const MAX_AI_TURRETS = 2;
 
 export interface DifficultyProfile {
   /** Simulation ticks between AI decision cycles. */
   decisionInterval: number;
-  /** Target number of Harvesters to maintain. */
+  /** Initial Harvester count reached before ramping combat production. */
+  openingHarvesters: number;
+  /** Target number of Harvesters to maintain once combat army is active. */
   targetHarvesters: number;
   /** Maximum items kept in the HQ production queue. */
   maxQueue: number;
@@ -33,11 +35,17 @@ export interface DifficultyProfile {
   maxMedics: number;
   /** Whether to research legal headquarters upgrades (Sentinel Weapons). */
   useResearch: boolean;
+  /** Whether to call legal headquarters airstrikes on clustered enemy targets. */
+  useAirstrikes: boolean;
+  /** Whether to repair damaged headquarters and defensive towers. */
+  useRepairs: boolean;
+  /** Whether to synchronize fast infantry/Medics with slower advancing Tanks. */
+  syncTankAdvance: boolean;
   /** Whether to scramble home defenders when Red's Harvesters are attacked. */
   defendHarvesters: boolean;
-  /** Maximum defensive Turrets built near headquarters (0 disables turrets). */
+  /** Maximum defensive towers built near headquarters (0 disables towers). */
   maxTurrets: number;
-  /** Minimum combat units before placing a Turret. */
+  /** Minimum combat units before placing a defensive tower. */
   minFightersForTurret: number;
   /** Earliest tick for periodic main-army assaults. */
   firstAttackTick: number;
@@ -54,12 +62,16 @@ export const DIFFICULTY_PROFILES: Readonly<
 > = {
   normal: {
     decisionInterval: 20,
+    openingHarvesters: 2,
     targetHarvesters: 2,
     maxQueue: 2,
     fightersPerTank: FIGHTERS_PER_TANK,
     fightersPerMedic: 0,
     maxMedics: 0,
     useResearch: false,
+    useAirstrikes: false,
+    useRepairs: false,
+    syncTankAdvance: false,
     defendHarvesters: false,
     maxTurrets: 0,
     minFightersForTurret: 0,
@@ -70,17 +82,21 @@ export const DIFFICULTY_PROFILES: Readonly<
   },
   hard: {
     decisionInterval: 10,
+    openingHarvesters: 3,
     targetHarvesters: 3,
-    maxQueue: 3,
+    maxQueue: 2,
     fightersPerTank: 3,
     fightersPerMedic: 5,
     maxMedics: 2,
     useResearch: true,
+    useAirstrikes: true,
+    useRepairs: true,
+    syncTankAdvance: true,
     defendHarvesters: true,
     maxTurrets: MAX_AI_TURRETS,
-    minFightersForTurret: 9,
+    minFightersForTurret: 5,
     firstAttackTick: 1800,
-    attackIntervalTicks: 400,
+    attackIntervalTicks: 340,
     minAttackForce: 6,
     raidSquadSize: RAID_SQUAD_SIZE,
   },

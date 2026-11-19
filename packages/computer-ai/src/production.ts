@@ -11,14 +11,14 @@ import type { DifficultyProfile } from "./profiles";
 
 export interface ProductionPlan {
   commands: GameCommand[];
-  /** Credits still free for optional spending (e.g. Turrets) without stalling HQ savings. */
+  /** Credits still free for optional spending (airstrikes, towers, repairs). */
   creditsLeft: number;
 }
 
 /**
  * Chooses the next unit to produce at HQ using only legal costs and visible state.
  * Normal keeps the exact `harvester -> tank -> soldier` rule.
- * Hard builds a 3-Harvester combined-arms army (Tanks, Medics, and upgraded Sentinels).
+ * Hard builds a 3->4 Harvester economy feeding Tanks, Medics, and upgraded Sentinels.
  */
 export function chooseNextUnit(
   hq: Entity,
@@ -31,7 +31,14 @@ export function chooseNextUnit(
   const totalOf = (kind: UnitKind) =>
     fighters.filter((e) => e.kind === kind).length + queued(kind);
 
-  if (harvesters.length + queued("harvester") < profile.targetHarvesters) {
+  const harvesterCount = harvesters.length + queued("harvester");
+  if (harvesterCount < profile.openingHarvesters) {
+    return "harvester";
+  }
+
+  // Scale up to 4 Harvesters once the first combined-arms wave is established
+  // so surplus income sustains airstrikes, towers, and repairs alongside HQ output.
+  if (harvesterCount < profile.targetHarvesters && fighters.length >= 9) {
     return "harvester";
   }
 
@@ -54,7 +61,8 @@ export function chooseNextUnit(
 
 /**
  * Plans legal HQ unit production and (on Hard) Sentinel Weapons research.
- * Keeps HQ producing nonstop and funds research from surplus credits.
+ * Keeps HQ producing nonstop, starts Sentinel Weapons early, and protects
+ * Tank/Harvester savings from optional tower/airstrike spending.
  */
 export function planHeadquartersProduction(
   state: Readonly<GameState>,
@@ -84,13 +92,12 @@ export function planHeadquartersProduction(
   }
 
   // On Hard, research Sentinel Weapons (+3 Sentinel damage) as soon as HQ is
-  // busy and the 3-Harvester economy is running, so the 600-tick upgrade
-  // finishes in time for the main push.
+  // busy and the opening economy is online so the 600-tick upgrade finishes early.
   const hqBusy = hq.queue.length > 0 || queuedUnit;
   if (
     profile.useResearch &&
     hqBusy &&
-    harvesters.length >= profile.targetHarvesters &&
+    harvesters.length >= profile.openingHarvesters &&
     fighters.length >= 6 &&
     remaining >= UPGRADES["sentinel-weapons"].cost &&
     researchCheck(state, playerId, hq.id, "sentinel-weapons").ok
@@ -104,8 +111,8 @@ export function planHeadquartersProduction(
     remaining -= UPGRADES["sentinel-weapons"].cost;
   }
 
-  // If HQ wants an expensive unit (e.g. a Tank or Harvester) and is saving up
-  // for it, protect those savings so optional Turrets do not stall unit output.
+  // If HQ wants an expensive unit (Tank or Harvester) and is saving up for it,
+  // protect those savings so optional purchases do not stall unit output.
   const savingForUnit =
     !queuedUnit && hq.queue.length < profile.maxQueue && remaining < needCost;
   const spendableSurplus = savingForUnit ? 0 : remaining;

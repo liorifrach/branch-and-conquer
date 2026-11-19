@@ -1,4 +1,10 @@
-import type { Entity, GameCommand, GameState, PlayerId } from "@bac/shared";
+import {
+  TILE,
+  type Entity,
+  type GameCommand,
+  type GameState,
+  type PlayerId,
+} from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { distance } from "@bac/simulation";
 import {
@@ -7,6 +13,9 @@ import {
   HARVESTER_GUARD_RADIUS,
   type DifficultyProfile,
 } from "./profiles";
+
+/** How far ahead of advancing Tanks faster Sentinels/Medics may range before regrouping. */
+const TANK_PACE_LEAD = 4.5 * TILE;
 
 export interface RaidTargetChoice {
   target: Entity;
@@ -113,8 +122,6 @@ function raidCommand(
   entityIds: number[],
   choice: RaidTargetChoice,
 ): GameCommand {
-  // Surgically focus-fire an exposed Harvester; use attack-move against guarded
-  // Harvesters or the enemy HQ so raiders fight back against defenders en route.
   if (choice.raidingHarvesters && choice.guardCount === 0) {
     return {
       ...base,
@@ -131,7 +138,86 @@ function raidCommand(
   };
 }
 
-/** Plans Hard-mode home/Harvester defense, surgical raids, and cohesive combined-arms pushes. */
+/**
+ * Keeps faster Sentinels and Medics synchronized with slower advancing Tanks
+ * during a cross-map push so Tanks reach the enemy frontline first to soak
+ * fire while Medics heal them and Sentinels fire from behind.
+ */
+function planTankPaceOrders(
+  state: Readonly<GameState>,
+  base: { playerId: PlayerId; tick: number },
+  hq: Entity,
+  enemy: Entity,
+  fighters: readonly Entity[],
+  skipIds: ReadonlySet<number>,
+): GameCommand[] {
+  const advancingTanks = fighters.filter(
+    (e) =>
+      e.kind === "tank" &&
+      e.order.type === "attack-move" &&
+      distance(e, hq) >= DEFENSE_RADIUS &&
+      distance(e.order.destination, enemy) < 4 * TILE,
+  );
+  if (advancingTanks.length === 0) return [];
+
+  // Lead advancing Tank = the advancing Tank closest to the enemy HQ.
+  const leadTank = advancingTanks.sort(
+    (a, b) => distance(a, enemy) - distance(b, enemy) || a.id - b.id,
+  )[0]!;
+  const tankDistToEnemy = distance(leadTank, enemy);
+  if (tankDistToEnemy < 6 * TILE) return [];
+
+  const enemies = state.entities.filter(
+    (e) => e.owner !== base.playerId && e.health > 0,
+  );
+  const tooFarAhead: number[] = [];
+  const resumed: number[] = [];
+
+  for (const unit of fighters) {
+    if (skipIds.has(unit.id) || unit.kind === "tank") continue;
+    if (unit.order.type !== "attack-move") continue;
+    // Never pull back units already in combat range of an enemy.
+    const nearEnemy = enemies.some(
+      (e) =>
+        distance(unit, e) <=
+        DEFINITIONS[unit.kind].range + 2 * TILE + DEFINITIONS[e.kind].radius,
+    );
+    if (nearEnemy) continue;
+
+    const unitDistToEnemy = distance(unit, enemy);
+    const headingToEnemy = distance(unit.order.destination, enemy) < 4 * TILE;
+    if (headingToEnemy && unitDistToEnemy + TANK_PACE_LEAD < tankDistToEnemy) {
+      tooFarAhead.push(unit.id);
+    } else if (
+      !headingToEnemy &&
+      distance(unit, hq) >= DEFENSE_RADIUS &&
+      distance(unit, leadTank) <= 3 * TILE
+    ) {
+      resumed.push(unit.id);
+    }
+  }
+
+  const commands: GameCommand[] = [];
+  if (tooFarAhead.length) {
+    commands.push({
+      ...base,
+      type: "attack-move",
+      entityIds: tooFarAhead,
+      destination: { x: leadTank.x, y: leadTank.y },
+    });
+  }
+  if (resumed.length) {
+    commands.push({
+      ...base,
+      type: "attack-move",
+      entityIds: resumed,
+      destination: { x: enemy.x, y: enemy.y },
+    });
+  }
+  return commands;
+}
+
+/** Plans Hard-mode home/Harvester defense, surgical raids, and Tank-led combined-arms pushes. */
 export function planHardCombatOrders(
   state: Readonly<GameState>,
   base: { playerId: PlayerId; tick: number },
@@ -143,6 +229,7 @@ export function planHardCombatOrders(
   profile: DifficultyProfile,
 ): GameCommand[] {
   const result: GameCommand[] = [];
+  const skipSyncIds = new Set<number>();
   const choice = chooseRaidTarget(state, base.playerId, hq, enemy);
   const { raidingHarvesters, enemyHarvesters } = choice;
 
@@ -173,6 +260,7 @@ export function planHardCombatOrders(
         destination: { x: threat.x, y: threat.y },
       });
     }
+    for (const unit of idleHome) skipSyncIds.add(unit.id);
     const fieldRaiders = [...idleField, ...retargetedRaiders];
     if (fieldRaiders.length) {
       result.push(
@@ -182,50 +270,56 @@ export function planHardCombatOrders(
           choice,
         ),
       );
+      for (const unit of fieldRaiders) skipSyncIds.add(unit.id);
     }
-    return result;
-  }
+  } else {
+    const shouldLaunchRaid = !raidingHarvesters || choice.guardCount === 0;
+    const newSquad =
+      !threat && shouldLaunchRaid && idleHome.length >= profile.raidSquadSize
+        ? idleHome.slice(0, profile.raidSquadSize)
+        : [];
+    const raiders = [...newSquad, ...idleField, ...retargetedRaiders];
+    if (raiders.length) {
+      result.push(
+        raidCommand(
+          base,
+          raiders.map((e) => e.id),
+          choice,
+        ),
+      );
+      for (const unit of raiders) skipSyncIds.add(unit.id);
+    }
 
-  // Launch a dedicated 6-unit raid when the enemy leaves a Harvester unguarded
-  // or stays on a single Harvester. Against a guarded crystal line, hold forces
-  // together for the full combined-arms push instead of feeding small squads.
-  const shouldLaunchRaid = !raidingHarvesters || choice.guardCount === 0;
-  const newSquad =
-    !threat && shouldLaunchRaid && idleHome.length >= profile.raidSquadSize
-      ? idleHome.slice(0, profile.raidSquadSize)
-      : [];
-  const raiders = [...newSquad, ...idleField, ...retargetedRaiders];
-  if (raiders.length) {
-    result.push(
-      raidCommand(
-        base,
-        raiders.map((e) => e.id),
-        choice,
-      ),
-    );
-  }
-
-  if (attack) {
-    const raiderIds = new Set(raiders.map((e) => e.id));
-    const baseAttackers = fighters.filter((e) => {
-      if (raiderIds.has(e.id)) return false;
-      const order = e.order;
-      if (
-        raidingHarvesters &&
-        order.type === "attack" &&
-        enemyHarvesters.some((h) => h.id === order.targetId)
-      )
-        return false;
-      return true;
-    });
-    if (baseAttackers.length >= profile.minAttackForce) {
-      result.push({
-        ...base,
-        type: "attack-move",
-        entityIds: baseAttackers.map((e) => e.id),
-        destination: { x: enemy.x, y: enemy.y },
+    if (attack) {
+      const baseAttackers = fighters.filter((e) => {
+        if (skipSyncIds.has(e.id)) return false;
+        const order = e.order;
+        if (
+          raidingHarvesters &&
+          order.type === "attack" &&
+          enemyHarvesters.some((h) => h.id === order.targetId)
+        ) {
+          skipSyncIds.add(e.id);
+          return false;
+        }
+        return true;
       });
+      if (baseAttackers.length >= profile.minAttackForce) {
+        result.push({
+          ...base,
+          type: "attack-move",
+          entityIds: baseAttackers.map((e) => e.id),
+          destination: { x: enemy.x, y: enemy.y },
+        });
+        for (const unit of baseAttackers) skipSyncIds.add(unit.id);
+      }
     }
+  }
+
+  if (profile.syncTankAdvance) {
+    result.push(
+      ...planTankPaceOrders(state, base, hq, enemy, fighters, skipSyncIds),
+    );
   }
 
   return result;
