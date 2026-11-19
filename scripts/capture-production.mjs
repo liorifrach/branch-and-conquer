@@ -53,10 +53,11 @@ try {
   await page.getByRole("button", { name: "Close field manual" }).click();
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.locator("#game canvas").waitFor({ state: "visible" });
-  // Wait for actual gameplay, rather than capturing a loading or start overlay.
+  // Require actual simulation progress, not a loading/start overlay.
+  // Software-renderer frame pacing is not a wall-clock gameplay benchmark.
   await page.waitForFunction(() => {
     const clock = document.querySelector("#match-time")?.textContent;
-    return /^\d{2}:\d{2}$/.test(clock ?? "") && clock >= "00:03";
+    return /^\d{2}:\d{2}$/.test(clock ?? "") && clock >= "00:01";
   });
   await page.evaluate(() => document.fonts.ready);
   if (await page.evaluate(() => typeof window.__BAC__ !== "undefined")) {
