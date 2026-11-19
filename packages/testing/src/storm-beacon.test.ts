@@ -4,6 +4,7 @@ import {
   hashState,
   headquarters,
   observe,
+  stormClocks,
   restore,
   serialize,
   spawnEntity,
@@ -311,6 +312,17 @@ describe("Storm Beacon snapshots", () => {
 });
 
 describe("Storm Beacon under fog of war", () => {
+  it("publishes every beacon's countdown, but not its id or position", () => {
+    const { state, beacon } = withBeaconSite(0);
+    // Red has not scouted Blue's base, so the beacon itself stays hidden.
+    expect(observe(state, 1).entities.some((e) => e.id === beacon.id)).toBe(
+      false,
+    );
+    expect(stormClocks(state)).toEqual([
+      { owner: 0, construction: beacon.construction, charge: beacon.charge },
+    ]);
+  });
+
   it("shows a called storm to the opponent even on ground it has not explored", () => {
     const { state, beacon } = readyBeacon();
     const blue = headquarters(state, 0)!;

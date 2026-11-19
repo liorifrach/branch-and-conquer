@@ -47,6 +47,31 @@ export function stormBeacons(
   );
 }
 
+/** A beacon's public countdown: no id or position, so it reveals no location. */
+export interface StormClock {
+  owner: PlayerId;
+  /** Construction ticks left (0 once built). */
+  construction: number;
+  /** Charge ticks left (0 when a storm is ready). */
+  charge: number;
+}
+
+/**
+ * Every Storm Beacon's countdown, for both players. This is a deliberate
+ * public exception to fog of war (#268): the clock is the point of the
+ * building, so the opponent always knows it is coming, but not where the
+ * beacon stands. Read it from the full state; it exposes nothing else.
+ */
+export function stormClocks(state: Readonly<GameState>): StormClock[] {
+  return ([0, 1] as const).flatMap((owner) =>
+    stormBeacons(state, owner).map((beacon) => ({
+      owner,
+      construction: beacon.construction,
+      charge: beacon.charge ?? 0,
+    })),
+  );
+}
+
 /**
  * Whether `owner` may call a storm from `beaconId` now. Shared by command
  * validation, execution (without queued commands), the button and the opponent.

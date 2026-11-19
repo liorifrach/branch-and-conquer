@@ -7,7 +7,12 @@ export type { SellSummary } from "./commands/sell";
 export { productionRefund } from "./systems/production";
 export { step } from "./step";
 export { airstrikeAvailability } from "./systems/airstrikes";
-export { stormAvailability, stormBeacons, stormTiles } from "./systems/storms";
+export {
+  stormAvailability,
+  stormBeacons,
+  stormClocks,
+  stormTiles,
+} from "./systems/storms";
 export { MAX_WAYPOINTS } from "./orders";
 export { serialize, restore, hashState } from "./serialization";
 export { isExplored, revealVision, seesTile } from "./systems/vision";

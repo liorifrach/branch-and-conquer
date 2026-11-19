@@ -5,7 +5,7 @@ import {
   type PlayerId,
 } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { stormAvailability, stormBeacons } from "@bac/simulation";
+import { stormAvailability, stormClocks } from "@bac/simulation";
 import { view } from "../game/session";
 import { toggleStorm, targetingStorm } from "../input/storm";
 import { $ } from "./dom";
@@ -17,7 +17,11 @@ export function formatCharge(ticks: number): string {
 }
 
 /** What a beacon is doing, for its header chip and selection panel. */
-export function beaconStatus(beacon: Entity): string {
+/** What a beacon is doing, for its header chip and selection panel. */
+export function beaconStatus(beacon: {
+  construction: number;
+  charge?: number;
+}): string {
   if (beacon.construction > 0) {
     const total = DEFINITIONS["storm-beacon"].buildTicks;
     return `Building ${Math.floor(((total - beacon.construction) / total) * 100)}%`;
@@ -28,21 +32,20 @@ export function beaconStatus(beacon: Entity): string {
 }
 
 /**
- * Header chips for each side's Storm Beacon. Both players see both clocks:
- * the beacon's point is to start a countdown the opponent has to answer.
+ * Header chips for each side's Storm Beacon. Both players see both clocks,
+ * a deliberate fog exception: they come from `stormClocks`, which carries
+ * only the owner and the countdown, never the beacon's id or position.
  */
 export function stormChips(state: Readonly<GameState>): {
   owner: PlayerId;
   text: string;
   ready: boolean;
 }[] {
-  return ([0, 1] as const).flatMap((owner) =>
-    stormBeacons(state, owner).map((beacon) => ({
-      owner,
-      text: `${owner === 0 ? "Your" : "Enemy"} storm · ${beaconStatus(beacon)}`,
-      ready: beacon.construction === 0 && (beacon.charge ?? 0) === 0,
-    })),
-  );
+  return stormClocks(state).map((clock) => ({
+    owner: clock.owner,
+    text: `${clock.owner === 0 ? "Your" : "Enemy"} storm · ${beaconStatus(clock)}`,
+    ready: clock.construction === 0 && clock.charge === 0,
+  }));
 }
 
 export function stormButton(): string {
