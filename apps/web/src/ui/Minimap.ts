@@ -5,6 +5,7 @@ import { DEFINITIONS } from "@bac/content";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { TEAM_COLORS } from "../art/entity-textures";
 import { TILE_PIXELS } from "../rendering/metrics";
+import { SHROUD_COLOR } from "../rendering/ShroudRenderer";
 import { drawMinimapTeamMarker } from "../rendering/team-markers";
 import { settings } from "../settings";
 
@@ -12,8 +13,9 @@ import { settings } from "../settings";
 const TILE_SIZE = 4;
 
 /**
- * Overview of the whole battlefield: terrain, crystals, both armies, and the
- * current camera view. Clicking or dragging moves the camera; it never
+ * Overview of the battlefield as the player knows it: terrain, crystals and
+ * both armies on explored ground, unexplored ground dark, and the current
+ * camera view. Clicking or dragging moves the camera; it never
  * issues orders or changes the selection.
  */
 export class Minimap {
@@ -110,16 +112,27 @@ export class Minimap {
    */
   render(state: GameState, now: number): void {
     const area = this.camera()?.visibleArea();
+    const view = area ? `${area.x},${area.y},${area.width}` : "";
     const teamMarkers = settings().teamMarkers;
     const sameMarkers = teamMarkers === this.lastTeamMarkers;
-    const key = `${state.tick}|${area ? `${area.x},${area.y},${area.width}` : ""}`;
-    if (sameMarkers && key === this.lastKey && this.terrainMap === state.map)
-      return;
+    // The observed state is a fresh object each frame, so compare stable
+    // parts: the terrain array, the tick and how much has been explored
+    // (exploration can change without a tick, as staged in tests).
+    let discovered = 0;
+    for (const tile of state.explored[0]) discovered += tile;
+    let obstacles = 0;
+    for (let i = 0; i < state.map.terrain.length; i++)
+      if (state.map.terrain[i] !== 0) obstacles++;
+    const key = `${state.tick}|${discovered}|${obstacles}|${view}`;
+    const sameMap =
+      this.terrainMap?.terrain === state.map.terrain &&
+      obstacles === this.terrainObstacles;
+    if (sameMarkers && key === this.lastKey && sameMap) return;
     if (
       sameMarkers &&
-      this.terrainMap === state.map &&
+      sameMap &&
       now - this.lastDraw < 100 &&
-      key.split("|")[1] === this.lastKey.split("|")[1]
+      view === this.lastKey.split("|")[3]
     )
       return;
     this.lastKey = key;
@@ -127,10 +140,7 @@ export class Minimap {
     this.lastTeamMarkers = teamMarkers;
     const map = state.map,
       c = this.context;
-    let obstacles = 0;
-    for (let i = 0; i < map.terrain.length; i++)
-      if (map.terrain[i] !== 0) obstacles++;
-    if (this.terrainMap !== map || obstacles !== this.terrainObstacles) {
+    if (!sameMap) {
       this.terrain = this.drawTerrain(map);
       this.terrainMap = map;
       this.terrainObstacles = obstacles;
@@ -163,6 +173,14 @@ export class Minimap {
         c.strokeRect(x - 5, y - 5, 10, 10);
       } else c.fillRect(x - 1.5, y - 1.5, 3, 3);
     }
+
+    // Unexplored ground: the minimap follows the same shroud as the field.
+    c.fillStyle = SHROUD_COLOR;
+    const explored = state.explored[0];
+    for (let y = 0; y < map.height; y++)
+      for (let x = 0; x < map.width; x++)
+        if (explored[y * map.width + x] !== 1)
+          c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
 
     const camera = this.camera();
     if (camera) {
