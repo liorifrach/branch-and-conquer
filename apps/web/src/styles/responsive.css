@@ -18,6 +18,11 @@
     grid-template-columns: minmax(0, 1fr) 320px;
   }
 }
+@media (max-width: 1520px) {
+  .operation {
+    display: none;
+  }
+}
 @media (max-width: 1100px) {
   .operation {
     display: none;
