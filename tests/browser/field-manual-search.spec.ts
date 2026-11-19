@@ -62,6 +62,20 @@ test("the sidebar action names lead to the attack-move and rally gestures", asyn
   await expect(terms(page)).toHaveText(["Headquarters + right click"]);
 });
 
+test("search finds headquarters production, army selection and weapon research", async ({
+  page,
+}) => {
+  await openFromMenu(page);
+  for (const [query, binding] of [
+    ["Queue a Sentinel", "Headquarters + R"],
+    ["Select all combat units", "G"],
+    ["alongside production", "Headquarters → Sentinel Weapons"],
+  ] as const) {
+    await search(page).fill(query);
+    await expect(terms(page)).toHaveText([binding]);
+  }
+});
+
 test("search finds unit and gameplay entries from main", async ({ page }) => {
   await openFromMenu(page);
   for (const title of ["Tank", "Shielded Sentinel", "Artillery", "Sell"]) {
