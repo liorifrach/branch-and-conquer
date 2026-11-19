@@ -1,13 +1,17 @@
 import type Phaser from "phaser";
-import type { GameState, Point } from "@bac/shared";
+import type { GameState } from "@bac/shared";
 import { entityTexture } from "../art";
-import { DEFINITIONS, HARVEST_CAPACITY } from "@bac/content";
+import { DEFINITIONS } from "@bac/content";
 import { PRESENTATION } from "../art/presentation";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
 import { isBuilding } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
+import { sentinelFrame, type PreviousPosition } from "./sentinel-stride";
+import { HarvesterCargo } from "./harvester-cargo";
 import { drawHealAura, drawHealerBadge } from "./heal-aura";
+import { drawBattlefieldTeamMarker } from "./team-markers";
+import { settings } from "../settings";
 
 const SHIELD_BREAK_TICKS = 10;
 
@@ -40,19 +44,26 @@ export class EntityRenderer {
   private sprites = new Map<number, Phaser.GameObjects.Image>();
   private previousShields = new Map<number, number>();
   private shieldBreakTick = new Map<number, number>();
-  constructor(private readonly scene: Phaser.Scene) {}
+  private readonly cargo: HarvesterCargo;
+  constructor(private readonly scene: Phaser.Scene) {
+    this.cargo = new HarvesterCargo(scene);
+  }
   render(
     state: GameState,
     selectedIds: readonly number[],
-    previousPositions: ReadonlyMap<number, Point>,
+    previousPositions: ReadonlyMap<number, PreviousPosition>,
     interpolation: number,
     g: Phaser.GameObjects.Graphics,
     ground: Phaser.GameObjects.Graphics = g,
   ): void {
+    const teamMarkerZoom = settings().teamMarkers
+      ? this.scene.cameras.main.zoom
+      : null;
     const current = new Set(state.entities.map((e) => e.id));
     for (const [id, sprite] of this.sprites)
       if (!current.has(id)) {
         sprite.destroy();
+        this.cargo.remove(id);
         this.sprites.delete(id);
         this.previousShields.delete(id);
         this.shieldBreakTick.delete(id);
@@ -77,7 +88,11 @@ export class EntityRenderer {
         y = (previous.y + (entity.y - previous.y) * interpolation) * scale;
       const size = sheet?.displaySize ?? PRESENTATION[entity.kind].displaySize;
       sprite.setPosition(x, y).setDisplaySize(size, size).setDepth(y);
-      if (sheet) sprite.setFrame(sheetFrame(entity.kind, entity.facing));
+      if (entity.kind === "soldier") {
+        sprite.setFrame(
+          sentinelFrame(entity.facing, previous, entity, interpolation),
+        );
+      } else if (sheet) sprite.setFrame(sheetFrame(entity.kind, entity.facing));
       else if (!isBuilding(entity)) sprite.setRotation(entity.facing);
       // Sites under construction are drawn faded until they become active.
       sprite.setAlpha(entity.construction > 0 ? 0.55 : 1);
@@ -90,6 +105,14 @@ export class EntityRenderer {
       const radius = PRESENTATION[entity.kind].selectionRadius;
       // A baked sprite is anchored at its position; flat sprites are centered on it.
       const ringY = sheet ? y : y + radius * 0.35;
+      if (teamMarkerZoom !== null)
+        drawBattlefieldTeamMarker(
+          g,
+          entity.owner,
+          x,
+          ringY + radius * 0.43 + 7 / teamMarkerZoom,
+          teamMarkerZoom,
+        );
       if (entity.maxShield > 0) {
         const previousShield = this.previousShields.get(entity.id);
         if (
@@ -144,28 +167,15 @@ export class EntityRenderer {
         }
       }
       if (
-        selected ||
-        entity.health < entity.maxHealth ||
-        entity.shield < entity.maxShield ||
-        isBuilding(entity)
+        entity.kind !== "headquarters" &&
+        (selected ||
+          entity.health < entity.maxHealth ||
+          entity.shield < entity.maxShield ||
+          isBuilding(entity))
       ) {
-        const width =
-            entity.kind === "headquarters"
-              ? 58
-              : isBuilding(entity)
-                ? 32
-                : entity.kind === "tank"
-                  ? 36
-                  : 27,
-          barY =
-            y -
-            (sheet
-              ? sheet.height + 6
-              : entity.kind === "headquarters"
-                ? 53
-                : isBuilding(entity)
-                  ? 30
-                  : 20);
+        const building = isBuilding(entity);
+        const width = building ? 32 : entity.kind === "tank" ? 36 : 27;
+        const barY = y - (sheet ? sheet.height + 6 : building ? 30 : 20);
         g.fillStyle(0x0a1715, 0.9);
         g.fillRect(
           x - width / 2 - 1,
@@ -194,14 +204,16 @@ export class EntityRenderer {
           }
         }
       }
-      if (DEFINITIONS[entity.kind].behavior === "harvest" && entity.cargo > 0) {
-        g.fillStyle(0xd9e895);
-        g.fillRect(x - 12, y + 23, (24 * entity.cargo) / HARVEST_CAPACITY, 2);
-      }
+      if (DEFINITIONS[entity.kind].behavior === "harvest")
+        this.cargo.update(entity, x, y, g);
     }
+    this.cargo.drawPickups(state, interpolation, g);
   }
   reset(): void {
-    for (const sprite of this.sprites.values()) sprite.destroy();
+    for (const [id, sprite] of this.sprites) {
+      sprite.destroy();
+      this.cargo.remove(id);
+    }
     this.sprites.clear();
     this.previousShields.clear();
     this.shieldBreakTick.clear();
