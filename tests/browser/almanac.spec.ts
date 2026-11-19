@@ -33,7 +33,7 @@ test("lists every troop and building with stats taken from the game data", async
 
   // The dialog is static once open, so read every card in one page call and
   // compare here: dozens of separate locator round trips to a page that is
-  // also rendering the battlefield exceeded the maintainer's 30 s budget.
+  // also rendering the battlefield exceeded the maintainer's previous 30 s budget.
   // Portraits are drawn from the battlefield artwork once it has loaded.
   await expect(
     dialog(page).locator(".almanac-portrait canvas[hidden]"),
