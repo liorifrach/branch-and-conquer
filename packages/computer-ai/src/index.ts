@@ -18,6 +18,8 @@ import {
 } from "@bac/simulation";
 import { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
 
+export { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
+
 /** The opponent keeps at most one tank per this many fighters. */
 const FIGHTERS_PER_TANK = 4;
 

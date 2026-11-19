@@ -24,6 +24,7 @@ import {
 import { SkirmishOpponent } from "@bac/computer-ai";
 import { FIRST_DRONE_TICK } from "../../computer-ai/src/drone-target";
 import { advance } from "./index";
+import { HIDDEN_SOURCE, observe } from "@bac/simulation";
 
 // Strike drones (#159): a renewable stock launched from the headquarters at
 // a tile, exploding there for heavy, local damage. Headquarters are immune,
@@ -364,8 +365,18 @@ describe("the opponent's drone strategy", () => {
     const state = battlefield();
     state.tick = FIRST_DRONE_TICK;
     state.players[1].drones = stock;
+    // It has scouted the whole field; the fog case is tested on its own.
+    state.explored[1].fill(1);
     return state;
   }
+
+  it("never aims at enemies on ground it has not explored", () => {
+    const state = midgame(DRONE_MAX_STOCK);
+    state.explored[1].fill(0);
+    for (const y of [12, 13, 14]) place(state, "soldier", 0, 24, y);
+    place(state, "turret", 0, 12, 20);
+    expect(decision(state)).toBeUndefined();
+  });
 
   it("keeps its drone through the opening", () => {
     const state = battlefield();
@@ -458,5 +469,69 @@ describe("the opponent's drone strategy", () => {
     }
     expect(launches[0]).toBeGreaterThan(0);
     expect(launches[1]).toBeGreaterThan(0);
+  });
+});
+
+describe("strike drones under fog of war", () => {
+  it("the other side sees an enemy drone only over or aimed at explored ground, with no stock or hidden headquarters id", () => {
+    const state = battlefield();
+    // A target in the middle, out of sight of the red base; red's
+    // exploration is cleared after the tick's vision, so red has seen none.
+    submitCommand(state, launch(state, 20, 13));
+    step(state);
+    state.explored[1].fill(0);
+    const drone = state.drones[0]!;
+    // Nothing of it reaches red while both the drone and its target are in
+    // red's shroud, and blue's stock is private either way.
+    expect(observe(state, 1).drones).toEqual([]);
+    expect(observe(state, 1).players[0].drones).toBe(0);
+    expect(observe(state, 0).drones).toHaveLength(1);
+    // Red has seen the target tile: the drone and its marker appear, but
+    // the unobserved blue headquarters is not named.
+    state.explored[1][13 * state.map.width + 20] = 1;
+    const seen = observe(state, 1).drones;
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ id: drone.id, tileX: 20, tileY: 13 });
+    expect(seen[0]!.headquartersId).toBe(HIDDEN_SOURCE);
+    // Once red can see the blue headquarters, its id is no secret.
+    const blueHq = headquarters(state, 0)!;
+    state.explored[1][
+      Math.floor(blueHq.y / 1000) * state.map.width +
+        Math.floor(blueHq.x / 1000)
+    ] = 1;
+    expect(observe(state, 1).drones[0]!.headquartersId).toBe(blueHq.id);
+  });
+
+  it("a drone explores the ground around it, so the strike shows what it hit", () => {
+    const state = battlefield();
+    const index = (x: number, y: number) => y * state.map.width + x;
+    expect(state.explored[0][index(30, 13)]).toBe(0);
+    submitCommand(state, launch(state, 30, 13));
+    untilLanded(state);
+    for (const [x, y] of [
+      [30, 13],
+      [29, 12],
+      [31, 14],
+      [20, 13],
+    ] as const)
+      expect(state.explored[0][index(x, y)]).toBe(1);
+  });
+
+  it("only a side that has explored the drone's tile can shoot it down", () => {
+    const run = (blind: boolean) => {
+      const state = battlefield();
+      place(state, "turret", 1, 20, 12);
+      place(state, "turret", 1, 20, 14);
+      submitCommand(state, launch(state, 30, 13));
+      for (let i = 0; i < 400 && (i === 0 || state.drones.length); i++) {
+        // A blind defender: red's exploration is cleared before each tick,
+        // so its turrets never observe the drone when it is their turn.
+        if (blind) state.explored[1].fill(0);
+        step(state);
+      }
+      return state.events.some((e) => e.type === "drone-down");
+    };
+    expect(run(false)).toBe(true);
+    expect(run(true)).toBe(false);
   });
 });
