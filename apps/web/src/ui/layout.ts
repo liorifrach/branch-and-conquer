@@ -14,6 +14,7 @@ import { resultScreen } from "./result-screen";
 import { fullscreenButton } from "./fullscreen";
 import { settingsDialog } from "./settings-dialog";
 import { almanacDialog } from "./almanac";
+import { gameSpeedBadge } from "./game-speed";
 import { researchButton } from "./research-button";
 import { damageStat } from "./selection-damage";
 import { classesStat } from "./selection-classes";
@@ -26,13 +27,13 @@ export function mountLayout(root: HTMLElement): void {
     <a class="brand" href="/" aria-label="Branch and Conquer home"><span class="brand-mark" aria-hidden="true">B<span>↗</span></span><span>BRANCH <i>&</i> CONQUER<small>REAL-TIME STRATEGY</small></span></a>
     <div class="operation"><span class="live-dot"></span> SKIRMISH <span class="divider">/</span> VERDANT DIVIDE</div>
     <div class="resources"><span class="credit-icon" aria-hidden="true">◆</span><strong id="credits">360</strong><span>CREDITS</span></div>
-    <div class="match-clock"><span>TIME</span><span id="match-time" aria-label="Elapsed match time">00:00</span></div>
+    <div class="match-clock"><span>TIME</span><span id="match-time" aria-label="Elapsed match time">00:00</span>${gameSpeedBadge()}</div>
     <div class="top-actions">${idleHarvestersButton()}<button id="help" class="icon-button" title="How to play" aria-label="How to play">?</button><button id="audio" class="icon-button" aria-pressed="true" aria-label="Toggle sound" title="Toggle sound">♪</button><button id="pause" class="small-button">Pause <kbd>SPACE</kbd></button></div>
   </header>
   <main class="command-layout">
     <section class="battlefield" aria-label="Battlefield">
       <div id="game" aria-label="Real-time strategy battlefield"></div>
-      <div class="map-heading"><span class="live-dot"></span><span>VERDANT DIVIDE<small>40 × 28 · FOG OF WAR</small><span id="control-hint" hidden></span></span></div>
+      <div class="map-heading"><span class="live-dot"></span><span>VERDANT DIVIDE<small>72 × 48 · FOG OF WAR</small><span id="control-hint" hidden></span></span></div>
       <div class="battlefield-actions">
         <button id="return-to-results" class="small-button" type="button" title="Return to results (Escape)" hidden>Return to results</button>
         <button class="map-home" id="home" title="Focus headquarters (H)" disabled>⌖ <span>Headquarters</span> <kbd>H</kbd></button>
