@@ -7,6 +7,7 @@ import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
 import { isBuilding } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
+import { activeRifleHits, drawRifleHit, recoil } from "./rifle-hit";
 import { sentinelFrame, type PreviousPosition } from "./sentinel-stride";
 import { HarvesterCargo } from "./harvester-cargo";
 import { drawHealAura, drawHealerBadge } from "./heal-aura";
@@ -55,7 +56,9 @@ export class EntityRenderer {
     interpolation: number,
     g: Phaser.GameObjects.Graphics,
     ground: Phaser.GameObjects.Graphics = g,
+    reduced = false,
   ): void {
+    const hits = activeRifleHits(state.events, state.tick);
     const teamMarkerZoom = settings().teamMarkers
       ? this.scene.cameras.main.zoom
       : null;
@@ -88,6 +91,19 @@ export class EntityRenderer {
         y = (previous.y + (entity.y - previous.y) * interpolation) * scale;
       const size = sheet?.displaySize ?? PRESENTATION[entity.kind].displaySize;
       sprite.setPosition(x, y).setDisplaySize(size, size).setDepth(y);
+      const hit = hits.get(entity.id);
+      if (hit) {
+        const shift = recoil(hit, reduced);
+        if (shift) {
+          const angle = hit.angle;
+          sprite.setPosition(
+            x + Math.cos(angle) * shift,
+            y + Math.sin(angle) * shift,
+          );
+        }
+        drawRifleHit(g, x, y, hit, reduced);
+        hits.delete(entity.id);
+      }
       if (entity.kind === "soldier") {
         sprite.setFrame(
           sentinelFrame(entity.facing, previous, entity, interpolation),
@@ -116,11 +132,14 @@ export class EntityRenderer {
       if (entity.maxShield > 0) {
         const previousShield = this.previousShields.get(entity.id);
         if (
-          previousShield !== undefined &&
-          previousShield > 0 &&
+          ((previousShield !== undefined && previousShield > 0) ||
+            hit?.shieldBreakTick !== undefined) &&
           entity.shield === 0
         ) {
-          this.shieldBreakTick.set(entity.id, state.tick);
+          this.shieldBreakTick.set(
+            entity.id,
+            hit?.shieldBreakTick ?? state.tick,
+          );
         }
         this.previousShields.set(entity.id, entity.shield);
         if (entity.shield > 0) {
@@ -206,6 +225,16 @@ export class EntityRenderer {
       }
       if (DEFINITIONS[entity.kind].behavior === "harvest")
         this.cargo.update(entity, x, y, g);
+    }
+    // A lethal shot still marks the recorded point after the target is removed.
+    for (const hit of hits.values()) {
+      drawRifleHit(
+        g,
+        hit.event.to.x * scale,
+        hit.event.to.y * scale,
+        hit,
+        reduced,
+      );
     }
     this.cargo.drawPickups(state, interpolation, g);
   }
