@@ -6,6 +6,7 @@ import type { PreviousPosition } from "./sentinel-stride";
 import { HealthOverlay } from "./HealthOverlay";
 import { EntityRenderer } from "./EntityRenderer";
 import { EffectsRenderer } from "./EffectsRenderer";
+import { DeliveryEffects } from "./DeliveryEffects";
 import { SmokeTracker, drawSmoke } from "./smoke";
 import { RallyRenderer } from "./RallyRenderer";
 import { drawMines } from "./mines";
@@ -28,6 +29,7 @@ export class BattlefieldRenderer {
   private readonly terrain: TerrainRenderer;
   private readonly shroud: ShroudRenderer;
   private readonly effects = new EffectsRenderer();
+  private readonly deliveries: DeliveryEffects;
   private readonly smoke = new SmokeTracker();
   private readonly rally = new RallyRenderer();
   private readonly rain: RainOverlay;
@@ -39,6 +41,7 @@ export class BattlefieldRenderer {
     this.overlays = scene.add.graphics().setDepth(10000);
     this.groundMarks = scene.add.graphics().setDepth(-0.5);
     this.entities = new EntityRenderer(scene);
+    this.deliveries = new DeliveryEffects(scene);
     this.health = new HealthOverlay(scene);
     this.rain = new RainOverlay(scene);
   }
@@ -143,6 +146,7 @@ export class BattlefieldRenderer {
     }
     this.health.render(state, previousPositions, interpolation, g);
     this.effects.render(state, g);
+    this.deliveries.render(state, g, interpolation);
     drawAirstrikes(g, state, interpolation);
     this.rain.render(state, state.tick + interpolation);
   }
@@ -151,6 +155,7 @@ export class BattlefieldRenderer {
     this.shroud.reset();
     this.health.reset();
     this.effects.reset();
+    this.deliveries.reset();
     this.smoke.reset();
     this.ground.destroy();
     this.scene.textures.remove("battlefield");
