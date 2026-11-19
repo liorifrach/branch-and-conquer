@@ -18,6 +18,7 @@ import { drawPortrait } from "../art/portraits";
 import { updateControlHint } from "./control-hint";
 import { updateResearchButton } from "./research-button";
 import { updateDamageStat } from "./selection-damage";
+import { updateClassesStat } from "./selection-classes";
 export class SelectionPanel {
   private portraitKey = "";
   constructor(private readonly scene: Phaser.Scene) {}
@@ -93,6 +94,7 @@ export class SelectionPanel {
     updateControlHint(selected, targeting, !!placement);
     updateResearchButton(selected);
     updateDamageStat(selected);
+    updateClassesStat(selected);
     airstrike.setAttribute("aria-pressed", String(targeting));
     airstrike.classList.toggle("active", targeting);
     if (!airstrike.hidden && first) {

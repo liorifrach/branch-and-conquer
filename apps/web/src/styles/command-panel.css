@@ -129,6 +129,9 @@
 .selection-damage {
   margin-top: 8px;
 }
+.selection-classes {
+  margin-top: 6px;
+}
 .order-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
