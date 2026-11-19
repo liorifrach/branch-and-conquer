@@ -16,6 +16,13 @@ export {
   observe,
   pointExplored,
 } from "./observation";
+export {
+  researchCheck,
+  researchComplete,
+  researchRemaining,
+  weaponDamage,
+} from "./research";
+export { shotDamage } from "./damage";
 export { findPath, nearestWalkable, walkable } from "./pathfinding";
 export {
   blockedByStructure,

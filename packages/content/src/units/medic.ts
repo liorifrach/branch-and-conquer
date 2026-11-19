@@ -20,4 +20,6 @@ export const medicDefinition: UnitDefinition = {
   vision: 5500,
   cooldown: 20,
   shield: 0,
+  armor: "light",
+  weapon: "rifle",
 };

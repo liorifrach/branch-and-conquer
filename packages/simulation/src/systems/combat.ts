@@ -9,6 +9,7 @@ import { move } from "./movement";
 import { canObserve } from "../observation";
 import { releaseHealPulse, treatWounded } from "./healing";
 import { spotted } from "./siege";
+import { shotDamage } from "../damage";
 
 export function inRange(
   entity: Entity,
@@ -88,7 +89,7 @@ export function updateCombatUnit(
       // but holds fire until its side currently sees the target.
       const clear = !def.needsSpotter || spotted(state, entity.owner, target);
       if (clear && entity.nextAttack <= state.tick) {
-        applyDamage(target, def.damage, observer);
+        applyDamage(target, shotDamage(state, entity, target), observer);
         entity.nextAttack = state.tick + def.cooldown;
         event(state, "shot", entity, target);
         releaseHealPulse(state, entity);

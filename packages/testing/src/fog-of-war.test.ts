@@ -226,9 +226,10 @@ describe("fog of war: what each player may know", () => {
     ]);
   });
 
-  it("keeps the other side's orders, credits, crystals and exploration private", () => {
+  it("keeps the other side's orders, credits, research, crystals and exploration private", () => {
     const state = createGame();
     state.players[1].credits = 999;
+    state.players[1].upgrades = { "sentinel-weapons": 600 };
     submitCommand(state, {
       type: "produce",
       playerId: 1,
@@ -239,6 +240,7 @@ describe("fog of war: what each player may know", () => {
     const seen = observe(state, 0);
     expect(seen.commands).toEqual([]);
     expect(seen.players[1].credits).toBe(0);
+    expect(seen.players[1].upgrades).toEqual({});
     expect(seen.players[0]).toBe(state.players[0]);
     expect(seen.explored[1]).toEqual([]);
     // Only crystal fields on explored ground are known.
@@ -259,6 +261,77 @@ describe("fog of war: what each player may know", () => {
     observe(state, 0);
     observe(state, 1);
     expect(hashState(state)).toBe(hashState(copy));
+  });
+
+  it("hides what headquarters health, smoke and Harvester loads draw from, until explored", () => {
+    // These presentation consumers (#214, #197, #212) draw only the observed
+    // state: an enemy headquarters and its health, a destroyed Tank's wreck
+    // event, an airstrike impact and a carrying Harvester with its pickups.
+    const state = createGame();
+    const enemyHq = headquarters(state, 1)!,
+      { tileX, tileY } = tileOf(enemyHq);
+    enemyHq.health -= 100;
+    const tank = spawnEntity(state, "tank", 1, tileCenter(tileX - 3, tileY));
+    state.players[1].credits = 1000;
+    expect(
+      submitCommand(state, {
+        type: "airstrike",
+        playerId: 1,
+        tick: state.tick,
+        headquartersId: enemyHq.id,
+        tileX: tileX - 3,
+        tileY: tileY + 3,
+      }),
+    ).toEqual({ ok: true });
+    expect(isExplored(state, 0, tileX - 3, tileY + 3)).toBe(false);
+    const red = (type: string) =>
+      state.events.some((e) => e.owner === 1 && e.type === type);
+    // Run until red's Harvester picks up crystals and its strike lands.
+    let impact = false;
+    for (let t = 0; t < 3000 && !(impact && red("crystal-pickup")); t++) {
+      step(state);
+      if (!impact && red("airstrike-impact")) {
+        impact = true;
+        // Blue does not see an impact on its unexplored ground; with the
+        // ground explored it does.
+        const at = (s: GameState) =>
+          s.events.some((e) => e.type === "airstrike-impact");
+        expect(at(observe(state, 0))).toBe(false);
+        const explored = [...state.explored[0]];
+        state.explored[0].fill(1);
+        expect(at(observe(state, 0))).toBe(true);
+        state.explored[0] = explored;
+      }
+    }
+    expect(impact).toBe(true);
+    tank.health = 0;
+    step(state);
+    const harvester = state.entities.find(
+      (e) => e.owner === 1 && e.kind === "harvester",
+    )!;
+    expect(harvester.cargo).toBeGreaterThan(0);
+    for (const e of [enemyHq, harvester])
+      expect(isExplored(state, 0, tileOf(e).tileX, tileOf(e).tileY)).toBe(
+        false,
+      );
+    const kinds = ["destroyed", "crystal-pickup"] as const;
+    for (const type of kinds) expect(red(type)).toBe(true);
+
+    const hidden = observe(state, 0);
+    expect(hidden.entities.filter((e) => e.owner === 1)).toEqual([]);
+    expect(hidden.events.filter((e) => e.owner === 1)).toEqual([]);
+
+    state.explored[0].fill(1);
+    const shown = observe(state, 0);
+    expect(shown.entities).toContain(enemyHq);
+    expect(shown.entities.find((e) => e.id === enemyHq.id)!.health).toBe(
+      enemyHq.maxHealth - 100,
+    );
+    expect(shown.entities).toContain(harvester);
+    for (const type of kinds)
+      expect(shown.events.some((e) => e.owner === 1 && e.type === type)).toBe(
+        true,
+      );
   });
 });
 

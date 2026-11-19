@@ -6,6 +6,8 @@ import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { TEAM_COLORS } from "../art/entity-textures";
 import { TILE_PIXELS } from "../rendering/metrics";
 import { SHROUD_COLOR } from "../rendering/ShroudRenderer";
+import { drawMinimapTeamMarker } from "../rendering/team-markers";
+import { settings } from "../settings";
 
 /** Minimap pixels per battlefield tile. */
 const TILE_SIZE = 4;
@@ -24,6 +26,7 @@ export class Minimap {
   private readonly alerts = new AttackAlertDisplay();
   private lastKey = "";
   private lastDraw = 0;
+  private lastTeamMarkers = false;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -90,6 +93,8 @@ export class Minimap {
   render(state: GameState, now: number): void {
     const area = this.camera()?.visibleArea();
     const view = area ? `${area.x},${area.y},${area.width}` : "";
+    const teamMarkers = settings().teamMarkers;
+    const sameMarkers = teamMarkers === this.lastTeamMarkers;
     // The observed state is a fresh object each frame, so compare stable
     // parts: the terrain array, the tick and how much has been explored
     // (exploration can change without a tick, as staged in tests).
@@ -97,8 +102,9 @@ export class Minimap {
     for (const tile of state.explored[0]) discovered += tile;
     const key = `${state.tick}|${discovered}|${view}`;
     const sameMap = this.terrainMap?.terrain === state.map.terrain;
-    if (key === this.lastKey && sameMap) return;
+    if (sameMarkers && key === this.lastKey && sameMap) return;
     if (
+      sameMarkers &&
       sameMap &&
       now - this.lastDraw < 100 &&
       view === this.lastKey.split("|")[2]
@@ -106,6 +112,7 @@ export class Minimap {
       return;
     this.lastKey = key;
     this.lastDraw = now;
+    this.lastTeamMarkers = teamMarkers;
     const map = state.map,
       c = this.context;
     if (this.terrainMap?.terrain !== map.terrain) {
@@ -127,8 +134,13 @@ export class Minimap {
     for (const entity of state.entities) {
       const x = entity.x * toMini,
         y = entity.y * toMini;
+      const building = DEFINITIONS[entity.kind].category === "building";
+      if (teamMarkers) {
+        drawMinimapTeamMarker(c, entity.owner, x, y, building ? 5 : 2.5);
+        continue;
+      }
       c.fillStyle = TEAM_COLORS[entity.owner];
-      if (DEFINITIONS[entity.kind].category === "building") {
+      if (building) {
         c.fillRect(x - 5, y - 5, 10, 10);
         c.strokeStyle = "#0b1410";
         c.lineWidth = 1;

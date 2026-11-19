@@ -1,6 +1,7 @@
 import type { GameState } from "@bac/shared";
 import { revealVision, unexplored } from "./systems/vision";
 import { DEFINITIONS } from "@bac/content";
+import { restoreResearch } from "./research";
 
 export function serialize(state: GameState): string {
   return JSON.stringify(state);
@@ -111,6 +112,7 @@ export function restore(snapshot: string): GameState {
     )
   )
     throw new Error("Invalid explored tiles");
+  restoreResearch(state);
   return state;
 }
 

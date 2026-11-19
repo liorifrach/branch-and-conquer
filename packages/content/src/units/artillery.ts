@@ -18,4 +18,6 @@ export const artilleryDefinition: UnitDefinition = {
   needsSpotter: true,
   cooldown: 160,
   shield: 0,
+  armor: "light",
+  weapon: "cannon",
 };

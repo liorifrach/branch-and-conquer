@@ -15,4 +15,6 @@ export const shieldedSentinelDefinition: UnitDefinition = {
   vision: 5000,
   cooldown: 15,
   shield: 100,
+  armor: "light",
+  weapon: "rifle",
 };

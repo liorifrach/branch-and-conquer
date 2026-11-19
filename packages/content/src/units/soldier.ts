@@ -14,4 +14,6 @@ export const soldierDefinition: UnitDefinition = {
   cooldown: 15,
   vision: 5000,
   shield: 0,
+  armor: "light",
+  weapon: "rifle",
 };

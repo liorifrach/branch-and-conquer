@@ -5,16 +5,20 @@ import {
   hashState,
   restore,
   serialize,
+  shotDamage,
   siegeStatus,
   spawnEntity,
   step,
   submitCommand,
 } from "@bac/simulation";
-import type { PlayerId } from "@bac/shared";
+import type { Entity, GameState, PlayerId } from "@bac/shared";
 import { advance } from "./index";
 import { exploreAll } from "./explore";
 
 const gun = DEFINITIONS.artillery;
+/** One Artillery shell's damage to the target, after its armor (#146). */
+const shell = (state: GameState, from: Entity, to: Entity) =>
+  shotDamage(state, from, to);
 
 /**
  * A Blue (or mirrored Red) Artillery 17 tiles from an enemy Tank, on a map
@@ -64,17 +68,17 @@ describe("Artillery under fog of war: no spotter, no fire", () => {
       expect(tank.health).toBe(tank.maxHealth);
       spot();
       step(state);
-      expect(tank.health).toBe(tank.maxHealth - gun.damage);
+      expect(tank.health).toBe(tank.maxHealth - shell(state, artillery, tank));
     },
   );
 
   it("an idle gun picks a spotted enemy over a nearer unspotted one", () => {
-    const { state, at, tank, spot } = siege(0);
+    const { state, at, artillery, tank, spot } = siege(0);
     const nearer = spawnEntity(state, "tank", 1, at(16, 20));
     spot();
     step(state);
     expect(nearer.health).toBe(nearer.maxHealth);
-    expect(tank.health).toBe(tank.maxHealth - gun.damage);
+    expect(tank.health).toBe(tank.maxHealth - shell(state, artillery, tank));
   });
 
   it("stops firing as soon as the spotter stops seeing the target", () => {
@@ -82,25 +86,27 @@ describe("Artillery under fog of war: no spotter, no fire", () => {
     attack();
     const spotter = spot();
     step(state);
-    expect(tank.health).toBe(tank.maxHealth - gun.damage);
+    expect(tank.health).toBe(tank.maxHealth - shell(state, artillery, tank));
     expect(siegeStatus(state, artillery)).toBe("firing");
     Object.assign(spotter, at(9, 20));
     advance(state, gun.cooldown * 2);
-    expect(tank.health).toBe(tank.maxHealth - gun.damage);
+    expect(tank.health).toBe(tank.maxHealth - shell(state, artillery, tank));
     expect(siegeStatus(state, artillery)).toBe("needs-spotter");
     // A spotter returns, and the gun fires again on the same order.
     Object.assign(spotter, at(21, 13));
     step(state);
-    expect(tank.health).toBe(tank.maxHealth - 2 * gun.damage);
+    expect(tank.health).toBe(
+      tank.maxHealth - 2 * shell(state, artillery, tank),
+    );
   });
 
   it("counts a building's sight as spotting", () => {
-    const { state, at, tank, attack } = siege(0);
+    const { state, at, artillery, tank, attack } = siege(0);
     attack();
     // A Turret five tiles away: its sight reaches the Tank, its weapon not.
     spawnEntity(state, "turret", 0, at(20, 13));
     step(state);
-    expect(tank.health).toBe(tank.maxHealth - gun.damage);
+    expect(tank.health).toBe(tank.maxHealth - shell(state, artillery, tank));
   });
 
   it("is spotted for only by sight: another Artillery's range does not count", () => {

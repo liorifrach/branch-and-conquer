@@ -10,6 +10,7 @@ export function createGame(seed = 2026): GameState {
     lost: 0,
     produced: 0,
     nextBuildTick: 0,
+    upgrades: {},
   });
   const map = createBattlefield();
   const state: GameState = {

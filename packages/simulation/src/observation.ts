@@ -59,7 +59,8 @@ export function canObserve(
  *   inside that player's own build area. No new mine may be laid there, so
  *   this only shows mines from older snapshots, which building placement
  *   would otherwise detect.
- * - Only the player's own pending commands, credits and exploration are kept.
+ * - Only the player's own pending commands, credits, research and exploration
+ *   are kept.
  * - Another player's battle events appear when they start or end on an
  *   explored tile. An end on unexplored ground is moved onto the visible end,
  *   and a hidden origin also loses its shooter id (0, never an entity id), so
@@ -83,6 +84,7 @@ export function observe(
     lost: 0,
     produced: 0,
     nextBuildTick: 0,
+    upgrades: {},
   };
   const players: GameState["players"] =
     player === 0 ? [state.players[0], hidden] : [hidden, state.players[1]];
