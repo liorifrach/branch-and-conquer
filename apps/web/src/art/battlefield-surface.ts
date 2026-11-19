@@ -532,7 +532,7 @@ export function drawSurface(
     }
   }
   biomeUnderlays(c, map);
-  topographyRelief(c, random, map);
+  topographyRelief(c, map);
   roadNetwork(c, random, map);
   waterAndBridges(c, random, map);
   motorPool(c, 8.5 * TILE_PIXELS, 37.5 * TILE_PIXELS, 0);
@@ -584,9 +584,8 @@ function fbm2D(x: number, y: number, seed: number, octaves = 4): number {
  * Renders flat-topped elevated plateaus/mesas (+1) with a visible vertical cliff
  * drop-off and flat-floored sunken wadi depressions (-1) with a recessed cliff wall.
  */
-function topographyRelief(
+export function topographyRelief(
   c: CanvasRenderingContext2D,
-  _random: () => number,
   map: Battlefield,
 ): void {
   const { width, height, elevation } = map;
@@ -653,8 +652,29 @@ function topographyRelief(
     return clusters;
   };
 
-  const canvasW = c.canvas.width;
-  const canvasH = c.canvas.height;
+  const canvasW = width * TILE_PIXELS;
+  const canvasH = height * TILE_PIXELS;
+  const density = c.canvas.width / canvasW;
+  // Sample each landform in logical pixels; drawImage maps the shaded patch
+  // back through the ground context's scale, including on density-2 textures.
+  const patch = document.createElement("canvas");
+  const ctx = patch.getContext("2d", { willReadFrequently: true })!;
+  function sample(x: number, y: number, w: number, h: number) {
+    patch.width = w;
+    patch.height = h;
+    ctx.drawImage(
+      c.canvas,
+      x * density,
+      y * density,
+      w * density,
+      h * density,
+      0,
+      0,
+      w,
+      h,
+    );
+    return ctx.getImageData(0, 0, w, h);
+  }
 
   /**
    * Normalized rounded-rectangle distance (0 at center, ~1 at outer perimeter)
@@ -712,8 +732,8 @@ function topographyRelief(
     const bh = y1 - y0;
     if (bw <= 4 || bh <= 4) continue;
 
-    const src = c.getImageData(x0, y0, bw, bh).data;
-    const out = c.getImageData(x0, y0, bw, bh);
+    const out = sample(x0, y0, bw, bh);
+    const src = out.data;
     const dst = out.data;
 
     // Outer base footprint is wider and shifted SE (+5, +11);
@@ -876,7 +896,8 @@ function topographyRelief(
         );
       }
     }
-    c.putImageData(out, x0, y0);
+    ctx.putImageData(out, 0, 0);
+    c.drawImage(patch, x0, y0);
   }
 
   // 2. Sunken Wadis & Canyon Gullies (-1):
@@ -892,8 +913,8 @@ function topographyRelief(
     const bh = y1 - y0;
     if (bw <= 4 || bh <= 4) continue;
 
-    const src = c.getImageData(x0, y0, bw, bh).data;
-    const out = c.getImageData(x0, y0, bw, bh);
+    const out = sample(x0, y0, bw, bh);
+    const src = out.data;
     const dst = out.data;
 
     // Outer canyon cut vs deeply recessed inner wadi floor (shifted SE +6, +18
@@ -1043,6 +1064,7 @@ function topographyRelief(
         );
       }
     }
-    c.putImageData(out, x0, y0);
+    ctx.putImageData(out, 0, 0);
+    c.drawImage(patch, x0, y0);
   }
 }

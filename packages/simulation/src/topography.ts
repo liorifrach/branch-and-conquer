@@ -1,5 +1,6 @@
 import {
   ELEVATION_PLAIN,
+  ELEVATION_VALLEY,
   ELEVATION_RANGE_BONUS,
   ELEVATION_UPHILL_RANGE_PENALTY,
   TERRAIN_RAMP,
@@ -155,7 +156,11 @@ export function maxEffectiveRange(
   if (baseRange <= 0) return 0;
   const attackerE = entityElevation(state, attacker);
   const highGroundBonus =
-    attackerE > ELEVATION_PLAIN ? attackerE * ELEVATION_RANGE_BONUS : 0;
+    (attackerE -
+      (state.map.elevation?.includes(ELEVATION_VALLEY)
+        ? ELEVATION_VALLEY
+        : ELEVATION_PLAIN)) *
+    ELEVATION_RANGE_BONUS;
   const vantageBonus = hasVantageBonus(state, attacker)
     ? VANTAGE_RANGE_BONUS
     : 0;

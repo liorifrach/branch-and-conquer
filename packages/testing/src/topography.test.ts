@@ -16,6 +16,7 @@ import {
   elevationAdjustedSpeed,
   entityElevation,
   findPath,
+  maxEffectiveRange,
   hasVantageBonus,
   restore,
   serialize,
@@ -215,6 +216,43 @@ describe("tactical topography", () => {
         Math.floor(e.y / TILE) === 21,
     );
     expect(turret).toBeDefined();
+  });
+
+  it("includes a valley target in the displayed maximum range", () => {
+    const state = createGame();
+    const valley = state.map.elevation!.indexOf(ELEVATION_VALLEY);
+    const target = tileCenter(
+      valley % state.map.width,
+      Math.floor(valley / state.map.width),
+    );
+    const attacker = { ...state.map.vantagePoints![0]!, owner: 0 as const };
+    expect(maxEffectiveRange(state, attacker, 4000)).toBe(6000);
+    expect(maxEffectiveRange(state, attacker, 4000)).toBe(
+      effectiveAttackRange(state, attacker, target, 4000),
+    );
+  });
+
+  it("rejects corrupt elevation and vantage records on restore", () => {
+    const state = createGame();
+    const vp = state.map.vantagePoints![0]!;
+    for (const points of [
+      [null],
+      [vp, vp],
+      [{ ...vp, radius: -1 }],
+      [{ ...vp, tileX: -1 }],
+      [{ ...vp, x: 0 }],
+    ]) {
+      expect(() =>
+        restore(
+          JSON.stringify({
+            ...state,
+            map: { ...state.map, vantagePoints: points },
+          }),
+        ),
+      ).toThrow("Invalid vantage points");
+    }
+    state.map.elevation![0] = 2;
+    expect(() => restore(serialize(state))).toThrow("Invalid elevation map");
   });
 
   it("preserves topography in snapshots and hydrates legacy snapshots without elevation", () => {
