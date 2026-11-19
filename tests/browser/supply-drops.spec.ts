@@ -12,6 +12,13 @@ import type { view as gameView } from "../../apps/web/src/game/session";
  * "Supply captured: +250" for the phases checked here.
  */
 
+/**
+ * A fixed match seed passed in the URL (`?seed=`), so a restart replays the
+ * same match. Without it every match gets a fresh seed.
+ */
+const SEED = 3141592653;
+/** SUPPLY_CENTRE: the first crate always lands on the centre tile. */
+const CENTRE = { tileX: 20, tileY: 13 };
 /** SUPPLY_DROP.reward; the status text shows it too. */
 const REWARD = 250;
 /** SUPPLY_DROP.firstLandTick: the first crate lands at 0:30. */
@@ -36,8 +43,8 @@ type Drop = {
 const sessionPath = "/src/game/session.ts";
 const rendererPath = "/src/game/create-renderer.ts";
 
-async function start(page: Page) {
-  await page.goto("/");
+async function start(page: Page, path = `/?seed=${SEED}`) {
+  await page.goto(path);
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
@@ -259,8 +266,9 @@ test("a supply drop is announced, lands and is captured by Sentinels sent with n
   await page.emulateMedia({ reducedMotion: "reduce" });
   const alert = page.locator("#supply-alert");
 
-  // Pass 1: find where the default seed drops the first crate.
+  // Pass 1: find where the first crate of the URL's seed drops.
   await start(page);
+  expect((await state(page)).seed).toBe(SEED);
   await disarmRed(page);
   await expect(alert).toHaveAttribute("role", "status");
   await expect(alert).toHaveText("");
@@ -269,17 +277,20 @@ test("a supply drop is announced, lands and is captured by Sentinels sent with n
   const announcedAt = first.tick - 1;
   expect(announcedAt).toBe(FIRST_LAND - NOTICE);
   expect(first.drop.landTick).toBe(FIRST_LAND);
+  expect({ tileX: first.drop.tileX, tileY: first.drop.tileY }).toEqual(CENTRE);
   await expect(alert).toHaveText(/^Supply drop in 0:(14|15)$/);
   await expect(
     page.getByRole("status").filter({ hasText: /^Supply drop in / }),
   ).toBeVisible();
 
-  // Pass 2: the same seed after a native restart repeats the drop, so the
-  // site can be framed before it is announced. The match runs live only
-  // until the pause; the camera is framed while paused at the notice tick.
+  // Pass 2: the URL's seed survives a native restart, so the match and its
+  // drop repeat and the site can be framed before it is announced. The
+  // match runs live only until the pause; the camera is framed while paused
+  // at the notice tick.
   await page.getByRole("button", { name: "Restart skirmish" }).click();
   await expect(alert).toHaveText("");
   await pause(page);
+  expect((await state(page)).seed).toBe(SEED);
   expect((await state(page)).tick).toBeLessThan(announcedAt);
   await disarmRed(page);
   await advanceTo(page, announcedAt);
@@ -407,5 +418,59 @@ test("a supply drop is announced, lands and is captured by Sentinels sent with n
     )
     .toBe(end.players[0].credits);
   await page.screenshot({ path: info.outputPath("supply-captured.png") });
+  expect(errors).toEqual([]);
+});
+
+/**
+ * Restarts natively from the pause banner (pausing first if the match runs)
+ * and returns the new match's seed.
+ */
+async function restartSeed(page: Page): Promise<number> {
+  if (await page.getByRole("button", { name: /^Pause/ }).isVisible())
+    await pause(page);
+  await page.evaluate(async (path) => {
+    const { view }: { view: typeof gameView } = await import(
+      /* @vite-ignore */ path
+    );
+    (window as unknown as { previousMatch: unknown }).previousMatch =
+      view.state;
+  }, sessionPath);
+  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  await page.waitForFunction(async (path) => {
+    const { view }: { view: typeof gameView } = await import(
+      /* @vite-ignore */ path
+    );
+    return (
+      view.state !==
+      (window as unknown as { previousMatch: unknown }).previousMatch
+    );
+  }, sessionPath);
+  return (await state(page)).seed;
+}
+
+test("each match without a seed in the URL gets a fresh seed; a URL seed is kept", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const uint32 = (seed: number) =>
+    Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff;
+
+  await start(page, "/");
+  const seeds = [(await state(page)).seed];
+  // Two random 32-bit seeds collide about once in four billion matches; try
+  // up to three restarts so a collision cannot fail the test.
+  for (let i = 0; i < 3 && new Set(seeds).size < 2; i++)
+    seeds.push(await restartSeed(page));
+  for (const seed of seeds) expect(uint32(seed), String(seed)).toBe(true);
+  expect(new Set(seeds).size).toBeGreaterThan(1);
+  expect(seeds.some((seed) => seed !== 2026)).toBe(true);
+
+  // With `?seed=` every restart replays the same seed.
+  await start(page);
+  expect((await state(page)).seed).toBe(SEED);
+  expect(await restartSeed(page)).toBe(SEED);
+  expect(await restartSeed(page)).toBe(SEED);
   expect(errors).toEqual([]);
 });

@@ -1,7 +1,6 @@
 import type { GameState } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { restoreResearch } from "./research";
-import { validRandomState } from "./random";
 import { restoreSupplyDrop } from "./systems/supply-drops";
 
 export function serialize(state: GameState): string {
@@ -96,8 +95,6 @@ export function restore(snapshot: string): GameState {
   restoreProductionIds(state);
   for (const player of state.players) player.nextBuildTick ??= 0;
   restoreResearch(state);
-  if (!validRandomState(state.randomState))
-    throw new Error("Invalid random state in snapshot");
   restoreSupplyDrop(state);
   return state;
 }

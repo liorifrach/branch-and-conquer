@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   FOOTPRINT,
+  SUPPLY_CENTRE,
   SUPPLY_DROP,
-  VERDANT_DIVIDE_SUPPLY_SITES,
+  VERDANT_DIVIDE_HEADQUARTERS_TILES,
+  VERDANT_DIVIDE_SUPPLY_REGION,
   createBattlefield,
+  supplyRegion,
   tileCenter,
   validateSupplySites,
 } from "@bac/content";
@@ -24,8 +27,11 @@ import {
   serialize,
   spawnEntity,
   step,
+  submitCommand,
   supplyDropPhase,
+  supplyDropSite,
 } from "@bac/simulation";
+import { SkirmishOpponent } from "@bac/computer-ai";
 import { advance } from "./index";
 
 /** The tick whose step announces the first drop. */
@@ -33,6 +39,9 @@ const ANNOUNCE = SUPPLY_DROP.firstLandTick - SUPPLY_DROP.noticeTicks;
 const CAPTURE = SUPPLY_DROP.captureTicks;
 /** Match time in ticks: `seconds(90)` is 1:30. */
 const seconds = (s: number) => s * TICKS_PER_SECOND;
+/** Landing tick of drop `k` (0 is the first). */
+const landTickOf = (k: number) =>
+  SUPPLY_DROP.firstLandTick + k * SUPPLY_DROP.intervalTicks;
 
 /** Only both headquarters remain, so nothing else captures, fights or earns. */
 function battlefield(seed?: number): GameState {
@@ -53,10 +62,13 @@ function credits(state: GameState): [number, number] {
   return [state.players[0].credits, state.players[1].credits];
 }
 
-interface Drop {
-  announcedAt: number;
+interface Tile {
   tileX: number;
   tileY: number;
+}
+
+interface Drop extends Tile {
+  announcedAt: number;
   landTick: number;
 }
 
@@ -84,22 +96,28 @@ function schedule(seed: number, count: number): Drop[] {
   return drops;
 }
 
-const isSite = (tile: { tileX: number; tileY: number }) =>
-  VERDANT_DIVIDE_SUPPLY_SITES.some(
-    (site) => site.tileX === tile.tileX && site.tileY === tile.tileY,
-  );
+const map = createBattlefield();
+const key = ({ tileX, tileY }: Tile) => `${tileX},${tileY}`;
+const tile = ({ tileX, tileY }: Tile): Tile => ({ tileX, tileY });
+/** The tile a half turn of the map puts in `t`'s place. */
+const mirror = ({ tileX, tileY }: Tile): Tile => ({
+  tileX: map.width - 1 - tileX,
+  tileY: map.height - 1 - tileY,
+});
+const regionKeys = new Set(VERDANT_DIVIDE_SUPPLY_REGION.map(key));
+const inRegion = (t: Tile) => regionKeys.has(key(t));
 
 /**
- * Puts a crate that landed 20 ticks ago on a listed site, well inside its
- * lifetime and away from the next announcement, and returns the site centre.
+ * Puts drop `k` on its scheduled site, landed 20 ticks ago (well inside its
+ * lifetime and away from the next announcement), and returns the site centre.
  */
-function landed(state: GameState, site = 0): Point {
-  const { tileX, tileY } = VERDANT_DIVIDE_SUPPLY_SITES[site]!;
-  state.tick = SUPPLY_DROP.firstLandTick + 20;
+function landed(state: GameState, k = 0): Point {
+  const { tileX, tileY } = supplyDropSite(state.seed, k);
+  state.tick = landTickOf(k) + 20;
   state.supplyDrop = {
     tileX,
     tileY,
-    landTick: SUPPLY_DROP.firstLandTick,
+    landTick: landTickOf(k),
     holder: null,
     progress: 0,
   };
@@ -162,29 +180,133 @@ describe("supply drop content", () => {
     );
   });
 
-  it("lists four sites that pass validation on the real map", () => {
-    expect(VERDANT_DIVIDE_SUPPLY_SITES).toEqual([
-      { tileX: 20, tileY: 3 },
-      { tileX: 20, tileY: 10 },
-      { tileX: 19, tileY: 17 },
-      { tileX: 19, tileY: 24 },
+  it("puts the first crate on the centre tile of the map", () => {
+    expect(SUPPLY_CENTRE).toEqual({ tileX: 20, tileY: 13 });
+    expect(SUPPLY_CENTRE.tileX).toBe(map.width / 2);
+    expect(SUPPLY_CENTRE.tileY).toBe(map.height / 2 - 1);
+    expect(
+      map.terrain[SUPPLY_CENTRE.tileY * map.width + SUPPLY_CENTRE.tileX],
+    ).toBe(0);
+    expect(inRegion(SUPPLY_CENTRE)).toBe(true);
+  });
+
+  // The region rules as approved, written out independently of content.
+  const open = (x: number, y: number) =>
+    x >= 0 &&
+    y >= 0 &&
+    x < map.width &&
+    y < map.height &&
+    map.terrain[y * map.width + x] === 0;
+  const chebyshev = (ax: number, ay: number, bx: number, by: number) =>
+    Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+  const deposits = map.deposits.map((d) => ({
+    x: Math.floor(d.x / 1000),
+    y: Math.floor(d.y / 1000),
+  }));
+  const rules: Record<string, (x: number, y: number) => boolean> = {
+    "an open 3x3 neighbourhood": (x, y) => {
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++)
+          if (!open(x + dx, y + dy)) return false;
+      return true;
+    },
+    "columns 11 to 28": (x) => x >= 11 && x <= 28,
+    "two tiles from the top and bottom edges": (_x, y) =>
+      y >= 2 && y <= map.height - 3,
+    "no deposit within two tiles": (x, y) =>
+      deposits.every((d) => chebyshev(d.x, d.y, x, y) > 2),
+    "ten tiles from both headquarters": (x, y) =>
+      VERDANT_DIVIDE_HEADQUARTERS_TILES.every(
+        (hq) => chebyshev(hq.tileX, hq.tileY, x, y) >= 10,
+      ),
+  };
+  const names = Object.keys(rules);
+  const tiles: Tile[] = [];
+  for (let tileY = 0; tileY < map.height; tileY++)
+    for (let tileX = 0; tileX < map.width; tileX++)
+      tiles.push({ tileX, tileY });
+
+  it("computes the 160-tile region from the map, closed under the half turn", () => {
+    expect(VERDANT_DIVIDE_HEADQUARTERS_TILES).toEqual([
+      { tileX: 5, tileY: 13 },
+      { tileX: 34, tileY: 14 },
     ]);
+    const expected = tiles
+      .filter((t) => names.every((name) => rules[name]!(t.tileX, t.tileY)))
+      .map(key)
+      .sort();
+    expect(expected).toHaveLength(160);
+    expect(VERDANT_DIVIDE_SUPPLY_REGION).toHaveLength(160);
+    expect(VERDANT_DIVIDE_SUPPLY_REGION.map(key).sort()).toEqual(expected);
+    // No duplicates, and the precomputed list is what the function gives.
+    expect(regionKeys.size).toBe(160);
+    expect(supplyRegion(map).map(key).sort()).toEqual(expected);
+    expect(
+      supplyRegion(map, VERDANT_DIVIDE_HEADQUARTERS_TILES).map(key).sort(),
+    ).toEqual(expected);
+    for (const t of VERDANT_DIVIDE_SUPPLY_REGION) {
+      expect(inRegion(mirror(t)), key(t)).toBe(true);
+      for (const name of names)
+        expect(rules[name]!(t.tileX, t.tileY), `${key(t)}: ${name}`).toBe(true);
+    }
     expect(() =>
-      validateSupplySites(createBattlefield(), VERDANT_DIVIDE_SUPPLY_SITES),
+      validateSupplySites(map, VERDANT_DIVIDE_SUPPLY_REGION),
     ).not.toThrow();
   });
 
-  // Each rejected list adds one bad pair (closed under the half turn) to the
-  // valid sites, so only the named defect can cause the rejection.
-  const map = createBattlefield();
-  const mirror = (tileX: number, tileY: number) => ({
-    tileX: map.width - 1 - tileX,
-    tileY: map.height - 1 - tileY,
+  it.each(Object.keys(rules))(
+    "leaves out tiles that break only the rule of %s",
+    (name) => {
+      const outside = tiles.filter(
+        (t) =>
+          !rules[name]!(t.tileX, t.tileY) &&
+          names.every(
+            (other) => other === name || rules[other]!(t.tileX, t.tileY),
+          ),
+      );
+      expect(outside.length).toBeGreaterThan(0);
+      for (const t of outside) expect(inRegion(t), key(t)).toBe(false);
+    },
+  );
+
+  it.each([
+    ["column 10, one left of the band", { tileX: 10, tileY: 13 }],
+    ["column 29, one right of the band", { tileX: 29, tileY: 14 }],
+    ["row 1, next to the top edge", { tileX: 20, tileY: 1 }],
+    ["row 26, next to the bottom edge", { tileX: 19, tileY: 26 }],
+    ["a tile two from a deposit", { tileX: 20, tileY: 5 }],
+    ["a tile nine from Blue's headquarters", { tileX: 14, tileY: 13 }],
+    ["a tile nine from Red's headquarters", { tileX: 25, tileY: 14 }],
+    ["a rock tile", { tileX: 17, tileY: 3 }],
+  ])("leaves out %s", (_name, t) => {
+    expect(inRegion(t)).toBe(false);
   });
+
+  it("reaches each limit: the band's edge columns, rows two from the edges, ten tiles from a headquarters, three from a deposit", () => {
+    const region = VERDANT_DIVIDE_SUPPLY_REGION;
+    expect(region.some((t) => t.tileX === 11)).toBe(true);
+    expect(region.some((t) => t.tileX === 28)).toBe(true);
+    expect(region.some((t) => t.tileY === 2)).toBe(true);
+    expect(region.some((t) => t.tileY === map.height - 3)).toBe(true);
+    for (const hq of VERDANT_DIVIDE_HEADQUARTERS_TILES)
+      expect(
+        region.some(
+          (t) => chebyshev(hq.tileX, hq.tileY, t.tileX, t.tileY) === 10,
+        ),
+      ).toBe(true);
+    expect(
+      region.some((t) =>
+        deposits.some((d) => chebyshev(d.x, d.y, t.tileX, t.tileY) === 3),
+      ),
+    ).toBe(true);
+  });
+
+  // Each rejected list adds one bad pair (closed under the half turn) to the
+  // valid region, so only the named defect can cause the rejection.
   const withPair = (tileX: number, tileY: number) => [
-    ...VERDANT_DIVIDE_SUPPLY_SITES,
+    ...VERDANT_DIVIDE_SUPPLY_REGION,
     { tileX, tileY },
-    mirror(tileX, tileY),
+    mirror({ tileX, tileY }),
   ];
   it.each([
     ["an empty list", []],
@@ -196,75 +318,160 @@ describe("supply drop content", () => {
     ["a headquarters exit-ring tile", withPair(7, 13)],
     [
       "a list that is not closed under the half turn",
-      [{ tileX: 20, tileY: 10 }],
+      [tile(VERDANT_DIVIDE_SUPPLY_REGION[0]!)],
     ],
   ])("site validation rejects %s", (_name, sites) => {
     expect(() => validateSupplySites(createBattlefield(), sites)).toThrow();
   });
 
-  it("every site is equally far from both headquarters on the real map", () => {
+  it("each region tile is as far from one headquarters as its mirror is from the other", () => {
     const state = createGame();
     const ring = FOOTPRINT.headquarters + 1;
-    const exits = (owner: PlayerId) => {
+    // The exit facing the enemy: east of Blue's base, west of Red's.
+    const facing = (owner: PlayerId) => {
       const hq = headquarters(state, owner)!;
-      const x = Math.floor(hq.x / 1000),
-        y = Math.floor(hq.y / 1000);
-      const tiles: Point[] = [];
-      for (let dy = -ring; dy <= ring; dy++)
-        for (let dx = -ring; dx <= ring; dx++)
-          if (
-            Math.max(Math.abs(dx), Math.abs(dy)) === ring &&
-            state.map.terrain[(y + dy) * state.map.width + x + dx] === 0
-          )
-            tiles.push(tileCenter(x + dx, y + dy));
-      // The exit facing the enemy: east of Blue's base, west of Red's.
-      const facing = tileCenter(x + (owner === 0 ? ring : -ring), y);
-      return { tiles, facing };
+      return tileCenter(
+        Math.floor(hq.x / 1000) + (owner === 0 ? ring : -ring),
+        Math.floor(hq.y / 1000),
+      );
     };
-    const lengths = VERDANT_DIVIDE_SUPPLY_SITES.map(({ tileX, tileY }) => {
-      const site = tileCenter(tileX, tileY);
-      const shortest = (owner: PlayerId) =>
-        Math.min(
-          ...exits(owner).tiles.map((from) => {
-            const length = findPath(state, from, site).length;
-            return length > 0 ? length : Infinity;
-          }),
-        );
-      const facing = (owner: PlayerId) =>
-        findPath(state, exits(owner).facing, site).length;
-      expect(facing(0)).toBeGreaterThan(0);
-      expect(facing(0)).toBe(facing(1));
-      expect(shortest(0)).toBeLessThan(Infinity);
-      expect(shortest(0)).toBe(shortest(1));
-      return facing(0);
+    const steps = (owner: PlayerId, t: Tile) =>
+      findPath(state, facing(owner), tileCenter(t.tileX, t.tileY)).length;
+    const lengths = VERDANT_DIVIDE_SUPPLY_REGION.map((t) => {
+      const blue = steps(0, t);
+      expect(blue, key(t)).toBeGreaterThan(0);
+      expect(steps(1, mirror(t)), key(t)).toBe(blue);
+      return Math.min(blue, steps(1, t));
     });
-    // The lengths stated when the issue was claimed.
-    expect(lengths).toEqual([23, 16, 16, 23]);
+    // Nothing in the region is a short walk from either base.
+    expect(Math.min(...lengths)).toBeGreaterThanOrEqual(8);
+    // The centre is as fair as a 40x28 half-turn map allows.
+    expect(
+      Math.abs(steps(0, SUPPLY_CENTRE) - steps(1, SUPPLY_CENTRE)),
+    ).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("supply drop sites", () => {
+  const SEEDS = [1, 2, 3, 7, 2026, 0, 0xffffffff, 123456789];
+
+  it("the first crate always lands on the centre tile", () => {
+    for (const seed of SEEDS) {
+      expect(supplyDropSite(seed, 0)).toEqual(SUPPLY_CENTRE);
+      expect(tile(schedule(seed, 1)[0]!)).toEqual(SUPPLY_CENTRE);
+    }
+  });
+
+  it("later crates come in mirrored pairs from the region", () => {
+    for (const seed of SEEDS) {
+      const sites = Array.from({ length: 9 }, (_, k) =>
+        supplyDropSite(seed, k),
+      );
+      for (const [k, site] of sites.entries()) {
+        expect(
+          Number.isInteger(site.tileX) && Number.isInteger(site.tileY),
+        ).toBe(true);
+        if (k > 0) expect(inRegion(site), `seed ${seed} drop ${k}`).toBe(true);
+      }
+      // Drops 1 and 2, 3 and 4, ... are a tile and its half-turn mirror, so
+      // each side gets the nearer crate of a pair once.
+      for (let k = 1; k + 1 < sites.length; k += 2)
+        expect(sites[k + 1], `seed ${seed} pair ${k}`).toEqual(
+          mirror(sites[k]!),
+        );
+    }
+  });
+
+  it("the simulation lands each crate on the site of its seed and index", () => {
+    for (const seed of [5, 2026, 0xdeadbeef]) {
+      const drops = schedule(seed, 5);
+      expect(drops).toHaveLength(5);
+      drops.forEach((drop, k) => {
+        expect(drop.landTick).toBe(landTickOf(k));
+        expect(tile(drop)).toEqual(supplyDropSite(seed, k));
+      });
+      expect(tile(drops[2]!)).toEqual(mirror(drops[1]!));
+      expect(tile(drops[4]!)).toEqual(mirror(drops[3]!));
+    }
+  });
+
+  it("the same seed gives the same sequence, different seeds different ones", () => {
+    const sequence = (seed: number) =>
+      Array.from({ length: 8 }, (_, k) => key(supplyDropSite(seed, k))).join(
+        " ",
+      );
+    const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
+    for (const seed of seeds) expect(sequence(seed)).toBe(sequence(seed));
+    expect(schedule(42, 3)).toEqual(schedule(42, 3));
+    // Distinct seeds almost always differ; allow one accidental match.
+    expect(new Set(seeds.map(sequence)).size).toBeGreaterThanOrEqual(
+      seeds.length - 1,
+    );
+    // Within a match the pairs move around: the first two pairs differ.
+    const moving = seeds.filter(
+      (seed) => key(supplyDropSite(seed, 1)) !== key(supplyDropSite(seed, 3)),
+    );
+    expect(moving.length).toBeGreaterThanOrEqual(seeds.length - 1);
+  });
+
+  it("spreads crates over the region across seeds and across pairs", () => {
+    const bySeed = new Set(
+      Array.from({ length: 200 }, (_, seed) =>
+        key(supplyDropSite(seed + 1, 1)),
+      ),
+    );
+    // 200 uniform draws from 160 tiles cover about 114 of them.
+    expect(bySeed.size).toBeGreaterThanOrEqual(80);
+    const byPair = new Set(
+      Array.from({ length: 200 }, (_, p) =>
+        key(supplyDropSite(2026, 2 * p + 1)),
+      ),
+    );
+    expect(byPair.size).toBeGreaterThanOrEqual(80);
+  });
+
+  it("follows the seed in a real computer match", () => {
+    // Armies fight over the crates; the sites do not depend on that.
+    const state = createGame(31337);
+    const ai = new SkirmishOpponent();
+    const seen: string[] = [];
+    let previous: string | null = null;
+    while (state.tick <= landTickOf(2) && state.outcome === "playing") {
+      for (const owner of [0, 1] as const)
+        for (const command of ai.commands(state, owner))
+          submitCommand(state, command);
+      step(state);
+      const drop = state.supplyDrop;
+      const now = drop ? `${key(drop)}@${drop.landTick}` : null;
+      if (now && now !== previous) seen.push(now);
+      previous = now;
+    }
+    // The match may end before drop 2 (Red wins at 3385 on this seed); every
+    // drop announced while it ran is checked, and that includes drops 0 and 1.
+    expect(seen.length).toBeGreaterThanOrEqual(2);
+    expect(seen).toEqual(
+      seen.map((_, k) => `${key(supplyDropSite(31337, k))}@${landTickOf(k)}`),
+    );
   });
 });
 
 describe("supply drop schedule", () => {
   it("announces nothing before 0:15, then lands the first crate at 0:30", () => {
     const state = battlefield();
-    const seedState = state.randomState;
     while (state.tick < ANNOUNCE) {
       step(state);
       expect(state.supplyDrop).toBeNull();
     }
-    expect(state.randomState).toBe(seedState);
     expect(supplyDropPhase(state)).toEqual({ phase: "none" });
     // The step resolving tick 0:15 announces the drop for 0:30.
     expect(state.tick).toBe(seconds(15));
     step(state);
-    expect(state.randomState).not.toBe(seedState);
     expect(state.supplyDrop).toEqual({
-      tileX: expect.any(Number),
-      tileY: expect.any(Number),
+      ...SUPPLY_CENTRE,
       landTick: seconds(30),
       holder: null,
       progress: 0,
     });
-    expect(isSite(state.supplyDrop!)).toBe(true);
     expect(supplyDropPhase(state)).toEqual({
       phase: "announced",
       ticksRemaining: SUPPLY_DROP.firstLandTick - state.tick,
@@ -281,7 +488,7 @@ describe("supply drop schedule", () => {
     expect(credits(state)).toEqual([360, 360]);
   });
 
-  it("repeats every interval, advances the generator only at announcements, and is stable per seed", () => {
+  it("repeats every interval and is stable per seed", () => {
     const drops = schedule(2026, 4);
     expect(drops).toHaveLength(4);
     // Announced at 0:15, 1:45, 3:15 and 4:45; landing 15 s later.
@@ -293,38 +500,29 @@ describe("supply drop schedule", () => {
     );
     drops.forEach((drop, k) => {
       expect(drop.announcedAt).toBe(ANNOUNCE + k * SUPPLY_DROP.intervalTicks);
-      expect(drop.landTick).toBe(
-        SUPPLY_DROP.firstLandTick + k * SUPPLY_DROP.intervalTicks,
-      );
-      expect(isSite(drop)).toBe(true);
+      expect(drop.landTick).toBe(landTickOf(k));
     });
     expect(schedule(2026, 4)).toEqual(drops);
-
-    const state = battlefield(2026);
-    const changes: number[] = [];
-    while (state.tick <= ANNOUNCE + 2 * SUPPLY_DROP.intervalTicks + 5) {
-      const before = state.randomState;
-      const tick = state.tick;
-      step(state);
-      if (state.randomState !== before) changes.push(tick);
-    }
-    expect(changes).toEqual([
-      ANNOUNCE,
-      ANNOUNCE + SUPPLY_DROP.intervalTicks,
-      ANNOUNCE + 2 * SUPPLY_DROP.intervalTicks,
-    ]);
   });
 
-  it("moves drops between sites within a match for several seeds", () => {
-    const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
-    const runs = seeds.map((seed) =>
-      schedule(seed, 4).map((d) => `${d.tileX},${d.tileY}`),
-    );
-    for (const run of runs) expect(run).toHaveLength(4);
-    const varied = runs.filter((run) => new Set(run).size > 1).length;
-    expect(varied).toBeGreaterThanOrEqual(3);
-    expect(new Set(runs.flat()).size).toBeGreaterThan(1);
-    expect(new Set(runs.map((run) => run.join(" "))).size).toBeGreaterThan(1);
+  it("never reads or advances the random state", () => {
+    for (const seed of [2026, 9]) {
+      const state = battlefield(seed);
+      const initial = state.randomState;
+      const announced: number[] = [];
+      while (state.tick <= ANNOUNCE + 2 * SUPPLY_DROP.intervalTicks + 5) {
+        const before = state.supplyDrop;
+        step(state);
+        expect(state.randomState).toBe(initial);
+        if (!before && state.supplyDrop) announced.push(state.tick - 1);
+      }
+      expect(announced).toHaveLength(3);
+      // A different random state does not change where crates land.
+      const shifted = battlefield(seed);
+      shifted.randomState = (initial ^ 0x5a5a5a5a) >>> 0 || 1;
+      stepTo(shifted, ANNOUNCE + SUPPLY_DROP.intervalTicks + 1);
+      expect(tile(shifted.supplyDrop!)).toEqual(supplyDropSite(seed, 1));
+    }
   });
 
   it("an unheld crate expires unpaid and the next one keeps the schedule", () => {
@@ -344,10 +542,20 @@ describe("supply drop schedule", () => {
     stepTo(state, ANNOUNCE + SUPPLY_DROP.intervalTicks);
     expect(state.supplyDrop).toBeNull();
     step(state);
-    expect(state.supplyDrop?.landTick).toBe(
-      SUPPLY_DROP.firstLandTick + SUPPLY_DROP.intervalTicks,
-    );
+    expect(state.supplyDrop).toMatchObject({
+      ...supplyDropSite(state.seed, 1),
+      landTick: landTickOf(1),
+    });
     expect(credits(state)).toEqual([360, 360]);
+  });
+
+  it("a crate captured early does not change the next site", () => {
+    const state = battlefield(77);
+    passive(state, "soldier", 0, landed(state, 1));
+    stepTimes(state, CAPTURE);
+    expect(state.supplyDrop).toBeNull();
+    stepTo(state, landTickOf(2) - SUPPLY_DROP.noticeTicks + 1);
+    expect(tile(state.supplyDrop!)).toEqual(mirror(supplyDropSite(77, 1)));
   });
 
   it("a snapshot taken before an announcement announces the same drop", () => {
@@ -361,6 +569,46 @@ describe("supply drop schedule", () => {
     expect(restored.supplyDrop).toEqual(state.supplyDrop);
     expect(hashState(restored)).toBe(hashState(state));
   });
+});
+
+/**
+ * Per-match seeds make browser matches that run past the second drop's
+ * announcement play on a different seed each time: the match control
+ * (`complete-match.spec.ts`: one Harvester and one Sentinel queued, then up
+ * to 12,000 accelerated ticks) and the real defeat in
+ * `match-summary.spec.ts`. They must end the same way whatever the seed.
+ */
+describe("supply drops with per-match seeds", () => {
+  it.each([2026, 1, 2, 3, 0xdeadbeef, 0])(
+    "the accelerated control match ends before 12,000 ticks with seed %i",
+    (seed) => {
+      const state = createGame(seed);
+      for (const kind of ["harvester", "soldier"] as const)
+        expect(
+          submitCommand(state, {
+            type: "produce",
+            playerId: 0,
+            tick: state.tick,
+            headquartersId: headquarters(state, 0)!.id,
+            kind,
+          }),
+        ).toEqual({ ok: true });
+      advance(state, 12000, [1]);
+      expect(["blue", "red"]).toContain(state.outcome);
+      expect(state.tick).toBeLessThan(12000);
+      expect(state.players[0].produced).toBeGreaterThanOrEqual(2);
+    },
+  );
+
+  // `match-summary.spec.ts`: Blue stays idle and must lose to the opponent.
+  it.each([2026, 1, 2, 3, 0xdeadbeef, 0])(
+    "an idle Blue loses within 12,000 ticks with seed %i",
+    (seed) => {
+      const state = createGame(seed);
+      advance(state, 12000, [1]);
+      expect(state.outcome).toBe("red");
+    },
+  );
 });
 
 describe("supply drop capture", () => {
@@ -461,7 +709,7 @@ describe("supply drop capture", () => {
   it("a building neither captures nor blocks", () => {
     const state = battlefield();
     const site = landed(state, 1);
-    const { tileX, tileY } = VERDANT_DIVIDE_SUPPLY_SITES[1]!;
+    const { tileX, tileY } = state.supplyDrop!;
     const neighbour = [
       [1, 0],
       [-1, 0],
@@ -569,7 +817,8 @@ describe("supply drop snapshots", () => {
   it("a full computer match continues identically from a snapshot taken after landing", () => {
     const state = createGame();
     advance(state, SUPPLY_DROP.firstLandTick + 50, [0, 1]);
-    expect(state.supplyDrop === null || isSite(state.supplyDrop)).toBe(true);
+    expect(state.supplyDrop).not.toBeNull();
+    expect(tile(state.supplyDrop!)).toEqual(SUPPLY_CENTRE);
     const restored = restore(serialize(state));
     expect(hashState(restored)).toBe(hashState(state));
     advance(state, 1500, [0, 1]);
@@ -596,12 +845,34 @@ describe("supply drop snapshots", () => {
     expect(restored.players).toEqual(state.players);
   });
 
-  it("restores a valid landed record unchanged", () => {
-    const state = battlefield();
-    landed(state, 3);
-    state.supplyDrop!.holder = 1;
-    state.supplyDrop!.progress = 12;
+  it("restores a valid record on any scheduled site unchanged", () => {
+    for (const seed of [2026, 0xfeedbeef])
+      for (const k of [0, 1, 2, 3, 4]) {
+        const state = battlefield(seed);
+        landed(state, k);
+        state.supplyDrop!.holder = 1;
+        state.supplyDrop!.progress = 12;
+        const restored = restore(serialize(state));
+        expect(restored.supplyDrop).toEqual(state.supplyDrop);
+        expect(restored.seed).toBe(seed >>> 0);
+      }
+    // An announced crate, too.
+    const state = battlefield(55);
+    stepTo(state, landTickOf(1) - 100);
+    expect(state.supplyDrop).toMatchObject(supplyDropSite(55, 1));
     expect(restore(serialize(state)).supplyDrop).toEqual(state.supplyDrop);
+  });
+
+  it("a snapshot taken during a mirrored pair continues to the mirror crate", () => {
+    const state = battlefield(8080);
+    passive(state, "soldier", 1, landed(state, 1));
+    stepTimes(state, 30);
+    const restored = restore(serialize(state));
+    stepTo(state, landTickOf(2) - SUPPLY_DROP.noticeTicks + 1);
+    stepTo(restored, landTickOf(2) - SUPPLY_DROP.noticeTicks + 1);
+    expect(tile(restored.supplyDrop!)).toEqual(mirror(supplyDropSite(8080, 1)));
+    expect(restored.supplyDrop).toEqual(state.supplyDrop);
+    expect(hashState(restored)).toBe(hashState(state));
   });
 
   const valid = () => {
@@ -633,11 +904,43 @@ describe("supply drop snapshots", () => {
     ["a negative progress", (s) => (s.supplyDrop.progress = -1)],
     ["a fractional progress", (s) => (s.supplyDrop.progress = 0.5)],
     ["a missing progress", (s) => delete s.supplyDrop.progress],
-    ["a zero randomState", (s) => (s.randomState = 0)],
-    ["a negative randomState", (s) => (s.randomState = -1)],
-    ["a fractional randomState", (s) => (s.randomState = 1.5)],
-    ["a randomState above uint32", (s) => (s.randomState = 2 ** 32)],
-    ["a string randomState", (s) => (s.randomState = "1")],
+    // The record sits on drop 1's scheduled site; any other tile is a
+    // record the simulation could not have produced.
+    [
+      "the mirror of the scheduled tile",
+      (s) => Object.assign(s.supplyDrop, mirror(supplyDropSite(2026, 1))),
+    ],
+    [
+      "the centre tile off drop 0",
+      (s) => Object.assign(s.supplyDrop, SUPPLY_CENTRE),
+    ],
+    [
+      "another region tile",
+      (s) =>
+        Object.assign(
+          s.supplyDrop,
+          tile(
+            VERDANT_DIVIDE_SUPPLY_REGION.find(
+              (t) => key(t) !== key(supplyDropSite(2026, 1)),
+            )!,
+          ),
+        ),
+    ],
+    [
+      "drop 1's tile under drop 3's landing tick",
+      (s) => {
+        s.tick = landTickOf(3) + 20;
+        s.supplyDrop.landTick = landTickOf(3);
+      },
+    ],
+    [
+      "a seed that schedules another tile",
+      (s) =>
+        (s.seed = [1, 2, 3, 4, 5].find(
+          (seed) =>
+            key(supplyDropSite(seed, 1)) !== key(supplyDropSite(2026, 1)),
+        )),
+    ],
   ])("rejects a snapshot with %s", (_name, corrupt) => {
     const snapshot = valid();
     expect(() => restore(JSON.stringify(snapshot))).not.toThrow();

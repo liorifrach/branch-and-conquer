@@ -2,6 +2,7 @@ import { createGame, submitCommand } from "@bac/simulation";
 import type { GameState, PlayerCommand } from "@bac/shared";
 import { sound } from "../audio";
 import { recordCommand } from "../diagnostics";
+import { matchSeed } from "./match-seed";
 export interface GameView {
   state: GameState;
   selected: number[];
@@ -12,7 +13,7 @@ export interface GameView {
   message: string;
 }
 export const view: GameView = {
-  state: createGame(),
+  state: createGame(matchSeed()),
   selected: [],
   inspectingResult: false,
   paused: false,

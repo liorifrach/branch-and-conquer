@@ -9,6 +9,7 @@ import { jumpToHeadquarters } from "../input/view-return";
 import { sound } from "../audio";
 import { MatchLoop, type StepResult } from "./MatchLoop";
 import { view } from "./session";
+import { matchSeed } from "./match-seed";
 import { preloadSurface } from "../art/battlefield-surface";
 import { preloadSheets } from "../art/units3d";
 import { resetDiagnostics } from "../diagnostics";
@@ -77,7 +78,7 @@ export class BattleScene extends Phaser.Scene {
   }
   private reset(): void {
     view.inspectingResult = false;
-    view.state = createGame();
+    view.state = createGame(matchSeed());
     view.selected = [];
     clearControlGroups();
     view.paused = false;

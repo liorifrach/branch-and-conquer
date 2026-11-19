@@ -1,5 +1,6 @@
 import { TILE, type Battlefield } from "@bac/shared";
 import { FOOTPRINT } from "../buildings";
+import { createBattlefield } from "./verdant-divide";
 
 export interface SupplySite {
   tileX: number;
@@ -7,27 +8,86 @@ export interface SupplySite {
 }
 
 /**
- * Neutral crate sites on Verdant Divide, in the order the seeded generator
- * indexes them. The list is closed under the map's half turn, so both
- * headquarters face the same set of sites.
- */
-export const VERDANT_DIVIDE_SUPPLY_SITES: readonly Readonly<SupplySite>[] =
-  Object.freeze([
-    Object.freeze({ tileX: 20, tileY: 3 }),
-    Object.freeze({ tileX: 20, tileY: 10 }),
-    Object.freeze({ tileX: 19, tileY: 17 }),
-    Object.freeze({ tileX: 19, tileY: 24 }),
-  ]);
-
-/**
  * Headquarters tiles placed by `createGame` on Verdant Divide. The map does
- * not carry them, so site validation needs them separately.
+ * not carry them, so the region and site validation need them separately.
  */
 export const VERDANT_DIVIDE_HEADQUARTERS_TILES: readonly Readonly<SupplySite>[] =
   Object.freeze([
     Object.freeze({ tileX: 5, tileY: 13 }),
     Object.freeze({ tileX: 34, tileY: 14 }),
   ]);
+
+/**
+ * The centre tile of Verdant Divide, where the first crate of every match
+ * lands. A 40x28 half-turn map has no single centre tile; this one is 13 path
+ * steps from Blue's exit and 12 from Red's.
+ */
+export const SUPPLY_CENTRE: Readonly<SupplySite> = Object.freeze({
+  tileX: 20,
+  tileY: 13,
+});
+
+/** The middle band of columns later crates may land in. */
+const BAND = { minTileX: 11, maxTileX: 28 };
+/** Rows this close to the top or bottom edge are left out. */
+const EDGE_MARGIN = 2;
+/** Tiles within this Chebyshev distance of a deposit are left out. */
+const DEPOSIT_CLEARANCE = 2;
+/** Minimum Chebyshev distance from each headquarters' centre tile. */
+const HEADQUARTERS_DISTANCE = 10;
+
+const chebyshev = (a: SupplySite, b: SupplySite) =>
+  Math.max(Math.abs(a.tileX - b.tileX), Math.abs(a.tileY - b.tileY));
+
+/**
+ * The tiles later crates may land on, in row-major order: open tiles whose
+ * 3x3 neighbourhood is open, inside the middle band of columns, at least
+ * `EDGE_MARGIN` rows from the top and bottom, with no crystal deposit within
+ * `DEPOSIT_CLEARANCE` tiles and at least `HEADQUARTERS_DISTANCE` tiles from
+ * every headquarters. On a half-turn symmetric map the result is closed under
+ * the half turn.
+ */
+export function supplyRegion(
+  map: Battlefield,
+  headquarters: readonly Readonly<SupplySite>[] = VERDANT_DIVIDE_HEADQUARTERS_TILES,
+): SupplySite[] {
+  const open = (x: number, y: number) =>
+    x >= 0 &&
+    y >= 0 &&
+    x < map.width &&
+    y < map.height &&
+    map.terrain[y * map.width + x] === 0;
+  const deposits = map.deposits.map((d) => ({
+    tileX: Math.floor(d.x / TILE),
+    tileY: Math.floor(d.y / TILE),
+  }));
+  const region: SupplySite[] = [];
+  for (let tileY = EDGE_MARGIN; tileY <= map.height - 1 - EDGE_MARGIN; tileY++)
+    for (let tileX = BAND.minTileX; tileX <= BAND.maxTileX; tileX++) {
+      const tile = { tileX, tileY };
+      let clear = true;
+      for (let dy = -1; dy <= 1 && clear; dy++)
+        for (let dx = -1; dx <= 1 && clear; dx++)
+          clear = open(tileX + dx, tileY + dy);
+      if (
+        clear &&
+        deposits.every((d) => chebyshev(d, tile) > DEPOSIT_CLEARANCE) &&
+        headquarters.every((hq) => chebyshev(hq, tile) >= HEADQUARTERS_DISTANCE)
+      )
+        region.push(tile);
+    }
+  return region;
+}
+
+/**
+ * The supply region of Verdant Divide, computed once from the map in
+ * row-major order. Later crates index it with the seed hash, so the order is
+ * part of the schedule.
+ */
+export const VERDANT_DIVIDE_SUPPLY_REGION: readonly Readonly<SupplySite>[] =
+  Object.freeze(
+    supplyRegion(createBattlefield()).map((tile) => Object.freeze(tile)),
+  );
 
 /**
  * Throws unless every site is a whole, in-bounds, open tile that is not a
@@ -78,4 +138,19 @@ export function validateSupplySites(
     )
       throw new Error(`${name} has no half-turn counterpart`);
   }
+}
+
+/**
+ * Throws unless the centre site is one of the region's tiles. The centre on
+ * its own is not closed under the half turn, so it is checked by membership
+ * in the validated region instead of by `validateSupplySites`.
+ */
+export function validateSupplyCentre(
+  region: readonly Readonly<SupplySite>[],
+  centre: Readonly<SupplySite>,
+): void {
+  if (!region.some((t) => t.tileX === centre.tileX && t.tileY === centre.tileY))
+    throw new Error(
+      `Supply centre ${centre.tileX},${centre.tileY} is not in the region`,
+    );
 }

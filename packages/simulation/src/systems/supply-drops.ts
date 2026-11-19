@@ -1,11 +1,6 @@
 import type { GameState, PlayerId, SupplyDrop } from "@bac/shared";
-import {
-  DEFINITIONS,
-  SUPPLY_DROP,
-  VERDANT_DIVIDE_SUPPLY_SITES,
-  tileCenter,
-} from "@bac/content";
-import { nextRandom } from "../random";
+import { DEFINITIONS, SUPPLY_DROP, tileCenter } from "@bac/content";
+import { supplyDropSite } from "../supply-drop-site";
 
 export type SupplyDropPhase =
   | { phase: "none" }
@@ -17,6 +12,10 @@ function announces(tick: number): boolean {
   const landing = tick + SUPPLY_DROP.noticeTicks - SUPPLY_DROP.firstLandTick;
   return landing >= 0 && landing % SUPPLY_DROP.intervalTicks === 0;
 }
+
+/** The drop number (0 is the first) of the crate landing on `landTick`. */
+const dropIndex = (landTick: number) =>
+  (landTick - SUPPLY_DROP.firstLandTick) / SUPPLY_DROP.intervalTicks;
 
 /**
  * The single side with a living combat unit inside the capture radius, or
@@ -50,14 +49,12 @@ export function resolveSupplyDrops(state: GameState): void {
     state.supplyDrop = drop = null;
   }
   if (!drop && announces(tick)) {
-    const site =
-      VERDANT_DIVIDE_SUPPLY_SITES[
-        nextRandom(state) % VERDANT_DIVIDE_SUPPLY_SITES.length
-      ]!;
+    const landTick = tick + SUPPLY_DROP.noticeTicks;
+    const site = supplyDropSite(state.seed, dropIndex(landTick));
     state.supplyDrop = drop = {
       tileX: site.tileX,
       tileY: site.tileY,
-      landTick: tick + SUPPLY_DROP.noticeTicks,
+      landTick,
       holder: null,
       progress: 0,
     };
@@ -108,17 +105,23 @@ export function restoreSupplyDrop(state: GameState): void {
     string,
     unknown
   >;
+  const scheduled = (landTick: number) => {
+    // The site is a hash of the seed, so it must be a seed `createGame` sets.
+    const seed: unknown = state.seed;
+    if (!whole(seed) || seed > 0xffffffff) return false;
+    const site = supplyDropSite(seed, dropIndex(landTick));
+    return site.tileX === tileX && site.tileY === tileY;
+  };
   if (
     !whole(tileX) ||
     !whole(tileY) ||
     tileX >= state.map.width ||
     tileY >= state.map.height ||
-    !VERDANT_DIVIDE_SUPPLY_SITES.some(
-      (site) => site.tileX === tileX && site.tileY === tileY,
-    ) ||
     !whole(landTick) ||
     landTick < SUPPLY_DROP.firstLandTick ||
     (landTick - SUPPLY_DROP.firstLandTick) % SUPPLY_DROP.intervalTicks !== 0 ||
+    // Exactly the tile the schedule gives the drop landing on `landTick`.
+    !scheduled(landTick) ||
     // Announced on an earlier tick and not yet cleared by expiry.
     state.tick <= landTick - SUPPLY_DROP.noticeTicks ||
     state.tick > landTick + SUPPLY_DROP.lifetimeTicks ||

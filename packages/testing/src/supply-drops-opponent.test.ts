@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SkirmishOpponent } from "@bac/computer-ai";
-import {
-  SUPPLY_DROP,
-  VERDANT_DIVIDE_SUPPLY_SITES,
-  tileCenter,
-} from "@bac/content";
+import { SUPPLY_DROP, tileCenter } from "@bac/content";
 import {
   TILE,
   type GameCommand,
@@ -22,6 +18,7 @@ import {
   spawnEntity,
   step,
   submitCommand,
+  supplyDropSite,
 } from "@bac/simulation";
 import { advance } from "./index";
 
@@ -32,8 +29,8 @@ const other = (owner: PlayerId): PlayerId => (owner === 0 ? 1 : 0);
  * credits, so the opponent issues no production and no Harvester orders,
  * and with three fighters it never launches a wave (it needs four).
  */
-function field(owner: PlayerId): GameState {
-  const state = createGame();
+function field(owner: PlayerId, seed?: number): GameState {
+  const state = createGame(seed);
   state.entities = state.entities.filter(
     (e) =>
       e.kind === "headquarters" || (e.owner === owner && e.kind === "soldier"),
@@ -43,16 +40,9 @@ function field(owner: PlayerId): GameState {
   return state;
 }
 
-/** The listed site closest to `owner`'s headquarters, and its centre. */
-function nearestSite(state: GameState, owner: PlayerId) {
-  const hq = headquarters(state, owner)!;
-  const site = [...VERDANT_DIVIDE_SUPPLY_SITES].sort(
-    (a, b) =>
-      distance(tileCenter(a.tileX, a.tileY), hq) -
-      distance(tileCenter(b.tileX, b.tileY), hq),
-  )[0]!;
-  return { ...site, centre: tileCenter(site.tileX, site.tileY) };
-}
+/** Landing tick of drop `k` (0 is the first, on the centre tile). */
+const landTickOf = (k: number) =>
+  SUPPLY_DROP.firstLandTick + k * SUPPLY_DROP.intervalTicks;
 
 /**
  * The opponent decides on ticks that are multiples of 20. This one, shortly
@@ -61,23 +51,27 @@ function nearestSite(state: GameState, owner: PlayerId) {
  */
 const DECISION = SUPPLY_DROP.firstLandTick + 20;
 
-/** Sets a drop at `owner`'s nearest site. */
+/**
+ * Sets drop `k` on its scheduled site: landed 20 ticks ago, or announced
+ * with 200 ticks to go (both decision ticks, neither a wave tick). Returns
+ * the site centre.
+ */
 function drop(
   state: GameState,
-  owner: PlayerId,
   phase: "announced" | "landed",
-  tick = DECISION,
+  k = 0,
+  tick = phase === "landed" ? landTickOf(k) + 20 : landTickOf(k) - 200,
 ) {
-  const site = nearestSite(state, owner);
+  const site = supplyDropSite(state.seed, k);
   state.tick = tick;
   state.supplyDrop = {
     tileX: site.tileX,
     tileY: site.tileY,
-    landTick: phase === "landed" ? SUPPLY_DROP.firstLandTick : tick + 300,
+    landTick: landTickOf(k),
     holder: null,
     progress: 0,
   };
-  return site.centre;
+  return tileCenter(site.tileX, site.tileY);
 }
 
 /** An attack-move whose destination is within one tile of the site. */
@@ -103,20 +97,22 @@ describe("computer opponent and supply drops", () => {
   it.each([0, 1] as const)(
     "player %i sends its idle Sentinels to an announced or landed crate with attack-move",
     (owner) => {
-      for (const phase of ["announced", "landed"] as const) {
-        const state = field(owner);
-        const site = drop(state, owner, phase);
-        const commands = new SkirmishOpponent().commands(state, owner);
-        const sent = sentIds(commands, site);
-        const own = state.entities
-          .filter((e) => e.owner === owner && e.kind === "soldier")
-          .map((e) => e.id);
-        expect(sent.length).toBeGreaterThan(0);
-        for (const id of sent) expect(own).toContain(id);
-        expect(commands.some((c) => c.type === "move")).toBe(false);
-        for (const command of commands)
-          expect(submitCommand(state, command)).toEqual({ ok: true });
-      }
+      // The centre crate, then both crates of the first mirrored pair.
+      for (const k of [0, 1, 2])
+        for (const phase of ["announced", "landed"] as const) {
+          const state = field(owner);
+          const site = drop(state, phase, k);
+          const commands = new SkirmishOpponent().commands(state, owner);
+          const sent = sentIds(commands, site);
+          const own = state.entities
+            .filter((e) => e.owner === owner && e.kind === "soldier")
+            .map((e) => e.id);
+          expect(sent.length).toBeGreaterThan(0);
+          for (const id of sent) expect(own).toContain(id);
+          expect(commands.some((c) => c.type === "move")).toBe(false);
+          for (const command of commands)
+            expect(submitCommand(state, command)).toEqual({ ok: true });
+        }
     },
   );
 
@@ -135,7 +131,7 @@ describe("computer opponent and supply drops", () => {
 
   it("commits at most three fighters and counts those already committed", () => {
     const state = field(1);
-    const site = drop(state, 1, "landed");
+    const site = drop(state, "landed");
     for (let i = 0; i < 2; i++)
       spawnEntity(state, "soldier", 1, tileCenter(31, 16 + i));
     const fighters = state.entities.filter(
@@ -168,7 +164,7 @@ describe("computer opponent and supply drops", () => {
     "player %i sends no squad while an enemy is near its headquarters",
     (owner) => {
       const state = field(owner);
-      const site = drop(state, owner, "landed");
+      const site = drop(state, "landed");
       const hq = headquarters(state, owner)!;
       const intruder = spawnEntity(state, "soldier", other(owner), {
         x: hq.x + (owner === 0 ? 3000 : -3000),
@@ -187,7 +183,7 @@ describe("computer opponent and supply drops", () => {
     "player %i collects an uncontested crate through normal orders",
     (owner) => {
       const state = field(owner);
-      const site = drop(state, owner, "landed", SUPPLY_DROP.firstLandTick);
+      const site = drop(state, "landed", 0, SUPPLY_DROP.firstLandTick);
       const ai = new SkirmishOpponent();
       const issued: GameCommand[] = [];
       const jumps: number[] = [];
@@ -221,7 +217,7 @@ describe("computer opponent and supply drops", () => {
 
   it("a restored snapshot yields the same commands and the same continuation", () => {
     const state = field(1);
-    drop(state, 1, "landed", SUPPLY_DROP.firstLandTick);
+    drop(state, "landed", 0, SUPPLY_DROP.firstLandTick);
     advance(state, 20, [1]);
     expect(state.tick % 20).toBe(0);
     const restored = restore(serialize(state));
@@ -233,10 +229,20 @@ describe("computer opponent and supply drops", () => {
 
     // The same holds at the moment the squad is chosen.
     const fresh = field(1);
-    const site = drop(fresh, 1, "landed");
+    const site = drop(fresh, "landed");
     const again = restore(serialize(fresh));
     const first = new SkirmishOpponent().commands(fresh, 1);
     expect(sentIds(first, site).length).toBeGreaterThan(0);
     expect(new SkirmishOpponent().commands(again, 1)).toEqual(first);
+
+    // And for an announced crate of a mirrored pair on another seed.
+    for (const k of [1, 2]) {
+      const paired = field(0, 4242);
+      const target = drop(paired, "announced", k);
+      const copy = restore(serialize(paired));
+      const orders = new SkirmishOpponent().commands(paired, 0);
+      expect(sentIds(orders, target).length).toBeGreaterThan(0);
+      expect(new SkirmishOpponent().commands(copy, 0)).toEqual(orders);
+    }
   });
 });

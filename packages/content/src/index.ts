@@ -2,11 +2,14 @@ import { DEFINITIONS } from "./units";
 import { validateDefinitions } from "./validation";
 import { createBattlefield } from "./maps/verdant-divide";
 import {
-  VERDANT_DIVIDE_SUPPLY_SITES,
+  SUPPLY_CENTRE,
+  VERDANT_DIVIDE_SUPPLY_REGION,
+  validateSupplyCentre,
   validateSupplySites,
 } from "./maps/verdant-divide-supply-sites";
 validateDefinitions(DEFINITIONS);
-validateSupplySites(createBattlefield(), VERDANT_DIVIDE_SUPPLY_SITES);
+validateSupplySites(createBattlefield(), VERDANT_DIVIDE_SUPPLY_REGION);
+validateSupplyCentre(VERDANT_DIVIDE_SUPPLY_REGION, SUPPLY_CENTRE);
 export { DEFINITIONS };
 export { UNIT_KINDS, isUnitKind } from "./units";
 export { validateDefinitions };

@@ -194,6 +194,27 @@ async function expectCardFits(page: Page, info: TestInfo, name: string) {
  * the next simulation tick removes them and decides the match, as their
  * destruction in combat would.
  */
+/**
+ * Staged loss: sets one of `owner`'s units of `kind` to zero health, so the
+ * next simulation tick removes it as its destruction in combat would.
+ */
+async function stageUnitLoss(page: Page, owner: number, kind: string) {
+  const staged = await page.evaluate(
+    async ({ owner, kind }) => {
+      const path = "/src/game/session.ts";
+      const { view } = await import(/* @vite-ignore */ path);
+      const unit = view.state.entities.find(
+        (e: { owner: number; kind: string; health: number }) =>
+          e.owner === owner && e.kind === kind && e.health > 0,
+      );
+      if (unit) unit.health = 0;
+      return !!unit;
+    },
+    { owner, kind },
+  );
+  expect(staged, `a ${kind} of player ${owner} to stage`).toBe(true);
+}
+
 async function stageHeadquartersLoss(page: Page, owners: number[]) {
   await page.evaluate(async (owners) => {
     const path = "/src/game/session.ts";
@@ -214,7 +235,10 @@ test("result screen summarizes a real defeat, a staged victory and a staged draw
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
+  // Fixed seed: the guard below compares against a real computer match, and
+  // each match gets a fresh seed (and supply-drop sequence) unless `?seed=`
+  // fixes it, including the matches started by "Play again".
+  await page.goto("/?seed=2026");
   await page.waitForFunction(() => !!window.__BAC__);
 
   // Match 1: actual defeat. Blue stays idle while the opponent attacks.
@@ -238,10 +262,14 @@ test("result screen summarizes a real defeat, a staged victory and a staged draw
   await page.locator("#produce-soldier").click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.evaluate(() => window.__BAC__!.advance(900));
+  // A Red Sentinel falls on the same tick as Red's headquarters, so Red's
+  // losses (at least 2) differ from the real defeat's by construction: with
+  // supply drops Red loses exactly 1 there, as the bare staged victory did.
+  await stageUnitLoss(page, 1, "soldier");
   await stageHeadquartersLoss(page, [1]);
   const victory = await expectSummary(page, "Victory.");
   expect(victory.you.produced).toBeGreaterThanOrEqual(1);
-  expect(victory.red.lost).toBeGreaterThanOrEqual(1);
+  expect(victory.red.lost).toBeGreaterThanOrEqual(2);
   // Guard: every counter and the time differ from match 1, so a summary that
   // kept match 1 values would fail above rather than pass by coincidence.
   expect(victory.tick).not.toBe(defeat.tick);

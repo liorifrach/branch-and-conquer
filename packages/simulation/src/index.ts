@@ -13,7 +13,7 @@ export {
   supplyDropPhase,
 } from "./systems/supply-drops";
 export type { SupplyDropPhase } from "./systems/supply-drops";
-export { nextRandom } from "./random";
+export { supplyDropSite } from "./supply-drop-site";
 export { serialize, restore, hashState } from "./serialization";
 export {
   researchCheck,
