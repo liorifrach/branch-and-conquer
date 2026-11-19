@@ -35,6 +35,12 @@ import {
   handleAirstrikeClick,
   targetingAirstrike,
 } from "./airstrike";
+import {
+  cancelTrench,
+  handleTrenchClick,
+  targetingTrench,
+  updateTrenchHover,
+} from "./trench";
 export class BattlefieldInput {
   keys!: Record<string, Phaser.Input.Keyboard.Key>;
   pointerStart: {
@@ -130,6 +136,11 @@ export class BattlefieldInput {
         view.message = "Airstrike cancelled.";
         return;
       }
+      if (targetingTrench() !== undefined) {
+        cancelTrench();
+        view.message = "Trench digging cancelled.";
+        return;
+      }
       if (placingBuilding()) {
         cancelPlacement();
         view.message = "Construction cancelled.";
@@ -213,6 +224,7 @@ export class BattlefieldInput {
   }
   reset(): void {
     cancelAirstrike();
+    cancelTrench();
     cancelPlacement();
     this.pointerStart = null;
     this.box = null;
@@ -220,7 +232,7 @@ export class BattlefieldInput {
   }
   /** Recalculate after camera changes even when the mouse has not moved. */
   updatePlacement(): void {
-    if (!placingBuilding()) return;
+    if (!placingBuilding() && targetingTrench() === undefined) return;
     const pointer = this.pointerClient;
     const canvas = this.scene.game.canvas;
     if (
@@ -228,6 +240,7 @@ export class BattlefieldInput {
       document.elementFromPoint(pointer.x, pointer.y) !== canvas
     ) {
       updatePlacementHover(undefined);
+      updateTrenchHover(undefined);
       return;
     }
     const camera = this.scene.cameras.main;
@@ -248,7 +261,9 @@ export class BattlefieldInput {
     matrix.f += camera.y;
     const x = this.scene.scale.transformX(pointer.x + window.scrollX);
     const y = this.scene.scale.transformY(pointer.y + window.scrollY);
-    updatePlacementHover(this.roundWorld(matrix.applyInverse(x, y)));
+    const rounded = this.roundWorld(matrix.applyInverse(x, y));
+    updatePlacementHover(rounded);
+    updateTrenchHover(rounded);
   }
   private roundWorld(world: Point): Point {
     return { x: Math.round(world.x / scale), y: Math.round(world.y / scale) };
@@ -269,6 +284,7 @@ export class BattlefieldInput {
     const destination = this.roundWorld(world);
     if (
       handlePlacementClick(start.button, Boolean(this.box), destination) ||
+      handleTrenchClick(start.button, Boolean(this.box), destination) ||
       handleAirstrikeClick(start.button, Boolean(this.box), destination)
     ) {
       this.box = null;

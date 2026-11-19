@@ -9,12 +9,14 @@ import { EffectsRenderer } from "./EffectsRenderer";
 import { SmokeTracker, drawSmoke } from "./smoke";
 import { RallyRenderer } from "./RallyRenderer";
 import { drawMines } from "./mines";
+import { drawTrenchPreview, drawTrenches } from "./trenches";
 import { drawAirstrikes } from "./airstrikes";
 import { TerrainRenderer } from "./TerrainRenderer";
 import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { targetingAirstrike } from "../input/airstrike";
+import { hoveredTrenchTile, targetingTrench } from "../input/trench";
 import { drawRangeRings, rangeRings } from "./range-rings";
 export class BattlefieldRenderer {
   private ground: Phaser.GameObjects.Image;
@@ -79,15 +81,19 @@ export class BattlefieldRenderer {
         3,
       );
     }
+    drawTrenches(this.groundMarks, state.trenches);
     drawMines(g, state.mines);
     const placing = placingBuilding();
+    const trenching = targetingTrench();
     if (placing) drawPlacementPreview(g, state, placing, hoveredTile());
+    if (trenching !== undefined)
+      drawTrenchPreview(g, state, trenching, hoveredTrenchTile());
     drawRangeRings(
       g,
       rangeRings(
         state.entities.filter((e) => view.selected.includes(e.id)),
         {
-          hidden: !!placing || targetingAirstrike(),
+          hidden: !!placing || targetingAirstrike() || trenching !== undefined,
           position: (e) => {
             const previous = previousPositions.get(e.id) ?? e;
             return {

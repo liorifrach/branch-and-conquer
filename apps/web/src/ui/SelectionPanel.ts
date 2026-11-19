@@ -4,6 +4,7 @@ import { DEFINITIONS } from "@bac/content";
 import {
   airstrikeAvailability,
   isUnit,
+  trenchReadiness,
   validateCommand,
 } from "@bac/simulation";
 import { updateBuildButtons } from "./build-buttons";
@@ -11,6 +12,7 @@ import { updateSellButton } from "./sell-button";
 import { updateReturnCargoButton } from "./return-cargo-button";
 import { placingBuilding } from "../input/building";
 import { targetingAirstrike } from "../input/airstrike";
+import { targetingTrench } from "../input/trench";
 import { view } from "../game/session";
 import { describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
@@ -86,6 +88,25 @@ export class SelectionPanel {
           ? "Place a visible crystal mine on this tile."
           : result.reason;
       mine.setAttribute("aria-description", mine.title);
+    }
+    const trench = $<HTMLButtonElement>("dig-trench");
+    trench.hidden = mine.hidden;
+    const trenching = targetingTrench() !== undefined;
+    trench.setAttribute("aria-pressed", String(trenching));
+    trench.classList.toggle("active", trenching);
+    if (!trench.hidden && first) {
+      const ready = trenchReadiness(view.state, 0, first.id);
+      trench.disabled =
+        !view.started ||
+        view.paused ||
+        view.state.outcome !== "playing" ||
+        (!trenching && !ready.ok);
+      trench.title = view.paused
+        ? "Resume the match to dig a trench."
+        : ready.ok
+          ? "Dig a trench within 2 tiles that blocks ground movement while letting units fire over it."
+          : ready.reason;
+      trench.setAttribute("aria-description", trench.title);
     }
     const airstrike = $<HTMLButtonElement>("airstrike");
     airstrike.hidden = selected.length !== 1 || first?.kind !== "headquarters";
