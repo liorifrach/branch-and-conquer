@@ -21,11 +21,15 @@ export function productionGroupOf(
   kind: UnitKind,
   definition: Pick<
     UnitDefinition,
-    "behavior" | "armor" | "weapon"
+    "behavior" | "armor" | "weapon" | "layer"
   > = DEFINITIONS[kind],
 ): ProductionGroupId {
   if (definition.behavior === "harvest" || kind in HEALERS) return "support";
-  if (definition.armor === "heavy" || definition.weapon === "cannon")
+  if (
+    definition.layer === "air" ||
+    definition.armor === "heavy" ||
+    definition.weapon === "cannon"
+  )
     return "vehicles";
   return "infantry";
 }

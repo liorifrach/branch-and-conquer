@@ -36,7 +36,7 @@ export class SelectionPanel {
     $("selection-description").textContent = first
       ? selected.length > 1
         ? "Move together. Right click an enemy to engage."
-        : describeOrder(first)
+        : describeOrder(first, view.state)
       : "Select a unit on the battlefield, or return to your headquarters.";
     const kind = selected.length === 1 ? first?.kind : undefined;
     if (kind !== this.statsKind) {
@@ -125,7 +125,9 @@ export class SelectionPanel {
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
     $<HTMLButtonElement>("attack-move").disabled =
-      !selected.some((e) => isUnit(e) && DEFINITIONS[e.kind].damage > 0) ||
+      !selected.some(
+        (e) => isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
+      ) ||
       view.paused ||
       !view.started;
     $<HTMLButtonElement>("stop").disabled =

@@ -134,6 +134,29 @@ test("production categories start with only Infantry expanded, fit without scrol
   await expect(page.locator("#produce-tank")).toBeVisible();
 });
 
+test("the first queued unit and its cancel button fit below the full roster", async ({
+  page,
+}) => {
+  await start(page);
+  const sidebar = page.locator(".sidebar");
+  await page.locator("#produce-soldier").click();
+  const row = page.locator("#queue .queue-item").first();
+  await expect(row).toContainText(name("soldier"));
+  const cancel = row.getByRole("button");
+  await expect(cancel).toBeEnabled();
+  const panel = (await sidebar.boundingBox())!;
+  for (const element of [row, cancel]) {
+    const bounds = (await element.boundingBox())!;
+    expect(bounds.y).toBeGreaterThanOrEqual(panel.y);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(
+      panel.y + panel.height,
+    );
+  }
+  expect(await sidebar.evaluate((e) => e.scrollTop)).toBe(0);
+  await cancel.click();
+  await expect(row).toHaveCount(0);
+});
+
 test("the detail line follows the pointer and explains blocked units", async ({
   page,
 }) => {
