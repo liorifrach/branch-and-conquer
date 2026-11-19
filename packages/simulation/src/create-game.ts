@@ -6,6 +6,7 @@ import {
 } from "@bac/shared";
 import { createBattlefield, tileCenter } from "@bac/content";
 import { spawnEntity } from "./entities";
+import { revealVision, unexplored } from "./systems/vision";
 
 export function createGame(
   seed = 2026,
@@ -21,6 +22,7 @@ export function createGame(
     nextBuildTick: 0,
     upgrades: {},
   });
+  const map = createBattlefield();
   const state: GameState = {
     version: 1,
     seed: seed >>> 0,
@@ -29,7 +31,7 @@ export function createGame(
     tick: 0,
     nextId: 1,
     nextProductionId: 1,
-    map: createBattlefield(),
+    map,
     entities: [],
     players: [player(), player()],
     commands: [],
@@ -37,6 +39,7 @@ export function createGame(
     outcome: "playing",
     mines: [],
     airstrikes: [],
+    explored: unexplored(map),
   };
   for (const owner of [0, 1] as const) {
     const x = owner === 0 ? 5 : 34,
@@ -56,5 +59,6 @@ export function createGame(
         tileCenter(x + (owner === 0 ? 3 : -3), y - 1 + i),
       );
   }
+  revealVision(state);
   return state;
 }

@@ -5,6 +5,7 @@ import {
   type GameCommand,
   type GameState,
   type PlayerId,
+  type Point,
 } from "@bac/shared";
 import { BUILD_RADIUS_TILES, DEFINITIONS } from "@bac/content";
 import {
@@ -29,7 +30,7 @@ export function chooseTurretSite(
   state: Readonly<GameState>,
   playerId: PlayerId,
   hq: Entity,
-  enemy: Entity,
+  enemy: Point,
   towers: readonly Entity[],
   buildingKind: ConstructibleKind = "turret",
 ): { tileX: number; tileY: number } | undefined {
@@ -88,7 +89,7 @@ export function planTurretBuild(
   state: Readonly<GameState>,
   playerId: PlayerId,
   hq: Entity,
-  enemy: Entity,
+  enemy: Point,
   harvesters: readonly Entity[],
   fighters: readonly Entity[],
   towers: readonly Entity[],

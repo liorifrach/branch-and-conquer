@@ -4,6 +4,7 @@ import {
   type GameCommand,
   type GameState,
   type PlayerId,
+  type Point,
 } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { distance } from "@bac/simulation";
@@ -19,31 +20,34 @@ import { planArtilleryOrders, type TurtleAssessment } from "./siege";
 const TANK_PACE_LEAD = 4.5 * TILE;
 
 export interface RaidTargetChoice {
-  target: Entity;
+  /** Destination for an attack-move raid (visible target or mirrored enemy start). */
+  destination: Point;
+  /** Visible target entity when the raid targets a spotted Harvester or HQ. */
+  target?: Entity;
   raidingHarvesters: boolean;
-  /** Number of enemy combat units or defensive towers near `target`. */
+  /** Number of visible enemy combat units or defensive towers near `target`. */
   guardCount: number;
   enemyHarvesters: Entity[];
 }
 
 /** Whether a combat unit is waiting near its home headquarters (idle or rallying). */
 export function isHomeReady(entity: Entity, hq: Entity): boolean {
-  if (distance(entity, hq) >= DEFENSE_RADIUS) return false;
+  if (distance(entity, hq) >= FIELD_RAIDER_DISTANCE) return false;
   if (entity.order.type === "idle") return true;
   return (
     entity.order.type === "attack-move" &&
-    distance(entity.order.destination, hq) < DEFENSE_RADIUS
+    distance(entity.order.destination, hq) < FIELD_RAIDER_DISTANCE
   );
 }
 
-/** Finds an enemy threatening the AI's headquarters or any of its Harvesters. */
+/** Finds a visible enemy threatening the AI's headquarters or any of its Harvesters. */
 export function findHomeThreat(
-  state: Readonly<GameState>,
+  seen: Readonly<GameState>,
   playerId: PlayerId,
   hq: Entity,
   harvesters: readonly Entity[],
 ): Entity | undefined {
-  const enemies = state.entities.filter(
+  const enemies = seen.entities.filter(
     (e) => e.owner !== playerId && e.health > 0,
   );
   const hqThreat = enemies
@@ -68,29 +72,31 @@ export function findHomeThreat(
 }
 
 /**
- * Picks the raid target from visible entities in `state`:
- * - When the enemy has more than one visible Harvester, prefers the least guarded
- *   Harvester (fewest nearby combat units or defensive towers), then closest to HQ.
- * - When the enemy has one or zero visible Harvesters, targets the enemy HQ.
+ * Picks the raid target from visible entities in `seen`:
+ * - When more than one enemy Harvester is visible, prefers the least guarded
+ *   Harvester (fewest nearby visible combat units or defensive towers), then closest to HQ.
+ * - Otherwise targets the enemy HQ (or mirrored enemy start before HQ is explored).
  */
 export function chooseRaidTarget(
-  state: Readonly<GameState>,
+  seen: Readonly<GameState>,
   playerId: PlayerId,
   hq: Entity,
-  enemy: Entity,
+  enemyPoint: Point,
+  enemyHq?: Entity,
 ): RaidTargetChoice {
-  const enemyHarvesters = state.entities.filter(
+  const enemyHarvesters = seen.entities.filter(
     (e) => e.owner !== playerId && e.kind === "harvester" && e.health > 0,
   );
   if (enemyHarvesters.length <= 1) {
     return {
-      target: enemy,
+      destination: enemyHq ? { x: enemyHq.x, y: enemyHq.y } : enemyPoint,
+      target: enemyHq,
       raidingHarvesters: false,
       guardCount: 0,
       enemyHarvesters,
     };
   }
-  const enemyDefenders = state.entities.filter(
+  const enemyDefenders = seen.entities.filter(
     (e) =>
       e.owner !== playerId &&
       e.health > 0 &&
@@ -111,6 +117,7 @@ export function chooseRaidTarget(
   );
   const target = enemyHarvesters[0]!;
   return {
+    destination: { x: target.x, y: target.y },
     target,
     raidingHarvesters: true,
     guardCount: guardsNear(target),
@@ -123,7 +130,7 @@ function raidCommand(
   entityIds: number[],
   choice: RaidTargetChoice,
 ): GameCommand {
-  if (choice.raidingHarvesters && choice.guardCount === 0) {
+  if (choice.raidingHarvesters && choice.guardCount === 0 && choice.target) {
     return {
       ...base,
       type: "attack",
@@ -135,7 +142,7 @@ function raidCommand(
     ...base,
     type: "attack-move",
     entityIds,
-    destination: { x: choice.target.x, y: choice.target.y },
+    destination: { x: choice.destination.x, y: choice.destination.y },
   };
 }
 
@@ -145,10 +152,10 @@ function raidCommand(
  * fire while Medics heal them and Sentinels fire from behind.
  */
 function planTankPaceOrders(
-  state: Readonly<GameState>,
+  seen: Readonly<GameState>,
   base: { playerId: PlayerId; tick: number },
   hq: Entity,
-  enemy: Entity,
+  enemyPoint: Point,
   fighters: readonly Entity[],
   skipIds: ReadonlySet<number>,
 ): GameCommand[] {
@@ -157,17 +164,17 @@ function planTankPaceOrders(
       e.kind === "tank" &&
       e.order.type === "attack-move" &&
       distance(e, hq) >= DEFENSE_RADIUS &&
-      distance(e.order.destination, enemy) < 4 * TILE,
+      distance(e.order.destination, enemyPoint) < 4 * TILE,
   );
   if (advancingTanks.length === 0) return [];
 
   const leadTank = advancingTanks.sort(
-    (a, b) => distance(a, enemy) - distance(b, enemy) || a.id - b.id,
+    (a, b) => distance(a, enemyPoint) - distance(b, enemyPoint) || a.id - b.id,
   )[0]!;
-  const tankDistToEnemy = distance(leadTank, enemy);
+  const tankDistToEnemy = distance(leadTank, enemyPoint);
   if (tankDistToEnemy < 6 * TILE) return [];
 
-  const enemies = state.entities.filter(
+  const enemies = seen.entities.filter(
     (e) => e.owner !== base.playerId && e.health > 0,
   );
   const tooFarAhead: number[] = [];
@@ -183,8 +190,9 @@ function planTankPaceOrders(
     );
     if (nearEnemy) continue;
 
-    const unitDistToEnemy = distance(unit, enemy);
-    const headingToEnemy = distance(unit.order.destination, enemy) < 4 * TILE;
+    const unitDistToEnemy = distance(unit, enemyPoint);
+    const headingToEnemy =
+      distance(unit.order.destination, enemyPoint) < 4 * TILE;
     if (headingToEnemy && unitDistToEnemy + TANK_PACE_LEAD < tankDistToEnemy) {
       tooFarAhead.push(unit.id);
     } else if (
@@ -210,39 +218,45 @@ function planTankPaceOrders(
       ...base,
       type: "attack-move",
       entityIds: resumed,
-      destination: { x: enemy.x, y: enemy.y },
+      destination: { x: enemyPoint.x, y: enemyPoint.y },
     });
   }
   return commands;
 }
 
+export interface HardCombatPlan {
+  commands: GameCommand[];
+  /** Unit IDs that received combat/raid orders on this tick. */
+  orderedIds: Set<number>;
+}
+
 /**
  * Plans Hard-mode home/Harvester defense, surgical raids, Artillery bombardment,
- * and anti-turtle siege pushes (holding forces rather than feeding small waves
- * into enemy Turrets + Medics).
+ * and anti-turtle siege pushes using only `seen` (observed state under fog of war).
  */
 export function planHardCombatOrders(
-  state: Readonly<GameState>,
+  seen: Readonly<GameState>,
   base: { playerId: PlayerId; tick: number },
   hq: Entity,
-  enemy: Entity,
+  enemyPoint: Point,
+  enemyHq: Entity | undefined,
   fighters: readonly Entity[],
   threat: Entity | undefined,
   attackTick: boolean,
   profile: DifficultyProfile,
   turtle?: TurtleAssessment,
-): GameCommand[] {
+): HardCombatPlan {
   const result: GameCommand[] = [];
   const artilleryUnits = fighters.filter((e) => e.kind === "artillery");
   const mobileFighters = fighters.filter((e) => e.kind !== "artillery");
 
-  // Keep Artillery safely at home bombarding enemy towers, Medics, Tanks, and HQ.
+  // Keep Artillery safely at home bombarding spotted enemy towers, Medics, Tanks, and HQ.
   if (artilleryUnits.length > 0) {
-    result.push(...planArtilleryOrders(state, base, hq, artilleryUnits));
+    result.push(...planArtilleryOrders(seen, base, hq, artilleryUnits));
   }
 
-  const skipSyncIds = new Set<number>();
-  const choice = chooseRaidTarget(state, base.playerId, hq, enemy);
+  const orderedIds = new Set<number>();
+  const choice = chooseRaidTarget(seen, base.playerId, hq, enemyPoint, enemyHq);
   const { raidingHarvesters, enemyHarvesters } = choice;
 
   const idleHome = mobileFighters.filter((e) => isHomeReady(e, hq));
@@ -253,7 +267,7 @@ export function planHardCombatOrders(
     if (e.order.type !== "attack") return false;
     const targetId = e.order.targetId;
     return raidingHarvesters
-      ? targetId === enemy.id
+      ? enemyHq !== undefined && targetId === enemyHq.id
       : enemyHarvesters.some((h) => h.id === targetId);
   });
 
@@ -272,7 +286,7 @@ export function planHardCombatOrders(
         destination: { x: threat.x, y: threat.y },
       });
     }
-    for (const unit of idleHome) skipSyncIds.add(unit.id);
+    for (const unit of idleHome) orderedIds.add(unit.id);
     const fieldRaiders = [...idleField, ...retargetedRaiders];
     if (fieldRaiders.length) {
       result.push(
@@ -282,17 +296,15 @@ export function planHardCombatOrders(
           choice,
         ),
       );
-      for (const unit of fieldRaiders) skipSyncIds.add(unit.id);
+      for (const unit of fieldRaiders) orderedIds.add(unit.id);
     }
   } else {
     const antiTurtle = Boolean(
       profile.useAntiTurtleSiege && turtle?.enemyTurtling,
     );
-    // Surgical 6-unit raids fire on unguarded Harvesters, or on a 1-Harvester
-    // opponent that is NOT fortified behind defensive towers.
-    const shouldLaunchRaid =
-      (raidingHarvesters && choice.guardCount === 0) ||
-      (!raidingHarvesters && !antiTurtle);
+    // Surgical 6-unit raids target spotted unguarded enemy Harvesters without
+    // trickling small squads into a full defending army at the enemy HQ.
+    const shouldLaunchRaid = raidingHarvesters && choice.guardCount === 0;
     const newSquad =
       !threat && shouldLaunchRaid && idleHome.length >= profile.raidSquadSize
         ? idleHome.slice(0, profile.raidSquadSize)
@@ -306,19 +318,19 @@ export function planHardCombatOrders(
           choice,
         ),
       );
-      for (const unit of raiders) skipSyncIds.add(unit.id);
+      for (const unit of raiders) orderedIds.add(unit.id);
     }
 
     if (attackTick) {
       const baseAttackers = mobileFighters.filter((e) => {
-        if (skipSyncIds.has(e.id)) return false;
+        if (orderedIds.has(e.id)) return false;
         const order = e.order;
         if (
           raidingHarvesters &&
           order.type === "attack" &&
           enemyHarvesters.some((h) => h.id === order.targetId)
         ) {
-          skipSyncIds.add(e.id);
+          orderedIds.add(e.id);
           return false;
         }
         return true;
@@ -341,9 +353,9 @@ export function planHardCombatOrders(
           ...base,
           type: "attack-move",
           entityIds: baseAttackers.map((e) => e.id),
-          destination: { x: enemy.x, y: enemy.y },
+          destination: { x: enemyPoint.x, y: enemyPoint.y },
         });
-        for (const unit of baseAttackers) skipSyncIds.add(unit.id);
+        for (const unit of baseAttackers) orderedIds.add(unit.id);
       }
     }
   }
@@ -351,15 +363,15 @@ export function planHardCombatOrders(
   if (profile.syncTankAdvance) {
     result.push(
       ...planTankPaceOrders(
-        state,
+        seen,
         base,
         hq,
-        enemy,
+        enemyPoint,
         mobileFighters,
-        skipSyncIds,
+        orderedIds,
       ),
     );
   }
 
-  return result;
+  return { commands: result, orderedIds };
 }

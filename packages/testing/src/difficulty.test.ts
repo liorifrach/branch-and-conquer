@@ -6,9 +6,11 @@ import {
   tileCenter,
 } from "@bac/content";
 import {
+  canObserve,
   createGame,
   hashState,
   headquarters,
+  isExplored,
   restore,
   serialize,
   siteCheck,
@@ -110,10 +112,14 @@ describe("opponent difficulty and snapshot persistence", () => {
     ).toBe(true);
 
     const firstNormalPush = normalCmds.find(
-      (c) => c.type === "attack-move" || c.type === "attack",
+      (c) =>
+        (c.type === "attack-move" || c.type === "attack") &&
+        c.entityIds.length > 1,
     )?.tick;
     const firstHardPush = hardCmds.find(
-      (c) => c.type === "attack-move" || c.type === "attack",
+      (c) =>
+        (c.type === "attack-move" || c.type === "attack") &&
+        c.entityIds.length > 1,
     )?.tick;
     expect(firstHardPush).toBeDefined();
     expect(firstNormalPush).toBeDefined();
@@ -206,6 +212,8 @@ describe("opponent difficulty and snapshot persistence", () => {
 
   it("prefers an unguarded enemy harvester and pivots to headquarters once only one harvester remains", () => {
     const state = createGame(2026, "hard");
+    // Explore the battlefield for Red so Red observes Blue's Harvesters legally under fog of war.
+    state.explored[1] = state.explored[1].map(() => 1);
     const redHq = headquarters(state, 1)!;
     const blueHq = headquarters(state, 0)!;
     // Place an extra blue harvester in the open (far from blue's starting Sentinels).
@@ -219,9 +227,9 @@ describe("opponent difficulty and snapshot persistence", () => {
       tileCenter(14, 21),
     );
     // Blue's 3 starting Sentinels are near guardedHarvester, leaving exposedHarvester unguarded.
-    const choice = chooseRaidTarget(state, 1, redHq, blueHq);
+    const choice = chooseRaidTarget(state, 1, redHq, blueHq, blueHq);
     expect(choice.raidingHarvesters).toBe(true);
-    expect(choice.target.id).toBe(exposedHarvester.id);
+    expect(choice.target?.id).toBe(exposedHarvester.id);
 
     // Run until Hard launches a 6-fighter raid targeting the exposed harvester.
     const opponent = new SkirmishOpponent();
@@ -294,6 +302,8 @@ describe("opponent difficulty and snapshot persistence", () => {
 
   it("hard detects enemy turtling behind towers, holds small waves, scales economy, and shells towers with Artillery", () => {
     const state = createGame(2026, "hard");
+    // Mark the map explored for Red so Red legitimately observes Blue's Turret.
+    state.explored[1] = state.explored[1].map(() => 1);
     const redHq = headquarters(state, 1)!;
     const blueHq = headquarters(state, 0)!;
     const blueTurret = spawnEntity(state, "turret", 0, tileCenter(9, 13));
@@ -329,7 +339,11 @@ describe("opponent difficulty and snapshot persistence", () => {
     state.tick = 1800;
     const opponent = new SkirmishOpponent();
     const tick1800Cmds = opponent.commands(state, 1);
-    expect(tick1800Cmds.some((c) => c.type === "attack-move")).toBe(false);
+    expect(
+      tick1800Cmds.some(
+        (c) => c.type === "attack-move" && c.entityIds.length > 1,
+      ),
+    ).toBe(false);
 
     // Friendly Artillery stays in Red territory and targets Blue's defensive Turret.
     const artillery = spawnEntity(state, "artillery", 1, tileCenter(31, 14));
@@ -346,6 +360,34 @@ describe("opponent difficulty and snapshot persistence", () => {
       targetId: blueTurret.id,
     });
     expect(submitCommand(state, orders[0]!).ok).toBe(true);
+  });
+
+  it("hard never acquires hidden information under fog of war", () => {
+    const state = createGame(2026, "hard");
+    const hidden = restore(serialize(state));
+    // Add hidden enemy Turrets, Harvesters, and Tanks in Blue's unexplored base.
+    const hiddenTurret = spawnEntity(hidden, "turret", 0, tileCenter(9, 13));
+    hiddenTurret.construction = 0;
+    const hiddenHarvester = spawnEntity(
+      hidden,
+      "harvester",
+      0,
+      tileCenter(14, 21),
+    );
+    const hiddenTank = spawnEntity(hidden, "tank", 0, tileCenter(8, 13));
+    expect(canObserve(hidden, 1, hiddenTurret)).toBe(false);
+    expect(canObserve(hidden, 1, hiddenHarvester)).toBe(false);
+    expect(canObserve(hidden, 1, hiddenTank)).toBe(false);
+    const far = hidden.map.deposits.find((d) => d.id === 4)!;
+    const farTile = tileOf(far);
+    expect(isExplored(hidden, 1, farTile.tileX, farTile.tileY)).toBe(false);
+    far.amount = 0;
+
+    const ai = new SkirmishOpponent();
+    for (let i = 0; i < 400; i += 10) {
+      state.tick = hidden.tick = 400 + i;
+      expect(ai.commands(hidden, 1)).toEqual(ai.commands(state, 1));
+    }
   });
 
   it("hard decisively defeats normal head-to-head using the same legal commands and costs", () => {

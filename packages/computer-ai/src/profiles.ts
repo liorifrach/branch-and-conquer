@@ -102,9 +102,9 @@ export const DIFFICULTY_PROFILES: Readonly<
     defendHarvesters: true,
     maxTurrets: MAX_AI_TURRETS,
     minFightersForTurret: 5,
-    firstAttackTick: 1800,
-    attackIntervalTicks: 340,
-    minAttackForce: 6,
+    firstAttackTick: 1700,
+    attackIntervalTicks: 360,
+    minAttackForce: 8,
     raidSquadSize: RAID_SQUAD_SIZE,
   },
 };

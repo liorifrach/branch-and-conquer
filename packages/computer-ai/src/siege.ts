@@ -4,6 +4,7 @@ import {
   type GameCommand,
   type GameState,
   type PlayerId,
+  type Point,
 } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { distance } from "@bac/simulation";
@@ -24,7 +25,7 @@ export interface TurtleAssessment {
 export function assessEnemyTurtle(
   state: Readonly<GameState>,
   playerId: PlayerId,
-  enemyHq: Entity,
+  enemyBase: Point,
 ): TurtleAssessment {
   let enemyTowers = 0;
   let enemyHomeDefenders = 0;
@@ -35,7 +36,7 @@ export function assessEnemyTurtle(
       enemyTowers++;
     } else if (
       DEFINITIONS[entity.kind].behavior === "combat" &&
-      distance(entity, enemyHq) <= ENEMY_HOME_RADIUS
+      distance(entity, enemyBase) <= ENEMY_HOME_RADIUS
     ) {
       enemyHomeDefenders++;
     }

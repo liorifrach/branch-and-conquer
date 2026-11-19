@@ -1,12 +1,21 @@
 import {
   DEFAULT_DIFFICULTY,
+  TILE,
   type GameCommand,
   type GameState,
   type OpponentStrategy,
   type PlayerId,
+  type Point,
 } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { distance, headquarters } from "@bac/simulation";
+import {
+  distance,
+  headquarters,
+  isExplored,
+  observe,
+  other,
+  walkable,
+} from "@bac/simulation";
 import { DEFENSE_RADIUS, DIFFICULTY_PROFILES } from "./profiles";
 import { planHeadquartersProduction } from "./production";
 import { findHomeThreat, planHardCombatOrders } from "./raids";
@@ -38,7 +47,67 @@ export {
   planTurretBuild,
 } from "./turrets";
 
-/** Economy first, local defense, then increasingly frequent attacks. No hidden income. */
+/**
+ * The opposing start: the map is point-symmetric, so it mirrors this
+ * player's headquarters. Like a human player, the opponent knows the map's
+ * layout but not what stands on unexplored ground.
+ */
+function mirroredStart(state: Readonly<GameState>, hq: Point): Point {
+  return {
+    x: state.map.width * TILE - hq.x,
+    y: state.map.height * TILE - hq.y,
+  };
+}
+
+const STEPS = [
+  [0, -1],
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+] as const;
+
+/**
+ * The unexplored tile the scout can reach in the fewest steps, if any:
+ * a breadth-first search over walkable ground in a fixed direction order.
+ * Ground the scout cannot walk to (an enclosed pocket) is never chosen, so
+ * scouting ends once everything reachable has been seen.
+ */
+function nearestUnexplored(
+  state: Readonly<GameState>,
+  playerId: PlayerId,
+  from: Point,
+): Point | undefined {
+  const { width, height } = state.map;
+  const start = Math.floor(from.y / TILE) * width + Math.floor(from.x / TILE);
+  const seen = new Uint8Array(width * height);
+  const queue = new Int32Array(width * height);
+  let read = 0,
+    write = 1;
+  queue[0] = start;
+  seen[start] = 1;
+  while (read < write) {
+    const current = queue[read++]!;
+    const x = current % width,
+      y = Math.floor(current / width);
+    if (!isExplored(state, playerId, x, y))
+      return { x: x * TILE + TILE / 2, y: y * TILE + TILE / 2 };
+    for (const [dx, dy] of STEPS) {
+      const nx = x + dx,
+        ny = y + dy,
+        next = ny * width + nx;
+      if (!walkable(state, nx, ny) || seen[next]) continue;
+      seen[next] = 1;
+      queue[write++] = next;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Economy first, local defense, scouting, then increasingly frequent
+ * attacks. No hidden income, and every difficulty decides solely from what
+ * its own units have explored (`observe`), the same information the player has.
+ */
 export class SkirmishOpponent implements OpponentStrategy {
   commands(state: Readonly<GameState>, playerId: PlayerId = 1): GameCommand[] {
     const profile = DIFFICULTY_PROFILES[state.difficulty ?? DEFAULT_DIFFICULTY];
@@ -47,13 +116,15 @@ export class SkirmishOpponent implements OpponentStrategy {
       state.tick % profile.decisionInterval !== 0
     )
       return [];
-    const hq = headquarters(state, playerId),
-      enemy = headquarters(state, playerId === 0 ? 1 : 0);
-    if (!hq || !enemy) return [];
+    const seen = observe(state, playerId);
+    const hq = headquarters(seen, playerId);
+    if (!hq) return [];
+    const enemyHq = headquarters(seen, other(playerId));
+    const enemy: Point = enemyHq ?? mirroredStart(seen, hq);
 
     const result: GameCommand[] = [];
-    const base = { playerId, tick: state.tick };
-    const units = state.entities.filter((e) => e.owner === playerId);
+    const base = { playerId, tick: seen.tick };
+    const units = seen.entities.filter((e) => e.owner === playerId);
     const harvesters = units.filter((e) => e.kind === "harvester");
     const fighters = units.filter(
       (e) => DEFINITIONS[e.kind].behavior === "combat",
@@ -63,22 +134,22 @@ export class SkirmishOpponent implements OpponentStrategy {
     );
 
     const threat = profile.defendHarvesters
-      ? findHomeThreat(state, playerId, hq, harvesters)
-      : state.entities.find(
+      ? findHomeThreat(seen, playerId, hq, harvesters)
+      : seen.entities.find(
           (e) => e.owner !== playerId && distance(e, hq) < DEFENSE_RADIUS,
         );
     const turtle = profile.useAntiTurtleSiege
-      ? assessEnemyTurtle(state, playerId, enemy)
+      ? assessEnemyTurtle(seen, playerId, enemy)
       : undefined;
 
     const productionPlan = planHeadquartersProduction(
-      state,
+      seen,
       playerId,
       hq,
       harvesters,
       fighters,
       towers,
-      state.players[playerId].credits,
+      seen.players[playerId].credits,
       profile,
       turtle,
       Boolean(threat),
@@ -87,13 +158,13 @@ export class SkirmishOpponent implements OpponentStrategy {
     let surplus = productionPlan.creditsLeft;
 
     if (profile.useRepairs) {
-      const repairPlan = planBuildingRepairs(state, playerId, towers, surplus);
+      const repairPlan = planBuildingRepairs(seen, playerId, towers, surplus);
       result.push(...repairPlan.commands);
       surplus = repairPlan.creditsLeft;
     }
 
     const turretPlan = planTurretBuild(
-      state,
+      seen,
       playerId,
       hq,
       enemy,
@@ -107,25 +178,28 @@ export class SkirmishOpponent implements OpponentStrategy {
     if (turretPlan.command) result.push(turretPlan.command);
 
     const attackTick =
-      state.tick >= profile.firstAttackTick &&
-      (state.tick - profile.firstAttackTick) % profile.attackIntervalTicks ===
-        0;
+      seen.tick >= profile.firstAttackTick &&
+      (seen.tick - profile.firstAttackTick) % profile.attackIntervalTicks === 0;
 
+    let scoutBusy = false;
     if (profile.raidSquadSize > 0) {
-      result.push(
-        ...planHardCombatOrders(
-          state,
-          base,
-          hq,
-          enemy,
-          fighters,
-          threat,
-          attackTick,
-          profile,
-          turtle,
-        ),
+      const combatPlan = planHardCombatOrders(
+        seen,
+        base,
+        hq,
+        enemy,
+        enemyHq,
+        fighters,
+        threat,
+        attackTick,
+        profile,
+        turtle,
       );
+      result.push(...combatPlan.commands);
+      const scout = fighters.find((e) => e.kind === "soldier");
+      scoutBusy = Boolean(scout && combatPlan.orderedIds.has(scout.id));
     } else {
+      const attack = attackTick && fighters.length >= profile.minAttackForce;
       const idle = fighters.filter((e) => e.order.type === "idle");
       if (threat && idle.length) {
         result.push({
@@ -134,7 +208,7 @@ export class SkirmishOpponent implements OpponentStrategy {
           entityIds: idle.map((e) => e.id),
           targetId: threat.id,
         });
-      } else if (attackTick && fighters.length >= profile.minAttackForce) {
+      } else if (attack) {
         result.push({
           ...base,
           type: "attack-move",
@@ -142,6 +216,28 @@ export class SkirmishOpponent implements OpponentStrategy {
           destination: { x: enemy.x, y: enemy.y },
         });
       }
+      scoutBusy = Boolean(attack);
+    }
+
+    // The longest-serving Sentinel scouts while reachable unexplored ground
+    // remains, taking a new destination whenever it is idle. It counts
+    // toward the attack like any fighter and joins an assault, which keeps
+    // it busy until the assault ends.
+    const scout = fighters.find((e) => e.kind === "soldier");
+    const scoutTarget =
+      !threat &&
+      !scoutBusy &&
+      fighters.length >= 2 &&
+      scout?.order.type === "idle"
+        ? nearestUnexplored(seen, playerId, scout)
+        : undefined;
+    if (scout && scoutTarget) {
+      result.push({
+        ...base,
+        type: "attack-move",
+        entityIds: [scout.id],
+        destination: scoutTarget,
+      });
     }
 
     const spreadHarvesters =
@@ -159,7 +255,7 @@ export class SkirmishOpponent implements OpponentStrategy {
       }
     }
     for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
-      const available = state.map.deposits.filter((d) => d.amount > 0);
+      const available = seen.map.deposits.filter((d) => d.amount > 0);
       const deposit = spreadHarvesters
         ? available.sort(
             (a, b) =>

@@ -20,6 +20,7 @@ import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
 import { repairCheck } from "../buildings/repair";
+import { canObserve } from "../observation";
 import { researchCheck } from "../research";
 import { validateSell } from "./sell";
 import { validateReturnCargo } from "./return-cargo";
@@ -43,14 +44,18 @@ export function validateCommand(
     "cancel-build": ["buildingId"],
     repair: ["buildingId"],
     "set-rally": ["headquartersId", "destination"],
-    move: ["entityIds", "destination"],
-    "attack-move": ["entityIds", "destination"],
+    move: ["entityIds", "destination", "queued"],
+    "attack-move": ["entityIds", "destination", "queued"],
     attack: ["entityIds", "targetId"],
     escort: ["entityIds", "targetId"],
     harvest: ["entityIds", "depositId"],
     "return-cargo": ["harvesterId"],
     stop: ["entityIds"],
     sell: ["entityIds"],
+  };
+  const requiredFields: Record<string, string[]> = {
+    move: ["entityIds", "destination"],
+    "attack-move": ["entityIds", "destination"],
   };
   if (
     typeof c.type !== "string" ||
@@ -60,7 +65,8 @@ export function validateCommand(
         !["type", "playerId", "tick", ...fields[c.type as string]!].includes(
           key,
         ),
-    )
+    ) ||
+    (requiredFields[c.type] ?? []).some((key) => !Object.hasOwn(c, key))
   ) {
     return { ok: false, reason: "Unknown command or unexpected fields." };
   }
@@ -160,6 +166,8 @@ export function validateCommand(
       reason: "Select Sentinels and a friendly Harvester to escort.",
     };
   if (c.type === "move" || c.type === "attack-move") {
+    if (c.queued !== undefined && typeof c.queued !== "boolean")
+      return { ok: false, reason: "Invalid queued movement flag." };
     const p = c.destination as Point | undefined;
     if (
       !p ||
@@ -172,9 +180,17 @@ export function validateCommand(
     )
       return { ok: false, reason: "Destination is outside the battlefield." };
   }
+  const player = c.playerId;
   if (
     c.type === "attack" &&
-    !state.entities.some((e) => e.id === c.targetId && e.owner !== c.playerId)
+    // A hidden enemy is refused exactly like a missing id, so ids cannot be
+    // used to probe the shroud.
+    !state.entities.some(
+      (e) =>
+        e.id === c.targetId &&
+        e.owner !== player &&
+        canObserve(state, player, e),
+    )
   )
     return { ok: false, reason: "Choose an enemy target." };
   if (
