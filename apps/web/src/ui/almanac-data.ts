@@ -1,3 +1,4 @@
+import { pieceStats } from "./piece-stats";
 import {
   TICKS_PER_SECOND,
   TILE,
@@ -56,6 +57,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
   soldier:
     "Your core fighter. Cheap and quick to build: mass them to attack, hold ground or escort Harvesters.",
   tank: "Your heavy hitter. Costs over three times as much as a Sentinel and takes three times as long to build, but takes much more damage and lands far heavier shots: lead an assault with it, or break a turret.",
+  "anti-tank-drone":
+    "Flies over terrain. Select it separately and right-click an enemy Tank to commit it. The drone is consumed on contact.",
   "shielded-sentinel":
     "A durable Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
   artillery:
@@ -114,16 +117,15 @@ export function armorNote(
 /** Damage per second for kinds that can fire; undefined otherwise. */
 export function damagePerSecond(kind: EntityKind): number | undefined {
   const def = DEFINITIONS[kind];
-  if (def.damage <= 0 || def.cooldown <= 0) return undefined;
+  if (def.behavior === "intercept" || def.damage <= 0 || def.cooldown <= 0)
+    return undefined;
   return (def.damage * TICKS_PER_SECOND) / def.cooldown;
 }
 
 export function almanacEntry(kind: EntityKind): AlmanacEntry {
   const def = DEFINITIONS[kind];
   const isUnit = def.category === "unit";
-  const headline: AlmanacStat[] = [
-    { label: "Health", value: String(def.health) },
-  ];
+  const headline: AlmanacStat[] = pieceStats(kind);
   if (def.shield > 0)
     headline.push({ label: "Shield", value: String(def.shield) });
   const details: AlmanacStat[] = [];
@@ -135,10 +137,7 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       { label: "Damage / s", value: oneDecimal(dps) },
       { label: "Range", value: tiles(def.range) },
     );
-    details.push(
-      { label: "Damage per shot", value: String(def.damage) },
-      { label: "Time between shots", value: seconds(def.cooldown) },
-    );
+    details.push({ label: "Time between shots", value: seconds(def.cooldown) });
     if (def.weapon)
       details.push({ label: "Weapon", value: WEAPON_LABELS[def.weapon] });
     const heal = HEALERS[kind];
@@ -176,6 +175,8 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       value: `${oneDecimal((def.speed * TICKS_PER_SECOND) / TILE)} tiles / s`,
     });
   }
+  // How far it reveals the battlefield through the fog of war.
+  details.push({ label: "Sight", value: tiles(def.vision) });
   if (def.cost > 0) headline.push({ label: "Cost", value: `◆ ${def.cost}` });
   if (def.buildTicks > 0)
     details.push({ label: "Build time", value: seconds(def.buildTicks) });

@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import type { GameState, Point } from "@bac/shared";
+import type { GameState } from "@bac/shared";
 import { entityTexture } from "../art";
 import { DEFINITIONS } from "@bac/content";
 import { PRESENTATION } from "../art/presentation";
@@ -7,6 +7,8 @@ import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
 import { isBuilding } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
+import { activeRifleHits, drawRifleHit, recoil } from "./rifle-hit";
+import { sentinelFrame, type PreviousPosition } from "./sentinel-stride";
 import { HarvesterCargo } from "./harvester-cargo";
 import { drawHealAura, drawHealerBadge } from "./heal-aura";
 import { drawBattlefieldTeamMarker } from "./team-markers";
@@ -50,11 +52,13 @@ export class EntityRenderer {
   render(
     state: GameState,
     selectedIds: readonly number[],
-    previousPositions: ReadonlyMap<number, Point>,
+    previousPositions: ReadonlyMap<number, PreviousPosition>,
     interpolation: number,
     g: Phaser.GameObjects.Graphics,
     ground: Phaser.GameObjects.Graphics = g,
+    reduced = false,
   ): void {
+    const hits = activeRifleHits(state.events, state.tick);
     const teamMarkerZoom = settings().teamMarkers
       ? this.scene.cameras.main.zoom
       : null;
@@ -87,7 +91,24 @@ export class EntityRenderer {
         y = (previous.y + (entity.y - previous.y) * interpolation) * scale;
       const size = sheet?.displaySize ?? PRESENTATION[entity.kind].displaySize;
       sprite.setPosition(x, y).setDisplaySize(size, size).setDepth(y);
-      if (sheet) sprite.setFrame(sheetFrame(entity.kind, entity.facing));
+      const hit = hits.get(entity.id);
+      if (hit) {
+        const shift = recoil(hit, reduced);
+        if (shift) {
+          const angle = hit.angle;
+          sprite.setPosition(
+            x + Math.cos(angle) * shift,
+            y + Math.sin(angle) * shift,
+          );
+        }
+        drawRifleHit(g, x, y, hit, reduced);
+        hits.delete(entity.id);
+      }
+      if (entity.kind === "soldier") {
+        sprite.setFrame(
+          sentinelFrame(entity.facing, previous, entity, interpolation),
+        );
+      } else if (sheet) sprite.setFrame(sheetFrame(entity.kind, entity.facing));
       else if (!isBuilding(entity)) sprite.setRotation(entity.facing);
       // Sites under construction are drawn faded until they become active.
       sprite.setAlpha(entity.construction > 0 ? 0.55 : 1);
@@ -111,11 +132,14 @@ export class EntityRenderer {
       if (entity.maxShield > 0) {
         const previousShield = this.previousShields.get(entity.id);
         if (
-          previousShield !== undefined &&
-          previousShield > 0 &&
+          ((previousShield !== undefined && previousShield > 0) ||
+            hit?.shieldBreakTick !== undefined) &&
           entity.shield === 0
         ) {
-          this.shieldBreakTick.set(entity.id, state.tick);
+          this.shieldBreakTick.set(
+            entity.id,
+            hit?.shieldBreakTick ?? state.tick,
+          );
         }
         this.previousShields.set(entity.id, entity.shield);
         if (entity.shield > 0) {
@@ -152,13 +176,30 @@ export class EntityRenderer {
           entity.order.type === "move" ||
           entity.order.type === "attack-move"
         ) {
-          g.lineStyle(1, 0xbad787, 0.25);
-          g.lineBetween(
-            x,
-            y,
-            entity.order.destination.x * scale,
-            entity.order.destination.y * scale,
-          );
+          let prevX = entity.order.destination.x * scale;
+          let prevY = entity.order.destination.y * scale;
+          const activeColor =
+            entity.order.type === "attack-move" ? 0xf4976c : 0xbad787;
+          g.lineStyle(1, activeColor, 0.28);
+          g.lineBetween(x, y, prevX, prevY);
+          const waypoints = entity.waypoints ?? [];
+          if (waypoints.length) {
+            g.fillStyle(activeColor, 0.55);
+            g.fillCircle(prevX, prevY, 2.5);
+          }
+          for (const wp of waypoints) {
+            const wx = wp.destination.x * scale;
+            const wy = wp.destination.y * scale;
+            const wpColor = wp.type === "attack-move" ? 0xf4976c : 0xbad787;
+            g.lineStyle(1.2, wpColor, 0.45);
+            g.lineBetween(prevX, prevY, wx, wy);
+            g.fillStyle(wpColor, 0.8);
+            g.fillCircle(wx, wy, 2.5);
+            g.lineStyle(1, 0x0b1410, 0.7);
+            g.strokeCircle(wx, wy, 3.5);
+            prevX = wx;
+            prevY = wy;
+          }
         }
       }
       if (
@@ -201,6 +242,16 @@ export class EntityRenderer {
       }
       if (DEFINITIONS[entity.kind].behavior === "harvest")
         this.cargo.update(entity, x, y, g);
+    }
+    // A lethal shot still marks the recorded point after the target is removed.
+    for (const hit of hits.values()) {
+      drawRifleHit(
+        g,
+        hit.event.to.x * scale,
+        hit.event.to.y * scale,
+        hit,
+        reduced,
+      );
     }
     this.cargo.drawPickups(state, interpolation, g);
   }

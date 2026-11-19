@@ -2,7 +2,7 @@ import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { distance } from "../geometry";
 import { findPath, walkable } from "../pathfinding";
-import { isUnit } from "../buildings/occupancy";
+import { isGroundUnit, isUnit } from "../buildings/occupancy";
 
 export const ARRIVAL_DISTANCE = 160;
 
@@ -50,7 +50,8 @@ export function occupiedTiles(state: GameState, entity: Entity): Set<number> {
   return new Set(
     state.entities
       .filter(
-        (e) => e.id !== entity.id && isUnit(e) && !passesThrough(entity, e),
+        (e) =>
+          e.id !== entity.id && isGroundUnit(e) && !passesThrough(entity, e),
       )
       .map(
         (e) =>
@@ -100,9 +101,10 @@ export function move(
   const speed = Math.min(DEFINITIONS[entity.kind].speed, length);
   const dx = Math.round(((target.x - entity.x) / Math.max(length, 1)) * speed);
   const dy = Math.round(((target.y - entity.y) / Math.max(length, 1)) * speed);
+  // Airborne units fly over: only ground units collide.
   const overlaps = (x: number, y: number, e: Entity): boolean =>
     e.id !== entity.id &&
-    isUnit(e) &&
+    isGroundUnit(e) &&
     Math.hypot(e.x - x, e.y - y) <
       DEFINITIONS[e.kind].radius + DEFINITIONS[entity.kind].radius;
   const canOccupy = (x: number, y: number): boolean => {
