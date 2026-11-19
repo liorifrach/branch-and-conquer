@@ -47,8 +47,8 @@ export class SelectionPanel {
       ? selected.length > 1
         ? "Move together. Right click an enemy to engage."
         : firstTerrain
-          ? `${describeOrder(first)} · ${firstTerrain}`
-          : describeOrder(first)
+          ? `${describeOrder(first, view.state)} · ${firstTerrain}`
+          : describeOrder(first, view.state)
       : "Select a unit on the battlefield, or return to your headquarters.";
     const kind = selected.length === 1 ? first?.kind : undefined;
     if (kind !== this.statsKind) {

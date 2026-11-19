@@ -9,13 +9,13 @@ test("shows lakes, forests, and mud on the map, displays speed penalties in HUD,
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
 
-  // Verify the live map state includes lakes (2), forests (3), and mud (4).
+  // Verify the live map state includes lakes (2), forests (4), and mud (5).
   const counts = await page.evaluate(() => {
     const terrain = window.__BAC__!.snapshot().state.map.terrain;
     return {
       lakes: terrain.filter((t) => t === 2).length,
-      forests: terrain.filter((t) => t === 3).length,
-      mud: terrain.filter((t) => t === 4).length,
+      forests: terrain.filter((t) => t === 4).length,
+      mud: terrain.filter((t) => t === 5).length,
     };
   });
   expect(counts.lakes).toBeGreaterThan(0);
