@@ -14,10 +14,12 @@ export function event(
     | { type: "delivered"; amount: number; receiverKind: EntityKind },
   entity: Entity,
   to: Point,
+  hit?: BattleEvent["hit"],
 ): void {
   state.events.push({
     tick: state.tick,
     ...(typeof detail === "string" ? { type: detail } : detail),
+    ...(hit && { hit }),
     entityId: entity.id,
     from: point(entity),
     to: point(to),

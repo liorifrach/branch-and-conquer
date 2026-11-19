@@ -21,6 +21,13 @@ export interface PlayerState {
 
 export type BattleEvent = {
   tick: number;
+  /** Captured on the damage tick. Older snapshots have position-only shots. */
+  hit?: {
+    shooterKind: EntityKind;
+    targetId: number;
+    targetKind: EntityKind;
+    shield: "none" | "absorbed" | "broken";
+  };
   entityId: number;
   from: Point;
   to: Point;
