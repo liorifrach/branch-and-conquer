@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { AIRSTRIKE_COST, AIRSTRIKE_DAMAGE } from "../../packages/content/src";
 
 const search = (page: Page) =>
   page.getByRole("searchbox", { name: "Find a control" });
@@ -58,8 +59,30 @@ test("the sidebar action names lead to the attack-move and rally gestures", asyn
   await openFromMenu(page);
   await search(page).fill("attack move");
   await expect(terms(page)).toHaveText(["E, then click"]);
-  await search(page).fill("rally point");
+  await search(page).fill("set the rally point");
   await expect(terms(page)).toHaveText(["Headquarters + right click"]);
+});
+
+test("search includes current movement bindings and Airstrike values", async ({
+  page,
+}) => {
+  await openFromMenu(page);
+  await search(page).fill("waypoints");
+  await expect(terms(page)).toHaveText(["Shift + right click ground"]);
+  await search(page).fill("double-click unit");
+  await expect(descriptions(page)).toHaveText([
+    "Select all visible units of the same type",
+  ]);
+  await search(page).fill("without moving the camera");
+  await expect(terms(page)).toHaveText(["Right click minimap"]);
+  await search(page).fill("airstrike");
+  await expect(terms(page)).toHaveText(["Headquarters → Airstrike"]);
+  await expect(descriptions(page)).toContainText(
+    `spend ${AIRSTRIKE_COST} credits`,
+  );
+  await expect(descriptions(page)).toContainText(
+    `Each hit deals ${AIRSTRIKE_DAMAGE} damage`,
+  );
 });
 
 test("search finds headquarters production, army selection and weapon research", async ({

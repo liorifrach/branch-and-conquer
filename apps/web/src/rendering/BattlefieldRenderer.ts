@@ -1,8 +1,8 @@
 import type Phaser from "phaser";
-import type { Point } from "@bac/shared";
 import type { BattlefieldInput } from "../input/BattlefieldInput";
 import { view } from "../game/session";
 import { createEntityTextures, createGround } from "../art";
+import type { PreviousPosition } from "./sentinel-stride";
 import { HealthOverlay } from "./HealthOverlay";
 import { EntityRenderer } from "./EntityRenderer";
 import { EffectsRenderer } from "./EffectsRenderer";
@@ -37,7 +37,7 @@ export class BattlefieldRenderer {
     this.health = new HealthOverlay(scene);
   }
   render(
-    previousPositions: ReadonlyMap<number, Point>,
+    previousPositions: ReadonlyMap<number, PreviousPosition>,
     interpolation: number,
     feedback: Pick<BattlefieldInput, "box" | "marker">,
   ): void {
@@ -64,6 +64,7 @@ export class BattlefieldRenderer {
       interpolation,
       g,
       this.groundMarks,
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     );
     this.terrain.render(state);
     for (const deposit of state.map.deposits) {

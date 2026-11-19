@@ -1,5 +1,5 @@
 import { TICKS_PER_SECOND, TILE } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { AIRSTRIKE_COST, AIRSTRIKE_DAMAGE, DEFINITIONS } from "@bac/content";
 import { BUILD_LABEL, REPOSITORY_URL } from "../build-info";
 import { bugReportUrl } from "../diagnostics";
 import { $, escapeHtml } from "./dom";
@@ -21,6 +21,7 @@ export function helpDialog(): string {
       <p id="manual-search-status" role="status"></p>
       <dl id="manual-controls">
       <dt>Left click / drag</dt><dd>Select one / many units</dd>
+      <dt>Double-click unit</dt><dd>Select all visible units of the same type</dd>
       <dt>Shift + select</dt><dd>Add units to your selection</dd>
       <dt>Tank</dt><dd>A heavy armored unit. It costs more and takes longer to build than a Sentinel, but hits harder.</dd>
       <dt>Artillery</dt><dd>Train a mobile siege gun to hit enemy units and buildings across the map. Right-click an enemy to prioritize it.</dd>
@@ -30,11 +31,12 @@ export function helpDialog(): string {
       <dt>Headquarters → Build Sniper Tower</dt><dd>Placed the same way. It costs ${SNIPER.cost} credits and takes ${SNIPER.buildTicks / TICKS_PER_SECOND} seconds to build. It fires one heavy shot every ${SNIPER.cooldown / TICKS_PER_SECOND} seconds at enemies up to ${SNIPER.range / TILE} tiles away; the ring on its platform fills until the next shot, and a group that rushes it while it reloads can destroy it.</dd>
       <dt>Building → Repair</dt><dd>Select a damaged building to repair it. The price is proportional to the damage (a full repair costs half the building's price); health returns over 10 seconds while it keeps fighting, and the same building can be repaired again 30 seconds after a repair starts. Headquarters cannot be repaired.</dd>
       <dt>Sell</dt><dd>Sell selected units and buildings within 8 tiles of your headquarters for half their price, scaled by remaining health and shield. Crystals a Harvester carries are lost. The headquarters, sites under construction and buildings being repaired cannot be sold.</dd>
-      <dt>Headquarters → Airstrike</dt><dd>Click the center of a row of three tiles to spend 150 credits. A plane flies across the map and drops missiles in sequence. Each hit deals 35 damage to friendly and enemy units and buildings on that tile (headquarters are not damaged). Right click or Escape cancels targeting.</dd>
+      <dt>Headquarters → Airstrike</dt><dd>Click the center of a row of three tiles to spend ${AIRSTRIKE_COST} credits. A plane flies across the map and drops missiles in sequence. Each hit deals ${AIRSTRIKE_DAMAGE} damage to friendly and enemy units and buildings on that tile (headquarters are not damaged). Right click or Escape cancels targeting.</dd>
       <dt>Headquarters → Sentinel Weapons</dt><dd>Spend 150 credits once to research it in 30 seconds alongside production. When it finishes, your Sentinels and Shielded Sentinels deal 16 damage per shot instead of 13. Select one of your units to see its damage.</dd>
       <dt>Headquarters + R</dt><dd>Queue a Sentinel (same rules as its production button)</dd>
       <dt>G</dt><dd>Select all combat units</dd>
       <dt>Right click ground</dt><dd>Move selected units</dd>
+      <dt>Shift + right click ground</dt><dd>Queue additional movement or attack-move waypoints</dd>
       <dt>Right click enemy</dt><dd>Attack with selected combat units</dd>
       <dt>Right click a friendly Harvester</dt><dd>Escort it with selected combat units along its route</dd>
       <dt>Right click crystals</dt><dd>Send selected harvesters to collect</dd>
@@ -45,13 +47,14 @@ export function helpDialog(): string {
       <dt>1–9</dt><dd>Select a control group</dd>
       <dt>WASD / arrows</dt><dd>Pan the camera</dd>
       <dt>Click / drag minimap</dt><dd>Move the camera across the battlefield</dd>
+      <dt>Right click minimap</dt><dd>Order selected units (or set rally point) without moving the camera</dd>
       <dt>Mouse wheel / H</dt><dd>Zoom toward the mouse pointer / focus headquarters</dd>
       <dt>B</dt><dd>Return to the view you left with H or the Headquarters button</dd>
       <dt>Camera controls above the minimap</dt><dd>Use minus and plus to zoom around the center of your view; the percentage shows the current zoom. Fit map shows the whole battlefield and keeps it fitted when you resize, until you move or zoom again. Tab between these buttons and press Enter or Space to use them, including while paused or inspecting the final battlefield.</dd>
       <dt>Space / Escape</dt><dd>Pause / clear selection</dd>
       </dl>
     </section>
-    <p>Your harvester collects crystals automatically and delivers them to headquarters. Spend credits on more harvesters, Sentinels, or Tanks. Tanks cost more and take longer to build, but hit far harder.</p>
+    <p>Your harvester collects crystals automatically and delivers them to headquarters. Spend credits on more harvesters, Sentinels, or Tanks. Tanks cost more and take longer to build, but hit far harder. Rifles deal only half damage to a Tank’s heavy armor, while cannons deal extra; the Almanac lists each piece’s weapon and armor.</p>
     <p>Production is available from the command panel. The computer uses the same economy and unit rules. Destroy its headquarters to win.</p><p>Attach the diagnostic JSON to a bug report when useful. It contains game state, recent orders, and browser information. Review it before sharing.</p>
   </dialog>`;
 }
