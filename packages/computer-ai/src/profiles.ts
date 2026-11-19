@@ -35,9 +35,7 @@ export interface DifficultyProfile {
   maxMedics: number;
   /** Whether to research legal headquarters upgrades (Sentinel Weapons). */
   useResearch: boolean;
-  /** Whether to call legal headquarters airstrikes on clustered enemy targets. */
-  useAirstrikes: boolean;
-  /** Whether to repair damaged headquarters and defensive towers. */
+  /** Whether to repair damaged defensive towers. */
   useRepairs: boolean;
   /** Whether to synchronize fast infantry/Medics with slower advancing Tanks. */
   syncTankAdvance: boolean;
@@ -69,7 +67,6 @@ export const DIFFICULTY_PROFILES: Readonly<
     fightersPerMedic: 0,
     maxMedics: 0,
     useResearch: false,
-    useAirstrikes: false,
     useRepairs: false,
     syncTankAdvance: false,
     defendHarvesters: false,
@@ -89,7 +86,6 @@ export const DIFFICULTY_PROFILES: Readonly<
     fightersPerMedic: 5,
     maxMedics: 2,
     useResearch: true,
-    useAirstrikes: true,
     useRepairs: true,
     syncTankAdvance: true,
     defendHarvesters: true,

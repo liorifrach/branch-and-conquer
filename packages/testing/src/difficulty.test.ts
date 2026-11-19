@@ -19,12 +19,10 @@ import {
 } from "@bac/simulation";
 import type { Difficulty, GameCommand, GameState } from "@bac/shared";
 import {
-  chooseAirstrikeTarget,
   chooseRaidTarget,
   chooseTurretSite,
   DIFFICULTY_PROFILES,
   MAX_AI_TURRETS,
-  planAirstrike,
   planBuildingRepairs,
   planTurretBuild,
   RAID_SQUAD_SIZE,
@@ -269,35 +267,7 @@ describe("opponent difficulty and snapshot persistence", () => {
     expect(sawBasePivot).toBe(true);
   });
 
-  it("hard calls legal airstrikes on enemy clusters without friendly fire and repairs damaged buildings", () => {
-    const state = createGame(2026, "hard");
-    const redHq = headquarters(state, 1)!;
-    // Place a cluster of 3 blue Sentinels on one row, far from any red units.
-    spawnEntity(state, "soldier", 0, tileCenter(18, 10));
-    spawnEntity(state, "soldier", 0, tileCenter(19, 10));
-    spawnEntity(state, "soldier", 0, tileCenter(20, 10));
-    state.players[1].credits = 600;
-
-    const target = chooseAirstrikeTarget(state, 1);
-    expect(target).toBeDefined();
-    expect(target!.tileY).toBe(10);
-    const strikePlan = planAirstrike(state, 1, redHq, 600);
-    expect(strikePlan.command?.type).toBe("airstrike");
-    expect(submitCommand(state, strikePlan.command!).ok).toBe(true);
-
-    // Putting a red unit on the same strip must block friendly-fire targeting there.
-    const friendlyTest = createGame(2026, "hard");
-    // Remove all blue non-HQ units so only the contested strip exists.
-    friendlyTest.entities = friendlyTest.entities.filter(
-      (e) => e.owner === 1 || e.kind === "headquarters",
-    );
-    spawnEntity(friendlyTest, "soldier", 0, tileCenter(19, 10));
-    spawnEntity(friendlyTest, "soldier", 0, tileCenter(20, 10));
-    spawnEntity(friendlyTest, "soldier", 0, tileCenter(20, 10));
-    spawnEntity(friendlyTest, "soldier", 1, tileCenter(19, 10));
-    expect(chooseAirstrikeTarget(friendlyTest, 1)).toBeUndefined();
-
-    // Damaged finished Red Turret triggers a legal repair command.
+  it("hard repairs damaged defensive towers using legal commands and costs", () => {
     const repairState = createGame(2026, "hard");
     const damagedTurret = spawnEntity(
       repairState,

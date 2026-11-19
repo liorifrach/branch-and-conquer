@@ -7,7 +7,6 @@ import {
 } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { distance, headquarters } from "@bac/simulation";
-import { planAirstrike } from "./airstrikes";
 import { DEFENSE_RADIUS, DIFFICULTY_PROFILES } from "./profiles";
 import { planHeadquartersProduction } from "./production";
 import { findHomeThreat, planHardCombatOrders } from "./raids";
@@ -24,7 +23,6 @@ export {
   RAID_SQUAD_SIZE,
   type DifficultyProfile,
 } from "./profiles";
-export { chooseAirstrikeTarget, planAirstrike } from "./airstrikes";
 export { chooseNextUnit, planHeadquartersProduction } from "./production";
 export { chooseRaidTarget, findHomeThreat, isHomeReady } from "./raids";
 export {
@@ -94,24 +92,6 @@ export class SkirmishOpponent implements OpponentStrategy {
       Boolean(threat),
     );
     if (turretPlan.command) result.push(turretPlan.command);
-    surplus = turretPlan.creditsLeft;
-
-    const waitingForFirstTower =
-      !threat &&
-      profile.maxTurrets > 0 &&
-      towers.length === 0 &&
-      harvesters.length >= profile.openingHarvesters &&
-      fighters.length >= profile.minFightersForTurret;
-
-    if (
-      profile.useAirstrikes &&
-      !waitingForFirstTower &&
-      harvesters.length >= profile.openingHarvesters
-    ) {
-      const strikePlan = planAirstrike(state, playerId, hq, surplus);
-      if (strikePlan.command) result.push(strikePlan.command);
-      surplus = strikePlan.creditsLeft;
-    }
 
     const attack =
       state.tick >= profile.firstAttackTick &&
