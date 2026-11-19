@@ -16,6 +16,7 @@ import { bindResultInspection } from "./result-screen";
 import { bindMainMenu } from "./main-menu";
 import { bindSettings, openPausingDialog } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
+import { bindResearchButton } from "./research-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
@@ -54,6 +55,7 @@ export function bindControls(battle: BattleScene): void {
       view.message = "Mine placement ordered.";
   });
   $("airstrike").addEventListener("click", toggleAirstrike);
+  bindResearchButton();
   bindBuildButtons();
   bindSellButton();
   bindReturnCargoButton();

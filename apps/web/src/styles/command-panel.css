@@ -126,6 +126,9 @@
 .shield-track > span {
   background: #5bc0eb;
 }
+.selection-damage {
+  margin-top: 8px;
+}
 .order-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -145,6 +148,7 @@
 }
 #place-mine,
 #airstrike,
+#research-sentinel-weapons,
 .build-button,
 #cancel-build,
 #repair,
