@@ -40,7 +40,10 @@ function field(owner: PlayerId, seed?: number): GameState {
   return state;
 }
 
-/** Landing tick of drop `k` (0 is the first, on the centre tile). */
+/**
+ * Landing tick of drop `k` (0 is the first, on the centre tile for even
+ * seeds and on its mirror for odd seeds).
+ */
 const landTickOf = (k: number) =>
   SUPPLY_DROP.firstLandTick + k * SUPPLY_DROP.intervalTicks;
 
@@ -97,22 +100,26 @@ describe("computer opponent and supply drops", () => {
   it.each([0, 1] as const)(
     "player %i sends its idle Sentinels to an announced or landed crate with attack-move",
     (owner) => {
-      // The centre crate, then both crates of the first mirrored pair.
-      for (const k of [0, 1, 2])
-        for (const phase of ["announced", "landed"] as const) {
-          const state = field(owner);
-          const site = drop(state, phase, k);
-          const commands = new SkirmishOpponent().commands(state, owner);
-          const sent = sentIds(commands, site);
-          const own = state.entities
-            .filter((e) => e.owner === owner && e.kind === "soldier")
-            .map((e) => e.id);
-          expect(sent.length).toBeGreaterThan(0);
-          for (const id of sent) expect(own).toContain(id);
-          expect(commands.some((c) => c.type === "move")).toBe(false);
-          for (const command of commands)
-            expect(submitCommand(state, command)).toEqual({ ok: true });
-        }
+      // The centre crate (on (20,13) for the even seed 2026, on (19,14) for
+      // the odd seed 7), then both crates of the first mirrored pair.
+      expect(supplyDropSite(2026, 0)).toEqual({ tileX: 20, tileY: 13 });
+      expect(supplyDropSite(7, 0)).toEqual({ tileX: 19, tileY: 14 });
+      for (const seed of [2026, 7])
+        for (const k of [0, 1, 2])
+          for (const phase of ["announced", "landed"] as const) {
+            const state = field(owner, seed);
+            const site = drop(state, phase, k);
+            const commands = new SkirmishOpponent().commands(state, owner);
+            const sent = sentIds(commands, site);
+            const own = state.entities
+              .filter((e) => e.owner === owner && e.kind === "soldier")
+              .map((e) => e.id);
+            expect(sent.length).toBeGreaterThan(0);
+            for (const id of sent) expect(own).toContain(id);
+            expect(commands.some((c) => c.type === "move")).toBe(false);
+            for (const command of commands)
+              expect(submitCommand(state, command)).toEqual({ ok: true });
+          }
     },
   );
 

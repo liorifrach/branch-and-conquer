@@ -90,10 +90,15 @@ describe("SupplyDropOutcomes", () => {
     expect(outcomes.active(LAND + 200)).toBeNull();
   });
 
-  it.each([0, 1] as const)(
-    "follows a real simulated capture by player %i and a real expiry",
-    (owner) => {
-      const state = createGame();
+  it.each([
+    [0, 2026, { tileX: 20, tileY: 13 }],
+    [1, 2026, { tileX: 20, tileY: 13 }],
+    [0, 7, { tileX: 19, tileY: 14 }],
+    [1, 7, { tileX: 19, tileY: 14 }],
+  ] as const)(
+    "follows a real simulated capture by player %i (seed %i) and a real expiry",
+    (owner, seed, centre) => {
+      const state = createGame(seed);
       state.entities = state.entities.filter((e) => e.kind === "headquarters");
       const outcomes = new SupplyDropOutcomes();
       const tick = () => {
@@ -103,6 +108,8 @@ describe("SupplyDropOutcomes", () => {
       };
       while (state.tick <= LAND) tick();
       const { tileX, tileY } = state.supplyDrop!;
+      // The first crate sits on the centre tile of the seed's parity.
+      expect({ tileX, tileY }).toEqual(centre);
       const unit = spawnEntity(
         state,
         "soldier",

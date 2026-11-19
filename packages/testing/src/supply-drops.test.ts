@@ -106,6 +106,11 @@ const mirror = ({ tileX, tileY }: Tile): Tile => ({
 });
 const regionKeys = new Set(VERDANT_DIVIDE_SUPPLY_REGION.map(key));
 const inRegion = (t: Tile) => regionKeys.has(key(t));
+/** The half-turn mirror of the centre tile, (19,14). */
+const CENTRE_MIRROR: Tile = { tileX: 19, tileY: 14 };
+/** Where drop 0 lands: the centre tile for even seeds, its mirror for odd. */
+const firstSite = (seed: number): Tile =>
+  (seed >>> 0) % 2 === 0 ? tile(SUPPLY_CENTRE) : CENTRE_MIRROR;
 
 /**
  * Puts drop `k` on its scheduled site, landed 20 ticks ago (well inside its
@@ -180,14 +185,21 @@ describe("supply drop content", () => {
     );
   });
 
-  it("puts the first crate on the centre tile of the map", () => {
+  it("defines the two centre tiles the first crate alternates between", () => {
     expect(SUPPLY_CENTRE).toEqual({ tileX: 20, tileY: 13 });
     expect(SUPPLY_CENTRE.tileX).toBe(map.width / 2);
     expect(SUPPLY_CENTRE.tileY).toBe(map.height / 2 - 1);
-    expect(
-      map.terrain[SUPPLY_CENTRE.tileY * map.width + SUPPLY_CENTRE.tileX],
-    ).toBe(0);
-    expect(inRegion(SUPPLY_CENTRE)).toBe(true);
+    expect(mirror(SUPPLY_CENTRE)).toEqual(CENTRE_MIRROR);
+    for (const t of [SUPPLY_CENTRE, CENTRE_MIRROR]) {
+      expect(map.terrain[t.tileY * map.width + t.tileX], key(t)).toBe(0);
+      expect(inRegion(t), key(t)).toBe(true);
+    }
+    // Both are valid open sites (in bounds, open, not a deposit, outside
+    // headquarters footprints and exit rings), and together they are closed
+    // under the half turn.
+    expect(() =>
+      validateSupplySites(map, [tile(SUPPLY_CENTRE), CENTRE_MIRROR]),
+    ).not.toThrow();
   });
 
   // The region rules as approved, written out independently of content.
@@ -350,17 +362,94 @@ describe("supply drop content", () => {
       Math.abs(steps(0, SUPPLY_CENTRE) - steps(1, SUPPLY_CENTRE)),
     ).toBeLessThanOrEqual(1);
   });
+
+  it("over the two centre tiles each side is nearer once, from the exits and from the starting Sentinels", () => {
+    const state = createGame();
+    const ring = FOOTPRINT.headquarters + 1;
+    const facing = (owner: PlayerId) => {
+      const hq = headquarters(state, owner)!;
+      return tileCenter(
+        Math.floor(hq.x / 1000) + (owner === 0 ? ring : -ring),
+        Math.floor(hq.y / 1000),
+      );
+    };
+    const steps = (from: Point, t: Tile) =>
+      findPath(state, from, tileCenter(t.tileX, t.tileY)).length;
+    const centre = tile(SUPPLY_CENTRE);
+    // Facing exits: Blue's walk to one tile is Red's walk to the other.
+    const exit = (owner: PlayerId, t: Tile) => steps(facing(owner), t);
+    expect(exit(0, centre)).toBeGreaterThan(0);
+    expect(exit(0, centre)).toBe(exit(1, CENTRE_MIRROR));
+    expect(exit(1, centre)).toBe(exit(0, CENTRE_MIRROR));
+    // Each side is nearer on one of the two tiles (or they are equal).
+    const lead = (t: Tile) => Math.sign(exit(0, t) - exit(1, t));
+    expect(lead(centre) + lead(CENTRE_MIRROR)).toBe(0);
+    expect(Math.abs(exit(0, centre) - exit(1, centre))).toBeLessThanOrEqual(1);
+
+    // Starting Sentinels: Blue's nearest to (20,13) is as far as Red's
+    // nearest to (19,14), and the other way round.
+    const sentinel = (owner: PlayerId, t: Tile) =>
+      Math.min(
+        ...state.entities
+          .filter((e) => e.owner === owner && e.kind === "soldier")
+          .map((e) => steps({ x: e.x, y: e.y }, t)),
+      );
+    expect(state.entities.filter((e) => e.kind === "soldier")).toHaveLength(6);
+    expect(sentinel(0, centre)).toBe(sentinel(1, CENTRE_MIRROR));
+    expect(sentinel(1, centre)).toBe(sentinel(0, CENTRE_MIRROR));
+    // Red's nearest Sentinel is one step closer to (20,13), Blue's to (19,14).
+    expect(sentinel(0, centre) - sentinel(1, centre)).toBe(1);
+    expect(sentinel(1, CENTRE_MIRROR) - sentinel(0, CENTRE_MIRROR)).toBe(1);
+  });
 });
 
 describe("supply drop sites", () => {
   const SEEDS = [1, 2, 3, 7, 2026, 0, 0xffffffff, 123456789];
 
-  it("the first crate always lands on the centre tile", () => {
-    for (const seed of SEEDS) {
+  it.each([0, 2, 2026, 0xfffffffe, 123456788])(
+    "the first crate of even seed %i lands on the centre tile (20,13)",
+    (seed) => {
+      expect(supplyDropSite(seed, 0)).toEqual({ tileX: 20, tileY: 13 });
       expect(supplyDropSite(seed, 0)).toEqual(SUPPLY_CENTRE);
       expect(tile(schedule(seed, 1)[0]!)).toEqual(SUPPLY_CENTRE);
-    }
+    },
+  );
+
+  it.each([1, 3, 7, 3141592653, 0xffffffff, 123456789])(
+    "the first crate of odd seed %i lands on the centre's mirror (19,14)",
+    (seed) => {
+      expect(supplyDropSite(seed, 0)).toEqual({ tileX: 19, tileY: 14 });
+      expect(supplyDropSite(seed, 0)).toEqual(mirror(SUPPLY_CENTRE));
+      expect(tile(schedule(seed, 1)[0]!)).toEqual(CENTRE_MIRROR);
+    },
+  );
+
+  it("over consecutive seeds the first crate alternates between the centre tiles", () => {
+    const sites = Array.from({ length: 24 }, (_, i) =>
+      key(supplyDropSite(i + 1, 0)),
+    );
+    expect(sites.filter((s) => s === key(SUPPLY_CENTRE))).toHaveLength(12);
+    expect(sites.filter((s) => s === key(CENTRE_MIRROR))).toHaveLength(12);
+    sites.forEach((s, i) => expect(s).toBe(key(firstSite(i + 1))));
   });
+
+  // Recorded before drop 0 began to alternate: the pairs of drops 1 to 6
+  // must not move.
+  it.each([
+    [1, "27,4 12,23 13,3 26,24 17,9 22,18"],
+    [2, "24,25 15,2 28,4 11,23 20,12 19,15"],
+    [2026, "12,23 27,4 16,18 23,9 16,16 23,11"],
+    [0xffffffff, "15,13 24,14 27,3 12,24 19,25 20,2"],
+  ])(
+    "drop 0's alternation leaves seed %i's later pairs unchanged",
+    (seed, sites) => {
+      expect(
+        Array.from({ length: 6 }, (_, i) =>
+          key(supplyDropSite(seed, i + 1)),
+        ).join(" "),
+      ).toBe(sites);
+    },
+  );
 
   it("later crates come in mirrored pairs from the region", () => {
     for (const seed of SEEDS) {
@@ -449,6 +538,8 @@ describe("supply drop sites", () => {
     // The match may end before drop 2 (Red wins at 3385 on this seed); every
     // drop announced while it ran is checked, and that includes drops 0 and 1.
     expect(seen.length).toBeGreaterThanOrEqual(2);
+    // 31337 is odd: the first crate lands on the centre's mirror.
+    expect(seen[0]).toBe(`${key(CENTRE_MIRROR)}@${landTickOf(0)}`);
     expect(seen).toEqual(
       seen.map((_, k) => `${key(supplyDropSite(31337, k))}@${landTickOf(k)}`),
     );
@@ -814,17 +905,20 @@ describe("supply drop snapshots", () => {
     expect(hashState(restored)).toBe(hashState(state));
   });
 
-  it("a full computer match continues identically from a snapshot taken after landing", () => {
-    const state = createGame();
-    advance(state, SUPPLY_DROP.firstLandTick + 50, [0, 1]);
-    expect(state.supplyDrop).not.toBeNull();
-    expect(tile(state.supplyDrop!)).toEqual(SUPPLY_CENTRE);
-    const restored = restore(serialize(state));
-    expect(hashState(restored)).toBe(hashState(state));
-    advance(state, 1500, [0, 1]);
-    advance(restored, 1500, [0, 1]);
-    expect(hashState(restored)).toBe(hashState(state));
-  });
+  it.each([2026, 31337])(
+    "a full computer match with seed %i continues identically from a snapshot taken after landing",
+    (seed) => {
+      const state = createGame(seed);
+      advance(state, SUPPLY_DROP.firstLandTick + 50, [0, 1]);
+      expect(state.supplyDrop).not.toBeNull();
+      expect(tile(state.supplyDrop!)).toEqual(firstSite(seed));
+      const restored = restore(serialize(state));
+      expect(hashState(restored)).toBe(hashState(state));
+      advance(state, 1500, [0, 1]);
+      advance(restored, 1500, [0, 1]);
+      expect(hashState(restored)).toBe(hashState(state));
+    },
+  );
 
   it("a snapshot saved before supply drops existed loads with no drop and continues", () => {
     const state = createGame();
@@ -874,6 +968,35 @@ describe("supply drop snapshots", () => {
     expect(restored.supplyDrop).toEqual(state.supplyDrop);
     expect(hashState(restored)).toBe(hashState(state));
   });
+
+  it.each([
+    ["even", 2026, CENTRE_MIRROR],
+    ["even", 0, CENTRE_MIRROR],
+    ["odd", 7, { tileX: 20, tileY: 13 }],
+    ["odd", 0xffffffff, { tileX: 20, tileY: 13 }],
+  ] as const)(
+    "rejects drop 0 of an %s seed (%i) on the other centre tile",
+    (_parity, seed, wrong) => {
+      const state = battlefield(seed);
+      landed(state, 0);
+      expect(tile(state.supplyDrop!)).toEqual(firstSite(seed));
+      const snapshot = JSON.parse(serialize(state)) as {
+        supplyDrop: Record<string, unknown>;
+      };
+      expect(() => restore(JSON.stringify(snapshot))).not.toThrow();
+      Object.assign(snapshot.supplyDrop, wrong);
+      expect(() => restore(JSON.stringify(snapshot))).toThrow();
+      // An announced drop 0 on the wrong tile is rejected too.
+      const announced = battlefield(seed);
+      stepTo(announced, ANNOUNCE + 1);
+      expect(tile(announced.supplyDrop!)).toEqual(firstSite(seed));
+      const early = JSON.parse(serialize(announced)) as {
+        supplyDrop: Record<string, unknown>;
+      };
+      Object.assign(early.supplyDrop, wrong);
+      expect(() => restore(JSON.stringify(early))).toThrow();
+    },
+  );
 
   const valid = () => {
     const state = battlefield();

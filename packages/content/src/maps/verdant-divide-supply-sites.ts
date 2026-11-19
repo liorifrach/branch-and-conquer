@@ -18,11 +18,14 @@ export const VERDANT_DIVIDE_HEADQUARTERS_TILES: readonly Readonly<SupplySite>[] 
   ]);
 
 /**
- * The centre tile of Verdant Divide, where the first crate of every match
- * lands. A 40x28 half-turn map has no single centre tile; this one is 13
+ * The centre tile of Verdant Divide. A 40x28 half-turn map has no single
+ * centre tile; this one and its half-turn mirror (19,14) are both 13
  * `findPath` steps from both headquarters' facing exits, (7,13) and (32,14).
- * The nearest starting Sentinel is 12 tiles away for Blue (8,13) and 11 for
- * Red (31,13).
+ * The starting Sentinels are not balanced, though: the nearest is 12 tiles
+ * from (20,13) for Blue (8,13) and 11 for Red (31,13), and the other way
+ * round for (19,14). With the first crate always here, Red took it in 24 of
+ * 24 computer-vs-computer matches, so the first crate lands here for an even
+ * seed and on the mirror for an odd seed (12 of 24 each way).
  */
 export const SUPPLY_CENTRE: Readonly<SupplySite> = Object.freeze({
   tileX: 20,
@@ -145,7 +148,9 @@ export function validateSupplySites(
 /**
  * Throws unless the centre site is one of the region's tiles. The centre on
  * its own is not closed under the half turn, so it is checked by membership
- * in the validated region instead of by `validateSupplySites`.
+ * in the validated region instead of by `validateSupplySites`. Because that
+ * region is closed under the half turn, the centre's mirror, where the first
+ * crate of odd seeds lands, is then in the region too.
  */
 export function validateSupplyCentre(
   region: readonly Readonly<SupplySite>[],

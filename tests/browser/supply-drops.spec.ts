@@ -27,8 +27,12 @@ const LANDED_TEXT =
  * same match. Without it every match gets a fresh seed.
  */
 const SEED = 3141592653;
-/** SUPPLY_CENTRE: the first crate always lands on the centre tile. */
-const CENTRE = { tileX: 20, tileY: 13 };
+/**
+ * The first crate lands on one of the two centre tiles by seed parity: even
+ * seeds on SUPPLY_CENTRE (20,13), odd seeds on its half-turn mirror (19,14).
+ * SEED is odd, so this match's first crate lands on the mirror.
+ */
+const FIRST_SITE = { tileX: 19, tileY: 14 };
 /** SUPPLY_DROP.reward; the status text shows it too. */
 const REWARD = 250;
 /** SUPPLY_DROP.firstLandTick: the first crate lands at 0:30. */
@@ -322,7 +326,10 @@ test("a supply drop is announced, lands and is captured by Sentinels sent with n
   const announcedAt = first.tick - 1;
   expect(announcedAt).toBe(FIRST_LAND - NOTICE);
   expect(first.drop.landTick).toBe(FIRST_LAND);
-  expect({ tileX: first.drop.tileX, tileY: first.drop.tileY }).toEqual(CENTRE);
+  expect(SEED % 2).toBe(1);
+  expect({ tileX: first.drop.tileX, tileY: first.drop.tileY }).toEqual(
+    FIRST_SITE,
+  );
   await expect(alert).toHaveText(/^Supply drop in 0:(14|15)$/);
   await expectOneLine(page);
   await expect(

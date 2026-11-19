@@ -92,6 +92,31 @@ describe("supplyDropContest", () => {
     expect(supplyDropContest(state)).toBe("neutral");
   });
 
+  it.each([
+    [2026, { tileX: 20, tileY: 13 }],
+    [7, { tileX: 19, tileY: 14 }],
+  ])(
+    "reads the first crate of seed %i on its centre tile for both sides",
+    (seed, centre) => {
+      const state = battlefield(seed);
+      // The first crate is announced on the centre tile of its seed's parity.
+      while (!state.supplyDrop) step(state);
+      expect({
+        tileX: state.supplyDrop.tileX,
+        tileY: state.supplyDrop.tileY,
+      }).toEqual(centre);
+      const site = landed(state, 0);
+      expect(site).toEqual(tileCenter(centre.tileX, centre.tileY));
+      expect(supplyDropContest(state)).toBe("neutral");
+      const blue = passive(state, "soldier", 0, site, -600);
+      expect(supplyDropContest(state)).toBe(0);
+      passive(state, "soldier", 1, site, 600);
+      expect(supplyDropContest(state)).toBe("contested");
+      state.entities = state.entities.filter((e) => e.id !== blue.id);
+      expect(supplyDropContest(state)).toBe(1);
+    },
+  );
+
   it('is "contested" when both sides have a combat unit in the ring', () => {
     const state = battlefield();
     const site = landed(state, 1);
