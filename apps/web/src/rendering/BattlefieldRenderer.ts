@@ -6,6 +6,7 @@ import { createEntityTextures, createGround } from "../art";
 import { HealthOverlay } from "./HealthOverlay";
 import { EntityRenderer } from "./EntityRenderer";
 import { EffectsRenderer } from "./EffectsRenderer";
+import { SmokeTracker, drawSmoke } from "./smoke";
 import { RallyRenderer } from "./RallyRenderer";
 import { drawMines } from "./mines";
 import { drawAirstrikes } from "./airstrikes";
@@ -24,6 +25,7 @@ export class BattlefieldRenderer {
   private readonly health: HealthOverlay;
   private readonly terrain: TerrainRenderer;
   private readonly effects = new EffectsRenderer();
+  private readonly smoke = new SmokeTracker();
   private readonly rally = new RallyRenderer();
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
@@ -49,6 +51,15 @@ export class BattlefieldRenderer {
     this.groundMarks.clear();
     view.selected = view.selected.filter((id) =>
       state.entities.some((e) => e.id === id),
+    );
+    // Smoke goes first, so team, selection and target markers stay on top.
+    this.smoke.update(state);
+    drawSmoke(
+      g,
+      this.groundMarks,
+      this.smoke.active(),
+      state.tick,
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     );
     this.entities.render(
       state,
@@ -133,6 +144,7 @@ export class BattlefieldRenderer {
     this.entities.reset();
     this.health.reset();
     this.effects.reset();
+    this.smoke.reset();
     this.ground.destroy();
     this.scene.textures.remove("battlefield");
     createGround(this.scene, view.state.map, view.state.seed);
