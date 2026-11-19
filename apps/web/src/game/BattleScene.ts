@@ -13,7 +13,8 @@ import { preloadSurface } from "../art/battlefield-surface";
 import { preloadSheets } from "../art/units3d";
 import { resetDiagnostics } from "../diagnostics";
 import { WORLD_TO_SCREEN } from "../rendering/metrics";
-import type { Point } from "@bac/shared";
+import { DEFAULT_MAP_ID, type MapId, type Point } from "@bac/shared";
+import { updateMapDisplay } from "../ui/map-display";
 export class BattleScene extends Phaser.Scene {
   private markReady!: () => void;
   readonly ready = new Promise<void>((resolve) => {
@@ -70,7 +71,8 @@ export class BattleScene extends Phaser.Scene {
   stepTicks(count: number): StepResult {
     return this.loop.stepTicks(count);
   }
-  start(): void {
+  start(mapId = view.state.map.id ?? DEFAULT_MAP_ID): void {
+    if (mapId !== (view.state.map.id ?? DEFAULT_MAP_ID)) this.reset(mapId);
     view.started = true;
     view.paused = false;
     view.message = "Harvest. Reinforce. Destroy the enemy headquarters.";
@@ -86,9 +88,10 @@ export class BattleScene extends Phaser.Scene {
     view.started = false;
     view.message = "Ready to take the field.";
   }
-  private reset(): void {
+  private reset(mapId: MapId = view.state.map.id ?? DEFAULT_MAP_ID): void {
     view.inspectingResult = false;
-    view.state = createGame();
+    view.state = createGame(undefined, mapId);
+    updateMapDisplay(view.state.map);
     view.selected = [];
     clearControlGroups();
     view.paused = false;

@@ -14,7 +14,13 @@ export interface ResourceDeposit extends Point {
   amount: number;
 }
 
+export type MapId = "verdant-divide" | "alpine-spring";
+export const DEFAULT_MAP_ID: MapId = "verdant-divide";
+
 export interface Battlefield {
+  /** Older snapshots and the original battlefield omit the map identity. */
+  id?: MapId;
+  cableCar?: { stations: [Point, Point] };
   width: number;
   height: number;
   terrain: number[];

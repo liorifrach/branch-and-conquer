@@ -1,5 +1,6 @@
 import type { GameState, Entity } from "@bac/shared";
 import { DEFINITIONS, POPULATION_LIMIT } from "@bac/content";
+import { countCableCarPassengers } from "@bac/simulation";
 import { view } from "../game/session";
 import { $ } from "./dom";
 import { formatMatchTime } from "./match-summary";
@@ -10,7 +11,8 @@ export class MatchPanel {
     updateIdleHarvestersButton(units);
     $("credits").textContent = state.players[0].credits.toLocaleString();
     $("match-time").textContent = formatMatchTime(state.tick);
-    $("population").textContent = `${units.length} / ${POPULATION_LIMIT}`;
+    const population = units.length + countCableCarPassengers(state, 0);
+    $("population").textContent = `${population} / ${POPULATION_LIMIT}`;
     $("army-count").textContent = String(
       units.filter((e) => DEFINITIONS[e.kind].behavior === "combat").length,
     ).padStart(2, "0");

@@ -3,7 +3,7 @@
  * read from a match's final state and never affect the simulation.
  */
 import * as content from "@bac/content";
-import type { GameState } from "@bac/shared";
+import { DEFAULT_MAP_ID, type Battlefield, type GameState } from "@bac/shared";
 
 export type Outcome = "blue" | "red" | "draw";
 
@@ -53,13 +53,17 @@ let contentText: string | undefined;
 
 /**
  * Identifies the rules a match was played under: every unit, building and
- * rule value in the game content, plus the battlefield size. A balance change
+ * rule value in the game content, plus the battlefield size and map identity. A balance change
  * or a new map gives a new identity, so its results are not ranked against
  * matches played under other rules.
  */
-export function rulesetId(map: { width: number; height: number }): string {
+export function rulesetId(
+  map: Pick<Battlefield, "width" | "height" | "id">,
+): string {
   contentText ??= JSON.stringify(content);
-  return fingerprint(`${contentText}|${map.width}x${map.height}`);
+  // The original map had no ID in saved records. Keep its existing key.
+  const mapId = map.id && map.id !== DEFAULT_MAP_ID ? `|${map.id}` : "";
+  return fingerprint(`${contentText}|${map.width}x${map.height}${mapId}`);
 }
 
 const count = (value: unknown): value is number =>

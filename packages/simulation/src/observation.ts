@@ -92,6 +92,8 @@ export function observe(
   const explored: GameState["explored"] =
     player === 0 ? [state.explored[0], []] : [[], state.explored[1]];
   const seen = (point: Point) => pointExplored(state, player, point);
+  const car = state.cableCar;
+  const journey = car?.journey;
   return {
     ...state,
     map: {
@@ -99,6 +101,19 @@ export function observe(
       deposits: state.map.deposits.filter(seen),
     },
     entities: state.entities.filter((e) => canObserve(state, player, e)),
+    ...(car && journey
+      ? {
+          cableCar: {
+            ...car,
+            journey: {
+              ...journey,
+              passengers: journey.passengers.filter(
+                (unit) => unit.owner === player,
+              ),
+            },
+          },
+        }
+      : {}),
     mines: state.mines.filter(
       (m) => m.owner === player || inBuildArea(state, player, m.tileX, m.tileY),
     ),

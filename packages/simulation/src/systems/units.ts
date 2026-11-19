@@ -7,6 +7,7 @@ import { move } from "./movement";
 import { updateCombatUnit } from "./combat";
 import { updateInterceptor } from "./interceptor";
 import { updateDefense } from "./defense";
+import { approachCableCar } from "./cable-car";
 function updateHarvester(state: GameState, entity: Entity): void {
   if (entity.order.type === "harvest" || entity.order.type === "return-cargo")
     harvesting(state, entity);
@@ -38,5 +39,7 @@ export function updateUnit(
   entity: Entity,
   observer?: DamageObserver,
 ): void {
+  if (entity.order.type === "board-cable-car")
+    return approachCableCar(state, entity);
   behaviors[DEFINITIONS[entity.kind].behavior](state, entity, observer);
 }

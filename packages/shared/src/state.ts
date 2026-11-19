@@ -65,7 +65,21 @@ export interface AirstrikeFlight {
   startTick: number;
 }
 
+export type CableCarStation = 0 | 1;
+
+export interface CableCarState {
+  station: CableCarStation;
+  boardingSince?: number;
+  journey?: {
+    destination: CableCarStation;
+    startedAt: number;
+    arrivesAt: number;
+    passengers: Entity[];
+  };
+}
+
 export interface GameState {
+  cableCar?: CableCarState;
   airstrikes: AirstrikeFlight[];
   mines: CrystalMine[];
   /**

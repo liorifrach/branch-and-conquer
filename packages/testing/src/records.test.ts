@@ -222,6 +222,18 @@ describe("a match's record", () => {
     expect(parseRecords([recordOf(state)])).toEqual([recordOf(state)]);
   });
 
+  test("keeps separate bests by map identity, even for maps of the same size", () => {
+    const verdant = createGame().map;
+    const alpine = createGame(2026, "alpine-spring").map;
+    expect(rulesetId(alpine)).not.toBe(rulesetId(verdant));
+    expect(rulesetId({ ...verdant, id: alpine.id })).not.toBe(
+      rulesetId(verdant),
+    );
+    expect(rulesetId({ ...verdant, id: "verdant-divide" })).toBe(
+      rulesetId(verdant),
+    );
+  });
+
   test("ruleset identity is stable and depends on the battlefield size", () => {
     const map = createGame().map;
     expect(rulesetId(map)).toBe(rulesetId(createGame().map));

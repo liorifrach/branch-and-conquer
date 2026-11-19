@@ -4,6 +4,7 @@ import meadowUrl from "./verdant-meadow.jpg";
 import meadowDetailUrl from "./meadow-detail.jpg";
 import { TILE_PIXELS } from "../rendering/metrics";
 import { TEAM_COLORS } from "./entity-textures";
+import { preloadAlpine } from "./alpine-surface";
 
 const MEADOW = "verdant-meadow";
 const MEADOW_DETAIL = "meadow-detail";
@@ -12,6 +13,7 @@ const MEADOW_DETAIL_REPEAT = 256;
 export function preloadSurface(scene: Phaser.Scene): void {
   scene.load.image(MEADOW, meadowUrl);
   scene.load.image(MEADOW_DETAIL, meadowDetailUrl);
+  preloadAlpine(scene);
 }
 
 function createUnderlayStamp(

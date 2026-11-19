@@ -95,23 +95,37 @@ export class Minimap {
     layer.width = map.width * TILE_SIZE;
     layer.height = map.height * TILE_SIZE;
     const c = layer.getContext("2d")!;
-    c.fillStyle = "#3d5638";
+    const alpine = map.id === "alpine-spring";
+    c.fillStyle = alpine ? "#afc0c7" : "#3d5638";
     c.fillRect(0, 0, layer.width, layer.height);
     const colors: Record<number, string> = {
-      1: "#8b9686",
-      2: "#225a75",
+      1: alpine ? "#677c86" : "#8b9686",
+      2: alpine ? "#256976" : "#225a75",
       3: "#b79e76",
       4: "#244222",
     };
     for (let y = 0; y < map.height; y++)
       for (let x = 0; x < map.width; x++) {
-        const tile = map.terrain[y * map.width + x]!;
-        const color = colors[tile];
+        const color = colors[map.terrain[y * map.width + x]!];
         if (color) {
           c.fillStyle = color;
           c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
         }
       }
+    if (map.cableCar) {
+      const [start, end] = map.cableCar.stations;
+      const scale = TILE_SIZE / TILE;
+      c.strokeStyle = "#243940";
+      c.setLineDash([2, 2]);
+      c.beginPath();
+      c.moveTo(start.x * scale, start.y * scale);
+      c.lineTo(end.x * scale, end.y * scale);
+      c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = "#ac4d29";
+      for (const { x, y } of [start, end])
+        c.fillRect(x * scale - 2, y * scale - 2, 4, 4);
+    }
     return layer;
   }
 

@@ -1,6 +1,6 @@
 import type { Entity } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { isUnit } from "@bac/simulation";
+import { canRideCableCar, isUnit } from "@bac/simulation";
 import { view } from "../game/session";
 import { settings, updateSettings } from "../settings";
 import { $ } from "./dom";
@@ -31,6 +31,8 @@ function nextAction(
     selected.every((e) => DEFINITIONS[e.kind].behavior === "intercept")
   )
     return "Right-click an enemy Tank to intercept or ground to move. X cancels an order.";
+  if (view.state.map.cableCar && selected.some(canRideCableCar))
+    return "Right-click a cable car station to board infantry, or ground to move. X: stop.";
   if (selected.some((e) => isUnit(e) && DEFINITIONS[e.kind].damage > 0))
     return "Right-click ground to move or an enemy to attack. E: attack-move. Shift + 1–9: save a group.";
   if (selected.some((e) => e.kind === "harvester"))

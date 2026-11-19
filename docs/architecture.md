@@ -21,7 +21,7 @@ Each package separates its responsibilities into focused modules. Simulation com
 
 | Function                                 | Contract                                                               |
 | ---------------------------------------- | ---------------------------------------------------------------------- |
-| `createGame(seed)`                       | Creates a fresh match state.                                           |
+| `createGame(seed, mapId)`                | Creates a match on the chosen map. The map defaults to Verdant Divide. |
 | `submitCommand(state, input)`            | Validates and queues a command; returns success or a rejection reason. |
 | `step(state)`                            | Mutates the authoritative state by one tick while the match is active. |
 | `serialize(state)` / `restore(snapshot)` | Round-trip trusted engine-generated state.                             |
@@ -35,7 +35,7 @@ Snapshots include paths, queues, cooldowns, and pending commands. Replay compati
 
 A tick is 50 ms: the simulation runs at 20 ticks per second. Updates apply queued commands in submission order, process production, update mobile entities in stable entity order, remove destroyed entities, reveal what each side can see, and check the outcome. A unit killed earlier in a tick does not fire later in that tick.
 
-Positions use 1,000 integer units per tile. Rendering interpolates simulation positions; animation timing, camera state, sound, and selection do not affect authoritative outcomes. A fixed map provides reproducible starting conditions. The seed also controls terrain artwork; the current gameplay rules do not need random outcomes.
+Positions use 1,000 integer units per tile. Rendering interpolates simulation positions; animation timing, camera state, sound, and selection do not affect authoritative outcomes. Each map has reproducible starting conditions. The seed also controls terrain artwork; the current gameplay rules do not need random outcomes.
 
 Keep authoritative state as serializable data. Interfaces, composition, and focused inheritance can organize behavior without putting renderer objects or unsaved class state into the match.
 
@@ -86,9 +86,28 @@ Placement is limited to `BUILD_RADIUS_TILES` of the owner's headquarters and kee
 
 ## Navigation
 
-The 72×48 map uses deterministic Manhattan A* shortest paths on a uniform-cost grid. Rock ridges, water, forests, and building footprints block movement; bridges are passable for movement but block construction. Mobile units use circular occupancy, deterministic sidesteps, and periodic rerouting around occupied tiles. Group orders spread destinations.
+The 72×48 Verdant Divide and 40×28 Alpine Spring maps use deterministic Manhattan A* shortest paths on uniform-cost grids. Rock ridges, water, forests, and building footprints block ground movement. Bridges are passable for movement but block construction. Mobile units use circular occupancy, deterministic sidesteps, and periodic rerouting around occupied tiles. Group orders spread destinations.
 
 This implementation has limits worth considering when proposing navigation work: it has no formation planner, routes can be inefficient in dense traffic, and an open tile in a disconnected area can remain unreachable until the order is replaced or stopped. Move and attack-move orders aimed at impassable terrain (rock, water, forest) or a building footprint resolve to a nearby open tile by shortest Euclidean ring distance and complete there. Establish a reproducible scenario before treating a particular interaction as a confirmed defect.
+
+## Alpine Spring
+
+Alpine Spring is a selectable second skirmish. Its map identity and opposite
+station positions are part of the snapshot. Switching maps resets the
+battlefield and camera. Restart keeps the current map. Each map has its own
+personal bests; Verdant Divide retains its original record key.
+
+Open ground is terrain value 0, rock is 1 and the lake is 2. Ground units
+travel through either pass around the lake. The Alpine renderer gives the
+lake a continuous shoreline and draws the cabin along a cable above it.
+
+Both teams can order infantry to board at an explored station. The cable car
+carries up to four infantry of one team at a time. The journey takes five
+simulation seconds, and passengers count toward population while in transit.
+Infantry reroute to another boarding tile if construction blocks their
+assigned spot. Arrival waits until the passengers can exit onto separate
+walkable tiles. The rider list is visible only to its owner during play.
+The cabin and passenger state survive snapshot restoration.
 
 ## Browser graphics support
 

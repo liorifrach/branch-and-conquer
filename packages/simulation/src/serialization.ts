@@ -3,6 +3,7 @@ import { TILE, type GameState } from "@bac/shared";
 import { revealVision, unexplored } from "./systems/vision";
 import { DEFINITIONS } from "@bac/content";
 import { restoreResearch } from "./research";
+import { restoreCableCar } from "./systems/cable-car";
 
 export function serialize(state: GameState): string {
   return JSON.stringify(state);
@@ -62,8 +63,10 @@ export function restore(snapshot: string): GameState {
   if (!Object.hasOwn(state, "airstrikes")) state.airstrikes = [];
   if (!Array.isArray(state.airstrikes))
     throw new Error("Invalid pending airstrikes");
+  restoreCableCar(state);
+  const passengers = state.cableCar?.journey?.passengers ?? [];
   // Version 1 snapshots made before building placement lack construction state.
-  for (const entity of state.entities) {
+  for (const entity of [...state.entities, ...passengers]) {
     if (
       !entity ||
       typeof entity !== "object" ||

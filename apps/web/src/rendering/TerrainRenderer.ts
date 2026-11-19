@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import type { Battlefield, GameState } from "@bac/shared";
+import { alpineScenery } from "./alpine-scenery";
 import { ROCK_SHEET, TERRAIN_SHEET } from "../art/units3d";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 
@@ -84,7 +85,7 @@ function ensureTreeTextures(scene: Phaser.Scene): void {
  * peek out of the shroud.
  */
 export class TerrainRenderer {
-  private rocks: Phaser.GameObjects.Image[] = [];
+  private rocks: Phaser.GameObjects.GameObject[] = [];
   /** Crystal images of each deposit, with the frame each shows while full. */
   private crystals = new Map<
     number,
@@ -103,7 +104,6 @@ export class TerrainRenderer {
   }
 
   private build(map: Battlefield, seed: number): void {
-    ensureTreeTextures(this.scene);
     // Seeded so a match always looks the same; it never affects the simulation.
     let value = (seed ^ 0x9e3779b9) >>> 0;
     const random = () => {
@@ -119,54 +119,59 @@ export class TerrainRenderer {
         .setDisplaySize(size, size)
         .setDepth(y);
     const { frames, displaySize } = TERRAIN_SHEET;
-    const isRock = (tx: number, ty: number) =>
-      tx >= 0 &&
-      ty >= 0 &&
-      tx < map.width &&
-      ty < map.height &&
-      map.terrain[ty * map.width + tx] === 1;
-    for (let y = 0; y < map.height; y++)
-      for (let x = 0; x < map.width; x++) {
-        const tile = map.terrain[y * map.width + x];
-        if (tile === 1) {
-          const rockNeighbors =
-            (isRock(x - 1, y) ? 1 : 0) +
-            (isRock(x + 1, y) ? 1 : 0) +
-            (isRock(x, y - 1) ? 1 : 0) +
-            (isRock(x, y + 1) ? 1 : 0);
-          const ridgeBoost = rockNeighbors >= 2 ? 1.12 : 1.0;
-          const baseY = (y + 0.6) * TILE_PIXELS;
-          const rockSize = displaySize * ROCK_SCALE * ridgeBoost;
-          this.rocks.push(
-            this.scene.add
-              .image(
-                (x + 0.5 + (random() - 0.5) * 0.08) * TILE_PIXELS,
-                baseY,
-                ROCK_SHEET.texture,
-                pick(ROCK_SHEET.frames),
-              )
-              .setOrigin(ROCK_SHEET.origin.x, ROCK_SHEET.origin.y)
-              .setDisplaySize(rockSize, rockSize)
-              .setDepth(baseY),
-          );
-        } else if (tile === 4) {
-          const baseY = (y + 0.72 + (random() - 0.5) * 0.08) * TILE_PIXELS;
-          const treeSize = 42 + random() * 11;
-          const variant =
-            TREE_VARIANTS[(x * 73 + y * 37) % TREE_VARIANTS.length]!;
-          this.rocks.push(
-            this.scene.add
-              .image(
-                (x + 0.5 + (random() - 0.5) * 0.16) * TILE_PIXELS,
-                baseY,
-                variant.key,
-              )
-              .setOrigin(0.5, 0.85)
-              .setDisplaySize(treeSize, treeSize * 1.12)
-              .setDepth(baseY),
-          );
+    if (map.id === "alpine-spring") {
+      this.rocks = alpineScenery(this.scene, map, random);
+    } else {
+      ensureTreeTextures(this.scene);
+      const isRock = (tx: number, ty: number) =>
+        tx >= 0 &&
+        ty >= 0 &&
+        tx < map.width &&
+        ty < map.height &&
+        map.terrain[ty * map.width + tx] === 1;
+      for (let y = 0; y < map.height; y++)
+        for (let x = 0; x < map.width; x++) {
+          const tile = map.terrain[y * map.width + x];
+          if (tile === 1) {
+            const rockNeighbors =
+              (isRock(x - 1, y) ? 1 : 0) +
+              (isRock(x + 1, y) ? 1 : 0) +
+              (isRock(x, y - 1) ? 1 : 0) +
+              (isRock(x, y + 1) ? 1 : 0);
+            const ridgeBoost = rockNeighbors >= 2 ? 1.12 : 1.0;
+            const baseY = (y + 0.6) * TILE_PIXELS;
+            const rockSize = displaySize * ROCK_SCALE * ridgeBoost;
+            this.rocks.push(
+              this.scene.add
+                .image(
+                  (x + 0.5 + (random() - 0.5) * 0.08) * TILE_PIXELS,
+                  baseY,
+                  ROCK_SHEET.texture,
+                  pick(ROCK_SHEET.frames),
+                )
+                .setOrigin(ROCK_SHEET.origin.x, ROCK_SHEET.origin.y)
+                .setDisplaySize(rockSize, rockSize)
+                .setDepth(baseY),
+            );
+          } else if (tile === 4) {
+            const baseY = (y + 0.72 + (random() - 0.5) * 0.08) * TILE_PIXELS;
+            const treeSize = 42 + random() * 11;
+            const variant =
+              TREE_VARIANTS[(x * 73 + y * 37) % TREE_VARIANTS.length]!;
+            this.rocks.push(
+              this.scene.add
+                .image(
+                  (x + 0.5 + (random() - 0.5) * 0.16) * TILE_PIXELS,
+                  baseY,
+                  variant.key,
+                )
+                .setOrigin(0.5, 0.85)
+                .setDisplaySize(treeSize, treeSize * 1.12)
+                .setDepth(baseY),
+            );
+          }
         }
-      }
+    }
     for (const deposit of map.deposits) {
       const crystals: { image: Phaser.GameObjects.Image; frame: number }[] = [];
       for (let i = 0; i < CRYSTALS_PER_DEPOSIT; i++) {

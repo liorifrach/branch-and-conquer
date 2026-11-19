@@ -25,6 +25,10 @@ import { canObserve } from "../observation";
 import { researchCheck } from "../research";
 import { validateSell } from "./sell";
 import { validateReturnCargo } from "./return-cargo";
+import {
+  countCableCarPassengers,
+  validateCableCarBoarding,
+} from "../systems/cable-car";
 
 export function validateCommand(
   state: GameState,
@@ -53,6 +57,7 @@ export function validateCommand(
     "return-cargo": ["harvesterId"],
     stop: ["entityIds"],
     sell: ["entityIds"],
+    "board-cable-car": ["entityIds", "station"],
   };
   const requiredFields: Record<string, string[]> = {
     move: ["entityIds", "destination"],
@@ -96,6 +101,8 @@ export function validateCommand(
   if (c.type === "place-mine")
     return validateMine(state, c.playerId, c.sentinelId);
   if (c.type === "sell") return validateSell(state, c.playerId, c.entityIds);
+  if (c.type === "board-cable-car")
+    return validateCableCarBoarding(state, c.playerId, c.station, c.entityIds);
   if (c.type === "return-cargo") {
     const result = validateReturnCargo(state, c.playerId, c.harvesterId);
     return result.ok ? { ok: true } : result;
@@ -127,6 +134,7 @@ export function validateCommand(
       return { ok: false, reason: "Not enough credits." };
     if (
       state.entities.filter((e) => e.owner === c.playerId && isUnit(e)).length +
+        countCableCarPassengers(state, c.playerId) +
         hq.queue.length +
         pending.length >=
       POPULATION_LIMIT

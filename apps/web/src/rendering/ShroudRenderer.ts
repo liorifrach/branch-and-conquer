@@ -9,7 +9,7 @@ const SHROUD = 0x060a08;
  * Above every terrain and entity sprite (their depth is their screen y), and
  * below the overlays that carry selection, orders and placement feedback.
  */
-const SHROUD_DEPTH = 9000;
+export const SHROUD_DEPTH = 9000;
 
 /**
  * Covers the player's unexplored tiles. Exploration is permanent, so it only
