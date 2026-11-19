@@ -143,7 +143,7 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       value: `${DRONE_INFANTRY_IMPACT.splashFraction * 100}% max health each, up to ${DRONE_INFANTRY_IMPACT.maxNeighbors} additional enemies`,
     });
     note =
-      "An infantry impact can hit nearby enemy infantry on the same tile or any adjoining tile, including diagonals. Shields absorb damage first.";
+      "An infantry impact can hit nearby observed enemy infantry on the same tile or any adjoining tile, including diagonals. Shields absorb damage first.";
   } else if (dps !== undefined) {
     headline.push(
       { label: "Damage / s", value: oneDecimal(dps) },
@@ -187,6 +187,8 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       value: `${oneDecimal((def.speed * TICKS_PER_SECOND) / TILE)} tiles / s`,
     });
   }
+  // How far it reveals the battlefield through the fog of war.
+  details.push({ label: "Sight", value: tiles(def.vision) });
   if (def.cost > 0) headline.push({ label: "Cost", value: `◆ ${def.cost}` });
   if (def.buildTicks > 0)
     details.push({ label: "Build time", value: seconds(def.buildTicks) });

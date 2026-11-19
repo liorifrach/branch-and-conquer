@@ -1,4 +1,4 @@
-import type { Entity, GameState, Point } from "@bac/shared";
+import type { Entity, GameState, PlayerId, Point } from "@bac/shared";
 import {
   ANTI_TANK_DRONE_IMPACT_FRACTION,
   DEFINITIONS,
@@ -10,6 +10,7 @@ import { tileOf } from "../buildings/occupancy";
 import { event } from "../events";
 import { applyDamage, type DamageObserver } from "../entities";
 import { distance } from "../geometry";
+import { canObserve } from "../observation";
 import { advanceMoveOrder, setOrder } from "../orders";
 
 const drone = DEFINITIONS["anti-tank-drone"];
@@ -26,7 +27,11 @@ function fly(entity: Entity, destination: Point): void {
 }
 
 /** The target's tile and its eight neighbors, ordered from the point of impact. */
-function infantryNeighbors(state: GameState, target: Entity): Entity[] {
+function infantryNeighbors(
+  state: GameState,
+  owner: PlayerId,
+  target: Entity,
+): Entity[] {
   const center = tileOf(target);
   const candidates: { entity: Entity; distanceSquared: number }[] = [];
   for (const entity of state.entities) {
@@ -34,7 +39,8 @@ function infantryNeighbors(state: GameState, target: Entity): Entity[] {
       entity.id === target.id ||
       entity.owner !== target.owner ||
       entity.health <= 0 ||
-      !isInfantry(entity.kind)
+      !isInfantry(entity.kind) ||
+      !canObserve(state, owner, entity)
     )
       continue;
     const { tileX, tileY } = tileOf(entity);
@@ -78,7 +84,8 @@ export function updateInterceptor(
       e.id === order.targetId &&
       isDroneTarget(e.kind) &&
       e.owner !== entity.owner &&
-      e.health > 0,
+      e.health > 0 &&
+      canObserve(state, entity.owner, e),
   );
   if (!target) {
     setOrder(entity, { type: "idle" });
@@ -95,7 +102,7 @@ export function updateInterceptor(
   applyDamage(target, Math.ceil(target.maxHealth * directFraction), observer);
   event(state, "drone-impact", entity, target);
   if (infantry) {
-    for (const neighbor of infantryNeighbors(state, target)) {
+    for (const neighbor of infantryNeighbors(state, entity.owner, target)) {
       applyDamage(
         neighbor,
         Math.ceil(neighbor.maxHealth * DRONE_INFANTRY_IMPACT.splashFraction),

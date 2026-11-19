@@ -8,6 +8,7 @@ import {
 } from "@bac/shared";
 import {
   createGame,
+  revealVision,
   restore,
   serialize,
   spawnEntity,
@@ -22,6 +23,7 @@ function encounter(owner: PlayerId = 0) {
   const center = tileCenter(15, 11);
   const enemy: PlayerId = owner === 0 ? 1 : 0;
   const drone = spawnEntity(state, "anti-tank-drone", owner, center);
+  revealVision(state);
   function add(
     kind: EntityKind,
     point: Point = center,
@@ -44,6 +46,22 @@ function encounter(owner: PlayerId = 0) {
 }
 
 describe("explicit drone attacks on infantry", () => {
+  it("does not reveal an unexplored infantry target or splash onto an unexplored neighbor", () => {
+    const { state, add, attack } = encounter();
+    const target = add("soldier");
+    const hidden = add("soldier", tileCenter(16, 11));
+    state.explored[0][11 * state.map.width + 16] = 0;
+    expect(attack(hidden)).toEqual(attack({ ...hidden, id: 99_999 }));
+    expect(attack(hidden).ok).toBe(false);
+    expect(attack(target).ok).toBe(true);
+    step(state);
+    expect(target.health).toBe(27);
+    expect(hidden.health).toBe(hidden.maxHealth);
+    expect(
+      state.events.some((effect) => effect.type === "drone-splash-hit"),
+    ).toBe(false);
+  });
+
   it.each([0, 1] as const)(
     "applies a single 75% hit for player %i and survives a snapshot round trip",
     (owner) => {
