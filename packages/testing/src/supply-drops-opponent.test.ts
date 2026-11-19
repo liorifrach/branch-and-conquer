@@ -13,7 +13,10 @@ import {
   distance,
   hashState,
   headquarters,
+  isExplored,
+  observe,
   restore,
+  revealVision,
   serialize,
   spawnEntity,
   step,
@@ -133,7 +136,35 @@ describe("computer opponent and supply drops", () => {
     state.tick = DECISION;
     expect(state.supplyDrop).toBeNull();
     const commands = new SkirmishOpponent().commands(state, 1);
-    expect(commands.filter((c) => c.type === "attack-move")).toEqual([]);
+    // Nothing goes to any site a crate of this match could land on.
+    for (let k = 0; k < 3; k++) {
+      const { tileX, tileY } = supplyDropSite(state.seed, k);
+      expect(sentIds(commands, tileCenter(tileX, tileY))).toEqual([]);
+    }
+    // Fog of war (#103): the only attack-move left is the scouting order of
+    // the longest-serving Sentinel, to a tile it has not explored.
+    const scout = state.entities.find(
+      (e) => e.owner === 1 && e.kind === "soldier",
+    )!;
+    for (const command of commands) {
+      if (command.type !== "attack-move") continue;
+      expect(command.entityIds).toEqual([scout.id]);
+      expect(
+        isExplored(
+          state,
+          1,
+          Math.floor(command.destination.x / TILE),
+          Math.floor(command.destination.y / TILE),
+        ),
+      ).toBe(false);
+    }
+    // The same decision with a landed crate adds only orders to the crate.
+    const withDrop = field(1);
+    const site = drop(withDrop, "landed");
+    expect(withDrop.tick).toBe(DECISION);
+    const supplied = new SkirmishOpponent().commands(withDrop, 1);
+    expect(sentIds(supplied, site).length).toBeGreaterThan(0);
+    expect(supplied.filter((c) => !toSite(c, site))).toEqual(commands);
   });
 
   it("commits at most three fighters and counts those already committed", () => {
@@ -162,6 +193,9 @@ describe("computer opponent and supply drops", () => {
       unit.x = site.x + (i - 1) * 400;
       unit.y = site.y;
     });
+    // Units that walked there would have explored around the site; without
+    // this the scout (#103) would head for an unexplored tile next to it.
+    revealVision(state);
     expect(sentIds(new SkirmishOpponent().commands(state, 1), site)).toEqual(
       [],
     );
@@ -219,6 +253,39 @@ describe("computer opponent and supply drops", () => {
             distance(e, site) <= SUPPLY_DROP.radius,
         ),
       ).toBe(true);
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "player %i decides on a crate from its own observation only",
+    (owner) => {
+      for (const phase of ["announced", "landed"] as const) {
+        const visible = field(owner, 7);
+        const site = drop(visible, phase);
+        const crate = visible.supplyDrop!;
+        expect(isExplored(visible, owner, crate.tileX, crate.tileY)).toBe(
+          false,
+        );
+        // The same match with hidden enemy units holding the crate.
+        const hidden = restore(serialize(visible));
+        for (const dx of [-400, 0, 400]) {
+          const unit = spawnEntity(hidden, "soldier", other(owner), {
+            x: site.x + dx,
+            y: site.y,
+          });
+          unit.nextAttack = Number.MAX_SAFE_INTEGER;
+        }
+        if (phase === "landed")
+          hidden.supplyDrop = { ...crate, holder: other(owner), progress: 20 };
+        expect(observe(hidden, owner).supplyDrop).toEqual(crate);
+
+        const ai = new SkirmishOpponent();
+        const commands = ai.commands(visible, owner);
+        expect(sentIds(commands, site).length).toBeGreaterThan(0);
+        expect(ai.commands(hidden, owner)).toEqual(commands);
+        // Its own observation is all it needs: the same orders result.
+        expect(ai.commands(observe(hidden, owner), owner)).toEqual(commands);
+      }
     },
   );
 

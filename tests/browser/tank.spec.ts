@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { exploreBattlefield } from "./fog";
 
 const PLAYER_HQ = 1;
 
@@ -181,6 +182,8 @@ async function standOnOpenGround(
           health: 450,
           maxHealth: 450,
           nextAttack: 0,
+          // spawnEntity's starting facing, not the template's: red's first
+          // Sentinel may be out scouting and facing any direction.
           facing: template.owner === 0 ? 0 : Math.PI,
           pathGoal: "",
           blockedTicks: 0,
@@ -243,6 +246,9 @@ test("produces a Tank from the command panel, selects it at three zoom levels, a
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+  // The attack below targets the enemy headquarters by id, which is refused
+  // on unexplored ground; this case tests the Tank, not scouting (see fog.ts).
+  await exploreBattlefield(page);
 
   // The button shows the tank's cost and build time, and is affordable at the
   // start (360 credits).
@@ -334,6 +340,9 @@ for (const [name, steps] of [
     await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
     await page.getByRole("button", { name: "Start skirmish" }).click();
     await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+    // The red tank stands on ground blue has not explored, where the shroud
+    // would cover the measured pixels; this case tests clicks (see fog.ts).
+    await exploreBattlefield(page);
     await page.getByRole("button", { name: /^Pause/ }).click();
 
     // Labelled fixture: a blue tank and a red tank standing idle on open

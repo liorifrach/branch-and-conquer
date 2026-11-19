@@ -1,7 +1,11 @@
 import { TICKS_PER_SECOND, type GameState } from "@bac/shared";
 import { SUPPLY_DROP } from "@bac/content";
-import { supplyDropOutcomes } from "../game/supply-drop-outcome";
+import {
+  supplyDropOutcomes,
+  supplyOutcomeText,
+} from "../game/supply-drop-outcome";
 import { supplyDropDisplay } from "../game/supply-drop-display";
+import { $ } from "./dom";
 
 const TEAM_NAMES = ["Blue", "Red"] as const;
 const TEAM_STATES = ["blue", "red"] as const;
@@ -12,10 +16,12 @@ const clock = (ticks: number): string => {
 };
 
 /**
- * The supply status line above the minimap. It owns its `role="status"`
- * element, whose text names the crate's state and its countdown, so the
- * state reads without colour; `data-state` is `announced`, `neutral`,
- * `contested`, `blue`, `red` or empty when there is no crate.
+ * The supply status line above the minimap. It writes the `role="status"`
+ * element `#supply-alert` of the match layout, whose text names the crate's
+ * state and its countdown, so the state reads without colour; `data-state`
+ * is `announced`, `neutral`, `contested`, `blue`, `red` or empty when there
+ * is no crate. It reads Blue's observation (`observe(state, 0)`), so a hold
+ * on a crate tile Blue has not explored reads as open.
  *
  * Screen readers hear each state change once, including the time at that
  * moment. The countdown then refreshes every second while the region is
@@ -23,22 +29,11 @@ const clock = (ticks: number): string => {
  * the text for anyone who reads the status.
  */
 export class SupplyDropAlert {
-  private readonly element: HTMLElement;
+  private readonly element = $("supply-alert");
   /** `data-state|data-phase` of the text shown; empty status at first. */
   private key = "|";
 
-  constructor() {
-    this.element = document.createElement("span");
-    this.element.id = "supply-alert";
-    this.element.setAttribute("role", "status");
-    this.element.setAttribute("aria-atomic", "true");
-    this.element.setAttribute("aria-live", "polite");
-    this.element.dataset.state = "";
-    this.element.dataset.phase = "";
-    const panel = document.querySelector(".minimap-panel");
-    panel?.insertBefore(this.element, panel.firstChild);
-  }
-
+  /** `state` is Blue's observation, as the minimap draws it. */
   update(state: Readonly<GameState>): void {
     // The result screen and the final battlefield show no crate status,
     // even when a crate was still out when the match ended.
@@ -82,12 +77,22 @@ export class SupplyDropAlert {
       }
     }
     const outcome = supplyDropOutcomes.active(state.tick);
-    if (!outcome) this.show("", "", "");
-    else if (outcome.kind === "expired")
-      this.show("", "expired", "Supply crate expired");
-    else if (outcome.owner === 0)
-      this.show("", "captured", `Supply captured: +${SUPPLY_DROP.reward}`);
-    else this.show("", "lost", "Red captured the supply crate");
+    if (!outcome) {
+      this.show("", "", "");
+      return;
+    }
+    const text = supplyOutcomeText(outcome, state);
+    this.show(
+      "",
+      outcome.kind === "expired"
+        ? "expired"
+        : outcome.owner === 0
+          ? "captured"
+          : text === "Supply crate claimed"
+            ? "claimed"
+            : "lost",
+      text,
+    );
   }
 
   /**

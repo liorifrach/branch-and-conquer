@@ -16,7 +16,8 @@ const SQUAD_SIZE = 3;
  * `SQUAD_SIZE` are committed. Stateless: a fighter counts as committed while
  * its attack-move ends within one tile of the site or while it stands in the
  * capture radius, so a restored snapshot yields the same orders. The caller
- * skips this while its headquarters is threatened.
+ * passes its own observation (`observe`), which keeps the crate's site and
+ * timing public, and skips this while its headquarters is threatened.
  */
 export function supplyDropCommands(
   state: Readonly<GameState>,

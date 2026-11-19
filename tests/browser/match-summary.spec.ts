@@ -194,27 +194,6 @@ async function expectCardFits(page: Page, info: TestInfo, name: string) {
  * the next simulation tick removes them and decides the match, as their
  * destruction in combat would.
  */
-/**
- * Staged loss: sets one of `owner`'s units of `kind` to zero health, so the
- * next simulation tick removes it as its destruction in combat would.
- */
-async function stageUnitLoss(page: Page, owner: number, kind: string) {
-  const staged = await page.evaluate(
-    async ({ owner, kind }) => {
-      const path = "/src/game/session.ts";
-      const { view } = await import(/* @vite-ignore */ path);
-      const unit = view.state.entities.find(
-        (e: { owner: number; kind: string; health: number }) =>
-          e.owner === owner && e.kind === kind && e.health > 0,
-      );
-      if (unit) unit.health = 0;
-      return !!unit;
-    },
-    { owner, kind },
-  );
-  expect(staged, `a ${kind} of player ${owner} to stage`).toBe(true);
-}
-
 async function stageHeadquartersLoss(page: Page, owners: number[]) {
   await page.evaluate(async (owners) => {
     const path = "/src/game/session.ts";
@@ -262,14 +241,25 @@ test("result screen summarizes a real defeat, a staged victory and a staged draw
   await page.locator("#produce-soldier").click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.evaluate(() => window.__BAC__!.advance(900));
-  // A Red Sentinel falls on the same tick as Red's headquarters, so Red's
-  // losses (at least 2) differ from the real defeat's by construction: with
-  // supply drops Red loses exactly 1 there, as the bare staged victory did.
-  await stageUnitLoss(page, 1, "soldier");
+  // Red also loses one more unit than in match 1 (its scout can fall to
+  // Blue's Sentinels there), so the stale-value guard below cannot pass or
+  // fail by coincidence.
+  await page.evaluate(
+    async ({ count }) => {
+      const path = "/src/game/session.ts";
+      const { view } = await import(/* @vite-ignore */ path);
+      const units = view.state.entities.filter(
+        (e: { owner: number; kind: string }) =>
+          e.owner === 1 && e.kind !== "headquarters",
+      );
+      for (const unit of units.slice(0, count)) unit.health = 0;
+    },
+    { count: defeat.red.lost },
+  );
   await stageHeadquartersLoss(page, [1]);
   const victory = await expectSummary(page, "Victory.");
   expect(victory.you.produced).toBeGreaterThanOrEqual(1);
-  expect(victory.red.lost).toBeGreaterThanOrEqual(2);
+  expect(victory.red.lost).toBeGreaterThan(defeat.red.lost);
   // Guard: every counter and the time differ from match 1, so a summary that
   // kept match 1 values would fail above rather than pass by coincidence.
   expect(victory.tick).not.toBe(defeat.tick);

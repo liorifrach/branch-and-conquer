@@ -16,6 +16,10 @@ import type { view as gameView } from "../../apps/web/src/game/session";
  *   blue / red "Blue holding the crate · n s" / "Red holding the crate · n s"
  * and the outcomes "Supply captured: +250", "Red captured the supply crate"
  * and "Supply crate expired". `data-state` is empty when there is no crate.
+ *
+ * Under fog of war (#103) the crate's site and countdown stay public, but who
+ * holds it is shown only once Blue has explored the crate's tile: until then
+ * a Red hold reads as open, and Red's capture as "Supply crate claimed".
  */
 
 /** Any status of a landed crate. */
@@ -753,6 +757,60 @@ test("neutral, contested and held crates read without colour on the status line,
   await expect(alert).toHaveText("Red captured the supply crate");
   await expectOneLine(page);
   await page.screenshot({ path: info.outputPath("supply-red-captured.png") });
+  expect(errors).toEqual([]);
+});
+
+test("a Red hold on a crate tile Blue has not explored reads as open, and its capture as claimed", async ({
+  page,
+}, info) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const alert = page.locator("#supply-alert");
+
+  await start(page);
+  await clearField(page);
+  const { drop } = await untilAnnounced(page);
+  expect({ tileX: drop.tileX, tileY: drop.tileY }).toEqual(FIRST_SITE);
+  await advanceTo(page, drop.landTick + 1);
+  await expectState(page, "neutral", "Supply crate open · expires 0:45");
+  const open = await minimapRing(page, drop);
+
+  // Blue's starting Sentinels were removed before they left the base, so
+  // the crate's tile is still unexplored for Blue.
+  const explored = async () => {
+    const s = await state(page);
+    return s.explored[0][drop.tileY * s.map.width + drop.tileX];
+  };
+  expect(await explored()).toBe(0);
+
+  // Only Red holds: the true record says so, Blue's screen does not.
+  await stageSentinel(page, 1, drop, 0);
+  await page.evaluate(() => window.__BAC__!.advance(1));
+  expect(await supplyDrop(page)).toMatchObject({ holder: 1, progress: 1 });
+  await expectState(page, "neutral", "Supply crate open · expires 0:45");
+  await page.evaluate(() => window.__BAC__!.advance(98));
+  expect(await supplyDrop(page)).toMatchObject({ holder: 1, progress: 99 });
+  // 899 - 99 = 800 ticks left: 40 s.
+  await expectState(page, "neutral", "Supply crate open · expires 0:40");
+  // The minimap ring still draws the open crate, not Red's progress arc.
+  await expect
+    .poll(async () => changedMinimap(open, await minimapRing(page, drop)))
+    .toBeLessThan(MINIMAP_PIXELS);
+  await page.screenshot({ path: info.outputPath("supply-hidden-red.png") });
+
+  // Red is paid; Blue only learns that the crate was claimed.
+  const credits = (await state(page)).players[0].credits;
+  await page.evaluate(() => window.__BAC__!.advance(1));
+  const after = await state(page);
+  expect(after.supplyDrop).toBeNull();
+  expect(after.players[0].credits).toBe(credits);
+  expect(await explored()).toBe(0);
+  await expect(alert).toHaveText("Supply crate claimed");
+  await expect(alert).toHaveAttribute("data-state", "");
+  await expectOneLine(page);
+  await page.screenshot({ path: info.outputPath("supply-claimed.png") });
   expect(errors).toEqual([]);
 });
 
