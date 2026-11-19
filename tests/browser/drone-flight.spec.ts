@@ -67,6 +67,7 @@ async function flight(page: Page, ticks = 0) {
         bank: body.rotation,
         shadow: [...ground.commandBuffer],
         bodyPoint,
+        bodyCenter: { x: groundScreen.x, y: groundScreen.y - lift * zoom },
         groundScreen,
       };
     },
@@ -128,6 +129,18 @@ test("the drone hovers above a fixed shadow and its raised body accepts native o
   await expect(page.locator("#paused-banner")).toBeHidden();
   const live = await flight(page);
   await page.mouse.click(live.bodyPoint!.x, live.bodyPoint!.y);
+  await expect
+    .poll(() => page.evaluate(() => window.__BAC__!.snapshot().selected))
+    .toEqual([steady.id]);
+  // A box over the raised body also selects it without enclosing the ground point.
+  await page.mouse.click(hq.x, hq.y);
+  await expect(page.locator("#selection-title")).toHaveText("Headquarters");
+  const { x, y } = live.bodyCenter;
+  expect(live.groundScreen.y - y).toBeGreaterThan(2);
+  await page.mouse.move(x - 8, y - 2);
+  await page.mouse.down();
+  await page.mouse.move(x + 8, y + 2, { steps: 4 });
+  await page.mouse.up();
   await expect
     .poll(() => page.evaluate(() => window.__BAC__!.snapshot().selected))
     .toEqual([steady.id]);

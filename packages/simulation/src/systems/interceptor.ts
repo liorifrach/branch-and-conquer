@@ -10,7 +10,7 @@ import { tileOf } from "../buildings/occupancy";
 import { event } from "../events";
 import { applyDamage, type DamageObserver } from "../entities";
 import { distance } from "../geometry";
-import { setOrder } from "../orders";
+import { advanceMoveOrder, setOrder } from "../orders";
 
 const drone = DEFINITIONS["anti-tank-drone"];
 
@@ -69,8 +69,7 @@ export function updateInterceptor(
   }
   if (order.type === "move") {
     fly(entity, order.destination);
-    if (distance(entity, order.destination) === 0)
-      setOrder(entity, { type: "idle" });
+    if (distance(entity, order.destination) === 0) advanceMoveOrder(entity);
     return;
   }
   if (order.type !== "attack") return;

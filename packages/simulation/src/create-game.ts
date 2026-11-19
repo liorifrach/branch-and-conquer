@@ -9,6 +9,7 @@ export function createGame(seed = 2026): GameState {
     lost: 0,
     produced: 0,
     nextBuildTick: 0,
+    upgrades: {},
   });
   const state: GameState = {
     version: 1,
@@ -16,6 +17,7 @@ export function createGame(seed = 2026): GameState {
     randomState: seed >>> 0 || 1,
     tick: 0,
     nextId: 1,
+    nextProductionId: 1,
     map: createBattlefield(),
     entities: [],
     players: [player(), player()],

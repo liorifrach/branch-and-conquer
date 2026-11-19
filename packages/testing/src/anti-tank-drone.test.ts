@@ -161,6 +161,47 @@ function queueUnit(state: GameState, kind: "soldier" | "anti-tank-drone") {
 }
 
 describe("flight and group order boundaries", () => {
+  it("keeps queued air waypoints across arrival and snapshot restore", () => {
+    const { state, drone } = setup();
+    const first = tileCenter(17, 11);
+    const second = tileCenter(18, 10);
+    const command = {
+      type: "move",
+      playerId: 0,
+      tick: state.tick,
+      entityIds: [drone.id],
+    };
+    expect(submitCommand(state, { ...command, destination: first }).ok).toBe(
+      true,
+    );
+    expect(
+      submitCommand(state, { ...command, destination: second, queued: true })
+        .ok,
+    ).toBe(true);
+    step(state);
+    expect(drone.waypoints).toEqual([{ type: "move", destination: second }]);
+    const saved = restore(serialize(state));
+    for (
+      let i = 0;
+      i < 60 && drone.order.type === "move" && drone.waypoints?.length;
+      i++
+    )
+      step(state);
+    expect(drone).toMatchObject({
+      ...first,
+      order: { type: "move", destination: second },
+    });
+    advance(saved, state.tick - saved.tick);
+    advance(saved, 40);
+    advance(state, 40);
+    expect(drone).toMatchObject({
+      ...second,
+      order: { type: "idle" },
+      waypoints: [],
+    });
+    expect(serialize(saved)).toEqual(serialize(state));
+  });
+
   it("flies onto rock, passes over a ground unit, and leaves an enemy mine armed", () => {
     const { state, drone } = setup();
     const parkedUnit = spawnEntity(state, "harvester", 1, tileCenter(16, 11));
