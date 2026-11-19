@@ -26,6 +26,37 @@ export function isHomeReady(entity: Entity, hq: Entity): boolean {
   );
 }
 
+/** Finds an enemy threatening the AI's headquarters or any of its Harvesters. */
+export function findHomeThreat(
+  state: Readonly<GameState>,
+  playerId: PlayerId,
+  hq: Entity,
+  harvesters: readonly Entity[],
+): Entity | undefined {
+  const enemies = state.entities.filter(
+    (e) => e.owner !== playerId && e.health > 0,
+  );
+  const hqThreat = enemies
+    .filter((e) => distance(e, hq) < DEFENSE_RADIUS)
+    .sort((a, b) => distance(a, hq) - distance(b, hq) || a.id - b.id)[0];
+  if (hqThreat) return hqThreat;
+
+  for (const harvester of harvesters) {
+    const raider = enemies
+      .filter(
+        (e) =>
+          DEFINITIONS[e.kind].damage > 0 &&
+          distance(e, harvester) < HARVESTER_GUARD_RADIUS,
+      )
+      .sort(
+        (a, b) =>
+          distance(a, harvester) - distance(b, harvester) || a.id - b.id,
+      )[0];
+    if (raider) return raider;
+  }
+  return undefined;
+}
+
 /**
  * Picks the raid target from visible entities in `state`:
  * - When the enemy has more than one visible Harvester, prefers the least guarded
@@ -100,7 +131,7 @@ function raidCommand(
   };
 }
 
-/** Plans Hard-mode home defense, repeated raid squadrons, and periodic base pushes. */
+/** Plans Hard-mode home/Harvester defense, surgical raids, and cohesive combined-arms pushes. */
 export function planHardCombatOrders(
   state: Readonly<GameState>,
   base: { playerId: PlayerId; tick: number },
@@ -128,12 +159,20 @@ export function planHardCombatOrders(
   });
 
   if (threat && idleHome.length) {
-    result.push({
-      ...base,
-      type: "attack",
-      entityIds: idleHome.map((e) => e.id),
-      targetId: threat.id,
-    });
+    const defenders = idleHome.filter(
+      (u) =>
+        u.order.type === "idle" ||
+        (u.order.type === "attack-move" &&
+          distance(u.order.destination, threat) > 1500),
+    );
+    if (defenders.length) {
+      result.push({
+        ...base,
+        type: "attack-move",
+        entityIds: defenders.map((e) => e.id),
+        destination: { x: threat.x, y: threat.y },
+      });
+    }
     const fieldRaiders = [...idleField, ...retargetedRaiders];
     if (fieldRaiders.length) {
       result.push(

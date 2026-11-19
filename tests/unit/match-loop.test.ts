@@ -102,12 +102,12 @@ test("MatchLoop and diagnostic snapshots preserve Hard difficulty across restora
   expect(restored.difficulty).toBe("hard");
 
   // Advance original state through the existing loop.
-  loop.stepTicks(1200);
+  loop.stepTicks(1500);
   const originalHash = hashState(view.state);
 
   // Advance restored state through a brand-new MatchLoop with no external difficulty state.
   view.state = restored;
-  new MatchLoop().stepTicks(1200);
+  new MatchLoop().stepTicks(1500);
   expect(hashState(view.state)).toBe(originalHash);
   expect(
     view.state.entities.filter((e) => e.owner === 1 && e.kind === "turret")

@@ -8,31 +8,38 @@ import {
 import { DEFINITIONS } from "@bac/content";
 import { distance, headquarters } from "@bac/simulation";
 import { DEFENSE_RADIUS, DIFFICULTY_PROFILES } from "./profiles";
-import { planHardCombatOrders } from "./raids";
+import { planHeadquartersProduction } from "./production";
+import { findHomeThreat, planHardCombatOrders } from "./raids";
 import { planTurretBuild } from "./turrets";
 
 export { DIFFICULTIES, type Difficulty } from "@bac/shared";
 export {
   DEFENSE_RADIUS,
   DIFFICULTY_PROFILES,
+  FIELD_RAIDER_DISTANCE,
   FIGHTERS_PER_TANK,
   HARVESTER_GUARD_RADIUS,
   MAX_AI_TURRETS,
   RAID_SQUAD_SIZE,
   type DifficultyProfile,
 } from "./profiles";
-export { chooseRaidTarget, isHomeReady } from "./raids";
+export { chooseNextUnit, planHeadquartersProduction } from "./production";
+export { chooseRaidTarget, findHomeThreat, isHomeReady } from "./raids";
 export { chooseTurretSite, planTurretBuild } from "./turrets";
 
 /** Economy first, local defense, then increasingly frequent attacks. No hidden income. */
 export class SkirmishOpponent implements OpponentStrategy {
   commands(state: Readonly<GameState>, playerId: PlayerId = 1): GameCommand[] {
-    if (state.outcome !== "playing" || state.tick % 20 !== 0) return [];
+    const profile = DIFFICULTY_PROFILES[state.difficulty ?? DEFAULT_DIFFICULTY];
+    if (
+      state.outcome !== "playing" ||
+      state.tick % profile.decisionInterval !== 0
+    )
+      return [];
     const hq = headquarters(state, playerId),
       enemy = headquarters(state, playerId === 0 ? 1 : 0);
     if (!hq || !enemy) return [];
 
-    const profile = DIFFICULTY_PROFILES[state.difficulty ?? DEFAULT_DIFFICULTY];
     const result: GameCommand[] = [];
     const base = { playerId, tick: state.tick };
     const units = state.entities.filter((e) => e.owner === playerId);
@@ -41,21 +48,23 @@ export class SkirmishOpponent implements OpponentStrategy {
       (e) => DEFINITIONS[e.kind].behavior === "combat",
     );
     const turrets = units.filter((e) => e.kind === "turret");
-    const queued = (kind: string) =>
-      hq.queue.filter((p) => p.kind === kind).length;
-    const tanks =
-      fighters.filter((e) => e.kind === "tank").length + queued("tank");
-    // Once the economy runs, every fourth fighter is a tank; the opponent
-    // saves credits for it instead of buying Sentinels in the meantime. Two
-    // harvesters' income barely covers nonstop Sentinel production, so
-    // buying Sentinels while saving would never reach a tank's cost; the
-    // pause in reinforcements is the price of the tank (see tank.test.ts).
-    const kind =
-      harvesters.length + queued("harvester") < profile.targetHarvesters
-        ? "harvester"
-        : tanks < Math.floor(fighters.length / profile.fightersPerTank)
-          ? "tank"
-          : "soldier";
+
+    const threat = profile.defendHarvesters
+      ? findHomeThreat(state, playerId, hq, harvesters)
+      : state.entities.find(
+          (e) => e.owner !== playerId && distance(e, hq) < DEFENSE_RADIUS,
+        );
+
+    const productionPlan = planHeadquartersProduction(
+      state,
+      playerId,
+      hq,
+      harvesters,
+      fighters,
+      state.players[playerId].credits,
+      profile,
+    );
+    result.push(...productionPlan.commands);
 
     const turretPlan = planTurretBuild(
       state,
@@ -66,19 +75,11 @@ export class SkirmishOpponent implements OpponentStrategy {
       fighters,
       turrets,
       profile,
+      productionPlan.creditsLeft,
+      Boolean(threat),
     );
     if (turretPlan.command) result.push(turretPlan.command);
 
-    if (
-      hq.queue.length < 2 &&
-      turretPlan.creditsLeft >= DEFINITIONS[kind].cost
-    ) {
-      result.push({ ...base, type: "produce", headquartersId: hq.id, kind });
-    }
-
-    const threat = state.entities.find(
-      (e) => e.owner !== playerId && distance(e, hq) < DEFENSE_RADIUS,
-    );
     const attack =
       state.tick >= profile.firstAttackTick &&
       (state.tick - profile.firstAttackTick) % profile.attackIntervalTicks ===

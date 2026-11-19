@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { BUILD_RADIUS_TILES, DEFINITIONS, tileCenter } from "@bac/content";
+import {
+  BUILD_RADIUS_TILES,
+  DEFINITIONS,
+  UPGRADES,
+  tileCenter,
+} from "@bac/content";
 import {
   createGame,
   hashState,
@@ -16,11 +21,11 @@ import type { Difficulty, GameCommand, GameState } from "@bac/shared";
 import {
   chooseRaidTarget,
   chooseTurretSite,
+  DIFFICULTY_PROFILES,
   MAX_AI_TURRETS,
   planTurretBuild,
   RAID_SQUAD_SIZE,
   SkirmishOpponent,
-  DIFFICULTY_PROFILES,
 } from "@bac/computer-ai";
 
 function runOpponentTicks(
@@ -49,7 +54,7 @@ describe("opponent difficulty and snapshot persistence", () => {
     }
   });
 
-  it("keeps normal difficulty unchanged with zero turrets and no early raids", () => {
+  it("keeps normal difficulty unchanged with zero turrets, no research, and no early raids", () => {
     const state = createGame(2026, "normal");
     const opponent = new SkirmishOpponent();
     spawnEntity(state, "harvester", 0, tileCenter(7, 10));
@@ -57,6 +62,7 @@ describe("opponent difficulty and snapshot persistence", () => {
       for (const command of opponent.commands(state, 1)) {
         expect(command.type).not.toBe("build");
         expect(command.type).not.toBe("attack");
+        expect(command.type).not.toBe("research");
         expect(submitCommand(state, command).ok).toBe(true);
       }
       step(state);
@@ -70,7 +76,7 @@ describe("opponent difficulty and snapshot persistence", () => {
     ).toBeLessThanOrEqual(2);
   });
 
-  it("hard difficulty builds a 3-harvester economy, legal defensive turrets, and pressures earlier than normal", () => {
+  it("hard difficulty builds a 3-harvester combined-arms army, researches upgrades, places legal turrets, and pressures earlier than normal", () => {
     const normal = createGame(2026, "normal");
     const hard = createGame(2026, "hard");
     const normalCmds = runOpponentTicks(normal, 2400);
@@ -85,6 +91,17 @@ describe("opponent difficulty and snapshot persistence", () => {
       hard.entities.filter((e) => e.owner === 1 && e.kind === "harvester")
         .length,
     ).toBe(3);
+    expect(
+      hardCmds.some((c) => c.type === "produce" && c.kind === "medic"),
+    ).toBe(true);
+    expect(
+      hardCmds.some((c) => c.type === "produce" && c.kind === "tank"),
+    ).toBe(true);
+    expect(
+      hardCmds.some(
+        (c) => c.type === "research" && c.upgrade === "sentinel-weapons",
+      ),
+    ).toBe(true);
 
     const firstNormalPush = normalCmds.find(
       (c) => c.type === "attack-move" || c.type === "attack",
@@ -99,17 +116,22 @@ describe("opponent difficulty and snapshot persistence", () => {
 
   it("does not double-reserve turret cost on the build tick and does not stall when no legal site exists", () => {
     const state = createGame(2026, "hard");
-    // Satisfy Hard's turret prerequisites: 3 harvesters and 6 combat units
-    // (including 1 Tank so next production is a Sentinel rather than saving for a Tank).
+    // Satisfy Hard's turret prerequisites (3 harvesters, 9 fighters with Tanks
+    // and Medics already balanced so next production is a Sentinel).
     spawnEntity(state, "harvester", 1, tileCenter(32, 11));
     spawnEntity(state, "harvester", 1, tileCenter(32, 17));
-    spawnEntity(state, "tank", 1, tileCenter(31, 12));
+    for (let i = 0; i < 3; i++)
+      spawnEntity(state, "tank", 1, tileCenter(31, 11 + i));
+    spawnEntity(state, "medic", 1, tileCenter(31, 15));
     for (let i = 0; i < 2; i++)
-      spawnEntity(state, "soldier", 1, tileCenter(31, 13 + i));
+      spawnEntity(state, "soldier", 1, tileCenter(31, 16 + i));
+    // Mark research already complete so surplus goes directly to unit + turret.
+    state.players[1].upgrades["sentinel-weapons"] = 0;
 
-    // Exact credits for 1 turret + 1 Sentinel: Hard must order BOTH on this tick.
+    // Credits for 1 turret + 2 Sentinels (HQ starts empty, leaving a Sentinel
+    // buffer after queuing): Hard orders BOTH unit production and turret build.
     state.players[1].credits =
-      DEFINITIONS.turret.cost + DEFINITIONS.soldier.cost;
+      DEFINITIONS.turret.cost + 2 * DEFINITIONS.soldier.cost;
     const opponent = new SkirmishOpponent();
     const commands = opponent.commands(state, 1);
     expect(commands.some((c) => c.type === "build")).toBe(true);
@@ -140,10 +162,14 @@ describe("opponent difficulty and snapshot persistence", () => {
     }
     spawnEntity(blocked, "harvester", 1, tileCenter(32, 11));
     spawnEntity(blocked, "harvester", 1, tileCenter(32, 17));
-    spawnEntity(blocked, "tank", 1, tileCenter(31, 12));
+    for (let i = 0; i < 3; i++)
+      spawnEntity(blocked, "tank", 1, tileCenter(31, 11 + i));
+    spawnEntity(blocked, "medic", 1, tileCenter(31, 15));
     for (let i = 0; i < 2; i++)
-      spawnEntity(blocked, "soldier", 1, tileCenter(31, 13 + i));
-    blocked.players[1].credits = DEFINITIONS.soldier.cost;
+      spawnEntity(blocked, "soldier", 1, tileCenter(31, 16 + i));
+    blocked.players[1].upgrades["sentinel-weapons"] = 0;
+    blocked.players[1].credits =
+      DEFINITIONS.soldier.cost + UPGRADES["sentinel-weapons"].cost;
 
     expect(
       chooseTurretSite(blocked, 1, blockedHq, blockedEnemy, []),
@@ -163,9 +189,10 @@ describe("opponent difficulty and snapshot persistence", () => {
       fighters,
       [],
       DIFFICULTY_PROFILES.hard,
+      blocked.players[1].credits,
     );
     expect(plan.command).toBeUndefined();
-    expect(plan.creditsLeft).toBe(DEFINITIONS.soldier.cost);
+    expect(plan.creditsLeft).toBe(blocked.players[1].credits);
     const blockedCmds = opponent.commands(blocked, 1);
     expect(blockedCmds.some((c) => c.type === "build")).toBe(false);
     expect(blockedCmds.some((c) => c.type === "produce")).toBe(true);
@@ -198,8 +225,7 @@ describe("opponent difficulty and snapshot persistence", () => {
 
     for (let i = 0; i < 2400 && state.outcome === "playing"; i++) {
       // Once the raid on the exposed harvester starts, legally sell the guarded
-      // harvester as soon as it is within sell range of Blue's HQ so Blue drops
-      // to 1 harvester and raiders must pivot to Blue's HQ.
+      // harvester beside Blue's HQ so Blue drops to 1 harvester and raiders pivot to HQ.
       if (sawExposedRaid && !soldExtra) {
         const res = submitCommand(state, {
           type: "sell",
@@ -238,6 +264,21 @@ describe("opponent difficulty and snapshot persistence", () => {
     expect(sawBasePivot).toBe(true);
   });
 
+  it("hard decisively defeats normal head-to-head using the same legal commands and costs", () => {
+    const state = createGame(2026, "normal");
+    const opponent = new SkirmishOpponent();
+    for (let i = 0; i < 8000 && state.outcome === "playing"; i++) {
+      state.difficulty = "normal";
+      for (const command of opponent.commands(state, 0))
+        expect(submitCommand(state, command).ok).toBe(true);
+      state.difficulty = "hard";
+      for (const command of opponent.commands(state, 1))
+        expect(submitCommand(state, command).ok).toBe(true);
+      step(state);
+    }
+    expect(state.outcome).toBe("red");
+  });
+
   it("persists hard difficulty through snapshot restore with identical command streams and state hashes", () => {
     const original = createGame(77, "hard");
     const opponentBefore = new SkirmishOpponent();
@@ -250,12 +291,12 @@ describe("opponent difficulty and snapshot persistence", () => {
     // Continue both with brand-new stateless opponent instances.
     const originalAfter = runOpponentTicks(
       original,
-      1200,
+      1500,
       new SkirmishOpponent(),
     );
     const restoredAfter = runOpponentTicks(
       restored,
-      1200,
+      1500,
       new SkirmishOpponent(),
     );
 

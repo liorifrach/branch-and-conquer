@@ -19,7 +19,7 @@ test("selects Normal (default) vs Hard difficulty on the main menu and preserves
   await expect(hardBtn).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.getByRole("button", { name: /^Pause/ }).click();
-  await page.evaluate(() => window.__BAC__!.advance(2000));
+  await page.evaluate(() => window.__BAC__!.advance(2400));
   const normalSnap = await page.evaluate(() => window.__BAC__!.snapshot());
   expect(normalSnap.state.difficulty).toBe("normal");
   expect(
@@ -37,7 +37,7 @@ test("selects Normal (default) vs Hard difficulty on the main menu and preserves
 
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.getByRole("button", { name: /^Pause/ }).click();
-  await page.evaluate(() => window.__BAC__!.advance(2000));
+  await page.evaluate(() => window.__BAC__!.advance(2400));
   const hardSnap = await page.evaluate(() => window.__BAC__!.snapshot());
   expect(hardSnap.state.difficulty).toBe("hard");
   expect(
@@ -49,6 +49,7 @@ test("selects Normal (default) vs Hard difficulty on the main menu and preserves
       (e) => e.owner === 1 && e.kind === "harvester",
     ).length,
   ).toBe(3);
+  expect(hardSnap.state.players[1].upgrades["sentinel-weapons"]).toBeDefined();
 
   // Restarting a Hard match preserves Hard difficulty in authoritative state.
   await page.getByRole("button", { name: "Restart skirmish" }).click();

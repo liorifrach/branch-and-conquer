@@ -76,8 +76,9 @@ export function chooseTurretSite(
 
 /**
  * Decides whether to place or save for a defensive Turret using legal build rules.
- * Never reserves credits when no legal site exists, and subtracts turret cost only
- * once on the tick a turret is ordered.
+ * Never reserves credits when no legal site exists, never builds while under
+ * active home siege, builds from surplus when HQ is busy so unit production does
+ * not stall, and subtracts turret cost only once on the tick ordered.
  */
 export function planTurretBuild(
   state: Readonly<GameState>,
@@ -88,24 +89,32 @@ export function planTurretBuild(
   fighters: readonly Entity[],
   turrets: readonly Entity[],
   profile: DifficultyProfile,
+  creditsAvailable = state.players[playerId].credits,
+  underSiege = false,
 ): TurretPlan {
-  const credits = state.players[playerId].credits;
   // Require a larger standing army before investing in a second static Turret
   // so early defense does not starve Red's mobile force.
-  const minFighters = profile.minFightersForTurret + turrets.length * 6;
+  const minFighters = profile.minFightersForTurret + turrets.length * 4;
   const wantTurret =
+    !underSiege &&
     profile.maxTurrets > 0 &&
     harvesters.length >= profile.targetHarvesters &&
     fighters.length >= minFighters &&
     turrets.length < profile.maxTurrets &&
     buildCooldownRemaining(state, playerId) === 0;
-  if (!wantTurret) return { creditsLeft: credits };
+  if (!wantTurret) return { creditsLeft: creditsAvailable };
 
   const site = chooseTurretSite(state, playerId, hq, enemy, turrets);
-  if (!site) return { creditsLeft: credits };
+  if (!site) return { creditsLeft: creditsAvailable };
 
   const cost = DEFINITIONS.turret.cost;
-  if (buildReadiness(state, playerId, "turret").ok) {
+  // Require enough surplus after HQ production/research (plus a small buffer
+  // when HQ is idle) so static defenses never stall Tanks or Medics.
+  const buffer = hq.queue.length > 0 ? 0 : DEFINITIONS.soldier.cost;
+  if (
+    creditsAvailable >= cost + buffer &&
+    buildReadiness(state, playerId, "turret").ok
+  ) {
     return {
       command: {
         playerId,
@@ -115,9 +124,8 @@ export function planTurretBuild(
         tileX: site.tileX,
         tileY: site.tileY,
       },
-      creditsLeft: credits - cost,
+      creditsLeft: creditsAvailable - cost,
     };
   }
-  // Reserve the turret cost while saving up so unit production does not starve it.
-  return { creditsLeft: credits - cost };
+  return { creditsLeft: creditsAvailable };
 }
