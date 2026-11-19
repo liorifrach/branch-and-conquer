@@ -4,7 +4,7 @@ import { applyDamage, escortTarget } from "../entities";
 import { DEFINITIONS } from "@bac/content";
 import { distance } from "../geometry";
 import { event } from "../events";
-import { setOrder } from "../orders";
+import { advanceMoveOrder, setOrder } from "../orders";
 import { move } from "./movement";
 import { releaseHealPulse, treatWounded } from "./healing";
 import { shotDamage } from "../damage";
@@ -102,7 +102,7 @@ export function updateCombatUnit(
     treatWounded(state, entity);
     if (entity.order.type === "move" || entity.order.type === "attack-move") {
       if (move(state, entity, entity.order.destination))
-        setOrder(entity, { type: "idle" });
+        advanceMoveOrder(entity);
     }
   }
 }
