@@ -16,7 +16,7 @@ it.each(Object.keys(DEFINITIONS) as EntityKind[])(
     expect(stats.slice(0, 2)).toEqual([
       { label: "Health", value: String(def.health) },
       {
-        label: "Damage per hit",
+        label: "Base damage per shot",
         value: def.damage ? String(def.damage) : "No attack",
       },
     ]);

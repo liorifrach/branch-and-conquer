@@ -98,13 +98,13 @@ test("lists every troop and building with stats taken from the game data", async
         `Damage / s${decimal((def.damage * TICKS_PER_SECOND) / def.cooldown)}`,
       );
       expect(headline).toContain(`Range${decimal(def.range / TILE)} tiles`);
-      expect(headline).toContain(`Damage per hit${def.damage}`);
+      expect(headline).toContain(`Base damage per shot${def.damage}`);
       expect(details).toContain(
         `Time between shots${decimal(def.cooldown / TICKS_PER_SECOND)} s`,
       );
     } else {
       // Units without a weapon never show zero combat figures.
-      expect(headline).toContain("Damage per hitNo attack");
+      expect(headline).toContain("Base damage per shotNo attack");
     }
     if (def.category === "unit") {
       expect(details).toContain(
@@ -189,18 +189,28 @@ test("shows one piece's health and hit damage in the match and clears them for a
   await page.getByRole("button", { name: "Start skirmish" }).click();
   const soldier = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
   await page.mouse.click(soldier.x, soldier.y);
-  const stats = page.locator("#piece-stats");
-  await expect(stats).toHaveText(
-    `Max health: ${DEFINITIONS.soldier.health} · Damage per hit: ${DEFINITIONS.soldier.damage} · Mine damage: ${MINE_DAMAGE}`,
+  const ability = page.locator("#selection-ability");
+  const damage = page.locator("#selection-damage");
+  const health = page.locator("#health-value");
+  await expect(health).toHaveText(
+    `${DEFINITIONS.soldier.health} / ${DEFINITIONS.soldier.health}`,
   );
+  await expect(damage).toContainText(
+    `${DEFINITIONS.soldier.damage} / shot before armor`,
+  );
+  await expect(ability).toHaveText(`Mine damage: ${MINE_DAMAGE}`);
+  await expect(page.locator("#place-mine")).toBeVisible();
   await expect(page.locator("#produce-soldier")).toHaveAttribute(
     "title",
-    `Produce Sentinel · ${await stats.innerText()}`,
+    `Produce Sentinel · Max health: ${DEFINITIONS.soldier.health} · Base damage per shot: ${DEFINITIONS.soldier.damage} · Mine damage: ${MINE_DAMAGE}`,
   );
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
-  await expect(stats).toContainText("Damage per hit: No attack");
-  await expect(stats).toContainText("Airstrike damage:");
+  await expect(damage).toContainText("No attack");
+  await expect(ability).toContainText("Airstrike damage:");
+  await expect(page.locator("#airstrike")).toBeVisible();
   await page.locator("#select-army").click();
-  await expect(stats).toBeHidden();
+  await expect(ability).toBeHidden();
+  await expect(damage).toBeHidden();
+  await expect(health).not.toHaveText("—");
 });
