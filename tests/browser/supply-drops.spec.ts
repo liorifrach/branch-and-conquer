@@ -1,0 +1,400 @@
+import { expect, test, type Page } from "@playwright/test";
+import type { view as gameView } from "../../apps/web/src/game/session";
+
+/**
+ * Contested supply drops (#239), driven through native input at both
+ * viewport sizes. Run with:
+ *   pnpm test:browser:feature tests/browser/supply-drops.spec.ts
+ *
+ * Expected client surface: a `role="status"` element `#supply-alert` that is
+ * present and empty while no drop is active, and shows
+ * "Supply drop in m:ss", "Supply crate landed — hold it for 5 s" and
+ * "Supply captured: +250" for the phases checked here.
+ */
+
+/** SUPPLY_DROP.reward; the status text shows it too. */
+const REWARD = 250;
+/** Changed pixels that count as a drawn marker in the clipped battlefield. */
+const MARKER_PIXELS = 80;
+/** Changed pixels that count as a drawn marker on the minimap near the site. */
+const MINIMAP_PIXELS = 8;
+
+type Drop = {
+  tileX: number;
+  tileY: number;
+  landTick: number;
+  holder: 0 | 1 | null;
+  progress: number;
+};
+
+const sessionPath = "/src/game/session.ts";
+const rendererPath = "/src/game/create-renderer.ts";
+
+async function start(page: Page) {
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
+  await pause(page);
+}
+
+async function pause(page: Page) {
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await expect(page.getByRole("button", { name: /^Resume/ })).toBeVisible();
+}
+
+/**
+ * Test setup only: removes Red's army, Harvester and credits, so the
+ * opponent cannot contest the crate and the capture is deterministic. Red's
+ * headquarters stays; everything else runs under normal match rules.
+ */
+async function disarmRed(page: Page) {
+  await page.evaluate(async (path) => {
+    const { view }: { view: typeof gameView } = await import(
+      /* @vite-ignore */ path
+    );
+    view.state.entities = view.state.entities.filter(
+      (e) => e.owner === 0 || e.kind === "headquarters",
+    );
+    view.state.players[1].credits = 0;
+    // The opponent queues a Harvester on its first decision, before the test
+    // pauses; without clearing it Red rebuilds an army and wipes out Blue.
+    for (const e of view.state.entities) if (e.owner === 1) e.queue = [];
+  }, sessionPath);
+}
+
+const state = (page: Page) =>
+  page.evaluate(() => window.__BAC__!.snapshot().state);
+
+const supplyDrop = async (page: Page) =>
+  (await state(page)).supplyDrop as Drop | null;
+
+/** Advances one tick at a time until a drop is announced. */
+async function untilAnnounced(
+  page: Page,
+): Promise<{ tick: number; drop: Drop }> {
+  return page.evaluate(async (path) => {
+    const { view }: { view: typeof gameView } = await import(
+      /* @vite-ignore */ path
+    );
+    for (let i = 0; i < 4000 && !view.state.supplyDrop; i++)
+      window.__BAC__!.advance(1);
+    return {
+      tick: view.state.tick,
+      drop: structuredClone(view.state.supplyDrop) as Drop,
+    };
+  }, sessionPath);
+}
+
+async function advanceTo(page: Page, tick: number) {
+  const now = (await state(page)).tick;
+  expect(tick).toBeGreaterThan(now);
+  const result = await page.evaluate(
+    (ticks) => window.__BAC__!.advance(ticks),
+    tick - now,
+  );
+  expect(result.tick).toBe(tick);
+}
+
+/** Minimap canvas pixels within six pixels of a tile's centre. */
+function minimapPixels(page: Page, tileX: number, tileY: number) {
+  return page.evaluate(
+    ({ tileX, tileY }) => {
+      const canvas = document.querySelector<HTMLCanvasElement>("#minimap")!;
+      const perTile = canvas.width / window.__BAC__!.snapshot().state.map.width;
+      const x = Math.round((tileX + 0.5) * perTile) - 6,
+        y = Math.round((tileY + 0.5) * perTile) - 6;
+      return Array.from(
+        canvas.getContext("2d")!.getImageData(x, y, 12, 12).data,
+      );
+    },
+    { tileX, tileY },
+  );
+}
+
+function changedMinimap(a: number[], b: number[]): number {
+  let changed = 0;
+  for (let i = 0; i < a.length; i += 4)
+    if (
+      Math.max(
+        Math.abs(a[i]! - b[i]!),
+        Math.abs(a[i + 1]! - b[i + 1]!),
+        Math.abs(a[i + 2]! - b[i + 2]!),
+      ) > 24
+    )
+      changed++;
+  return changed;
+}
+
+/** Pixels that differ clearly between two PNG screenshots of equal size. */
+function changedPixels(page: Page, a: Buffer, b: Buffer) {
+  return page.evaluate(
+    async ([a, b]) => {
+      const load = async (data: string) => {
+        const decoded = await fetch(`data:image/png;base64,${data}`);
+        const image = await createImageBitmap(await decoded.blob());
+        const context = new OffscreenCanvas(
+          image.width,
+          image.height,
+        ).getContext("2d")!;
+        context.drawImage(image, 0, 0);
+        return context.getImageData(0, 0, image.width, image.height).data;
+      };
+      const [x, y] = await Promise.all([load(a), load(b)]);
+      let changed = 0;
+      for (let i = 0; i < x.length; i += 4)
+        if (
+          Math.max(
+            Math.abs(x[i]! - y[i]!),
+            Math.abs(x[i + 1]! - y[i + 1]!),
+            Math.abs(x[i + 2]! - y[i + 2]!),
+          ) > 24
+        )
+          changed++;
+      return changed;
+    },
+    [a.toString("base64"), b.toString("base64")] as const,
+  );
+}
+
+/**
+ * The site's tile centre in page pixels for the last drawn camera, using the
+ * same transform as `__BAC__.screenPoint` (the site is not an entity).
+ */
+function sitePoint(page: Page, tileX: number, tileY: number) {
+  return page.evaluate(
+    async ({ tileX, tileY, path }) => {
+      const { battle } = await import(/* @vite-ignore */ path);
+      const camera = battle.cameras.main,
+        rect = document.getElementById("game")!.getBoundingClientRect();
+      const world = { x: tileX * 1000 + 500, y: tileY * 1000 + 500 };
+      return {
+        x: rect.left + (world.x * 0.04 - camera.worldView.x) * camera.zoom,
+        y: rect.top + (world.y * 0.04 - camera.worldView.y) * camera.zoom,
+        tile: 40 * camera.zoom,
+      };
+    },
+    { tileX, tileY, path: rendererPath },
+  );
+}
+
+type Box = { x: number; y: number; width: number; height: number };
+const overlaps = (a: Box, b: Box) =>
+  a.x < b.x + b.width &&
+  b.x < a.x + a.width &&
+  a.y < b.y + b.height &&
+  b.y < a.y + a.height;
+const inside = (a: Box, b: Box) =>
+  a.x >= b.x &&
+  a.y >= b.y &&
+  a.x + a.width <= b.x + b.width &&
+  a.y + a.height <= b.y + b.height;
+
+/**
+ * Moves the camera with native minimap clicks until the site is fully on the
+ * battlefield and clear of the pause banner and the panels drawn over it;
+ * returns the clip around the site.
+ */
+async function frameSite(page: Page, drop: Drop): Promise<Box> {
+  const { width, height } = (await state(page)).map;
+  const minimap = page.locator("#minimap");
+  const field = (await page.locator("#game canvas").boundingBox())!;
+  // Interface panels drawn over the battlefield.
+  const covers: Box[] = [];
+  for (const selector of [
+    "#paused-banner",
+    ".minimap-panel",
+    "#home",
+    ".map-heading",
+  ]) {
+    const box = await page.locator(selector).boundingBox();
+    if (box) covers.push(box);
+  }
+  for (const [dx, dy] of [
+    [-6, 0],
+    [6, 0],
+    [-6, -4],
+    [6, 4],
+    [-6, 4],
+    [6, -4],
+    [0, 0],
+  ] as const) {
+    const tx = Math.max(0, Math.min(width - 1, drop.tileX + dx)),
+      ty = Math.max(0, Math.min(height - 1, drop.tileY + dy));
+    const box = (await minimap.boundingBox())!;
+    await minimap.click({
+      position: {
+        x: ((tx + 0.5) / width) * box.width,
+        y: ((ty + 0.5) / height) * box.height,
+      },
+    });
+    await page.waitForFunction(() => window.__BAC__!.viewDrawn());
+    const at = await sitePoint(page, drop.tileX, drop.tileY);
+    const half = Math.round(at.tile * 1.25);
+    const clip = {
+      x: Math.round(at.x) - half,
+      y: Math.round(at.y) - half,
+      width: 2 * half,
+      height: 2 * half,
+    };
+    if (inside(clip, field) && !covers.some((c) => overlaps(clip, c)))
+      return clip;
+  }
+  throw new Error("No camera position shows the site clear of the banner");
+}
+
+test("a supply drop is announced, lands and is captured by Sentinels sent with native input", async ({
+  page,
+}, info) => {
+  test.setTimeout(150_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const alert = page.locator("#supply-alert");
+
+  // Pass 1: find where the default seed drops the first crate.
+  await start(page);
+  await disarmRed(page);
+  await expect(alert).toHaveAttribute("role", "status");
+  await expect(alert).toHaveText("");
+  const first = await untilAnnounced(page);
+  expect(first.drop).not.toBeNull();
+  const announcedAt = first.tick - 1;
+  await expect(alert).toHaveText(/^Supply drop in 0:(29|30)$/);
+  await expect(
+    page.getByRole("status").filter({ hasText: /^Supply drop in / }),
+  ).toBeVisible();
+
+  // Pass 2: the same seed after a native restart repeats the drop, so the
+  // site can be framed before it is announced.
+  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  await expect(alert).toHaveText("");
+  await pause(page);
+  await disarmRed(page);
+  await advanceTo(page, announcedAt);
+  expect(await supplyDrop(page)).toBeNull();
+
+  const canvas = page.locator("#game canvas");
+  // Point at the battlefield's corner: the pause banner covers its centre.
+  const field = (await canvas.boundingBox())!;
+  await page.mouse.move(field.x + 60, field.y + 60);
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -200);
+  await page.waitForFunction(async (path) => {
+    const { battle } = await import(/* @vite-ignore */ path);
+    return battle.cameras.main.zoom >= 1.5;
+  }, rendererPath);
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
+  const clip = await frameSite(page, first.drop);
+  const minimapBefore = await minimapPixels(
+    page,
+    first.drop.tileX,
+    first.drop.tileY,
+  );
+  const before = await page.screenshot({ clip });
+  const noise = await changedPixels(
+    page,
+    before,
+    await page.screenshot({ clip }),
+  );
+  expect(noise).toBeLessThan(MARKER_PIXELS / 4);
+
+  // Announcement: same site, landing marker on the battlefield and minimap.
+  await page.evaluate(() => window.__BAC__!.advance(1));
+  expect(await supplyDrop(page)).toEqual(first.drop);
+  await expect(alert).toHaveText(/^Supply drop in 0:(29|30)$/);
+  await expect
+    .poll(
+      async () =>
+        changedMinimap(
+          minimapBefore,
+          await minimapPixels(page, first.drop.tileX, first.drop.tileY),
+        ),
+      { timeout: 20_000 },
+    )
+    .toBeGreaterThan(MINIMAP_PIXELS);
+  let announced = before;
+  await expect
+    .poll(
+      async () => {
+        announced = await page.screenshot({ clip });
+        return changedPixels(page, before, announced);
+      },
+      { timeout: 20_000 },
+    )
+    .toBeGreaterThan(MARKER_PIXELS + noise);
+  await page.screenshot({ path: info.outputPath("supply-announced.png") });
+  await advanceTo(page, first.drop.landTick - 300);
+  await expect(alert).toHaveText(/^Supply drop in 0:1[45]$/);
+
+  // Landing: the crate and capture ring replace the landing marker.
+  await advanceTo(page, first.drop.landTick + 1);
+  await expect(alert).toHaveText("Supply crate landed — hold it for 5 s");
+  await expect
+    .poll(
+      async () =>
+        changedPixels(page, announced, await page.screenshot({ clip })),
+      { timeout: 20_000 },
+    )
+    .toBeGreaterThan(MARKER_PIXELS + noise);
+  await page.screenshot({ path: info.outputPath("supply-landed.png") });
+
+  // Native orders: select the army with G and right-click the crate.
+  const army = (await state(page)).entities
+    .filter((e) => e.owner === 0 && e.kind === "soldier")
+    .map((e) => e.id)
+    .sort((a, b) => a - b);
+  expect(army.length).toBeGreaterThanOrEqual(1);
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  const site = await sitePoint(page, first.drop.tileX, first.drop.tileY);
+  await page.mouse.click(site.x, site.y);
+  await page.keyboard.press("g");
+  await expect
+    .poll(async () =>
+      (await page.evaluate(() => window.__BAC__!.snapshot().selected)).sort(
+        (a, b) => a - b,
+      ),
+    )
+    .toEqual(army);
+  await page.mouse.click(site.x, site.y, { button: "right" });
+  await expect
+    .poll(async () =>
+      (await state(page)).entities
+        .filter((e) => army.includes(e.id))
+        .every(
+          (e) => e.order.type === "move" || e.order.type === "attack-move",
+        ),
+    )
+    .toBe(true);
+  await pause(page);
+
+  // Advance through the walk and the hold, then check the single payment.
+  const beforeCapture = await state(page);
+  const end = await page.evaluate(
+    ({ path, expiry }) =>
+      import(/* @vite-ignore */ path).then(
+        ({ view }: { view: typeof gameView }) => {
+          while (view.state.supplyDrop && view.state.tick < expiry)
+            window.__BAC__!.advance(5);
+          return structuredClone(view.state);
+        },
+      ),
+    { path: sessionPath, expiry: first.drop.landTick + 900 },
+  );
+  expect(end.supplyDrop).toBeNull();
+  expect(end.tick).toBeLessThan(first.drop.landTick + 900);
+  expect(
+    end.players[0].credits -
+      beforeCapture.players[0].credits -
+      (end.players[0].gathered - beforeCapture.players[0].gathered),
+  ).toBe(REWARD);
+  expect(end.players[1].credits).toBe(0);
+  await expect(alert).toHaveText(`Supply captured: +${REWARD}`);
+  await expect
+    .poll(async () =>
+      Number((await page.locator("#credits").innerText()).replace(/\D/g, "")),
+    )
+    .toBe(end.players[0].credits);
+  await page.screenshot({ path: info.outputPath("supply-captured.png") });
+  expect(errors).toEqual([]);
+});

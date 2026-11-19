@@ -9,6 +9,7 @@ import { EffectsRenderer } from "./EffectsRenderer";
 import { SmokeTracker, drawSmoke } from "./smoke";
 import { RallyRenderer } from "./RallyRenderer";
 import { drawMines } from "./mines";
+import { drawSupplyDrop } from "./supply-drop";
 import { drawAirstrikes } from "./airstrikes";
 import { TerrainRenderer } from "./TerrainRenderer";
 import { drawPlacementPreview } from "./buildings";
@@ -80,6 +81,7 @@ export class BattlefieldRenderer {
       );
     }
     drawMines(g, state.mines);
+    drawSupplyDrop(g, state);
     const placing = placingBuilding();
     if (placing) drawPlacementPreview(g, state, placing, hoveredTile());
     drawRangeRings(

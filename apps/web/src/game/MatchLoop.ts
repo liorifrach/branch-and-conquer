@@ -2,6 +2,7 @@ import { TICKS_PER_SECOND, type Point } from "@bac/shared";
 import { step, submitCommand, type DamageObserver } from "@bac/simulation";
 import { SkirmishOpponent } from "@bac/computer-ai";
 import { attackAlerts } from "./attack-alerts";
+import { supplyDropOutcomes } from "./supply-drop-outcome";
 import { view } from "./session";
 import { recordCommand } from "../diagnostics";
 
@@ -35,7 +36,9 @@ export class MatchLoop {
     for (const command of this.opponent.commands(view.state, 1)) {
       if (submitCommand(view.state, command).ok) recordCommand(command);
     }
+    const drop = view.state.supplyDrop;
     step(view.state, this.damageObserver);
+    supplyDropOutcomes.observe(drop, view.state.supplyDrop, view.state.tick);
   }
 
   /** Real-time play: runs as many ticks as the elapsed frame time allows. */
@@ -84,5 +87,6 @@ export class MatchLoop {
     this.accumulator = 0;
     this.previousPositions.clear();
     attackAlerts.reset();
+    supplyDropOutcomes.reset();
   }
 }
