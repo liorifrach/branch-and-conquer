@@ -20,6 +20,12 @@ export type UnitKind = Exclude<EntityKind, BuildingKind>;
 /** Buildings players can place on the battlefield. */
 export type ConstructibleKind = Exclude<BuildingKind, "headquarters">;
 
+/** How a weapon's shots interact with armor (see `DAMAGE_PERCENT`). */
+export type WeaponClass = "rifle" | "cannon";
+
+/** How a piece's armor reduces or amplifies incoming shots. */
+export type ArmorClass = "light" | "heavy" | "structure";
+
 export interface UnitDefinition {
   name: string;
   description: string;
@@ -35,6 +41,15 @@ export interface UnitDefinition {
   range: number;
   cooldown: number;
   shield: number;
+  /** Armor class that scales incoming shots. */
+  armor: ArmorClass;
+  /** Weapon class of each shot; `null` exactly when `damage` is 0. */
+  weapon: WeaponClass | null;
+}
+
+export interface QueuedOrder {
+  type: "move" | "attack-move";
+  destination: Point;
 }
 
 export type Order =
@@ -61,6 +76,7 @@ export interface Entity extends Point {
   shield: number;
   maxShield: number;
   order: Order;
+  waypoints?: QueuedOrder[];
   path: Point[];
   pathGoal: string;
   blockedTicks: number;

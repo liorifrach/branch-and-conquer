@@ -12,6 +12,7 @@ export interface Settings {
   panSpeed: PanSpeed;
   gameSpeed: GameSpeed;
   showControlHints: boolean;
+  teamMarkers: boolean;
 }
 
 export const PAN_SPEEDS: readonly PanSpeed[] = ["slow", "normal", "fast"];
@@ -41,6 +42,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   panSpeed: "normal",
   gameSpeed: "normal",
   showControlHints: true,
+  teamMarkers: false,
 };
 
 export const SETTINGS_KEY = "bac-settings";
@@ -74,7 +76,8 @@ export function parseSettings(
     typeof value.showControlHints === "boolean"
       ? value.showControlHints
       : DEFAULT_SETTINGS.showControlHints;
-  return { sound, volume, panSpeed, gameSpeed, showControlHints };
+  const teamMarkers = value.teamMarkers === true;
+  return { sound, volume, panSpeed, gameSpeed, showControlHints, teamMarkers };
 }
 
 type Store = Pick<Storage, "getItem" | "setItem">;

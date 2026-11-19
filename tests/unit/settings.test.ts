@@ -35,6 +35,7 @@ test("valid preferences survive saving and a fresh load, with legacy sound migra
     panSpeed: "fast" as const,
     gameSpeed: "slow" as const,
     showControlHints: false,
+    teamMarkers: true,
   };
   saveSettings(value, store);
   expect(loadSettings(store)).toEqual(value);
@@ -53,7 +54,13 @@ test.each([
 test("wrong field types do not override defaults or the legacy sound choice", () => {
   expect(
     parseSettings(
-      { sound: "yes", volume: "5", panSpeed: "turbo", showControlHints: 0 },
+      {
+        sound: "yes",
+        volume: "5",
+        panSpeed: "turbo",
+        showControlHints: 0,
+        teamMarkers: "yes",
+      },
       "off",
     ),
   ).toEqual({ ...DEFAULT_SETTINGS, sound: false });
