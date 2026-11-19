@@ -17,15 +17,21 @@ function announces(tick: number): boolean {
 const dropIndex = (landTick: number) =>
   (landTick - SUPPLY_DROP.firstLandTick) / SUPPLY_DROP.intervalTicks;
 
+export type SupplyDropContest = "none" | "neutral" | "contested" | PlayerId;
+
 /**
- * The single side with a living combat unit inside the capture radius, or
- * null when nobody or both sides are there. Harvesters and buildings never
- * count. Uses integer squared distances from the site's tile centre.
+ * Which sides have a living combat unit inside the capture radius, indexed
+ * by player. Harvesters and buildings never count. Uses integer squared
+ * distances from the site's tile centre. The capture system and
+ * `supplyDropContest` both read the ring through this one rule.
  */
-function soleHolder(state: GameState, drop: SupplyDrop): PlayerId | null {
+function ringPresence(
+  state: Readonly<GameState>,
+  drop: SupplyDrop,
+): [boolean, boolean] {
   const centre = tileCenter(drop.tileX, drop.tileY);
   const limit = SUPPLY_DROP.radius * SUPPLY_DROP.radius;
-  const present = [false, false];
+  const present: [boolean, boolean] = [false, false];
   for (const entity of state.entities) {
     if (entity.health <= 0 || DEFINITIONS[entity.kind].behavior !== "combat")
       continue;
@@ -33,6 +39,15 @@ function soleHolder(state: GameState, drop: SupplyDrop): PlayerId | null {
       dy = entity.y - centre.y;
     if (dx * dx + dy * dy <= limit) present[entity.owner] = true;
   }
+  return present;
+}
+
+/**
+ * The single side with a living combat unit inside the capture radius, or
+ * null when nobody or both sides are there.
+ */
+function soleHolder(state: GameState, drop: SupplyDrop): PlayerId | null {
+  const present = ringPresence(state, drop);
   if (present[0] === present[1]) return null;
   return present[0] ? 0 : 1;
 }
@@ -85,6 +100,27 @@ export function supplyDropPhase(state: Readonly<GameState>): SupplyDropPhase {
   };
 }
 
+/**
+ * Who is in the capture ring of a landed crate: "none" without a landed
+ * crate, "neutral" with nobody there, "contested" with both sides there, or
+ * the single side that is there. Reads the state without changing it; the
+ * client shows it so the crate's state is readable without colour.
+ */
+export function supplyDropContest(
+  state: Readonly<GameState>,
+): SupplyDropContest {
+  const drop = state.supplyDrop;
+  if (!drop || state.tick < drop.landTick) return "none";
+  const present = ringPresence(state, drop);
+  if (present[0] && present[1]) return "contested";
+  if (present[0]) return 0;
+  if (present[1]) return 1;
+  return "neutral";
+}
+
+/** The keys of a `SupplyDrop` record in a snapshot. */
+const RECORD_KEYS = ["tileX", "tileY", "landTick", "holder", "progress"];
+
 const whole = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
@@ -101,6 +137,14 @@ export function restoreSupplyDrop(state: GameState): void {
   if (drop === null) return;
   const invalid = () => new Error("Invalid supply drop in snapshot");
   if (typeof drop !== "object" || Array.isArray(drop)) throw invalid();
+  // Exactly the record's five keys; anything else is not a crate the
+  // simulation wrote.
+  const keys = Object.keys(drop);
+  if (
+    keys.length !== RECORD_KEYS.length ||
+    !RECORD_KEYS.every((key) => Object.hasOwn(drop, key))
+  )
+    throw invalid();
   const { tileX, tileY, landTick, holder, progress } = drop as Record<
     string,
     unknown

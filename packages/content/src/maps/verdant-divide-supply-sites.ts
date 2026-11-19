@@ -19,8 +19,10 @@ export const VERDANT_DIVIDE_HEADQUARTERS_TILES: readonly Readonly<SupplySite>[] 
 
 /**
  * The centre tile of Verdant Divide, where the first crate of every match
- * lands. A 40x28 half-turn map has no single centre tile; this one is 13 path
- * steps from Blue's exit and 12 from Red's.
+ * lands. A 40x28 half-turn map has no single centre tile; this one is 13
+ * `findPath` steps from both headquarters' facing exits, (7,13) and (32,14).
+ * The nearest starting Sentinel is 12 tiles away for Blue (8,13) and 11 for
+ * Red (31,13).
  */
 export const SUPPLY_CENTRE: Readonly<SupplySite> = Object.freeze({
   tileX: 20,

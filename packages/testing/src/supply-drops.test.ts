@@ -904,6 +904,16 @@ describe("supply drop snapshots", () => {
     ["a negative progress", (s) => (s.supplyDrop.progress = -1)],
     ["a fractional progress", (s) => (s.supplyDrop.progress = 0.5)],
     ["a missing progress", (s) => delete s.supplyDrop.progress],
+    // Exactly the five keys tileX, tileY, landTick, holder and progress.
+    ["an extra key", (s) => (s.supplyDrop.owner = 0)],
+    ["an extra null key", (s) => (s.supplyDrop.winner = null)],
+    [
+      "an extra key on an announced crate",
+      (s) => {
+        s.tick = landTickOf(1) - 100;
+        s.supplyDrop.extra = "crate";
+      },
+    ],
     // The record sits on drop 1's scheduled site; any other tile is a
     // record the simulation could not have produced.
     [

@@ -153,6 +153,16 @@
   padding: 0;
   border: 0;
 }
+#supply-alert[data-state="contested"] {
+  border-left-style: dashed;
+  border-color: #ffffff;
+}
+#supply-alert[data-state="blue"] {
+  border-color: #73c8f5;
+}
+#supply-alert[data-state="red"] {
+  border-color: #f57d68;
+}
 #supply-alert[data-phase="captured"] {
   color: #c4ecff;
   border-color: #73c8f5;

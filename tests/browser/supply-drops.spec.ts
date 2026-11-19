@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import type { view as gameView } from "../../apps/web/src/game/session";
 
@@ -7,10 +8,19 @@ import type { view as gameView } from "../../apps/web/src/game/session";
  *   pnpm test:browser:feature tests/browser/supply-drops.spec.ts
  *
  * Expected client surface: a `role="status"` element `#supply-alert` that is
- * present and empty while no drop is active, and shows
- * "Supply drop in m:ss", "Supply crate landed — hold it for 5 s" and
- * "Supply captured: +250" for the phases checked here.
+ * present and empty while no drop is active. Its text and `data-state` tell
+ * the crate's state apart without colour:
+ *   announced  "Supply drop in m:ss" (the time is in its accessible text)
+ *   neutral    "Supply crate open · expires m:ss"
+ *   contested  "Supply crate contested · expires m:ss"
+ *   blue / red "Blue holding the crate · n s" / "Red holding the crate · n s"
+ * and the outcomes "Supply captured: +250", "Red captured the supply crate"
+ * and "Supply crate expired". `data-state` is empty when there is no crate.
  */
+
+/** Any status of a landed crate. */
+const LANDED_TEXT =
+  /^(Supply crate (open|contested) · expires \d:\d\d|(Blue|Red) holding the crate · \d s)$/;
 
 /**
  * A fixed match seed passed in the URL (`?seed=`), so a restart replays the
@@ -387,7 +397,9 @@ test("a supply drop is announced, lands and is captured by Sentinels sent with n
 
   // Landing: the crate and capture ring replace the landing marker.
   await advanceTo(page, first.drop.landTick + 1);
-  await expect(alert).toHaveText("Supply crate landed — hold it for 5 s");
+  // Nobody has reached the ring yet: the crate is open, 899 ticks to expiry.
+  await expect(alert).toHaveText("Supply crate open · expires 0:45");
+  await expect(alert).toHaveAttribute("data-state", "neutral");
   await expectOneLine(page);
   await expect
     .poll(
@@ -522,7 +534,12 @@ test("the supply status clears when the match ends with a crate on the field", a
   const alert = page.locator("#supply-alert");
   await start(page);
   await advanceTo(page, FIRST_LAND + 1);
-  await expect(alert).toHaveText("Supply crate landed — hold it for 5 s");
+  // Red's army may already be walking to the crate, so any landed state.
+  await expect(alert).toHaveText(LANDED_TEXT);
+  await expect(alert).toHaveAttribute(
+    "data-state",
+    /^(neutral|contested|blue|red)$/,
+  );
 
   // Staged victory, as in match-summary.spec.ts: Red's headquarters is set
   // to zero health and the next tick removes it, with the crate still out.
@@ -560,4 +577,208 @@ test("the field manual explains that Harvesters and buildings neither capture no
   await expect(manual).toContainText(
     "Harvesters and buildings neither capture nor block",
   );
+});
+
+const simulationPath = `/@fs/${resolve("packages/simulation/src/index.ts").replaceAll("\\", "/")}`;
+
+/**
+ * Test setup only: both headquarters remain, nothing else, and Red has no
+ * credits or queue, so only the units a test stages reach the crate.
+ */
+async function clearField(page: Page) {
+  await page.evaluate(async (path) => {
+    const { view }: { view: typeof gameView } = await import(
+      /* @vite-ignore */ path
+    );
+    view.state.entities = view.state.entities.filter(
+      (e) => e.kind === "headquarters",
+    );
+    view.state.players[1].credits = 0;
+    for (const e of view.state.entities) e.queue = [];
+  }, sessionPath);
+}
+
+/**
+ * Stages a Sentinel of `owner` on the crate's tile with the simulation's own
+ * factory. It holds fire and stays, so a staged ring stays as staged.
+ */
+function stageSentinel(page: Page, owner: 0 | 1, drop: Drop, dx: number) {
+  return page.evaluate(
+    async ({ simulation, session, owner, drop, dx }) => {
+      const { spawnEntity } = (await import(
+        /* @vite-ignore */ simulation
+      )) as typeof import("../../packages/simulation/src");
+      const { view }: { view: typeof gameView } = await import(
+        /* @vite-ignore */ session
+      );
+      const unit = spawnEntity(view.state, "soldier", owner, {
+        x: drop.tileX * 1000 + 500 + dx,
+        y: drop.tileY * 1000 + 500,
+      });
+      unit.nextAttack = Number.MAX_SAFE_INTEGER;
+      return unit.id;
+    },
+    { simulation: simulationPath, session: sessionPath, owner, drop, dx },
+  );
+}
+
+async function removeEntity(page: Page, id: number) {
+  await page.evaluate(
+    async ({ path, id }) => {
+      const { view }: { view: typeof gameView } = await import(
+        /* @vite-ignore */ path
+      );
+      view.state.entities = view.state.entities.filter((e) => e.id !== id);
+    },
+    { path: sessionPath, id },
+  );
+}
+
+/**
+ * Minimap pixels on the crate's capture ring: those between 4 and 8.5 canvas
+ * pixels from the site's centre (the ring's radius is 1.5 tiles, 6 pixels at
+ * 4 pixels per tile). Units staged within 300 of the centre and the crate
+ * itself stay inside 4 pixels, so only the ring's drawing changes these.
+ */
+function minimapRing(page: Page, drop: Drop) {
+  return page.evaluate(({ tileX, tileY }) => {
+    const canvas = document.querySelector<HTMLCanvasElement>("#minimap")!;
+    const perTile = canvas.width / window.__BAC__!.snapshot().state.map.width;
+    const cx = (tileX + 0.5) * perTile,
+      cy = (tileY + 0.5) * perTile;
+    const left = Math.floor(cx - 10),
+      top = Math.floor(cy - 10);
+    const data = canvas.getContext("2d")!.getImageData(left, top, 20, 20).data;
+    const ring: number[] = [];
+    for (let y = 0; y < 20; y++)
+      for (let x = 0; x < 20; x++) {
+        const d = Math.hypot(left + x + 0.5 - cx, top + y + 0.5 - cy);
+        if (d < 4 || d > 8.5) continue;
+        const i = 4 * (y * 20 + x);
+        ring.push(data[i]!, data[i + 1]!, data[i + 2]!, data[i + 3]!);
+      }
+    return ring;
+  }, drop);
+}
+
+/**
+ * The crate's state as the status line, the alert's `data-state` and the
+ * minimap ring show it, read after the frame that drew it.
+ */
+async function expectState(
+  page: Page,
+  dataState: string,
+  text: string | RegExp,
+) {
+  const alert = page.locator("#supply-alert");
+  await expect(alert).toHaveAttribute("data-state", dataState);
+  await expect(alert).toHaveText(text);
+  await expectOneLine(page);
+}
+
+test("neutral, contested and held crates read without colour on the status line, alert state and minimap", async ({
+  page,
+}, info) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const alert = page.locator("#supply-alert");
+
+  await start(page);
+  await clearField(page);
+  await expect(alert).toHaveText("");
+  await expect(alert).toHaveAttribute("data-state", "");
+
+  // Announced: 299 ticks before landing is 0:15, and screen readers get the
+  // time too, not only "Supply drop in".
+  const { drop } = await untilAnnounced(page);
+  expect(drop.landTick).toBe(FIRST_LAND);
+  await expectState(page, "announced", "Supply drop in 0:15");
+  // The accessibility tree (aria-hidden parts left out) carries the time,
+  // as the live region's text or its label.
+  await expect.poll(() => alert.ariaSnapshot()).toMatch(/Supply drop in 0:15/);
+
+  // Neutral: landed, nobody in the ring, 899 ticks (0:45) to expiry.
+  await advanceTo(page, drop.landTick + 1);
+  await expectState(page, "neutral", "Supply crate open · expires 0:45");
+  const neutral = await minimapRing(page, drop);
+  await page.screenshot({ path: info.outputPath("supply-neutral.png") });
+
+  // Contested: one Sentinel of each side in the ring.
+  const blue = await stageSentinel(page, 0, drop, -300);
+  const red = await stageSentinel(page, 1, drop, 300);
+  await page.evaluate(() => window.__BAC__!.advance(1));
+  expect(await supplyDrop(page)).toMatchObject({ holder: null, progress: 0 });
+  await expectState(page, "contested", "Supply crate contested · expires 0:45");
+  const contested = await minimapRing(page, drop);
+  expect(changedMinimap(neutral, contested)).toBeGreaterThan(MINIMAP_PIXELS);
+  await page.screenshot({ path: info.outputPath("supply-contested.png") });
+
+  // Blue holding: 99 ticks left is 5 s, 50 ticks left is 3 s (rounded up).
+  await removeEntity(page, red);
+  await page.evaluate(() => window.__BAC__!.advance(1));
+  expect(await supplyDrop(page)).toMatchObject({ holder: 0, progress: 1 });
+  await expectState(page, "blue", "Blue holding the crate · 5 s");
+  await page.evaluate(() => window.__BAC__!.advance(49));
+  expect(await supplyDrop(page)).toMatchObject({ holder: 0, progress: 50 });
+  await expectState(page, "blue", "Blue holding the crate · 3 s");
+  // Half the progress arc is drawn on the minimap ring.
+  const held = await minimapRing(page, drop);
+  expect(changedMinimap(neutral, held)).toBeGreaterThan(MINIMAP_PIXELS);
+  expect(changedMinimap(contested, held)).toBeGreaterThan(MINIMAP_PIXELS);
+  await page.screenshot({ path: info.outputPath("supply-blue.png") });
+
+  // Red takes over: the count restarts, then Red is paid.
+  await removeEntity(page, blue);
+  await stageSentinel(page, 1, drop, 0);
+  await page.evaluate(() => window.__BAC__!.advance(1));
+  expect(await supplyDrop(page)).toMatchObject({ holder: 1, progress: 1 });
+  await expectState(page, "red", "Red holding the crate · 5 s");
+  await page.evaluate(() => window.__BAC__!.advance(98));
+  expect(await supplyDrop(page)).toMatchObject({ holder: 1, progress: 99 });
+  await expectState(page, "red", "Red holding the crate · 1 s");
+  const blueCredits = (await state(page)).players[0].credits;
+  await page.evaluate(() => window.__BAC__!.advance(1));
+  const after = await state(page);
+  expect(after.supplyDrop).toBeNull();
+  expect(after.players[0].credits).toBe(blueCredits);
+  await expect(alert).toHaveText("Red captured the supply crate");
+  await expectOneLine(page);
+  await page.screenshot({ path: info.outputPath("supply-red-captured.png") });
+  expect(errors).toEqual([]);
+});
+
+test("an unclaimed crate counts down to expiry and the status says it expired", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const alert = page.locator("#supply-alert");
+  await start(page);
+  await clearField(page);
+
+  // 20 ticks before expiry: 0:01 left, still open.
+  await advanceTo(page, FIRST_LAND + LIFETIME - 20);
+  expect(await supplyDrop(page)).toMatchObject({
+    landTick: FIRST_LAND,
+    holder: null,
+  });
+  await expectState(page, "neutral", "Supply crate open · expires 0:01");
+
+  // The step processing the expiry tick clears it; nobody is paid.
+  const credits = (await state(page)).players.map((p) => p.credits);
+  await advanceTo(page, FIRST_LAND + LIFETIME + 1);
+  const after = await state(page);
+  expect(after.supplyDrop).toBeNull();
+  expect(after.players.map((p) => p.credits)).toEqual(credits);
+  await expect(alert).toHaveText("Supply crate expired");
+  await expectOneLine(page);
+
+  // The result stays for five seconds, then the line is empty again.
+  await page.evaluate(() => window.__BAC__!.advance(100));
+  await expect(alert).toHaveText("");
+  await expect(alert).toHaveAttribute("data-state", "");
+  expect(errors).toEqual([]);
 });
