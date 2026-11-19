@@ -24,9 +24,9 @@ export function helpDialog(): string {
       <dt>Double-click unit</dt><dd>Select all visible units of the same type</dd>
       <dt>Shift + select</dt><dd>Add units to your selection</dd>
       <dt>Tank</dt><dd>A heavy armored unit. It costs more and takes longer to build than a Sentinel, but hits harder.</dd>
-      <dt>Artillery</dt><dd>Train a mobile siege gun to hit enemy units and buildings across the map. Right-click an enemy to prioritize it.</dd>
+      <dt>Artillery</dt><dd>Train a mobile siege gun to hit enemy units and buildings across the map, wherever one of your units or buildings currently sees them. Right-click an enemy to prioritize it.</dd>
       <dt>Shielded Sentinel</dt><dd>A heavy combat unit with a one-use energy shield.</dd>
-      <dt>Place mine</dt><dd>Select one Sentinel to place a visible mine on its tile for 50 credits. Each team can have four. The first enemy unit on the tile takes 45 damage and the mine disappears.</dd>
+      <dt>Place mine</dt><dd>Select one Sentinel to place a mine hidden from the enemy on its tile for 50 credits. Each team can have four. The first enemy unit on the tile takes 45 damage and the mine disappears.</dd>
       <dt>Headquarters → Build Turret</dt><dd>Click open ground within 8 tiles of your headquarters (the ring shows the range; red means the site is blocked). The turret costs 270 credits, takes 12 seconds to build and cannot fire until finished. You can place one building every 20 seconds. Select a site under construction to cancel it for a refund of the unbuilt part. Units walk around buildings.</dd>
       <dt>Headquarters → Build Sniper Tower</dt><dd>Placed the same way. It costs ${SNIPER.cost} credits and takes ${SNIPER.buildTicks / TICKS_PER_SECOND} seconds to build. It fires one heavy shot every ${SNIPER.cooldown / TICKS_PER_SECOND} seconds at enemies up to ${SNIPER.range / TILE} tiles away; the ring on its platform fills until the next shot, and a group that rushes it while it reloads can destroy it.</dd>
       <dt>Building → Repair</dt><dd>Select a damaged building to repair it. The price is proportional to the damage (a full repair costs half the building's price); health returns over 10 seconds while it keeps fighting, and the same building can be repaired again 30 seconds after a repair starts. Headquarters cannot be repaired.</dd>

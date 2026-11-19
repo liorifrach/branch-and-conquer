@@ -63,7 +63,7 @@ test("the sidebar action names lead to the attack-move and rally gestures", asyn
   await expect(terms(page)).toHaveText(["Headquarters + right click"]);
 });
 
-test("search includes current movement bindings and Airstrike values", async ({
+test("search includes movement bindings, live spotting and Airstrike values", async ({
   page,
 }) => {
   await openFromMenu(page);
@@ -75,6 +75,8 @@ test("search includes current movement bindings and Airstrike values", async ({
   ]);
   await search(page).fill("without moving the camera");
   await expect(terms(page)).toHaveText(["Right click minimap"]);
+  await search(page).fill("currently sees them");
+  await expect(terms(page)).toHaveText(["Artillery"]);
   await search(page).fill("airstrike");
   await expect(terms(page)).toHaveText(["Headquarters → Airstrike"]);
   await expect(descriptions(page)).toContainText(
