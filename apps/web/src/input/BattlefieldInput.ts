@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { Point } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { canAttack, DEFINITIONS } from "@bac/content";
 import { distance, isBuilding, isUnit } from "@bac/simulation";
 import {
   cancelPlacement,
@@ -9,7 +9,7 @@ import {
   updatePlacementHover,
 } from "./building";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
-import { view, issue } from "../game/session";
+import { view, issue, observed } from "../game/session";
 import { onSilhouette } from "../art/units3d";
 import { pickAt } from "./pick";
 import { sound } from "../audio";
@@ -306,7 +306,8 @@ export class BattlefieldInput {
       return;
     }
     this.box = null;
-    const target = pickAt(view.state.entities, destination, (e) =>
+    // Unexplored ground hides enemies, so a click there cannot pick one.
+    const target = pickAt(observed().entities, destination, (e) =>
       onSilhouette(this.scene, e, destination),
     );
     if (start.button === 0 && !view.attackMode) {
@@ -349,8 +350,13 @@ export class BattlefieldInput {
       }
       return;
     }
-    const units = selectedUnits(),
-      soldiers = units.filter((e) => DEFINITIONS[e.kind].damage > 0),
+    const units = selectedUnits().filter(
+        (e) => !view.attackMode || DEFINITIONS[e.kind].behavior !== "intercept",
+      ),
+      soldiers = units.filter((e) => canAttack(e.kind)),
+      escorts = soldiers.filter(
+        (e) => DEFINITIONS[e.kind].behavior === "combat",
+      ),
       harvesters = units.filter(
         (e) => DEFINITIONS[e.kind].behavior === "harvest",
       );
@@ -365,11 +371,11 @@ export class BattlefieldInput {
       !p.event.shiftKey &&
       target?.owner === 0 &&
       target.kind === "harvester" &&
-      soldiers.length
+      escorts.length
     ) {
       issue({
         type: "escort",
-        entityIds: soldiers.map((e) => e.id),
+        entityIds: escorts.map((e) => e.id),
         targetId: target.id,
       });
     } else if (
@@ -378,13 +384,20 @@ export class BattlefieldInput {
       target.owner !== 0 &&
       soldiers.length
     ) {
-      issue({
-        type: "attack",
-        entityIds: soldiers.map((e) => e.id),
-        targetId: target.id,
-      });
+      const attackers = soldiers.filter(
+        (e) =>
+          DEFINITIONS[e.kind].behavior !== "intercept" ||
+          target.kind === "tank",
+      );
+      if (attackers.length)
+        issue({
+          type: "attack",
+          entityIds: attackers.map((e) => e.id),
+          targetId: target.id,
+        });
+      else view.message = "Anti-tank drones can only target enemy Tanks.";
     } else {
-      const deposit = view.state.map.deposits.find(
+      const deposit = observed().map.deposits.find(
         (d) => distance(d, destination) < 1600 && d.amount > 0,
       );
       if (
