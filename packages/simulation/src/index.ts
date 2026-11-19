@@ -7,6 +7,13 @@ export type { SellSummary } from "./commands/sell";
 export { productionRefund } from "./systems/production";
 export { step } from "./step";
 export { airstrikeAvailability } from "./systems/airstrikes";
+export {
+  resolveSupplyDrops,
+  restoreSupplyDrop,
+  supplyDropPhase,
+} from "./systems/supply-drops";
+export type { SupplyDropPhase } from "./systems/supply-drops";
+export { nextRandom } from "./random";
 export { serialize, restore, hashState } from "./serialization";
 export {
   researchCheck,

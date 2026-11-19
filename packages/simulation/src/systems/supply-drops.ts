@@ -1,0 +1,132 @@
+import type { GameState, PlayerId, SupplyDrop } from "@bac/shared";
+import {
+  DEFINITIONS,
+  SUPPLY_DROP,
+  VERDANT_DIVIDE_SUPPLY_SITES,
+  tileCenter,
+} from "@bac/content";
+import { nextRandom } from "../random";
+
+export type SupplyDropPhase =
+  | { phase: "none" }
+  | { phase: "announced"; ticksRemaining: number }
+  | { phase: "landed"; ticksRemaining: number };
+
+/** Whether the step processing `tick` announces a crate. */
+function announces(tick: number): boolean {
+  const landing = tick + SUPPLY_DROP.noticeTicks - SUPPLY_DROP.firstLandTick;
+  return landing >= 0 && landing % SUPPLY_DROP.intervalTicks === 0;
+}
+
+/**
+ * The single side with a living combat unit inside the capture radius, or
+ * null when nobody or both sides are there. Harvesters and buildings never
+ * count. Uses integer squared distances from the site's tile centre.
+ */
+function soleHolder(state: GameState, drop: SupplyDrop): PlayerId | null {
+  const centre = tileCenter(drop.tileX, drop.tileY);
+  const limit = SUPPLY_DROP.radius * SUPPLY_DROP.radius;
+  const present = [false, false];
+  for (const entity of state.entities) {
+    if (entity.health <= 0 || DEFINITIONS[entity.kind].behavior !== "combat")
+      continue;
+    const dx = entity.x - centre.x,
+      dy = entity.y - centre.y;
+    if (dx * dx + dy * dy <= limit) present[entity.owner] = true;
+  }
+  if (present[0] === present[1]) return null;
+  return present[0] ? 0 : 1;
+}
+
+/**
+ * Announces, captures and expires supply crates for the tick being
+ * processed. Runs after combat so a unit destroyed this tick neither
+ * captures nor blocks.
+ */
+export function resolveSupplyDrops(state: GameState): void {
+  const tick = state.tick;
+  let drop = state.supplyDrop;
+  if (drop && tick >= drop.landTick + SUPPLY_DROP.lifetimeTicks) {
+    state.supplyDrop = drop = null;
+  }
+  if (!drop && announces(tick)) {
+    const site =
+      VERDANT_DIVIDE_SUPPLY_SITES[
+        nextRandom(state) % VERDANT_DIVIDE_SUPPLY_SITES.length
+      ]!;
+    state.supplyDrop = drop = {
+      tileX: site.tileX,
+      tileY: site.tileY,
+      landTick: tick + SUPPLY_DROP.noticeTicks,
+      holder: null,
+      progress: 0,
+    };
+  }
+  if (!drop || tick < drop.landTick) return;
+  const holder = soleHolder(state, drop);
+  if (holder === null) {
+    drop.holder = null;
+    drop.progress = 0;
+    return;
+  }
+  drop.progress = holder === drop.holder ? drop.progress + 1 : 1;
+  drop.holder = holder;
+  if (drop.progress < SUPPLY_DROP.captureTicks) return;
+  state.players[holder].credits += SUPPLY_DROP.reward;
+  state.supplyDrop = null;
+}
+
+/** The crate's phase and the ticks left until it lands or expires. */
+export function supplyDropPhase(state: Readonly<GameState>): SupplyDropPhase {
+  const drop = state.supplyDrop;
+  if (!drop) return { phase: "none" };
+  if (state.tick < drop.landTick)
+    return { phase: "announced", ticksRemaining: drop.landTick - state.tick };
+  return {
+    phase: "landed",
+    ticksRemaining: drop.landTick + SUPPLY_DROP.lifetimeTicks - state.tick,
+  };
+}
+
+const whole = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
+/**
+ * Fills in no crate for snapshots made before supply drops and rejects a
+ * present record that the simulation could not have produced.
+ */
+export function restoreSupplyDrop(state: GameState): void {
+  if (!Object.hasOwn(state, "supplyDrop")) {
+    state.supplyDrop = null;
+    return;
+  }
+  const drop: unknown = state.supplyDrop;
+  if (drop === null) return;
+  const invalid = () => new Error("Invalid supply drop in snapshot");
+  if (typeof drop !== "object" || Array.isArray(drop)) throw invalid();
+  const { tileX, tileY, landTick, holder, progress } = drop as Record<
+    string,
+    unknown
+  >;
+  if (
+    !whole(tileX) ||
+    !whole(tileY) ||
+    tileX >= state.map.width ||
+    tileY >= state.map.height ||
+    !VERDANT_DIVIDE_SUPPLY_SITES.some(
+      (site) => site.tileX === tileX && site.tileY === tileY,
+    ) ||
+    !whole(landTick) ||
+    landTick < SUPPLY_DROP.firstLandTick ||
+    (landTick - SUPPLY_DROP.firstLandTick) % SUPPLY_DROP.intervalTicks !== 0 ||
+    // Announced on an earlier tick and not yet cleared by expiry.
+    state.tick <= landTick - SUPPLY_DROP.noticeTicks ||
+    state.tick > landTick + SUPPLY_DROP.lifetimeTicks ||
+    (holder !== null && holder !== 0 && holder !== 1) ||
+    !whole(progress) ||
+    progress >= SUPPLY_DROP.captureTicks ||
+    progress > Math.max(0, state.tick - landTick) ||
+    (holder === null) !== (progress === 0)
+  )
+    throw invalid();
+}

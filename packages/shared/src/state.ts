@@ -50,9 +50,23 @@ export interface AirstrikeFlight {
   startTick: number;
 }
 
+/**
+ * An announced or landed supply crate. `holder` is the side that alone has
+ * combat units within the capture radius, and `progress` counts its
+ * consecutive holding ticks.
+ */
+export interface SupplyDrop {
+  tileX: number;
+  tileY: number;
+  landTick: number;
+  holder: PlayerId | null;
+  progress: number;
+}
+
 export interface GameState {
   airstrikes: AirstrikeFlight[];
   mines: CrystalMine[];
+  supplyDrop: SupplyDrop | null;
   version: 1;
   seed: number;
   randomState: number;
