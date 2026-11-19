@@ -14,6 +14,7 @@ import {
   tunnelPoint,
 } from "@bac/content";
 import { applyDamage, type DamageObserver } from "../entities";
+import { shotDamage } from "../damage";
 import { event } from "../events";
 import { distance } from "../geometry";
 import { battleDistance, tunnelEligible } from "../layers";
@@ -221,7 +222,7 @@ export function updateTunnelUnit(
     )[0];
   if (target) {
     if (e.nextAttack <= state.tick) {
-      applyDamage(target, def.damage, observer);
+      applyDamage(target, shotDamage(state, e, target), observer);
       e.nextAttack = state.tick + def.cooldown;
       event(state, "shot", e, target);
       releaseHealPulse(state, e);

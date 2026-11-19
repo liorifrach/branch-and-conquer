@@ -11,3 +11,5 @@ export * from "./airstrikes";
 export * from "./buildings";
 export * from "./healing";
 export * from "./tunnels";
+export * from "./upgrades";
+export * from "./damage";

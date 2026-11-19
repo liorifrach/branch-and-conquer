@@ -4,6 +4,7 @@ import {
   AIRSTRIKE_COST,
   airstrikeDuration,
   DEFINITIONS,
+  UPGRADES,
   tileCenter,
   tunnelLength,
   tunnelPoint,
@@ -166,6 +167,58 @@ describe("tunnel travel and encounters", () => {
     expect(survivors[0]!.tunnel).toBeUndefined();
     expect(survivors[0]!.order.type).toBe("idle");
   });
+
+  it.each([0, 1] as const)(
+    "owner %i's researched Sentinel retains its weapon bonus underground across restore",
+    (owner) => {
+      const g = tunnelGame(owner);
+      const hq = g.s.entities.find(
+        (e) => e.owner === owner && e.kind === "headquarters",
+      )!;
+      expect(
+        submitCommand(g.s, {
+          type: "research",
+          playerId: owner,
+          tick: g.s.tick,
+          headquartersId: hq.id,
+          upgrade: "sentinel-weapons",
+        }).ok,
+      ).toBe(true);
+      advance(g.s, UPGRADES["sentinel-weapons"].researchTicks + 1);
+      const attacker = entrant(g, owner, 0),
+        target = entrant(g, owner === 0 ? 1 : 0, 1);
+      target.unit.nextAttack = 100000;
+      expect(
+        submitCommand(g.s, { ...attacker.command, tick: g.s.tick }).ok,
+      ).toBe(true);
+      expect(submitCommand(g.s, { ...target.command, tick: g.s.tick }).ok).toBe(
+        true,
+      );
+      step(g.s);
+      expect(attacker.unit.tunnel).toBeDefined();
+      expect(target.unit.tunnel).toBeDefined();
+      const copy = restore(serialize(g.s));
+      for (
+        let i = 0;
+        i < 50 && target.unit.health === target.unit.maxHealth;
+        i++
+      ) {
+        step(g.s);
+        step(copy);
+      }
+      expect(target.unit.health).toBe(target.unit.maxHealth - 16);
+      expect(attacker.unit.health).toBe(attacker.unit.maxHealth);
+      expect(
+        g.s.events.some(
+          (e) =>
+            e.type === "shot" &&
+            e.entityId === attacker.unit.id &&
+            e.tunnelId === g.t.id,
+        ),
+      ).toBe(true);
+      expect(hashState(copy)).toBe(hashState(g.s));
+    },
+  );
 
   it("retains Medic healing underground without healing a surface unit at the same coordinates", () => {
     const g = tunnelGame(),
