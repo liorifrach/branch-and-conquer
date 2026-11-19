@@ -20,6 +20,7 @@ import { TILE, type GameState, type Point } from "@bac/shared";
 import { advance } from "./index";
 import { productionExitTiles } from "../../simulation/src/systems/spawn-perimeter";
 import { setOrder } from "../../simulation/src/orders";
+import { occupiedTiles } from "../../simulation/src/systems/movement";
 
 const tile = (p: Point): [number, number] => [
   Math.floor(p.x / TILE),
@@ -60,6 +61,19 @@ describe("pathfinding: A* with diagonal moves (#221)", () => {
     const path = findPath(state, tileCenter(10, 5), tileCenter(17, 8));
     expect(path).toHaveLength(7);
     expect(path.at(-1)).toEqual(tileCenter(17, 8));
+  });
+
+  it("prices a diagonal step at 14 and a straight one at 10", () => {
+    const state = openField();
+    // Eight across and one down: the cheapest route is one diagonal and seven
+    // straight steps (84). Priced like a straight step, a diagonal would make
+    // a zig-zag through several diagonals look just as short.
+    const path = findPath(state, tileCenter(9, 10), tileCenter(17, 11));
+    const diagonals = steps(tileCenter(9, 10), path).filter(
+      ([[x0, y0], [x1, y1]]) => x0 !== x1 && y0 !== y1,
+    ).length;
+    expect(path).toHaveLength(8);
+    expect(diagonals).toBe(1);
   });
 
   it("never cuts the corner of a rock", () => {
@@ -274,6 +288,76 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
     expect(passesThrough(harvester, wall[1]!)).toBe(false);
   });
 
+  it("loses the permission once clear, so the next wall of its own units blocks it again", () => {
+    // Two walls of three idle Sentinels on its way east, 12 tiles apart.
+    const state = openField();
+    const harvester = spawnEntity(state, "harvester", 0, tileCenter(5, 10));
+    harvester.order = { type: "move", destination: tileCenter(30, 10) };
+    const wall = (x: number) =>
+      [9, 10, 11].map((y) => {
+        const sentinel = spawnEntity(state, "soldier", 0, tileCenter(x, y));
+        sentinel.order = { type: "idle" };
+        return sentinel;
+      });
+    const first = wall(8),
+      second = wall(20);
+    const touching = DEFINITIONS.harvester.radius + DEFINITIONS.soldier.radius;
+    const inside = (units: typeof first) =>
+      units.some(
+        (s) => Math.hypot(s.x - harvester.x, s.y - harvester.y) < touching,
+      );
+    let passedFirst = false,
+      clearedFirst = -1,
+      refusedAtSecond = -1,
+      insideSecond = -1;
+    for (let t = 0; t < 800 && harvester.order.type === "move"; t++) {
+      const count = harvester.blockedTicks;
+      step(state);
+      if (inside(first)) passedFirst = true;
+      // Between the walls, after slipping through the first.
+      if (
+        passedFirst &&
+        clearedFirst < 0 &&
+        !inside(first) &&
+        harvester.x > first[0]!.x
+      ) {
+        clearedFirst = state.tick;
+        expect(harvester.blockedTicks).toBe(0);
+        expect(passesThrough(harvester, second[1]!)).toBe(false);
+      }
+      if (
+        clearedFirst > 0 &&
+        refusedAtSecond < 0 &&
+        harvester.blockedTicks === count + 1
+      )
+        refusedAtSecond = state.tick;
+      if (insideSecond < 0 && inside(second)) insideSecond = state.tick;
+    }
+    expect(passedFirst).toBe(true);
+    expect(clearedFirst).toBeGreaterThan(0);
+    // The second wall refuses it before it may overlap any of them.
+    expect(refusedAtSecond).toBeGreaterThan(clearedFirst);
+    expect(insideSecond).toBeGreaterThan(refusedAtSecond);
+    expect(tile(harvester)).toEqual([30, 10]);
+  });
+
+  it("does not count its own Harvesters as obstacles when it replans", () => {
+    const state = openField();
+    const harvester = spawnEntity(state, "harvester", 0, tileCenter(5, 10));
+    spawnEntity(state, "harvester", 0, tileCenter(8, 10));
+    spawnEntity(state, "soldier", 0, tileCenter(8, 12));
+    spawnEntity(state, "harvester", 1, tileCenter(8, 14));
+    const key = (x: number, y: number) => y * state.map.width + x;
+    const occupied = occupiedTiles(state, harvester);
+    expect(occupied.has(key(8, 10))).toBe(false);
+    expect(occupied.has(key(8, 12))).toBe(true);
+    expect(occupied.has(key(8, 14))).toBe(true);
+    // Stuck long enough, it may pass its own Sentinel too.
+    harvester.blockedTicks = HARVESTER_UNSTICK_TICKS;
+    expect(occupiedTiles(state, harvester).has(key(8, 12))).toBe(false);
+    expect(occupiedTiles(state, harvester).has(key(8, 14))).toBe(true);
+  });
+
   it("walks straight through its own side's Harvesters", () => {
     const { harvester, blocked } = walk("own harvesters");
     expect(tile(harvester)).toEqual([12, 10]);
@@ -385,7 +469,13 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
       spawnEntity(state, "soldier", 0, tileCenter(8, y)).order = {
         type: "idle",
       };
-    while (harvester.blockedTicks < HARVESTER_UNSTICK_TICKS) step(state);
+    for (
+      let t = 0;
+      t < 200 && harvester.blockedTicks < HARVESTER_UNSTICK_TICKS;
+      t++
+    )
+      step(state);
+    expect(harvester.blockedTicks).toBe(HARVESTER_UNSTICK_TICKS);
     const copy = restore(serialize(state));
     advance(state, 200);
     advance(copy, 200);

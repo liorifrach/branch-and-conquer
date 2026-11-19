@@ -17,18 +17,21 @@ export const HARVESTER_UNSTICK_TICKS = 10;
  * and only its own side's units:
  * - its own Harvesters, always, so they never queue for one spot at a shared
  *   field (#222);
- * - its own other units (Sentinels, Tanks, Medics, Artillery...) once its
- *   `blockedTicks` reaches HARVESTER_UNSTICK_TICKS, so ordinarily it walks
- *   around them like any unit, but it can't be pinned idle between them (at
- *   a rally point, say).
+ * - its own other units (Sentinels, Tanks, Medics, Artillery...) only while
+ *   its `blockedTicks` is at HARVESTER_UNSTICK_TICKS or more, so ordinarily
+ *   it walks around them like any unit, but it can't be pinned idle between
+ *   them (at a rally point, say). The permission ends as soon as it steps
+ *   forward clear of every unit it was passing.
  * Buildings, enemy units and every other mover never pass. Callers still
  * check terrain and building tiles separately (`walkable`).
  *
  * `blockedTicks` counts the ticks on which `move` refused the unit's forward
  * step, including ticks on which it then sidestepped or backed off instead.
- * A forward step that succeeds leaves it unchanged; it resets to 0 on a new
- * order and whenever the unit replans its path (a new destination tile, an
- * empty path, or 20 blocked ticks).
+ * A forward step that succeeds leaves it unchanged, except that a Harvester
+ * holding the permission resets it to 0 once that step leaves it overlapping
+ * none of its own other units. It also resets to 0 on a new order and
+ * whenever the unit replans its path (a new destination tile, an empty path,
+ * or 20 blocked ticks).
  */
 export function passesThrough(mover: Entity, other: Entity): boolean {
   if (
@@ -97,22 +100,31 @@ export function move(
   const speed = Math.min(DEFINITIONS[entity.kind].speed, length);
   const dx = Math.round(((target.x - entity.x) / Math.max(length, 1)) * speed);
   const dy = Math.round(((target.y - entity.y) / Math.max(length, 1)) * speed);
+  const overlaps = (x: number, y: number, e: Entity): boolean =>
+    e.id !== entity.id &&
+    isUnit(e) &&
+    Math.hypot(e.x - x, e.y - y) <
+      DEFINITIONS[e.kind].radius + DEFINITIONS[entity.kind].radius;
   const canOccupy = (x: number, y: number): boolean => {
     if (!walkable(state, Math.floor(x / TILE), Math.floor(y / TILE)))
       return false;
     return !state.entities.some(
-      (e) =>
-        e.id !== entity.id &&
-        isUnit(e) &&
-        !passesThrough(entity, e) &&
-        Math.hypot(e.x - x, e.y - y) <
-          DEFINITIONS[e.kind].radius + DEFINITIONS[entity.kind].radius,
+      (e) => overlaps(x, y, e) && !passesThrough(entity, e),
     );
   };
   let chosen: Point | null = null;
-  if (canOccupy(entity.x + dx, entity.y + dy))
+  if (canOccupy(entity.x + dx, entity.y + dy)) {
     chosen = { x: entity.x + dx, y: entity.y + dy };
-  else {
+    // Clear of the units it slipped through: walk around them again.
+    if (
+      entity.kind === "harvester" &&
+      entity.blockedTicks >= HARVESTER_UNSTICK_TICKS &&
+      !state.entities.some(
+        (e) => e.kind !== "harvester" && overlaps(chosen!.x, chosen!.y, e),
+      )
+    )
+      entity.blockedTicks = 0;
+  } else {
     // Deterministic sidesteps and backoff let head-on traffic yield without physics timing.
     const sign = entity.id % 2 === 0 ? 1 : -1;
     const offsets = [
