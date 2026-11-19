@@ -48,11 +48,11 @@ export function createBattlefield(): Battlefield {
     [12, 4],
   ];
   const forests: [number, number][] = [
-    [14, 7],
-    [15, 7],
-    [14, 8],
-    [15, 8],
-    [16, 8],
+    [2, 5],
+    [3, 5],
+    [4, 5],
+    [2, 6],
+    [3, 6],
     [4, 21],
     [5, 21],
     [6, 21],
