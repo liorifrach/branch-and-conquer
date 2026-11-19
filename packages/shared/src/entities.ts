@@ -5,6 +5,7 @@ export type EntityKind =
   | "soldier"
   | "artillery"
   | "tank"
+  | "anti-tank-drone"
   | "shielded-sentinel"
   | "harvester"
   | "turret"
@@ -19,6 +20,9 @@ export type UnitKind = Exclude<EntityKind, BuildingKind>;
 
 /** Buildings players can place on the battlefield. */
 export type ConstructibleKind = Exclude<BuildingKind, "headquarters">;
+
+/** The layer an entity occupies. Ground is the default. */
+export type Layer = "ground" | "air";
 
 /** How a weapon's shots interact with armor (see `DAMAGE_PERCENT`). */
 export type WeaponClass = "rifle" | "cannon";
@@ -41,8 +45,9 @@ export interface UnitDefinition {
   name: string;
   description: string;
   category: "unit" | "building";
+  layer?: Layer;
   /** `defense` fires at enemies in range and never moves. */
-  behavior: "combat" | "harvest" | "stationary" | "defense";
+  behavior: "combat" | "harvest" | "stationary" | "defense" | "intercept";
   health: number;
   cost: number;
   buildTicks: number;

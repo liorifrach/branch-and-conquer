@@ -1,5 +1,5 @@
 import type { Entity } from "@bac/shared";
-import { canMove, hasWeapon } from "@bac/content";
+import { canMove, DEFINITIONS } from "@bac/content";
 import { headquarters } from "@bac/simulation";
 import { view, issue } from "../game/session";
 export function stopSelected(): void {
@@ -15,7 +15,12 @@ export function selectedUnits(): Entity[] {
 
 export function selectArmy(): void {
   view.selected = view.state.entities
-    .filter((e) => e.owner === 0 && canMove(e.kind) && hasWeapon(e.kind))
+    .filter(
+      (e) =>
+        e.owner === 0 &&
+        canMove(e.kind) &&
+        DEFINITIONS[e.kind].behavior === "combat",
+    )
     .map((e) => e.id);
 }
 export function selectHeadquarters(): void {

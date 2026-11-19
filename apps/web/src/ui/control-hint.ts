@@ -1,5 +1,5 @@
 import type { Entity } from "@bac/shared";
-import { hasWeapon } from "@bac/content";
+import { DEFINITIONS, hasWeapon } from "@bac/content";
 import { isUnit } from "@bac/simulation";
 import { view } from "../game/session";
 import { settings, updateSettings } from "../settings";
@@ -26,6 +26,11 @@ function nextAction(
       : "Press Esc to leave attack-move, then select your units.";
   if (selected.length === 1 && selected[0]?.kind === "headquarters")
     return "Train units in Base production. Right-click ground to set a rally point for combat units.";
+  if (
+    selected.length > 0 &&
+    selected.every((e) => DEFINITIONS[e.kind].behavior === "intercept")
+  )
+    return "Right-click an enemy Tank to intercept or ground to move. X cancels an order.";
   if (selected.some((e) => isUnit(e) && hasWeapon(e.kind)))
     return "Right-click ground to move or an enemy to attack. E: attack-move. Shift + 1–9: save a group.";
   if (selected.some((e) => e.kind === "harvester"))

@@ -1,7 +1,7 @@
 import { type Entity, type GameCommand, type GameState } from "@bac/shared";
 import {
   canMove,
-  hasWeapon,
+  canAttack,
   DEFINITIONS,
   POPULATION_LIMIT,
   QUEUE_LIMIT,
@@ -84,7 +84,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
         setOrder(entity, { type: "idle" });
         break;
       case "attack":
-        if (hasWeapon(entity.kind))
+        if (canAttack(entity.kind))
           setOrder(entity, { type: "attack", targetId: command.targetId });
         break;
       case "escort":
