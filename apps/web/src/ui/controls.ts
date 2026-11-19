@@ -20,6 +20,7 @@ import { bindControlHint } from "./control-hint";
 import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
+import { bindRestartConfirmation } from "./restart-confirmation";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
   $("download-diagnostics").addEventListener("click", () =>
@@ -36,7 +37,7 @@ export function bindControls(battle: BattleScene): void {
     $("result-screen").hidden = true;
     battle.restart();
   });
-  $("restart-match").addEventListener("click", () => {
+  bindRestartConfirmation(() => {
     // Hide the banner now, like Start and Play again hide their screens, so a
     // second key press cannot reach its still-focused button.
     $("paused-banner").hidden = true;
