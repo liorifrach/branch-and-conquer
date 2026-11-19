@@ -10,6 +10,13 @@ test("high-detail ground and rock art keep their map positions through restart",
   await page.goto("/");
   await page.getByRole("button", { name: "Start skirmish" }).click();
 
+  const toggle = page.locator("#terrain-style");
+  await expect(toggle).toHaveText("Terrain: Classic");
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await toggle.click();
+  await expect(toggle).toHaveText("Terrain: Realistic");
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+
   const inspect = () =>
     page.evaluate(async () => {
       const scenePath = "/src/game/create-renderer.ts";
@@ -67,5 +74,68 @@ test("high-detail ground and rock art keep their map positions through restart",
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.getByRole("button", { name: "Restart skirmish" }).click();
   await checkArt();
+  expect(errors).toEqual([]);
+});
+
+test("terrain style defaults to Classic, switches whole map atomically, and persists", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+
+  const toggle = page.locator("#terrain-style");
+  const inspectRocks = () =>
+    page.evaluate(async () => {
+      const scenePath = "/src/game/create-renderer.ts";
+      const { battle }: { battle: BattleScene } = await import(
+        /* @vite-ignore */ scenePath
+      );
+      const images = battle.children.list.filter(
+        (child): child is Phaser.GameObjects.Image => child.type === "Image",
+      );
+      return {
+        mossRocks: images.filter((i) => i.texture.key === "moss-rocks").length,
+        classicAndCrystals: images.filter((i) => i.texture.key === "terrain-3d")
+          .length,
+      };
+    });
+
+  await expect(toggle).toHaveText("Terrain: Classic");
+  const classicCounts = await inspectRocks();
+  expect(classicCounts.mossRocks).toBe(0);
+  expect(classicCounts.classicAndCrystals).toBeGreaterThan(0);
+
+  await toggle.click();
+  await expect(toggle).toHaveText("Terrain: Realistic");
+  const realisticCounts = await inspectRocks();
+  expect(realisticCounts.mossRocks).toBeGreaterThan(0);
+  expect(realisticCounts.classicAndCrystals).toBeLessThan(
+    classicCounts.classicAndCrystals,
+  );
+
+  // Verify persistence in localStorage and sync with Settings dialog.
+  const stored = await page.evaluate(() =>
+    localStorage.getItem("bac-settings"),
+  );
+  expect(JSON.parse(stored!).terrainStyle).toBe("realistic");
+
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(
+    page.locator('input[name="terrain-style"][value="realistic"]'),
+  ).toBeChecked();
+  await page.locator('input[name="terrain-style"][value="classic"]').click();
+  await expect(toggle).toHaveText("Terrain: Classic");
+  const backToClassic = await inspectRocks();
+  expect(backToClassic.mossRocks).toBe(0);
+  expect(backToClassic.classicAndCrystals).toBe(
+    classicCounts.classicAndCrystals,
+  );
+  const storedAfter = await page.evaluate(() =>
+    localStorage.getItem("bac-settings"),
+  );
+  expect(JSON.parse(storedAfter!).terrainStyle).toBe("classic");
   expect(errors).toEqual([]);
 });
