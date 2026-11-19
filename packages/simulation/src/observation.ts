@@ -98,7 +98,20 @@ export function observe(
       ...state.map,
       deposits: state.map.deposits.filter(seen),
     },
-    entities: state.entities.filter((e) => canObserve(state, player, e)),
+    entities: state.entities
+      .filter((e) => canObserve(state, player, e))
+      .map((e) => {
+        // Own units remember who shot them; keep that id only while the
+        // attacker itself is observable, so it reveals nothing hidden.
+        const attacker =
+          e.lastAttackerId === null
+            ? undefined
+            : state.entities.find((a) => a.id === e.lastAttackerId);
+        return e.lastAttackerId === null ||
+          (attacker && canObserve(state, player, attacker))
+          ? e
+          : { ...e, lastAttackerId: null, lastAttackedTick: -1 };
+      }),
     mines: state.mines.filter(
       (m) => m.owner === player || inBuildArea(state, player, m.tileX, m.tileY),
     ),

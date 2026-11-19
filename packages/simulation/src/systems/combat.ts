@@ -72,8 +72,8 @@ export function fireShot(
 }
 
 /**
- * The living enemy that shot `entity` within the last `RETALIATION_TICKS`,
- * if any. Only consulted when no enemy is inside the unit's own search
+ * The living enemy that shot `entity` within the last `RETALIATION_TICKS`
+ * and that its owner can observe, if any. Only consulted when no enemy is inside the unit's own search
  * range, so it lets units answer longer-ranged attackers without changing
  * which target they pick in an ordinary fight.
  */
@@ -90,7 +90,9 @@ export function retaliationTarget(
     (e) =>
       e.id === entity.lastAttackerId &&
       e.owner !== entity.owner &&
-      e.health > 0,
+      e.health > 0 &&
+      // Same rule as an attack order: never chase onto unexplored ground.
+      canObserve(state, entity.owner, e),
   );
 }
 

@@ -2,18 +2,25 @@ import { describe, expect, it } from "vitest";
 import {
   createGame,
   hashState,
+  observe,
   restore,
   serialize,
   spawnEntity,
   step,
+  submitCommand,
 } from "@bac/simulation";
-import type { GameState, PlayerId } from "@bac/shared";
+import type { Entity, GameState, PlayerId, Point } from "@bac/shared";
 import { RETALIATION_TICKS, tileCenter } from "@bac/content";
 import { advance } from "./index";
+import { exploreAll } from "./explore";
 
-/** Headquarters only, so no other unit interferes with the duel. */
-function emptyField(): GameState {
+/**
+ * Headquarters only, map explored by both sides: these scenarios measure
+ * retaliation, not scouting (fog cases below start unexplored).
+ */
+function emptyField(explored = true): GameState {
   const state = createGame(1);
+  if (explored) exploreAll(state);
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
   return state;
 }
@@ -24,8 +31,8 @@ const other = (owner: PlayerId): PlayerId => (owner === 0 ? 1 : 0);
  * A Sentinel (range 3000) and an enemy Tank (range 3500) 3500 apart: the
  * Tank can shoot the Sentinel, the Sentinel cannot shoot back from there.
  */
-function outranged(owner: PlayerId) {
-  const state = emptyField();
+function outranged(owner: PlayerId, explored = true) {
+  const state = emptyField(explored);
   const sentinel = spawnEntity(state, "soldier", owner, tileCenter(15, 10));
   const tank = spawnEntity(state, "tank", other(owner), {
     x: sentinel.x + 3500,
@@ -37,27 +44,49 @@ function outranged(owner: PlayerId) {
 const alive = (state: GameState, id: number) =>
   state.entities.find((e) => e.id === id);
 
+/** The player's own order to `unit`: Stop, or a move to `destination`. */
+const order = (state: GameState, unit: Entity, destination?: Point) =>
+  submitCommand(
+    state,
+    destination
+      ? {
+          type: "move",
+          playerId: unit.owner,
+          tick: state.tick,
+          entityIds: [unit.id],
+          destination,
+        }
+      : {
+          type: "stop",
+          playerId: unit.owner,
+          tick: state.tick,
+          entityIds: [unit.id],
+        },
+  );
+
 describe("retaliation against attackers beyond weapon range", () => {
   it.each([0, 1] as const)(
     "an idle Sentinel of player %i closes in on an outranging Tank and fires back",
     (owner) => {
       const { state, sentinel, tank } = outranged(owner);
-      const start = { x: sentinel.x, y: sentinel.y };
+      const start = sentinel.x;
       advance(state, 40);
       const after = alive(state, sentinel.id);
       // Before the fix it stood still and died after 46 ticks with the Tank untouched.
       expect(after).toBeDefined();
-      expect(after!.x).toBeGreaterThan(start.x);
+      expect(after!.x).toBeGreaterThan(start);
       expect(after!.order.type).toBe("idle");
       expect(after!.lastAttackerId).toBe(tank.id);
       expect(alive(state, tank.id)!.health).toBeLessThan(tank.maxHealth);
     },
   );
 
-  it("an idle Sentinel advances on long-range Artillery instead of dying in place", () => {
+  it("an idle Sentinel advances on spotted long-range Artillery instead of dying in place", () => {
     const state = emptyField();
     const sentinel = spawnEntity(state, "soldier", 0, tileCenter(10, 10));
     const artillery = spawnEntity(state, "artillery", 1, tileCenter(19, 10));
+    // Red's spotter sees the Sentinel (sight 5000) without reaching it (3000).
+    spawnEntity(state, "soldier", 1, tileCenter(10, 14));
     const gap = () => artillery.x - alive(state, sentinel.id)!.x;
     const before = gap();
     advance(state, 2);
@@ -66,7 +95,7 @@ describe("retaliation against attackers beyond weapon range", () => {
     expect(gap()).toBeLessThan(before - 2000);
   });
 
-  it("an attack-moving Sentinel answers Artillery beyond its search range", () => {
+  it("an attack-moving Sentinel answers a hit from beyond its search range", () => {
     const state = emptyField();
     const sentinel = spawnEntity(state, "soldier", 0, tileCenter(10, 10));
     // Attack-move searches 2000 beyond the 3000 range; Artillery is 8000 away.
@@ -78,11 +107,26 @@ describe("retaliation against attackers beyond weapon range", () => {
       type: "attack-move",
       destination: { x: sentinel.x, y: sentinel.y - 8000 },
     };
-    advance(state, 2);
+    // A hit received while advancing (the Artillery case above shows a real one).
+    sentinel.lastAttackerId = artillery.id;
+    sentinel.lastAttackedTick = state.tick;
     advance(state, 40);
     const after = alive(state, sentinel.id)!;
     expect(after.order.type).toBe("attack-move");
     expect(artillery.x - after.x).toBeLessThan(8000 - 1500);
+  });
+
+  it("an idle Sentinel answers a Turret that outranges it", () => {
+    const state = emptyField();
+    const sentinel = spawnEntity(state, "soldier", 0, tileCenter(15, 10));
+    const turret = spawnEntity(state, "turret", 1, {
+      x: sentinel.x + 3700,
+      y: sentinel.y,
+    });
+    const start = sentinel.x;
+    advance(state, 20);
+    expect(alive(state, sentinel.id)?.x).toBeGreaterThan(start);
+    expect(alive(state, sentinel.id)?.lastAttackerId).toBe(turret.id);
   });
 
   it("an ordinary move order keeps the player's intent and does not chase", () => {
@@ -104,7 +148,8 @@ describe("retaliation against attackers beyond weapon range", () => {
     spawnEntity(state, "tank", 1, { x: sentinel.x + 3500, y: sentinel.y });
     const start = sentinel.x;
     advance(state, 30);
-    expect(alive(state, sentinel.id)?.x ?? start).toBe(start);
+    expect(alive(state, sentinel.id)).toBeDefined();
+    expect(alive(state, sentinel.id)!.x).toBe(start);
   });
 
   it("an enemy inside the unit's own range is still chosen before the remembered attacker", () => {
@@ -132,13 +177,27 @@ describe("retaliation against attackers beyond weapon range", () => {
     expect(alive(state, sentinel.id)!.x).toBe(start);
   });
 
-  it("ignores a remembered attacker that has since been destroyed", () => {
+  it.each([
+    [
+      "removed",
+      (state: GameState, tank: Entity) => {
+        state.entities = state.entities.filter((e) => e.id !== tank.id);
+      },
+    ],
+    [
+      "at zero health this tick",
+      (_: GameState, tank: Entity) => {
+        tank.health = 0;
+      },
+    ],
+  ])("ignores a remembered attacker that is %s", (_, kill) => {
     const { state, sentinel, tank } = outranged(0);
+    tank.x = sentinel.x + 4500;
     sentinel.lastAttackerId = tank.id;
     sentinel.lastAttackedTick = state.tick;
-    state.entities = state.entities.filter((e) => e.id !== tank.id);
+    kill(state, tank);
     const start = sentinel.x;
-    advance(state, 20);
+    step(state);
     expect(alive(state, sentinel.id)!.x).toBe(start);
   });
 
@@ -150,6 +209,76 @@ describe("retaliation against attackers beyond weapon range", () => {
     expect(sentinel.health).toBeLessThan(sentinel.maxHealth);
     expect(sentinel.lastAttackerId).toBeNull();
   });
+});
+
+describe("the player's orders end a chase", () => {
+  it.each([0, 1] as const)(
+    "Stop during a chase keeps a unit of player %i in place",
+    (owner) => {
+      const { state, sentinel } = outranged(owner);
+      // Stop right after the first hit, while the Tank is still out of reach.
+      advance(state, 2);
+      expect(alive(state, sentinel.id)!.lastAttackerId).not.toBeNull();
+      expect(order(state, sentinel).ok).toBe(true);
+      step(state);
+      const held = sentinel.x;
+      advance(state, 5);
+      // The Tank keeps firing, which is a new hit, but not before its reload.
+      expect(alive(state, sentinel.id)!.x).toBe(held);
+    },
+  );
+
+  it("a retreat that ends inside the memory window does not turn back", () => {
+    const { state, sentinel, tank } = outranged(0);
+    advance(state, 3);
+    const destination = { x: sentinel.x - 3000, y: sentinel.y };
+    expect(order(state, sentinel, destination).ok).toBe(true);
+    // The retreat finishes well within RETALIATION_TICKS of the last hit.
+    advance(state, 60);
+    const after = alive(state, sentinel.id)!;
+    expect(after.order.type).toBe("idle");
+    advance(state, 40);
+    // Out of the Tank's range, nothing new hits it, so it stays put.
+    expect(alive(state, sentinel.id)!.x).toBe(after.x);
+    expect(tank.x).toBeGreaterThan(after.x + 3500);
+  });
+});
+
+describe("retaliation under fog of war", () => {
+  it.each([0, 1] as const)(
+    "a unit of player %i does not chase an attacker on unexplored ground",
+    (owner) => {
+      const { state, sentinel, tank } = outranged(owner, false);
+      sentinel.lastAttackerId = tank.id;
+      sentinel.lastAttackedTick = state.tick;
+      tank.x = sentinel.x + 9000;
+      const start = sentinel.x;
+      advance(state, 10);
+      expect(alive(state, sentinel.id)!.x).toBe(start);
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "player %i's observation hides the id of an attacker it cannot see",
+    (owner) => {
+      const { state, sentinel, tank } = outranged(owner, false);
+      sentinel.lastAttackerId = tank.id;
+      sentinel.lastAttackedTick = state.tick;
+      tank.x = sentinel.x + 9000;
+      const own = observe(state, owner).entities.find(
+        (e) => e.id === sentinel.id,
+      )!;
+      expect(own.lastAttackerId).toBeNull();
+      expect(own.lastAttackedTick).toBe(-1);
+      // The authoritative state is unchanged, and an explored attacker shows.
+      expect(sentinel.lastAttackerId).toBe(tank.id);
+      exploreAll(state);
+      expect(
+        observe(state, owner).entities.find((e) => e.id === sentinel.id)!
+          .lastAttackerId,
+      ).toBe(tank.id);
+    },
+  );
 });
 
 describe("retaliation snapshots", () => {

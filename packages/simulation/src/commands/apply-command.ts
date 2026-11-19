@@ -74,6 +74,12 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     .filter(
       (e): e is Entity => !!e && e.owner === command.playerId && isUnit(e),
     );
+  // A new order is the player's decision: forget the last attacker, so a
+  // unit that was told to stop or to retreat does not turn back to chase it.
+  for (const entity of entities) {
+    entity.lastAttackerId = null;
+    entity.lastAttackedTick = -1;
+  }
   if (command.type === "move" || command.type === "attack-move")
     return applyMoveOrders(state, command, entities);
   for (const entity of entities) {
