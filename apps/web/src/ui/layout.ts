@@ -9,6 +9,10 @@ import { resultScreen } from "./result-screen";
 import { fullscreenButton } from "./fullscreen";
 import { settingsDialog } from "./settings-dialog";
 import { almanacDialog } from "./almanac";
+import { researchButton } from "./research-button";
+import { damageStat } from "./selection-damage";
+import { classesStat } from "./selection-classes";
+import { SELECT_ARMY_SHORTCUT } from "../input/action-shortcuts";
 import { cameraControlsMarkup } from "./camera-controls";
 import { idleHarvestersButton } from "./idle-harvesters-button";
 export function mountLayout(root: HTMLElement): void {
@@ -36,7 +40,7 @@ export function mountLayout(root: HTMLElement): void {
     <aside class="sidebar" aria-label="Command panel">
       <div class="sidebar-header"><span class="eyebrow">BLUE COMMAND</span></div>
       <section class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><h2>Break their command.</h2><p>Destroy red HQ · Protect harvesters.</p></div></section>
-      <button id="select-army" class="army-button">Select combat units <span id="army-count">03</span></button>
+      <button id="select-army" class="army-button">Select combat units <kbd>${SELECT_ARMY_SHORTCUT}</kbd><span id="army-count">03</span></button>
       <section class="selection-panel">
         <div class="selection-overview">
           <div class="portrait-wrap"><canvas id="portrait" hidden></canvas><span id="portrait-placeholder">⌖</span><span class="portrait-team">BLUE</span></div>
@@ -49,7 +53,9 @@ export function mountLayout(root: HTMLElement): void {
             <div id="shield-track" class="health-track shield-track" hidden><span id="shield-fill"></span></div>
           </div>
         </div>
-        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button><button id="airstrike" aria-pressed="false" hidden><span>Airstrike</span><span>◆ ${AIRSTRIKE_COST}</span></button>${buildButtons()}${returnCargoButton()}${sellButton()}</div>
+        ${damageStat()}
+        ${classesStat()}
+        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button><button id="airstrike" aria-pressed="false" hidden><span>Airstrike</span><span>◆ ${AIRSTRIKE_COST}</span></button>${researchButton()}${buildButtons()}${returnCargoButton()}${sellButton()}</div>
       </section>
       <section class="production-panel">
         <div class="section-heading"><h2>Base production</h2><span id="population">4 / 60</span></div>
