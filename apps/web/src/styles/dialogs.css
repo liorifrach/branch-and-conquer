@@ -231,6 +231,62 @@
   margin: 6px 0 0;
   color: #94a785;
 }
+dialog {
+  width: 490px;
+  max-height: 85dvh;
+  overflow: auto;
+  background: #19251d;
+  color: #dce3d5;
+  border: 1px solid #8da37666;
+  border-radius: 4px;
+  padding: 25px;
+}
+dialog::backdrop {
+  background: #08110b99;
+  backdrop-filter: blur(3px);
+}
+dialog .section-heading h2 {
+  font-size: 25px;
+  font-family: "Barlow Condensed", Arial, sans-serif;
+}
+dialog p {
+  font-size: 12px;
+  line-height: 1.7;
+  color: #aabb9f;
+}
+dialog dl {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  font-size: 11px;
+  row-gap: 12px;
+  margin: 22px 0;
+}
+dialog dt {
+  color: #d0dfb8;
+}
+dialog dd {
+  margin: 0;
+  color: #91a785;
+}
+
+.support-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 20px;
+  align-items: center;
+}
+.support-actions a {
+  color: var(--accent);
+  font-size: 12px;
+}
+.support-actions button {
+  margin: 0;
+}
+.build-information {
+  font-family: monospace;
+  overflow-wrap: anywhere;
+}
 .best-celebration {
   margin: 6px 0 0;
   padding: 6px 10px;

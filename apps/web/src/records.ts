@@ -231,8 +231,9 @@ export function saveRecords(
   records: readonly MatchRecord[],
   store: RecordStore | undefined,
 ): boolean {
+  if (!store) return false;
   try {
-    store!.setItem(RECORDS_KEY, JSON.stringify(records));
+    store.setItem(RECORDS_KEY, JSON.stringify(records));
     return true;
   } catch {
     return false;
@@ -241,8 +242,9 @@ export function saveRecords(
 
 /** Removes every stored record; returns false when storage refuses. */
 export function clearRecords(store: RecordStore | undefined): boolean {
+  if (!store) return false;
   try {
-    store!.removeItem(RECORDS_KEY);
+    store.removeItem(RECORDS_KEY);
     return true;
   } catch {
     return false;

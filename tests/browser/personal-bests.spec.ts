@@ -232,3 +232,41 @@ test("the result screen still works when storage refuses records", async ({
   await expect(page.locator("#result-screen")).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+/**
+ * The personal bests styles share dialogs.css with every dialog. An earlier
+ * head of this change deleted the shared dialog rules (review on #174), and
+ * the result-card checks above could not see it, so check two other dialogs
+ * keep their dark, narrow look.
+ */
+test("the shared dialog styles still apply to the Field manual and Settings", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__BAC__);
+  const look = (id: string) =>
+    page.locator(`#${id}`).evaluate((dialog) => {
+      const style = getComputedStyle(dialog);
+      return {
+        background: style.backgroundColor,
+        border: style.borderTopWidth,
+        width: dialog.getBoundingClientRect().width,
+      };
+    });
+  const expected = {
+    background: "rgb(25, 37, 29)",
+    border: "1px",
+  };
+
+  await page.getByRole("button", { name: "How to play" }).first().click();
+  await expect(page.locator("#help-dialog")).toBeVisible();
+  const manual = await look("help-dialog");
+  expect(manual).toMatchObject(expected);
+  expect(manual.width).toBeLessThanOrEqual(520);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#help-dialog")).toBeHidden();
+
+  await page.getByRole("button", { name: "Settings" }).first().click();
+  await expect(page.locator("#settings-dialog")).toBeVisible();
+  expect(await look("settings-dialog")).toMatchObject(expected);
+});
