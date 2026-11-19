@@ -432,8 +432,12 @@ describe("fog of war: orders on unexplored ground", () => {
     expect(shot).toBeDefined();
     expect(canObserve(state, 0, tower)).toBe(false);
     const seen = observe(state, 0).events.filter((e) => e.type === "shot");
+    // Main's rifle-hit details would name the tower, so they are dropped.
+    expect(shot!.hit?.shooterKind).toBe("sniper-tower");
+    const plain = { ...shot! };
+    delete plain.hit;
     expect(seen).toEqual([
-      { ...shot, from: shot!.to, entityId: HIDDEN_SOURCE },
+      { ...plain, from: shot!.to, entityId: HIDDEN_SOURCE },
     ]);
     expect(state.entities.some((e) => e.id === HIDDEN_SOURCE)).toBe(false);
     // Red, who fired, still sees the whole shot.

@@ -65,7 +65,8 @@ export function canObserve(
  *   explored tile. An end on unexplored ground is moved onto the visible end,
  *   and a hidden origin also loses its shooter id (0, never an entity id), so
  *   a shot from the shroud is seen and heard landing without revealing where
- *   it came from or what fired it.
+ *   it came from or what fired it. Either way the shot loses its hit
+ *   details (shooter and target kind and id), drawing as a plain shot.
  *
  * Once the match has ended, nothing is hidden any more: both players see the
  * whole battlefield, every entity, mine and event, as the result screen's
@@ -107,8 +108,11 @@ export function observe(
       const from = seen(e.from),
         to = seen(e.to);
       if (from && to) return [e];
-      if (from) return [{ ...e, to: e.from }];
-      if (to) return [{ ...e, from: e.to, entityId: HIDDEN_SOURCE }];
+      // A shot's hit details name both ends, so they go with either one.
+      const bare = { ...e };
+      delete bare.hit;
+      if (from) return [{ ...bare, to: e.from }];
+      if (to) return [{ ...bare, from: e.to, entityId: HIDDEN_SOURCE }];
       return [];
     }),
     airstrikes: state.airstrikes.filter(

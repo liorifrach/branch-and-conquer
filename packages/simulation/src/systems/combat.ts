@@ -45,6 +45,30 @@ export function nearestEnemy(
     )[0];
 }
 
+/** Apply the shot and record the shield response before another attacker can fire. */
+export function fireShot(
+  state: GameState,
+  attacker: Entity,
+  target: Entity,
+  observer?: DamageObserver,
+): void {
+  const def = DEFINITIONS[attacker.kind];
+  const shield = target.shield;
+  applyDamage(target, shotDamage(state, attacker, target), observer);
+  attacker.nextAttack = state.tick + def.cooldown;
+  event(state, "shot", attacker, target, {
+    shooterKind: attacker.kind,
+    targetId: target.id,
+    targetKind: target.kind,
+    shield:
+      shield === target.shield
+        ? "none"
+        : target.shield > 0
+          ? "absorbed"
+          : "broken",
+  });
+}
+
 export function updateCombatUnit(
   state: GameState,
   entity: Entity,
@@ -89,9 +113,7 @@ export function updateCombatUnit(
       // but holds fire until its side currently sees the target.
       const clear = !def.needsSpotter || spotted(state, entity.owner, target);
       if (clear && entity.nextAttack <= state.tick) {
-        applyDamage(target, shotDamage(state, entity, target), observer);
-        entity.nextAttack = state.tick + def.cooldown;
-        event(state, "shot", entity, target);
+        fireShot(state, entity, target, observer);
         releaseHealPulse(state, entity);
       }
     } else move(state, entity, target);
