@@ -64,12 +64,10 @@ test("high-detail ground and rock art keep their map positions through restart",
 
   const checkArt = async () => {
     const art = await inspect();
-    test
-      .info()
-      .annotations.push({
-        type: "ground texture",
-        description: art.ground.join(" × ") + " (density " + art.density + ")",
-      });
+    test.info().annotations.push({
+      type: "ground texture",
+      description: art.ground.join(" × ") + " (density " + art.density + ")",
+    });
     expect(art.logical).toEqual([72 * 40, 48 * 40]);
     expect(art.ground).toEqual([
       ...art.logical.map((n) => n * art.density),
