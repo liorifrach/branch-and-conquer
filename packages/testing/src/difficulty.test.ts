@@ -128,15 +128,41 @@ describe("opponent difficulty and snapshot persistence", () => {
 
   it("does not double-reserve turret cost on the build tick and does not stall when no legal site exists", () => {
     const state = createGame(2026, "hard");
+    const redHome = tileOf(headquarters(state, 1)!);
     // Satisfy Hard's turret prerequisites (3 harvesters, 9 fighters with Tanks
     // and Medics already balanced so next production is a Sentinel).
-    spawnEntity(state, "harvester", 1, tileCenter(32, 11));
-    spawnEntity(state, "harvester", 1, tileCenter(32, 17));
+    spawnEntity(
+      state,
+      "harvester",
+      1,
+      tileCenter(redHome.tileX - 2, redHome.tileY - 2),
+    );
+    spawnEntity(
+      state,
+      "harvester",
+      1,
+      tileCenter(redHome.tileX - 2, redHome.tileY + 3),
+    );
     for (let i = 0; i < 3; i++)
-      spawnEntity(state, "tank", 1, tileCenter(31, 11 + i));
-    spawnEntity(state, "medic", 1, tileCenter(31, 15));
+      spawnEntity(
+        state,
+        "tank",
+        1,
+        tileCenter(redHome.tileX - 4, redHome.tileY - 1 + i),
+      );
+    spawnEntity(
+      state,
+      "medic",
+      1,
+      tileCenter(redHome.tileX - 4, redHome.tileY + 2),
+    );
     for (let i = 0; i < 2; i++)
-      spawnEntity(state, "soldier", 1, tileCenter(31, 16 + i));
+      spawnEntity(
+        state,
+        "soldier",
+        1,
+        tileCenter(redHome.tileX - 4, redHome.tileY + 3 + i),
+      );
     // Mark research already complete so surplus goes directly to unit + turret.
     state.players[1].upgrades["sentinel-weapons"] = 0;
 
@@ -172,13 +198,38 @@ describe("opponent difficulty and snapshot persistence", () => {
         }
       }
     }
-    spawnEntity(blocked, "harvester", 1, tileCenter(32, 11));
-    spawnEntity(blocked, "harvester", 1, tileCenter(32, 17));
+    spawnEntity(
+      blocked,
+      "harvester",
+      1,
+      tileCenter(home.tileX - 2, home.tileY - 2),
+    );
+    spawnEntity(
+      blocked,
+      "harvester",
+      1,
+      tileCenter(home.tileX - 2, home.tileY + 3),
+    );
     for (let i = 0; i < 3; i++)
-      spawnEntity(blocked, "tank", 1, tileCenter(31, 11 + i));
-    spawnEntity(blocked, "medic", 1, tileCenter(31, 15));
+      spawnEntity(
+        blocked,
+        "tank",
+        1,
+        tileCenter(home.tileX - 4, home.tileY - 1 + i),
+      );
+    spawnEntity(
+      blocked,
+      "medic",
+      1,
+      tileCenter(home.tileX - 4, home.tileY + 2),
+    );
     for (let i = 0; i < 2; i++)
-      spawnEntity(blocked, "soldier", 1, tileCenter(31, 16 + i));
+      spawnEntity(
+        blocked,
+        "soldier",
+        1,
+        tileCenter(home.tileX - 4, home.tileY + 3 + i),
+      );
     blocked.players[1].upgrades["sentinel-weapons"] = 0;
     blocked.players[1].credits =
       DEFINITIONS.soldier.cost + UPGRADES["sentinel-weapons"].cost;
@@ -220,12 +271,11 @@ describe("opponent difficulty and snapshot persistence", () => {
     const guardedHarvester = state.entities.find(
       (e) => e.owner === 0 && e.kind === "harvester",
     )!;
-    const exposedHarvester = spawnEntity(
-      state,
-      "harvester",
-      0,
-      tileCenter(14, 21),
-    );
+    const blueExpansion = state.map.deposits.find((d) => d.id === 5)!;
+    const exposedHarvester = spawnEntity(state, "harvester", 0, {
+      x: blueExpansion.x,
+      y: blueExpansion.y + 1000,
+    });
     // Blue's 3 starting Sentinels are near guardedHarvester, leaving exposedHarvester unguarded.
     const choice = chooseRaidTarget(state, 1, redHq, blueHq, blueHq);
     expect(choice.raidingHarvesters).toBe(true);
@@ -280,11 +330,12 @@ describe("opponent difficulty and snapshot persistence", () => {
 
   it("hard repairs damaged defensive towers using legal commands and costs", () => {
     const repairState = createGame(2026, "hard");
+    const redHome = tileOf(headquarters(repairState, 1)!);
     const damagedTurret = spawnEntity(
       repairState,
       "turret",
       1,
-      tileCenter(31, 12),
+      tileCenter(redHome.tileX - 3, redHome.tileY + 2),
     );
     damagedTurret.construction = 0;
     damagedTurret.health = Math.floor(damagedTurret.maxHealth * 0.5);
@@ -306,7 +357,14 @@ describe("opponent difficulty and snapshot persistence", () => {
     state.explored[1] = state.explored[1].map(() => 1);
     const redHq = headquarters(state, 1)!;
     const blueHq = headquarters(state, 0)!;
-    const blueTurret = spawnEntity(state, "turret", 0, tileCenter(9, 13));
+    const redHome = tileOf(redHq);
+    const blueHome = tileOf(blueHq);
+    const blueTurret = spawnEntity(
+      state,
+      "turret",
+      0,
+      tileCenter(blueHome.tileX + 4, blueHome.tileY - 1),
+    );
     blueTurret.construction = 0;
 
     const turtle = assessEnemyTurtle(state, 1, blueHq);
@@ -314,10 +372,25 @@ describe("opponent difficulty and snapshot persistence", () => {
     expect(turtle.enemyTowers).toBe(1);
 
     // With 3 harvesters and 6 fighters against a turtler, Hard expands to a 4th Harvester.
-    spawnEntity(state, "harvester", 1, tileCenter(32, 11));
-    spawnEntity(state, "harvester", 1, tileCenter(32, 17));
+    spawnEntity(
+      state,
+      "harvester",
+      1,
+      tileCenter(redHome.tileX - 2, redHome.tileY - 2),
+    );
+    spawnEntity(
+      state,
+      "harvester",
+      1,
+      tileCenter(redHome.tileX - 2, redHome.tileY + 3),
+    );
     for (let i = 0; i < 3; i++)
-      spawnEntity(state, "soldier", 1, tileCenter(31, 11 + i));
+      spawnEntity(
+        state,
+        "soldier",
+        1,
+        tileCenter(redHome.tileX - 4, redHome.tileY - 1 + i),
+      );
     const harvesters = state.entities.filter(
       (e) => e.owner === 1 && e.kind === "harvester",
     );
@@ -345,8 +418,13 @@ describe("opponent difficulty and snapshot persistence", () => {
       ),
     ).toBe(false);
 
-    // Friendly Artillery stays in Red territory and targets Blue's defensive Turret.
-    const artillery = spawnEntity(state, "artillery", 1, tileCenter(31, 14));
+    // Friendly Artillery targets Blue's defensive Turret at standoff range.
+    const artillery = spawnEntity(
+      state,
+      "artillery",
+      1,
+      tileCenter(redHome.tileX - 3, redHome.tileY + 2),
+    );
     const orders = planArtilleryOrders(
       state,
       { playerId: 1, tick: state.tick },
@@ -365,16 +443,26 @@ describe("opponent difficulty and snapshot persistence", () => {
   it("hard never acquires hidden information under fog of war", () => {
     const state = createGame(2026, "hard");
     const hidden = restore(serialize(state));
+    const blueHome = tileOf(headquarters(hidden, 0)!);
+    const blueExpansion = hidden.map.deposits.find((d) => d.id === 5)!;
     // Add hidden enemy Turrets, Harvesters, and Tanks in Blue's unexplored base.
-    const hiddenTurret = spawnEntity(hidden, "turret", 0, tileCenter(9, 13));
-    hiddenTurret.construction = 0;
-    const hiddenHarvester = spawnEntity(
+    const hiddenTurret = spawnEntity(
       hidden,
-      "harvester",
+      "turret",
       0,
-      tileCenter(14, 21),
+      tileCenter(blueHome.tileX + 4, blueHome.tileY - 1),
     );
-    const hiddenTank = spawnEntity(hidden, "tank", 0, tileCenter(8, 13));
+    hiddenTurret.construction = 0;
+    const hiddenHarvester = spawnEntity(hidden, "harvester", 0, {
+      x: blueExpansion.x,
+      y: blueExpansion.y + 1000,
+    });
+    const hiddenTank = spawnEntity(
+      hidden,
+      "tank",
+      0,
+      tileCenter(blueHome.tileX + 3, blueHome.tileY - 1),
+    );
     expect(canObserve(hidden, 1, hiddenTurret)).toBe(false);
     expect(canObserve(hidden, 1, hiddenHarvester)).toBe(false);
     expect(canObserve(hidden, 1, hiddenTank)).toBe(false);

@@ -82,8 +82,10 @@ function artilleryTargetPriority(target: Entity, hq: Entity): number {
 }
 
 /**
- * Directs friendly Artillery to bombard high-value targets from friendly
- * territory without marching Artillery into close-range combat.
+ * Directs friendly Artillery to bombard high-value targets from maximum
+ * standoff range without marching into close-range combat. Targets already in
+ * range are prioritized first; on larger maps, Artillery advances only until
+ * it enters its 32-tile standoff range.
  */
 export function planArtilleryOrders(
   state: Readonly<GameState>,
@@ -101,14 +103,13 @@ export function planArtilleryOrders(
   const grouped = new Map<number, number[]>();
 
   for (const gun of artilleryUnits) {
+    const byPriority = (a: Entity, b: Entity) =>
+      artilleryTargetPriority(a, hq) - artilleryTargetPriority(b, hq) ||
+      a.id - b.id;
     const inReach = enemies
       .filter((e) => distance(gun, e) <= range + DEFINITIONS[e.kind].radius)
-      .sort(
-        (a, b) =>
-          artilleryTargetPriority(a, hq) - artilleryTargetPriority(b, hq) ||
-          a.id - b.id,
-      );
-    const target = inReach[0];
+      .sort(byPriority);
+    const target = inReach[0] ?? [...enemies].sort(byPriority)[0];
     if (!target) continue;
     if (gun.order.type === "attack" && gun.order.targetId === target.id)
       continue;
