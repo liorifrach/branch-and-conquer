@@ -71,6 +71,9 @@ const SOLDIER_WEAPONS = [
  * - `facing`: screen angle the model's front points at; `forward`: extra yaw
  *   if the model's front is not +Z; `yaw`: a fixed yaw instead of `facing`.
  * - `pose`: animation clip and moment (0..1); `hide`: node names not drawn.
+ * - `replace`: one or more `{ node, with, offset }`: draws the prop `with`
+ *   from props.js in place of the model's part `node` (hidden), on the same
+ *   bone, shifted by `offset` ([x, y, z] in that node's units).
  * - `recolor`: "green", "depleted" or "stone", applied to the rendered
  *   pixels.
  */
@@ -108,6 +111,29 @@ export const SHEETS = {
       size: 1,
       pose: { clip: "Idle_Shoot", time: 0 },
       hide: ["AK", ...SOLDIER_WEAPONS.filter((name) => name !== "Pistol")],
+    }),
+  },
+  // The Sentinel's model and pose with an RPG-7 resting on the right
+  // shoulder instead of the rifle and a team-colored bandana instead of the
+  // helmet (both built in props.js).
+  "rpg-soldier": {
+    frame: 96,
+    half: 0.72,
+    lookAt: 0.5,
+    teams: true,
+    paint: "Character_Main",
+    ring: 17,
+    shadow: 19,
+    frames: directions({
+      model: "soldier",
+      fit: "height",
+      size: 1,
+      pose: { clip: "Idle_Shoot", time: 0 },
+      hide: ["AK", ...SOLDIER_WEAPONS],
+      replace: [
+        { node: "RocketLauncher", with: "rpg7", offset: [-3.1, 1.9, 0.8] },
+        { node: "Head", with: "bandana" },
+      ],
     }),
   },
   harvester: {

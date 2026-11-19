@@ -1,3 +1,4 @@
+import type { TargetRule } from "./targets";
 import type { EntityKind, UnitDefinition } from "@bac/shared";
 
 export function validateDefinitions(
@@ -55,5 +56,23 @@ export function validateDefinitions(
       (definition.cooldown < 1 || definition.range < 1)
     )
       throw new Error(`Invalid ${kind} weapon`);
+  }
+}
+
+/** Target rules need a weapon, a reason, and automatic targets the unit may also be ordered to attack. */
+export function validateTargetRules(
+  definitions: Record<EntityKind, UnitDefinition>,
+  rules: Partial<Record<EntityKind, TargetRule>>,
+): void {
+  for (const [kind, rule] of Object.entries(rules)) {
+    if (!rule) continue;
+    if (!(kind in definitions) || definitions[kind as EntityKind].damage <= 0)
+      throw new Error(`Invalid ${kind} target rule: the kind has no weapon`);
+    if (
+      !rule.reason ||
+      !rule.ordered.length ||
+      rule.automatic.some((target) => !rule.ordered.includes(target))
+    )
+      throw new Error(`Invalid ${kind} target rule`);
   }
 }

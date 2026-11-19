@@ -1,3 +1,4 @@
+import { orderTargetCheck } from "../target-rules";
 import {
   TILE,
   type CommandResult,
@@ -178,6 +179,13 @@ export function validateCommand(
     units.some((e) => DEFINITIONS[e!.kind].damage <= 0)
   )
     return { ok: false, reason: "Selected units cannot attack." };
+  if (c.type === "attack") {
+    const target = state.entities.find((e) => e.id === c.targetId)!;
+    for (const unit of units) {
+      const check = orderTargetCheck(unit!.kind, target.kind);
+      if (!check.ok) return check;
+    }
+  }
   if (
     c.type === "harvest" &&
     (units.some((e) => DEFINITIONS[e!.kind].behavior !== "harvest") ||

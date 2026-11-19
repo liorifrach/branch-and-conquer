@@ -87,7 +87,7 @@ Elapsed match time stays in the top bar while you scroll the command panel. The 
 
 The camera controls above the minimap show the current zoom percentage. Use **− / +** to zoom around the center of your view, or **Fit map** to see the entire battlefield. Fit map keeps the overview complete when you resize the window; moving or zooming the camera returns to normal navigation. Tab between the buttons and press Enter or Space to activate them. These controls also work while paused and while inspecting a completed match.
 
-Harvesters collect crystals and deliver them automatically. Use the command panel to produce harvesters, Sentinels, Tanks and Medics. A Medic fights weakly, but it heals the most wounded troops around it with every shot and keeps treating them between fights. Destroy the red headquarters to win.
+Harvesters collect crystals and deliver them automatically. Use the command panel to produce harvesters, Sentinels, Tanks, Medics and RPG soldiers. A Medic fights weakly, but it heals the most wounded troops around it with every shot and keeps treating them between fights. An RPG soldier's rockets hit only vehicles (Tanks, Artillery and Harvesters) and buildings you order it to attack, never infantry. Destroy the red headquarters to win.
 
 | Control                                | Action                                             |
 | -------------------------------------- | -------------------------------------------------- |

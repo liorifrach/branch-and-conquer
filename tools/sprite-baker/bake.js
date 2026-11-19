@@ -13,6 +13,7 @@ import {
   recolor,
 } from "./pixels.js";
 import { SHEETS, TEAMS, modelFile } from "./sheets.js";
+import { PROPS } from "./props.js";
 
 const SUPERSAMPLE = 4;
 /** Camera tilt above the ground. */
@@ -29,6 +30,39 @@ async function loadModel(frame) {
     if (node.isMesh)
       for (const material of [node.material].flat()) materials.add(material);
   });
+  // Props take hidden parts' places (a part, not the bone of the same name):
+  // same parent bone and transform. Their
+  // materials join the model's, so team painting by name applies to them.
+  for (const swap of [frame.replace ?? []].flat()) {
+    let node;
+    model.traverse((object) => {
+      if (
+        !node &&
+        !object.isBone &&
+        object.name.replace(/_\d+$/, "") === swap.node
+      )
+        node = object;
+    });
+    const build = PROPS[swap.with];
+    if (!node || !build)
+      throw new Error(`cannot replace ${swap.node} with ${swap.with}`);
+    const shape = build();
+    const [dx, dy, dz] = swap.offset ?? [0, 0, 0];
+    shape.position.x += dx;
+    shape.position.y += dy;
+    shape.position.z += dz;
+    const prop = new THREE.Group().add(shape);
+    prop.position.copy(node.position);
+    prop.quaternion.copy(node.quaternion);
+    prop.scale.copy(node.scale);
+    node.parent.add(prop);
+    node.visible = false;
+    prop.traverse((object) => {
+      if (object.isMesh)
+        for (const material of [object.material].flat())
+          materials.add(material);
+    });
+  }
   if (frame.pose) {
     const clip = gltf.animations.find((a) => a.name === frame.pose.clip);
     if (!clip) throw new Error(`no animation named ${frame.pose.clip}`);

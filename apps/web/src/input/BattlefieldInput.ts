@@ -1,7 +1,12 @@
 import Phaser from "phaser";
 import type { Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { distance, isBuilding, isUnit } from "@bac/simulation";
+import {
+  distance,
+  isBuilding,
+  isUnit,
+  orderTargetCheck,
+} from "@bac/simulation";
 import {
   cancelPlacement,
   handlePlacementClick,
@@ -336,11 +341,32 @@ export class BattlefieldInput {
         targetId: target.id,
       });
     } else if (target && target.owner !== 0 && soldiers.length) {
+      // Units whose weapon cannot be ordered at this target (an RPG soldier
+      // and enemy infantry) walk with the rest instead: an attack-move to the
+      // target lets them engage only what they may fire at on the way.
+      const refusal = soldiers
+        .map((e) => orderTargetCheck(e.kind, target.kind))
+        .find((check) => !check.ok);
+      const attackers = soldiers.filter(
+          (e) => orderTargetCheck(e.kind, target.kind).ok,
+        ),
+        followers = soldiers.filter((e) => !attackers.includes(e));
+      if (!attackers.length) {
+        if (refusal && !refusal.ok) view.message = refusal.reason;
+        view.attackMode = false;
+        return;
+      }
       issue({
         type: "attack",
-        entityIds: soldiers.map((e) => e.id),
+        entityIds: attackers.map((e) => e.id),
         targetId: target.id,
       });
+      if (followers.length)
+        issue({
+          type: "attack-move",
+          entityIds: followers.map((e) => e.id),
+          destination: { x: target.x, y: target.y },
+        });
     } else {
       const deposit = view.state.map.deposits.find(
         (d) => distance(d, destination) < 1600 && d.amount > 0,

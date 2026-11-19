@@ -1,3 +1,4 @@
+import { orderTargetCheck } from "../target-rules";
 import { type Entity, type GameCommand, type GameState } from "@bac/shared";
 import { DEFINITIONS, POPULATION_LIMIT, QUEUE_LIMIT } from "@bac/content";
 import { escortTarget, headquarters } from "../entities";
@@ -75,8 +76,15 @@ export function applyCommand(state: GameState, command: GameCommand): void {
         setOrder(entity, { type: "idle" });
         break;
       case "attack":
-        if (DEFINITIONS[entity.kind].damage > 0)
-          setOrder(entity, { type: "attack", targetId: command.targetId });
+        {
+          const target = state.entities.find((e) => e.id === command.targetId);
+          if (
+            DEFINITIONS[entity.kind].damage > 0 &&
+            (!target || orderTargetCheck(entity.kind, target.kind).ok)
+          )
+            setOrder(entity, { type: "attack", targetId: command.targetId });
+          break;
+        }
         break;
       case "escort":
         setOrder(entity, { type: "escort", targetId: command.targetId });

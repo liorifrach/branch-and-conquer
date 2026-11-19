@@ -6,6 +6,7 @@ import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { muzzle } from "./buildings";
 import { drawArtilleryShot } from "./artillery-shot";
+import { drawRocketShot } from "./rocket-shot";
 
 const SHOT_LIFETIME = 8;
 const IMPACT_LIFETIME = 12;
@@ -46,6 +47,8 @@ export class EffectsRenderer {
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "artillery";
       const heavy =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "heavy";
+      const rocket =
+        shooter !== undefined && PRESENTATION[shooter]?.tracer === "rocket";
       if (event.type === "airstrike-impact" && age < 12) {
         g.fillStyle(0xffcf72, (12 - age) / 16);
         g.fillCircle(x, y, reduced ? 13 : 8 + age);
@@ -63,6 +66,8 @@ export class EffectsRenderer {
           fromY = start.y;
         if (artillery) {
           drawArtilleryShot(g, { x: fromX, y: fromY }, { x, y }, age, reduced);
+        } else if (rocket) {
+          drawRocketShot(g, { x: fromX, y: fromY }, { x, y }, age, reduced);
         } else if (heavy && age < SHOT_LIFETIME) {
           // A slow, heavy shot: a thick team-tinted trail with a bright core
           // that lingers, and a larger hit, so it reads apart from rifle fire.
@@ -103,6 +108,7 @@ export class EffectsRenderer {
         }
         if (
           !artillery &&
+          !rocket &&
           !reduced &&
           age >= SHOT_LIFETIME &&
           age < SHOT_LIFETIME + IMPACT_LIFETIME
@@ -164,7 +170,7 @@ export class EffectsRenderer {
           event.type === "produced")
       )
         sound(
-          event.type === "shot" && (heavy || artillery)
+          event.type === "shot" && (heavy || artillery || rocket)
             ? "heavy-shot"
             : event.type,
         );
