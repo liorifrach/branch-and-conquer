@@ -14,11 +14,17 @@ import { onSilhouette } from "../art/units3d";
 import { pickAt } from "./pick";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
-import { selectedUnits, stopSelected } from "./selection";
+import { selectArmy, selectedUnits, stopSelected } from "./selection";
 import { issueGroundOrder } from "./ground-order";
 import { focusedControl, isUsable } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
 import { jumpToHeadquarters, returnToPreviousView } from "./view-return";
+import {
+  KeyPressGuard,
+  selectArmyShortcutAllowed,
+  shortcutAction,
+} from "./action-shortcuts";
+import { produceFromShortcut } from "./production";
 import {
   assignControlGroup,
   controlGroupSlot,
@@ -49,7 +55,7 @@ export class BattlefieldInput {
    * Phaser re-dispatches every queued key event on each key press or release
    * until its next frame, so one physical press can arrive more than once.
    */
-  private readonly handledKeys = new WeakSet<KeyboardEvent>();
+  private readonly keyGuard = new KeyPressGuard();
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly camera: BattlefieldCamera,
@@ -138,6 +144,9 @@ export class BattlefieldInput {
     this.scene.input.keyboard!.on("keydown", (event: KeyboardEvent) =>
       this.controlGroupKey(event),
     );
+    this.scene.input.keyboard!.on("keydown", (event: KeyboardEvent) =>
+      this.actionShortcutKey(event),
+    );
     this.scene.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
       if (!view.started || view.paused || view.state.outcome !== "playing")
         return;
@@ -181,9 +190,17 @@ export class BattlefieldInput {
    * The record is shared, so guard at most one handler per key.
    */
   private firstDelivery(event: KeyboardEvent): boolean {
-    if (this.handledKeys.has(event)) return false;
-    this.handledKeys.add(event);
-    return true;
+    return this.keyGuard.firstDelivery(event);
+  }
+  /**
+   * R queues a Sentinel while the headquarters is selected; G selects combat
+   * units. Each calls the same function as its button, once per press.
+   */
+  private actionShortcutKey(event: KeyboardEvent): void {
+    const action = shortcutAction(event);
+    if (!action || !this.keyGuard.acceptsPress(event)) return;
+    if (action.type === "produce") produceFromShortcut(action.kind);
+    else if (selectArmyShortcutAllowed(view)) selectArmy();
   }
   /** Shift+1–9 saves the selection as a group; 1–9 selects that group. */
   private controlGroupKey(event: KeyboardEvent): void {

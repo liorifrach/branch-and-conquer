@@ -9,6 +9,13 @@ export { step } from "./step";
 export { airstrikeAvailability } from "./systems/airstrikes";
 export { MAX_WAYPOINTS } from "./orders";
 export { serialize, restore, hashState } from "./serialization";
+export {
+  researchCheck,
+  researchComplete,
+  researchRemaining,
+  weaponDamage,
+} from "./research";
+export { shotDamage } from "./damage";
 export { findPath, nearestWalkable, walkable } from "./pathfinding";
 export {
   blockedByStructure,
