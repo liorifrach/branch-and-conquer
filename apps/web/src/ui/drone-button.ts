@@ -23,7 +23,7 @@ export function updateDroneButton(selected: Entity[]): void {
   // renewal is visible without opening a tooltip.
   const full = player.drones >= DRONE_MAX_STOCK;
   const left = Math.max(0, player.nextDroneTick - view.state.tick);
-  const every = `one every ${DRONE_RENEW_TICKS / TICKS_PER_SECOND / 60} min`;
+  const every = renewal();
   const next = full
     ? `Stock full · ${every}`
     : `Next drone in ${clock(left)} · ${every}`;
@@ -54,4 +54,10 @@ function setText(id: string, text: string): void {
 export function clock(ticks: number): string {
   const seconds = Math.ceil(ticks / TICKS_PER_SECOND);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+/** "one a minute", or "one every N min" for slower renewal. */
+export function renewal(): string {
+  const minutes = DRONE_RENEW_TICKS / TICKS_PER_SECOND / 60;
+  return minutes === 1 ? "one a minute" : `one every ${minutes} min`;
 }

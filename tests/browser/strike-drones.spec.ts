@@ -40,16 +40,16 @@ test("the headquarters offers a strike drone with its stock; Esc and right click
   await expect(button).toHaveAttribute("aria-description", /Launch at a tile/);
   // The renewal is visible on the button: a countdown and a filling bar.
   await expect(page.locator("#drone-next")).toHaveText(
-    /^Next drone in [0-3]:[0-5]\d · one every 3 min$/,
+    /^Next drone in [01]:[0-5]\d · one a minute$/,
   );
   await page.keyboard.press("Space");
   const before = await page
     .locator("#drone-progress-fill")
     .evaluate((e) => parseFloat((e as HTMLElement).style.width));
-  // About a minute of play: the countdown drops and the bar fills.
-  await page.evaluate(() => window.__BAC__!.advance(1200));
+  // Half a minute of play: the countdown drops and the bar fills.
+  await page.evaluate(() => window.__BAC__!.advance(600));
   await expect(page.locator("#drone-next")).toHaveText(
-    /^Next drone in [12]:[0-5]\d · one every 3 min$/,
+    /^Next drone in 0:[0-5]\d · one a minute$/,
   );
   await expect
     .poll(() =>
@@ -58,19 +58,23 @@ test("the headquarters offers a strike drone with its stock; Esc and right click
         .evaluate((e) => parseFloat((e as HTMLElement).style.width)),
     )
     .toBeGreaterThanOrEqual(before + 30);
-  // Bring the renewal to the next tick instead of playing two more minutes,
-  // in which the unattended base would fall.
-  await page.evaluate(async () => {
-    const session = "/src/game/session.ts";
-    const { view } = await import(/* @vite-ignore */ session);
-    view.state.players[0].nextDroneTick = view.state.tick + 1;
-  });
-  await page.evaluate(() => window.__BAC__!.advance(2));
-  await expect(page.locator("#drone-stock")).toHaveText(
-    `${DRONE_MAX_STOCK} / ${DRONE_MAX_STOCK} ready`,
-  );
+  // Bring each renewal to the next tick rather than playing two more
+  // minutes, in which the unattended base would fall.
+  const renewNow = () =>
+    page.evaluate(async () => {
+      const session = "/src/game/session.ts";
+      const { view } = await import(/* @vite-ignore */ session);
+      view.state.players[0].nextDroneTick = view.state.tick + 1;
+      window.__BAC__!.advance(2);
+    });
+  for (let stock = DRONE_START_STOCK + 1; stock <= DRONE_MAX_STOCK; stock++) {
+    await renewNow();
+    await expect(page.locator("#drone-stock")).toHaveText(
+      `${stock} / ${DRONE_MAX_STOCK} ready`,
+    );
+  }
   await expect(page.locator("#drone-next")).toHaveText(
-    "Stock full · one every 3 min",
+    "Stock full · one a minute",
   );
   await page.keyboard.press("Space");
 
@@ -108,7 +112,7 @@ test("a launch spends the stock, blocks the button with a reason, and explodes o
   await expect(button).toBeDisabled();
   await expect(button).toHaveAttribute(
     "aria-description",
-    /^No strike drone ready\. Next drone in \d:\d\d · one every 3 min\.$/,
+    /^No strike drone ready\. Next drone in \d:\d\d · one a minute\.$/,
   );
 
   // Put an enemy Tank on the target tile, then let the drone arrive.

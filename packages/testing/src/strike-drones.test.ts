@@ -75,7 +75,9 @@ function untilLanded(state: GameState, limit = 400): number {
 }
 
 describe("strike drone stock", () => {
-  it("starts with one drone, earns one every three minutes, and holds at most two", () => {
+  it("starts with one drone, earns one a minute, and holds at most three", () => {
+    expect(DRONE_RENEW_TICKS).toBe(1200);
+    expect(DRONE_MAX_STOCK).toBe(3);
     const state = battlefield();
     expect(state.players.map((p) => p.drones)).toEqual([
       DRONE_START_STOCK,
@@ -85,8 +87,9 @@ describe("strike drone stock", () => {
     expect(state.players[0].drones).toBe(DRONE_START_STOCK);
     advance(state, 1);
     expect(state.players[0].drones).toBe(DRONE_START_STOCK + 1);
-    expect(DRONE_START_STOCK + 1).toBe(DRONE_MAX_STOCK);
-    advance(state, DRONE_RENEW_TICKS * 2);
+    advance(state, DRONE_RENEW_TICKS);
+    expect(state.players[0].drones).toBe(DRONE_START_STOCK + 2);
+    advance(state, DRONE_RENEW_TICKS * 3);
     expect(state.players.map((p) => p.drones)).toEqual([
       DRONE_MAX_STOCK,
       DRONE_MAX_STOCK,
@@ -351,41 +354,109 @@ describe("replay and snapshots", () => {
   });
 });
 
-describe("the opponent", () => {
-  function cluster(state: GameState, ownNearby: boolean) {
-    for (const y of [12, 13, 14]) place(state, "soldier", 0, 24, y);
-    if (ownNearby) place(state, "soldier", 1, 25, 13);
-  }
-
-  it("launches a drone through the same command at a cluster of three, after the opening", () => {
-    const early = battlefield();
-    cluster(early, false);
-    const ai = new SkirmishOpponent();
-    expect(ai.commands(early, 1).some((c) => c.type === "launch-drone")).toBe(
-      false,
-    );
-
+describe("the opponent's drone strategy", () => {
+  const ai = new SkirmishOpponent();
+  /** The opponent's launch this decision, if any. */
+  const decision = (state: GameState) =>
+    ai.commands(state, 1).find((c) => c.type === "launch-drone");
+  /** A battlefield past the opening, the opponent holding `stock` drones. */
+  function midgame(stock = 1): GameState {
     const state = battlefield();
     state.tick = FIRST_DRONE_TICK;
-    cluster(state, false);
+    state.players[1].drones = stock;
+    return state;
+  }
+
+  it("keeps its drone through the opening", () => {
+    const state = battlefield();
+    for (const y of [12, 13, 14]) place(state, "soldier", 0, 24, y);
+    expect(decision(state)).toBeUndefined();
+  });
+
+  it("strikes a cluster of three through the same command, aimed at its middle", () => {
+    const state = midgame();
+    for (const y of [12, 13, 14]) place(state, "soldier", 0, 24, y);
     const commands = ai.commands(state, 1);
-    const launch = commands.find((c) => c.type === "launch-drone");
     // The middle of the column catches all three; an end tile only two.
-    expect(launch).toMatchObject({ playerId: 1, tileX: 24, tileY: 13 });
+    expect(commands.find((c) => c.type === "launch-drone")).toMatchObject({
+      playerId: 1,
+      tileX: 24,
+      tileY: 13,
+    });
     for (const command of commands)
       expect(submitCommand(state, command)).toEqual({ ok: true });
     untilLanded(state);
     expect(state.events.some((e) => e.type === "drone-impact")).toBe(true);
   });
 
-  it("holds its drone when its own unit stands in the blast", () => {
-    const state = battlefield();
-    state.tick = FIRST_DRONE_TICK;
-    cluster(state, true);
-    expect(
-      new SkirmishOpponent()
-        .commands(state, 1)
-        .some((c) => c.type === "launch-drone"),
-    ).toBe(false);
+  it("saves its drone for a pair far from its base, but strikes the same pair near it", () => {
+    const far = midgame();
+    place(far, "soldier", 0, 20, 13);
+    place(far, "soldier", 0, 20, 14);
+    expect(decision(far)).toBeUndefined();
+    const near = midgame();
+    // Within eight tiles of the red headquarters at (34, 14).
+    place(near, "soldier", 0, 29, 13);
+    place(near, "soldier", 0, 29, 14);
+    expect(decision(near)).toMatchObject({ tileX: 29 });
+  });
+
+  it("breaks a lone Turret or Sniper Tower with a drone", () => {
+    const state = midgame();
+    place(state, "turret", 0, 12, 20);
+    expect(decision(state)).toMatchObject({ tileX: 12, tileY: 20 });
+  });
+
+  it("with a full stock it spends on any worthwhile target instead of wasting the renewal", () => {
+    const saving = midgame(1);
+    place(saving, "harvester", 0, 15, 8);
+    expect(decision(saving)).toBeUndefined();
+    const full = midgame(DRONE_MAX_STOCK);
+    place(full, "harvester", 0, 15, 8);
+    expect(decision(full)).toMatchObject({ tileX: 15, tileY: 8 });
+  });
+
+  it("never catches its own pieces, never aims at headquarters, and never doubles up on a tile", () => {
+    const own = midgame(DRONE_MAX_STOCK);
+    for (const y of [12, 13, 14]) place(own, "soldier", 0, 24, y);
+    place(own, "soldier", 1, 25, 13);
+    expect(decision(own)).toBeUndefined();
+
+    const headquartersOnly = midgame(DRONE_MAX_STOCK);
+    expect(decision(headquartersOnly)).toBeUndefined();
+
+    const aimed = midgame(DRONE_MAX_STOCK);
+    place(aimed, "turret", 0, 12, 20);
+    aimed.drones.push({
+      id: aimed.nextId++,
+      owner: 1,
+      headquartersId: headquarters(aimed, 1)!.id,
+      x: 30000,
+      y: 15000,
+      tileX: 12,
+      tileY: 20,
+      health: DRONE_HEALTH,
+      launchTick: aimed.tick,
+    });
+    expect(decision(aimed)).toBeUndefined();
+  });
+
+  it("in a full computer-versus-computer match both sides use drones legally", () => {
+    const state = createGame();
+    const launches = [0, 0];
+    const both = new SkirmishOpponent();
+    for (let i = 0; i < 9000 && state.outcome === "playing"; i++) {
+      for (const playerId of [0, 1] as const)
+        for (const command of both.commands(state, playerId)) {
+          const result = submitCommand(state, command);
+          if (command.type === "launch-drone") {
+            expect(result).toEqual({ ok: true });
+            launches[playerId]!++;
+          }
+        }
+      step(state);
+    }
+    expect(launches[0]).toBeGreaterThan(0);
+    expect(launches[1]).toBeGreaterThan(0);
   });
 });

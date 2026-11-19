@@ -9,9 +9,14 @@ import type { WeaponClass } from "@bac/shared";
  * both starting Harvesters and the economy with them. */
 export const DRONE_START_STOCK = 1;
 /** Most drones a player can hold. */
-export const DRONE_MAX_STOCK = 2;
-/** Ticks to earn another drone while below the maximum (3 minutes). */
-export const DRONE_RENEW_TICKS = 3600;
+export const DRONE_MAX_STOCK = 3;
+/**
+ * Ticks to earn another drone while below the maximum (1 minute). Playtests
+ * found one every three minutes too rare to plan around; one a minute makes
+ * drones a regular tool while the single opening drone still cannot erase
+ * an economy.
+ */
+export const DRONE_RENEW_TICKS = 1200;
 /** Distance flown per tick, in world units (a 30-tile flight is ~4 s). */
 export const DRONE_SPEED = 360;
 /**
