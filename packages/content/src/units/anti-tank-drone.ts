@@ -8,15 +8,16 @@ export const antiTankDroneDefinition: UnitDefinition = {
   description: "Single-use interceptor against Tanks",
   category: "unit",
   layer: "air",
+  armor: "light",
+  weapon: null,
   behavior: "intercept",
   health: 90,
   cost: 500,
   buildTicks: Math.ceil(tankDefinition.buildTicks / 2),
   speed: 240,
   radius: 180,
-  // The attack command recognizes a positive damage value. Impact damage
-  // uses the actual target’s max health, and there is no repeated firing.
-  damage: Math.ceil(tankDefinition.health * ANTI_TANK_DRONE_IMPACT_FRACTION),
+  // Impact damage is calculated from the target’s maximum health.
+  damage: 0,
   range: 180,
   cooldown: 1,
   shield: 0,

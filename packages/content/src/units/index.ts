@@ -26,6 +26,11 @@ export const UNIT_KINDS = (Object.keys(DEFINITIONS) as EntityKind[]).filter(
   (kind): kind is UnitKind => DEFINITIONS[kind].category === "unit",
 );
 
+export function canAttack(kind: EntityKind): boolean {
+  const def = DEFINITIONS[kind];
+  return def.damage > 0 || def.behavior === "intercept";
+}
+
 export function isUnitKind(value: unknown): value is UnitKind {
   return typeof value === "string" && UNIT_KINDS.includes(value as UnitKind);
 }

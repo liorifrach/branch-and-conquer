@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { Point } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { canAttack, DEFINITIONS } from "@bac/content";
 import { distance, isBuilding, isUnit } from "@bac/simulation";
 import {
   cancelPlacement,
@@ -309,7 +309,7 @@ export class BattlefieldInput {
     const units = selectedUnits().filter(
         (e) => !view.attackMode || DEFINITIONS[e.kind].behavior !== "intercept",
       ),
-      soldiers = units.filter((e) => DEFINITIONS[e.kind].damage > 0),
+      soldiers = units.filter((e) => canAttack(e.kind)),
       escorts = soldiers.filter(
         (e) => DEFINITIONS[e.kind].behavior === "combat",
       ),
