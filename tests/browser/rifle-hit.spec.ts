@@ -12,33 +12,50 @@ async function drawn(page: Page): Promise<void> {
   });
 }
 
-async function changedPixels(page: Page, left: Buffer, right: Buffer) {
+type Clip = { x: number; y: number; width: number; height: number };
+
+async function changedPixels(
+  page: Page,
+  withEffects: Buffer,
+  withoutEffects: Buffer,
+  clips: Clip[],
+): Promise<number[]> {
   return page.evaluate(
-    async ([a, b]) => {
+    async ({ frames, clips }) => {
       async function read(png: string) {
         const blob = await (await fetch("data:image/png;base64," + png)).blob();
         const image = await createImageBitmap(blob);
         const canvas = document.createElement("canvas");
         canvas.width = image.width;
         canvas.height = image.height;
-        const ctx = canvas.getContext("2d")!;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
         ctx.drawImage(image, 0, 0);
-        return ctx.getImageData(0, 0, image.width, image.height).data;
+        image.close();
+        return ctx;
       }
-      const p = await read(a!),
-        q = await read(b!);
-      let changed = 0;
-      for (let i = 0; i < p.length; i += 4)
-        if (
-          Math.abs(p[i]! - q[i]!) +
-            Math.abs(p[i + 1]! - q[i + 1]!) +
-            Math.abs(p[i + 2]! - q[i + 2]!) >
-          30
-        )
-          changed++;
-      return changed;
+      const [withEffects, withoutEffects] = await Promise.all(frames.map(read));
+      return clips.map(({ x, y, width, height }) => {
+        const p = withEffects!.getImageData(x, y, width, height).data;
+        const q = withoutEffects!.getImageData(x, y, width, height).data;
+        let changed = 0;
+        for (let i = 0; i < p.length; i += 4)
+          if (
+            Math.abs(p[i]! - q[i]!) +
+              Math.abs(p[i + 1]! - q[i + 1]!) +
+              Math.abs(p[i + 2]! - q[i + 2]!) >
+            30
+          )
+            changed++;
+        return changed;
+      });
     },
-    [left.toString("base64"), right.toString("base64")],
+    {
+      frames: [
+        withEffects.toString("base64"),
+        withoutEffects.toString("base64"),
+      ],
+      clips,
+    },
   );
 }
 
@@ -99,7 +116,7 @@ for (const motion of ["no-preference", "reduce"] as const) {
         targets.map(
           (t) => snapshot.entities.find((e) => e.id === t.id)?.health,
         ),
-      ).toEqual([97, 437, 110]);
+      ).toEqual([97, 443, 110]);
       expect(
         snapshot.entities.find((e) => e.id === targets[2]!.id)?.shield,
       ).toBe(87);
@@ -117,24 +134,22 @@ for (const motion of ["no-preference", "reduce"] as const) {
       }, targets[0]!.id);
       if (motion === "reduce") expect(offset).toBe(0);
       else expect(offset).toBeGreaterThan(1);
-      const clips = await Promise.all(
-        targets.map(async (t) => {
-          const pos = await page.evaluate(
-            (id) => window.__BAC__!.screenPoint(id)!,
-            t.id,
-          );
-          return {
-            x: Math.round(pos.x - 47),
-            y: Math.round(pos.y - 46),
-            width: 94,
-            height: 84,
-          };
-        }),
+      const clips = await page.evaluate(
+        (ids) =>
+          ids.map((id) => {
+            const pos = window.__BAC__!.screenPoint(id)!;
+            return {
+              x: Math.round(pos.x - 47),
+              y: Math.round(pos.y - 46),
+              width: 94,
+              height: 84,
+            };
+          }),
+        targets.map((target) => target.id),
       );
-      const before: Buffer[] = [];
-      for (const clip of clips) before.push(await page.screenshot({ clip }));
+      const withEffects = await page.screenshot({ scale: "css" });
       await info.attach("first-damage-frame", {
-        body: await page.screenshot(),
+        body: withEffects,
         contentType: "image/png",
       });
       await page.evaluate(async () => {
@@ -143,14 +158,15 @@ for (const motion of ["no-preference", "reduce"] as const) {
         view.state.events = [];
       });
       await drawn(page);
-      for (const [i, clip] of clips.entries()) {
-        const pixels = await changedPixels(
-          page,
-          before[i]!,
-          await page.screenshot({ clip }),
-        );
-        expect(pixels, targets[i]!.kind).toBeGreaterThan(10);
-      }
+      const withoutEffects = await page.screenshot({ scale: "css" });
+      const pixels = await changedPixels(
+        page,
+        withEffects,
+        withoutEffects,
+        clips,
+      );
+      for (const [i, target] of targets.entries())
+        expect(pixels[i], target.kind).toBeGreaterThan(10);
     },
   );
 }

@@ -29,12 +29,12 @@ function duel(kind: EntityKind, shooters = 1, gun: EntityKind = "soldier") {
 
 describe("rifle impact feedback", () => {
   it.each([
-    ["soldier", "infantry"],
-    ["tank", "armor"],
-    ["shielded-sentinel", "shield"],
+    ["soldier", "infantry", 13],
+    ["tank", "armor", 7],
+    ["shielded-sentinel", "shield", 13],
   ] as const)(
     "shows a %s hit in the first frame that includes damage",
-    (kind, material) => {
+    (kind, material, damage) => {
       const { state, firing, target } = duel(kind);
       const x = target.x,
         y = target.y,
@@ -50,9 +50,7 @@ describe("rifle impact feedback", () => {
         hit: { targetId: target.id, targetKind: kind, shooterKind: "soldier" },
       });
       expect(target).toMatchObject({ x, y });
-      expect(hp + shield - target.health - target.shield).toBe(
-        DEFINITIONS.soldier.damage,
-      );
+      expect(hp + shield - target.health - target.shield).toBe(damage);
       expect(firing[0]!.nextAttack).toBe(DEFINITIONS.soldier.cooldown);
       expect(recoil(hit, false) > 0).toBe(kind === "soldier");
       expect(recoil(hit, true)).toBe(0);

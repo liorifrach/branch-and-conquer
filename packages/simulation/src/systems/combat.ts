@@ -7,6 +7,7 @@ import { event } from "../events";
 import { setOrder } from "../orders";
 import { move } from "./movement";
 import { releaseHealPulse, treatWounded } from "./healing";
+import { shotDamage } from "../damage";
 
 export function inRange(
   entity: Entity,
@@ -40,7 +41,7 @@ export function fireShot(
 ): void {
   const def = DEFINITIONS[attacker.kind];
   const shield = target.shield;
-  applyDamage(target, def.damage, observer);
+  applyDamage(target, shotDamage(state, attacker, target), observer);
   attacker.nextAttack = state.tick + def.cooldown;
   event(state, "shot", attacker, target, {
     shooterKind: attacker.kind,
