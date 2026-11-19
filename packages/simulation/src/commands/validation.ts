@@ -21,6 +21,7 @@ import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
 import { repairCheck } from "../buildings/repair";
+import { canObserve } from "../observation";
 import { researchCheck } from "../research";
 import { validateSell } from "./sell";
 import { validateReturnCargo } from "./return-cargo";
@@ -181,8 +182,14 @@ export function validateCommand(
       return { ok: false, reason: "Destination is outside the battlefield." };
   }
   if (c.type === "attack") {
+    const player = c.playerId;
     const target = state.entities.find(
-      (e) => e.id === c.targetId && e.owner !== c.playerId && e.health > 0,
+      // Hidden enemies and missing IDs receive the same rejection.
+      (e) =>
+        e.id === c.targetId &&
+        e.owner !== c.playerId &&
+        e.health > 0 &&
+        canObserve(state, player, e),
     );
     if (!target) return { ok: false, reason: "Choose an enemy target." };
     if (units.some((e) => !canAttack(e!.kind)))

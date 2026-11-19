@@ -15,6 +15,7 @@ export const antiTankDroneDefinition: UnitDefinition = {
   cost: 500,
   buildTicks: Math.ceil(tankDefinition.buildTicks / 2),
   speed: 240,
+  vision: 5000,
   radius: 180,
   // Impact damage is calculated from the target’s maximum health.
   damage: 0,

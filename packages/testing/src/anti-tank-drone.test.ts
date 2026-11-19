@@ -4,6 +4,7 @@ import type { Entity, GameState, PlayerId } from "@bac/shared";
 import {
   createGame,
   headquarters,
+  revealVision,
   restore,
   serialize,
   spawnEntity,
@@ -31,6 +32,7 @@ function setup(owner: PlayerId = 0) {
     tileCenter(20, 11),
   );
   tank.nextAttack = 1000;
+  revealVision(state);
   return { state, drone, tank };
 }
 
@@ -45,6 +47,28 @@ function attack(state: GameState, drone: Entity, target: Entity) {
 }
 
 describe("Anti-Tank Drone", () => {
+  it.each([0, 1] as const)(
+    "rejects unseen IDs and stops pursuing into the shroud for player %i",
+    (owner) => {
+      const { state, drone, tank } = setup(owner);
+      const visible = { x: tank.x, y: tank.y };
+      Object.assign(tank, tileCenter(24, 10));
+      expect(attack(state, drone, tank)).toEqual(
+        attack(state, drone, { ...tank, id: 99_999 }),
+      );
+      expect(attack(state, drone, tank).ok).toBe(false);
+      Object.assign(tank, visible);
+      expect(attack(state, drone, tank).ok).toBe(true);
+      step(state);
+      expect(drone.order.type).toBe("attack");
+      const position = { x: drone.x, y: drone.y };
+      Object.assign(tank, tileCenter(24, 10));
+      step(state);
+      expect(drone).toMatchObject({ ...position, order: { type: "idle" } });
+      expect(tank.health).toBe(tank.maxHealth);
+    },
+  );
+
   it("costs 500 and completes exactly halfway through a Tank's training time", () => {
     const state = createGame();
     const request = {

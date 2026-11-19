@@ -2,6 +2,7 @@ import type { Entity, GameState, Point } from "@bac/shared";
 import { ANTI_TANK_DRONE_IMPACT_FRACTION, DEFINITIONS } from "@bac/content";
 import { applyDamage, type DamageObserver } from "../entities";
 import { distance } from "../geometry";
+import { canObserve } from "../observation";
 import { advanceMoveOrder, setOrder } from "../orders";
 
 const drone = DEFINITIONS["anti-tank-drone"];
@@ -38,7 +39,8 @@ export function updateInterceptor(
       e.id === order.targetId &&
       e.kind === "tank" &&
       e.owner !== entity.owner &&
-      e.health > 0,
+      e.health > 0 &&
+      canObserve(state, entity.owner, e),
   );
   if (!target) {
     setOrder(entity, { type: "idle" });
