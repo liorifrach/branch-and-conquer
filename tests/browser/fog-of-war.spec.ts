@@ -263,7 +263,10 @@ async function fieldCrystals(page: Page): Promise<number> {
         const r = pixels[i]!,
           g = pixels[i + 1]!,
           b = pixels[i + 2]!;
-        if (g > 150 && g > r + 15 && g > b + 50) count++;
+        // Crystal highlights: pale green brighter than any grass. The meadow
+        // ground (#220) peaks near g = 168; at least 90% of a drawn field's
+        // crystal pixels are above 180.
+        if (g > 175 && g > r + 15 && g > b + 50) count++;
       }
       return count;
     },
