@@ -18,7 +18,7 @@ import {
   submitCommand,
   tileOf,
 } from "@bac/simulation";
-import { AIRSTRIKE_COST, DEFINITIONS, tileCenter } from "@bac/content";
+import { AIRSTRIKE_COST, DEFINITIONS } from "@bac/content";
 import type { GameState, PlayerCommand } from "@bac/shared";
 
 /**
@@ -47,6 +47,21 @@ function order(state: GameState, command: PlayerCommand) {
 
 const own = (state: GameState, kind: string) =>
   state.entities.filter((e) => e.owner === 0 && e.kind === kind);
+
+/**
+ * Open ground 8 tiles from the player's headquarters toward the enemy's, so
+ * the scouts meet the enemy that walks out, on any map.
+ */
+function scoutTarget(state: GameState) {
+  const home = headquarters(state, 0)!,
+    enemy = headquarters(state, 1)!;
+  const length = Math.hypot(enemy.x - home.x, enemy.y - home.y);
+  const reach = 8 * 1000;
+  return {
+    x: Math.round(home.x + ((enemy.x - home.x) * reach) / length),
+    y: Math.round(home.y + ((enemy.y - home.y) * reach) / length),
+  };
+}
 
 /** A legal Turret site near the player's headquarters. */
 function turretSite(state: GameState) {
@@ -98,7 +113,7 @@ function playThrough(state: GameState, tutorial: Tutorial) {
   order(state, {
     type: "move",
     entityIds: own(state, "soldier").map((e) => e.id),
-    destination: tileCenter(16, 13),
+    destination: scoutTarget(state),
   });
   run(state, tutorial);
 
@@ -216,7 +231,7 @@ describe("tutorial: a guided first match in strict order (#182)", () => {
     order(state, {
       type: "move",
       entityIds: own(state, "soldier").map((e) => e.id),
-      destination: tileCenter(18, 13),
+      destination: scoutTarget(state),
     });
     run(state, tutorial);
     expect(tutorial.step).toBe("attack");
@@ -269,7 +284,7 @@ describe("tutorial: a guided first match in strict order (#182)", () => {
     order(state, {
       type: "move",
       entityIds: own(state, "soldier").map((e) => e.id),
-      destination: tileCenter(16, 13),
+      destination: scoutTarget(state),
     });
     run(state, tutorial);
     expect(tutorial.step).toBe("attack");
@@ -340,7 +355,7 @@ describe("tutorial: a guided first match in strict order (#182)", () => {
     order(state, {
       type: "move",
       entityIds: own(state, "soldier").map((e) => e.id),
-      destination: tileCenter(16, 13),
+      destination: scoutTarget(state),
     });
     run(state, tutorial);
     expect(tutorial.step).toBe("attack");
@@ -435,7 +450,7 @@ describe("tutorial: a guided first match in strict order (#182)", () => {
     order(state, {
       type: "move",
       entityIds: own(state, "soldier").map((e) => e.id),
-      destination: tileCenter(16, 13),
+      destination: scoutTarget(state),
     });
     run(state, tutorial);
     run(state, tutorial);
@@ -526,5 +541,20 @@ describe("tutorial: a guided first match in strict order (#182)", () => {
       "build:true": TUTORIAL_FAST_FORWARD,
       "scout:false": 1,
     });
+    // The enemy's walk into view is fast-forwarded too, until it stops.
+    order(state, {
+      type: "move",
+      entityIds: own(state, "soldier").map((e) => e.id),
+      destination: scoutTarget(state),
+    });
+    for (let i = 0; i < 4000 && tutorial.step !== "attack"; i++) {
+      tutorial.holding(state);
+      step(state);
+      tutorial.update(state);
+    }
+    expect(tutorial.speed).toBe(TUTORIAL_FAST_FORWARD);
+    run(state, tutorial);
+    expect(tutorial.holding(state)).toBe(true);
+    expect(tutorial.speed).toBe(1);
   });
 });

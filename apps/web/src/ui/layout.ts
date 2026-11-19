@@ -28,7 +28,7 @@ export function mountLayout(root: HTMLElement): void {
   <main class="command-layout">
     <section class="battlefield" aria-label="Battlefield">
       <div id="game" aria-label="Real-time strategy battlefield"></div>
-      <div class="map-heading"><span class="live-dot"></span><span>VERDANT DIVIDE<small>40 × 28 · FOG OF WAR</small><span id="control-hint" hidden></span></span></div>
+      <div class="map-heading"><span class="live-dot"></span><span>VERDANT DIVIDE<small>72 × 48 · FOG OF WAR</small><span id="control-hint" hidden></span></span></div>
       <div class="battlefield-actions">
         <button id="return-to-results" class="small-button" type="button" title="Return to results (Escape)" hidden>Return to results</button>
         <button class="map-home" id="home" title="Focus headquarters (H)" disabled>⌖ <span>Headquarters</span> <kbd>H</kbd></button>

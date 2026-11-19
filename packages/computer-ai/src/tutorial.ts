@@ -62,8 +62,9 @@ export const TUTORIAL_BONUS =
   AIRSTRIKE_COST;
 
 /**
- * How much faster time runs while a unit trains or a building goes up in the
- * tutorial: the same ticks, sooner, so new players are not kept waiting.
+ * How much faster time runs while a unit trains, a building goes up or the
+ * enemy walks into view in the tutorial: the same ticks, sooner, so new
+ * players are not kept waiting.
  */
 export const TUTORIAL_FAST_FORWARD = 4;
 
@@ -123,8 +124,8 @@ const armedOpponents = (state: Readonly<GameState>) =>
  * step comes up, so nothing has to be done twice.
  *
  * The opponent is passive during the tutorial except for one of its armed
- * units, which the attack step sends toward the player with ordinary legal
- * commands and stops in view. Once every step is done the tutorial is over:
+ * units, which the attack step sends toward the player's nearest fighter with
+ * ordinary legal commands and stops in view. Once every step is done the tutorial is over:
  * nothing holds and the match loop hands the opponent back to its ordinary
  * strategy.
  *
@@ -172,14 +173,17 @@ export class Tutorial {
   }
 
   /**
-   * Real-time speed for the match loop: training and construction run
-   * `TUTORIAL_FAST_FORWARD` times faster once ordered. The simulation runs
-   * the same ticks either way.
+   * Real-time speed for the match loop: training and construction once
+   * ordered, and the enemy's walk into view, run `TUTORIAL_FAST_FORWARD`
+   * times faster. The simulation runs the same ticks either way.
    */
   get speed(): number {
-    return this.orderSeen && (this.step === "train" || this.step === "build")
-      ? TUTORIAL_FAST_FORWARD
-      : 1;
+    const waitingToBuild =
+      this.orderSeen && (this.step === "train" || this.step === "build");
+    // On a large map the enemy can have far to walk before it is in view.
+    const approaching =
+      this.step === "attack" && this.walkerId !== null && !this.walkerStopped;
+    return waitingToBuild || approaching ? TUTORIAL_FAST_FORWARD : 1;
   }
 
   /** The enemy unit the attack step targets, once it has been sent. */
@@ -267,14 +271,22 @@ export class Tutorial {
       return [{ ...base, type: "stop", entityIds: [walker.id] }];
     }
     if (walker.order.type !== "move") {
-      const home = headquarters(state, HUMAN);
-      if (!home) return [];
+      // Head for the player's nearest fighter (or, with none, headquarters),
+      // so the two sides meet on any map instead of near the base defenses.
+      const distance = (e: Entity) =>
+        Math.hypot(e.x - walker.x, e.y - walker.y);
+      const target =
+        state.entities
+          .filter(isFighter)
+          .sort((a, b) => distance(a) - distance(b) || a.id - b.id)[0] ??
+        headquarters(state, HUMAN);
+      if (!target) return [];
       return [
         {
           ...base,
           type: "move",
           entityIds: [walker.id],
-          destination: { x: home.x, y: home.y },
+          destination: { x: target.x, y: target.y },
         },
       ];
     }
