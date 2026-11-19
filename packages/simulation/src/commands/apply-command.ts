@@ -1,5 +1,10 @@
 import { type Entity, type GameCommand, type GameState } from "@bac/shared";
-import { DEFINITIONS, POPULATION_LIMIT, QUEUE_LIMIT } from "@bac/content";
+import {
+  canAttack,
+  DEFINITIONS,
+  POPULATION_LIMIT,
+  QUEUE_LIMIT,
+} from "@bac/content";
 import { escortTarget, headquarters } from "../entities";
 import { setOrder } from "../orders";
 import { applyMoveOrders } from "./move-orders";
@@ -79,10 +84,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
         break;
       case "attack": {
         const target = state.entities.find((e) => e.id === command.targetId);
-        if (
-          DEFINITIONS[entity.kind].damage > 0 &&
-          (!target || canTarget(entity, target))
-        )
+        if (canAttack(entity.kind) && (!target || canTarget(entity, target)))
           setOrder(entity, { type: "attack", targetId: command.targetId });
         break;
       }

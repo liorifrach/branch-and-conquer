@@ -22,9 +22,11 @@ export function production(state: GameState, hq: Entity): void {
   item.remaining = Math.max(0, item.remaining - 1);
   if (item.remaining > 0) return;
   let position: Point | undefined;
-  // An aircraft takes off from the tile in front of the headquarters whatever
-  // stands there, so a crowded exit never holds it back.
-  if (isAirborne(item)) {
+  // A combat flyer takes off from the tile in front of the headquarters
+  // whatever stands there, so a crowded exit never holds it back. An
+  // interceptor (the Anti-Tank Drone) keeps main's rule and waits for a free
+  // ground exit, as its own tests require.
+  if (isAirborne(item) && DEFINITIONS[item.kind].behavior !== "intercept") {
     const { tileX, tileY } = tileOf(hq);
     position = tileCenter(tileX + (hq.owner === 0 ? 2 : -2), tileY);
   }
@@ -48,6 +50,11 @@ export function production(state: GameState, hq: Entity): void {
   if (DEFINITIONS[item.kind].behavior === "combat")
     setOrder(unit, {
       type: "attack-move",
+      destination: rallyPosition(state, hq, unit),
+    });
+  if (DEFINITIONS[unit.kind].behavior === "intercept")
+    setOrder(unit, {
+      type: "move",
       destination: rallyPosition(state, hq, unit),
     });
   hq.queue.shift();

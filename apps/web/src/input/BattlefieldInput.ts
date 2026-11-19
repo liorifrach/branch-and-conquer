@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { Point } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { canAttack, DEFINITIONS } from "@bac/content";
 import { distance, isBuilding, isUnit } from "@bac/simulation";
 import {
   cancelPlacement,
@@ -353,8 +353,13 @@ export class BattlefieldInput {
       }
       return;
     }
-    const units = selectedUnits(),
-      soldiers = units.filter((e) => DEFINITIONS[e.kind].damage > 0),
+    const units = selectedUnits().filter(
+        (e) => !view.attackMode || DEFINITIONS[e.kind].behavior !== "intercept",
+      ),
+      soldiers = units.filter((e) => canAttack(e.kind)),
+      escorts = soldiers.filter(
+        (e) => DEFINITIONS[e.kind].behavior === "combat",
+      ),
       harvesters = units.filter(
         (e) => DEFINITIONS[e.kind].behavior === "harvest",
       );
@@ -370,11 +375,11 @@ export class BattlefieldInput {
       !p.event.shiftKey &&
       target?.owner === 0 &&
       target.kind === "harvester" &&
-      soldiers.length
+      escorts.length
     ) {
       issue({
         type: "escort",
-        entityIds: soldiers.map((e) => e.id),
+        entityIds: escorts.map((e) => e.id),
         targetId: target.id,
       });
     } else if (!p.event.shiftKey && target && plan.type === "attack") {
@@ -386,7 +391,11 @@ export class BattlefieldInput {
     } else if (!p.event.shiftKey && plan.type === "refuse") {
       // Nothing selected can hit that enemy, so issue no order at all. A
       // Shift-click is a queued waypoint, not an attack, so it is not refused.
-      view.message = "Selected units cannot hit that target.";
+      view.message = soldiers.every(
+        (e) => DEFINITIONS[e.kind].behavior === "intercept",
+      )
+        ? "Anti-tank drones can only target enemy Tanks."
+        : "Selected units cannot hit that target.";
       return;
     } else {
       const deposit = observed().map.deposits.find(

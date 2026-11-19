@@ -5,6 +5,7 @@ export type EntityKind =
   | "soldier"
   | "artillery"
   | "tank"
+  | "anti-tank-drone"
   | "shielded-sentinel"
   | "aircraft"
   | "harvester"
@@ -21,7 +22,7 @@ export type UnitKind = Exclude<EntityKind, BuildingKind>;
 /** Buildings players can place on the battlefield. */
 export type ConstructibleKind = Exclude<BuildingKind, "headquarters">;
 
-/** Whether an entity moves and is hit on the ground or flies above it. */
+/** The layer an entity occupies. Ground is the default. */
 export type Layer = "ground" | "air";
 
 /** How a weapon's shots interact with armor (see `DAMAGE_PERCENT`). */
@@ -35,7 +36,7 @@ export interface UnitDefinition {
   description: string;
   category: "unit" | "building";
   /** `defense` fires at enemies in range and never moves. */
-  behavior: "combat" | "harvest" | "stationary" | "defense";
+  behavior: "combat" | "harvest" | "stationary" | "defense" | "intercept";
   health: number;
   cost: number;
   buildTicks: number;
@@ -62,7 +63,7 @@ export interface UnitDefinition {
   needsSpotter?: boolean;
   /** Armor class that scales incoming shots. */
   armor: ArmorClass;
-  /** Weapon class of each shot; `null` exactly when `damage` is 0. */
+  /** Weapon class of each shot. Pieces without a conventional shot use null. */
   weapon: WeaponClass | null;
 }
 

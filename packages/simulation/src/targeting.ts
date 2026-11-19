@@ -15,13 +15,16 @@ export function isAirborne(entity: { kind: EntityKind }): boolean {
 
 /**
  * The single rule for whether an attacker's weapon can hit a target. Combat
- * units, defenses and attack orders all ask this, so ground-only or air-capable
- * weapons are declared in a definition instead of inferred from a kind check.
+ * units, defenses, attack orders and the interface all ask this, so
+ * ground-only or air-capable weapons are declared in a definition instead of
+ * inferred from a kind check. An interceptor (the Anti-Tank Drone) is the
+ * exception that names its target: it only ever attacks Tanks.
  */
 export function canTarget(
   attacker: { kind: EntityKind },
   target: { kind: EntityKind },
 ): boolean {
-  const targets = DEFINITIONS[attacker.kind].targets ?? ALL_LAYERS;
-  return targets.includes(layerOf(target.kind));
+  const def = DEFINITIONS[attacker.kind];
+  if (def.behavior === "intercept" && target.kind !== "tank") return false;
+  return (def.targets ?? ALL_LAYERS).includes(layerOf(target.kind));
 }

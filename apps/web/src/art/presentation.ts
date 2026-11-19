@@ -3,6 +3,7 @@ import { drawShieldedSentinel } from "./units/shielded-sentinel";
 import { drawSoldier } from "./units/soldier";
 import { drawAircraft } from "./units/aircraft";
 import { drawHarvester } from "./units/harvester";
+import { drawAntiTankDrone } from "./units/anti-tank-drone";
 import { drawTank } from "./units/tank";
 import { drawHeadquarters } from "./units/headquarters";
 import { drawTurret } from "./units/turret";
@@ -59,6 +60,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     symbol: "▣",
     tracer: "heavy",
     wreckSmoke: true,
+  },
+  "anti-tank-drone": {
+    draw: drawAntiTankDrone,
+    textureSize: 64,
+    displaySize: 45,
+    selectionRadius: 18,
+    hitRadius: 550,
+    symbol: "✦",
   },
   "shielded-sentinel": {
     draw: drawShieldedSentinel,
