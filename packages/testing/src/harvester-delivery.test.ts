@@ -28,6 +28,12 @@ function soloHarvester(owner: PlayerId, dx: number, dy: number) {
   const hq = headquarters(state, owner)!;
   const hqTileX = Math.floor(hq.x / TILE),
     hqTileY = Math.floor(hq.y / TILE);
+  // Ensure the 5-tile approach ring around the headquarters is open ground
+  // regardless of map perimeter forests while preserving corner obstacle tests.
+  for (let y = hqTileY - 5; y <= hqTileY + 5; y++)
+    for (let x = hqTileX - 5; x <= hqTileX + 5; x++)
+      if (x >= 0 && y >= 0 && x < state.map.width && y < state.map.height)
+        state.map.terrain[y * state.map.width + x] = 0;
   const harvester = spawnEntity(
     state,
     "harvester",
