@@ -15,6 +15,7 @@ import { validateRally } from "./rally";
 import { availableCredits } from "./available-credits";
 import { validateMine } from "../systems/mines";
 import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
+import { droneAvailability } from "../systems/drones";
 import { escortTarget } from "../entities";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
@@ -37,6 +38,7 @@ export function validateCommand(
     produce: ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
     airstrike: ["headquartersId", "tileX", "tileY"],
+    "launch-drone": ["headquartersId", "tileX", "tileY"],
     research: ["headquartersId", "upgrade"],
     cancel: ["headquartersId", "productionId"],
     build: ["buildingKind", "tileX", "tileY"],
@@ -77,6 +79,11 @@ export function validateCommand(
     if (!validStrikeTile(state, c.tileX, c.tileY))
       return { ok: false, reason: "Choose a tile inside the battlefield." };
     return airstrikeAvailability(state, c.playerId, c.headquartersId);
+  }
+  if (c.type === "launch-drone") {
+    if (!validStrikeTile(state, c.tileX, c.tileY))
+      return { ok: false, reason: "Choose a tile inside the battlefield." };
+    return droneAvailability(state, c.playerId, c.headquartersId);
   }
   if (c.type === "research")
     return researchCheck(state, c.playerId, c.headquartersId, c.upgrade);

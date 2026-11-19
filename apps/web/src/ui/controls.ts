@@ -3,6 +3,7 @@ import { headquarters } from "@bac/simulation";
 import { UNIT_KINDS } from "@bac/content";
 import { view, issue } from "../game/session";
 import { toggleAirstrike } from "../input/airstrike";
+import { toggleDrone } from "../input/drone";
 import { guardStaleFocus } from "../input/focused-control";
 import { toggleAttackMove } from "../input/attack-move";
 import { produceUnit } from "../input/production";
@@ -55,6 +56,7 @@ export function bindControls(battle: BattleScene): void {
       view.message = "Mine placement ordered.";
   });
   $("airstrike").addEventListener("click", toggleAirstrike);
+  $("strike-drone").addEventListener("click", toggleDrone);
   bindResearchButton();
   bindBuildButtons();
   bindSellButton();

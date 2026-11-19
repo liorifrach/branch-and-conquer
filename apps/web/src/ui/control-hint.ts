@@ -3,6 +3,7 @@ import { DEFINITIONS } from "@bac/content";
 import { isUnit } from "@bac/simulation";
 import { view } from "../game/session";
 import { settings, updateSettings } from "../settings";
+import { targetingDrone } from "../input/drone";
 import { $ } from "./dom";
 
 export function bindControlHint(): void {
@@ -18,6 +19,8 @@ function nextAction(
   placement: boolean,
 ): string {
   if (airstrike) return "Click the center of the airstrike. Esc cancels.";
+  if (targetingDrone())
+    return "Click the target of the strike drone. Esc cancels.";
   if (placement)
     return "Click open ground near headquarters to build. Esc cancels.";
   if (view.attackMode)

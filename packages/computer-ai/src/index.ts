@@ -5,7 +5,8 @@ import type {
   PlayerId,
 } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { headquarters, distance } from "@bac/simulation";
+import { headquarters, distance, dronesReady } from "@bac/simulation";
+import { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
 
 /** The opponent keeps at most one tank per this many fighters. */
 const FIGHTERS_PER_TANK = 4;
@@ -64,6 +65,19 @@ export class SkirmishOpponent implements OpponentStrategy {
         entityIds: fighters.map((e) => e.id),
         destination: { x: enemy.x, y: enemy.y },
       });
+    // A strike drone, through the same command and stock as the player, once
+    // the opening has passed and a cluster of at least three enemy pieces
+    // offers a target that spares its own.
+    if (state.tick >= FIRST_DRONE_TICK && dronesReady(state, playerId) > 0) {
+      const target = droneTarget(state, playerId);
+      if (target)
+        result.push({
+          ...base,
+          type: "launch-drone",
+          headquartersId: hq.id,
+          ...target,
+        });
+    }
     for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
       const deposit = state.map.deposits
         .filter((d) => d.amount > 0)

@@ -1,5 +1,10 @@
 import type { GameState } from "@bac/shared";
-import { createBattlefield, tileCenter } from "@bac/content";
+import {
+  createBattlefield,
+  DRONE_RENEW_TICKS,
+  DRONE_START_STOCK,
+  tileCenter,
+} from "@bac/content";
 import { spawnEntity } from "./entities";
 
 export function createGame(seed = 2026): GameState {
@@ -9,6 +14,8 @@ export function createGame(seed = 2026): GameState {
     lost: 0,
     produced: 0,
     nextBuildTick: 0,
+    drones: DRONE_START_STOCK,
+    nextDroneTick: DRONE_RENEW_TICKS,
     upgrades: {},
   });
   const state: GameState = {
@@ -26,6 +33,7 @@ export function createGame(seed = 2026): GameState {
     outcome: "playing",
     mines: [],
     airstrikes: [],
+    drones: [],
   };
   for (const owner of [0, 1] as const) {
     const x = owner === 0 ? 5 : 34,

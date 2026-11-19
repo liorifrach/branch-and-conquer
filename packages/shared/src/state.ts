@@ -17,6 +17,10 @@ export interface PlayerState {
    * effect. A missing key means the upgrade has not been bought.
    */
   upgrades: Partial<Record<UpgradeKind, number>>;
+  /** Strike drones ready to launch (#159). */
+  drones: number;
+  /** Tick at which the next drone is earned while below the maximum. */
+  nextDroneTick: number;
 }
 
 export interface BattleEvent {
@@ -28,6 +32,10 @@ export interface BattleEvent {
     | "delivered"
     | "crystal-pickup"
     | "airstrike-impact"
+    | "drone-launch"
+    | "drone-impact"
+    | "drone-down"
+    | "intercept"
     | "heal"
     | "heal-pulse";
   entityId: number;
@@ -50,8 +58,24 @@ export interface AirstrikeFlight {
   startTick: number;
 }
 
+/** A strike drone in flight from its headquarters to a target tile. */
+export interface DroneFlight {
+  /** Unique within the match, taken from the entity id sequence. */
+  id: number;
+  owner: PlayerId;
+  headquartersId: number;
+  /** Current position, in world units. */
+  x: number;
+  y: number;
+  tileX: number;
+  tileY: number;
+  health: number;
+  launchTick: number;
+}
+
 export interface GameState {
   airstrikes: AirstrikeFlight[];
+  drones: DroneFlight[];
   mines: CrystalMine[];
   version: 1;
   seed: number;

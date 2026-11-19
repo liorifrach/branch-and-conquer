@@ -1,0 +1,244 @@
+import type { DamageObserver } from "../entities";
+import type {
+  CommandResult,
+  Entity,
+  GameCommand,
+  GameState,
+  PlayerId,
+} from "@bac/shared";
+import {
+  DEFINITIONS,
+  DRONE_BLAST_TILES,
+  DRONE_CENTER_DAMAGE,
+  DRONE_EDGE_DAMAGE,
+  DRONE_HEALTH,
+  DRONE_INTERCEPT_WEAPONS,
+  DRONE_MAX_STOCK,
+  DRONE_RENEW_TICKS,
+  DRONE_SPEED,
+  tileCenter,
+} from "@bac/content";
+import { applyDamage } from "../entities";
+import { occupiesTile } from "../buildings/occupancy";
+import { weaponDamage } from "../research";
+import { validStrikeTile } from "./airstrikes";
+
+/**
+ * Strike drones (#159). Each player holds a small stock that renews over
+ * time. A drone launches from the headquarters, flies straight to a target
+ * tile and explodes there: heavy damage on that tile, less on the eight
+ * around it, to everything except headquarters. Rifle-armed units and
+ * defenses in range shoot drones down on the way.
+ */
+
+/** Drones `owner` can still launch, net of launches already queued. */
+export function dronesReady(state: Readonly<GameState>, owner: PlayerId) {
+  const queued = state.commands.filter(
+    (c) => c.type === "launch-drone" && c.playerId === owner,
+  ).length;
+  return state.players[owner].drones - queued;
+}
+
+export function droneAvailability(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+  headquartersId: unknown,
+  includeQueued = true,
+): CommandResult {
+  if (
+    !state.entities.some(
+      (e) =>
+        e.id === headquartersId &&
+        e.kind === "headquarters" &&
+        e.owner === owner &&
+        e.health > 0,
+    )
+  )
+    return { ok: false, reason: "Select your headquarters." };
+  const ready = includeQueued
+    ? dronesReady(state, owner)
+    : state.players[owner].drones;
+  if (ready <= 0) return { ok: false, reason: "No strike drone ready." };
+  return { ok: true };
+}
+
+export function launchDrone(
+  state: GameState,
+  command: Extract<GameCommand, { type: "launch-drone" }>,
+): void {
+  const { playerId: owner, headquartersId, tileX, tileY } = command;
+  if (
+    !droneAvailability(state, owner, headquartersId, false).ok ||
+    !validStrikeTile(state, tileX, tileY)
+  )
+    return;
+  const hq = state.entities.find((e) => e.id === headquartersId)!;
+  const player = state.players[owner];
+  // Spending from a full stock starts the renewal clock.
+  if (player.drones >= DRONE_MAX_STOCK)
+    player.nextDroneTick = state.tick + DRONE_RENEW_TICKS;
+  player.drones--;
+  const flight = {
+    id: state.nextId++,
+    owner,
+    headquartersId,
+    x: hq.x,
+    y: hq.y,
+    tileX,
+    tileY,
+    health: DRONE_HEALTH,
+    launchTick: state.tick,
+  };
+  state.drones.push(flight);
+  state.events.push({
+    tick: state.tick,
+    type: "drone-launch",
+    entityId: flight.id,
+    owner,
+    from: { x: hq.x, y: hq.y },
+    to: tileCenter(tileX, tileY),
+  });
+}
+
+/** Renews stock: one drone per DRONE_RENEW_TICKS while below the maximum. */
+function renewStock(state: GameState): void {
+  for (const player of state.players) {
+    if (player.drones >= DRONE_MAX_STOCK) {
+      player.nextDroneTick = state.tick + DRONE_RENEW_TICKS;
+      continue;
+    }
+    if (state.tick >= player.nextDroneTick) {
+      player.drones++;
+      player.nextDroneTick = state.tick + DRONE_RENEW_TICKS;
+    }
+  }
+}
+
+/** Whether `entity` can shoot drones down right now. */
+function interceptor(state: GameState, entity: Entity): boolean {
+  const definition = DEFINITIONS[entity.kind];
+  return (
+    entity.health > 0 &&
+    entity.construction === 0 &&
+    (definition.behavior === "combat" || definition.behavior === "defense") &&
+    definition.weapon !== null &&
+    DRONE_INTERCEPT_WEAPONS.includes(definition.weapon) &&
+    weaponDamage(state, entity) > 0 &&
+    entity.nextAttack <= state.tick
+  );
+}
+
+/** The blast: every non-headquarters entity in the area is hit once. */
+function explode(
+  state: GameState,
+  owner: PlayerId,
+  tileX: number,
+  tileY: number,
+  observer?: DamageObserver,
+): void {
+  for (const target of state.entities) {
+    if (target.kind === "headquarters" || target.health <= 0) continue;
+    let damage = 0;
+    if (occupiesTile(target, tileX, tileY)) damage = DRONE_CENTER_DAMAGE;
+    else
+      for (
+        let dy = -DRONE_BLAST_TILES;
+        dy <= DRONE_BLAST_TILES && !damage;
+        dy++
+      )
+        for (let dx = -DRONE_BLAST_TILES; dx <= DRONE_BLAST_TILES; dx++)
+          if (occupiesTile(target, tileX + dx, tileY + dy)) {
+            damage = DRONE_EDGE_DAMAGE;
+            break;
+          }
+    if (damage) applyDamage(target, damage, observer);
+  }
+  const center = tileCenter(tileX, tileY);
+  state.events.push({
+    tick: state.tick,
+    type: "drone-impact",
+    entityId: 0,
+    owner,
+    from: center,
+    to: center,
+  });
+}
+
+/**
+ * One tick for every drone in flight, in launch order: rifle-armed enemies
+ * in range fire at it first (spending their shot), then it flies on and
+ * explodes when it reaches its target.
+ */
+export function resolveDrones(
+  state: GameState,
+  observer?: DamageObserver,
+): void {
+  renewStock(state);
+  if (!state.drones.length) return;
+  state.drones = state.drones.filter((drone) => {
+    for (const entity of state.entities) {
+      if (drone.health <= 0) break;
+      if (entity.owner === drone.owner || !interceptor(state, entity)) continue;
+      const range = DEFINITIONS[entity.kind].range;
+      const dx = drone.x - entity.x,
+        dy = drone.y - entity.y;
+      if (dx * dx + dy * dy > range * range) continue;
+      entity.facing = Math.atan2(dy, dx);
+      entity.nextAttack = state.tick + DEFINITIONS[entity.kind].cooldown;
+      drone.health -= weaponDamage(state, entity);
+      state.events.push({
+        tick: state.tick,
+        type: "intercept",
+        entityId: entity.id,
+        owner: entity.owner,
+        from: { x: entity.x, y: entity.y },
+        to: { x: drone.x, y: drone.y },
+      });
+    }
+    if (drone.health <= 0) {
+      state.events.push({
+        tick: state.tick,
+        type: "drone-down",
+        entityId: drone.id,
+        owner: drone.owner,
+        from: { x: drone.x, y: drone.y },
+        to: { x: drone.x, y: drone.y },
+      });
+      return false;
+    }
+    const target = tileCenter(drone.tileX, drone.tileY);
+    const dx = target.x - drone.x,
+      dy = target.y - drone.y;
+    const length = Math.hypot(dx, dy);
+    if (length <= DRONE_SPEED) {
+      drone.x = target.x;
+      drone.y = target.y;
+      explode(state, drone.owner, drone.tileX, drone.tileY, observer);
+      return false;
+    }
+    drone.x += Math.round((dx / length) * DRONE_SPEED);
+    drone.y += Math.round((dy / length) * DRONE_SPEED);
+    return true;
+  });
+}
+
+/** Restores drone state for snapshots made before drones existed. */
+export function restoreDrones(state: GameState): void {
+  if (!Object.hasOwn(state, "drones")) state.drones = [];
+  if (!Array.isArray(state.drones)) throw new Error("Invalid drone flights");
+  for (const player of state.players) {
+    if (!Object.hasOwn(player, "drones")) {
+      // A legacy match is given the opening stock now, earning more on the
+      // same schedule from this tick.
+      player.drones = 1;
+      player.nextDroneTick = state.tick + DRONE_RENEW_TICKS;
+    }
+    if (
+      !Number.isSafeInteger(player.drones) ||
+      player.drones < 0 ||
+      player.drones > DRONE_MAX_STOCK ||
+      !Number.isSafeInteger(player.nextDroneTick)
+    )
+      throw new Error("Invalid drone stock");
+  }
+}

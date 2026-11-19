@@ -10,11 +10,13 @@ import { SmokeTracker, drawSmoke } from "./smoke";
 import { RallyRenderer } from "./RallyRenderer";
 import { drawMines } from "./mines";
 import { drawAirstrikes } from "./airstrikes";
+import { drawDrones } from "./drones";
 import { TerrainRenderer } from "./TerrainRenderer";
 import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { targetingAirstrike } from "../input/airstrike";
+import { targetingDrone } from "../input/drone";
 import { drawRangeRings, rangeRings } from "./range-rings";
 export class BattlefieldRenderer {
   private ground: Phaser.GameObjects.Image;
@@ -87,7 +89,7 @@ export class BattlefieldRenderer {
       rangeRings(
         state.entities.filter((e) => view.selected.includes(e.id)),
         {
-          hidden: !!placing || targetingAirstrike(),
+          hidden: !!placing || targetingAirstrike() || targetingDrone(),
           position: (e) => {
             const previous = previousPositions.get(e.id) ?? e;
             return {
@@ -135,6 +137,7 @@ export class BattlefieldRenderer {
     this.health.render(state, previousPositions, interpolation, g);
     this.effects.render(state, g);
     drawAirstrikes(g, state, interpolation);
+    drawDrones(g, state, interpolation);
   }
   reset(): void {
     this.entities.reset();

@@ -35,6 +35,7 @@ import {
   handleAirstrikeClick,
   targetingAirstrike,
 } from "./airstrike";
+import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
 export class BattlefieldInput {
   keys!: Record<string, Phaser.Input.Keyboard.Key>;
   pointerStart: {
@@ -130,6 +131,11 @@ export class BattlefieldInput {
         view.message = "Airstrike cancelled.";
         return;
       }
+      if (targetingDrone()) {
+        cancelDrone();
+        view.message = "Strike drone cancelled.";
+        return;
+      }
       if (placingBuilding()) {
         cancelPlacement();
         view.message = "Construction cancelled.";
@@ -213,6 +219,7 @@ export class BattlefieldInput {
   }
   reset(): void {
     cancelAirstrike();
+    cancelDrone();
     cancelPlacement();
     this.pointerStart = null;
     this.box = null;
@@ -269,7 +276,8 @@ export class BattlefieldInput {
     const destination = this.roundWorld(world);
     if (
       handlePlacementClick(start.button, Boolean(this.box), destination) ||
-      handleAirstrikeClick(start.button, Boolean(this.box), destination)
+      handleAirstrikeClick(start.button, Boolean(this.box), destination) ||
+      handleDroneClick(start.button, Boolean(this.box), destination)
     ) {
       this.box = null;
       return;

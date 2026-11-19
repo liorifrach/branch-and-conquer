@@ -1,0 +1,34 @@
+import type { WeaponClass } from "@bac/shared";
+
+/**
+ * Strike drones (#159): a small renewable stock per player, launched from the
+ * headquarters at a tile and exploding there. Numbers are a balance trial.
+ */
+
+/** Drones each player starts with. One, so an opening strike cannot erase
+ * both starting Harvesters and the economy with them. */
+export const DRONE_START_STOCK = 1;
+/** Most drones a player can hold. */
+export const DRONE_MAX_STOCK = 2;
+/** Ticks to earn another drone while below the maximum (3 minutes). */
+export const DRONE_RENEW_TICKS = 3600;
+/** Distance flown per tick, in world units (a 30-tile flight is ~4 s). */
+export const DRONE_SPEED = 360;
+/**
+ * Hit points of a drone in flight. Four Sentinel hits bring it down, so a
+ * squad of three cannot stop a strike on itself, but a larger guard or a
+ * Turret with support can.
+ */
+export const DRONE_HEALTH = 50;
+/** Damage on the target tile, and on the eight tiles around it. */
+export const DRONE_CENTER_DAMAGE = 120;
+export const DRONE_EDGE_DAMAGE = 60;
+/** Tiles from the target tile that the blast reaches (1 = a 3 x 3 area). */
+export const DRONE_BLAST_TILES = 1;
+/**
+ * Weapons that can shoot a drone down in flight. Rifles track a fast, low
+ * target; cannons (Tank, Artillery, Sniper Tower) cannot.
+ */
+export const DRONE_INTERCEPT_WEAPONS: readonly WeaponClass[] = Object.freeze([
+  "rifle",
+]);

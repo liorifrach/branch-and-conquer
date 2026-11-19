@@ -46,6 +46,32 @@ export class EffectsRenderer {
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "artillery";
       const heavy =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "heavy";
+      if (event.type === "drone-impact" && age < 20) {
+        // A drone blast: a hot core and a ring spreading over the 3 x 3 area.
+        const fade = (20 - age) / 20;
+        g.fillStyle(0xffd28a, 0.8 * fade);
+        g.fillCircle(x, y, reduced ? 22 : 12 + age * 1.6);
+        g.lineStyle(3, 0xff8f4a, fade);
+        g.strokeCircle(x, y, reduced ? 50 : 20 + age * 3);
+      }
+      if (event.type === "intercept" && age < SHOT_LIFETIME) {
+        // Rifle fire up at a drone: a short bright line to its flight height.
+        const fade = (SHOT_LIFETIME - age) / SHOT_LIFETIME;
+        g.lineStyle(1.6, 0xfff0bd, fade);
+        g.lineBetween(
+          event.from.x * scale,
+          event.from.y * scale - 8,
+          x,
+          y - 26,
+        );
+        g.fillStyle(0xffe5aa, fade);
+        g.fillCircle(x, y - 26, 2.5);
+      }
+      if (event.type === "drone-down" && age < 14) {
+        // Shot down: a small dark puff where it fell.
+        g.fillStyle(0x4b4f4c, (14 - age) / 18);
+        g.fillCircle(x, y - 26, reduced ? 9 : 5 + age * 0.6);
+      }
       if (event.type === "airstrike-impact" && age < 12) {
         g.fillStyle(0xffcf72, (12 - age) / 16);
         g.fillCircle(x, y, reduced ? 13 : 8 + age);
@@ -161,12 +187,18 @@ export class EffectsRenderer {
         !view.paused &&
         (event.type === "shot" ||
           event.type === "destroyed" ||
-          event.type === "produced")
+          event.type === "produced" ||
+          event.type === "drone-impact" ||
+          event.type === "intercept")
       )
         sound(
-          event.type === "shot" && (heavy || artillery)
-            ? "heavy-shot"
-            : event.type,
+          event.type === "drone-impact"
+            ? "destroyed"
+            : event.type === "intercept"
+              ? "shot"
+              : event.type === "shot" && (heavy || artillery)
+                ? "heavy-shot"
+                : event.type,
         );
     }
     // step() has finished every tick before state.tick when rendering begins.
