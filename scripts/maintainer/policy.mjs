@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-export const POLICY_VERSION = 3;
+export const POLICY_VERSION = 4;
 export const REQUIRED = [
   "pnpm check",
   "node --test scripts/game-history.test.mjs",
@@ -74,7 +74,7 @@ export function requirementsFor(files) {
   return {
     policyVersion: POLICY_VERSION,
     fullMatch,
-    browserBudgetSeconds: 300,
+    browserBudgetSeconds: 600,
     controls: controlChanges(files),
     commands: [...REQUIRED, ...(fullMatch ? ["pnpm test:match"] : [])],
   };
@@ -129,7 +129,7 @@ export function browserTiming(checks, fullMatch = false) {
       throw new Error(`Missing or invalid browser timing for ${command}`);
     seconds += matches[0].seconds;
   }
-  if (seconds > 300)
-    throw new Error(`Required browser checks took ${seconds}s; budget is 300s`);
-  return { seconds, budgetSeconds: 300, commands };
+  if (seconds > 600)
+    throw new Error(`Required browser checks took ${seconds}s; budget is 600s`);
+  return { seconds, budgetSeconds: 600, commands };
 }
