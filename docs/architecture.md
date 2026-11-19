@@ -35,7 +35,7 @@ Snapshots include paths, queues, cooldowns, and pending commands. Replay compati
 
 A tick is 50 ms: the simulation runs at 20 ticks per second. Updates apply queued commands in submission order, process production, update mobile entities in stable entity order, remove destroyed entities, reveal what each side can see, and check the outcome. A unit killed earlier in a tick does not fire later in that tick.
 
-Positions use 1,000 integer units per tile. Rendering interpolates simulation positions; animation timing, camera state, sound, and selection do not affect authoritative outcomes. A fixed map provides reproducible starting conditions. The seed also controls terrain artwork; the current gameplay rules do not need random outcomes.
+Positions use 1,000 integer units per tile. Rendering interpolates simulation positions; animation timing, camera state, sound, and selection do not affect authoritative outcomes. Each selectable battlefield provides reproducible starting conditions. The seed also controls terrain artwork; the current gameplay rules do not need random outcomes.
 
 Keep authoritative state as serializable data. Interfaces, composition, and focused inheritance can organize behavior without putting renderer objects or unsaved class state into the match.
 
@@ -86,7 +86,7 @@ Placement is limited to `BUILD_RADIUS_TILES` of the owner's headquarters and kee
 
 ## Navigation
 
-The 72×48 map uses deterministic Manhattan A* shortest paths on a uniform-cost grid. Rock ridges, water, forests, and building footprints block movement; bridges are passable for movement but block construction. Mobile units use circular occupancy, deterministic sidesteps, and periodic rerouting around occupied tiles. Group orders spread destinations.
+Both battlefields use deterministic Manhattan A* shortest paths on a uniform-cost grid. The skirmish menu chooses between Verdant Divide (72×48) and Copper Spring (40×28). Copper Spring uses open tiles for the raised shelves and ramps, with rock tiles blocking the steep faces and water blocking the center. Elevation is visual and follows the same movement and combat rules as the rest of the map. Rock ridges, water, forests, and building footprints block movement; bridges are passable for movement but block construction. Mobile units use circular occupancy, deterministic sidesteps, and periodic rerouting around occupied tiles. Group orders spread destinations.
 
 This implementation has limits worth considering when proposing navigation work: it has no formation planner, routes can be inefficient in dense traffic, and an open tile in a disconnected area can remain unreachable until the order is replaced or stopped. Move and attack-move orders aimed at impassable terrain (rock, water, forest) or a building footprint resolve to a nearby open tile by shortest Euclidean ring distance and complete there. Establish a reproducible scenario before treating a particular interaction as a confirmed defect.
 

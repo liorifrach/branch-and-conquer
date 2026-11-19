@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { createGame } from "@bac/simulation";
+import { DEFAULT_BATTLEFIELD } from "@bac/content";
 import { BattlefieldRenderer } from "../rendering/BattlefieldRenderer";
 import { BattlefieldInput } from "../input/BattlefieldInput";
 import { BattlefieldCamera } from "../camera/BattlefieldCamera";
@@ -13,7 +14,7 @@ import { preloadSurface } from "../art/battlefield-surface";
 import { preloadSheets } from "../art/units3d";
 import { resetDiagnostics } from "../diagnostics";
 import { WORLD_TO_SCREEN } from "../rendering/metrics";
-import type { Point } from "@bac/shared";
+import type { BattlefieldId, Point } from "@bac/shared";
 export class BattleScene extends Phaser.Scene {
   private markReady!: () => void;
   readonly ready = new Promise<void>((resolve) => {
@@ -70,7 +71,12 @@ export class BattleScene extends Phaser.Scene {
   stepTicks(count: number): StepResult {
     return this.loop.stepTicks(count);
   }
-  start(): void {
+  start(battlefield?: BattlefieldId): void {
+    if (
+      battlefield &&
+      battlefield !== (view.state.map.id ?? DEFAULT_BATTLEFIELD)
+    )
+      this.reset(battlefield);
     view.started = true;
     view.paused = false;
     view.message = "Harvest. Reinforce. Destroy the enemy headquarters.";
@@ -86,9 +92,9 @@ export class BattleScene extends Phaser.Scene {
     view.started = false;
     view.message = "Ready to take the field.";
   }
-  private reset(): void {
+  private reset(battlefield = view.state.map.id ?? DEFAULT_BATTLEFIELD): void {
     view.inspectingResult = false;
-    view.state = createGame();
+    view.state = createGame(undefined, battlefield);
     view.selected = [];
     clearControlGroups();
     view.paused = false;
