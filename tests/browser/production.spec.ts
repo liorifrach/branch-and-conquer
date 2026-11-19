@@ -50,6 +50,7 @@ test("the production build plays, explains unavailable actions, and exports issu
     ),
   ).toBeLessThan(400);
   await page.locator("#produce-soldier").click();
+  await page.locator("#production-group-toggle-support").click();
   await page.locator("#produce-harvester").click();
   await expect(page.locator("#produce-soldier")).toBeDisabled();
   await expect(page.locator("#unavailable-soldier")).toHaveText(

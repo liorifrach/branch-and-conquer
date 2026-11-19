@@ -62,6 +62,7 @@ test("a destroyed Tank and airstrike impacts leave smoke that outlasts their eve
   );
   await page.mouse.click(at.x, at.y);
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
+  await page.locator("#production-group-toggle-vehicles").click();
   await page.locator("#produce-tank").click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   await advance(page, 400);
