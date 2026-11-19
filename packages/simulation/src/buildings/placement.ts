@@ -67,11 +67,19 @@ export function inBuildArea(
 ): boolean {
   const hq = headquarters(state, owner);
   if (!hq) return false;
+  // Exact for square footprints: the tile is covered when some site centre
+  // within BUILD_RADIUS_TILES lies within the largest footprint's half-size
+  // of it. (A radius plus the half-size misses a 3×3 footprint's corners.)
   const home = tileOf(hq),
-    reach =
-      BUILD_RADIUS_TILES +
-      Math.max(...CONSTRUCTIBLE_KINDS.map((kind) => FOOTPRINT[kind]));
-  return Math.hypot(tileX - home.tileX, tileY - home.tileY) <= reach;
+    half = Math.max(...CONSTRUCTIBLE_KINDS.map((kind) => FOOTPRINT[kind]));
+  for (let dy = -half; dy <= half; dy++)
+    for (let dx = -half; dx <= half; dx++)
+      if (
+        Math.hypot(tileX + dx - home.tileX, tileY + dy - home.tileY) <=
+        BUILD_RADIUS_TILES
+      )
+        return true;
+  return false;
 }
 
 /**
