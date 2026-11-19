@@ -2,6 +2,19 @@ export const TICKS_PER_SECOND = 20;
 
 export const TILE = 1000;
 
+export const TERRAIN_OPEN = 0;
+export const TERRAIN_ROCK = 1;
+export const TERRAIN_LAKE = 2;
+export const TERRAIN_FOREST = 3;
+export const TERRAIN_MUD = 4;
+
+export type TerrainKind =
+  | typeof TERRAIN_OPEN
+  | typeof TERRAIN_ROCK
+  | typeof TERRAIN_LAKE
+  | typeof TERRAIN_FOREST
+  | typeof TERRAIN_MUD;
+
 export type PlayerId = 0 | 1;
 
 export interface Point {

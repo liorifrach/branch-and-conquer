@@ -1,5 +1,5 @@
 import { TILE, type GameState, type Point } from "@bac/shared";
-import { tileCenter } from "@bac/content";
+import { terrainPassable, tileCenter } from "@bac/content";
 import { blockedByStructure } from "./buildings/occupancy";
 
 export function walkable(state: GameState, x: number, y: number): boolean {
@@ -9,7 +9,7 @@ export function walkable(state: GameState, x: number, y: number): boolean {
     y < 0 ||
     x >= width ||
     y >= height ||
-    terrain[y * width + x] !== 0
+    !terrainPassable(terrain[y * width + x]!)
   )
     return false;
   return !blockedByStructure(state, x, y);

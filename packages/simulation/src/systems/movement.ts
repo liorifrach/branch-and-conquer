@@ -1,5 +1,5 @@
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, terrainSpeedPercent } from "@bac/content";
 import { distance } from "../geometry";
 import { findPath, walkable } from "../pathfinding";
 import { isUnit } from "../buildings/occupancy";
@@ -55,7 +55,22 @@ export function move(
   )
     target = destination;
   const length = distance(entity, target);
-  const speed = Math.min(DEFINITIONS[entity.kind].speed, length);
+  const tileX = Math.max(
+    0,
+    Math.min(state.map.width - 1, Math.floor(entity.x / TILE)),
+  );
+  const tileY = Math.max(
+    0,
+    Math.min(state.map.height - 1, Math.floor(entity.y / TILE)),
+  );
+  const tile = state.map.terrain[tileY * state.map.width + tileX] ?? 0;
+  const effectiveSpeed = Math.max(
+    1,
+    Math.floor(
+      (DEFINITIONS[entity.kind].speed * terrainSpeedPercent(tile) + 50) / 100,
+    ),
+  );
+  const speed = Math.min(effectiveSpeed, length);
   const dx = Math.round(((target.x - entity.x) / Math.max(length, 1)) * speed);
   const dy = Math.round(((target.y - entity.y) / Math.max(length, 1)) * speed);
   const canOccupy = (x: number, y: number): boolean => {
