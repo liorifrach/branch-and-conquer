@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import type { Battlefield, GameState } from "@bac/shared";
-import { TERRAIN_SHEET } from "../art/units3d";
+import { ROCK_SHEET, TERRAIN_SHEET } from "../art/units3d";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 
 /** Crystals drawn on each deposit, spread inside this many screen pixels. */
@@ -130,13 +130,19 @@ export class TerrainRenderer {
             (isRock(x, y - 1) ? 1 : 0) +
             (isRock(x, y + 1) ? 1 : 0);
           const ridgeBoost = rockNeighbors >= 2 ? 1.12 : 1.0;
+          const baseY = (y + 0.6) * TILE_PIXELS;
+          const rockSize = displaySize * ROCK_SCALE * ridgeBoost;
           this.rocks.push(
-            place(
-              (x + 0.5 + (random() - 0.5) * 0.08) * TILE_PIXELS,
-              (y + 0.62) * TILE_PIXELS,
-              pick(frames.rocks),
-              displaySize * ROCK_SCALE * ridgeBoost,
-            ),
+            this.scene.add
+              .image(
+                (x + 0.5 + (random() - 0.5) * 0.08) * TILE_PIXELS,
+                baseY,
+                ROCK_SHEET.texture,
+                pick(ROCK_SHEET.frames),
+              )
+              .setOrigin(ROCK_SHEET.origin.x, ROCK_SHEET.origin.y)
+              .setDisplaySize(rockSize, rockSize)
+              .setDepth(baseY),
           );
         } else if (tile === 4) {
           const baseY = (y + 0.72 + (random() - 0.5) * 0.08) * TILE_PIXELS;
