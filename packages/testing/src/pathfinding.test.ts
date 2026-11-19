@@ -362,6 +362,51 @@ describe("Harvesters and their own side's units (#221, #222)", () => {
     expect(occupiedTiles(state, harvester).has(key(8, 14))).toBe(true);
   });
 
+  it("frees a Sentinel that a stopped Harvester still overlaps (YaelYaniv123's case)", () => {
+    const state = openField();
+    const wall = [11, 12, 13, 14, 15, 16, 17].map((y) => {
+      const sentinel = spawnEntity(state, "soldier", 0, tileCenter(14, y));
+      sentinel.order = { type: "idle" };
+      return sentinel;
+    });
+    const harvester = spawnEntity(state, "harvester", 0, tileCenter(11, 14));
+    harvester.order = { type: "move", destination: tileCenter(18, 14) };
+    const touching = DEFINITIONS.harvester.radius + DEFINITIONS.soldier.radius;
+    const apart = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+      Math.hypot(a.x - b.x, a.y - b.y);
+    // Deep inside, not just touching: two Harvester steps past the edge.
+    const deep = touching - 2 * DEFINITIONS.harvester.speed;
+    let overlapped: (typeof wall)[number] | undefined;
+    for (let t = 0; t < 400 && !overlapped; t++) {
+      step(state);
+      overlapped = wall.find((s) => apart(s, harvester) < deep);
+    }
+    expect(overlapped).toBeDefined();
+    // The Harvester is stopped inside the Sentinel; then the Sentinel is
+    // ordered away.
+    submitCommand(state, {
+      type: "stop",
+      playerId: 0,
+      tick: state.tick,
+      entityIds: [harvester.id],
+    });
+    step(state);
+    const before = { x: overlapped!.x, y: overlapped!.y };
+    setOrder(overlapped!, { type: "move", destination: tileCenter(6, 4) });
+    let deeper = false;
+    for (let t = 0; t < 600; t++) {
+      const gap = apart(overlapped!, harvester);
+      step(state);
+      // Leaving may never take it deeper into the Harvester.
+      if (apart(overlapped!, harvester) < gap) deeper = true;
+      if (apart(overlapped!, harvester) >= touching) break;
+    }
+    expect(deeper).toBe(false);
+    expect(apart(overlapped!, before)).toBeGreaterThan(0);
+    advance(state, 2000);
+    expect(apart(overlapped!, before)).toBeGreaterThan(1000);
+  });
+
   it("walks straight through its own side's Harvesters", () => {
     const { harvester, blocked } = walk("own harvesters");
     expect(tile(harvester)).toEqual([12, 10]);

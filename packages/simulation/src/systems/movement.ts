@@ -111,9 +111,16 @@ export function move(
     if (!walkable(state, Math.floor(x / TILE), Math.floor(y / TILE)))
       return false;
     return !state.entities.some(
-      (e) => overlaps(x, y, e) && !passesThrough(entity, e),
+      (e) =>
+        overlaps(x, y, e) && !passesThrough(entity, e) && !movesApart(x, y, e),
     );
   };
+  // A unit already overlapping another (a Harvester that stopped while
+  // passing its own Sentinel, say) may always step away from it, never
+  // deeper; otherwise neither could ever move again.
+  const movesApart = (x: number, y: number, e: Entity): boolean =>
+    overlaps(entity.x, entity.y, e) &&
+    Math.hypot(e.x - x, e.y - y) > Math.hypot(e.x - entity.x, e.y - entity.y);
   let chosen: Point | null = null;
   if (canOccupy(entity.x + dx, entity.y + dy)) {
     chosen = { x: entity.x + dx, y: entity.y + dy };
