@@ -6,6 +6,7 @@ import {
   focusedTag,
   KEYBOARD_TEST_BUDGET,
   startMatch,
+  ui,
   viewFlags,
 } from "./keyboard-match";
 
@@ -69,12 +70,29 @@ async function expectDisarmed(page: Page) {
   await expect(note(page)).toHaveText("");
 }
 
-/** Waits until the restarted match has replaced the marked one and runs. */
+/**
+ * Waits until the restarted match has replaced the marked one and runs. A
+ * restart can block the main thread for seconds (see `keyboard-match.ts`),
+ * so these use the longer interface deadline.
+ */
 async function expectRestarted(page: Page) {
-  await expect(banner(page)).toBeHidden();
-  await expect.poll(async () => (await currentMatch(page)).same).toBe(false);
-  await expect(page.locator("#credits")).toHaveText("360");
+  await ui(banner(page)).toBeHidden();
+  await ui.poll(async () => (await currentMatch(page)).same).toBe(false);
+  await ui(page.locator("#credits")).toHaveText("360");
   expect((await viewFlags(page)).paused).toBe(false);
+}
+
+/** Resolves after the browser has drawn `count` more frames. */
+function nextFrames(page: Page, count: number) {
+  return page.evaluate(
+    (count) =>
+      new Promise<void>((resolve) => {
+        const step = (left: number) =>
+          left === 0 ? resolve() : requestAnimationFrame(() => step(left - 1));
+        step(count);
+      }),
+    count,
+  );
 }
 
 test("one click only arms Restart skirmish; a second click restarts", async ({
@@ -237,7 +255,9 @@ test("one held or repeated key press never both arms and confirms", async ({
     send(control, "keydown", "q", "KeyQ", 81);
     send(control, "keyup", "q", "KeyQ", 81);
   });
-  await page.waitForTimeout(300);
+  // Phaser handles its key queue in its frame update, so the replay has run
+  // once a few frames have been drawn, however slow the machine.
+  await nextFrames(page, 3);
   await expectArmed(page);
   expect((await viewFlags(page)).paused).toBe(true);
   await expectUnchanged(page, before);
