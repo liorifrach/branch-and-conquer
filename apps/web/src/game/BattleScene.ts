@@ -6,6 +6,7 @@ import { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import * as selection from "../input/selection";
 import { clearControlGroups } from "../input/control-groups";
 import { jumpToHeadquarters } from "../input/view-return";
+import { usesArrowKeys } from "../input/focused-control";
 import { sound } from "../audio";
 import { MatchLoop, type StepResult } from "./MatchLoop";
 import { view } from "./session";
@@ -106,7 +107,11 @@ export class BattleScene extends Phaser.Scene {
       view.inspectingResult ||
       (view.started && !view.paused && view.state.outcome === "playing")
     )
-      this.cameraController.pan(this.controls.keys, delta);
+      this.cameraController.pan(
+        this.controls.keys,
+        delta,
+        !usesArrowKeys(document.activeElement),
+      );
     this.controls.updatePlacement();
     this.battlefieldRenderer.render(
       this.loop.previousPositions,
