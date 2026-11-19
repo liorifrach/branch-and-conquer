@@ -14,15 +14,17 @@ import {
   recolor,
 } from "./pixels.js";
 import { SHEETS, TEAMS, modelFile } from "./sheets.js";
+import { PROCEDURAL } from "./procedural.js";
 
 const SUPERSAMPLE = 4;
 /** Camera tilt above the ground. */
 const PITCH = (55 * Math.PI) / 180;
 
 async function loadModel(frame) {
-  const gltf = await new GLTFLoader().loadAsync(
-    `/models/${modelFile(frame.model)}`,
-  );
+  // A model built in code (procedural.js) has no file and no animations.
+  const gltf = frame.procedural
+    ? { scene: PROCEDURAL[frame.procedural](), animations: [] }
+    : await new GLTFLoader().loadAsync(`/models/${modelFile(frame.model)}`);
   let model = gltf.scene;
   if (frame.mesh) {
     const mesh = model.getObjectByName(frame.mesh);
@@ -149,7 +151,7 @@ window.bake = async (name) => {
   for (const team of sheet.teams ? TEAMS : [null]) {
     const image = createImage(size * sheet.frames.length, size);
     for (const [i, frame] of sheet.frames.entries()) {
-      const key = frame.mesh ?? frame.model;
+      const key = frame.mesh ?? frame.model ?? frame.procedural;
       if (!loaded.has(key)) loaded.set(key, await loadModel(frame));
       const { pivot, materials } = loaded.get(key);
       if (team)

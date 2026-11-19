@@ -10,7 +10,7 @@ import { SmokeTracker, drawSmoke } from "./smoke";
 import { RallyRenderer } from "./RallyRenderer";
 import { drawMines } from "./mines";
 import { drawAirstrikes } from "./airstrikes";
-import { drawDrones } from "./drones";
+import { DroneSprites } from "./drones";
 import { TerrainRenderer } from "./TerrainRenderer";
 import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
@@ -29,6 +29,7 @@ export class BattlefieldRenderer {
   private readonly effects = new EffectsRenderer();
   private readonly smoke = new SmokeTracker();
   private readonly rally = new RallyRenderer();
+  private readonly drones: DroneSprites;
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
     this.ground = createGround(scene, view.state.map, view.state.seed);
@@ -37,6 +38,7 @@ export class BattlefieldRenderer {
     this.groundMarks = scene.add.graphics().setDepth(-0.5);
     this.entities = new EntityRenderer(scene);
     this.health = new HealthOverlay(scene);
+    this.drones = new DroneSprites(scene);
   }
   render(
     previousPositions: ReadonlyMap<number, Point>,
@@ -137,10 +139,11 @@ export class BattlefieldRenderer {
     this.health.render(state, previousPositions, interpolation, g);
     this.effects.render(state, g);
     drawAirstrikes(g, state, interpolation);
-    drawDrones(g, state, interpolation);
+    this.drones.render(g, state, interpolation);
   }
   reset(): void {
     this.entities.reset();
+    this.drones.reset();
     this.health.reset();
     this.effects.reset();
     this.smoke.reset();

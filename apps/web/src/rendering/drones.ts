@@ -1,12 +1,8 @@
 import type Phaser from "phaser";
-import {
-  TILE,
-  type DroneFlight,
-  type GameState,
-  type PlayerId,
-} from "@bac/shared";
+import { TILE, type DroneFlight, type GameState } from "@bac/shared";
 import { DRONE_BLAST_TILES, DRONE_SPEED, tileCenter } from "@bac/content";
 import { droneAim } from "../input/drone";
+import { DRONE_SHEET, directionFrame } from "../art/units3d";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { pointerWorld } from "./pointer-world";
 
@@ -14,7 +10,6 @@ type Graphics = Phaser.GameObjects.Graphics;
 
 /** Height a drone flies above its ground shadow, in pixels. */
 const ALTITUDE = 26;
-const TEAM = { 0: 0x69accc, 1: 0xd67a63 } as const;
 /** Brighter team colours for the inbound marker, readable on grass. */
 const MARK = { 0: 0xa9e2fa, 1: 0xffb39f } as const;
 
@@ -70,41 +65,6 @@ function drawAim(g: Graphics): void {
   );
 }
 
-/** A small quadcopter: four rotors around a team-coloured body. */
-function drawDrone(
-  g: Graphics,
-  x: number,
-  y: number,
-  heading: number,
-  owner: PlayerId,
-): void {
-  g.fillStyle(0x000000, 0.25);
-  g.fillEllipse(x, y + ALTITUDE, 18, 7);
-  const air = y;
-  g.save().translateCanvas(x, air).rotateCanvas(heading);
-  g.lineStyle(2, 0x243538, 1);
-  g.lineBetween(-8, -8, 8, 8);
-  g.lineBetween(-8, 8, 8, -8);
-  for (const [rx, ry] of [
-    [-8, -8],
-    [8, -8],
-    [-8, 8],
-    [8, 8],
-  ] as const) {
-    g.fillStyle(0x243538, 0.9);
-    g.fillCircle(rx, ry, 4.5);
-    g.fillStyle(0xc6d4c7, 0.55);
-    g.fillCircle(rx, ry, 3);
-  }
-  g.fillStyle(0x243538);
-  g.fillRect(-6, -4, 12, 8);
-  g.fillStyle(TEAM[owner]);
-  g.fillRect(-5, -3, 10, 6);
-  g.fillStyle(0xffe1a0);
-  g.fillTriangle(6, -2, 9, 0, 6, 2);
-  g.restore();
-}
-
 /** Where a drone is between ticks: forward along its line by `progress`. */
 function position(drone: DroneFlight, progress: number) {
   const target = tileCenter(drone.tileX, drone.tileY);
@@ -121,27 +81,57 @@ function position(drone: DroneFlight, progress: number) {
 
 /**
  * Strike drones: the aiming preview, then every drone in flight with a
- * marker on its target that both sides see, so a defender can scatter.
+ * marker on its target that both sides see, so a defender can scatter. The
+ * drone itself is the baked 3D sprite, facing its flight, above a shadow on
+ * the ground.
  */
-export function drawDrones(
-  g: Graphics,
-  state: GameState,
-  interpolation: number,
-): void {
-  drawAim(g);
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  for (const drone of state.drones) {
-    const pulse = reduced
-      ? 1
-      : 0.8 + 0.2 * Math.sin((state.tick + interpolation) * 0.5);
-    drawArea(g, drone.tileX, drone.tileY, MARK[drone.owner], pulse);
-    const at = position(drone, interpolation);
-    drawDrone(
-      g,
-      at.x * scale,
-      at.y * scale - ALTITUDE,
-      at.heading,
-      drone.owner,
-    );
+export class DroneSprites {
+  private readonly images = new Map<number, Phaser.GameObjects.Image>();
+  constructor(private readonly scene: Phaser.Scene) {}
+
+  render(g: Graphics, state: GameState, interpolation: number): void {
+    drawAim(g);
+    const reduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const flying = new Set<number>();
+    for (const drone of state.drones) {
+      flying.add(drone.id);
+      const pulse = reduced
+        ? 1
+        : 0.8 + 0.2 * Math.sin((state.tick + interpolation) * 0.5);
+      drawArea(g, drone.tileX, drone.tileY, MARK[drone.owner], pulse);
+      const at = position(drone, interpolation);
+      const x = at.x * scale,
+        y = at.y * scale;
+      g.fillStyle(0x000000, 0.28);
+      g.fillEllipse(x + 4, y + 2, 34, 12);
+      // A gentle bob, so a drone reads as flying; still under reduced motion.
+      const bob = reduced
+        ? 0
+        : Math.sin((state.tick + interpolation) * 0.35 + drone.id) * 2;
+      let image = this.images.get(drone.id);
+      if (!image) {
+        image = this.scene.add
+          .image(x, y, DRONE_SHEET.texture(drone.owner), 0)
+          .setOrigin(DRONE_SHEET.origin.x, DRONE_SHEET.origin.y)
+          .setDisplaySize(DRONE_SHEET.displaySize, DRONE_SHEET.displaySize)
+          .setDepth(10001);
+        this.images.set(drone.id, image);
+      }
+      image
+        .setPosition(x, y - ALTITUDE + bob)
+        .setFrame(directionFrame(at.heading));
+    }
+    for (const [id, image] of this.images)
+      if (!flying.has(id)) {
+        image.destroy();
+        this.images.delete(id);
+      }
+  }
+
+  reset(): void {
+    for (const image of this.images.values()) image.destroy();
+    this.images.clear();
   }
 }
