@@ -64,6 +64,31 @@ describe("picking an aircraft", () => {
     expect(state.entities).toContain(plane);
   });
 
+  it("picks the visible body when a ground unit is drawn at the same screen spot", () => {
+    // The projected overlap: the plane's lifted body is drawn exactly where a
+    // Sentinel stands further up the screen, so both are under the cursor.
+    const state = createGame();
+    state.entities = [];
+    const spot = tileCenter(10, 13);
+    const sentinel = spawnEntity(state, "soldier", 0, spot);
+    const plane = spawnEntity(state, "aircraft", 0, {
+      x: spot.x,
+      y: spot.y + lift,
+    });
+    const hit = PRESENTATION.aircraft.hitRadius;
+    // A tie, and a click nearer the Sentinel than the body, both pick the plane.
+    expect(pickAt(state.entities, spot)?.id).toBe(plane.id);
+    const nearSentinel = { x: spot.x, y: spot.y - hit * 0.5 };
+    expect(clickDistance(sentinel, nearSentinel)).toBeLessThan(
+      clickDistance(plane, nearSentinel),
+    );
+    expect(pickAt(state.entities, nearSentinel)?.id).toBe(plane.id);
+    // Beyond the body's radius the Sentinel is still pickable.
+    const away = { x: spot.x, y: spot.y - hit * 1.5 };
+    expect(clickDistance(plane, away)).toBeGreaterThan(hit);
+    expect(pickAt(state.entities, away)?.id).toBe(sentinel.id);
+  });
+
   it("does not take a click on the ground under it, which belongs to the unit there", () => {
     const { state, sentinel, plane, ground } = scene();
     expect(lift).toBeGreaterThan(PRESENTATION.aircraft.hitRadius);

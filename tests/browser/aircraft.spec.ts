@@ -1,6 +1,9 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
+import { resolve } from "node:path";
 import { altitudeOf } from "../../apps/web/src/art/presentation";
+import type { view as View } from "../../apps/web/src/game/session";
+import type { spawnEntity as SpawnEntity } from "../../packages/simulation/src/entities";
 
 type ScreenPoint = { x: number; y: number };
 
@@ -95,6 +98,48 @@ test.beforeEach(async ({ page }) => {
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.getByRole("button", { name: /^Resume/ }).click();
   await drawnView(page);
+});
+
+test("a click on the Aircraft's drawn body selects it when it is drawn over a Sentinel", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  const simulation =
+    "/@fs/" + resolve("packages/simulation/src/index.ts").replaceAll("\\", "/");
+  // The Aircraft's body is drawn 850 simulation units above its ground
+  // position, so at (10500, 9350) it covers the Sentinel at (10500, 8500).
+  const { sentinel, plane } = await page.evaluate(async (path) => {
+    const session = "/src/game/session.ts";
+    const { view }: { view: typeof View } = await import(
+      /* @vite-ignore */ session
+    );
+    const { spawnEntity }: { spawnEntity: typeof SpawnEntity } = await import(
+      /* @vite-ignore */ path
+    );
+    const sentinel = spawnEntity(view.state, "soldier", 0, {
+      x: 10500,
+      y: 8500,
+    });
+    const plane = spawnEntity(view.state, "aircraft", 0, {
+      x: 10500,
+      y: 9350,
+    });
+    return { sentinel: sentinel.id, plane: plane.id };
+  }, simulation);
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  await drawnView(page);
+  const body = await bodyPoint(page, plane);
+  const sentinelAt = await page.evaluate(
+    (id) => window.__BAC__!.screenPoint(id)!,
+    sentinel,
+  );
+  // The body is drawn right over the Sentinel's own screen position.
+  expect(Math.hypot(body.x - sentinelAt.x, body.y - sentinelAt.y)).toBeLessThan(
+    6,
+  );
+  await page.mouse.click(body.x, body.y);
+  await expect.poll(() => selected(page)).toEqual([plane]);
+  await expect(page.locator("#selection-title")).toHaveText("Aircraft");
 });
 
 test("produces an Aircraft, selects it by its drawn body, and sends it over a rock a Sentinel cannot cross", async ({

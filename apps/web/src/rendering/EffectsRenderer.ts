@@ -6,6 +6,7 @@ import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { muzzle } from "./buildings";
 import { drawArtilleryShot } from "./artillery-shot";
+import { shooterLiftOf, targetLiftOf } from "./shot-height";
 
 const SHOT_LIFETIME = 8;
 const IMPACT_LIFETIME = 12;
@@ -27,34 +28,6 @@ export class EffectsRenderer {
    * Entity ids are never reused within a match.
    */
   private readonly kinds = new Map<number, EntityKind>();
-  /** Whether any flyer is on the battlefield this frame. */
-  private flyers = false;
-
-  /**
-   * Screen pixels an event's end point is lifted when it lands on a flyer.
-   * A destroyed event names the entity that died. A shot does not name its
-   * target, so it is the nearest enemy of the shooter; the worst case is a
-   * slightly misplaced tracer end, never a different outcome.
-   */
-  private targetLift(state: GameState, event: GameState["events"][number]) {
-    if (event.type === "destroyed") {
-      const kind = this.kinds.get(event.entityId);
-      return kind === undefined ? 0 : altitudeOf(kind);
-    }
-    // With no flyer alive there is nothing to lift, so skip the search.
-    if (event.type !== "shot" || !this.flyers) return 0;
-    let nearest: EntityKind | undefined;
-    let best = Infinity;
-    for (const e of state.entities) {
-      if (e.owner === event.owner) continue;
-      const d = Math.hypot(e.x - event.to.x, e.y - event.to.y);
-      if (d < best) {
-        best = d;
-        nearest = e.kind;
-      }
-    }
-    return nearest === undefined ? 0 : altitudeOf(nearest);
-  }
 
   render(state: GameState, g: Phaser.GameObjects.Graphics): void {
     const reduced = window.matchMedia(
@@ -64,14 +37,16 @@ export class EffectsRenderer {
     // Tower and the Tank), so a balance change to damage does not change how a
     // unit's shots look or sound.
     for (const e of state.entities) this.kinds.set(e.id, e.kind);
-    this.flyers = state.entities.some((e) => altitudeOf(e.kind) > 0);
+    const flyers = state.entities.some((e) => altitudeOf(e.kind) > 0);
     for (const event of state.events) {
       const age = state.tick - event.tick;
       const x = event.to.x * scale,
-        y = event.to.y * scale - this.targetLift(state, event);
+        y =
+          event.to.y * scale -
+          targetLiftOf(event, this.kinds, state.entities, flyers);
       const shooter =
         event.type === "shot" ? this.kinds.get(event.entityId) : undefined;
-      const shooterLift = shooter === undefined ? 0 : altitudeOf(shooter);
+      const shooterLift = shooterLiftOf(event, this.kinds);
       const rifle = event.hit && !PRESENTATION[event.hit.shooterKind].tracer;
       const artillery =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "artillery";

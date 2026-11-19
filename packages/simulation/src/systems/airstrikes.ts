@@ -10,12 +10,12 @@ import {
   airstrikeDrops,
   airstrikeDuration,
   AIRSTRIKE_DAMAGE,
+  DEFINITIONS,
   tileCenter,
 } from "@bac/content";
 import { availableCredits } from "../commands/available-credits";
 import { occupiesTile } from "../buildings/occupancy";
 import { applyDamage } from "../entities";
-import { isAirborne } from "../targeting";
 
 export function airstrikeAvailability(
   state: GameState,
@@ -101,7 +101,7 @@ export function resolveAirstrikes(
       for (const target of state.entities) {
         if (
           target.kind !== "headquarters" &&
-          !isAirborne(target) &&
+          !DEFINITIONS[target.kind].evadesAirstrikes &&
           target.health > 0 &&
           occupiesTile(target, drop.tileX, strike.tileY)
         )

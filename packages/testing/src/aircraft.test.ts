@@ -179,6 +179,49 @@ describe("aircraft movement", () => {
     // It spawned at the exit tile and has since moved at most a few ticks.
     expect(distance(plane, exit)).toBeLessThan(AIRCRAFT.speed * 4);
   });
+
+  it.each([0, 1] as const)(
+    "does not count a hovering Aircraft as blocking the only ground exit, but a Sentinel does (owner %i)",
+    (owner) => {
+      // Every ground exit but one is filled; the last one holds either a
+      // hovering Aircraft or a Sentinel at the identical position.
+      const run = (occupant: "aircraft" | "soldier") => {
+        const s = emptyGame();
+        s.players[owner].credits = 1000;
+        const hq = headquarters(s, owner)!;
+        const tileX = Math.floor(hq.x / TILE);
+        const tileY = Math.floor(hq.y / TILE);
+        // Queue first: the blockers would otherwise fill the population cap.
+        expect(
+          submitCommand(s, {
+            type: "produce",
+            playerId: owner,
+            tick: s.tick,
+            headquartersId: hq.id,
+            kind: "soldier",
+          }).ok,
+        ).toBe(true);
+        step(s);
+        const open = { dx: owner === 0 ? 2 : -2, dy: 0 };
+        for (let dy = -4; dy <= 4; dy++)
+          for (let dx = -4; dx <= 4; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) < 2) continue;
+            const here = tileCenter(tileX + dx, tileY + dy);
+            if (dx === open.dx && dy === open.dy) {
+              idle(spawnEntity(s, occupant, owner, here));
+            } else {
+              idle(spawnEntity(s, "harvester", owner, here));
+            }
+          }
+        advance(s, DEFINITIONS.soldier.buildTicks + 2);
+        return { produced: s.players[owner].produced, queued: hq.queue.length };
+      };
+      // A flyer leaves the exit free, so the recruit spawns at once.
+      expect(run("aircraft")).toEqual({ produced: 1, queued: 0 });
+      // A ground unit holds it, so the recruit stays queued, paid for.
+      expect(run("soldier")).toEqual({ produced: 0, queued: 1 });
+    },
+  );
 });
 
 describe("targeting rules", () => {
@@ -280,6 +323,31 @@ describe("ground-only effects", () => {
     advance(s, airstrikeDuration(s.map.width) + 5);
     expect(harvester.health).toBeLessThan(harvester.maxHealth);
     expect(plane.health).toBe(plane.maxHealth);
+  });
+
+  it("keeps the released rule: an airstrike still hits an Anti-Tank Drone", () => {
+    // The exemption is the Aircraft's own flag, not the air layer, so the
+    // other flyer behaves as it did before the Aircraft existed.
+    expect(DEFINITIONS.aircraft.evadesAirstrikes).toBe(true);
+    expect(DEFINITIONS["anti-tank-drone"].evadesAirstrikes).toBeUndefined();
+    const s = emptyGame();
+    s.players[0].credits = AIRSTRIKE_COST;
+    const drone = idle(
+      spawnEntity(s, "anti-tank-drone", 1, tileCenter(12, 12)),
+    );
+    const before = drone.health;
+    expect(
+      submitCommand(s, {
+        type: "airstrike",
+        playerId: 0,
+        tick: s.tick,
+        headquartersId: headquarters(s, 0)!.id,
+        tileX: 12,
+        tileY: 12,
+      }).ok,
+    ).toBe(true);
+    advance(s, airstrikeDuration(s.map.width) + 5);
+    expect(drone.health).toBeLessThan(before);
   });
 
   it("does not block a building site that a ground unit would block", () => {

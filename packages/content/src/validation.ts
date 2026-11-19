@@ -85,6 +85,11 @@ export function validateDefinitions(
         (definition.damage > 0 && definition.targets.length === 0))
     )
       throw new Error(`Invalid ${kind}.targets`);
+    if (
+      definition.evadesAirstrikes !== undefined &&
+      typeof definition.evadesAirstrikes !== "boolean"
+    )
+      throw new Error(`Invalid ${kind}.evadesAirstrikes`);
     if (definition.vision < 1)
       throw new Error(`Invalid ${kind}.vision: expected a positive sight`);
     const sight = definition.range + largestUnit + HALF_TILE_DIAGONAL;

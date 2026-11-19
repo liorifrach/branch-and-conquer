@@ -104,7 +104,7 @@ Rules every flyer inherits, each covered in `packages/testing/src/aircraft.test.
 
 - It ignores rocks, buildings and ground units, never uses a path, and its move orders are not snapped to a walkable tile.
 - It does not block movement, spawn exits or building sites (`isGroundUnit`), and it leaves the headquarters from the first exit tile even when a unit stands on it.
-- Mines and airstrikes affect ground units only.
+- Mines affect ground units only, so no flyer triggers one. Airstrikes hit everything on the tile except the headquarters; the one exemption is the explicit `evadesAirstrikes` flag, set on the Aircraft alone. The Anti-Tank Drone is still hit, as released (`aircraft.test.ts`).
 - `nearestEnemy`, `defense` and the `attack` order all go through `canTarget`. An `attack` command a unit's weapon cannot carry out is rejected, so the interface sends an attack only to the units whose weapon can hit the target.
 - A ground unit shoots a flyer that comes into its weapon range but never picks one it cannot already hit as an automatic target, so it does not leave its post or route to chase something faster that ignores the terrain, and the flyer cannot hide a ground target that is in range. An explicit `attack` order still chases.
 - The opponent only sends units that can hit its threat.

@@ -8,7 +8,9 @@ export const aircraftDefinition: UnitDefinition = {
   // Sentinel. It flies over rocks, buildings and ground units, but Sentinels
   // and Turrets can shoot it down, so it needs to strike and leave. It hits
   // ground targets only and is not affected by mines or airstrikes. See
-  // aircraft.test.ts for the raid and escort trials.
+  // aircraft.test.ts for the raid and escort trials. (Mines already skip every
+  // flyer; the Anti-Tank Drone is still hit by an airstrike, as released, so
+  // the airstrike exemption is this explicit flag and not the air layer.)
   health: 90,
   cost: 220,
   buildTicks: 220,
@@ -27,4 +29,5 @@ export const aircraftDefinition: UnitDefinition = {
   weapon: "rifle",
   layer: "air",
   targets: ["ground"],
+  evadesAirstrikes: true,
 };
