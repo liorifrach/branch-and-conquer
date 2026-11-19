@@ -32,24 +32,38 @@ test("Sentinel digs a trench within 2 tiles, deducts credits, blocks movement, a
     "Trench digging cancelled.",
   );
 
-  // Enter targeting mode and dig a trench 2 tiles to the right of the Sentinel.
+  // Dig 2 tiles east (outside HQ exit clearance), then walk the Sentinel into the trench.
   await digButton.click();
-  await page.mouse.move(sentinel.pt.x + 80, sentinel.pt.y);
-  await page.mouse.click(sentinel.pt.x + 80, sentinel.pt.y);
+  const trench1 = { x: sentinel.pt.x + 80, y: sentinel.pt.y };
+  await page.mouse.move(trench1.x, trench1.y);
+  await page.mouse.click(trench1.x, trench1.y);
 
   await expect(digButton).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator("#credits")).toHaveText("300");
 
-  const trenchCount = await page.evaluate(
-    () => window.__BAC__!.snapshot().state.trenches.length,
+  // Order the Sentinel into its own trench and advance until it is entrenched.
+  await page.mouse.click(trench1.x, trench1.y, { button: "right" });
+  await page.evaluate(() => window.__BAC__!.advance(60));
+  await expect(page.locator("#selection-description")).toContainText(
+    "Entrenched (−35% damage)",
   );
-  expect(trenchCount).toBe(1);
 
-  // Field manual documents Dig trench and its tactical purpose.
+  // Dig a connected adjacent trench 1 tile to the right.
+  await digButton.click();
+  await page.mouse.move(trench1.x + 40, trench1.y);
+  await page.mouse.click(trench1.x + 40, trench1.y);
+
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__BAC__!.snapshot().state.trenches.length),
+    )
+    .toBe(2);
+
+  // Field manual documents Dig trench, cover bonus, and blocking behavior.
   await page.getByRole("button", { name: "How to play" }).click();
   await expect(page.locator("#help-dialog")).toContainText("Dig trench");
   await expect(page.locator("#help-dialog")).toContainText(
-    "block ground movement",
+    "35% damage reduction",
   );
   expect(errors).toEqual([]);
 });

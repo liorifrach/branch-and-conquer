@@ -37,10 +37,11 @@ export function move(
       entity,
       destination,
       entity.blockedTicks >= 20 ? occupiedTiles(state, entity) : undefined,
+      entity,
     );
     entity.pathGoal = goal;
     if (entity.blockedTicks >= 20 && entity.path.length === 0)
-      entity.path = findPath(state, entity, destination);
+      entity.path = findPath(state, entity, destination, undefined, entity);
     entity.blockedTicks = 0;
   }
   let target = entity.path[0];
@@ -51,6 +52,7 @@ export function move(
       state,
       Math.floor(destination.x / TILE),
       Math.floor(destination.y / TILE),
+      entity,
     )
   )
     target = destination;
@@ -59,7 +61,7 @@ export function move(
   const dx = Math.round(((target.x - entity.x) / Math.max(length, 1)) * speed);
   const dy = Math.round(((target.y - entity.y) / Math.max(length, 1)) * speed);
   const canOccupy = (x: number, y: number): boolean => {
-    if (!walkable(state, Math.floor(x / TILE), Math.floor(y / TILE)))
+    if (!walkable(state, Math.floor(x / TILE), Math.floor(y / TILE), entity))
       return false;
     return !state.entities.some(
       (e) =>

@@ -48,7 +48,7 @@ export function applyMoveOrders(
           ),
         };
     const { tileX, tileY } = tileOf(destination);
-    if (walkable(state, tileX, tileY)) {
+    if (walkable(state, tileX, tileY, unit)) {
       setOrder(unit, { type: command.type, destination });
       return;
     }
@@ -60,7 +60,7 @@ export function applyMoveOrders(
       else blocked.set(structure, [unit]);
       return;
     }
-    const goal = nearestWalkable(state, destination);
+    const goal = nearestWalkable(state, destination, unit);
     if (goal) setOrder(unit, { type: command.type, destination: goal });
   });
 

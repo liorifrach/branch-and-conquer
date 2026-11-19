@@ -1,8 +1,14 @@
-import { TILE, type GameState, type Point } from "@bac/shared";
+import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import { tileCenter } from "@bac/content";
-import { blockedByStructure } from "./buildings/occupancy";
+import { structureAt } from "./buildings/occupancy";
+import { canEnterTrench, hasTrench } from "./systems/trenches";
 
-export function walkable(state: GameState, x: number, y: number): boolean {
+export function walkable(
+  state: GameState,
+  x: number,
+  y: number,
+  mover?: Pick<Entity, "kind" | "owner">,
+): boolean {
   const { width, height, terrain } = state.map;
   if (
     x < 0 ||
@@ -12,10 +18,18 @@ export function walkable(state: GameState, x: number, y: number): boolean {
     terrain[y * width + x] !== 0
   )
     return false;
-  return !blockedByStructure(state, x, y);
+  if (structureAt(state, x, y) !== undefined) return false;
+  if (hasTrench(state, x, y)) {
+    return mover !== undefined && canEnterTrench(state, mover, x, y);
+  }
+  return true;
 }
 
-export function nearestWalkable(state: GameState, point: Point): Point | null {
+export function nearestWalkable(
+  state: GameState,
+  point: Point,
+  mover?: Pick<Entity, "kind" | "owner">,
+): Point | null {
   const x = Math.max(
     0,
     Math.min(state.map.width - 1, Math.floor(point.x / TILE)),
@@ -32,7 +46,8 @@ export function nearestWalkable(state: GameState, point: Point): Point | null {
     for (let dy = -radius; dy <= radius; dy++) {
       for (let dx = -radius; dx <= radius; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
-        if (walkable(state, x + dx, y + dy)) return tileCenter(x + dx, y + dy);
+        if (walkable(state, x + dx, y + dy, mover))
+          return tileCenter(x + dx, y + dy);
       }
     }
   }
@@ -52,8 +67,9 @@ export function findPath(
   from: Point,
   destination: Point,
   occupied = new Set<number>(),
+  mover?: Pick<Entity, "kind" | "owner">,
 ): Point[] {
-  const goal = nearestWalkable(state, destination);
+  const goal = nearestWalkable(state, destination, mover);
   if (!goal) return [];
   const width = state.map.width;
   const start = Math.floor(from.y / TILE) * width + Math.floor(from.x / TILE);
@@ -74,7 +90,7 @@ export function findPath(
         ny = y + dy,
         next = ny * width + nx;
       if (
-        !walkable(state, nx, ny) ||
+        !walkable(state, nx, ny, mover) ||
         parents[next] !== -1 ||
         (next !== end && occupied.has(next))
       )

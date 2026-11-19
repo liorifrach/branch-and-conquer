@@ -5,7 +5,7 @@ import { DEFINITIONS } from "@bac/content";
 import { PRESENTATION } from "../art/presentation";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
-import { isBuilding } from "@bac/simulation";
+import { isBuilding, isEntrenched } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
 import { sentinelFrame, type PreviousPosition } from "./sentinel-stride";
 import { HarvesterCargo } from "./harvester-cargo";
@@ -86,25 +86,39 @@ export class EntityRenderer {
       const previous = previousPositions.get(entity.id) ?? entity;
       const x = (previous.x + (entity.x - previous.x) * interpolation) * scale,
         y = (previous.y + (entity.y - previous.y) * interpolation) * scale;
+      const entrenched = isEntrenched(state, entity);
+      const renderY = entrenched ? y + 7 : y;
       const size = sheet?.displaySize ?? PRESENTATION[entity.kind].displaySize;
-      sprite.setPosition(x, y).setDisplaySize(size, size).setDepth(y);
+      sprite.setPosition(x, renderY).setDisplaySize(size, size).setDepth(y);
       if (entity.kind === "soldier") {
         sprite.setFrame(
           sentinelFrame(entity.facing, previous, entity, interpolation),
         );
       } else if (sheet) sprite.setFrame(sheetFrame(entity.kind, entity.facing));
       else if (!isBuilding(entity)) sprite.setRotation(entity.facing);
+      if (typeof sprite.setCrop === "function") {
+        if (entrenched && sprite.frame) {
+          sprite.setCrop(
+            0,
+            0,
+            sprite.frame.width,
+            Math.round(sprite.frame.height * 0.58),
+          );
+        } else {
+          sprite.setCrop();
+        }
+      }
       // Sites under construction are drawn faded until they become active.
       sprite.setAlpha(entity.construction > 0 ? 0.55 : 1);
       drawHealAura(ground, state, entity, x, y, interpolation);
-      drawHealerBadge(g, entity, x, y - (sheet ? sheet.height : 20));
-      drawBarrel(g, entity, x, y, state.tick);
+      drawHealerBadge(g, entity, x, renderY - (sheet ? sheet.height : 20));
+      drawBarrel(g, entity, x, renderY, state.tick);
       drawConstruction(g, entity, x, y);
       drawRepair(g, entity, x, y);
       const selected = selectedIds.includes(entity.id);
       const radius = PRESENTATION[entity.kind].selectionRadius;
       // A baked sprite is anchored at its position; flat sprites are centered on it.
-      const ringY = sheet ? y : y + radius * 0.35;
+      const ringY = sheet ? renderY : renderY + radius * 0.35;
       if (teamMarkerZoom !== null)
         drawBattlefieldTeamMarker(
           g,

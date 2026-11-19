@@ -5,8 +5,10 @@ import {
   createGame,
   findPath,
   hasTrench,
+  isEntrenched,
   restore,
   serialize,
+  shotDamage,
   spawnEntity,
   step,
   submitCommand,
@@ -15,9 +17,10 @@ import {
 } from "@bac/simulation";
 
 describe("trench digging", () => {
-  it("spends credits, blocks ground movement and pathfinding, and allows firing over the trench", () => {
+  it("spends credits, lets friendly infantry enter for 35% cover, and blocks enemies and vehicles", () => {
     const state = createGame(42);
     const blue = spawnEntity(state, "soldier", 0, tileCenter(12, 12));
+    const blueTank = spawnEntity(state, "tank", 0, tileCenter(11, 12));
     const red = spawnEntity(state, "soldier", 1, tileCenter(14, 12));
     const startCredits = state.players[0].credits;
 
@@ -35,19 +38,47 @@ describe("trench digging", () => {
 
     expect(state.players[0].credits).toBe(startCredits - TRENCH_COST);
     expect(hasTrench(state, 13, 12)).toBe(true);
-    expect(walkable(state, 13, 12)).toBe(false);
+    // Friendly infantry can enter; enemy infantry and friendly vehicles cannot.
+    expect(walkable(state, 13, 12, blue)).toBe(true);
+    expect(walkable(state, 13, 12, red)).toBe(false);
+    expect(walkable(state, 13, 12, blueTank)).toBe(false);
 
-    // Pathfinding routes around the trench instead of stepping onto (13, 12).
-    const path = findPath(state, tileCenter(12, 12), tileCenter(14, 12));
-    expect(path.length).toBeGreaterThan(2);
+    // Enemy pathfinding routes around the trench instead of stepping onto (13, 12).
+    const enemyPath = findPath(
+      state,
+      tileCenter(14, 12),
+      tileCenter(12, 12),
+      undefined,
+      red,
+    );
+    expect(enemyPath.length).toBeGreaterThan(2);
     expect(
-      path.some((p) => {
+      enemyPath.some((p) => {
         const t = tileOf(p);
         return t.tileX === 13 && t.tileY === 12;
       }),
     ).toBe(false);
 
-    // Sentinels can still fire over the trench at enemies on the other side.
+    // Digging directly under the Sentinel entrenches it immediately for 35% damage reduction.
+    const openDamage = shotDamage(state, red, blue);
+    const digSelf = submitCommand(state, {
+      type: "dig-trench",
+      playerId: 0,
+      tick: state.tick,
+      sentinelId: blue.id,
+      tileX: 12,
+      tileY: 12,
+    });
+    expect(digSelf).toEqual({ ok: true });
+    step(state);
+    expect(isEntrenched(state, blue)).toBe(true);
+    const coveredDamage = shotDamage(state, red, blue);
+    expect(coveredDamage).toBeLessThan(openDamage);
+    expect(coveredDamage).toBe(
+      Math.max(1, Math.floor((openDamage * 65 + 50) / 100)),
+    );
+
+    // Sentinels can still fire over trenches at enemies on the other side.
     const hpBefore = red.health;
     for (let i = 0; i < 20; i++) step(state);
     expect(red.health).toBeLessThan(hpBefore);
@@ -93,7 +124,7 @@ describe("trench digging", () => {
       }).ok,
     ).toBe(false);
 
-    // Occupied tile is rejected.
+    // Tile occupied by another unit is rejected.
     expect(
       submitCommand(state, {
         type: "dig-trench",
@@ -101,7 +132,7 @@ describe("trench digging", () => {
         tick: state.tick,
         sentinelId: sentinel.id,
         tileX: 15,
-        tileY: 14,
+        tileY: 15,
       }).ok,
     ).toBe(false);
 

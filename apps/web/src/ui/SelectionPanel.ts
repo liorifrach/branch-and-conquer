@@ -3,6 +3,7 @@ import type { Entity } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import {
   airstrikeAvailability,
+  isEntrenched,
   isUnit,
   trenchReadiness,
   validateCommand,
@@ -36,7 +37,9 @@ export class SelectionPanel {
     $("selection-description").textContent = first
       ? selected.length > 1
         ? "Move together. Right click an enemy to engage."
-        : describeOrder(first)
+        : isEntrenched(view.state, first)
+          ? `${describeOrder(first)} · Entrenched (−35% damage)`
+          : describeOrder(first)
       : "Select a unit on the battlefield, or return to your headquarters.";
     const health = selected.reduce((sum, e) => sum + e.health, 0),
       maxHealth = selected.reduce((sum, e) => sum + e.maxHealth, 0);
@@ -104,7 +107,7 @@ export class SelectionPanel {
       trench.title = view.paused
         ? "Resume the match to dig a trench."
         : ready.ok
-          ? "Dig a trench within 2 tiles that blocks ground movement while letting units fire over it."
+          ? "Dig a trench on or within 2 tiles: friendly infantry gain 35% cover inside while enemy units and vehicles are blocked."
           : ready.reason;
       trench.setAttribute("aria-description", trench.title);
     }

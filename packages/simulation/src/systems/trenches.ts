@@ -2,9 +2,11 @@ import {
   TILE,
   type CommandResult,
   type Entity,
+  type EntityKind,
   type GameCommand,
   type GameState,
   type PlayerId,
+  type Trench,
 } from "@bac/shared";
 import {
   HEADQUARTERS_CLEARANCE_TILES,
@@ -22,12 +24,49 @@ import {
 } from "../buildings/occupancy";
 import { keepsMapConnected } from "../buildings/placement";
 
+export function isInfantry(kind: EntityKind): boolean {
+  return kind === "soldier" || kind === "shielded-sentinel" || kind === "medic";
+}
+
+export function trenchAt(
+  state: Readonly<GameState>,
+  tileX: number,
+  tileY: number,
+): Trench | undefined {
+  return state.trenches.find((t) => t.tileX === tileX && t.tileY === tileY);
+}
+
 export function hasTrench(
   state: Readonly<GameState>,
   tileX: number,
   tileY: number,
 ): boolean {
-  return state.trenches.some((t) => t.tileX === tileX && t.tileY === tileY);
+  return trenchAt(state, tileX, tileY) !== undefined;
+}
+
+/** Friendly infantry may enter and hold their own team's trenches; enemies and vehicles cannot. */
+export function canEnterTrench(
+  state: Readonly<GameState>,
+  entity: Pick<Entity, "kind" | "owner">,
+  tileX: number,
+  tileY: number,
+): boolean {
+  const trench = trenchAt(state, tileX, tileY);
+  return (
+    trench !== undefined &&
+    trench.owner === entity.owner &&
+    isInfantry(entity.kind)
+  );
+}
+
+/** True when an infantry unit is standing inside one of its own team's trenches. */
+export function isEntrenched(
+  state: Readonly<GameState>,
+  entity: Pick<Entity, "kind" | "owner" | "x" | "y">,
+): boolean {
+  if (!isInfantry(entity.kind)) return false;
+  const { tileX, tileY } = tileOf(entity);
+  return canEnterTrench(state, entity, tileX, tileY);
 }
 
 function findSentinel(
@@ -140,7 +179,7 @@ function evaluateTrench(
     return { ok: false, reason: "Crystals are in the way." } as const;
   if (
     state.entities.some((e) => {
-      if (!isUnit(e) || e.health <= 0) return false;
+      if (!isUnit(e) || e.health <= 0 || e.id === sentinel.id) return false;
       const t = tileOf(e);
       return t.tileX === x && t.tileY === y;
     })
