@@ -20,4 +20,6 @@ export const grenadierDefinition: UnitDefinition = {
   range: 3000,
   cooldown: 20,
   shield: 0,
+  armor: "light",
+  weapon: "rifle",
 };

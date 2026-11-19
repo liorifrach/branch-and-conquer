@@ -287,13 +287,30 @@ describe("Grenadier", () => {
   it("throws once per reload, slower than a Sentinel fires", () => {
     expect(grenadier.cooldown).toBeGreaterThan(DEFINITIONS.soldier.cooldown);
     const { state, thrower } = field();
-    const target = spawnAt(state, "tank", 1, thrower.x + 2500, thrower.y);
+    const target = spawnAt(state, "soldier", 1, thrower.x + 2500, thrower.y);
     throwAt(state, thrower, target);
     expect(target.health).toBe(target.maxHealth - grenadier.damage);
     for (let i = 1; i < grenadier.cooldown; i++) step(state);
     expect(target.health).toBe(target.maxHealth - grenadier.damage);
     step(state);
     expect(target.health).toBe(target.maxHealth - 2 * grenadier.damage);
+  });
+
+  it("scales each blast victim's damage by its own armor, like a rifle shot (#146)", () => {
+    expect(grenadier.weapon).toBe("rifle");
+    const { state, thrower } = field();
+    const tank = spawnAt(state, "tank", 1, thrower.x + 2500, thrower.y);
+    const sentinel = spawnAt(
+      state,
+      "soldier",
+      1,
+      thrower.x + 2500,
+      thrower.y + 500,
+    );
+    throwAt(state, thrower, tank);
+    // Rifle against heavy armor deals half, rounded half up: 15 -> 8.
+    expect(tank.health).toBe(tank.maxHealth - 8);
+    expect(sentinel.health).toBe(sentinel.maxHealth - grenadier.damage);
   });
 
   it("continues identically from a snapshot taken mid-fight", () => {

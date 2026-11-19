@@ -2,6 +2,7 @@ import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import { DEFINITIONS, FOOTPRINT } from "@bac/content";
 import { applyDamage, type DamageObserver } from "../entities";
 import { isBuilding, tileOf } from "../buildings/occupancy";
+import { shotDamage } from "../damage";
 
 /**
  * Whether a blast of `radius` around `center` reaches an entity: a unit when
@@ -32,15 +33,15 @@ export function blastReaches(
 
 /**
  * Bursts a shot from `shooter` at `center`: every living enemy unit and
- * building the blast reaches takes `damage` once (shields absorb first, as
- * for any hit). The shooter's own side is never damaged. Entities are visited
+ * building the blast reaches takes the shooter's shot damage once, scaled for
+ * its own armor and including research, exactly as if it were the target
+ * (`shotDamage`); shields absorb first, as for any hit. The shooter's own side is never damaged. Entities are visited
  * in stable state order, so the result is deterministic.
  */
 export function explode(
   state: GameState,
   shooter: Entity,
   center: Point,
-  damage: number,
   radius: number,
   observer?: DamageObserver,
 ): void {
@@ -50,5 +51,5 @@ export function explode(
       entity.health > 0 &&
       blastReaches(entity, center, radius)
     )
-      applyDamage(entity, damage, observer);
+      applyDamage(entity, shotDamage(state, shooter, entity), observer);
 }

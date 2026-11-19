@@ -101,6 +101,7 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | Damaged building → Repair              | Restore health over 10 s (cost scales with damage) |
 | Sell (units or buildings near base)    | Refund half the price, scaled by health and shield |
 | Headquarters → Airstrike → left click  | Call a three-missile flyover (150 credits)         |
+| Headquarters → Sentinel Weapons        | Research +3 Sentinel damage (150 credits, 30 s)    |
 | Headquarters selected + right click    | Set the rally point for new combat units           |
 | E, then click / X                      | Attack move / stop                                 |
 | Headquarters selected + R              | Queue a Sentinel                                   |

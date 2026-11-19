@@ -8,6 +8,7 @@ import { setOrder } from "../orders";
 import { move } from "./movement";
 import { releaseHealPulse, treatWounded } from "./healing";
 import { explode } from "./splash";
+import { shotDamage } from "../damage";
 
 export function inRange(
   entity: Entity,
@@ -76,11 +77,10 @@ export function updateCombatUnit(
             state,
             entity,
             { x: target.x, y: target.y },
-            def.damage,
             splash.radius,
             observer,
           );
-        else applyDamage(target, def.damage, observer);
+        else applyDamage(target, shotDamage(state, entity, target), observer);
         entity.nextAttack = state.tick + def.cooldown;
         event(state, "shot", entity, target);
         releaseHealPulse(state, entity);
