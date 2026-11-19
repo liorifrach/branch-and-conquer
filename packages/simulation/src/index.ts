@@ -18,6 +18,7 @@ export type {
   SupplyDropPhase,
 } from "./systems/supply-drops";
 export { supplyDropSite } from "./supply-drop-site";
+export { MAX_WAYPOINTS } from "./orders";
 export { serialize, restore, hashState } from "./serialization";
 export {
   researchCheck,
