@@ -7,7 +7,6 @@ import {
   type WeaponClass,
 } from "@bac/shared";
 import {
-  ANTI_TANK_DRONE_IMPACT_FRACTION,
   ARMOR_LABELS,
   BUILD_RADIUS_TILES,
   DAMAGE_PERCENT,
@@ -133,12 +132,7 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   let note: string | undefined;
   const dps = damagePerSecond(kind);
 
-  if (def.behavior === "intercept") {
-    headline.push({
-      label: "Impact damage",
-      value: `${ANTI_TANK_DRONE_IMPACT_FRACTION * 100}% of Tank max health`,
-    });
-  } else if (dps !== undefined) {
+  if (dps !== undefined) {
     headline.push(
       { label: "Damage / s", value: oneDecimal(dps) },
       { label: "Range", value: tiles(def.range) },

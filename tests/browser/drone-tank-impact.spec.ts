@@ -36,6 +36,9 @@ test("a selected drone shows no repeating shot damage and intercepts the marked 
   await page.mouse.click(from.x, from.y);
   await expect(page.locator("#selection-title")).toHaveText("Anti-Tank Drone");
   await expect(page.locator("#selection-damage")).toBeHidden();
+  await expect(page.locator("#selection-ability")).toHaveText(
+    "Impact damage: 50% of Tank max health",
+  );
   const target = await point(tank);
   await page.mouse.click(target.x, target.y, { button: "right" });
   await expect

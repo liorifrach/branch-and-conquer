@@ -95,6 +95,7 @@ test("lists every troop and building with stats taken from the game data", async
     if (def.cost > 0) expect(headline).toContain(`Cost◆ ${def.cost}`);
     else expect(text).not.toContain("Cost");
     if (def.behavior === "intercept") {
+      expect(headline).not.toContain("No attack");
       expect(headline).toContain(
         `Impact damage${ANTI_TANK_DRONE_IMPACT_FRACTION * 100}% of Tank max health`,
       );
