@@ -86,7 +86,7 @@ test("terrain style defaults to Classic, switches whole map atomically, and pers
   await page.getByRole("button", { name: "Start skirmish" }).click();
 
   const toggle = page.locator("#terrain-style");
-  const inspectRocks = () =>
+  const inspectTerrain = () =>
     page.evaluate(async () => {
       const scenePath = "/src/game/create-renderer.ts";
       const { battle }: { battle: BattleScene } = await import(
@@ -95,24 +95,41 @@ test("terrain style defaults to Classic, switches whole map atomically, and pers
       const images = battle.children.list.filter(
         (child): child is Phaser.GameObjects.Image => child.type === "Image",
       );
+      const canvas = battle.textures
+        .get("battlefield")
+        .getSourceImage() as HTMLCanvasElement;
+      const ctx = canvas.getContext("2d")!;
+      const samples: number[] = [];
+      for (let row = 1; row <= 4; row++) {
+        for (let col = 1; col <= 4; col++) {
+          const x = Math.floor((canvas.width * col) / 5);
+          const y = Math.floor((canvas.height * row) / 5);
+          const [r, g, b] = ctx.getImageData(x, y, 1, 1).data;
+          samples.push(r!, g!, b!);
+        }
+      }
       return {
         mossRocks: images.filter((i) => i.texture.key === "moss-rocks").length,
         classicAndCrystals: images.filter((i) => i.texture.key === "terrain-3d")
           .length,
+        groundFingerprint: samples.join(","),
       };
     });
 
   await expect(toggle).toHaveText("Terrain: Classic");
-  const classicCounts = await inspectRocks();
-  expect(classicCounts.mossRocks).toBe(0);
-  expect(classicCounts.classicAndCrystals).toBeGreaterThan(0);
+  const classicState = await inspectTerrain();
+  expect(classicState.mossRocks).toBe(0);
+  expect(classicState.classicAndCrystals).toBeGreaterThan(0);
 
   await toggle.click();
   await expect(toggle).toHaveText("Terrain: Realistic");
-  const realisticCounts = await inspectRocks();
-  expect(realisticCounts.mossRocks).toBeGreaterThan(0);
-  expect(realisticCounts.classicAndCrystals).toBeLessThan(
-    classicCounts.classicAndCrystals,
+  const realisticState = await inspectTerrain();
+  expect(realisticState.mossRocks).toBeGreaterThan(0);
+  expect(realisticState.classicAndCrystals).toBeLessThan(
+    classicState.classicAndCrystals,
+  );
+  expect(realisticState.groundFingerprint).not.toBe(
+    classicState.groundFingerprint,
   );
 
   // Verify persistence in localStorage and sync with Settings dialog.
@@ -128,11 +145,12 @@ test("terrain style defaults to Classic, switches whole map atomically, and pers
   ).toBeChecked();
   await page.locator('input[name="terrain-style"][value="classic"]').click();
   await expect(toggle).toHaveText("Terrain: Classic");
-  const backToClassic = await inspectRocks();
+  const backToClassic = await inspectTerrain();
   expect(backToClassic.mossRocks).toBe(0);
   expect(backToClassic.classicAndCrystals).toBe(
-    classicCounts.classicAndCrystals,
+    classicState.classicAndCrystals,
   );
+  expect(backToClassic.groundFingerprint).toBe(classicState.groundFingerprint);
   const storedAfter = await page.evaluate(() =>
     localStorage.getItem("bac-settings"),
   );
