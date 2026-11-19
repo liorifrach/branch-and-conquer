@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { Point } from "../../packages/shared/src";
 import {
-  TUTORIAL_BONUS,
+  TUTORIAL_CREDITS,
   TUTORIAL_KINDS,
 } from "../../packages/computer-ai/src/tutorial";
 
@@ -92,7 +92,9 @@ test("teaches six steps in order, holding the battlefield for each order", async
     .getByRole("button", { name: "New here? Play the tutorial" })
     .click();
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
-  expect((await state(page)).players[0].credits).toBe(360 + TUTORIAL_BONUS);
+  // Unlimited money in the tutorial, shown as such in the top bar.
+  await expect(page.locator("#credits")).toHaveText("Unlimited");
+  expect((await state(page)).players[0].credits).toBe(TUTORIAL_CREDITS);
 
   // 1. Gather: the Harvester is sent to the crystals and delivers a load.
   await expectHolding(page, 1);
@@ -161,6 +163,10 @@ test("teaches six steps in order, holding the battlefield for each order", async
   await expect(card(page).getByRole("heading")).toHaveText(
     "You're ready, commander.",
   );
+  // The tutorial's money ended with it.
+  await expect(page.locator("#credits")).not.toHaveText("Unlimited");
+  await expect(page.locator(".resources")).toContainText("CREDITS");
+  expect((await state(page)).players[0].credits).toBeLessThan(TUTORIAL_CREDITS);
   await card(page)
     .getByRole("button", { name: /Keep playing this match/ })
     .click();
@@ -241,17 +247,20 @@ test("restarting from the pause menu starts the tutorial again", async ({
   await expectHolding(page, 1);
   const restarted = await state(page);
   expect(restarted.tick).toBe(0);
-  expect(restarted.players[0].credits).toBe(360 + TUTORIAL_BONUS);
+  expect(restarted.players[0].credits).toBe(TUTORIAL_CREDITS);
 });
 
-test("says why a step must wait, and lets time run until it can", async ({
-  page,
-}) => {
+test("is not stranded by a full production queue", async ({ page }) => {
   await page.goto("/");
   await page
     .getByRole("button", { name: "New here? Play the tutorial" })
     .click();
   await expectHolding(page, 1);
+  // The first card says this is a safe place to learn.
+  await expect(page.locator("#tutorial-intro")).toBeVisible();
+  await expect(page.locator("#tutorial-intro")).toContainText(
+    "This is a safe place for learning",
+  );
   const [harvester] = await ids(page, HARVESTER);
   let point = await entityPoint(page, harvester!);
   await page.mouse.click(point.x, point.y);
@@ -259,18 +268,27 @@ test("says why a step must wait, and lets time run until it can", async ({
   await page.mouse.click(point.x, point.y, { button: "right" });
   await advance(page);
   await expectHolding(page, 2);
+  // Only the first card carries it.
+  await expect(page.locator("#tutorial-intro")).toBeHidden();
 
-  // Every credit spent: training must wait for income.
+  // The production queue is already full, so no new order fits; training is
+  // already under way, so time runs until a unit comes out.
   await page.evaluate(async () => {
     const path = "/src/game/session.ts";
     const { view } = (await import(
       /* @vite-ignore */ path
     )) as typeof import("../../apps/web/src/game/session");
-    view.state.players[0].credits = 0;
+    const hq = view.state.entities.find(
+      (e) => e.owner === 0 && e.kind === "headquarters",
+    )!;
+    hq.queue = Array.from({ length: 5 }, (_, i) => ({
+      kind: "harvester" as const,
+      remaining: 200,
+      total: 200,
+      id: 100 + i,
+    }));
   });
-  await expect(card(page)).toContainText("NOT YET");
-  await expect(card(page)).toContainText("Not enough credits.");
-  // Time runs until a delivery pays for it, then the card holds again.
+  await expect(card(page)).toContainText("IN PROGRESS");
   expect(await advance(page)).toBeGreaterThan(0);
-  await expectHolding(page, 2);
+  await expectHolding(page, 3);
 });

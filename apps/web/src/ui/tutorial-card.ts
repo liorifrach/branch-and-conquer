@@ -1,4 +1,5 @@
 import {
+  ORDINARY_CREDITS,
   TUTORIAL_KINDS,
   TUTORIAL_STEPS,
   type TutorialStep,
@@ -90,6 +91,7 @@ export function tutorialCard(): string {
   return `<section id="tutorial-card" class="tutorial-card" aria-label="Tutorial" hidden>
     <div id="tutorial-step-view">
       <div class="tutorial-meta"><span class="eyebrow" id="tutorial-progress">STEP 1 OF ${TUTORIAL_STEPS.length}</span><span id="tutorial-status" class="tutorial-status"></span></div>
+      <p id="tutorial-intro" class="tutorial-intro" hidden>This is a safe place for learning, where you have infinite money and time to set up.</p>
       <h2 id="tutorial-title" aria-live="polite"></h2>
       <p id="tutorial-why" class="tutorial-why"></p>
       <p id="tutorial-how" class="tutorial-how"></p>
@@ -101,7 +103,7 @@ export function tutorialCard(): string {
     <div id="tutorial-done-view" hidden>
       <span class="eyebrow">TUTORIAL COMPLETE</span>
       <h2>You're ready, commander.</h2>
-      <p class="tutorial-why">You gathered, trained, built, scouted, fought and called in an airstrike. <b>From now on the enemy fights back:</b> it trains an army and comes for your base. Destroy the red headquarters to win.</p>
+      <p class="tutorial-why">You gathered, trained, built, scouted, fought and called in an airstrike. <b>From now on it's a real match:</b> your credits are back to the normal ◆ ${ORDINARY_CREDITS}, and the enemy trains an army and comes for your base. Destroy the red headquarters to win.</p>
       <div class="tutorial-actions"><button id="tutorial-continue" class="primary-button">Keep playing this match <span>↗</span></button><button id="tutorial-skirmish" class="secondary-button">Start a fresh skirmish</button><button id="tutorial-manual" class="text-button">Field manual: every control</button></div>
     </div>
     <button id="tutorial-end" class="text-button tutorial-end">End tutorial</button>
@@ -134,6 +136,7 @@ export class TutorialCard {
   update(): void {
     const tutorial = this.battle.tutorial;
     const card = $("tutorial-card");
+    this.showCredits(tutorial !== null && tutorial.step !== null);
     if (!tutorial) {
       this.dismissed = false;
       this.shown = null;
@@ -156,6 +159,7 @@ export class TutorialCard {
       return;
     }
 
+    $("tutorial-intro").hidden = tutorial.completed > 0;
     const waiting = this.battle.holding;
     // Once per card, bring what the step is about into view beside the card.
     if (waiting && this.framed !== step) {
@@ -246,5 +250,15 @@ export class TutorialCard {
       x: point.x * WORLD_TO_SCREEN + covered / 2 / zoom,
       y: point.y * WORLD_TO_SCREEN,
     });
+  }
+
+  /**
+   * While the tutorial runs, the top bar shows its money as unlimited (the
+   * command panel's own update writes the number just before this one).
+   */
+  private showCredits(unlimited: boolean): void {
+    const label = $("credits").nextElementSibling;
+    if (unlimited) $("credits").textContent = "Unlimited";
+    if (label) label.textContent = unlimited ? "TUTORIAL CREDITS" : "CREDITS";
   }
 }

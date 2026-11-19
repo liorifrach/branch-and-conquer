@@ -6,7 +6,6 @@ import {
   type PlayerCommand,
 } from "@bac/shared";
 import {
-  AIRSTRIKE_COST,
   airstrikeDrops,
   CONSTRUCTIBLE_KINDS,
   DEFINITIONS,
@@ -52,14 +51,14 @@ export const TUTORIAL_KINDS = {
 };
 
 /**
- * Credits added to the ordinary start: exactly what the train, build and
- * airstrike steps cost, so no step waits on income. The only rule the
- * tutorial changes at setup.
+ * The tutorial's money is unlimited: the player's credits are topped back up
+ * to this after every tick while it runs, so no step ever waits on income.
+ * Shown to the player as "Unlimited".
  */
-export const TUTORIAL_BONUS =
-  DEFINITIONS[TUTORIAL_KINDS.unit].cost +
-  DEFINITIONS[TUTORIAL_KINDS.building].cost +
-  AIRSTRIKE_COST;
+export const TUTORIAL_CREDITS = 100_000;
+
+/** What an ordinary match starts with; credits return to it after the tutorial. */
+export const ORDINARY_CREDITS = createGame().players[0].credits;
 
 /**
  * How much faster time runs while a unit trains, a building goes up or the
@@ -74,7 +73,7 @@ export const SCOUT_TILES = 20;
 /** A new tutorial match: an ordinary skirmish start with tutorial credits. */
 export function createTutorialGame(): GameState {
   const state = createGame();
-  state.players[0].credits += TUTORIAL_BONUS;
+  state.players[0].credits = TUTORIAL_CREDITS;
   return state;
 }
 
@@ -297,7 +296,13 @@ export class Tutorial {
    * Call after every tick: records the goals reached, then completes the
    * current step, and any following ones already reached.
    */
-  update(state: Readonly<GameState>): void {
+  update(state: GameState): void {
+    // Unlimited money while the tutorial runs.
+    if (this.step !== null)
+      state.players[HUMAN].credits = Math.max(
+        state.players[HUMAN].credits,
+        TUTORIAL_CREDITS,
+      );
     const happened = (type: GameState["events"][number]["type"]) =>
       state.events.some(
         (e) => e.type === type && e.owner === HUMAN && e.tick >= this.startTick,
@@ -330,6 +335,8 @@ export class Tutorial {
     while (this.step !== null && this.achieved.has(this.step)) {
       this.index++;
       this.begin(state);
+      // The tutorial's grants end with it: ordinary money from here on.
+      if (this.step === null) state.players[HUMAN].credits = ORDINARY_CREDITS;
     }
   }
 

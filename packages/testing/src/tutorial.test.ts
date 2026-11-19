@@ -3,7 +3,8 @@ import {
   createTutorialGame,
   SCOUT_TILES,
   Tutorial,
-  TUTORIAL_BONUS,
+  ORDINARY_CREDITS,
+  TUTORIAL_CREDITS,
   TUTORIAL_FAST_FORWARD,
   TUTORIAL_KINDS,
   TUTORIAL_STEPS,
@@ -18,7 +19,7 @@ import {
   submitCommand,
   tileOf,
 } from "@bac/simulation";
-import { AIRSTRIKE_COST, DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, QUEUE_LIMIT } from "@bac/content";
 import type { GameState, PlayerCommand } from "@bac/shared";
 
 /**
@@ -297,9 +298,8 @@ describe("tutorial: a guided first match in strict order (#182)", () => {
   it("starts from an ordinary skirmish with only the credits changed", () => {
     const tutorial = createTutorialGame(),
       skirmish = createGame();
-    expect(tutorial.players[0].credits).toBe(
-      skirmish.players[0].credits + TUTORIAL_BONUS,
-    );
+    expect(tutorial.players[0].credits).toBe(TUTORIAL_CREDITS);
+    expect(skirmish.players[0].credits).toBe(ORDINARY_CREDITS);
     tutorial.players[0].credits = skirmish.players[0].credits;
     expect(hashState(tutorial)).toBe(hashState(skirmish));
   });
@@ -317,12 +317,6 @@ describe("tutorial: a guided first match in strict order (#182)", () => {
       DEFINITIONS[k].behavior === "combat" && DEFINITIONS[k].weapon !== null;
     expect(DEFINITIONS[TUTORIAL_KINDS.harvester].behavior).toBe("harvest");
     expect(armed(TUTORIAL_KINDS.unit)).toBe(true);
-    // The bonus pays for exactly what the paid steps buy.
-    expect(TUTORIAL_BONUS).toBe(
-      DEFINITIONS[TUTORIAL_KINDS.unit].cost +
-        DEFINITIONS[TUTORIAL_KINDS.building].cost +
-        AIRSTRIKE_COST,
-    );
   });
 
   it("sends whatever armed unit the opponent has, not a named kind", () => {
@@ -556,5 +550,49 @@ describe("tutorial: a guided first match in strict order (#182)", () => {
     run(state, tutorial);
     expect(tutorial.holding(state)).toBe(true);
     expect(tutorial.speed).toBe(1);
+  });
+
+  it("has unlimited money while it runs, and ordinary money after", () => {
+    const state = createTutorialGame();
+    const tutorial = new Tutorial(state);
+    run(state, tutorial);
+    // However much is spent, the next tick tops it back up.
+    state.players[0].credits = 5;
+    tutorial.holding(state);
+    step(state);
+    tutorial.update(state);
+    expect(state.players[0].credits).toBe(TUTORIAL_CREDITS);
+    playThrough(state, tutorial);
+    // The grant ends with the tutorial.
+    expect(state.players[0].credits).toBeLessThan(TUTORIAL_CREDITS);
+    expect(state.players[0].credits).toBeGreaterThanOrEqual(ORDINARY_CREDITS);
+  });
+
+  it("is not stranded by a full production queue", () => {
+    const state = createTutorialGame();
+    const tutorial = new Tutorial(state);
+    const hq = headquarters(state, 0)!;
+    run(state, tutorial);
+    order(state, {
+      type: "harvest",
+      entityIds: own(state, "harvester").map((e) => e.id),
+      depositId: state.map.deposits[0]!.id,
+    });
+    run(state, tutorial);
+    expect(tutorial.step).toBe("train");
+    // The queue filled up earlier: no new order can be accepted.
+    hq.queue = Array.from({ length: QUEUE_LIMIT }, (_, i) => ({
+      kind: "harvester" as const,
+      remaining: 1,
+      total: 1,
+      id: 100 + i,
+    }));
+    // A full queue is training already under way: time runs, never holds.
+    expect(tutorial.holding(state)).toBe(false);
+    expect(tutorial.running).toBe(true);
+    // The queued units come out, which completes the step.
+    run(state, tutorial);
+    expect(tutorial.step).toBe("build");
+    expect(tutorial.holding(state)).toBe(true);
   });
 });
