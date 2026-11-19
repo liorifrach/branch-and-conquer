@@ -101,3 +101,15 @@ The build emits `build-info.json` and displays its source commit in the Field ma
 You can introduce new mechanics, split responsibilities, replace algorithms, and change shared interfaces. Coordinate changes with affected contributors and update consumers and regression coverage in the same PR. Document a new architectural decision under `docs/decisions/` when it changes how other contributors should build on the system.
 
 For authoritative behavior, add headless scenarios. For presentation and input, validate the browser flow and inspect the game. See [testing](testing.md) and [contributing](../CONTRIBUTING.md).
+
+### Movement and weapon capabilities
+
+A piece's definition declares `movement` (speed) and `weapon` (class,
+damage, range and cooldown) only when it has those capabilities. Command
+validation and browser controls use the shared `canMove` and `hasWeapon`
+queries. The simulator creates route state only for movers and reload state
+only for armed pieces. This does not change movement, damage, or tick order.
+
+Restoration also accepts earlier snapshots with flat route and reload fields,
+moving those values into the appropriate capability state. Existing cargo,
+production, repair and healing state still use their original representation.

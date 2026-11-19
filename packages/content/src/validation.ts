@@ -11,11 +11,7 @@ export function validateDefinitions(
       "health",
       "cost",
       "buildTicks",
-      "speed",
       "radius",
-      "damage",
-      "range",
-      "cooldown",
       "shield",
     ] as const) {
       const value = definition[key];
@@ -41,24 +37,34 @@ export function validateDefinitions(
       )
     )
       throw new Error(`Invalid ${kind} definition`);
+    const { movement, weapon } = definition;
     if (
-      definition.category === "unit" &&
-      (definition.speed <= 0 || definition.buildTicks <= 0)
+      (definition.category === "unit" &&
+        (!movement ||
+          !positiveInteger(movement.speed) ||
+          definition.buildTicks <= 0)) ||
+      (definition.category === "building" && movement !== undefined)
     )
       throw new Error(`Invalid ${kind} movement/production`);
     if (
       definition.behavior === "defense" &&
       (definition.category !== "building" ||
-        definition.damage <= 0 ||
+        !weapon ||
         definition.buildTicks <= 0)
     )
       throw new Error(`Invalid ${kind} defense`);
     if (
-      definition.damage > 0 &&
-      (definition.cooldown < 1 || definition.range < 1)
+      (definition.behavior === "combat" && !weapon) ||
+      (weapon !== undefined &&
+        (!weapon ||
+          !(WEAPON_CLASSES as readonly unknown[]).includes(weapon.class) ||
+          !positiveInteger(weapon.damage) ||
+          !positiveInteger(weapon.cooldown) ||
+          !positiveInteger(weapon.range)))
     )
       throw new Error(`Invalid ${kind} weapon`);
-    validateClasses(kind, definition);
+    if (!(ARMOR_CLASSES as readonly unknown[]).includes(definition.armor))
+      throw new Error(`Invalid ${kind}.armor: expected a known armor class`);
   }
 }
 
@@ -78,14 +84,6 @@ function validateDamageTable(table: typeof DAMAGE_PERCENT): void {
     }
 }
 
-/** A known armor class, and a known weapon class exactly when armed. */
-function validateClasses(kind: string, definition: UnitDefinition): void {
-  if (!(ARMOR_CLASSES as readonly unknown[]).includes(definition.armor))
-    throw new Error(`Invalid ${kind}.armor: expected a known armor class`);
-  const weapon: unknown = definition.weapon;
-  if (definition.damage > 0) {
-    if (!(WEAPON_CLASSES as readonly unknown[]).includes(weapon))
-      throw new Error(`Invalid ${kind}.weapon: expected a known weapon class`);
-  } else if (weapon !== null)
-    throw new Error(`Invalid ${kind}.weapon: an unarmed piece has no weapon`);
+function positiveInteger(value: number): boolean {
+  return Number.isSafeInteger(value) && value > 0;
 }

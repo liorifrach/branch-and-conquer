@@ -101,7 +101,9 @@ export function weaponDamage(
   state: Readonly<GameState>,
   entity: Entity,
 ): number {
-  let damage = DEFINITIONS[entity.kind].damage;
+  const weapon = DEFINITIONS[entity.kind].weapon;
+  if (!weapon) return 0;
+  let damage = weapon.damage;
   for (const upgrade of UPGRADE_KINDS) {
     const definition = UPGRADES[upgrade];
     if (

@@ -84,7 +84,7 @@ function dummy(
   y: number,
 ): Entity {
   const unit = spawnEntity(state, kind, owner, tileCenter(x, y));
-  unit.nextAttack = Number.MAX_SAFE_INTEGER;
+  if (unit.weapon) unit.weapon.nextAttack = Number.MAX_SAFE_INTEGER;
   return unit;
 }
 
@@ -103,7 +103,7 @@ function measuredShot(state: GameState, shooter: Entity): number {
   shooter.x = spot.x;
   shooter.y = spot.y;
   shooter.order = { type: "idle" };
-  shooter.nextAttack = state.tick;
+  shooter.weapon!.nextAttack = state.tick;
   const target = dummy(state, "artillery", other(shooter.owner), 22, 4);
   const before = target.health;
   step(state);
@@ -121,7 +121,7 @@ function shotsToKill(state: GameState, attacker: Entity): number {
   attacker.x = tileCenter(10, 10).x;
   attacker.y = tileCenter(10, 10).y;
   attacker.order = { type: "attack", targetId: target.id };
-  attacker.nextAttack = state.tick;
+  attacker.weapon!.nextAttack = state.tick;
   let shots = 0;
   for (let i = 0; i < 1000 && target.health > 0; i++) {
     step(state);
@@ -152,7 +152,7 @@ describe("Sentinel Weapons research", () => {
     for (const value of ["laser", "", null, undefined, 1, {}])
       expect(isUpgradeKind(value)).toBe(false);
     for (const kind of ["soldier", "shielded-sentinel"] as const)
-      expect(DEFINITIONS[kind].damage).toBe(BASE);
+      expect(DEFINITIONS[kind].weapon!.damage).toBe(BASE);
   });
 
   it.each([0, 1] as const)(
@@ -282,8 +282,12 @@ describe("Sentinel Weapons research", () => {
         tileCenter(11, 22),
       );
       for (const unit of [tank, medic, turret, sniper, artillery]) {
-        expect(weaponDamage(state, unit)).toBe(DEFINITIONS[unit.kind].damage);
-        expect(measuredShot(state, unit)).toBe(DEFINITIONS[unit.kind].damage);
+        expect(weaponDamage(state, unit)).toBe(
+          DEFINITIONS[unit.kind].weapon!.damage,
+        );
+        expect(measuredShot(state, unit)).toBe(
+          DEFINITIONS[unit.kind].weapon!.damage,
+        );
       }
       for (const kind of ["harvester", "headquarters"] as const) {
         const unit = state.entities.find(
@@ -301,8 +305,8 @@ describe("Sentinel Weapons research", () => {
         expect(weaponDamage(state, unit)).toBe(BASE);
         expect(measuredShot(state, unit)).toBe(BASE);
       }
-      expect(DEFINITIONS.soldier.damage).toBe(BASE);
-      expect(DEFINITIONS["shielded-sentinel"].damage).toBe(BASE);
+      expect(DEFINITIONS.soldier.weapon!.damage).toBe(BASE);
+      expect(DEFINITIONS["shielded-sentinel"].weapon!.damage).toBe(BASE);
     },
   );
 

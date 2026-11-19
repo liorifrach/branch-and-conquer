@@ -1,5 +1,5 @@
 import type { GameState, Entity } from "@bac/shared";
-import { DEFINITIONS, POPULATION_LIMIT } from "@bac/content";
+import { hasWeapon, POPULATION_LIMIT } from "@bac/content";
 import { view } from "../game/session";
 import { $ } from "./dom";
 import { formatMatchTime } from "./match-summary";
@@ -12,7 +12,7 @@ export class MatchPanel {
     $("match-time").textContent = formatMatchTime(state.tick);
     $("population").textContent = `${units.length} / ${POPULATION_LIMIT}`;
     $("army-count").textContent = String(
-      units.filter((e) => DEFINITIONS[e.kind].damage > 0).length,
+      units.filter((e) => hasWeapon(e.kind)).length,
     ).padStart(2, "0");
 
     $("paused-banner").hidden =

@@ -22,31 +22,34 @@ export function move(
   entity: Entity,
   destination: Point,
 ): boolean {
+  const movement = DEFINITIONS[entity.kind].movement;
+  const route = entity.movement;
+  if (!movement || !route) return false;
   if (distance(entity, destination) < ARRIVAL_DISTANCE) {
-    entity.path = [];
+    route.path = [];
     return true;
   }
   const goal = `${Math.floor(destination.x / TILE)},${Math.floor(destination.y / TILE)}`;
   if (
-    entity.pathGoal !== goal ||
-    entity.path.length === 0 ||
-    entity.blockedTicks >= 20
+    route.pathGoal !== goal ||
+    route.path.length === 0 ||
+    route.blockedTicks >= 20
   ) {
-    entity.path = findPath(
+    route.path = findPath(
       state,
       entity,
       destination,
-      entity.blockedTicks >= 20 ? occupiedTiles(state, entity) : undefined,
+      route.blockedTicks >= 20 ? occupiedTiles(state, entity) : undefined,
     );
-    entity.pathGoal = goal;
-    if (entity.blockedTicks >= 20 && entity.path.length === 0)
-      entity.path = findPath(state, entity, destination);
-    entity.blockedTicks = 0;
+    route.pathGoal = goal;
+    if (route.blockedTicks >= 20 && route.path.length === 0)
+      route.path = findPath(state, entity, destination);
+    route.blockedTicks = 0;
   }
-  let target = entity.path[0];
+  let target = route.path[0];
   if (!target) return false;
   if (
-    entity.path.length === 1 &&
+    route.path.length === 1 &&
     walkable(
       state,
       Math.floor(destination.x / TILE),
@@ -55,7 +58,7 @@ export function move(
   )
     target = destination;
   const length = distance(entity, target);
-  const speed = Math.min(DEFINITIONS[entity.kind].speed, length);
+  const speed = Math.min(movement.speed, length);
   const dx = Math.round(((target.x - entity.x) / Math.max(length, 1)) * speed);
   const dy = Math.round(((target.y - entity.y) / Math.max(length, 1)) * speed);
   const canOccupy = (x: number, y: number): boolean => {
@@ -86,13 +89,13 @@ export function move(
         break;
       }
     }
-    entity.blockedTicks++;
+    route.blockedTicks++;
   }
   if (chosen) {
     entity.facing = Math.atan2(chosen.y - entity.y, chosen.x - entity.x);
     entity.x = chosen.x;
     entity.y = chosen.y;
   }
-  if (distance(entity, target) < ARRIVAL_DISTANCE) entity.path.shift();
+  if (distance(entity, target) < ARRIVAL_DISTANCE) route.path.shift();
   return distance(entity, destination) < ARRIVAL_DISTANCE;
 }

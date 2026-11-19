@@ -65,18 +65,22 @@ describe("Sniper Tower content", () => {
   it("outranges the Turret and Sentinel, hits harder and reloads slower", () => {
     expect(SNIPER.category).toBe("building");
     expect(SNIPER.behavior).toBe("defense");
-    expect(SNIPER.range).toBeGreaterThan(TURRET.range);
-    expect(SNIPER.range).toBeGreaterThan(DEFINITIONS.soldier.range);
+    expect(SNIPER.weapon!.range).toBeGreaterThan(TURRET.weapon!.range);
+    expect(SNIPER.weapon!.range).toBeGreaterThan(
+      DEFINITIONS.soldier.weapon!.range,
+    );
     // Two shots kill a Sentinel, one does not.
-    expect(SNIPER.damage).toBeLessThan(DEFINITIONS.soldier.health);
-    expect(SNIPER.damage * 2).toBeGreaterThanOrEqual(
+    expect(SNIPER.weapon!.damage).toBeLessThan(DEFINITIONS.soldier.health);
+    expect(SNIPER.weapon!.damage * 2).toBeGreaterThanOrEqual(
       DEFINITIONS.soldier.health,
     );
-    expect(SNIPER.cooldown).toBeGreaterThan(TURRET.cooldown * 4);
+    expect(SNIPER.weapon!.cooldown).toBeGreaterThan(
+      TURRET.weapon!.cooldown * 4,
+    );
     // Its damage per second is lower than the Turret's: it is not a strictly
     // better Turret, only a longer reaching one.
-    expect(SNIPER.damage / SNIPER.cooldown).toBeLessThan(
-      TURRET.damage / TURRET.cooldown,
+    expect(SNIPER.weapon!.damage / SNIPER.weapon!.cooldown).toBeLessThan(
+      TURRET.weapon!.damage / TURRET.weapon!.cooldown,
     );
   });
 });
@@ -185,11 +189,11 @@ describe("Sniper Tower combat", () => {
     expect(shotTicks(s, tower!.id, SNIPER.buildTicks - 2)).toEqual([]);
     expect(tower!.construction).toBe(1);
     // One step finishes it; it fires from the next one, every reload.
-    const fired = shotTicks(s, tower!.id, SNIPER.cooldown * 4 + 2);
+    const fired = shotTicks(s, tower!.id, SNIPER.weapon!.cooldown * 4 + 2);
     expect(fired).toHaveLength(5);
     for (let i = 1; i < fired.length; i++)
-      expect(fired[i]! - fired[i - 1]!).toBe(SNIPER.cooldown);
-    expect(enemy.health).toBe(100_000 - SNIPER.damage * 5);
+      expect(fired[i]! - fired[i - 1]!).toBe(SNIPER.weapon!.cooldown);
+    expect(enemy.health).toBe(100_000 - SNIPER.weapon!.damage * 5);
     expect(tower).toMatchObject(tileCenter(10, 13));
   });
 
@@ -206,8 +210,10 @@ describe("Sniper Tower combat", () => {
     };
     expect(fires("sniper-tower", 6)).toBe(true);
     expect(fires("turret", 6)).toBe(false);
-    expect(fires("sniper-tower", SNIPER.range / TILE)).toBe(true);
-    expect(fires("sniper-tower", SNIPER.range / TILE + 0.5)).toBe(false);
+    expect(fires("sniper-tower", SNIPER.weapon!.range / TILE)).toBe(true);
+    expect(fires("sniper-tower", SNIPER.weapon!.range / TILE + 0.5)).toBe(
+      false,
+    );
   });
 
   it("protects a Harvester from a lone raider the Turret could not reach", () => {

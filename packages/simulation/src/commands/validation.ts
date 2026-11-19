@@ -6,10 +6,12 @@ import {
   type Point,
 } from "@bac/shared";
 import {
+  hasWeapon,
   DEFINITIONS,
   POPULATION_LIMIT,
   QUEUE_LIMIT,
   isUnitKind,
+  canMove,
 } from "@bac/content";
 import { validateRally } from "./rally";
 import { availableCredits } from "./available-credits";
@@ -143,7 +145,7 @@ export function validateCommand(
   const units = c.entityIds.map((id) =>
     state.entities.find((e) => e.id === id),
   );
-  if (units.some((e) => !e || e.owner !== c.playerId || !isUnit(e)))
+  if (units.some((e) => !e || e.owner !== c.playerId || !canMove(e.kind)))
     return { ok: false, reason: "Orders require your own units." };
   if (
     c.type === "escort" &&
@@ -177,10 +179,7 @@ export function validateCommand(
     !state.entities.some((e) => e.id === c.targetId && e.owner !== c.playerId)
   )
     return { ok: false, reason: "Choose an enemy target." };
-  if (
-    c.type === "attack" &&
-    units.some((e) => DEFINITIONS[e!.kind].damage <= 0)
-  )
+  if (c.type === "attack" && units.some((e) => !hasWeapon(e!.kind)))
     return { ok: false, reason: "Selected units cannot attack." };
   if (
     c.type === "harvest" &&

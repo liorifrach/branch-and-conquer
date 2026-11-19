@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { Point } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { hasWeapon, DEFINITIONS } from "@bac/content";
 import { distance, isBuilding, isUnit } from "@bac/simulation";
 import {
   cancelPlacement,
@@ -307,7 +307,7 @@ export class BattlefieldInput {
       return;
     }
     const units = selectedUnits(),
-      soldiers = units.filter((e) => DEFINITIONS[e.kind].damage > 0),
+      soldiers = units.filter((e) => hasWeapon(e.kind)),
       harvesters = units.filter(
         (e) => DEFINITIONS[e.kind].behavior === "harvest",
       );

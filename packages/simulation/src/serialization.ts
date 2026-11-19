@@ -1,4 +1,4 @@
-import type { GameState } from "@bac/shared";
+import type { Entity, GameState, Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { restoreResearch } from "./research";
 
@@ -45,6 +45,60 @@ function restoreProductionIds(state: GameState): void {
   }
 }
 
+/** Older snapshots stored movement and weapon fields on every entity. */
+function restoreCapabilities(entity: Entity): void {
+  const stored = entity as Entity & {
+    path?: Point[];
+    pathGoal?: string;
+    blockedTicks?: number;
+    nextAttack?: number;
+  };
+  const definition = DEFINITIONS[entity.kind];
+
+  if (
+    definition.movement &&
+    !Object.hasOwn(entity, "movement") &&
+    stored.path !== undefined &&
+    stored.pathGoal !== undefined &&
+    stored.blockedTicks !== undefined
+  )
+    entity.movement = {
+      path: stored.path,
+      pathGoal: stored.pathGoal,
+      blockedTicks: stored.blockedTicks,
+    };
+  if (
+    definition.weapon &&
+    !Object.hasOwn(entity, "weapon") &&
+    stored.nextAttack !== undefined
+  )
+    entity.weapon = { nextAttack: stored.nextAttack };
+
+  if (
+    definition.movement
+      ? !entity.movement ||
+        !Array.isArray(entity.movement.path) ||
+        typeof entity.movement.pathGoal !== "string" ||
+        !Number.isSafeInteger(entity.movement.blockedTicks) ||
+        entity.movement.blockedTicks < 0
+      : entity.movement !== undefined
+  )
+    throw new Error("Invalid movement state");
+  if (
+    definition.weapon
+      ? !entity.weapon ||
+        !Number.isSafeInteger(entity.weapon.nextAttack) ||
+        entity.weapon.nextAttack < 0
+      : entity.weapon !== undefined
+  )
+    throw new Error("Invalid weapon state");
+
+  delete stored.path;
+  delete stored.pathGoal;
+  delete stored.blockedTicks;
+  delete stored.nextAttack;
+}
+
 export function restore(snapshot: string): GameState {
   const state = JSON.parse(snapshot) as GameState;
   if (
@@ -68,6 +122,7 @@ export function restore(snapshot: string): GameState {
       !Object.hasOwn(DEFINITIONS, entity.kind)
     )
       throw new Error("Unsupported or invalid snapshot");
+    restoreCapabilities(entity);
     entity.construction ??= 0;
     entity.repair ??= null;
     entity.nextRepairTick ??= 0;

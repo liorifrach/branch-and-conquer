@@ -92,14 +92,16 @@ test("lists every troop and building with stats taken from the game data", async
     else expect(headline).not.toContain("Shield");
     if (def.cost > 0) expect(headline).toContain(`Cost◆ ${def.cost}`);
     else expect(text).not.toContain("Cost");
-    if (def.damage > 0) {
+    if (def.weapon) {
       expect(headline).toContain(
-        `Damage / s${decimal((def.damage * TICKS_PER_SECOND) / def.cooldown)}`,
+        `Damage / s${decimal((def.weapon.damage * TICKS_PER_SECOND) / def.weapon.cooldown)}`,
       );
-      expect(headline).toContain(`Range${decimal(def.range / TILE)} tiles`);
-      expect(details).toContain(`Damage per shot${def.damage}`);
+      expect(headline).toContain(
+        `Range${decimal(def.weapon.range / TILE)} tiles`,
+      );
+      expect(details).toContain(`Damage per shot${def.weapon.damage}`);
       expect(details).toContain(
-        `Time between shots${decimal(def.cooldown / TICKS_PER_SECOND)} s`,
+        `Time between shots${decimal(def.weapon.cooldown / TICKS_PER_SECOND)} s`,
       );
     } else {
       // Units without a weapon never show zero combat figures.
@@ -107,7 +109,7 @@ test("lists every troop and building with stats taken from the game data", async
     }
     if (def.category === "unit") {
       expect(details).toContain(
-        `Speed${decimal((def.speed * TICKS_PER_SECOND) / TILE)} tiles / s`,
+        `Speed${decimal((def.movement!.speed * TICKS_PER_SECOND) / TILE)} tiles / s`,
       );
       expect(details).toContain(
         `Build time${decimal(def.buildTicks / TICKS_PER_SECOND)} s`,
@@ -145,7 +147,7 @@ test("lists every troop and building with stats taken from the game data", async
     expect(byKind.get(entry.kind)!.portrait).toBe(true);
 
   // "More stats" really opens: the extra figures become visible on a click.
-  const armed = entries.find((e) => DEFINITIONS[e.kind].damage > 0)!;
+  const armed = entries.find((e) => DEFINITIONS[e.kind].weapon)!;
   const extra = card(page, armed.kind).locator(".almanac-details");
   await expect(extra).toBeHidden();
   await card(page, armed.kind).getByText("More stats").click();

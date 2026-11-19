@@ -12,12 +12,8 @@ export const sniperTowerDefinition: UnitDefinition = {
   health: 300,
   cost: 300,
   buildTicks: 300,
-  speed: 0,
   radius: 450,
-  damage: 60,
-  range: 7000,
-  cooldown: 80,
+  weapon: { class: "cannon", damage: 60, range: 7000, cooldown: 80 },
   shield: 0,
   armor: "structure",
-  weapon: "cannon",
 };

@@ -43,8 +43,8 @@ export function rangeRings(
     own.length > 0 && own.every((e) => e.kind === "artillery");
   const rings = new Map<string, RangeRing>();
   for (const entity of own) {
-    const range = DEFINITIONS[entity.kind].range;
-    if (range <= 0) continue;
+    const range = DEFINITIONS[entity.kind].weapon?.range;
+    if (range === undefined) continue;
     if (entity.kind === "artillery" && !onlyArtillery) continue;
     const at = options.position?.(entity) ?? { x: entity.x, y: entity.y };
     const ring = { range, x: Math.round(at.x), y: Math.round(at.y) };

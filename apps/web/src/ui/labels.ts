@@ -1,5 +1,5 @@
 import type { Entity } from "@bac/shared";
-import { DEFINITIONS, HARVEST_CAPACITY } from "@bac/content";
+import { hasWeapon, DEFINITIONS, HARVEST_CAPACITY } from "@bac/content";
 export function describeOrder(entity: Entity): string {
   if (entity.construction > 0) {
     const total = DEFINITIONS[entity.kind].buildTicks;
@@ -25,7 +25,7 @@ export function describeOrder(entity: Entity): string {
   if (entity.order.type === "attack-move")
     return "Advancing · engage on contact";
   if (entity.order.type === "move") return "Moving to destination";
-  return DEFINITIONS[entity.kind].damage > 0
+  return hasWeapon(entity.kind)
     ? "Holding position · weapons ready"
     : "Awaiting orders";
 }

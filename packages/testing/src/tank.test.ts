@@ -55,11 +55,13 @@ describe("tank", () => {
     expect(() => validateDefinitions(DEFINITIONS)).not.toThrow();
     expect(UNIT_KINDS).toContain("tank");
     expect(tank.behavior).toBe("combat");
-    expect(tank.damage).toBeGreaterThanOrEqual(4 * sentinel.damage);
+    expect(tank.weapon!.damage).toBeGreaterThanOrEqual(
+      4 * sentinel.weapon!.damage,
+    );
     expect(tank.health).toBeGreaterThan(sentinel.health);
     expect(tank.cost).toBeGreaterThan(sentinel.cost);
     expect(tank.buildTicks).toBeGreaterThan(sentinel.buildTicks);
-    expect(tank.speed).toBeLessThan(sentinel.speed);
+    expect(tank.movement!.speed).toBeLessThan(sentinel.movement!.speed);
     // Group moves place units 650 apart; two tanks must fit side by side.
     expect(tank.radius * 2).toBeLessThan(650);
   });
@@ -127,11 +129,12 @@ describe("tank", () => {
     const target = spawnEntity(state, "harvester", 1, tileCenter(13, 10));
     target.order = { type: "idle" };
     while (target.health === target.maxHealth && state.tick < 100) step(state);
-    expect(target.maxHealth - target.health).toBe(tank.damage);
+    expect(target.maxHealth - target.health).toBe(tank.weapon!.damage);
     const first = state.tick;
-    while (target.health > target.maxHealth - 2 * tank.damage) step(state);
-    expect(target.health).toBe(target.maxHealth - 2 * tank.damage);
-    expect(state.tick - first).toBe(tank.cooldown);
+    while (target.health > target.maxHealth - 2 * tank.weapon!.damage)
+      step(state);
+    expect(target.health).toBe(target.maxHealth - 2 * tank.weapon!.damage);
+    expect(state.tick - first).toBe(tank.weapon!.cooldown);
     expect(attacker.health).toBe(tank.health);
   });
 
@@ -143,7 +146,7 @@ describe("tank", () => {
     expect(state.entities.some((e) => e.id === light.id)).toBe(false);
     expect(heavy.health).toBeGreaterThan(tank.health / 2);
     // Two shots: one at contact and one a cooldown later.
-    expect(ticks).toBeLessThanOrEqual(tank.cooldown + 5);
+    expect(ticks).toBeLessThanOrEqual(tank.weapon!.cooldown + 5);
   });
 
   it("loses to five Sentinels that together cost more", () => {

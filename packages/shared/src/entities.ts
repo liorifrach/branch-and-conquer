@@ -26,6 +26,17 @@ export type WeaponClass = "rifle" | "cannon";
 /** How a piece's armor reduces or amplifies incoming shots. */
 export type ArmorClass = "light" | "heavy" | "structure";
 
+export interface MovementCapability {
+  speed: number;
+}
+
+export interface WeaponCapability {
+  class: WeaponClass;
+  damage: number;
+  range: number;
+  cooldown: number;
+}
+
 export interface UnitDefinition {
   name: string;
   description: string;
@@ -35,16 +46,12 @@ export interface UnitDefinition {
   health: number;
   cost: number;
   buildTicks: number;
-  speed: number;
+  movement?: MovementCapability;
   radius: number;
-  damage: number;
-  range: number;
-  cooldown: number;
+  weapon?: WeaponCapability;
   shield: number;
   /** Armor class that scales incoming shots. */
   armor: ArmorClass;
-  /** Weapon class of each shot; `null` exactly when `damage` is 0. */
-  weapon: WeaponClass | null;
 }
 
 export type Order =
@@ -71,10 +78,8 @@ export interface Entity extends Point {
   shield: number;
   maxShield: number;
   order: Order;
-  path: Point[];
-  pathGoal: string;
-  blockedTicks: number;
-  nextAttack: number;
+  movement?: { path: Point[]; pathGoal: string; blockedTicks: number };
+  weapon?: { nextAttack: number };
   facing: number;
   cargo: number;
   harvestProgress: number;

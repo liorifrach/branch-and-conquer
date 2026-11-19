@@ -20,7 +20,7 @@ export function updateDamageStat(selected: Entity[]): void {
   const stat = $("selection-damage");
   stat.hidden = damage <= 0;
   if (stat.hidden) return;
-  const bonus = damage - DEFINITIONS[unit!.kind].damage;
+  const bonus = damage - (DEFINITIONS[unit!.kind].weapon?.damage ?? 0);
   // Shown before armor (no per-target preview); the CLASS row below says how
   // armor changes it.
   const shot = bonus > 0 ? `${damage} / shot (+${bonus})` : `${damage} / shot`;

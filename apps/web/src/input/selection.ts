@@ -1,6 +1,6 @@
 import type { Entity } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
-import { headquarters, isUnit } from "@bac/simulation";
+import { canMove, hasWeapon } from "@bac/content";
+import { headquarters } from "@bac/simulation";
 import { view, issue } from "../game/session";
 export function stopSelected(): void {
   const ids = selectedUnits().map((e) => e.id);
@@ -9,13 +9,13 @@ export function stopSelected(): void {
 
 export function selectedUnits(): Entity[] {
   return view.state.entities.filter(
-    (e) => view.selected.includes(e.id) && isUnit(e),
+    (e) => view.selected.includes(e.id) && canMove(e.kind),
   );
 }
 
 export function selectArmy(): void {
   view.selected = view.state.entities
-    .filter((e) => e.owner === 0 && isUnit(e) && DEFINITIONS[e.kind].damage > 0)
+    .filter((e) => e.owner === 0 && canMove(e.kind) && hasWeapon(e.kind))
     .map((e) => e.id);
 }
 export function selectHeadquarters(): void {

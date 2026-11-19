@@ -135,7 +135,7 @@ test("builds a Sniper Tower from the headquarters and it engages the opponent's 
       const s = game.snapshot().state;
       const t = s.entities.find((e) => e.kind === "sniper-tower");
       if (!t) return null;
-      if (t.nextAttack > s.tick) return t.nextAttack - s.tick;
+      if (t.weapon!.nextAttack > s.tick) return t.weapon!.nextAttack - s.tick;
     }
     return null;
   });
@@ -337,7 +337,10 @@ async function stageTower(page: Page) {
           Math.hypot(e.x - t.x, e.y - t.y) < 8500,
       );
       if (near)
-        return { loaded: t.nextAttack <= s.tick, at: { x: near.x, y: near.y } };
+        return {
+          loaded: t.weapon!.nextAttack <= s.tick,
+          at: { x: near.x, y: near.y },
+        };
     }
     return null;
   }, id);
@@ -403,7 +406,7 @@ test("staged evidence: the tower reloading", async ({ page }, testInfo) => {
           Math.hypot(p.x - t.x, p.y - t.y) - Math.hypot(q.x - t.x, q.y - t.y),
       );
     return {
-      left: t.nextAttack - s.tick,
+      left: t.weapon!.nextAttack - s.tick,
       at: { x: nearest!.x, y: nearest!.y },
     };
   }, staged.id);

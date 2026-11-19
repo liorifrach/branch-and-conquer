@@ -19,13 +19,15 @@ export function updateDefense(
     building.construction--;
     return;
   }
-  const def = DEFINITIONS[building.kind];
-  const target = nearestEnemy(state, building, def.range);
-  if (!target || !inRange(building, target, def.range)) return;
+  const weapon = DEFINITIONS[building.kind].weapon;
+  const weaponState = building.weapon;
+  if (!weapon || !weaponState) return;
+  const target = nearestEnemy(state, building, weapon.range);
+  if (!target || !inRange(building, target, weapon.range)) return;
   building.facing = Math.atan2(target.y - building.y, target.x - building.x);
-  if (building.nextAttack <= state.tick) {
+  if (weaponState.nextAttack <= state.tick) {
     applyDamage(target, shotDamage(state, building, target), observer);
-    building.nextAttack = state.tick + def.cooldown;
+    weaponState.nextAttack = state.tick + weapon.cooldown;
     event(state, "shot", building, target);
   }
 }

@@ -29,4 +29,46 @@ describe("replay scenarios", () => {
     advance(restored, 1200, [1]);
     expect(hashState(first)).toBe(hashState(restored));
   });
+
+  it("continues an old snapshot with a live route and a weapon cooling down", () => {
+    const current = createGame();
+    const soldier = current.entities.find((e) => e.kind === "soldier")!;
+    const headquarters = current.entities.find(
+      (e) => e.kind === "headquarters",
+    )!;
+    const harvester = current.entities.find((e) => e.kind === "harvester")!;
+    const destination = tileCenter(19, 14);
+    expect(
+      submitCommand(current, {
+        type: "move",
+        playerId: soldier.owner,
+        tick: 0,
+        entityIds: [soldier.id],
+        destination,
+      }).ok,
+    ).toBe(true);
+    advance(current, 1);
+    expect(soldier.movement!.path.length).toBeGreaterThan(0);
+    soldier.weapon!.nextAttack = current.tick + 6;
+    expect(headquarters.movement).toBeUndefined();
+    expect(headquarters.weapon).toBeUndefined();
+    expect(harvester.movement).toBeDefined();
+    expect(harvester.weapon).toBeUndefined();
+
+    const legacy = {
+      ...current,
+      entities: current.entities.map(({ movement, weapon, ...entity }) => ({
+        ...entity,
+        path: movement?.path ?? [],
+        pathGoal: movement?.pathGoal ?? "",
+        blockedTicks: movement?.blockedTicks ?? 0,
+        nextAttack: weapon?.nextAttack ?? 0,
+      })),
+    };
+    const restored = restore(JSON.stringify(legacy));
+    expect(restored).toEqual(current);
+    advance(current, 80);
+    advance(restored, 80);
+    expect(restored).toEqual(current);
+  });
 });

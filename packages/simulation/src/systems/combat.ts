@@ -37,7 +37,9 @@ export function updateCombatUnit(
   entity: Entity,
   observer?: DamageObserver,
 ): void {
-  const def = DEFINITIONS[entity.kind];
+  const weapon = DEFINITIONS[entity.kind].weapon;
+  const weaponState = entity.weapon;
+  if (!weapon || !weaponState) return;
   let target: Entity | undefined;
   if (entity.order.type === "escort") {
     const harvester = escortTarget(state, entity.owner, entity.order.targetId);
@@ -50,7 +52,7 @@ export function updateCombatUnit(
       move(state, entity, harvester);
       return;
     }
-    target = nearestEnemy(state, entity, def.range);
+    target = nearestEnemy(state, entity, weapon.range);
   } else if (entity.order.type === "attack") {
     target = state.entities.find(
       (e) =>
@@ -64,14 +66,14 @@ export function updateCombatUnit(
     target = nearestEnemy(
       state,
       entity,
-      def.range + (entity.order.type === "attack-move" ? 2000 : 0),
+      weapon.range + (entity.order.type === "attack-move" ? 2000 : 0),
     );
   if (target) {
-    if (inRange(entity, target, def.range)) {
+    if (inRange(entity, target, weapon.range)) {
       entity.facing = Math.atan2(target.y - entity.y, target.x - entity.x);
-      if (entity.nextAttack <= state.tick) {
+      if (weaponState.nextAttack <= state.tick) {
         applyDamage(target, shotDamage(state, entity, target), observer);
-        entity.nextAttack = state.tick + def.cooldown;
+        weaponState.nextAttack = state.tick + weapon.cooldown;
         event(state, "shot", entity, target);
         releaseHealPulse(state, entity);
       }

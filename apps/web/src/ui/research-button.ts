@@ -11,7 +11,7 @@ import { $ } from "./dom";
 const UPGRADE = "sentinel-weapons";
 const DEFINITION = UPGRADES[UPGRADE];
 const BONUS = DEFINITION.damageBonus;
-const BASE = DEFINITIONS.soldier.damage;
+const BASE = DEFINITIONS.soldier.weapon!.damage;
 const READY_TITLE = `Sentinels and Shielded Sentinels deal +${BONUS} damage per shot (${BASE} → ${BASE + BONUS}). Researches in ${DEFINITION.researchTicks / TICKS_PER_SECOND} s alongside production. Bought once; no refund.`;
 
 export interface ResearchButtonView {

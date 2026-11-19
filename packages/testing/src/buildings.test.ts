@@ -235,9 +235,9 @@ describe("construction", () => {
     expect(enemy.health).toBe(10_000);
     advance(s, 2);
     expect(turret.construction).toBe(0);
-    expect(enemy.health).toBe(10_000 - TURRET.damage);
-    advance(s, TURRET.cooldown);
-    expect(enemy.health).toBe(10_000 - 2 * TURRET.damage);
+    expect(enemy.health).toBe(10_000 - TURRET.weapon!.damage);
+    advance(s, TURRET.weapon!.cooldown);
+    expect(enemy.health).toBe(10_000 - 2 * TURRET.weapon!.damage);
     expect({ x: turret.x, y: turret.y }).toEqual(position);
     expect(
       s.events.some((e) => e.type === "shot" && e.entityId === turret.id),
@@ -339,7 +339,9 @@ describe("buildings in the world", () => {
       destination: tileCenter(12, 17),
     });
     step(s);
-    expect(unit.path.some((p) => Math.floor(p.y / TILE) === 13)).toBe(true);
+    expect(unit.movement!.path.some((p) => Math.floor(p.y / TILE) === 13)).toBe(
+      true,
+    );
     build(s, 12, 13);
     step(s);
     advance(s, 400);

@@ -1,5 +1,11 @@
 import { type Entity, type GameCommand, type GameState } from "@bac/shared";
-import { DEFINITIONS, POPULATION_LIMIT, QUEUE_LIMIT } from "@bac/content";
+import {
+  canMove,
+  hasWeapon,
+  DEFINITIONS,
+  POPULATION_LIMIT,
+  QUEUE_LIMIT,
+} from "@bac/content";
 import { escortTarget, headquarters } from "../entities";
 import { setOrder } from "../orders";
 import { applyMoveOrders } from "./move-orders";
@@ -67,7 +73,8 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   const entities = [...new Set(command.entityIds)]
     .map((id) => state.entities.find((e) => e.id === id))
     .filter(
-      (e): e is Entity => !!e && e.owner === command.playerId && isUnit(e),
+      (e): e is Entity =>
+        !!e && e.owner === command.playerId && canMove(e.kind),
     );
   if (command.type === "move" || command.type === "attack-move")
     return applyMoveOrders(state, command, entities);
@@ -77,7 +84,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
         setOrder(entity, { type: "idle" });
         break;
       case "attack":
-        if (DEFINITIONS[entity.kind].damage > 0)
+        if (hasWeapon(entity.kind))
           setOrder(entity, { type: "attack", targetId: command.targetId });
         break;
       case "escort":

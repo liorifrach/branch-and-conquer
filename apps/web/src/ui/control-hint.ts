@@ -1,5 +1,5 @@
 import type { Entity } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { hasWeapon } from "@bac/content";
 import { isUnit } from "@bac/simulation";
 import { view } from "../game/session";
 import { settings, updateSettings } from "../settings";
@@ -26,7 +26,7 @@ function nextAction(
       : "Press Esc to leave attack-move, then select your units.";
   if (selected.length === 1 && selected[0]?.kind === "headquarters")
     return "Train units in Base production. Right-click ground to set a rally point for combat units.";
-  if (selected.some((e) => isUnit(e) && DEFINITIONS[e.kind].damage > 0))
+  if (selected.some((e) => isUnit(e) && hasWeapon(e.kind)))
     return "Right-click ground to move or an enemy to attack. E: attack-move. Shift + 1–9: save a group.";
   if (selected.some((e) => e.kind === "harvester"))
     return "Right-click crystals to harvest or ground to move.";

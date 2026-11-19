@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import type { Entity } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { hasWeapon } from "@bac/content";
 import {
   airstrikeAvailability,
   isUnit,
@@ -115,7 +115,7 @@ export class SelectionPanel {
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
     $<HTMLButtonElement>("attack-move").disabled =
-      !selected.some((e) => isUnit(e) && DEFINITIONS[e.kind].damage > 0) ||
+      !selected.some((e) => isUnit(e) && hasWeapon(e.kind)) ||
       view.paused ||
       !view.started;
     $<HTMLButtonElement>("stop").disabled =

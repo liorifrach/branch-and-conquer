@@ -23,7 +23,7 @@ const shown = { hidden: false };
 describe("range rings", () => {
   test("a single Sentinel shows one ring of its definition range, centered on it", () => {
     expect(rangeRings([entity("soldier", 5000, 7000)], shown)).toEqual([
-      { range: DEFINITIONS.soldier.range, x: 5000, y: 7000 },
+      { range: DEFINITIONS.soldier.weapon!.range, x: 5000, y: 7000 },
     ]);
   });
 
@@ -66,9 +66,9 @@ describe("range rings", () => {
       shown,
     );
     expect(rings).toEqual([
-      { range: DEFINITIONS.soldier.range, x: 1000, y: 1000 },
-      { range: DEFINITIONS.tank.range, x: 9000, y: 9000 },
-      { range: DEFINITIONS["sniper-tower"].range, x: 20000, y: 20000 },
+      { range: DEFINITIONS.soldier.weapon!.range, x: 1000, y: 1000 },
+      { range: DEFINITIONS.tank.weapon!.range, x: 9000, y: 9000 },
+      { range: DEFINITIONS["sniper-tower"].weapon!.range, x: 20000, y: 20000 },
     ]);
   });
 
@@ -93,14 +93,16 @@ describe("range rings", () => {
       entity("artillery", 3000, 1000),
     ];
     expect(rangeRings(artillery, shown)).toEqual([
-      { range: DEFINITIONS.artillery.range, x: 1000, y: 1000 },
-      { range: DEFINITIONS.artillery.range, x: 3000, y: 1000 },
+      { range: DEFINITIONS.artillery.weapon!.range, x: 1000, y: 1000 },
+      { range: DEFINITIONS.artillery.weapon!.range, x: 3000, y: 1000 },
     ]);
     const mixed = rangeRings(
       [...artillery, entity("soldier", 5000, 5000)],
       shown,
     );
-    expect(mixed.map((r) => r.range)).toEqual([DEFINITIONS.soldier.range]);
+    expect(mixed.map((r) => r.range)).toEqual([
+      DEFINITIONS.soldier.weapon!.range,
+    ]);
     // A Harvester in the selection also means Artillery is not alone.
     expect(
       rangeRings([...artillery, entity("harvester", 0, 0)], shown),

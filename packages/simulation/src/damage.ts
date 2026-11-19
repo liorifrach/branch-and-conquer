@@ -15,7 +15,7 @@ export function shotDamage(
 ): number {
   const raw = weaponDamage(state, attacker);
   const weapon = DEFINITIONS[attacker.kind].weapon;
-  if (raw <= 0 || weapon === null) return 0;
-  const percent = DAMAGE_PERCENT[weapon][DEFINITIONS[target.kind].armor];
+  if (raw <= 0 || !weapon) return 0;
+  const percent = DAMAGE_PERCENT[weapon.class][DEFINITIONS[target.kind].armor];
   return Math.max(1, Math.floor((raw * percent + 50) / 100));
 }

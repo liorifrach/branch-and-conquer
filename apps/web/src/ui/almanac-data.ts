@@ -113,9 +113,8 @@ export function armorNote(
 
 /** Damage per second for kinds that can fire; undefined otherwise. */
 export function damagePerSecond(kind: EntityKind): number | undefined {
-  const def = DEFINITIONS[kind];
-  if (def.damage <= 0 || def.cooldown <= 0) return undefined;
-  return (def.damage * TICKS_PER_SECOND) / def.cooldown;
+  const weapon = DEFINITIONS[kind].weapon;
+  return weapon && (weapon.damage * TICKS_PER_SECOND) / weapon.cooldown;
 }
 
 export function almanacEntry(kind: EntityKind): AlmanacEntry {
@@ -130,17 +129,16 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   let note: string | undefined;
   const dps = damagePerSecond(kind);
 
-  if (dps !== undefined) {
+  if (def.weapon && dps !== undefined) {
     headline.push(
       { label: "Damage / s", value: oneDecimal(dps) },
-      { label: "Range", value: tiles(def.range) },
+      { label: "Range", value: tiles(def.weapon.range) },
     );
     details.push(
-      { label: "Damage per shot", value: String(def.damage) },
-      { label: "Time between shots", value: seconds(def.cooldown) },
+      { label: "Damage per shot", value: String(def.weapon.damage) },
+      { label: "Time between shots", value: seconds(def.weapon.cooldown) },
     );
-    if (def.weapon)
-      details.push({ label: "Weapon", value: WEAPON_LABELS[def.weapon] });
+    details.push({ label: "Weapon", value: WEAPON_LABELS[def.weapon.class] });
     const heal = HEALERS[kind];
     if (heal) {
       details.push(
@@ -170,10 +168,10 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   }
 
   details.push({ label: "Armor", value: ARMOR_LABELS[def.armor] });
-  if (isUnit) {
+  if (def.movement) {
     details.push({
       label: "Speed",
-      value: `${oneDecimal((def.speed * TICKS_PER_SECOND) / TILE)} tiles / s`,
+      value: `${oneDecimal((def.movement.speed * TICKS_PER_SECOND) / TILE)} tiles / s`,
     });
   }
   if (def.cost > 0) headline.push({ label: "Cost", value: `◆ ${def.cost}` });
@@ -192,8 +190,8 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   // Counter information sits with the class rows it explains: damage per shot
   // is before armor, from the weapon's side, then the piece's own armor.
   const counters = [
-    def.weapon ? weaponNote(def.weapon) : undefined,
-    armorNote(def.armor, def.weapon),
+    def.weapon ? weaponNote(def.weapon.class) : undefined,
+    armorNote(def.armor, def.weapon?.class ?? null),
   ].filter((text): text is string => text !== undefined);
   for (const counter of counters) note = note ? `${note} ${counter}` : counter;
 

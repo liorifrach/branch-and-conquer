@@ -43,7 +43,7 @@ function deliver(state: GameState, entity: Entity, hq: Entity): boolean {
   state.players[entity.owner].credits += entity.cargo;
   state.players[entity.owner].gathered += entity.cargo;
   entity.cargo = 0;
-  entity.pathGoal = "";
+  if (entity.movement) entity.movement.pathGoal = "";
   event(state, "delivered", entity, hq);
   return true;
 }
@@ -76,7 +76,7 @@ export function harvesting(state: GameState, entity: Entity): void {
   }
   if (!deposit) return;
   if (distance(entity, deposit) <= 1000) {
-    entity.path = [];
+    if (entity.movement) entity.movement.path = [];
     entity.harvestProgress++;
     if (entity.harvestProgress >= HARVEST_TICKS) {
       const amount = Math.min(

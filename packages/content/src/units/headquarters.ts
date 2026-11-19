@@ -7,12 +7,7 @@ export const headquartersDefinition: UnitDefinition = {
   health: 2400,
   cost: 0,
   buildTicks: 0,
-  speed: 0,
   radius: 1350,
-  damage: 0,
-  range: 0,
-  cooldown: 0,
   shield: 0,
   armor: "structure",
-  weapon: null,
 };

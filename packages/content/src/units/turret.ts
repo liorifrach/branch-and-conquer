@@ -10,12 +10,8 @@ export const turretDefinition: UnitDefinition = {
   health: 400,
   cost: 270,
   buildTicks: 240,
-  speed: 0,
   radius: 450,
-  damage: 12,
-  range: 4000,
-  cooldown: 10,
+  weapon: { class: "rifle", damage: 12, range: 4000, cooldown: 10 },
   shield: 0,
   armor: "structure",
-  weapon: "rifle",
 };

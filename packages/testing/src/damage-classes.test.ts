@@ -90,7 +90,7 @@ function passive(
 ): Entity {
   const unit = spawnEntity(state, kind, owner, tileCenter(x, y));
   unit.order = { type: "idle" };
-  unit.nextAttack = Number.MAX_SAFE_INTEGER;
+  if (unit.weapon) unit.weapon.nextAttack = Number.MAX_SAFE_INTEGER;
   return unit;
 }
 
@@ -169,12 +169,14 @@ describe("armor and damage types: content", () => {
     expect([...KINDS].sort()).toEqual(Object.keys(EXPECTED_CLASSES).sort());
     for (const kind of KINDS) {
       const def = DEFINITIONS[kind];
-      expect({ kind, armor: def.armor, weapon: def.weapon }).toEqual({
+      expect({
+        kind,
+        armor: def.armor,
+        weapon: def.weapon?.class ?? null,
+      }).toEqual({
         kind,
         ...EXPECTED_CLASSES[kind],
       });
-      // An unarmed piece has no weapon class; an armed one always has one.
-      expect(def.weapon === null).toBe(def.damage === 0);
     }
   });
 
@@ -199,12 +201,12 @@ describe("armor and damage types: content", () => {
     const stats = (def: UnitDefinition) => [
       def.health,
       def.shield,
-      def.damage,
-      def.range,
-      def.cooldown,
+      def.weapon?.damage ?? 0,
+      def.weapon?.range ?? 0,
+      def.weapon?.cooldown ?? 0,
       def.cost,
       def.buildTicks,
-      def.speed,
+      def.movement?.speed ?? 0,
       def.radius,
     ];
     expect(
@@ -273,9 +275,11 @@ describe("armor and damage types: validation", () => {
     expect(() => validateDefinitions(withTank({ weapon: null }))).toThrow(
       /tank/,
     );
-    expect(() => validateDefinitions(withTank({ weapon: "laser" }))).toThrow(
-      /tank/,
-    );
+    expect(() =>
+      validateDefinitions(
+        withTank({ weapon: { ...DEFINITIONS.tank.weapon, class: "laser" } }),
+      ),
+    ).toThrow(/tank/);
     expect(() => validateDefinitions(tankWithout("weapon"))).toThrow(/tank/);
   });
 
@@ -370,7 +374,7 @@ describe("armor and damage types: damage of one shot", () => {
         expect({ attacker, target, damage: shot(attacker, target) }).toEqual({
           attacker,
           target,
-          damage: DEFINITIONS[attacker].damage,
+          damage: DEFINITIONS[attacker].weapon?.damage ?? 0,
         });
     for (const target of KINDS) {
       expect(shot("harvester", target)).toBe(0);
@@ -382,20 +386,19 @@ describe("armor and damage types: damage of one shot", () => {
     for (const attacker of KINDS)
       for (const target of KINDS) {
         const def = DEFINITIONS[attacker];
-        const expected =
-          def.damage === 0
-            ? 0
-            : Math.max(
-                1,
-                Math.floor(
-                  (def.damage *
-                    EXPECTED_PERCENT[EXPECTED_CLASSES[attacker].weapon!][
-                      EXPECTED_CLASSES[target].armor
-                    ] +
-                    50) /
-                    100,
-                ),
-              );
+        const expected = !def.weapon
+          ? 0
+          : Math.max(
+              1,
+              Math.floor(
+                (def.weapon.damage *
+                  EXPECTED_PERCENT[EXPECTED_CLASSES[attacker].weapon!][
+                    EXPECTED_CLASSES[target].armor
+                  ] +
+                  50) /
+                  100,
+              ),
+            );
         expect({ attacker, target, damage: shot(attacker, target) }).toEqual({
           attacker,
           target,
@@ -539,7 +542,7 @@ describe("armor and damage types: shields", () => {
       { shield: 0, health: 90 },
     ]);
     // Stop the Tank and wait: a spent shield stays spent.
-    tank.nextAttack = Number.MAX_SAFE_INTEGER;
+    tank.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     advance(state, 400);
     expect(shielded.shield).toBe(0);
     expect(shielded.health).toBe(90);
@@ -978,7 +981,11 @@ describe("armor and damage types: snapshots", () => {
     const state = midFight();
     const snapshot = serialize(state);
     // The classes live in content, not in saved state.
-    expect(snapshot).not.toMatch(/"armor"|"weapon"/);
+    const saved: GameState = JSON.parse(snapshot);
+    for (const entity of saved.entities) {
+      expect(entity).not.toHaveProperty("armor");
+      expect(entity.weapon ?? {}).not.toHaveProperty("class");
+    }
     const legacy = restore(snapshot);
     const sentinel = legacy.entities.find(
       (e) => e.kind === "soldier" && e.owner === 0,
