@@ -1,4 +1,4 @@
-import { enableAudio, setVolume } from "../audio";
+import { enableAudio, setCategoryVolume, setVolume } from "../audio";
 import { view } from "../game/session";
 import {
   PAN_SPEEDS,
@@ -6,6 +6,8 @@ import {
   settings,
   updateSettings,
   type PanSpeed,
+  type Settings,
+  type VolumeSetting,
 } from "../settings";
 import { $ } from "./dom";
 
@@ -15,12 +17,49 @@ const PAN_LABELS: Record<PanSpeed, string> = {
   fast: "Fast",
 };
 
+/** One slider per volume setting; the master volume scales the other three. */
+const VOLUME_SLIDERS: readonly {
+  setting: VolumeSetting;
+  id: string;
+  label: string;
+  apply: (percent: number) => void;
+}[] = [
+  {
+    setting: "volume",
+    id: "setting-volume",
+    label: "Master volume",
+    apply: setVolume,
+  },
+  {
+    setting: "musicVolume",
+    id: "setting-music-volume",
+    label: "Music",
+    apply: (percent) => setCategoryVolume("music", percent),
+  },
+  {
+    setting: "combatVolume",
+    id: "setting-combat-volume",
+    label: "Combat sounds",
+    apply: (percent) => setCategoryVolume("combat", percent),
+  },
+  {
+    setting: "interfaceVolume",
+    id: "setting-interface-volume",
+    label: "Interface sounds",
+    apply: (percent) => setCategoryVolume("interface", percent),
+  },
+];
+
 export function settingsDialog(): string {
   const panOptions = PAN_SPEEDS.map(
     (speed) =>
       `<label class="setting-choice"><input type="radio" name="pan-speed" value="${speed}"/><span>${PAN_LABELS[speed]}</span></label>`,
   ).join("");
-  return `<dialog id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><div class="section-heading"><h2 id="settings-title">Settings</h2><button class="icon-button" aria-label="Close settings">×</button></div><p class="settings-note">Changes apply immediately and are remembered on this device.</p><label class="setting-row"><span>Sound effects</span><input id="setting-sound" type="checkbox"/></label><div class="setting-row setting-volume"><span><label for="setting-volume">Volume</label> <output id="setting-volume-value" for="setting-volume"></output></span><input id="setting-volume" type="range" min="0" max="100" step="5"/></div><fieldset class="setting-row setting-pan"><legend>Camera pan speed</legend><div class="setting-choices">${panOptions}</div></fieldset><button class="primary-button" value="done">Done <span>✓</span></button></form></dialog>`;
+  const sliders = VOLUME_SLIDERS.map(
+    ({ id, label }) =>
+      `<div class="setting-row setting-volume"><span><label for="${id}">${label}</label> <output id="${id}-value" for="${id}"></output></span><input id="${id}" type="range" min="0" max="100" step="5"/></div>`,
+  ).join("");
+  return `<dialog id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><div class="section-heading"><h2 id="settings-title">Settings</h2><button class="icon-button" aria-label="Close settings">×</button></div><p class="settings-note">Changes apply immediately and are remembered on this device.</p><label class="setting-row"><span>Sound</span><input id="setting-sound" type="checkbox"/></label>${sliders}<fieldset class="setting-row setting-pan"><legend>Camera pan speed</legend><div class="setting-choices">${panOptions}</div></fieldset><button class="primary-button" value="done">Done <span>✓</span></button></form></dialog>`;
 }
 
 /** Opens a modal dialog, pausing the match until it closes. */
@@ -62,13 +101,15 @@ export function closeDialogsOnEscape(ids: string[]): void {
 export function bindSettings(): void {
   closeDialogsOnEscape(["settings-dialog", "help-dialog", "almanac-dialog"]);
   const sound = $<HTMLInputElement>("setting-sound");
-  const volume = $<HTMLInputElement>("setting-volume");
   sound.addEventListener("change", () =>
     updateSettings({ sound: sound.checked }),
   );
-  volume.addEventListener("input", () =>
-    updateSettings({ volume: Number(volume.value) }),
-  );
+  for (const { setting, id } of VOLUME_SLIDERS) {
+    const slider = $<HTMLInputElement>(id);
+    slider.addEventListener("input", () =>
+      updateSettings({ [setting]: Number(slider.value) } as Partial<Settings>),
+    );
+  }
   for (const input of document.querySelectorAll<HTMLInputElement>(
     'input[name="pan-speed"]',
   ))
@@ -81,11 +122,14 @@ export function bindSettings(): void {
 
   onSettingsChange((current) => {
     enableAudio(current.sound);
-    setVolume(current.volume);
     sound.checked = current.sound;
-    volume.value = String(current.volume);
-    volume.disabled = !current.sound;
-    $("setting-volume-value").textContent = `${current.volume}%`;
+    for (const { setting, id, apply } of VOLUME_SLIDERS) {
+      apply(current[setting]);
+      const slider = $<HTMLInputElement>(id);
+      slider.value = String(current[setting]);
+      slider.disabled = !current.sound;
+      $(`${id}-value`).textContent = `${current[setting]}%`;
+    }
     for (const input of document.querySelectorAll<HTMLInputElement>(
       'input[name="pan-speed"]',
     ))

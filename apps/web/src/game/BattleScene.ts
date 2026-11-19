@@ -7,6 +7,7 @@ import * as selection from "../input/selection";
 import { clearControlGroups } from "../input/control-groups";
 import { jumpToHeadquarters } from "../input/view-return";
 import { sound } from "../audio";
+import { musicMode, updateMusic } from "../music";
 import { MatchLoop, type StepResult } from "./MatchLoop";
 import { view } from "./session";
 import { preloadSurface } from "../art/battlefield-surface";
@@ -82,6 +83,8 @@ export class BattleScene extends Phaser.Scene {
     clearControlGroups();
     view.paused = false;
     view.attackMode = false;
+    // A new match starts the music from the beginning instead of mid-loop.
+    updateMusic("stopped");
     this.loop.reset();
     resetDiagnostics();
     this.controls.reset();
@@ -89,6 +92,15 @@ export class BattleScene extends Phaser.Scene {
     this.cameraController.reset();
   }
   update(_time: number, delta: number): void {
+    updateMusic(
+      musicMode({
+        started: view.started,
+        paused: view.paused,
+        outcome: view.state.outcome,
+        settingsOpen:
+          document.querySelector<HTMLDialogElement>("#settings-dialog")?.open,
+      }),
+    );
     this.cameraController?.remember();
     if (!this.battlefieldRenderer || !this.loop.advance(delta)) return;
     if (
