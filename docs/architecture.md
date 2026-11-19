@@ -63,6 +63,18 @@ Armor and damage types scale every shot from a unit or defense. Each definition 
 
 Destroying the opposing headquarters ends the match. If both headquarters are removed in the same tick, the result is a draw.
 
+### Adaptive skirmish opponent
+
+The opponent uses the same filtered observation and legal commands as the
+player. Before the regular assault, it may send a force through a reachable
+flank within its scout's current sight when few observed defenders cover that
+flank. The map's walkable routes determine which flanks are eligible. A threat
+near headquarters calls up to two nearby units back to the rally area. A
+threat near a Harvester instead prompts an escort order. The rest can still
+launch a scheduled assault if enough fighters remain.
+Observed heavy armor can increase the target Tank count. Strategy decisions
+depend only on the current match state, so saved games need no separate AI state.
+
 ## Buildings
 
 Buildings are entities whose definition has `category: "building"`. They occupy a square footprint of tiles, block movement, can be attacked and destroyed, and do not count toward the population limit. Airstrikes damage every building except the headquarters on any tile of its footprint (`occupiesTile`); mines only trigger on units. The headquarters is the map-placed building; players place others with the `build` command.
