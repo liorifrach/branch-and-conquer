@@ -23,4 +23,6 @@ export const stormBeaconDefinition: UnitDefinition = {
   shield: 0,
   armor: "structure",
   weapon: null,
+  // Sees about as far as a Turret, so the base around it stays watched.
+  vision: 5500,
 };

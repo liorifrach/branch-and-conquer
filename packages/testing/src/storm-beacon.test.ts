@@ -3,6 +3,7 @@ import {
   createGame,
   hashState,
   headquarters,
+  observe,
   restore,
   serialize,
   spawnEntity,
@@ -306,5 +307,16 @@ describe("Storm Beacon snapshots", () => {
     ["a charge on another kind", (s: GameState) => (s.entities[0]!.charge = 5)],
   ])("rejects %s", (_, change) => {
     expect(corrupt(change)).toThrow("Invalid Storm Beacon charge");
+  });
+});
+
+describe("Storm Beacon under fog of war", () => {
+  it("shows a called storm to the opponent even on ground it has not explored", () => {
+    const { state, beacon } = readyBeacon();
+    const blue = headquarters(state, 0)!;
+    // Strike next to Blue's own base, far from anything Red has explored.
+    call(state, 0, beacon.id, Math.floor(blue.x / 1000) + 3, 3);
+    step(state);
+    expect(observe(state, 1).storms).toEqual(state.storms);
   });
 });
