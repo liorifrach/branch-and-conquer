@@ -7,6 +7,7 @@ import {
 } from "../rendering/sentinel-stride";
 import { crystalIncome } from "./crystal-income";
 import { attackAlerts } from "./attack-alerts";
+import { supplyDropOutcomes } from "./supply-drop-outcome";
 import { view } from "./session";
 import { recordCommand } from "../diagnostics";
 
@@ -54,7 +55,9 @@ export class MatchLoop {
     for (const command of opponent) {
       if (submitCommand(view.state, command).ok) recordCommand(command);
     }
+    const drop = view.state.supplyDrop;
     step(view.state, this.damageObserver);
+    supplyDropOutcomes.observe(drop, view.state.supplyDrop, view.state.tick);
     this.tutorial?.update(view.state);
     crystalIncome.sample(view.state.tick, view.state.players[0].gathered);
   }
@@ -122,6 +125,7 @@ export class MatchLoop {
     this.accumulator = 0;
     this.previousPositions.clear();
     attackAlerts.reset();
+    supplyDropOutcomes.reset();
     crystalIncome.reset();
   }
 }

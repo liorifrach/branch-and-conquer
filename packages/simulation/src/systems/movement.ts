@@ -1,5 +1,5 @@
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, isHarvester } from "@bac/content";
 import { distance } from "../geometry";
 import { findPath, findPathTo, walkable } from "../pathfinding";
 import { isGroundUnit, isUnit } from "../buildings/occupancy";
@@ -37,14 +37,14 @@ export const HARVESTER_UNSTICK_TICKS = 10;
  */
 export function passesThrough(mover: Entity, other: Entity): boolean {
   if (
-    mover.kind !== "harvester" ||
+    !isHarvester(mover.kind) ||
     other.owner !== mover.owner ||
     other.id === mover.id ||
     !isUnit(other)
   )
     return false;
   return (
-    other.kind === "harvester" || mover.blockedTicks >= HARVESTER_UNSTICK_TICKS
+    isHarvester(other.kind) || mover.blockedTicks >= HARVESTER_UNSTICK_TICKS
   );
 }
 
@@ -209,10 +209,10 @@ function navigate(
     chosen = { x: entity.x + dx, y: entity.y + dy };
     // Clear of the units it slipped through: walk around them again.
     if (
-      entity.kind === "harvester" &&
+      isHarvester(entity.kind) &&
       entity.blockedTicks >= HARVESTER_UNSTICK_TICKS &&
       !state.entities.some(
-        (e) => e.kind !== "harvester" && overlaps(chosen!.x, chosen!.y, e),
+        (e) => !isHarvester(e.kind) && overlaps(chosen!.x, chosen!.y, e),
       )
     )
       entity.blockedTicks = 0;

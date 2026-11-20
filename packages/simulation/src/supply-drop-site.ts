@@ -1,0 +1,43 @@
+import type { BattlefieldId } from "@bac/shared";
+import { DEFAULT_BATTLEFIELD, SUPPLY_SITES } from "@bac/content";
+
+/**
+ * A pure 32-bit integer hash of the match seed and a pair index (the
+ * MurmurHash3 finaliser). It uses only integer operations, so every platform
+ * computes the same value.
+ */
+function mix(seed: number, pair: number): number {
+  let h = (seed ^ Math.imul(pair + 1, 0x9e3779b9)) >>> 0;
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
+/**
+ * The tile drop `k` (0 is the first) of a match with `seed` lands on. The
+ * first crate lands on the centre tile for an even seed and on its half-turn
+ * mirror for an odd seed: neither tile is equally near both sides' starting
+ * Sentinels, so alternating by seed gives each side the nearer first crate in
+ * half of the matches. Later drops come in pairs: drop 2p + 1 lands on a
+ * region tile chosen by hashing the seed with `p`, and drop 2p + 2 on its
+ * half-turn mirror, so each side gets the nearer crate of a pair once. The
+ * centre and region belong to `battlefield`; the site depends on the
+ * battlefield, `seed` and `k` only.
+ */
+export function supplyDropSite(
+  seed: number,
+  k: number,
+  battlefield: BattlefieldId = DEFAULT_BATTLEFIELD,
+): { tileX: number; tileY: number } {
+  const { width, height, centre, region } = SUPPLY_SITES[battlefield];
+  const mirror = (tile: { tileX: number; tileY: number }) => ({
+    tileX: width - 1 - tile.tileX,
+    tileY: height - 1 - tile.tileY,
+  });
+  if (k === 0) return (seed >>> 0) % 2 === 0 ? { ...centre } : mirror(centre);
+  const tile = region[mix(seed, (k - 1) >> 1) % region.length]!;
+  return k % 2 === 1 ? { tileX: tile.tileX, tileY: tile.tileY } : mirror(tile);
+}
