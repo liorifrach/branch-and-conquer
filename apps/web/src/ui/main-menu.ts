@@ -20,12 +20,16 @@ export function mainMenu(): string {
 
 export function bindMainMenu(battle: BattleScene): void {
   const menu = $("start-screen");
+  const battlefield = $<HTMLSelectElement>("battlefield-choice");
+  // Keep native keyboard navigation out of the battlefield controls.
+  battlefield.addEventListener("keydown", (event) => event.stopPropagation());
   bindFullscreen();
   $("start").addEventListener("click", () => {
     menu.hidden = true;
-    const battlefield = $<HTMLSelectElement>("battlefield-choice").value;
     battle.start(
-      battlefield === "copper-spring" ? battlefield : DEFAULT_BATTLEFIELD,
+      battlefield.value === "copper-spring"
+        ? battlefield.value
+        : DEFAULT_BATTLEFIELD,
     );
   });
   $("menu-settings").addEventListener("click", () =>

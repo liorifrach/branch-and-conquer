@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { restartFromPause } from "./match-controls";
 
 test("selects Copper Spring, restarts on it, and switches back to Verdant Divide", async ({
   page,
@@ -21,7 +22,9 @@ test("selects Copper Spring, restarts on it, and switches back to Verdant Divide
   const copper = { id: "copper-spring", width: 40, height: 28 };
 
   await expect(battlefield).toHaveValue("verdant-divide");
-  await battlefield.selectOption({ label: "Copper Spring" });
+  await battlefield.focus();
+  await battlefield.press("c");
+  await expect(battlefield).toHaveValue("copper-spring");
   await start.click();
   await expect.poll(map).toEqual(copper);
   await expect(page.locator("#map-name")).toHaveText("COPPER SPRING");
@@ -30,9 +33,8 @@ test("selects Copper Spring, restarts on it, and switches back to Verdant Divide
   await expect(canvas).toBeVisible();
 
   await pause.click();
-  await page
-    .getByRole("button", { name: "Restart skirmish", exact: true })
-    .click();
+  await restartFromPause(page);
+  await expect(page.locator("#paused-banner")).toBeHidden();
   await expect.poll(map).toEqual(copper);
   await expect(pause).toBeVisible();
   await pause.click();
