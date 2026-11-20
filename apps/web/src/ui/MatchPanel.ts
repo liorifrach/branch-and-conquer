@@ -1,5 +1,10 @@
-import type { GameState, Entity } from "@bac/shared";
-import { DEFINITIONS, POPULATION_LIMIT } from "@bac/content";
+import type { Battlefield, GameState, Entity } from "@bac/shared";
+import {
+  BATTLEFIELDS,
+  DEFAULT_BATTLEFIELD,
+  DEFINITIONS,
+  POPULATION_LIMIT,
+} from "@bac/content";
 import { crystalIncome } from "../game/crystal-income";
 import { view } from "../game/session";
 import { $ } from "./dom";
@@ -8,7 +13,17 @@ import { showResult } from "./result-screen";
 import { updateIdleHarvestersButton } from "./idle-harvesters-button";
 import { disarmRestart } from "./restart-confirmation";
 export class MatchPanel {
+  private map: Battlefield | null = null;
   update(state: GameState, units: Entity[]): void {
+    if (this.map !== state.map) {
+      this.map = state.map;
+      const name =
+        BATTLEFIELDS[state.map.id ?? DEFAULT_BATTLEFIELD].name.toUpperCase();
+      $("operation-map").textContent = name;
+      $("map-name").textContent = name;
+      $("map-details").textContent =
+        `${state.map.width} × ${state.map.height} · FOG OF WAR`;
+    }
     updateIdleHarvestersButton(units);
     $("credits").textContent = state.players[0].credits.toLocaleString();
     const income = $("crystal-income");
