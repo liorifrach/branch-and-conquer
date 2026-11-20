@@ -30,8 +30,8 @@ test("queued units display cumulative time and recalculate after cancellation", 
         (entity) => entity.owner === 0 && entity.kind === "headquarters",
       )!.queue;
       let running = 0;
-      return queue.map((item) => {
-        running += item.remaining;
+      return queue.map((item, index) => {
+        running += index === 0 ? item.remaining : item.total;
         return `${Math.ceil(running / ticks)}s`;
       });
     },
@@ -58,8 +58,8 @@ test("queued units display cumulative time and recalculate after cancellation", 
         (entity) => entity.owner === 0 && entity.kind === "headquarters",
       )!.queue;
       let running = 0;
-      return queue.map((item) => {
-        running += item.remaining;
+      return queue.map((item, index) => {
+        running += index === 0 ? item.remaining : item.total;
         return `${Math.ceil(running / ticks)}s`;
       });
     },
