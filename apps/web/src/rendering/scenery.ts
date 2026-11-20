@@ -256,20 +256,6 @@ function charredTankTexture(scene: Phaser.Scene, frame: number): string {
     data[i + 2] = shade * 0.78;
   }
   c.putImageData(pixels, 0, 0);
-  // Black scorch spots, painted only where the hull is.
-  c.globalCompositeOperation = "source-atop";
-  const random = seeded(frame + 77);
-  for (let i = 0; i < 6; i++) {
-    const x = canvas.width * (0.3 + random() * 0.4),
-      y = canvas.height * (0.35 + random() * 0.35),
-      r = 3 + random() * 6;
-    const spot = c.createRadialGradient(x, y, 0, x, y, r);
-    spot.addColorStop(0, "rgba(8, 6, 4, 0.85)");
-    spot.addColorStop(1, "rgba(8, 6, 4, 0)");
-    c.fillStyle = spot;
-    c.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-  c.globalCompositeOperation = "source-over";
   scene.textures.addCanvas(key, canvas);
   return key;
 }
