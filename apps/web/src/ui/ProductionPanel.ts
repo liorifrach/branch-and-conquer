@@ -92,8 +92,9 @@ export class ProductionPanel {
       if (!row) {
         row = createQueueRow(item.id);
         this.rows.set(item.id, row);
-        queue.append(row.element);
       }
+      // Preserve the current queue order if existing entries are rearranged.
+      queue.append(row.element);
       const name = DEFINITIONS[item.kind].name;
       const refund = productionRefund(item);
       row.number.textContent = String(index + 1).padStart(2, "0");
