@@ -13,7 +13,7 @@ import { drawMines } from "./mines";
 import { drawAirstrikes } from "./airstrikes";
 import { TerrainRenderer } from "./TerrainRenderer";
 import { ShroudRenderer } from "./ShroudRenderer";
-import { SceneryRenderer } from "./scenery";
+import { SceneryRenderer, drawnScenery, scenerySmoke } from "./scenery";
 import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
@@ -65,7 +65,7 @@ export class BattlefieldRenderer {
     drawSmoke(
       g,
       this.groundMarks,
-      this.smoke.active(),
+      [...this.smoke.active(), ...scenerySmoke(drawnScenery(), state.tick)],
       state.tick,
       window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     );

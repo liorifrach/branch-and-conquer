@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import type { Battlefield, GameState } from "@bac/shared";
 import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
 import { TILE_PIXELS } from "./metrics";
+import { PLUME_TICKS, PUFF_TICKS, type SmokeSource } from "./smoke";
 
 /**
  * Battlefield scenery (issue #315): a few craters and burnt-out tank wrecks
@@ -247,13 +248,28 @@ function charredTankTexture(scene: Phaser.Scene, frame: number): string {
   const pixels = c.getImageData(0, 0, canvas.width, canvas.height);
   const data = pixels.data;
   for (let i = 0; i < data.length; i += 4) {
+    // Keep the sprite's shading (stretched contrast) in a burnt brown-black.
     const grey = 0.3 * data[i]! + 0.59 * data[i + 1]! + 0.11 * data[i + 2]!;
-    const burnt = grey * 0.66;
-    data[i] = burnt + 14;
-    data[i + 1] = burnt + 6;
-    data[i + 2] = burnt + 2;
+    const shade = Math.max(0, Math.min(255, (grey - 128) * 1.45 + 92));
+    data[i] = Math.min(255, shade * 1.08 + 14);
+    data[i + 1] = shade * 0.92 + 6;
+    data[i + 2] = shade * 0.78;
   }
   c.putImageData(pixels, 0, 0);
+  // Black scorch spots, painted only where the hull is.
+  c.globalCompositeOperation = "source-atop";
+  const random = seeded(frame + 77);
+  for (let i = 0; i < 6; i++) {
+    const x = canvas.width * (0.3 + random() * 0.4),
+      y = canvas.height * (0.35 + random() * 0.35),
+      r = 3 + random() * 6;
+    const spot = c.createRadialGradient(x, y, 0, x, y, r);
+    spot.addColorStop(0, "rgba(8, 6, 4, 0.85)");
+    spot.addColorStop(1, "rgba(8, 6, 4, 0)");
+    c.fillStyle = spot;
+    c.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  c.globalCompositeOperation = "source-over";
   scene.textures.addCanvas(key, canvas);
   return key;
 }
@@ -295,8 +311,7 @@ export class SceneryRenderer {
       )
         .setOrigin(sheet.origin.x, sheet.origin.y)
         .setDisplaySize(sheet.displaySize, sheet.displaySize)
-        // Charred grey, no team colour; a little sunk and tilted.
-        .setRotation(0.12)
+        // Burnt, no team colour; sunk a little into the ground.
         .setY(y + 6);
       return [add(SCORCH_TEXTURE).setDisplaySize(124, 92), hull];
     });
@@ -321,4 +336,40 @@ export class SceneryRenderer {
     this.pieces = [];
     this.built = undefined;
   }
+}
+
+/**
+ * Lingering smoke over the drawn scenery, reusing the game's destruction
+ * smoke: each wreck keeps two staggered plumes going and each crater a thin
+ * puff. Cycles follow the match tick, so the smoke pauses with the game.
+ */
+export function scenerySmoke(
+  pieces: readonly SceneryPiece[],
+  tick: number,
+): SmokeSource[] {
+  const loop = (
+    piece: SceneryPiece,
+    kind: SmokeSource["kind"],
+    lifetime: number,
+    offset: number,
+    seed: number,
+  ): SmokeSource => {
+    const phase = (tick + offset) % lifetime;
+    return {
+      kind,
+      x: (piece.tileX + 0.5) * 1000,
+      y: (piece.tileY + 0.5) * 1000,
+      tick: tick - phase,
+      lifetime,
+      seed,
+    };
+  };
+  return pieces.flatMap((piece, i) =>
+    piece.kind === "wreck"
+      ? [
+          loop(piece, "plume", PLUME_TICKS, 0, i * 7 + 1),
+          loop(piece, "plume", PLUME_TICKS, PLUME_TICKS / 2, i * 7 + 4),
+        ]
+      : [loop(piece, "puff", PUFF_TICKS, i * 5, i * 7 + 2)],
+  );
 }
