@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tileCenter } from "@bac/content";
+import { DEFINITIONS, tileCenter } from "@bac/content";
 import {
   createGame,
   hashState,
@@ -173,8 +173,13 @@ describe("mixed movement through a narrow passage", () => {
   it("stops the entire group even with members inside the passage", () => {
     const { state, group, goal } = scenario();
     sendMove(state, group, goal);
-    advance(state, 95);
-    expect(group.some((unit) => Math.floor(unit.x / TILE) === wall)).toBe(true);
+    const occupiesGap = () =>
+      group.some(
+        ({ x, y }) =>
+          Math.floor(x / TILE) === wall && Math.floor(y / TILE) === gap,
+      );
+    for (let ticks = 0; ticks < 300 && !occupiesGap(); ticks++) step(state);
+    expect(occupiesGap()).toBe(true);
     const locations = group.map(({ x, y }) => ({ x, y }));
     expect(
       submitCommand(state, {
@@ -239,18 +244,20 @@ describe("mixed movement through a narrow passage", () => {
 
   it("keeps ordinary open-ground movement at each unit's own pace", () => {
     const { state, group, goal } = scenario(0, false);
+    const starts = group.map(({ x, y }) => ({ x, y }));
     sendMove(state, group, goal);
     step(state);
     expect(
       group.every((unit) => !unit.passageMove && unit.order.type === "move"),
     ).toBe(true);
-    expect(group[0]!.x - tileCenter(11, 12).x).toBe(85);
-    expect(
-      Math.hypot(
-        group[1]!.x - tileCenter(9, 14).x,
-        group[1]!.y - tileCenter(9, 14).y,
-      ),
-    ).toBe(55);
+    for (const [index, unit] of group.entries()) {
+      const start = starts[index]!;
+      const displacement = Math.hypot(unit.x - start.x, unit.y - start.y);
+      // Each coordinate is rounded to the nearest integer world unit.
+      expect(
+        Math.abs(displacement - DEFINITIONS[unit.kind].speed),
+      ).toBeLessThanOrEqual(Math.SQRT1_2);
+    }
   });
 
   it("does not expose the other side's crossing plan through the fog", () => {
