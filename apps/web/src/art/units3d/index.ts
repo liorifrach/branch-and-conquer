@@ -15,6 +15,10 @@ import tank0 from "./tank-0.png";
 import tank1 from "./tank-1.png";
 import medic0 from "./medic-0.png";
 import medic1 from "./medic-1.png";
+import gunboat0 from "./gunboat-0.png";
+import gunboat1 from "./gunboat-1.png";
+import port0 from "./port-0.png";
+import port1 from "./port-1.png";
 import terrain from "./terrain.png";
 import mossRocks from "./moss-rocks.png";
 
@@ -99,6 +103,27 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     displaySize: 84,
     origin: { x: 0.5, y: 0.619 },
     height: 30,
+  },
+  // A ship is drawn from 16 headings and sits on the water at its position.
+  gunboat: {
+    urls: { 0: gunboat0, 1: gunboat1 },
+    frame: 96,
+    directional: true,
+    standing: false,
+    displaySize: 104,
+    origin: { x: 0.5, y: 0.592 },
+    height: 30,
+  },
+  port: {
+    urls: { 0: port0, 1: port1 },
+    frame: 256,
+    directional: false,
+    standing: false,
+    displaySize: 176,
+    origin: { x: 0.5, y: 0.659 },
+    height: 80,
+    // The crane rises well above the position, so clicks on it use the sprite.
+    silhouette: true,
   },
   headquarters: {
     urls: { 0: headquarters0, 1: headquarters1 },
