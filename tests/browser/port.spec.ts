@@ -1,4 +1,6 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { DEFINITIONS } from "../../packages/content/src/index";
+import { TICKS_PER_SECOND } from "../../packages/shared/src/index";
 
 type Entity = {
   id: number;
@@ -182,6 +184,40 @@ test("build a Port on a river bank, train a Gunboat there, and it sails on the w
     .poll(async () => (await snapshot(page)).players[0].credits)
     .toBeLessThan(credits);
   await expect(page.locator("#queue-count")).toHaveText(/^1 \//);
+
+  // The Port has its own queue, with cumulative times like the headquarters:
+  // three ships wait one behind the other, and cancelling the middle one
+  // keeps the others.
+  await gunboat.click();
+  await gunboat.click();
+  const rows = page.locator("#queue .queue-item");
+  await expect(rows).toHaveCount(3);
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  const expected = await page.evaluate(
+    ({ ticks, id }) => {
+      const queue = window
+        .__BAC__!.snapshot()
+        .state.entities.find((entity) => entity.id === id)!.queue;
+      let running = 0;
+      return queue.map((item, index) => {
+        running += index === 0 ? item.remaining : item.total;
+        return `${Math.ceil(running / ticks)}s`;
+      });
+    },
+    { ticks: TICKS_PER_SECOND, id: port.id },
+  );
+  await expect(rows.locator("small")).toHaveText(expected);
+  await expect(rows.locator("small").last()).not.toHaveText(
+    expected[0]!, // later ships add their full build time
+  );
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  await expect(page.locator("#paused-banner")).toBeHidden();
+  await rows.nth(1).locator(".queue-cancel").click();
+  await expect(rows).toHaveCount(2);
+  await expect(rows.locator("strong")).toHaveText([
+    DEFINITIONS.gunboat.name,
+    DEFINITIONS.gunboat.name,
+  ]);
 
   // The Gunboat is built and appears on the water beside the Port.
   await page.getByRole("button", { name: /^Pause/ }).click();
