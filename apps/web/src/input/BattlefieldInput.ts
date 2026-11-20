@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { Point } from "@bac/shared";
-import { canAttack, DEFINITIONS } from "@bac/content";
+import { canAttack, DEFINITIONS, isHarvester } from "@bac/content";
 import { distance, isBuilding, isUnit } from "@bac/simulation";
 import {
   cancelPlacement,
@@ -402,7 +402,7 @@ export class BattlefieldInput {
       !view.attackMode &&
       !p.event.shiftKey &&
       target?.owner === 0 &&
-      target.kind === "harvester" &&
+      isHarvester(target.kind) &&
       escorts.length
     ) {
       issue({

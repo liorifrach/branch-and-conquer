@@ -5,6 +5,8 @@ import { altitudeOf } from "../presentation";
 import { DIRECTIONS, directionFrame } from "./direction";
 import harvester0 from "./harvester-0.png";
 import harvester1 from "./harvester-1.png";
+import heavyHarvester0 from "./heavy-harvester-0.png";
+import heavyHarvester1 from "./heavy-harvester-1.png";
 import headquarters0 from "./headquarters-0.png";
 import headquarters1 from "./headquarters-1.png";
 import soldier0 from "./soldier-0.png";
@@ -99,6 +101,15 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     displaySize: 84,
     origin: { x: 0.5, y: 0.619 },
     height: 30,
+  },
+  "heavy-harvester": {
+    urls: { 0: heavyHarvester0, 1: heavyHarvester1 },
+    frame: 96,
+    directional: true,
+    standing: false,
+    displaySize: 100,
+    origin: { x: 0.5, y: 0.619 },
+    height: 36,
   },
   headquarters: {
     urls: { 0: headquarters0, 1: headquarters1 },
