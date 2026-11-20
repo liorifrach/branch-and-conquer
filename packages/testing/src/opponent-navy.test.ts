@@ -149,6 +149,15 @@ describe("where the opponent's ships go", () => {
     });
   });
 
+  it("values a Heavy Harvester on the bank as much as a Harvester", () => {
+    const score = (kind: "harvester" | "heavy-harvester") => {
+      const { state, ships } = fleet();
+      spawnEntity(state, kind, 0, tileCenter(25, 30));
+      return firingPosition(state, 1, ships)?.score;
+    };
+    expect(score("heavy-harvester")).toBe(score("harvester"));
+  });
+
   it("patrols the river when nothing it has seen is in reach of the water, instead of sitting on a bank", () => {
     const { state, ships } = fleet();
     // Only the headquarters of the player remains: 20 tiles from the water.
@@ -195,6 +204,10 @@ describe("where the opponent's ships go", () => {
     // A Tank of the player's that stays on the bank of the river's middle.
     const tank = spawnEntity(state, "tank", 0, tileCenter(25, 30));
     tank.nextAttack = Number.MAX_SAFE_INTEGER;
+    // The opponent's fighters also pass the river on their way to contest
+    // supply crates and may shoot the Tank first; it must outlive them so the
+    // test measures the ships.
+    tank.health = tank.maxHealth = 1e9;
     const ai = new SkirmishOpponent();
     let hitByShip = false;
     for (

@@ -10,6 +10,7 @@ import {
   DEFINITIONS,
   PORT_RADIUS_TILES,
   MAX_SHIPS_PER_PORT,
+  isHarvester,
 } from "@bac/content";
 import { canStand, distance, siteCheck } from "@bac/simulation";
 
@@ -129,7 +130,7 @@ export function navyPlan(
 /** How much a piece is worth to a ship: other ships and the port, then Harvesters, then buildings. */
 function worth(e: Entity): number {
   if (e.kind === "gunboat" || e.kind === "port") return 4;
-  if (e.kind === "harvester") return 3;
+  if (isHarvester(e.kind)) return 3;
   if (DEFINITIONS[e.kind].category === "building") return 2;
   return 1;
 }
