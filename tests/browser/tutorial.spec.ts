@@ -243,7 +243,11 @@ test("restarting from the pause menu starts the tutorial again", async ({
 
   await page.keyboard.press("Space");
   await expect(page.locator("#paused-banner")).toBeVisible();
+  // Restarting asks for confirmation (#191): the first click arms it and
+  // Enter confirms.
   await page.locator("#restart-match").click();
+  await expect(page.locator("#restart-match")).toHaveText("Confirm restart");
+  await page.locator("#restart-match").press("Enter");
   await expectHolding(page, 1);
   const restarted = await state(page);
   expect(restarted.tick).toBe(0);

@@ -74,17 +74,21 @@ describe("harvester delivery (#88)", () => {
 
   it("waits behind a temporary crowd, then delivers exactly once and resumes harvesting", () => {
     const { state, hq, harvester } = soloHarvester(0, -5, 0);
-    // A dense ring of Sentinels, half a tile apart, seals off the headquarters.
+    // A dense ring of enemy Harvesters, half a tile apart, seals off the
+    // headquarters. They are unarmed, and a Harvester passes through its own
+    // side's units (#221), so the crowd must be the other side's to block it.
     const crowd = [];
     for (let ox = -2.25; ox <= 2.25; ox += 0.5)
       for (let oy = -2.25; oy <= 2.25; oy += 0.5)
         if (Math.abs(ox) > 1.5 || Math.abs(oy) > 1.5)
           crowd.push(
-            spawnEntity(state, "soldier", 0, {
+            spawnEntity(state, "harvester", 1, {
               x: hq.x + ox * TILE,
               y: hq.y + oy * TILE,
             }),
           );
+    // They stand still until moved below, instead of going off to mine.
+    for (const unit of crowd) unit.order = { type: "idle" };
     const credits = state.players[0].credits;
 
     for (let tick = 0; tick < 300; tick++) step(state);
@@ -94,7 +98,7 @@ describe("harvester delivery (#88)", () => {
 
     submitCommand(state, {
       type: "move",
-      playerId: 0,
+      playerId: 1,
       tick: state.tick,
       entityIds: crowd.map((e) => e.id),
       destination: { x: hq.x + 6 * TILE, y: hq.y + 9 * TILE },

@@ -28,6 +28,11 @@ interface EntityPresentation {
   tracer?: "light" | "heavy" | "artillery";
   /** Its destruction leaves a rising plume of smoke (vehicles and buildings). */
   wreckSmoke?: boolean;
+  /**
+   * Drawn from the side, facing right: kept upright and mirrored to face west
+   * instead of rotated by its facing (see `rendering/orientation.ts`).
+   */
+  sideView?: true;
 }
 
 export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
@@ -74,6 +79,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     symbol: "◉",
     tracer: "artillery",
     wreckSmoke: true,
+    sideView: true,
   },
   medic: {
     draw: drawMedic,
