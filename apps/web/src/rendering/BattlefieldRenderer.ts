@@ -20,7 +20,12 @@ import { hoveredTile, placingBuilding } from "../input/building";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { targetingAirstrike } from "../input/airstrike";
 import { targetingDrone } from "../input/drone";
-import { drawRangeRings, rangeRings } from "./range-rings";
+import {
+  drawEnemyHoverRing,
+  drawRangeRings,
+  enemyHoverRangeRing,
+  rangeRings,
+} from "./range-rings";
 export class BattlefieldRenderer {
   private ground: Phaser.GameObjects.Image;
   private readonly overlays: Phaser.GameObjects.Graphics;
@@ -50,7 +55,7 @@ export class BattlefieldRenderer {
   render(
     previousPositions: ReadonlyMap<number, PreviousPosition>,
     interpolation: number,
-    feedback: Pick<BattlefieldInput, "box" | "marker">,
+    feedback: Pick<BattlefieldInput, "box" | "marker" | "hoveredEnemy">,
   ): void {
     // Only what the player has explored is drawn; see `observed`.
     const state = observed(),
@@ -112,6 +117,19 @@ export class BattlefieldRenderer {
           },
         },
       ),
+    );
+    drawEnemyHoverRing(
+      g,
+      enemyHoverRangeRing(feedback.hoveredEnemy(), {
+        hidden: !!placing || targetingAirstrike() || targetingDrone(),
+        position: (e) => {
+          const previous = previousPositions.get(e.id) ?? e;
+          return {
+            x: previous.x + (e.x - previous.x) * interpolation,
+            y: previous.y + (e.y - previous.y) * interpolation,
+          };
+        },
+      }),
     );
     this.rally.render(g);
     if (feedback.box) {
