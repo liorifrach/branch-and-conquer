@@ -295,7 +295,8 @@ describe("Iron Dome against airstrikes", () => {
     step(s);
     const late = s.events.find((e) => e.type === "airstrike-intercepted");
     expect(late?.tick).toBe(shot!.tick + 1);
-    expect(s.airstrikes).toHaveLength(0);
+    // The shot plane's record stays until the pass would have ended.
+    expect(s.airstrikes).toHaveLength(1);
   });
 
   it("does nothing for a plane that never comes within range", () => {
@@ -355,8 +356,9 @@ describe("Iron Dome against airstrikes", () => {
     advance(s, 40);
     const copy = restore(serialize(s));
     expect(hashState(copy)).toBe(hashState(s));
-    advance(s, 200);
-    advance(copy, 200);
+    const rest = airstrikeDuration(s.map.width);
+    advance(s, rest);
+    advance(copy, rest);
     expect(hashState(copy)).toBe(hashState(s));
     expect(s.airstrikes).toHaveLength(0);
     expect(s.entities.filter((e) => e.kind === "harvester")).toHaveLength(3);

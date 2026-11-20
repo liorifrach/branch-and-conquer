@@ -45,18 +45,3 @@ export function missileReleased(
 ): boolean {
   return flight.downedAge === undefined || drop.releaseAge < flight.downedAge;
 }
-
-/**
- * The age at which a strike has nothing left to do and is removed: when the
- * plane has left the map, or, if it was shot down, when the last missile it
- * had released has landed (at once if it had released none).
- */
-export function airstrikeEndAge(
-  flight: AirstrikeFlight,
-  width: number,
-): number {
-  if (flight.downedAge === undefined) return airstrikeDuration(width);
-  return airstrikeDrops(flight, width)
-    .filter((drop) => missileReleased(flight, drop))
-    .reduce((end, drop) => Math.max(end, drop.impactAge), flight.downedAge);
-}

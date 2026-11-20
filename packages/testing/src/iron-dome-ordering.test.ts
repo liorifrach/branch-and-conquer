@@ -193,13 +193,11 @@ describe("an interception before, between and after the releases", () => {
           released.includes(drops[i]!) ? AIRSTRIKE_DAMAGE : 0,
         );
       });
-      // The strike is gone once the last released missile has landed, or at
-      // once when it had released none.
-      const lastLanding = Math.max(
-        engaged!,
-        ...released.map((d) => d.impactAge),
+      // The record stays for the whole pass whether or not the plane was shot
+      // down, so a dome never shortens its owner's wait for another strike.
+      expect(pass.endTick).toBe(
+        pass.startTick + airstrikeDuration(s.map.width),
       );
-      expect(pass.endTick).toBe(pass.startTick + lastLanding);
     },
   );
 
@@ -236,9 +234,34 @@ describe("same-tick order", () => {
   });
 });
 
+describe("calling the next strike", () => {
+  /** Ticks after the strike was ordered until its owner may order another. */
+  function waitForNextStrike(domes: number[]): number {
+    const { s } = scenario(0, 20, domes);
+    const startTick = s.airstrikes[0]?.startTick ?? s.tick;
+    for (let i = 0; i < airstrikeDuration(s.map.width) + 10; i++) {
+      step(s);
+      s.players[0].credits = AIRSTRIKE_COST;
+      if (airstrikeAvailability(s, 0, headquarters(s, 0)!.id).ok)
+        return s.tick - startTick;
+    }
+    return -1;
+  }
+
+  it("is available after the same wait with or without a dome, wherever it stands", () => {
+    // No dome, a dome that shoots before any missile is released, one that
+    // shoots between releases, and one that shoots after the last release (the
+    // case that used to give the attacker an earlier strike).
+    const none = waitForNextStrike([]);
+    expect(none).toBeGreaterThan(0);
+    for (const domes of [[17], [25], [27], [28], [30]])
+      expect(waitForNextStrike(domes)).toBe(none);
+  });
+});
+
 describe("the strike while missiles are still falling", () => {
-  it("stays on the map, refuses a second strike, then clears", () => {
-    const { s, drops } = scenario(0, 20, [27]);
+  it("stays for the whole pass, refusing a second strike until it ends", () => {
+    const { s } = scenario(0, 20, [27]);
     let state = "plane flying";
     for (let i = 0; i < 400 && state !== "missiles falling"; i++) {
       step(s);
@@ -247,6 +270,7 @@ describe("the strike while missiles are still falling", () => {
     expect(state).toBe("missiles falling");
     // The plane is down but missiles are still in the air.
     expect(s.airstrikes).toHaveLength(1);
+    const startTick = s.airstrikes[0]!.startTick;
     s.players[0].credits = AIRSTRIKE_COST;
     expect(airstrikeAvailability(s, 0, headquarters(s, 0)!.id)).toEqual({
       ok: false,
@@ -255,15 +279,23 @@ describe("the strike while missiles are still falling", () => {
     // The plane cannot be shot down a second time while the missiles fall.
     const first = s.events.find((e) => e.type === "airstrike-intercepted")!;
     const later: BattleEvent[] = [];
-    for (let i = 0; i < drops[1]!.impactAge && s.airstrikes.length; i++) {
+    const duration = airstrikeDuration(s.map.width);
+    while (s.tick + 1 - startTick < duration) {
       step(s);
       later.push(
         ...s.events.filter(
           (e) => e.type === "airstrike-intercepted" && e.tick > first.tick,
         ),
       );
+      // Even after the last released missile has landed the owner still waits.
+      s.players[0].credits = AIRSTRIKE_COST;
+      if (s.tick + 1 - startTick < duration)
+        expect(airstrikeAvailability(s, 0, headquarters(s, 0)!.id).ok).toBe(
+          false,
+        );
     }
     expect(later).toEqual([]);
+    step(s);
     expect(s.airstrikes).toHaveLength(0);
     s.players[0].credits = AIRSTRIKE_COST;
     expect(airstrikeAvailability(s, 0, headquarters(s, 0)!.id).ok).toBe(true);

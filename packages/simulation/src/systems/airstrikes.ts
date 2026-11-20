@@ -8,7 +8,7 @@ import {
 import {
   AIRSTRIKE_COST,
   airstrikeDrops,
-  airstrikeEndAge,
+  airstrikeDuration,
   AIRSTRIKE_DAMAGE,
   DEFINITIONS,
   missileReleased,
@@ -128,6 +128,9 @@ export function resolveAirstrikes(
         to: center,
       });
     }
-    return age < airstrikeEndAge(strike, state.map.width);
+    // The record stays for the whole pass even when the plane was shot down:
+    // it is what stops its owner from calling another strike, so a dome must
+    // not shorten that wait.
+    return age < airstrikeDuration(state.map.width);
   });
 }
