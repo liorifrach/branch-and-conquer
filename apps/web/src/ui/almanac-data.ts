@@ -75,7 +75,7 @@ const ROLES: Partial<Record<EntityKind, string>> = {
   turret:
     "A fixed gun that guards your base on its own. Place it where attacks arrive; it outranges a Sentinel but cannot move, so a large enough group still overwhelms it.",
   "iron-dome":
-    "The answer to the air. One shot destroys an Aircraft, and it shoots down an enemy airstrike's plane, so the plane drops no more missiles (any already falling still land). It cannot hit anything on the ground, so pair it with a Turret or Sentinels.",
+    "The answer to the air. One shot destroys an Aircraft, and it shoots down an enemy airstrike's plane, so the plane drops no more missiles (any already falling still land). The plane arrives from the enemy's side, so place it toward that approach: it protects what lies behind it. It cannot hit anything on the ground, so pair it with a Turret or Sentinels.",
   "sniper-tower":
     "A lookout that covers far more ground than a Turret. It picks off lone raiders before they get close, which suits guarding Harvesters, but its long reload leaves an opening: a group that rushes it between shots destroys it.",
 };
