@@ -10,6 +10,9 @@ export const BUILD_RADIUS_TILES = 8;
  */
 export const PORT_RADIUS_TILES = 24;
 
+/** Gunboats one port keeps in service at most for the computer opponent. */
+export const MAX_SHIPS_PER_PORT = 3;
+
 /** How far from the headquarters a building of `kind` may be placed. */
 export function buildRadius(kind: EntityKind): number {
   return kind === "port" ? PORT_RADIUS_TILES : BUILD_RADIUS_TILES;
