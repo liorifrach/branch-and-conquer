@@ -13,8 +13,8 @@ import {
   DAMAGE_PERCENT,
   DEFINITIONS,
   FOOTPRINT,
+  cargoCapacity,
   HARVEST_AMOUNT,
-  HARVEST_CAPACITY,
   HARVEST_TICKS,
   HEADQUARTERS_CLEARANCE_TILES,
   HEALERS,
@@ -70,6 +70,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "Keeps your squad alive. It shoots from behind the Sentinels, and every shot heals the most wounded troops in its circle. Between fights it keeps treating the wounded, so your army is back to full strength before the next battle.",
   harvester:
     "Your income. Gathers crystals and delivers them automatically, so each extra Harvester raises your credits per minute. It cannot fight, so protect it.",
+  "heavy-harvester":
+    "The Harvester 3000 Pro Max, a Heavy Harvester. It carries three loads per trip, so it makes fewer of the slow trips to a far crystal field, and its heavy armor shrugs off rifle fire. It is slower and much more expensive, and it fills up no faster than a Harvester, so close to your base a regular Harvester earns as much for far less.",
   headquarters:
     "Your base. Produces every unit and receives crystal deliveries. If it falls, the match is lost.",
   turret:
@@ -168,7 +170,7 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   } else if (def.behavior === "harvest") {
     // Economic units show what they earn, not zero combat figures.
     headline.push(
-      { label: "Load", value: String(HARVEST_CAPACITY) },
+      { label: "Load", value: String(cargoCapacity(kind)) },
       {
         label: "Gather rate",
         value: `${oneDecimal((HARVEST_AMOUNT * TICKS_PER_SECOND) / HARVEST_TICKS)}/s`,
@@ -176,7 +178,7 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
     );
     details.push({
       label: "Fills a load in",
-      value: seconds((HARVEST_CAPACITY / HARVEST_AMOUNT) * HARVEST_TICKS),
+      value: seconds((cargoCapacity(kind) / HARVEST_AMOUNT) * HARVEST_TICKS),
     });
     note =
       "Gather rate counts only time spent at a deposit. Travel and delivery to your headquarters take extra, so income is lower the farther the crystals are.";

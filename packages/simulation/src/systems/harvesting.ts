@@ -1,8 +1,8 @@
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import {
+  cargoCapacity,
   FOOTPRINT,
   HARVEST_AMOUNT,
-  HARVEST_CAPACITY,
   HARVEST_TICKS,
 } from "@bac/content";
 import { headquarters } from "../entities";
@@ -78,7 +78,8 @@ export function harvesting(state: GameState, entity: Entity): void {
       )[0];
     order.depositId = deposit?.id ?? null;
   }
-  if (entity.cargo >= HARVEST_CAPACITY || (!deposit && entity.cargo > 0)) {
+  const capacity = cargoCapacity(entity.kind);
+  if (entity.cargo >= capacity || (!deposit && entity.cargo > 0)) {
     deliver(state, entity, hq);
     return;
   }
@@ -90,7 +91,7 @@ export function harvesting(state: GameState, entity: Entity): void {
       const amount = Math.min(
         HARVEST_AMOUNT,
         deposit.amount,
-        HARVEST_CAPACITY - entity.cargo,
+        capacity - entity.cargo,
       );
       entity.cargo += amount;
       deposit.amount -= amount;

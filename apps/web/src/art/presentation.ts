@@ -126,6 +126,16 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     damageMarks: true,
     wreckSmoke: true,
   },
+  // Drawn from its baked sheet; the flat Harvester drawing is the fallback.
+  "heavy-harvester": {
+    draw: drawHarvester,
+    textureSize: 96,
+    displaySize: 60,
+    selectionRadius: 30,
+    hitRadius: 700,
+    symbol: "▰",
+    wreckSmoke: true,
+  },
   headquarters: {
     draw: drawHeadquarters,
     textureSize: 192,
