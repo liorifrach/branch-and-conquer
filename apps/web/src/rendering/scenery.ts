@@ -348,6 +348,8 @@ export function scenerySmoke(
       tick: tick - phase,
       lifetime,
       seed,
+      // The ground layer is above the wreck, so no smoke scorch on top of it.
+      scorch: false,
     };
   };
   return pieces.flatMap((piece, i) =>
