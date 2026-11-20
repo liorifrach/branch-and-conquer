@@ -8,9 +8,13 @@ import { TICKS_PER_SECOND, TILE } from "@bac/shared";
  * Radius of the danger zone around the headquarters, in world units. A unit
  * fires on the headquarters from its range plus the headquarters' radius
  * (1350) from its center: 4350 for a Sentinel, 4850 for a Tank and 5350 for
- * a Medic, so six tiles reach every besieger except Artillery.
+ * a Medic, so six tiles reach every besieger except Artillery. It is six and
+ * a half so that units a few tiles out also get hurt when the opponent
+ * reacts after 2.5 seconds: measured on a siege of 18 units 3 to 5 tiles out,
+ * 6 tiles destroys 3 Sentinels, 6.5 destroys 8, and 7 or more destroys all 15
+ * (an army wipe, not a broken siege).
  */
-export const BASE_BLAST_RADIUS = 6 * TILE;
+export const BASE_BLAST_RADIUS = 6.5 * TILE;
 /**
  * The charge is visible to both players before it detonates, long enough
  * for a Tank (55 per tick) next to the headquarters to leave the zone.

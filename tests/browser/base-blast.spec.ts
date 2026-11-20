@@ -9,7 +9,7 @@ type Entity = {
   health: number;
 };
 
-const RADIUS = 6000;
+const RADIUS = 6500;
 const CHARGE_TICKS = 80;
 const CONFIRM_DELAY_MS = 500;
 
@@ -63,10 +63,11 @@ test("a confirmed Base Blast charges a visible zone, the opponent retreats and u
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
 
-  // Red Sentinels besiege the blue headquarters from near their firing range
-  // (3.5-4 tiles; they fire from up to 4.35), close enough to be inside the
-  // zone and far enough to escape after the opponent's reaction time. One
-  // blue Sentinel stands inside the zone too (staged positions).
+  // Two red Sentinels besiege the blue headquarters from near their firing
+  // range (3.5-4 tiles; they fire from up to 4.35), too close to the center
+  // to escape after the opponent's 2.5 s reaction. A third stands 5.2 tiles
+  // out, not attacking, and can. One blue Sentinel stands inside the zone
+  // too (staged positions).
   const all = await entities(page),
     hq = all.find((e) => e.owner === 0 && e.kind === "headquarters")!,
     red = all.filter((e) => e.owner === 1 && e.kind === "soldier"),
@@ -75,8 +76,10 @@ test("a confirmed Base Blast charges a visible zone, the opponent retreats and u
     page,
     `const s = session.view.state;
      arg.red.forEach((id, i) => Object.assign(s.entities.find((e) => e.id === id),
-       { x: arg.x + 3500 + i * 150, y: arg.y - 1200 + i * 700, path: [],
-         order: { type: "attack", targetId: arg.hq } }));
+       i === 2
+         ? { x: arg.x + 5200, y: arg.y, path: [], order: { type: "idle" } }
+         : { x: arg.x + 3500 + i * 150, y: arg.y - 1200 + i * 700, path: [],
+             order: { type: "attack", targetId: arg.hq } }));
      Object.assign(s.entities.find((e) => e.id === arg.blue),
        { x: arg.x + 1500, y: arg.y + 1800, path: [], order: { type: "idle" },
          nextAttack: 1e9 });`,
@@ -119,7 +122,7 @@ test("a confirmed Base Blast charges a visible zone, the opponent retreats and u
   // The countdown is written out, not only drawn in red.
   await expect(button).toContainText(/Base Blast in [1-4] s/);
   await expect(page.locator("#base-blast-alert")).toHaveText(
-    /^Your Base Blast in [1-4] s: units within 6 tiles of your headquarters are hit, yours too\.$/,
+    /^Your Base Blast in [1-4] s: units within 6.5 tiles of your headquarters are hit, yours too\.$/,
   );
   await capture(page, info, "base-blast-charging.png");
 
@@ -128,22 +131,27 @@ test("a confirmed Base Blast charges a visible zone, the opponent retreats and u
   const now = (await snapshot(page)).tick;
   await advance(page, started + CHARGE_TICKS - now - 1);
   const before = await entities(page);
-  for (const unit of before.filter(
+  const redSentinels = before.filter(
     (e) => e.owner === 1 && e.kind === "soldier",
-  ))
-    expect(distance(unit, hq), "Red left the zone").toBeGreaterThan(RADIUS);
+  );
+  // The opponent noticed the blast and retreated: at least one Sentinel is
+  // out of the zone; the others, too close to the center, are still in it.
+  const outside = redSentinels.filter((e) => distance(e, hq) > RADIUS);
+  const inside = redSentinels.filter((e) => distance(e, hq) <= RADIUS);
+  expect(outside.length, "Red retreated out of the zone").toBeGreaterThan(0);
   await advance(page, 1);
   await frames(page);
   const after = await entities(page);
   expect(
     (await snapshot(page)).events.some((e) => e.type === "base-blast"),
   ).toBe(true);
-  // The blue Sentinel inside the zone is destroyed; Red is untouched.
+  // The blue Sentinel inside the zone is destroyed. Red Sentinels that got
+  // out are untouched and the ones still inside are destroyed.
   expect(after.some((e) => e.id === blue.id)).toBe(false);
-  for (const unit of before.filter(
-    (e) => e.owner === 1 && e.kind === "soldier",
-  ))
+  for (const unit of outside)
     expect(after.find((e) => e.id === unit.id)?.health).toBe(unit.health);
+  for (const unit of inside)
+    expect(after.some((e) => e.id === unit.id)).toBe(false);
   // Once it has gone off, the warning is gone.
   await expect(page.locator("#base-blast-alert")).toBeEmpty();
   await capture(page, info, "base-blast-detonation.png");

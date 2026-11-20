@@ -197,7 +197,7 @@ function crowdedExit(turrets: readonly (readonly [number, number])[]) {
 }
 
 describe("a large siege the player cannot hold", () => {
-  it("breaks it: some attackers are destroyed, the Tanks are hurt, most get away", () => {
+  it("breaks it: a good part of the attackers is destroyed, the Tanks are hurt, some get away", () => {
     // 15 Sentinels and 3 Tanks spread 3 to 5 tiles around the headquarters,
     // as staged in the game when the issue's playtest found that, with a
     // 1.25 s reaction, all 18 escaped untouched.
@@ -223,9 +223,11 @@ describe("a large siege the player cannot hold", () => {
     advance(state, BASE_BLAST_CHARGE_TICKS, [1]);
     const destroyed = siege.filter((unit) => !state.entities.includes(unit)),
       tanks = siege.filter((unit) => unit.kind === "tank");
-    // Measured: 3 Sentinels destroyed, every Tank hurt, 15 of 18 survive.
-    expect(destroyed.length).toBeGreaterThan(0);
-    expect(destroyed.length).toBeLessThan(siege.length / 2);
+    // Measured at 6.5 tiles: 8 Sentinels destroyed and 7 away. With 6 tiles
+    // only 3 are destroyed (too few, found by playing it); with 7 tiles or
+    // more all 15 are, which is an army wipe and not a broken siege.
+    expect(destroyed.length).toBeGreaterThanOrEqual(4);
+    expect(destroyed.length).toBeLessThan(15);
     for (const tank of tanks)
       expect(tank.health, `${tank.id}`).toBe(
         DEFINITIONS.tank.health - BASE_BLAST_DAMAGE,

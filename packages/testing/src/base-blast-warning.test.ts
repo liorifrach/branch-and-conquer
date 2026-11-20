@@ -44,11 +44,11 @@ describe("the Base Blast warning text", () => {
     const state = createGame();
     start(state, 1);
     expect(baseBlastWarning(state)).toBe(
-      "Enemy Base Blast in 4 s: leave the zone, 6 tiles around its headquarters.",
+      "Enemy Base Blast in 4 s: leave the zone, 6.5 tiles around its headquarters.",
     );
     start(state, 0);
     expect(baseBlastWarning(state)).toMatch(
-      /^Your Base Blast in 4 s: units within 6 tiles of your headquarters are hit, yours too\. Enemy Base Blast in 4 s/,
+      /^Your Base Blast in 4 s: units within 6.5 tiles of your headquarters are hit, yours too\. Enemy Base Blast in 4 s/,
     );
   });
 });
