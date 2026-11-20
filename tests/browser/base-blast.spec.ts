@@ -65,9 +65,9 @@ test("a confirmed Base Blast charges a visible zone, the opponent retreats and u
 
   // Two red Sentinels besiege the blue headquarters from near their firing
   // range (3.5-4 tiles; they fire from up to 4.35), too close to the center
-  // to escape after the opponent's 2.5 s reaction. A third stands 7.5 tiles
-  // out, inside the nine-tile zone but not attacking, and can get out. One
-  // blue Sentinel stands inside the zone too (staged positions).
+  // to escape after the opponent's 2.5 s reaction. A third stands 5.2 tiles
+  // out, not attacking, and can. One blue Sentinel stands inside the zone
+  // too (staged positions).
   const all = await entities(page),
     hq = all.find((e) => e.owner === 0 && e.kind === "headquarters")!,
     red = all.filter((e) => e.owner === 1 && e.kind === "soldier"),
@@ -77,7 +77,7 @@ test("a confirmed Base Blast charges a visible zone, the opponent retreats and u
     `const s = session.view.state;
      arg.red.forEach((id, i) => Object.assign(s.entities.find((e) => e.id === id),
        i === 2
-         ? { x: arg.x + 7500, y: arg.y, path: [], order: { type: "idle" } }
+         ? { x: arg.x + 5200, y: arg.y, path: [], order: { type: "idle" } }
          : { x: arg.x + 3500 + i * 150, y: arg.y - 1200 + i * 700, path: [],
              order: { type: "attack", targetId: arg.hq } }));
      Object.assign(s.entities.find((e) => e.id === arg.blue),
@@ -122,7 +122,7 @@ test("a confirmed Base Blast charges a visible zone, the opponent retreats and u
   // The countdown is written out, not only drawn in red.
   await expect(button).toContainText(/Base Blast in [1-4] s/);
   await expect(page.locator("#base-blast-alert")).toHaveText(
-    /^Your Base Blast in [1-4] s: units within 9 tiles of your headquarters are hit, yours too\.$/,
+    /^Your Base Blast in [1-4] s: units within 6.5 tiles of your headquarters are hit, yours too\.$/,
   );
   await capture(page, info, "base-blast-charging.png");
 

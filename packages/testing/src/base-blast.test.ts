@@ -121,7 +121,7 @@ describe("Base Blast", () => {
     plane.nextAttack = Number.MAX_SAFE_INTEGER;
     expect(blast(state, 0, hq.id).ok).toBe(true);
     steps(state, BASE_BLAST_CHARGE_TICKS + 3);
-    // The Aircraft (90 health) takes the full damage (200) and is destroyed.
+    // The Aircraft (90 health) takes the full damage (110) and is destroyed.
     expect(DEFINITIONS.aircraft.health).toBeLessThan(BASE_BLAST_DAMAGE);
     expect(health(state, plane.id)).toBe(0);
   });
