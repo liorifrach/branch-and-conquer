@@ -44,7 +44,7 @@ export function createGame(
   const survival = mode === "survival";
   if (survival) {
     state.mode = "survival";
-    state.survival = { credited: [] };
+    state.survival = { credited: [], units: [] };
     state.players[1].credits = 0;
   }
   for (const owner of [0, 1] as const) {

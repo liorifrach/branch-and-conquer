@@ -62,7 +62,7 @@ describe("Survival setup", () => {
   it("starts red with only its headquarters, no credits and no harvester", () => {
     const state = createGame(2026, undefined, "survival");
     expect(state.mode).toBe("survival");
-    expect(state.survival).toEqual({ credited: [] });
+    expect(state.survival).toEqual({ credited: [], units: [] });
     expect(state.players[1].credits).toBe(0);
     expect(redUnits(state)).toEqual([]);
     expect(headquarters(state, 1)).toBeDefined();
@@ -229,12 +229,23 @@ describe("Survival outcome", () => {
     expect(state.outcome).toBe("red");
   });
 
-  it("is won by destroying the red headquarters, as in a skirmish", () => {
+  it("cannot be won by destroying the red headquarters: it survives any damage", () => {
     const state = createGame(2026, undefined, "survival");
     play(state, 10);
-    headquarters(state, 1)!.health = 0;
+    const hq = headquarters(state, 1)!;
+    hq.health = 0;
     play(state, 1);
-    expect(state.outcome).toBe("blue");
+    expect(state.outcome).toBe("playing");
+    expect(headquarters(state, 1)).toBe(hq);
+    expect(hq.health).toBe(hq.maxHealth);
+  });
+
+  it("records every wave unit in production order", () => {
+    const state = createGame(2026, undefined, "survival");
+    playUntil(state, SECOND.tick + 600);
+    const units = state.survival!.units;
+    expect(units).toHaveLength(state.players[1].produced);
+    expect([...units].sort((a, b) => a - b)).toEqual(units);
   });
 });
 
@@ -266,7 +277,7 @@ describe("Survival snapshots", () => {
 
   it("rejects invalid survival data on restore", () => {
     const valid = createGame(2026, undefined, "survival");
-    playUntil(valid, FIRST.tick + 10);
+    playUntil(valid, FIRST.tick + 400);
     const snapshot = JSON.parse(serialize(valid));
     const broken = (change: (s: Record<string, unknown>) => void) => {
       const copy = structuredClone(snapshot);
@@ -287,6 +298,9 @@ describe("Survival snapshots", () => {
       }),
     ).toThrow();
     expect(broken((s) => (s.survival = { credited: "1" }))).toThrow();
+    expect(
+      broken((s) => (s.survival as { units: number[] }).units.pop()),
+    ).toThrow();
     expect(broken((s) => delete s.mode)).toThrow();
   });
 });

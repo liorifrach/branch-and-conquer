@@ -129,6 +129,11 @@ export interface CreditedWave {
 export interface SurvivalState {
   /** Waves credited so far, in order. */
   credited: CreditedWave[];
+  /**
+   * Ids of every red wave unit produced so far, in production order, so each
+   * unit's wave is known even after other units die.
+   */
+  units: number[];
 }
 
 export interface OpponentStrategy {

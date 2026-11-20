@@ -1,6 +1,5 @@
 import { TICKS_PER_SECOND, type GameState } from "@bac/shared";
 import { SURVIVAL_WAVES, survivalUnitsThrough } from "@bac/content";
-import { headquarters } from "@bac/simulation";
 import { $ } from "./dom";
 
 /** Survival progress for the interface (issue #230), derived from the match. */
@@ -21,11 +20,19 @@ export function survivalProgress(
   const total = SURVIVAL_WAVES.length;
   const credited = state.survival.credited.length;
   const next = SURVIVAL_WAVES[credited];
-  // Red losses minus its headquarters, if that was destroyed: wave units.
-  const unitLosses = state.players[1].lost - (headquarters(state, 1) ? 0 : 1);
+  // A wave is cleared once all its units have been produced and none of
+  // them is alive, judged by which wave each unit belongs to.
+  const alive = new Set(
+    state.entities.filter((e) => e.owner === 1).map((e) => e.id),
+  );
+  const units = state.survival.units;
   let cleared = 0;
-  while (cleared < credited && survivalUnitsThrough(cleared + 1) <= unitLosses)
+  while (cleared < credited) {
+    const through = survivalUnitsThrough(cleared + 1);
+    if (units.length < through) break;
+    if (units.slice(0, through).some((id) => alive.has(id))) break;
     cleared++;
+  }
   return {
     wave: next ? credited + 1 : total,
     total,
@@ -57,7 +64,7 @@ export function survivalResult(state: Readonly<GameState>): string | null {
 
 /** Top bar slot for the wave counter; hidden outside Survival. */
 export function survivalHud(): string {
-  return `<div id="survival-hud" class="survival-hud" hidden><span>SURVIVAL</span><strong id="survival-wave"></strong></div>`;
+  return `<div id="survival-hud" class="survival-hud" hidden><strong id="survival-wave"></strong></div>`;
 }
 
 export function updateSurvivalHud(state: Readonly<GameState>): void {

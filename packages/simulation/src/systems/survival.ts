@@ -23,6 +23,31 @@ export function creditSurvivalWaves(state: GameState): void {
 }
 
 /**
+ * Records the ids of red units produced this tick, in production order. In
+ * Survival red has no other source of units, so every one is a wave unit.
+ */
+export function recordSurvivalUnits(state: GameState): void {
+  const survival = state.survival;
+  if (state.mode !== "survival" || !survival) return;
+  for (const e of state.events)
+    if (e.type === "produced" && e.owner === 1 && e.tick === state.tick)
+      survival.units.push(e.entityId);
+}
+
+/**
+ * In Survival the run is won only by surviving every wave, so the red
+ * headquarters cannot be destroyed: any damage is undone at the end of the
+ * tick, before the outcome is resolved.
+ */
+export function protectSurvivalHeadquarters(state: GameState): void {
+  if (state.mode !== "survival") return;
+  const hq = headquarters(state, 1);
+  if (!hq) return;
+  hq.health = hq.maxHealth;
+  hq.shield = hq.maxShield;
+}
+
+/**
  * Whether the player has survived every wave: all budgets credited, every
  * wave unit delivered (nothing scheduled, ordered, queued or waiting at a
  * blocked exit) and no red unit left alive.
@@ -53,7 +78,8 @@ export function restoreSurvival(state: GameState): void {
   const raw = state as { mode?: unknown; survival?: unknown };
   if (raw.mode === undefined && raw.survival === undefined) return;
   if (raw.mode !== "survival") throw new Error("Invalid game mode");
-  const survival = raw.survival as { credited?: unknown } | undefined;
+  const survival = raw.survival as
+    { credited?: unknown; units?: unknown } | undefined;
   if (!survival || typeof survival !== "object" || Array.isArray(survival))
     throw new Error("Invalid survival state");
   const credited = survival.credited;
@@ -69,6 +95,14 @@ export function restoreSurvival(state: GameState): void {
         wave.tick === due[i]!.tick &&
         wave.budget === survivalWaveCost(due[i]!),
     )
+  )
+    throw new Error("Invalid survival state");
+  const units = survival.units;
+  if (
+    !Array.isArray(units) ||
+    units.length !== state.players[1].produced ||
+    !units.every((id) => Number.isSafeInteger(id) && id > 0) ||
+    new Set(units).size !== units.length
   )
     throw new Error("Invalid survival state");
 }
