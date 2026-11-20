@@ -30,6 +30,12 @@ export type GameCommand =
   | (CommandBase & { type: "sell"; entityIds: number[] })
   | (CommandBase & { type: "produce"; headquartersId: number; kind: UnitKind })
   | (CommandBase & {
+      type: "reorder-production";
+      headquartersId: number;
+      productionId: number;
+      adjacentId: number;
+    })
+  | (CommandBase & {
       type: "cancel";
       headquartersId: number;
       productionId?: number;
