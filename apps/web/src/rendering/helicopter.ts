@@ -126,7 +126,9 @@ export class HelicopterRotors {
     }
     layer
       .clear()
-      .setDepth(sprite.depth + 0.01)
+      // Above the body and its damage layers (+0.01, +0.02), so the blades
+      // turn over the fire and smoke.
+      .setDepth(sprite.depth + 0.03)
       .setAlpha(sprite.alpha);
     drawRotors(
       layer,

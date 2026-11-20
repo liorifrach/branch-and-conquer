@@ -8,6 +8,7 @@ import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
 import { isBuilding } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
+import { DamageEffects } from "./damage";
 import { activeRifleHits, drawRifleHit, recoil } from "./rifle-hit";
 import { sentinelFrame, type PreviousPosition } from "./sentinel-stride";
 import { HarvesterCargo } from "./harvester-cargo";
@@ -50,6 +51,7 @@ export class EntityRenderer {
   private sprites = new Map<number, Phaser.GameObjects.Image>();
   private previousShields = new Map<number, number>();
   private shieldBreakTick = new Map<number, number>();
+  private readonly damage: DamageEffects;
   private readonly motion = globalThis.matchMedia?.(
     "(prefers-reduced-motion: reduce)",
   );
@@ -57,6 +59,7 @@ export class EntityRenderer {
   private readonly rotors: HelicopterRotors;
   private readonly wrecks: FallingWrecks;
   constructor(private readonly scene: Phaser.Scene) {
+    this.damage = new DamageEffects(scene);
     this.cargo = new HarvesterCargo(scene);
     this.rotors = new HelicopterRotors(scene);
     this.wrecks = new FallingWrecks(scene);
@@ -74,6 +77,17 @@ export class EntityRenderer {
     ground: Phaser.GameObjects.Graphics = g,
     reduced = false,
   ): void {
+    // The camera's view in simulation units, to choose which fires to draw.
+    const view = this.scene.cameras?.main?.worldView;
+    this.damage.begin(
+      state.entities,
+      view && {
+        x: view.x / scale,
+        y: view.y / scale,
+        width: view.width / scale,
+        height: view.height / scale,
+      },
+    );
     const hits = activeRifleHits(state.events, state.tick);
     const teamMarkerZoom = settings().teamMarkers
       ? this.scene.cameras.main.zoom
@@ -159,6 +173,8 @@ export class EntityRenderer {
       drawBarrel(g, entity, x, y, state.tick);
       drawConstruction(g, entity, x, y);
       drawRepair(g, entity, x, y);
+      // A flyer burns on its lifted body, not on its ground shadow.
+      this.damage.draw(sprite, entity, x, y - lift, state.tick + interpolation);
       const selected = selectedIds.includes(entity.id);
       const radius = PRESENTATION[entity.kind].selectionRadius;
       // A baked sprite is anchored at its position; flat sprites are centered on it.
@@ -333,5 +349,6 @@ export class EntityRenderer {
     this.wrecks.reset();
     this.previousShields.clear();
     this.shieldBreakTick.clear();
+    this.damage.reset();
   }
 }
