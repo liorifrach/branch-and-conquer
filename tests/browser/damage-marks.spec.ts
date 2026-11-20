@@ -139,6 +139,9 @@ test("vehicles and buildings show battle damage at one third of their health", a
 
   // A damaged Tank is still selected with a native click (resume for it).
   await page.getByRole("button", { name: /^Resume/ }).click();
+  // The pause banner covers the middle of the battlefield until the next
+  // frame; a click sent before it is hidden would hit the banner.
+  await expect(page.locator("#paused-banner")).toBeHidden();
   const point = await page.evaluate(
     (id) => window.__BAC__!.screenPoint(id)!,
     tank.id,
