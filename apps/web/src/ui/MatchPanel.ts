@@ -17,12 +17,14 @@ export class MatchPanel {
   update(state: GameState, units: Entity[]): void {
     if (this.map !== state.map) {
       this.map = state.map;
-      const name =
-        BATTLEFIELDS[state.map.id ?? DEFAULT_BATTLEFIELD].name.toUpperCase();
+      const id = state.map.id ?? DEFAULT_BATTLEFIELD;
+      const name = BATTLEFIELDS[id].name.toUpperCase();
       $("operation-map").textContent = name;
       $("map-name").textContent = name;
       $("map-details").textContent =
-        `${state.map.width} × ${state.map.height} · FOG OF WAR`;
+        id === "random"
+          ? `${state.map.width} × ${state.map.height} · SEED ${state.seed} · FOG OF WAR`
+          : `${state.map.width} × ${state.map.height} · FOG OF WAR`;
     }
     updateIdleHarvestersButton(units);
     $("credits").textContent = state.players[0].credits.toLocaleString();

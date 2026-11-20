@@ -1,10 +1,28 @@
-import type { BattlefieldId } from "@bac/shared";
+import type { Battlefield, BattlefieldId } from "@bac/shared";
 import { createCopperSpring } from "./copper-spring";
+import {
+  createRandomBattlefield,
+  RANDOM_MAP_HEADQUARTERS,
+  RANDOM_MAP_RALLY,
+} from "./random-map";
 import { createBattlefield } from "./verdant-divide";
 
 export const DEFAULT_BATTLEFIELD: BattlefieldId = "verdant-divide";
 
-export const BATTLEFIELDS = {
+export interface BattlefieldEntry {
+  readonly name: string;
+  readonly create: (seed?: number) => Battlefield;
+  readonly headquarters: readonly [
+    readonly [number, number],
+    readonly [number, number],
+  ];
+  readonly rally: readonly [
+    readonly [number, number],
+    readonly [number, number],
+  ];
+}
+
+export const BATTLEFIELDS: Readonly<Record<BattlefieldId, BattlefieldEntry>> = {
   "verdant-divide": {
     name: "Verdant Divide",
     create: createBattlefield,
@@ -29,4 +47,14 @@ export const BATTLEFIELDS = {
       [30, 15],
     ],
   },
-} as const;
+  random: {
+    name: "Randomly Generated Map",
+    create: createRandomBattlefield,
+    headquarters: RANDOM_MAP_HEADQUARTERS,
+    rally: RANDOM_MAP_RALLY,
+  },
+};
+
+export function isBattlefieldId(value: unknown): value is BattlefieldId {
+  return typeof value === "string" && Object.hasOwn(BATTLEFIELDS, value);
+}

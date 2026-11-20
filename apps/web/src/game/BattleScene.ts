@@ -75,30 +75,37 @@ export class BattleScene extends Phaser.Scene {
   stepTicks(count: number): StepResult {
     return this.loop.stepTicks(count);
   }
-  start(battlefield?: BattlefieldId): void {
-    if (
-      battlefield &&
-      battlefield !== (view.state.map.id ?? DEFAULT_BATTLEFIELD)
-    )
-      this.reset(battlefield);
+  start(battlefield?: BattlefieldId, seed?: number): void {
+    const active = view.state.map.id ?? DEFAULT_BATTLEFIELD;
+    const next = battlefield ?? active;
+    const seedChanged =
+      next === "random" && seed !== undefined && seed >>> 0 !== view.state.seed;
+    if (next !== active || seedChanged) this.reset(next, seed);
     view.started = true;
     view.paused = false;
     view.message = "Harvest. Reinforce. Destroy the enemy headquarters.";
     sound("order");
   }
   restart(): void {
-    this.reset();
-    this.start();
+    const active = view.state.map.id ?? DEFAULT_BATTLEFIELD;
+    const seed = active === "random" ? view.state.seed : undefined;
+    this.reset(active, seed);
+    this.start(active, seed);
   }
   /** Discards the current match and waits on the main menu. */
   returnToMenu(): void {
-    this.reset();
+    const active = view.state.map.id ?? DEFAULT_BATTLEFIELD;
+    const seed = active === "random" ? view.state.seed : undefined;
+    this.reset(active, seed);
     view.started = false;
     view.message = "Ready to take the field.";
   }
-  private reset(battlefield = view.state.map.id ?? DEFAULT_BATTLEFIELD): void {
+  private reset(
+    battlefield = view.state.map.id ?? DEFAULT_BATTLEFIELD,
+    seed?: number,
+  ): void {
     view.inspectingResult = false;
-    view.state = createGame(undefined, battlefield);
+    view.state = createGame(seed, battlefield);
     view.selected = [];
     clearControlGroups();
     view.paused = false;

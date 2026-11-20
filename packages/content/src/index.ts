@@ -12,9 +12,20 @@ export { UNIT_KINDS, canAttack, isUnitKind } from "./units";
 export { validateDefinitions };
 export { tileCenter } from "./coordinates";
 export { createBattlefield } from "./maps/verdant-divide";
-export { TERRAIN_ROCK, TERRAIN_WATER } from "./maps/terrain";
+export {
+  createRandomBattlefield,
+  RANDOM_MAP_VERSION,
+  verifyRandomBattlefield,
+} from "./maps/random-map";
+export {
+  TERRAIN_BRIDGE,
+  TERRAIN_FOREST,
+  TERRAIN_OPEN,
+  TERRAIN_ROCK,
+  TERRAIN_WATER,
+} from "./maps/terrain";
 export { COPPER_MESA } from "./maps/copper-spring";
-export { BATTLEFIELDS, DEFAULT_BATTLEFIELD } from "./maps";
+export { BATTLEFIELDS, DEFAULT_BATTLEFIELD, isBattlefieldId } from "./maps";
 export * from "./rules";
 export * from "./airstrikes";
 export * from "./buildings";

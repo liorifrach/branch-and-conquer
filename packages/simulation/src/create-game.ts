@@ -1,5 +1,10 @@
 import type { BattlefieldId, GameState } from "@bac/shared";
-import { BATTLEFIELDS, DEFAULT_BATTLEFIELD, tileCenter } from "@bac/content";
+import {
+  BATTLEFIELDS,
+  DEFAULT_BATTLEFIELD,
+  isBattlefieldId,
+  tileCenter,
+} from "@bac/content";
 import { spawnEntity } from "./entities";
 import { revealVision, unexplored } from "./systems/vision";
 
@@ -7,6 +12,8 @@ export function createGame(
   seed = 2026,
   battlefield: BattlefieldId = DEFAULT_BATTLEFIELD,
 ): GameState {
+  if (!isBattlefieldId(battlefield))
+    throw new Error(`Unknown battlefield: ${String(battlefield)}`);
   const player = () => ({
     credits: 360,
     gathered: 0,
@@ -15,12 +22,13 @@ export function createGame(
     nextBuildTick: 0,
     upgrades: {},
   });
+  const normalizedSeed = seed >>> 0;
   const layout = BATTLEFIELDS[battlefield];
-  const map = layout.create();
+  const map = layout.create(normalizedSeed);
   const state: GameState = {
     version: 1,
-    seed: seed >>> 0,
-    randomState: seed >>> 0 || 1,
+    seed: normalizedSeed,
+    randomState: normalizedSeed || 1,
     tick: 0,
     nextId: 1,
     nextProductionId: 1,
