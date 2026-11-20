@@ -10,6 +10,7 @@ export interface GameView {
   paused: boolean;
   started: boolean;
   attackMode: boolean;
+  patrolMode: boolean;
   message: string;
 }
 export const view: GameView = {
@@ -19,6 +20,7 @@ export const view: GameView = {
   paused: false,
   started: false,
   attackMode: false,
+  patrolMode: false,
   message: "Select your headquarters to produce units.",
 };
 /**

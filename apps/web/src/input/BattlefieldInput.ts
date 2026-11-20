@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { Point } from "@bac/shared";
-import { canAttack, DEFINITIONS } from "@bac/content";
+import { canAttack, DEFINITIONS, isDroneTarget } from "@bac/content";
 import { distance, isBuilding, isUnit } from "@bac/simulation";
 import {
   cancelPlacement,
@@ -18,6 +18,7 @@ import { selectArmy, selectedUnits, stopSelected } from "./selection";
 import { issueGroundOrder } from "./ground-order";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
+import { handlePatrolClick } from "./patrol";
 import { jumpToHeadquarters, returnToPreviousView } from "./view-return";
 import {
   KeyPressGuard,
@@ -59,6 +60,9 @@ export class BattlefieldInput {
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly camera: BattlefieldCamera,
+    private readonly spriteFor: (
+      id: number,
+    ) => Phaser.GameObjects.Image | undefined,
   ) {
     this.bind();
   }
@@ -158,6 +162,10 @@ export class BattlefieldInput {
       if (placingBuilding()) {
         cancelPlacement();
         view.message = "Construction cancelled.";
+        return;
+      }
+      if (view.patrolMode) {
+        view.patrolMode = false;
         return;
       }
       view.attackMode = false;
@@ -297,23 +305,26 @@ export class BattlefieldInput {
     const destination = this.roundWorld(world);
     if (
       handlePlacementClick(start.button, Boolean(this.box), destination) ||
-      handleAirstrikeClick(start.button, Boolean(this.box), destination)
+      handleAirstrikeClick(start.button, Boolean(this.box), destination) ||
+      handlePatrolClick(start.button, Boolean(this.box), destination)
     ) {
       this.box = null;
       return;
     }
     if (this.box && start.button === 0) {
       const box = this.box;
+      const contains = (x: number, y: number) =>
+        x >= box.x &&
+        x <= box.x + box.width &&
+        y >= box.y &&
+        y <= box.y + box.height;
       const ids = view.state.entities
-        .filter(
-          (e) =>
-            e.owner === 0 &&
-            isUnit(e) &&
-            e.x * scale >= box.x &&
-            e.x * scale <= box.x + box.width &&
-            e.y * scale >= box.y &&
-            e.y * scale <= box.y + box.height,
-        )
+        .filter((e) => {
+          if (e.owner !== 0 || !isUnit(e)) return false;
+          if (contains(e.x * scale, e.y * scale)) return true;
+          const body = e.kind === "anti-tank-drone" && this.spriteFor(e.id);
+          return !!body && contains(body.x, body.y);
+        })
         .map((e) => e.id);
       view.selected = p.event.shiftKey
         ? [...new Set([...view.selected, ...ids])]
@@ -324,7 +335,7 @@ export class BattlefieldInput {
     this.box = null;
     // Unexplored ground hides enemies, so a click there cannot pick one.
     const target = pickAt(observed().entities, destination, (e) =>
-      onSilhouette(this.scene, e, destination),
+      onSilhouette(e.kind, this.spriteFor(e.id), destination),
     );
     if (start.button === 0 && !view.attackMode) {
       if (target?.owner === 0) {
@@ -403,7 +414,7 @@ export class BattlefieldInput {
       const attackers = soldiers.filter(
         (e) =>
           DEFINITIONS[e.kind].behavior !== "intercept" ||
-          target.kind === "tank",
+          isDroneTarget(target.kind),
       );
       if (attackers.length)
         issue({
@@ -411,7 +422,8 @@ export class BattlefieldInput {
           entityIds: attackers.map((e) => e.id),
           targetId: target.id,
         });
-      else view.message = "Anti-tank drones can only target enemy Tanks.";
+      else
+        view.message = "Choose an enemy Tank or infantry unit for the drone.";
     } else {
       const deposit = observed().map.deposits.find(
         (d) => distance(d, destination) < 1600 && d.amount > 0,

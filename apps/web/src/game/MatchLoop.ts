@@ -5,6 +5,7 @@ import {
   capturePositions,
   type PreviousPosition,
 } from "../rendering/sentinel-stride";
+import { crystalIncome } from "./crystal-income";
 import { attackAlerts } from "./attack-alerts";
 import { supplyDropOutcomes } from "./supply-drop-outcome";
 import { view } from "./session";
@@ -44,6 +45,7 @@ export class MatchLoop {
     const drop = view.state.supplyDrop;
     step(view.state, this.damageObserver);
     supplyDropOutcomes.observe(drop, view.state.supplyDrop, view.state.tick);
+    crystalIncome.sample(view.state.tick, view.state.players[0].gathered);
   }
 
   /**
@@ -98,5 +100,6 @@ export class MatchLoop {
     this.previousPositions.clear();
     attackAlerts.reset();
     supplyDropOutcomes.reset();
+    crystalIncome.reset();
   }
 }

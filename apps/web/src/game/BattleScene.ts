@@ -38,7 +38,9 @@ export class BattleScene extends Phaser.Scene {
     this.cameraController = new BattlefieldCamera(this);
     this.cameraController.reset();
     this.scale.on("resize", () => this.cameraController.resize());
-    this.controls = new BattlefieldInput(this, this.cameraController);
+    this.controls = new BattlefieldInput(this, this.cameraController, (id) =>
+      this.battlefieldRenderer.entities.spriteFor(id),
+    );
     this.markReady();
   }
   get camera(): BattlefieldCamera {
@@ -96,6 +98,7 @@ export class BattleScene extends Phaser.Scene {
     clearControlGroups();
     view.paused = false;
     view.attackMode = false;
+    view.patrolMode = false;
     this.loop.reset();
     resetDiagnostics();
     this.controls.reset();

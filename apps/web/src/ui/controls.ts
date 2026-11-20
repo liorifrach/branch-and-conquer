@@ -5,6 +5,7 @@ import { view, issue } from "../game/session";
 import { toggleAirstrike } from "../input/airstrike";
 import { guardStaleFocus } from "../input/focused-control";
 import { toggleAttackMove } from "../input/attack-move";
+import { togglePatrol } from "../input/patrol";
 import { produceUnit } from "../input/production";
 import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
@@ -66,6 +67,7 @@ export function bindControls(battle: BattleScene): void {
   bindSellButton();
   bindReturnCargoButton();
   $("attack-move").addEventListener("click", toggleAttackMove);
+  $("patrol").addEventListener("click", togglePatrol);
   bindProductionGroups();
   bindProductionDetail();
   for (const kind of UNIT_KINDS)
