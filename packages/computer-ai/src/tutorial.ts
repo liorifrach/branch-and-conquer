@@ -71,8 +71,10 @@ export const TUTORIAL_FAST_FORWARD = 4;
 export const SCOUT_TILES = 20;
 
 /** A new tutorial match: an ordinary skirmish start with tutorial credits. */
-export function createTutorialGame(): GameState {
-  const state = createGame();
+export function createTutorialGame(
+  battlefield?: Parameters<typeof createGame>[1],
+): GameState {
+  const state = createGame(undefined, battlefield);
   state.players[0].credits = TUTORIAL_CREDITS;
   return state;
 }

@@ -340,3 +340,39 @@ test("shows the completion card again after a dismissed run is restarted", async
     card(page).getByRole("button", { name: "Start a fresh skirmish" }),
   ).toBeVisible();
 });
+
+test("always teaches on the default battlefield; a fresh skirmish uses the chosen one", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const map = async () => (await state(page)).map.id ?? "verdant-divide";
+  await page
+    .getByRole("combobox", { name: "Battlefield", exact: true })
+    .selectOption("copper-spring");
+  await page
+    .getByRole("button", { name: "New here? Play the tutorial" })
+    .click();
+  await expectHolding(page, 1);
+  // The lesson is the same for everyone: the default battlefield.
+  expect(await map()).toBe("verdant-divide");
+  // Restarting the tutorial stays there.
+  await page.keyboard.press("Space");
+  await page.locator("#restart-match").click();
+  await page.locator("#restart-match").press("Enter");
+  await expectHolding(page, 1);
+  expect(await map()).toBe("verdant-divide");
+  // From the last card, a fresh skirmish starts on the menu's choice.
+  await page.evaluate(async () => {
+    const path = "/src/game/create-renderer.ts";
+    const { battle } = (await import(
+      /* @vite-ignore */ path
+    )) as typeof import("../../apps/web/src/game/create-renderer");
+    Object.assign(battle.tutorial!, { index: 6 });
+  });
+  await card(page)
+    .getByRole("button", { name: "Start a fresh skirmish" })
+    .click();
+  await expect(card(page)).toBeHidden();
+  expect(await map()).toBe("copper-spring");
+  expect((await state(page)).players[0].credits).toBe(360);
+});

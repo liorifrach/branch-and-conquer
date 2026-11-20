@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { createGame } from "@bac/simulation";
 import { createTutorialGame, Tutorial } from "@bac/computer-ai";
+import { DEFAULT_BATTLEFIELD } from "@bac/content";
 import { BattlefieldRenderer } from "../rendering/BattlefieldRenderer";
 import { BattlefieldInput } from "../input/BattlefieldInput";
 import { BattlefieldCamera } from "../camera/BattlefieldCamera";
@@ -16,7 +17,7 @@ import { preloadSurface } from "../art/battlefield-surface";
 import { preloadSheets } from "../art/units3d";
 import { resetDiagnostics } from "../diagnostics";
 import { WORLD_TO_SCREEN } from "../rendering/metrics";
-import type { Point } from "@bac/shared";
+import type { BattlefieldId, Point } from "@bac/shared";
 export class BattleScene extends Phaser.Scene {
   private markReady!: () => void;
   readonly ready = new Promise<void>((resolve) => {
@@ -85,20 +86,29 @@ export class BattleScene extends Phaser.Scene {
   get holding(): boolean {
     return this.loop.holding;
   }
-  /** Starts the guided first match from the main menu. */
+  /**
+   * Starts the guided first match from the main menu. The tutorial always
+   * plays on the default battlefield, so every new player gets the same
+   * lesson; restarting it stays there.
+   */
   startTutorial(): void {
     this.mode = "tutorial";
-    this.reset();
+    this.reset(DEFAULT_BATTLEFIELD);
     this.start();
     view.message = "Tutorial: follow the card to learn the basics.";
   }
-  /** Leaves the tutorial for a new, ordinary skirmish. */
-  startSkirmish(): void {
+  /** Leaves the tutorial for a new, ordinary skirmish on `battlefield`. */
+  startSkirmish(battlefield: BattlefieldId = DEFAULT_BATTLEFIELD): void {
     this.mode = "skirmish";
-    this.reset();
+    this.reset(battlefield);
     this.start();
   }
-  start(): void {
+  start(battlefield?: BattlefieldId): void {
+    if (
+      battlefield &&
+      battlefield !== (view.state.map.id ?? DEFAULT_BATTLEFIELD)
+    )
+      this.reset(battlefield);
     view.started = true;
     view.paused = false;
     view.message = "Harvest. Reinforce. Destroy the enemy headquarters.";
@@ -115,9 +125,12 @@ export class BattleScene extends Phaser.Scene {
     view.started = false;
     view.message = "Ready to take the field.";
   }
-  private reset(): void {
+  private reset(battlefield = view.state.map.id ?? DEFAULT_BATTLEFIELD): void {
     view.inspectingResult = false;
-    view.state = this.mode === "tutorial" ? createTutorialGame() : createGame();
+    view.state =
+      this.mode === "tutorial"
+        ? createTutorialGame(battlefield)
+        : createGame(undefined, battlefield);
     view.selected = [];
     clearControlGroups();
     view.paused = false;
