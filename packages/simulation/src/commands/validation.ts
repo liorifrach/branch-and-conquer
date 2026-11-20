@@ -44,7 +44,7 @@ export function validateCommand(
     airstrike: ["headquartersId", "tileX", "tileY"],
     research: ["headquartersId", "upgrade"],
     cancel: ["headquartersId", "productionId"],
-    "reorder-production": ["headquartersId", "productionId", "adjacentId"],
+    "reorder-production": ["headquartersId", "productionId", "adjacentId", "direction"],
     build: ["buildingKind", "tileX", "tileY"],
     "cancel-build": ["buildingId"],
     repair: ["buildingId"],
@@ -121,7 +121,9 @@ export function validateCommand(
         return { ok: false, reason: "Invalid production item." };
       const index = hq.queue.findIndex((item) => item.id === c.productionId);
       const otherIndex = hq.queue.findIndex((item) => item.id === c.adjacentId);
-      return index >= 1 && otherIndex >= 1 && Math.abs(index - otherIndex) === 1
+      return index >= 1 && otherIndex >= 1 &&
+        ((c.direction === "up" && otherIndex === index - 1) ||
+          (c.direction === "down" && otherIndex === index + 1))
         ? { ok: true }
         : { ok: false, reason: "Queued units are no longer adjacent." };
     }
