@@ -15,7 +15,11 @@ describe("production queue estimates", () => {
   it("shows cumulative estimates for different unit durations", () => {
     expect(
       productionQueueStatuses(
-        queue(8 * TICKS_PER_SECOND, 20 * TICKS_PER_SECOND, 10 * TICKS_PER_SECOND),
+        queue(
+          8 * TICKS_PER_SECOND,
+          20 * TICKS_PER_SECOND,
+          10 * TICKS_PER_SECOND,
+        ),
       ),
     ).toEqual(["8s", "28s", "38s"]);
   });
@@ -29,10 +33,11 @@ describe("production queue estimates", () => {
     ]);
   });
 
-  it("responds to progress, pause, cancellation, reordering and match restart from the provided queue", () => {
+  it("recomputes after progress, pause, cancellation, reordering and restart", () => {
     const items = queue(80, 400, 200);
     const before = productionQueueStatuses(items);
-    expect(productionQueueStatuses(items)).toEqual(before); // paused: unchanged state
+    // A pause leaves the snapshot unchanged.
+    expect(productionQueueStatuses(items)).toEqual(before);
     expect(
       productionQueueStatuses([
         { ...items[0]!, remaining: 60 },
@@ -57,7 +62,7 @@ describe("production queue estimates", () => {
     ]);
   });
 
-  it("uses the full training time for waiting units, not any stale remaining value", () => {
+  it("uses full training time for waiting units", () => {
     const items = queue(80, 40, 100);
     expect(productionQueueStatuses(items)).toEqual([
       `${Math.ceil(80 / TICKS_PER_SECOND)}s`,
@@ -66,7 +71,7 @@ describe("production queue estimates", () => {
     ]);
   });
 
-  it("does not promise completion when the first unit is waiting for a free exit", () => {
+  it("does not promise completion with a blocked exit", () => {
     expect(productionQueueStatuses(queue(0, 400, 200))).toEqual([
       "Exit blocked",
       "Waiting for exit",
