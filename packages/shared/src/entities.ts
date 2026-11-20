@@ -11,10 +11,12 @@ export type EntityKind =
   | "harvester"
   | "turret"
   | "sniper-tower"
-  | "medic";
+  | "medic"
+  | "iron-dome";
 
 /** Stationary kinds that occupy tiles and block movement. */
-export type BuildingKind = "headquarters" | "turret" | "sniper-tower";
+export type BuildingKind =
+  "headquarters" | "turret" | "sniper-tower" | "iron-dome";
 
 /** Mobile kinds produced at the headquarters. */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;

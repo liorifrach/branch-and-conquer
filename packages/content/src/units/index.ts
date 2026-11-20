@@ -10,6 +10,7 @@ import { turretDefinition } from "./turret";
 import { sniperTowerDefinition } from "./sniper-tower";
 import { medicDefinition } from "./medic";
 import { antiTankDroneDefinition } from "./anti-tank-drone";
+import { ironDomeDefinition } from "./iron-dome";
 export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   headquarters: headquartersDefinition,
   soldier: soldierDefinition,
@@ -22,6 +23,7 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   turret: turretDefinition,
   "sniper-tower": sniperTowerDefinition,
   medic: medicDefinition,
+  "iron-dome": ironDomeDefinition,
 };
 
 export const UNIT_KINDS = (Object.keys(DEFINITIONS) as EntityKind[]).filter(

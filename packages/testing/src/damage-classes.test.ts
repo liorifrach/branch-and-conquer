@@ -64,6 +64,7 @@ const EXPECTED_CLASSES: Record<
   aircraft: { weapon: "rifle", armor: "light" },
   turret: { weapon: "rifle", armor: "structure" },
   "sniper-tower": { weapon: "cannon", armor: "structure" },
+  "iron-dome": { weapon: "cannon", armor: "structure" },
   headquarters: { weapon: null, armor: "structure" },
 };
 
@@ -227,6 +228,7 @@ describe("armor and damage types: content", () => {
       harvester: [280, 0, 0, 0, 0, 220, 180, 60, 290],
       turret: [400, 0, 12, 4000, 10, 270, 240, 0, 450],
       "sniper-tower": [300, 0, 60, 7000, 80, 300, 300, 0, 450],
+      "iron-dome": [250, 0, 200, 6000, 30, 300, 280, 0, 450],
       medic: [130, 0, 5, 4000, 20, 120, 120, 85, 185],
     });
   });

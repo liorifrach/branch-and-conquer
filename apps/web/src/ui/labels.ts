@@ -17,8 +17,13 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     return `Under construction · ${done}% · inactive until complete`;
   }
   if (entity.repair) return "Repairing · health restores over time";
-  if (DEFINITIONS[entity.kind].behavior === "defense")
-    return "Guarding · fires at enemies in range";
+  if (DEFINITIONS[entity.kind].behavior === "defense") {
+    const { targets } = DEFINITIONS[entity.kind];
+    // An air-only battery never fires at the ground, so it says what it hits.
+    return targets?.length === 1 && targets[0] === "air"
+      ? "Guarding · shoots aircraft in range"
+      : "Guarding · fires at enemies in range";
+  }
   if (entity.kind === "headquarters")
     return entity.queue.length
       ? "Production active · Right click ground to set rally"

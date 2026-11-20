@@ -6,6 +6,7 @@ import { $, escapeHtml } from "./dom";
 import { openPausingDialog } from "./settings-dialog";
 
 const SNIPER = DEFINITIONS["sniper-tower"];
+const DOME = DEFINITIONS["iron-dome"];
 
 export function helpDialog(): string {
   return `  <dialog id="help-dialog" aria-labelledby="manual-title">
@@ -29,9 +30,10 @@ export function helpDialog(): string {
       <dt>Place mine</dt><dd>Select one Sentinel to place a mine hidden from the enemy on its tile for 50 credits. Each team can have four. The first enemy unit on the tile takes 45 damage and the mine disappears.</dd>
       <dt>Headquarters → Build Turret</dt><dd>Click open ground within 8 tiles of your headquarters (the ring shows the range; red means the site is blocked). The turret costs 270 credits, takes 12 seconds to build and cannot fire until finished. You can place one building every 20 seconds. Select a site under construction to cancel it for a refund of the unbuilt part. Units walk around buildings.</dd>
       <dt>Headquarters → Build Sniper Tower</dt><dd>Placed the same way. It costs ${SNIPER.cost} credits and takes ${SNIPER.buildTicks / TICKS_PER_SECOND} seconds to build. It fires one heavy shot every ${SNIPER.cooldown / TICKS_PER_SECOND} seconds at enemies up to ${SNIPER.range / TILE} tiles away; the ring on its platform fills until the next shot, and a group that rushes it while it reloads can destroy it.</dd>
+      <dt>Headquarters → Build Iron Dome</dt><dd>Placed the same way. It costs ${DOME.cost} credits and takes ${DOME.buildTicks / TICKS_PER_SECOND} seconds to build. It can only shoot the air, but one shot destroys an Aircraft, and it shoots down the plane of an enemy strike within ${DOME.range / TILE} tiles, so the plane releases no more missiles (any already falling still land). It reloads in ${DOME.cooldown / TICKS_PER_SECOND} seconds and cannot hurt ground units.</dd>
       <dt>Building → Repair</dt><dd>Select a damaged building to repair it. The price is proportional to the damage (a full repair costs half the building's price); health returns over 10 seconds while it keeps fighting, and the same building can be repaired again 30 seconds after a repair starts. Headquarters cannot be repaired.</dd>
       <dt>Sell</dt><dd>Sell selected units and buildings within 8 tiles of your headquarters for half their price, scaled by remaining health and shield. Crystals a Harvester carries are lost. The headquarters, sites under construction and buildings being repaired cannot be sold.</dd>
-      <dt>Headquarters → Airstrike</dt><dd>Click the center of a row of three tiles to spend ${AIRSTRIKE_COST} credits. A plane flies across the map and drops missiles in sequence. Each hit deals ${AIRSTRIKE_DAMAGE} damage to friendly and enemy units and buildings on that tile (headquarters are not damaged; Aircraft fly clear of the missiles). Right click or Escape cancels targeting.</dd>
+      <dt>Headquarters → Airstrike</dt><dd>Click the center of a row of three tiles to spend ${AIRSTRIKE_COST} credits. A plane flies across the map and drops missiles in sequence. Each hit deals ${AIRSTRIKE_DAMAGE} damage to friendly and enemy units and buildings on that tile (headquarters are not damaged; Aircraft fly clear of the missiles). An enemy Iron Dome within range of the plane shoots it down, so it releases no more missiles (any already falling still land). Right click or Escape cancels targeting.</dd>
       <dt>Headquarters → Sentinel Weapons</dt><dd>Spend 150 credits once to research it in 30 seconds alongside production. When it finishes, your Sentinels and Shielded Sentinels deal 16 damage per shot instead of 13. Select one of your units to see its damage.</dd>
       <dt>Headquarters + R</dt><dd>Queue a Sentinel (same rules as its production button)</dd>
       <dt>G</dt><dd>Select all combat units</dd>

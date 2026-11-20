@@ -33,3 +33,30 @@ export function airstrikeDrops(flight: AirstrikeFlight, width: number) {
   }
   return drops;
 }
+
+/**
+ * Whether the plane had released this missile. An Iron Dome shoots before the
+ * plane releases anything on the same tick, so a missile whose release age is
+ * the age the plane was shot down was never released.
+ */
+export function missileReleased(
+  flight: AirstrikeFlight,
+  drop: { releaseAge: number },
+): boolean {
+  return flight.downedAge === undefined || drop.releaseAge < flight.downedAge;
+}
+
+/**
+ * The age at which a strike has nothing left to do and is removed: when the
+ * plane has left the map, or, if it was shot down, when the last missile it
+ * had released has landed (at once if it had released none).
+ */
+export function airstrikeEndAge(
+  flight: AirstrikeFlight,
+  width: number,
+): number {
+  if (flight.downedAge === undefined) return airstrikeDuration(width);
+  return airstrikeDrops(flight, width)
+    .filter((drop) => missileReleased(flight, drop))
+    .reduce((end, drop) => Math.max(end, drop.impactAge), flight.downedAge);
+}

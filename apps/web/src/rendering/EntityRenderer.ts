@@ -15,6 +15,7 @@ import { drawHealAura, drawHealerBadge } from "./heal-aura";
 import { drawBattlefieldTeamMarker } from "./team-markers";
 import { settings } from "../settings";
 import { orient } from "./orientation";
+import { drawIronDomeEffects } from "./iron-dome";
 
 const SHIELD_BREAK_TICKS = 10;
 /** Flyers sort above the overlay layer (depth 10000), so nothing hides them. */
@@ -147,6 +148,7 @@ export class EntityRenderer {
       drawHealAura(ground, state, entity, x, y, interpolation);
       drawHealerBadge(g, entity, x, y - (sheet ? sheet.height : 20));
       drawBarrel(g, entity, x, y, state.tick);
+      drawIronDomeEffects(g, entity, x, y, state.tick);
       drawConstruction(g, entity, x, y);
       drawRepair(g, entity, x, y);
       const selected = selectedIds.includes(entity.id);

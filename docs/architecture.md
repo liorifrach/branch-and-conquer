@@ -135,6 +135,7 @@ Rules every flyer inherits, each covered in `packages/testing/src/aircraft.test.
 - A ground unit shoots a flyer that comes into its weapon range but never picks one it cannot already hit as an automatic target, so it does not leave its post or route to chase something faster that ignores the terrain, and the flyer cannot hide a ground target that is in range. An explicit `attack` order still chases.
 - The opponent's defense (guard moves and escorts) goes through the same validation as the player's orders, so an enemy flyer near its base never produces a rejected command (`aircraft.test.ts`, "the opponent's response to an aircraft").
 - Patrol: a flyer may patrol between any two tiles, including rock and building tiles, and its patrol never ends for lack of a path or because an endpoint is not walkable. A ground unit still needs a walkable, reachable destination, and its patrol ends if an endpoint is blocked (`aircraft.test.ts`, "aircraft patrol").
+- The Iron Dome declares `targets: ["air"]`, so it can shoot nothing else; see "Anti-air: the Iron Dome" below.
 
 Which weapon hits which layer, for every kind in the game:
 
@@ -143,6 +144,7 @@ Which weapon hits which layer, for every kind in the game:
 | `headquarters`, `harvester`                               | ground | no weapon       |
 | `soldier`, `shielded-sentinel`, `tank`, `medic`, `turret` | ground | ground and air  |
 | `sniper-tower`, `artillery`                               | ground | ground only     |
+| `iron-dome`                                               | ground | air only        |
 | `aircraft`                                                | air    | ground only     |
 | `anti-tank-drone`                                         | air    | no weapon       |
 
@@ -157,6 +159,26 @@ Declaring `layer` and `targets` in content adds no entity state, so a snapshot t
 The renderer draws a flyer's body at `altitude` pixels above its simulation position (see `PRESENTATION` in `art/presentation.ts`), with a ground shadow at the position. Clicks, box selection and shot effects use the drawn body; the simulation position stays on the ground.
 
 To add another flyer, give its definition `layer: "air"` and the `targets` it can hit, and give its presentation an `altitude`. To add an anti-air weapon, list `air` in its `targets`. A weapon that should not hit aircraft lists only `ground`.
+
+## Anti-air: the Iron Dome
+
+The Iron Dome (`content/src/units/iron-dome.ts`) is a `defense` building with `targets: ["air"]` and one shot far above any flyer's health, so a hit destroys an Aircraft. An airstrike is not an entity but an `AirstrikeFlight` record, so `resolveAirstrikes` asks `shootDownStrikePlane` (`simulation/src/systems/interception.ts`) once per tick for each strike whose plane is still flying. The plane is on the strike's row at `aircraftColumn`, so a dome engages it as soon as it comes within range of that point, from simulation positions and ticks only. What is drawn never decides a hit.
+
+### Ordering, recorded
+
+Within one tick, for each strike, `resolveAirstrikes` does these in order:
+
+1. **Interception.** The first dome, in entity order, that is finished, alive, owned by the player under attack, off cooldown and has the plane within range on explored ground takes the shot. It sets the dome's `nextAttack`, the same reload its shots at Aircraft use, so a dome that has just fired at an Aircraft cannot shoot a plane until it is ready, and a second dome in range does not also fire. The shot records `downedAge` on the strike (the age of the plane in ticks) and emits `airstrike-intercepted`.
+2. **Impacts.** Every missile that was released and reaches the ground on this tick lands and damages as usual.
+3. **Removal.** The strike record is removed when its plane has left the map, or, if the plane was shot down, once the last missile it had released has landed (at once if it had released none).
+
+A missile counts as released only if its release age is **before** `downedAge`. Because the interception comes first, a missile whose release age equals the age the plane was shot down was never released. The plane then releases nothing more, but every missile already falling still lands. `missileReleased` and `airstrikeEndAge` in `content/src/airstrikes.ts` hold this rule for the simulation and the renderer.
+
+**The tradeoff.** Cancelling the whole pass, including missiles already falling, would make a dome stronger and its position matter less. It was rejected: a visible launch is a promise, and deleting missiles in the air makes the timing of a hit feel arbitrary. The cost of the chosen rule is that a dome whose range only covers the plane after some missiles are released stops only the rest, so placement towards the plane's approach matters. While the last released missiles are still falling the strike record remains, so its owner cannot order another strike for those few ticks, as while the plane flies.
+
+**Saved state.** `AirstrikeFlight.downedAge` is optional: absent while the plane flies and in snapshots made before the Iron Dome, which continue exactly as before. `restore` rejects a present value that is not a whole number from 1 to the length of a pass, or that is later than the strike's current age. `packages/testing/src/iron-dome-ordering.test.ts` covers every ordering above for both owners, snapshots taken before and after the shot, and the validation.
+
+**Presentation and fog of war.** The renderer hides the plane from the first frame that has `downedAge` and keeps drawing released missiles (`drawFlights` in `rendering/airstrikes.ts`). The `airstrike-intercepted` event goes through the same `observe` filter as a shot: its owner always sees it, and the other player sees it only when the dome's or the plane's tile is explored. The effect draws only what is visible: with the plane's tile hidden, only the dome's launch flash, and with the dome hidden, only the plane's fireball. Like every weapon, the shot needs the plane on ground the dome's owner has explored; the dome's vision always covers its range.
 
 ## Browser graphics support
 

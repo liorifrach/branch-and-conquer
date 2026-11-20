@@ -29,6 +29,7 @@ export const FOOTPRINT: Record<BuildingKind, number> = {
   headquarters: 1,
   turret: 0,
   "sniper-tower": 0,
+  "iron-dome": 0,
 };
 
 export function isBuildingKind(kind: EntityKind): kind is BuildingKind {
