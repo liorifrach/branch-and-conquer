@@ -124,4 +124,11 @@ export interface Entity extends Point {
   nextRepairTick: number;
   /** First tick at which a healer's pulse may heal this unit again. */
   nextHealTick: number;
+  /**
+   * Camouflage (#321): the unit is hidden from the enemy while the tick is
+   * before this one. 0 when it has never been camouflaged or was revealed.
+   */
+  camouflagedUntil: number;
+  /** Ticks this Sentinel has stood idle beside a forest, gathering camouflage. */
+  camouflageProgress: number;
 }

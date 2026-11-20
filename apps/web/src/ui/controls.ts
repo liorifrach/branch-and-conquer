@@ -14,6 +14,7 @@ import { bindSellButton } from "./sell-button";
 import { bindProductionGroups } from "./production-buttons";
 import { bindProductionDetail } from "./production-detail";
 import { bindReturnCargoButton } from "./return-cargo-button";
+import { bindCamouflageButton } from "./camouflage-button";
 import { bindResultInspection } from "./result-screen";
 import { bindMainMenu } from "./main-menu";
 import { bindFieldManual } from "./help-dialog";
@@ -66,6 +67,7 @@ export function bindControls(battle: BattleScene): void {
   bindBuildButtons();
   bindSellButton();
   bindReturnCargoButton();
+  bindCamouflageButton();
   $("attack-move").addEventListener("click", toggleAttackMove);
   $("patrol").addEventListener("click", togglePatrol);
   bindProductionGroups();

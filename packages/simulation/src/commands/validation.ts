@@ -28,6 +28,7 @@ import { researchCheck } from "../research";
 import { validateSell } from "./sell";
 import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
+import { validateCamouflage } from "../systems/camouflage";
 
 export function validateCommand(
   state: GameState,
@@ -57,6 +58,7 @@ export function validateCommand(
     "return-cargo": ["harvesterId"],
     stop: ["entityIds"],
     sell: ["entityIds"],
+    camouflage: ["entityIds"],
   };
   const requiredFields: Record<string, string[]> = {
     move: ["entityIds", "destination"],
@@ -100,6 +102,8 @@ export function validateCommand(
   if (c.type === "place-mine")
     return validateMine(state, c.playerId, c.sentinelId);
   if (c.type === "sell") return validateSell(state, c.playerId, c.entityIds);
+  if (c.type === "camouflage")
+    return validateCamouflage(state, c.playerId, c.entityIds);
   if (c.type === "return-cargo") {
     const result = validateReturnCargo(state, c.playerId, c.harvesterId);
     return result.ok ? { ok: true } : result;

@@ -8,6 +8,11 @@ export { productionRefund } from "./systems/production";
 export { step } from "./step";
 export { canTarget, isAirborne, layerOf } from "./targeting";
 export { airstrikeAvailability } from "./systems/airstrikes";
+export {
+  camouflageAvailable,
+  isCamouflaged,
+  isSentinel,
+} from "./systems/camouflage";
 export { MAX_WAYPOINTS } from "./orders";
 export { serialize, restore, hashState } from "./serialization";
 export { isExplored, revealVision, seesTile } from "./systems/vision";

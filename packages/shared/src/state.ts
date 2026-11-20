@@ -17,6 +17,8 @@ export interface PlayerState {
    * effect. A missing key means the upgrade has not been bought.
    */
   upgrades: Partial<Record<UpgradeKind, number>>;
+  /** Camouflage gathered and not yet spent (#321), at most the stock limit. */
+  camouflage: number;
 }
 
 export type BattleEvent = {

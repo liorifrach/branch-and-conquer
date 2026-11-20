@@ -849,6 +849,7 @@ const COMMAND_FOR_FLYERS: Record<GameCommand["type"], string> = {
   cancel: "n/a: production queue",
   "set-rally": "rally tests",
   "place-mine": "n/a: Sentinel only",
+  camouflage: "n/a: Sentinel only",
   airstrike: "n/a: headquarters ability",
   harvest: "n/a: Harvester only",
   "return-cargo": "n/a: Harvester only",

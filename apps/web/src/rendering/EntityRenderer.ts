@@ -6,7 +6,7 @@ import { altitudeOf, PRESENTATION } from "../art/presentation";
 import { droneFlightPose, drawDroneShadow } from "./drone-flight";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
-import { isBuilding } from "@bac/simulation";
+import { isBuilding, isCamouflaged } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
 import { activeRifleHits, drawRifleHit, recoil } from "./rifle-hit";
 import { sentinelFrame, type PreviousPosition } from "./sentinel-stride";
@@ -142,8 +142,12 @@ export class EntityRenderer {
           .setRotation(flight.bank);
       } else if (sheet) sprite.setFrame(sheetFrame(entity.kind, entity.facing));
       else if (!isBuilding(entity)) orient(sprite, entity.kind, entity.facing);
-      // Sites under construction are drawn faded until they become active.
-      sprite.setAlpha(entity.construction > 0 ? 0.55 : 1);
+      // Sites under construction are drawn faded until they become active,
+      // and so are the player's own camouflaged units (#321); the enemy's
+      // are not in the observation at all.
+      sprite.setAlpha(
+        entity.construction > 0 ? 0.55 : isCamouflaged(state, entity) ? 0.4 : 1,
+      );
       drawHealAura(ground, state, entity, x, y, interpolation);
       drawHealerBadge(g, entity, x, y - (sheet ? sheet.height : 20));
       drawBarrel(g, entity, x, y, state.tick);

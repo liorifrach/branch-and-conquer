@@ -3,6 +3,7 @@ import { isBuilding, tileOf, footprintCovers } from "./buildings/occupancy";
 import { FOOTPRINT } from "@bac/content";
 import { isExplored } from "./systems/vision";
 import { inBuildArea } from "./buildings/placement";
+import { isCamouflaged } from "./systems/camouflage";
 
 /** The `entityId` of an observed event whose source is on unexplored ground. */
 export const HIDDEN_SOURCE = 0;
@@ -40,6 +41,8 @@ export function canObserve(
   entity: Entity,
 ): boolean {
   if (entity.owner === player) return true;
+  // A camouflaged enemy is hidden even on explored ground (#321).
+  if (isCamouflaged(state, entity)) return false;
   if (!isBuilding(entity)) return pointExplored(state, player, entity);
   const { tileX, tileY } = tileOf(entity),
     half = FOOTPRINT[entity.kind];
@@ -85,12 +88,20 @@ export function observe(
     lost: 0,
     produced: 0,
     nextBuildTick: 0,
+    camouflage: 0,
     upgrades: {},
   };
   const players: GameState["players"] =
     player === 0 ? [state.players[0], hidden] : [hidden, state.players[1]];
   const explored: GameState["explored"] =
     player === 0 ? [state.explored[0], []] : [[], state.explored[1]];
+  // Where the other side's camouflaged units stand: an event there (a Medic
+  // healing one, say) would give them away, so it is left out (#321).
+  const camouflaged = state.entities.filter(
+    (e) => e.owner !== player && isCamouflaged(state, e),
+  );
+  const atCamouflaged = (point: Point) =>
+    camouflaged.some((e) => e.x === point.x && e.y === point.y);
   const seen = (point: Point) => pointExplored(state, player, point);
   return {
     ...state,
@@ -105,6 +116,7 @@ export function observe(
     commands: state.commands.filter((c) => c.playerId === player),
     events: state.events.flatMap((e) => {
       if (e.owner === player) return [e];
+      if (atCamouflaged(e.from) || atCamouflaged(e.to)) return [];
       const from = seen(e.from),
         to = seen(e.to);
       if (from && to) return [e];

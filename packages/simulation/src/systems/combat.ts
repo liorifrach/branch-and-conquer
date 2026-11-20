@@ -12,6 +12,7 @@ import { canObserve } from "../observation";
 import { releaseHealPulse, treatWounded } from "./healing";
 import { spotted } from "./siege";
 import { shotDamage } from "../damage";
+import { reveal } from "./camouflage";
 
 export function inRange(entity: Point, target: Entity, range: number): boolean {
   return distance(entity, target) <= range + DEFINITIONS[target.kind].radius;
@@ -60,6 +61,8 @@ export function fireShot(
 ): void {
   const def = DEFINITIONS[attacker.kind];
   const shield = target.shield;
+  // Firing gives a camouflaged unit away (#321).
+  reveal(attacker);
   applyDamage(target, shotDamage(state, attacker, target), observer);
   attacker.nextAttack = state.tick + def.cooldown;
   event(state, "shot", attacker, target, {

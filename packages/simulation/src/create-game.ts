@@ -13,6 +13,7 @@ export function createGame(
     lost: 0,
     produced: 0,
     nextBuildTick: 0,
+    camouflage: 0,
     upgrades: {},
   });
   const layout = BATTLEFIELDS[battlefield];
