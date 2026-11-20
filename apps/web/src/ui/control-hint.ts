@@ -20,6 +20,8 @@ function nextAction(
   if (airstrike) return "Click the center of the airstrike. Esc cancels.";
   if (placement)
     return "Click open ground near headquarters to build. Esc cancels.";
+  if (view.patrolMode)
+    return "Click the far end of the patrol route. Esc cancels.";
   if (view.attackMode)
     return selected.some(isUnit)
       ? "Click a destination to attack-move. Esc cancels."
@@ -30,7 +32,7 @@ function nextAction(
     selected.length > 0 &&
     selected.every((e) => DEFINITIONS[e.kind].behavior === "intercept")
   )
-    return "Right-click an enemy Tank to intercept or ground to move. X cancels an order.";
+    return "Right-click an enemy Tank or infantry unit to intercept. Right-click ground to move. X cancels.";
   if (selected.some((e) => isUnit(e) && DEFINITIONS[e.kind].damage > 0))
     return "Right-click ground to move or an enemy to attack. E: attack-move. Shift + 1–9: save a group.";
   if (selected.some((e) => e.kind === "harvester"))

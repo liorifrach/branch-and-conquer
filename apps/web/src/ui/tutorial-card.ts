@@ -2,6 +2,7 @@ import {
   ORDINARY_CREDITS,
   TUTORIAL_KINDS,
   TUTORIAL_STEPS,
+  type Tutorial,
   type TutorialStep,
 } from "@bac/computer-ai";
 import { PRODUCTION_SHORTCUTS } from "../input/action-shortcuts";
@@ -112,6 +113,8 @@ export function tutorialCard(): string {
 
 /** Keeps the tutorial card in step with the guided match. */
 export class TutorialCard {
+  // Per-run presentation state, reset whenever a new tutorial run starts.
+  private run: Tutorial | null = null;
   private dismissed = false;
   private shown: string | null = null;
   private framed: string | null = null;
@@ -137,7 +140,10 @@ export class TutorialCard {
     const tutorial = this.battle.tutorial;
     const card = $("tutorial-card");
     this.showCredits(tutorial !== null && tutorial.step !== null);
-    if (!tutorial) {
+    // A restart replaces the director: the new run starts with a fresh card,
+    // so a completion card dismissed in an earlier run shows again.
+    if (tutorial !== this.run) {
+      this.run = tutorial;
       this.dismissed = false;
       this.shown = null;
       this.framed = null;

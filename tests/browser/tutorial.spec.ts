@@ -296,3 +296,47 @@ test("is not stranded by a full production queue", async ({ page }) => {
   expect(await advance(page)).toBeGreaterThan(0);
   await expectHolding(page, 3);
 });
+
+test("shows the completion card again after a dismissed run is restarted", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "New here? Play the tutorial" })
+    .click();
+  await expectHolding(page, 1);
+  // Finish every step at once, as if played, then dismiss the last card.
+  const finish = () =>
+    page.evaluate(async () => {
+      const path = "/src/game/create-renderer.ts";
+      const { battle } = (await import(
+        /* @vite-ignore */ path
+      )) as typeof import("../../apps/web/src/game/create-renderer");
+      Object.assign(battle.tutorial!, { index: 6 });
+    });
+  await finish();
+  const done = card(page).getByRole("heading", {
+    name: "You're ready, commander.",
+  });
+  await expect(done).toBeVisible();
+  await card(page)
+    .getByRole("button", { name: /Keep playing this match/ })
+    .click();
+  await expect(card(page)).toBeHidden();
+
+  // Pause, then arm and confirm Restart: the tutorial runs again from step 1.
+  await page.keyboard.press("Space");
+  await page.locator("#restart-match").click();
+  await page.locator("#restart-match").press("Enter");
+  await expectHolding(page, 1);
+
+  // The new run's completion card and its actions are shown again.
+  await finish();
+  await expect(done).toBeVisible();
+  await expect(
+    card(page).getByRole("button", { name: /Keep playing this match/ }),
+  ).toBeVisible();
+  await expect(
+    card(page).getByRole("button", { name: "Start a fresh skirmish" }),
+  ).toBeVisible();
+});
