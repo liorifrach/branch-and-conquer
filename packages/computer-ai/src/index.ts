@@ -225,4 +225,5 @@ export class SkirmishOpponent implements OpponentStrategy {
     return result;
   }
 }
+export { SurvivalOpponent } from "./survival";
 export * from "./tutorial";

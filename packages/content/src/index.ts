@@ -42,4 +42,5 @@ export * from "./buildings";
 export * from "./healing";
 export * from "./upgrades";
 export * from "./damage";
+export * from "./survival";
 export * from "./supply-drops";
