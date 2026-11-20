@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { TICKS_PER_SECOND } from "@bac/shared";
+import { TICKS_PER_SECOND } from "../../packages/shared/src/index";
 
 test("the top bar shows delivered income separately from the credit balance", async ({
   page,

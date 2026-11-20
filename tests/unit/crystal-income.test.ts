@@ -1,4 +1,4 @@
-import { TICKS_PER_SECOND } from "@bac/shared";
+import { TICKS_PER_SECOND } from "../../packages/shared/src/index";
 import { expect, test } from "vitest";
 import { CrystalIncome } from "../../apps/web/src/game/crystal-income";
 
