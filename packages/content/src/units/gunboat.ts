@@ -15,7 +15,7 @@ export const gunboatDefinition: UnitDefinition = {
   cost: 250,
   buildTicks: 300,
   speed: 60,
-  radius: 300,
+  radius: 420,
   damage: 40,
   range: 4000,
   vision: 5500,

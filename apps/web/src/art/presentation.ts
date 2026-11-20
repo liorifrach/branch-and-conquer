@@ -143,9 +143,9 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
   gunboat: {
     draw: drawGunboat,
     textureSize: 96,
-    displaySize: 62,
-    selectionRadius: 24,
-    hitRadius: 520,
+    displaySize: 92,
+    selectionRadius: 36,
+    hitRadius: 900,
     symbol: "≋",
     tracer: "heavy",
     wreckSmoke: true,

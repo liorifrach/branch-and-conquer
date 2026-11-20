@@ -72,11 +72,12 @@ export function drawPortPier(
   const side = waterSide(state, tileX, tileY);
   if (!side) return;
   const [dx, dy] = side;
-  // Along the pier and across it (screen pixels): it starts under the quay and
-  // ends two and a half tiles out.
-  const start = TILE_PIXELS * 0.3,
-    length = TILE_PIXELS * 2.6,
-    half = TILE_PIXELS * 0.3;
+  // Along the pier and across it (screen pixels): a short jetty that starts
+  // under the quay and reaches only into the first water tile, so it never
+  // looks like it closes the river, which is two tiles wide at its narrowest.
+  const start = TILE_PIXELS * 0.25,
+    length = TILE_PIXELS * 1.3,
+    half = TILE_PIXELS * 0.2;
   const point = (along: number, across: number) => ({
     x: x + dx * along - dy * across,
     y: y + dy * along + dx * across,
@@ -111,7 +112,7 @@ export function drawPortPier(
     g.lineBetween(a.x, a.y, b.x, b.y);
   }
   g.fillStyle(0x2f271d, 1);
-  for (let along = start + 8; along <= length; along += 20)
+  for (let along = start + 8; along <= length; along += 16)
     for (const across of [-half, half]) {
       const post = point(along, across);
       g.fillCircle(post.x, post.y, 3);
