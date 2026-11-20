@@ -1,6 +1,18 @@
 import { DEFINITIONS } from "./units";
 import { validateDefinitions } from "./validation";
+import { createBattlefield } from "./maps/verdant-divide";
+import { BATTLEFIELDS } from "./maps";
+import {
+  SUPPLY_SITES,
+  validateSupplyCentre,
+  validateSupplySites,
+} from "./maps/supply-sites";
 validateDefinitions(DEFINITIONS);
+for (const [id, sites] of Object.entries(SUPPLY_SITES)) {
+  const map = BATTLEFIELDS[id as keyof typeof BATTLEFIELDS].create();
+  validateSupplySites(map, sites.region, sites.headquarters);
+  validateSupplyCentre(sites.region, sites.centre);
+}
 export { DEFINITIONS };
 export {
   ANTI_TANK_DRONE_IMPACT_FRACTION,
@@ -17,13 +29,15 @@ export {
 } from "./units";
 export { validateDefinitions };
 export { tileCenter } from "./coordinates";
-export { createBattlefield } from "./maps/verdant-divide";
+export { createBattlefield };
 export { TERRAIN_ROCK, TERRAIN_WATER } from "./maps/terrain";
 export { COPPER_MESA } from "./maps/copper-spring";
 export { BATTLEFIELDS, DEFAULT_BATTLEFIELD } from "./maps";
+export * from "./maps/supply-sites";
 export * from "./rules";
 export * from "./airstrikes";
 export * from "./buildings";
 export * from "./healing";
 export * from "./upgrades";
 export * from "./damage";
+export * from "./supply-drops";
