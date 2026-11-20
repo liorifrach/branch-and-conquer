@@ -13,7 +13,7 @@ test("selected Sniper Tower priority is editable and remembered", async ({
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
 
-  const module = `/@fs/${resolve("packages/simulation/src/index.ts").replaceAll("\\\\", "/")}`;
+  const module = `/@fs/${resolve("packages/simulation/src/index.ts").replaceAll(String.fromCharCode(92), "/")}`;
   const id = await page.evaluate(async (simulation: string) => {
     const session = "/src/game/session.ts";
     const { view }: {
