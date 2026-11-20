@@ -81,6 +81,8 @@ test("vehicles and buildings show battle damage at one third of their health", a
   );
   await page.mouse.click(at.x, at.y);
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
+  // Vehicles sit in a collapsed production category (added on main).
+  await page.locator("#production-group-toggle-vehicles").click();
   await page.locator("#produce-tank").click();
   const site = {
     tileX: Math.floor(hq.x / 1000) + 3,
