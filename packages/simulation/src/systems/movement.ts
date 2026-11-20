@@ -3,6 +3,8 @@ import { DEFINITIONS, isHarvester } from "@bac/content";
 import { distance } from "../geometry";
 import { findPath, findPathTo, walkable } from "../pathfinding";
 import { isGroundUnit, isUnit } from "../buildings/occupancy";
+import { isAirborne } from "../targeting";
+import { fly } from "./flight";
 
 export const ARRIVAL_DISTANCE = 160;
 
@@ -105,6 +107,19 @@ function navigate(
     goal.kind === "area"
       ? goal.accepts
       : (point: Point) => distance(point, goal.destination) < ARRIVAL_DISTANCE;
+  // A flyer keeps no path: it goes straight to the goal over anything, to the
+  // exact point or, for an area goal, toward its approach point until it is
+  // inside the area.
+  if (isAirborne(entity)) {
+    const destination =
+      goal.kind === "point" ? goal.destination : goal.preferredApproach;
+    if (accepts(entity) || (destination && fly(state, entity, destination))) {
+      entity.path = [];
+      entity.pathGoal = "";
+      return "arrived";
+    }
+    return destination ? "moving" : "unreachable";
+  }
   if (accepts(entity)) {
     entity.path = [];
     entity.pathGoal = "";

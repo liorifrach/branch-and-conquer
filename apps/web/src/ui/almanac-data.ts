@@ -62,6 +62,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "Flies over terrain. Right-click an enemy Tank for a single-target hit, or an enemy Sentinel, Shielded Sentinel or Medic to hit a cluster of infantry. The drone is consumed on contact.",
   "shielded-sentinel":
     "A durable Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
+  aircraft:
+    "A fast raider that flies over rocks, buildings and ground units. It hits ground targets only, so use it to strike Harvesters and slip away. Sentinels and Turrets can shoot it down; a Sniper Tower and the Artillery cannot, and mines and airstrikes miss it.",
   artillery:
     "A mobile siege gun that can hit the enemy base from friendly territory. Right-click an enemy to prioritize it during the long reload cycle.",
   medic:

@@ -53,7 +53,7 @@ Artillery is a mobile combat unit that costs 2,500 credits. Its 32-tile range le
 
 Under fog of war the Artillery follows one extra rule: no spotter, no fire (`needsSpotter`, `systems/siege.ts`). Its own sight is 5 tiles, while its 32-tile range is only how far it shoots. It fires only at an enemy that one of its owner's units or buildings currently sees (`spotted`: the target's tile within that entity's sight, measured as exploration measures it). Ground explored earlier does not count, and every spotter uses its sight, never its weapon range, so guns cannot spot for each other across the map. Without a spotter it keeps its attack order and holds fire, and the selection panel says "Holding fire · needs a spotter". The tradeoff: a siege shot needs live eyes on the target, so a defender can answer by killing the spotter, and permanent exploration does not turn the gun into a repeatable airstrike.
 
-Anti-Tank Drones use the interceptor behavior and the air layer. They fly over terrain, structures and ground units, and existing weapons can shoot them down. An explicit attack order can target an observed enemy Tank, Sentinel, Shielded Sentinel or Medic. The drone stays outside Select combat units and attack-move. Contact with a Tank consumes the drone and deals 50% of the Tank’s maximum health to that Tank alone. Contact with infantry consumes the drone and deals 75% of the target’s maximum health. Up to three additional observed enemy infantry in the impact tile or its eight neighboring tiles each take 50% of their own maximum health. The nearest units to the primary target are hit first, with ties broken by entity ID. Each hit rounds damage up to a whole health point and applies the usual shield-first damage. They explore up to five tiles around themselves and drop the order if the target moves into unexplored ground. Stop cancels the interception. Training costs 500 credits, takes half a Tank’s build time, and requires a clear ground launch tile at headquarters. Once airborne, the drone does not block ground production exits or trigger mines.
+Anti-Tank Drones use the interceptor behavior and the air layer. They fly over terrain, structures and ground units. Sentinels, Shielded Sentinels, Tanks, Medics and Turrets can shoot them down; Artillery and the Sniper Tower, which are ground-only weapons, cannot (see "Air and ground layers"). An explicit attack order can target an observed enemy Tank, Sentinel, Shielded Sentinel or Medic. The drone stays outside Select combat units and attack-move. Contact with a Tank consumes the drone and deals 50% of the Tank’s maximum health to that Tank alone. Contact with infantry consumes the drone and deals 75% of the target’s maximum health. Up to three additional observed enemy infantry in the impact tile or its eight neighboring tiles each take 50% of their own maximum health. The nearest units to the primary target are hit first, with ties broken by entity ID. Each hit rounds damage up to a whole health point and applies the usual shield-first damage. They explore up to five tiles around themselves and drop the order if the target moves into unexplored ground. Stop cancels the interception. Training costs 500 credits, takes half a Tank’s build time, and requires a clear ground launch tile at headquarters. Once airborne, the drone does not block ground production exits or trigger mines.
 
 Players can sell their own units and buildings with the `sell` command for `SELL_REFUND_RATIO` of the price, scaled by remaining health and shield. The headquarters, sites under construction (which offer Cancel construction instead) and buildings being repaired cannot be sold, and everything sold must be within `BUILD_RADIUS_TILES` of the owner's headquarters. `simulation/src/commands/sell.ts` holds `sellCheck` (eligibility with a reason, shared by validation and the Sell button), `sellSummary` (the sellable part of a selection, its refund and lost Harvester cargo) and `sellEntities`. A sold Harvester's cargo is not credited, and selling is not a loss: it changes no statistics and emits no event.
 
@@ -115,6 +115,48 @@ the planned endpoint.
 The actual position must satisfy the action's check before a shot or delivery.
 A disconnected area is retried periodically. Airborne movement keeps its own
 flight and arrival rules.
+
+## Air and ground layers
+
+Every entity kind is on the `ground` (the default) or in the `air`, and its weapon hits some set of layers. Both are declared in the definition (`layer`, `targets`), not in entity state, so snapshots and replays need no new fields and a definition change is the whole migration. The Aircraft is the first flyer: it hits ground units and buildings only, so it cannot attack another aircraft.
+
+| Module                                  | Responsibility                                                                                                                                      |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `simulation/src/targeting.ts`           | `layerOf`, `isAirborne` and `canTarget(attacker, target)`, the single rule for whether a weapon can hit a target.                                   |
+| `simulation/src/systems/flight.ts`      | `fly`: a straight line toward the destination, clamped to the map. `move` hands every airborne entity to it, so chase, escort and attack-move work. |
+| `simulation/src/buildings/occupancy.ts` | `isGroundUnit` (mobile and not airborne), used wherever ground traffic matters.                                                                     |
+
+Rules every flyer inherits, each covered in `packages/testing/src/aircraft.test.ts`:
+
+- It ignores rocks, buildings and ground units, never uses a path, and its move orders are not snapped to a walkable tile.
+- It does not block movement, spawn exits or building sites (`isGroundUnit`), and it leaves the headquarters from the first exit tile even when a unit stands on it.
+- Mines affect ground units only, so no flyer triggers one. Airstrikes hit everything on the tile except the headquarters; the one exemption is the explicit `evadesAirstrikes` flag, set on the Aircraft alone. The Anti-Tank Drone is still hit, as released (`aircraft.test.ts`).
+- `nearestEnemy`, `defense` and the `attack` order all go through `canTarget`. An `attack` command a unit's weapon cannot carry out is rejected, so the interface sends an attack only to the units whose weapon can hit the target.
+- A ground unit shoots a flyer that comes into its weapon range but never picks one it cannot already hit as an automatic target, so it does not leave its post or route to chase something faster that ignores the terrain, and the flyer cannot hide a ground target that is in range. An explicit `attack` order still chases.
+- The opponent's defense (guard moves and escorts) goes through the same validation as the player's orders, so an enemy flyer near its base never produces a rejected command (`aircraft.test.ts`, "the opponent's response to an aircraft").
+- Patrol: a flyer may patrol between any two tiles, including rock and building tiles, and its patrol never ends for lack of a path or because an endpoint is not walkable. A ground unit still needs a walkable, reachable destination, and its patrol ends if an endpoint is blocked (`aircraft.test.ts`, "aircraft patrol").
+
+Which weapon hits which layer, for every kind in the game:
+
+| Kind                                                      | Layer  | Its weapon hits |
+| --------------------------------------------------------- | ------ | --------------- |
+| `headquarters`, `harvester`                               | ground | no weapon       |
+| `soldier`, `shielded-sentinel`, `tank`, `medic`, `turret` | ground | ground and air  |
+| `sniper-tower`, `artillery`                               | ground | ground only     |
+| `aircraft`                                                | air    | ground only     |
+| `anti-tank-drone`                                         | air    | no weapon       |
+
+Marking Artillery and the Sniper Tower ground-only is a deliberate change to released behavior: before layers existed they could shoot the Anti-Tank Drone, and now they cannot, as they cannot shoot the Aircraft. The Sentinel family, Tank, Medic and Turret still can. The Drone's own counterplay is unchanged otherwise (it needs an explicit click on an enemy Tank, and an airstrike still hits it).
+
+The default for an omitted `targets` is both layers, so a new armed kind would silently hit aircraft. `packages/testing/src/targeting-matrix.test.ts` therefore writes this table out for every kind, typed over `EntityKind`: adding a kind fails the typecheck until its row exists, and the test fails if any definition's layer or weapon stops matching its row. Healing is not a weapon and does not use layers: a Medic heals any wounded friendly unit in its circle, flyers included.
+
+### Replays and snapshots
+
+Declaring `layer` and `targets` in content adds no entity state, so a snapshot taken on this version restores and continues identically on it. That is a guarantee for the same engine and content version, and it does not mean a replay recorded on an older build gives the same outcome here, because targeting is now part of the rules. For matches that contain no aircraft, this change was checked not to alter outcomes: three seeded matches of the computer opponent against itself (seeds 2026, 7 and 99, 6,057 ticks each on the 72x48 map, all ending in a red win) end with identical state hashes (`fd8aeefd`, `234a0f29`, `24f06925`) on main at commit 0341422, just before this change was merged, and on this version. That says nothing about matches that use aircraft, which older builds cannot contain. Changing `layer` or `targets` of an existing kind later changes the outcome of any replay in which a flyer is present, and such a change should say so in its PR.
+
+The renderer draws a flyer's body at `altitude` pixels above its simulation position (see `PRESENTATION` in `art/presentation.ts`), with a ground shadow at the position. Clicks, box selection and shot effects use the drawn body; the simulation position stays on the ground.
+
+To add another flyer, give its definition `layer: "air"` and the `targets` it can hit, and give its presentation an `altitude`. To add an anti-air weapon, list `air` in its `targets`. A weapon that should not hit aircraft lists only `ground`.
 
 ## Browser graphics support
 
