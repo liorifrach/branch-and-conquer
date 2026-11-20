@@ -7,6 +7,7 @@ import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { muzzle } from "./buildings";
 import { drawArtilleryShot } from "./artillery-shot";
 import { shooterLiftOf, targetLiftOf } from "./shot-height";
+import { drawDroneImpact } from "./drone-impact";
 
 const SHOT_LIFETIME = 8;
 const IMPACT_LIFETIME = 12;
@@ -52,6 +53,9 @@ export class EffectsRenderer {
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "artillery";
       const heavy =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "heavy";
+      if (event.type === "drone-impact" || event.type === "drone-splash-hit") {
+        drawDroneImpact(g, event.type, x, y, age, reduced);
+      }
       if (event.type === "airstrike-impact" && age < 12) {
         g.fillStyle(0xffcf72, (12 - age) / 16);
         g.fillCircle(x, y, reduced ? 13 : 8 + age);

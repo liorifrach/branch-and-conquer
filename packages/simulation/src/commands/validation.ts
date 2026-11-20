@@ -10,6 +10,7 @@ import {
   canAttack,
   POPULATION_LIMIT,
   QUEUE_LIMIT,
+  isDroneTarget,
   isUnitKind,
 } from "@bac/content";
 import { validateRally } from "./rally";
@@ -209,12 +210,12 @@ export function validateCommand(
     if (units.some((e) => !canAttack(e!.kind)))
       return { ok: false, reason: "Selected units cannot attack." };
     if (
-      target.kind !== "tank" &&
+      !isDroneTarget(target.kind) &&
       units.some((e) => DEFINITIONS[e!.kind].behavior === "intercept")
     )
       return {
         ok: false,
-        reason: "Anti-tank drones can only target enemy Tanks.",
+        reason: "Select an enemy Tank or infantry unit for the drone.",
       };
     if (units.some((e) => !canTarget(e!, target)))
       return { ok: false, reason: "Selected units cannot hit that target." };

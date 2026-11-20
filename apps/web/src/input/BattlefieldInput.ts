@@ -62,6 +62,9 @@ export class BattlefieldInput {
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly camera: BattlefieldCamera,
+    private readonly spriteFor: (
+      id: number,
+    ) => Phaser.GameObjects.Image | undefined,
   ) {
     this.bind();
   }
@@ -312,17 +315,20 @@ export class BattlefieldInput {
     }
     if (this.box && start.button === 0) {
       const box = this.box;
+      const contains = (x: number, y: number) =>
+        x >= box.x &&
+        x <= box.x + box.width &&
+        y >= box.y &&
+        y <= box.y + box.height;
       const ids = view.state.entities
-        .filter(
-          (e) =>
-            e.owner === 0 &&
-            isUnit(e) &&
-            e.x * scale >= box.x &&
-            e.x * scale <= box.x + box.width &&
-            // A flyer is selected by its drawn body, not its ground shadow.
-            e.y * scale - altitudeOf(e.kind) >= box.y &&
-            e.y * scale - altitudeOf(e.kind) <= box.y + box.height,
-        )
+        .filter((e) => {
+          if (e.owner !== 0 || !isUnit(e)) return false;
+          // A flyer is selected by its drawn body, not its ground shadow.
+          if (contains(e.x * scale, e.y * scale - altitudeOf(e.kind)))
+            return true;
+          const body = e.kind === "anti-tank-drone" && this.spriteFor(e.id);
+          return !!body && contains(body.x, body.y);
+        })
         .map((e) => e.id);
       view.selected = p.event.shiftKey
         ? [...new Set([...view.selected, ...ids])]
@@ -333,7 +339,7 @@ export class BattlefieldInput {
     this.box = null;
     // Unexplored ground hides enemies, so a click there cannot pick one.
     const target = pickAt(observed().entities, destination, (e) =>
-      onSilhouette(this.scene, e, destination),
+      onSilhouette(e.kind, this.spriteFor(e.id), destination),
     );
     if (start.button === 0 && !view.attackMode) {
       if (target?.owner === 0) {
@@ -416,7 +422,7 @@ export class BattlefieldInput {
       view.message = soldiers.every(
         (e) => DEFINITIONS[e.kind].behavior === "intercept",
       )
-        ? "Anti-tank drones can only target enemy Tanks."
+        ? "Choose an enemy Tank or infantry unit for the drone."
         : "Selected units cannot hit that target.";
       return;
     } else {
