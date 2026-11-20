@@ -23,29 +23,53 @@ async function screenPoint(page: Page, world: Point): Promise<Point> {
 test("expands to a central deposit and receives Harvester deliveries", async ({
   page,
 }, testInfo) => {
-  test.setTimeout(90000);
+  test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
   await page.getByRole("button", { name: "Start skirmish" }).click();
-  const home = await screenPoint(page, { x: 5500, y: 13500 });
+  await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+  const harvester = await page.evaluate(() => {
+    return window
+      .__BAC__!.snapshot()
+      .state.entities.find(
+        (entity) => entity.kind === "harvester" && entity.owner === 0,
+      )!.id;
+  });
+  const worker = await page.evaluate(
+    (id) => window.__BAC__!.screenPoint(id)!,
+    harvester,
+  );
+  await page.mouse.click(worker.x, worker.y);
+  await expect(page.locator("#selection-title")).toHaveText("Harvester");
+  await page.getByRole("button", { name: "Fit map" }).click();
+  const deposit = await screenPoint(page, { x: 32500, y: 24500 });
+  await page.mouse.click(deposit.x, deposit.y, { button: "right" });
+  await expect
+    .poll(
+      () =>
+        page.evaluate((id) => {
+          const state = window.__BAC__!.snapshot().state;
+          const harvester = state.entities.find((entity) => entity.id === id)!;
+          return Math.hypot(harvester.x - 32500, harvester.y - 24500);
+        }, harvester),
+      { timeout: 45000 },
+    )
+    .toBeLessThan(500);
+
+  const home = await screenPoint(page, { x: 8500, y: 37500 });
   await page.mouse.click(home.x, home.y);
   const build = page.getByRole("button", { name: /Build Refinery/ });
   await build.click();
 
-  const invalid = await screenPoint(page, { x: 10500, y: 13500 });
+  const invalid = await screenPoint(page, { x: 14500, y: 37500 });
   await page.mouse.click(invalid.x, invalid.y);
   await expect(page.locator("#message")).toHaveText(
     "Build the Refinery near an active crystal deposit.",
   );
   await expect(build).toHaveAttribute("aria-pressed", "true");
 
-  const minimap = page.locator("#minimap");
-  const bounds = (await minimap.boundingBox())!;
-  await minimap.click({
-    position: { x: (bounds.width * 20.5) / 40, y: (bounds.height * 7.5) / 28 },
-  });
-  const site = await screenPoint(page, { x: 18500, y: 7500 });
+  const site = await screenPoint(page, { x: 32500, y: 23500 });
   await page.mouse.move(site.x, site.y);
   await expect(page.locator("#message")).toHaveText(
     "Left click to build the Refinery.",
@@ -56,34 +80,27 @@ test("expands to a central deposit and receives Harvester deliveries", async ({
   await page.mouse.click(site.x, site.y);
   await expect(build).toHaveAttribute("aria-pressed", "false");
 
-  const refinery = await page.evaluate(() =>
-    window
-      .__BAC__!.snapshot()
-      .state.entities.find((entity) => entity.kind === "refinery"),
-  );
-  expect(refinery).toMatchObject({ x: 18500, y: 7500, owner: 0 });
+  const refineryState = () =>
+    page.evaluate(() =>
+      window
+        .__BAC__!.snapshot()
+        .state.entities.find((entity) => entity.kind === "refinery"),
+    );
+  const refinery = await refineryState();
+  expect(refinery).toMatchObject({ x: 32500, y: 23500, owner: 0 });
   expect(refinery!.construction).toBeGreaterThan(0);
+  await expect
+    .poll(async () => (await refineryState())?.construction, {
+      timeout: 30000,
+    })
+    .toBe(0);
 
-  await page.keyboard.press("h");
-  const harvester = await page.evaluate(() => {
-    const game = window.__BAC__!;
-    return game
-      .snapshot()
-      .state.entities.find(
-        (entity) => entity.kind === "harvester" && entity.owner === 0,
-      )!.id;
-  });
-  await page.waitForFunction(() => window.__BAC__?.viewDrawn());
   const harvesterScreen = await page.evaluate(
     (id) => window.__BAC__!.screenPoint(id)!,
     harvester,
   );
   await page.mouse.click(harvesterScreen.x, harvesterScreen.y);
   await expect(page.locator("#selection-title")).toHaveText("Harvester");
-  await minimap.click({
-    position: { x: (bounds.width * 20.5) / 40, y: (bounds.height * 7.5) / 28 },
-  });
-  const deposit = await screenPoint(page, { x: 20500, y: 7500 });
   await page.mouse.click(deposit.x, deposit.y, { button: "right" });
 
   await expect
@@ -110,8 +127,10 @@ test("expands to a central deposit and receives Harvester deliveries", async ({
                 (event) =>
                   event.type === "delivered" &&
                   event.entityId === id &&
-                  event.to.x === 18500 &&
-                  event.to.y === 7500,
+                  event.receiverKind === "refinery" &&
+                  event.amount === 100 &&
+                  event.to.x === 32500 &&
+                  event.to.y === 23500,
               ),
           harvester,
         ),
@@ -119,7 +138,7 @@ test("expands to a central deposit and receives Harvester deliveries", async ({
     )
     .toBe(true);
 
-  const built = await screenPoint(page, { x: 18500, y: 7500 });
+  const built = await screenPoint(page, { x: 32500, y: 23500 });
   await page.mouse.click(built.x, built.y);
   await expect(page.locator("#selection-title")).toHaveText("Refinery");
   await expect(page.locator("#selection-description")).toHaveText(

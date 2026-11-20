@@ -40,7 +40,7 @@ function runToDelivery(
   state: ReturnType<typeof createGame>,
   harvesterId: number,
 ) {
-  for (let i = 0; i < 800; i++) {
+  for (let i = 0; i < 1200; i++) {
     step(state);
     const delivered = state.events.find(
       (event) => event.type === "delivered" && event.entityId === harvesterId,
@@ -56,8 +56,8 @@ function deliveredAt(point: Point) {
 
 describe("Refinery expansion", () => {
   it.each([
-    { owner: 0, x: 19, y: 7 },
-    { owner: 1, x: 20, y: 20 },
+    { owner: 0, x: 31, y: 24 },
+    { owner: 1, x: 40, y: 23 },
   ] as const)(
     "builds by mid-map crystals and shortens the delivery trip for player $owner",
     ({ owner, x, y }) => {
@@ -101,13 +101,13 @@ describe("Refinery expansion", () => {
 
   it("uses only living friendly depots with completed construction and reachable approaches", () => {
     const { state, hq, harvester } = setup();
-    spawnEntity(state, "refinery", 0, tileCenter(22, 7));
-    spawnEntity(state, "refinery", 1, tileCenter(20, 6));
-    const unfinished = spawnEntity(state, "refinery", 0, tileCenter(19, 7));
+    spawnEntity(state, "refinery", 0, tileCenter(35, 24));
+    spawnEntity(state, "refinery", 1, tileCenter(32, 23));
+    const unfinished = spawnEntity(state, "refinery", 0, tileCenter(31, 24));
     unfinished.construction = 1000;
-    for (let y = 5; y <= 9; y++)
-      for (let x = 21; x <= 24; x++)
-        if (x === 21 || x === 24 || y === 5 || y === 9)
+    for (let y = 22; y <= 26; y++)
+      for (let x = 33; x <= 37; x++)
+        if (x === 33 || x === 37 || y === 22 || y === 26)
           state.map.terrain[y * state.map.width + x] = 1;
     harvester.cargo = HARVEST_CAPACITY;
     expect(runToDelivery(state, harvester.id).to).toEqual(deliveredAt(hq));
@@ -115,7 +115,7 @@ describe("Refinery expansion", () => {
 
   it("reroutes after destruction with exact cargo accounting and snapshot continuation", () => {
     const { state, hq, harvester } = setup();
-    const refinery = spawnEntity(state, "refinery", 0, tileCenter(23, 7));
+    const refinery = spawnEntity(state, "refinery", 0, tileCenter(35, 24));
     const credits = state.players[0].credits;
     harvester.cargo = HARVEST_CAPACITY;
     step(state);
@@ -139,15 +139,15 @@ describe("Refinery expansion", () => {
 
   it("keeps an existing outpost active after depletion and supports repair and sale at the outpost", () => {
     const { state, hq, deposit, harvester } = setup();
-    expect(siteCheck(state, 0, "refinery", 20, 7)).toEqual({
+    expect(siteCheck(state, 0, "refinery", 32, 24)).toEqual({
       ok: false,
       reason: "Crystals are in the way.",
     });
-    expect(siteCheck(state, 0, "refinery", 20, 10)).toEqual({ ok: true });
-    expect(siteCheck(state, 0, "refinery", 20, 11).ok).toBe(false);
+    expect(siteCheck(state, 0, "refinery", 32, 27)).toEqual({ ok: true });
+    expect(siteCheck(state, 0, "refinery", 32, 28).ok).toBe(false);
     deposit.amount = 0;
-    expect(siteCheck(state, 0, "refinery", 20, 10).ok).toBe(false);
-    const refinery = spawnEntity(state, "refinery", 0, tileCenter(20, 10));
+    expect(siteCheck(state, 0, "refinery", 32, 27).ok).toBe(false);
+    const refinery = spawnEntity(state, "refinery", 0, tileCenter(32, 27));
     applyDamage(refinery, 80);
     expect(
       submitCommand(state, {

@@ -7,7 +7,23 @@ export type { SellSummary } from "./commands/sell";
 export { productionRefund } from "./systems/production";
 export { step } from "./step";
 export { airstrikeAvailability } from "./systems/airstrikes";
+export { MAX_WAYPOINTS } from "./orders";
 export { serialize, restore, hashState } from "./serialization";
+export { isExplored, revealVision, seesTile } from "./systems/vision";
+export { siegeStatus, spotted } from "./systems/siege";
+export {
+  canObserve,
+  HIDDEN_SOURCE,
+  observe,
+  pointExplored,
+} from "./observation";
+export {
+  researchCheck,
+  researchComplete,
+  researchRemaining,
+  weaponDamage,
+} from "./research";
+export { shotDamage } from "./damage";
 export { findPath, nearestWalkable, walkable } from "./pathfinding";
 export {
   blockedByStructure,
@@ -22,6 +38,7 @@ export {
   buildReadiness,
   footprintTiles,
   placementCheck,
+  inBuildArea,
   siteCheck,
   underConstruction,
 } from "./buildings/placement";
@@ -33,3 +50,4 @@ export {
 } from "./buildings/repair";
 
 export type { DamageObserver } from "./entities";
+export { HARVESTER_UNSTICK_TICKS, passesThrough } from "./systems/movement";

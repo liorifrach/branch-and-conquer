@@ -14,4 +14,7 @@ export const refineryDefinition: UnitDefinition = {
   range: 0,
   cooldown: 0,
   shield: 0,
+  armor: "structure",
+  weapon: null,
+  vision: 2500,
 };

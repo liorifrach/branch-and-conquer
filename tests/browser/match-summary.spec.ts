@@ -95,6 +95,8 @@ async function inspectFinalBattlefield(page: Page, keyboard = false) {
     await page.keyboard.press("Enter");
   } else await inspect.click();
   await expect(card).toBeHidden();
+  const cameraControls = page.getByRole("group", { name: "Camera controls" });
+  await expect(cameraControls).toBeVisible();
   const back = page.getByRole("button", { name: "Return to results" });
   await expect(back).toBeVisible();
   await expect(back).toBeFocused();
@@ -145,6 +147,14 @@ async function inspectFinalBattlefield(page: Page, keyboard = false) {
     await home.click({ trial: true });
   }
   await field.click({ button: "right" });
+  const fitMap = cameraControls.getByRole("button", { name: "Fit map" });
+  if (keyboard) {
+    await fitMap.focus();
+    await page.keyboard.press("Space");
+  } else await fitMap.click();
+  await cameraControls
+    .getByRole("button", { name: "Zoom in", exact: true })
+    .click();
   await page.keyboard.press("e");
   await page.keyboard.press("x");
   expect(await snapshot()).toEqual(before);
@@ -152,6 +162,7 @@ async function inspectFinalBattlefield(page: Page, keyboard = false) {
   if (keyboard) await page.keyboard.press("Escape");
   else await back.click();
   await expect(card).toBeVisible();
+  await expect(page.locator("#camera-controls")).toBeHidden();
   await expect(inspect).toBeFocused();
   expect(await sidebar.evaluate((el) => (el as HTMLElement).inert)).toBe(false);
   expect(await card.locator(".result-summary").innerText()).toBe(summary);
@@ -200,7 +211,7 @@ async function stageHeadquartersLoss(page: Page, owners: number[]) {
 test("result screen summarizes a real defeat, a staged victory and a staged draw without stale values", async ({
   page,
 }, info) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
@@ -224,13 +235,28 @@ test("result screen summarizes a real defeat, a staged victory and a staged draw
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
-  await page.locator("#produce-soldier").click();
+  for (let i = 0; i < 3; i++) await page.locator("#produce-soldier").click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.evaluate(() => window.__BAC__!.advance(900));
+  // Red also loses one more unit than in match 1 (its scout can fall to
+  // Blue's Sentinels there), so the stale-value guard below cannot pass or
+  // fail by coincidence.
+  await page.evaluate(
+    async ({ count }) => {
+      const path = "/src/game/session.ts";
+      const { view } = await import(/* @vite-ignore */ path);
+      const units = view.state.entities.filter(
+        (e: { owner: number; kind: string }) =>
+          e.owner === 1 && e.kind !== "headquarters",
+      );
+      for (const unit of units.slice(0, count)) unit.health = 0;
+    },
+    { count: defeat.red.lost },
+  );
   await stageHeadquartersLoss(page, [1]);
   const victory = await expectSummary(page, "Victory.");
   expect(victory.you.produced).toBeGreaterThanOrEqual(1);
-  expect(victory.red.lost).toBeGreaterThanOrEqual(1);
+  expect(victory.red.lost).toBeGreaterThan(defeat.red.lost);
   // Guard: every counter and the time differ from match 1, so a summary that
   // kept match 1 values would fail above rather than pass by coincidence.
   expect(victory.tick).not.toBe(defeat.tick);
@@ -306,7 +332,7 @@ async function expectCardTopReachable(page: Page) {
 test("result screen keeps the title and both actions reachable in short viewports", async ({
   page,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");

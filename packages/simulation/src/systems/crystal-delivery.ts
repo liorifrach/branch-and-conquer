@@ -10,7 +10,7 @@ import { event } from "../events";
 import { findPathToAny, walkable } from "../pathfinding";
 import { move, occupiedTiles } from "./movement";
 
-type HarvestOrder = Extract<Order, { type: "harvest" }>;
+type HarvestOrder = Extract<Order, { type: "harvest" | "return-cargo" }>;
 type Depot = Entity & { kind: "headquarters" | "refinery" };
 
 function canDeliver(point: Point, depot: Depot): boolean {
@@ -77,10 +77,11 @@ export function deliverCargo(
   state: GameState,
   entity: Entity,
   order: HarvestOrder,
-): void {
+): boolean {
   const depots = state.entities.filter(
     (candidate): candidate is Depot =>
-      (candidate.kind === "headquarters" || candidate.kind === "refinery") &&
+      (candidate.kind === "headquarters" ||
+        (order.type === "harvest" && candidate.kind === "refinery")) &&
       candidate.owner === entity.owner &&
       candidate.health > 0 &&
       candidate.construction === 0,
@@ -98,18 +99,25 @@ export function deliverCargo(
       (candidate) => candidate.id === order.delivery?.buildingId,
     );
   }
-  if (!depot || !order.delivery) return;
+  if (!depot || !order.delivery) return false;
   if (!canDeliver(entity, depot)) {
     move(state, entity, order.delivery.destination);
-    return;
+    return false;
   }
 
-  state.players[entity.owner].credits += entity.cargo;
+  const amount = entity.cargo;
+  state.players[entity.owner].credits += amount;
   state.players[entity.owner].gathered += entity.cargo;
   entity.cargo = 0;
   entity.path = [];
   entity.pathGoal = "";
   entity.blockedTicks = 0;
   delete order.delivery;
-  event(state, "delivered", entity, depot);
+  event(
+    state,
+    { type: "delivered", amount, receiverKind: depot.kind },
+    entity,
+    depot,
+  );
+  return true;
 }
