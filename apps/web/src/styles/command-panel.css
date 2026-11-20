@@ -394,6 +394,30 @@
   color: #b3c49f;
   font-size: 9px;
 }
+.queue-item .queue-order-actions {
+  display: flex;
+  gap: 6px;
+  grid-column: 1 / 3;
+}
+.queue-order-actions button {
+  min-width: 26px;
+  min-height: 24px;
+  border: 1px solid #648488;
+  background: #17291b;
+  color: #c3d78e;
+  cursor: pointer;
+}
+.queue-order-actions button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.queue-order-actions button:focus-visible {
+  outline: 2px solid #d3e7b6;
+  outline-offset: 1px;
+}
+.queue-item > .queue-cancel {
+  grid-column: 3;
+}
 .queue-item > div {
   position: absolute;
   left: 0;
