@@ -254,6 +254,20 @@ export class BattlefieldInput {
     this.marker = null;
     this.lastUnitClick = null;
   }
+  /** The observed enemy directly under the pointer, never an unseen one. */
+  hoveredEnemy(): ReturnType<typeof pickAt> {
+    const pointer = this.pointerClient;
+    const canvas = this.scene.game.canvas;
+    if (
+      !pointer ||
+      document.elementFromPoint(pointer.x, pointer.y) !== canvas
+    )
+      return undefined;
+    const active = this.scene.input.activePointer;
+    const world = this.scene.cameras.main.getWorldPoint(active.x, active.y);
+    const target = pickAt(observed().entities, this.roundWorld(world));
+    return target?.owner === 1 && target.health > 0 ? target : undefined;
+  }
   /** Recalculate after camera changes even when the mouse has not moved. */
   updatePlacement(): void {
     if (!placingBuilding()) return;
