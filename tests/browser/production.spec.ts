@@ -4,6 +4,7 @@ import {
   beginSelectionObservation,
   finishSelectionObservation,
 } from "./selection-performance";
+import { restartFromPause } from "./match-controls";
 
 test("the production build plays, explains unavailable actions, and exports issue diagnostics", async ({
   page,
@@ -78,7 +79,7 @@ test("the production build plays, explains unavailable actions, and exports issu
   ).toHaveLength(2);
   await page.getByRole("button", { name: "Close field manual" }).click();
   await page.getByRole("button", { name: /^Pause/ }).click();
-  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  await restartFromPause(page);
   await expect(page.locator("#credits")).toHaveText("360");
   expect(errors).toEqual([]);
 });
