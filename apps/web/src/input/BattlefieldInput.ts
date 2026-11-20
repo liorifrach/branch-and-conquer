@@ -262,8 +262,14 @@ export class BattlefieldInput {
       return undefined;
     const active = this.scene.input.activePointer;
     const world = this.scene.cameras.main.getWorldPoint(active.x, active.y);
-    const target = pickAt(observed().entities, this.roundWorld(world));
+    const target = this.pickObservedAt(this.roundWorld(world));
     return target?.owner === 1 && target.health > 0 ? target : undefined;
+  }
+  /** Share the same observed, pixel-accurate picking for hover and clicks. */
+  private pickObservedAt(point: Point): ReturnType<typeof pickAt> {
+    return pickAt(observed().entities, point, (entity) =>
+      onSilhouette(entity.kind, this.spriteFor(entity.id), point),
+    );
   }
   /** Recalculate after camera changes even when the mouse has not moved. */
   updatePlacement(): void {
@@ -349,9 +355,7 @@ export class BattlefieldInput {
     }
     this.box = null;
     // Unexplored ground hides enemies, so a click there cannot pick one.
-    const target = pickAt(observed().entities, destination, (e) =>
-      onSilhouette(e.kind, this.spriteFor(e.id), destination),
-    );
+    const target = this.pickObservedAt(destination);
     if (start.button === 0 && !view.attackMode) {
       if (target?.owner === 0) {
         const now = performance.now();
