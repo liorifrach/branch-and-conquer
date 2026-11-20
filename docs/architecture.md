@@ -35,7 +35,7 @@ Snapshots include paths, queues, cooldowns, and pending commands. Replay compati
 
 A tick is 50 ms: the simulation runs at 20 ticks per second. Updates apply queued commands in submission order, process production, update mobile entities in stable entity order, remove destroyed entities, reveal what each side can see, and check the outcome. A unit killed earlier in a tick does not fire later in that tick.
 
-Positions use 1,000 integer units per tile. Rendering interpolates simulation positions; animation timing, camera state, sound, and selection do not affect authoritative outcomes. A fixed map provides reproducible starting conditions. The seed also controls terrain artwork; the current gameplay rules do not need random outcomes.
+Positions use 1,000 integer units per tile. Rendering interpolates simulation positions; animation timing, camera state, sound, and selection do not affect authoritative outcomes. Each selectable battlefield provides reproducible starting conditions. The seed also controls terrain artwork; the current gameplay rules do not need random outcomes.
 
 Keep authoritative state as serializable data. Interfaces, composition, and focused inheritance can organize behavior without putting renderer objects or unsaved class state into the match.
 
@@ -53,7 +53,7 @@ Artillery is a mobile combat unit that costs 2,500 credits. Its 32-tile range le
 
 Under fog of war the Artillery follows one extra rule: no spotter, no fire (`needsSpotter`, `systems/siege.ts`). Its own sight is 5 tiles, while its 32-tile range is only how far it shoots. It fires only at an enemy that one of its owner's units or buildings currently sees (`spotted`: the target's tile within that entity's sight, measured as exploration measures it). Ground explored earlier does not count, and every spotter uses its sight, never its weapon range, so guns cannot spot for each other across the map. Without a spotter it keeps its attack order and holds fire, and the selection panel says "Holding fire · needs a spotter". The tradeoff: a siege shot needs live eyes on the target, so a defender can answer by killing the spotter, and permanent exploration does not turn the gun into a repeatable airstrike.
 
-Anti-Tank Drones use the interceptor behavior and the air layer. They fly over terrain, structures and ground units, and existing weapons can shoot them down. They need an explicit click on an observed enemy Tank to intercept it and are excluded from Select combat units and attack-move. Contact consumes the drone and deals half of the Tank’s maximum health, rounded up, through normal shield-first damage. They explore up to five tiles around themselves and drop the order if the Tank moves into unexplored ground. Stop cancels the interception. Training costs 500 credits, takes half a Tank’s build time, and requires a clear ground launch tile at headquarters. Once airborne, the drone does not block ground production exits or trigger mines.
+Anti-Tank Drones use the interceptor behavior and the air layer. They fly over terrain, structures and ground units. Sentinels, Shielded Sentinels, Tanks, Medics and Turrets can shoot them down; Artillery and the Sniper Tower, which are ground-only weapons, cannot (see "Air and ground layers"). An explicit attack order can target an observed enemy Tank, Sentinel, Shielded Sentinel or Medic. The drone stays outside Select combat units and attack-move. Contact with a Tank consumes the drone and deals 50% of the Tank’s maximum health to that Tank alone. Contact with infantry consumes the drone and deals 75% of the target’s maximum health. Up to three additional observed enemy infantry in the impact tile or its eight neighboring tiles each take 50% of their own maximum health. The nearest units to the primary target are hit first, with ties broken by entity ID. Each hit rounds damage up to a whole health point and applies the usual shield-first damage. They explore up to five tiles around themselves and drop the order if the target moves into unexplored ground. Stop cancels the interception. Training costs 500 credits, takes half a Tank’s build time, and requires a clear ground launch tile at headquarters. Once airborne, the drone does not block ground production exits or trigger mines.
 
 Players can sell their own units and buildings with the `sell` command for `SELL_REFUND_RATIO` of the price, scaled by remaining health and shield. The headquarters, sites under construction (which offer Cancel construction instead) and buildings being repaired cannot be sold, and everything sold must be within `BUILD_RADIUS_TILES` of the owner's headquarters. `simulation/src/commands/sell.ts` holds `sellCheck` (eligibility with a reason, shared by validation and the Sell button), `sellSummary` (the sellable part of a selection, its refund and lost Harvester cargo) and `sellEntities`. A sold Harvester's cargo is not credited, and selling is not a loss: it changes no statistics and emits no event.
 
@@ -62,6 +62,18 @@ Research is per player. The `research` command buys an upgrade at the player's h
 Armor and damage types scale every shot from a unit or defense. Each definition has an `armor` class (`light`, `heavy`, `structure`) and a `weapon` class (`rifle`, `cannon`, or `null` exactly when it deals no damage); both fields are required, so a new kind must choose them, and content validation rejects missing or unknown classes and any missing or non-positive cell of `DAMAGE_PERCENT` (`content/src/damage.ts`). `shotDamage` (`simulation/src/damage.ts`) composes the shot as (base damage + research from `weaponDamage`) × the weapon/armor percentage, rounded half up once and never below 1, and passes it to `applyDamage`, so shields absorb the scaled amount. Combat and defenses use it; mines and airstrikes deal their fixed damage to every class. Rifles deal 50% to heavy armor and cannons 125%; everything else, including every structure, takes 100%. The classes live in content and add no state, so older snapshots load unchanged, but outcomes depend on the engine and content version like any balance change.
 
 Destroying the opposing headquarters ends the match. If both headquarters are removed in the same tick, the result is a draw.
+
+### Adaptive skirmish opponent
+
+The opponent uses the same filtered observation and legal commands as the
+player. Before the regular assault, it may send a force through a reachable
+flank within its scout's current sight when few observed defenders cover that
+flank. The map's walkable routes determine which flanks are eligible. A threat
+near headquarters calls up to two nearby units back to the rally area. A
+threat near a Harvester instead prompts an escort order. The rest can still
+launch a scheduled assault if enough fighters remain.
+Observed heavy armor can increase the target Tank count. Strategy decisions
+depend only on the current match state, so saved games need no separate AI state.
 
 ## Buildings
 
@@ -86,9 +98,65 @@ Placement is limited to `BUILD_RADIUS_TILES` of the owner's headquarters and kee
 
 ## Navigation
 
-The 72×48 map uses deterministic A\* shortest paths (`pathfinding.ts`) with eight directions: a straight step costs 10 and a diagonal 14, with an octile estimate, and ties break by estimated cost, then distance to goal, then tile index. A diagonal step needs both tiles beside it walkable (and unoccupied when rerouting around units), so paths never cut a rock, building or unit corner and reach exactly the tiles straight steps reach. Speed is the same in every direction. Rock ridges, water, forests, and building footprints block movement; bridges are passable for movement but block construction. Building footprints are marked once per search, and the search reuses its arrays between calls. Mobile units use circular occupancy, deterministic sidesteps, and periodic rerouting around occupied tiles. Group orders spread destinations. `passesThrough` (`systems/movement.ts`) is the one exception to unit collision: a Harvester always passes its own side's Harvesters, and passes its own side's other units only while its `blockedTicks` is at `HARVESTER_UNSTICK_TICKS` (10) or more. `blockedTicks` counts ticks whose forward step was refused, including ticks the unit sidestepped or backed off instead. A successful forward step leaves it unchanged, except that a Harvester holding the permission resets it to 0 once that step leaves it clear of all its own other units, so the next group of them blocks it again. It also resets on a new order or a replan (new destination tile, empty path, or 20 blocked ticks). Buildings, enemy units and all other movers always block, and building placement, production exits and rally slots ignore the rule. A unit that already overlaps another, such as a Sentinel a stopped Harvester is still passing, may always step away from it but never deeper, so neither is ever stuck.
+The skirmish menu chooses between Verdant Divide (72×48) and Copper Spring (40×28). Copper Spring uses open tiles for its raised shelves and ramps. Rock blocks the steep faces and water blocks the center. Elevation is visual and follows the map’s existing movement and combat rules.
 
-This implementation has limits worth considering when proposing navigation work: it has no formation planner, routes can be inefficient in dense traffic, and an open tile in a disconnected area can remain unreachable until the order is replaced or stopped. Move and attack-move orders aimed at impassable terrain (rock, water, forest) or a building footprint resolve to a nearby open tile by shortest Euclidean ring distance and complete there. Establish a reproducible scenario before treating a particular interaction as a confirmed defect.
+Both battlefields use deterministic A\* shortest paths (`pathfinding.ts`) with eight directions: a straight step costs 10 and a diagonal 14, with an octile estimate, and ties break by estimated cost, then distance to goal, then tile index. A diagonal step needs both tiles beside it walkable (and unoccupied when rerouting around units), so paths never cut a rock, building or unit corner and reach exactly the tiles straight steps reach. Speed is the same in every direction. Rock ridges, water, forests, and building footprints block movement; bridges are passable for movement but block construction. Building footprints are marked once per search, and the search reuses its arrays between calls. Mobile units use circular occupancy, deterministic sidesteps, and periodic rerouting around occupied tiles. Group orders spread destinations. `passesThrough` (`systems/movement.ts`) is the one exception to unit collision: a Harvester always passes its own side's Harvesters, and passes its own side's other units only while its `blockedTicks` is at `HARVESTER_UNSTICK_TICKS` (10) or more. `blockedTicks` counts ticks whose forward step was refused, including ticks the unit sidestepped or backed off instead. A successful forward step leaves it unchanged, except that a Harvester holding the permission resets it to 0 once that step leaves it clear of all its own other units, so the next group of them blocks it again. It also resets on a new order or a replan (new destination tile, empty path, or 20 blocked ticks). Buildings, enemy units and all other movers always block, and building placement, production exits and rally slots ignore the rule. A unit that already overlaps another, such as a Sentinel a stopped Harvester is still passing, may always step away from it but never deeper, so neither is ever stuck.
+
+Point orders complete within arrival distance. Ground orders aimed at impassable terrain
+or a building footprint still resolve to a nearby open tile. If a valid point
+has no route, the unit moves on to its next queued waypoint or goes idle.
+Temporary unit traffic uses the existing collision and rerouting rules.
+
+Combat and cargo delivery supply their own valid-position checks. Navigation
+searches for a reachable tile within that area, preferring a path around
+current unit traffic when searching for alternate endpoints. Combat retains
+its usual approach when it leads into range. A moving target can invalidate
+the planned endpoint.
+The actual position must satisfy the action's check before a shot or delivery.
+A disconnected area is retried periodically. Airborne movement keeps its own
+flight and arrival rules.
+
+## Air and ground layers
+
+Every entity kind is on the `ground` (the default) or in the `air`, and its weapon hits some set of layers. Both are declared in the definition (`layer`, `targets`), not in entity state, so snapshots and replays need no new fields and a definition change is the whole migration. The Aircraft is the first flyer: it hits ground units and buildings only, so it cannot attack another aircraft.
+
+| Module                                  | Responsibility                                                                                                                                      |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `simulation/src/targeting.ts`           | `layerOf`, `isAirborne` and `canTarget(attacker, target)`, the single rule for whether a weapon can hit a target.                                   |
+| `simulation/src/systems/flight.ts`      | `fly`: a straight line toward the destination, clamped to the map. `move` hands every airborne entity to it, so chase, escort and attack-move work. |
+| `simulation/src/buildings/occupancy.ts` | `isGroundUnit` (mobile and not airborne), used wherever ground traffic matters.                                                                     |
+
+Rules every flyer inherits, each covered in `packages/testing/src/aircraft.test.ts`:
+
+- It ignores rocks, buildings and ground units, never uses a path, and its move orders are not snapped to a walkable tile.
+- It does not block movement, spawn exits or building sites (`isGroundUnit`), and it leaves the headquarters from the first exit tile even when a unit stands on it.
+- Mines affect ground units only, so no flyer triggers one. Airstrikes hit everything on the tile except the headquarters; the one exemption is the explicit `evadesAirstrikes` flag, set on the Aircraft alone. The Anti-Tank Drone is still hit, as released (`aircraft.test.ts`).
+- `nearestEnemy`, `defense` and the `attack` order all go through `canTarget`. An `attack` command a unit's weapon cannot carry out is rejected, so the interface sends an attack only to the units whose weapon can hit the target.
+- A ground unit shoots a flyer that comes into its weapon range but never picks one it cannot already hit as an automatic target, so it does not leave its post or route to chase something faster that ignores the terrain, and the flyer cannot hide a ground target that is in range. An explicit `attack` order still chases.
+- The opponent's defense (guard moves and escorts) goes through the same validation as the player's orders, so an enemy flyer near its base never produces a rejected command (`aircraft.test.ts`, "the opponent's response to an aircraft").
+- Patrol: a flyer may patrol between any two tiles, including rock and building tiles, and its patrol never ends for lack of a path or because an endpoint is not walkable. A ground unit still needs a walkable, reachable destination, and its patrol ends if an endpoint is blocked (`aircraft.test.ts`, "aircraft patrol").
+
+Which weapon hits which layer, for every kind in the game:
+
+| Kind                                                      | Layer  | Its weapon hits |
+| --------------------------------------------------------- | ------ | --------------- |
+| `headquarters`, `harvester`                               | ground | no weapon       |
+| `soldier`, `shielded-sentinel`, `tank`, `medic`, `turret` | ground | ground and air  |
+| `sniper-tower`, `artillery`                               | ground | ground only     |
+| `aircraft`                                                | air    | ground only     |
+| `anti-tank-drone`                                         | air    | no weapon       |
+
+Marking Artillery and the Sniper Tower ground-only is a deliberate change to released behavior: before layers existed they could shoot the Anti-Tank Drone, and now they cannot, as they cannot shoot the Aircraft. The Sentinel family, Tank, Medic and Turret still can. The Drone's own counterplay is unchanged otherwise (it needs an explicit click on an enemy Tank, and an airstrike still hits it).
+
+The default for an omitted `targets` is both layers, so a new armed kind would silently hit aircraft. `packages/testing/src/targeting-matrix.test.ts` therefore writes this table out for every kind, typed over `EntityKind`: adding a kind fails the typecheck until its row exists, and the test fails if any definition's layer or weapon stops matching its row. Healing is not a weapon and does not use layers: a Medic heals any wounded friendly unit in its circle, flyers included.
+
+### Replays and snapshots
+
+Declaring `layer` and `targets` in content adds no entity state, so a snapshot taken on this version restores and continues identically on it. That is a guarantee for the same engine and content version, and it does not mean a replay recorded on an older build gives the same outcome here, because targeting is now part of the rules. For matches that contain no aircraft, this change was checked not to alter outcomes: three seeded matches of the computer opponent against itself (seeds 2026, 7 and 99, 6,057 ticks each on the 72x48 map, all ending in a red win) end with identical state hashes (`fd8aeefd`, `234a0f29`, `24f06925`) on main at commit 0341422, just before this change was merged, and on this version. That says nothing about matches that use aircraft, which older builds cannot contain. Changing `layer` or `targets` of an existing kind later changes the outcome of any replay in which a flyer is present, and such a change should say so in its PR.
+
+The renderer draws a flyer's body at `altitude` pixels above its simulation position (see `PRESENTATION` in `art/presentation.ts`), with a ground shadow at the position. Clicks, box selection and shot effects use the drawn body; the simulation position stays on the ground.
+
+To add another flyer, give its definition `layer: "air"` and the `targets` it can hit, and give its presentation an `altitude`. To add an anti-air weapon, list `air` in its `targets`. A weapon that should not hit aircraft lists only `ground`.
 
 ## Browser graphics support
 

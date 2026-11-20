@@ -8,6 +8,7 @@ import {
 import { escortTarget, headquarters } from "../entities";
 import { setOrder } from "../orders";
 import { applyMoveOrders } from "./move-orders";
+import { applyPatrol } from "./patrol";
 import { applyRally } from "./rally";
 import { productionRefund } from "../systems/production";
 import { placeMine } from "../systems/mines";
@@ -15,6 +16,7 @@ import { placeMine } from "../systems/mines";
 import { scheduleAirstrike } from "../systems/airstrikes";
 import { cancelBuilding, placeBuilding } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
+import { canTarget } from "../targeting";
 import { startRepair } from "../buildings/repair";
 import { startResearch } from "../research";
 import { sellEntities } from "./sell";
@@ -82,15 +84,19 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   }
   if (command.type === "move" || command.type === "attack-move")
     return applyMoveOrders(state, command, entities);
+  if (command.type === "patrol")
+    return applyPatrol(state, entities, command.destination);
   for (const entity of entities) {
     switch (command.type) {
       case "stop":
         setOrder(entity, { type: "idle" });
         break;
-      case "attack":
-        if (canAttack(entity.kind))
+      case "attack": {
+        const target = state.entities.find((e) => e.id === command.targetId);
+        if (canAttack(entity.kind) && (!target || canTarget(entity, target)))
           setOrder(entity, { type: "attack", targetId: command.targetId });
         break;
+      }
       case "escort":
         setOrder(entity, { type: "escort", targetId: command.targetId });
         break;
