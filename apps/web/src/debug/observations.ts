@@ -1,5 +1,6 @@
 import type { BattleScene } from "../game/BattleScene";
 import type { StepResult } from "../game/MatchLoop";
+import { eventFeed, type FeedLine } from "../game/event-feed";
 import { view } from "../game/session";
 import { drawnAirstrikeAim } from "../rendering/airstrikes";
 import { drawnSmoke, type DrawnSmoke } from "../rendering/smoke";
@@ -17,6 +18,8 @@ declare global {
        * browser tests only; development builds only.
        */
       advance: (ticks: number) => StepResult;
+      /** The event-feed lines on show now, newest first. */
+      eventFeed: () => FeedLine[];
       /** Tiles the airstrike aiming preview outlined in the last rendered frame. */
       airstrikeAim: () => { tileX: number; tileY: number }[];
       /** Smoke sources drawn in the last rendered frame, in world units. */
@@ -68,6 +71,10 @@ export function installObservations(battle: BattleScene): void {
     snapshot: () =>
       structuredClone({ state: view.state, selected: view.selected }),
     advance: (ticks: number) => battle.stepTicks(ticks),
+    eventFeed: () =>
+      eventFeed
+        .visible(view.state.tick)
+        .map((l) => ({ ...l, at: { ...l.at } })),
     airstrikeAim: () => drawnAirstrikeAim().map((tile) => ({ ...tile })),
     smoke: () => drawnSmoke().map((source) => ({ ...source })),
     screenPoint: (id: number) => {

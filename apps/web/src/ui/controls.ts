@@ -20,6 +20,7 @@ import { bindControlHint } from "./control-hint";
 import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
+import { bindEventFeed } from "./event-feed-panel";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
   $("download-diagnostics").addEventListener("click", () =>
@@ -30,6 +31,7 @@ export function bindControls(battle: BattleScene): void {
   bindControlHint();
   bindMainMenu(battle);
   bindIdleHarvestersButton(() => battle.camera);
+  bindEventFeed(() => battle.camera);
   bindResultInspection();
   bindPersonalBests();
   $("restart").addEventListener("click", () => {

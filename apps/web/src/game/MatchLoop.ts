@@ -1,11 +1,17 @@
 import { TICKS_PER_SECOND } from "@bac/shared";
-import { step, submitCommand, type DamageObserver } from "@bac/simulation";
+import {
+  observe,
+  step,
+  submitCommand,
+  type DamageObserver,
+} from "@bac/simulation";
 import { SkirmishOpponent } from "@bac/computer-ai";
 import {
   capturePositions,
   type PreviousPosition,
 } from "../rendering/sentinel-stride";
 import { attackAlerts } from "./attack-alerts";
+import { eventFeed } from "./event-feed";
 import { view } from "./session";
 import { recordCommand } from "../diagnostics";
 
@@ -41,6 +47,7 @@ export class MatchLoop {
       if (submitCommand(view.state, command).ok) recordCommand(command);
     }
     step(view.state, this.damageObserver);
+    eventFeed.record(observe(view.state, 0));
   }
 
   /** Real-time play: runs as many ticks as the elapsed frame time allows. */
@@ -89,5 +96,6 @@ export class MatchLoop {
     this.accumulator = 0;
     this.previousPositions.clear();
     attackAlerts.reset();
+    eventFeed.reset();
   }
 }
