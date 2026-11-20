@@ -1,5 +1,8 @@
-import type { GameState } from "@bac/shared";
+import { MAX_WAYPOINTS } from "./orders";
+import { TILE, type GameState } from "@bac/shared";
+import { revealVision, unexplored } from "./systems/vision";
 import { DEFINITIONS } from "@bac/content";
+import { restoreResearch } from "./research";
 
 export function serialize(state: GameState): string {
   return JSON.stringify(state);
@@ -70,6 +73,25 @@ export function restore(snapshot: string): GameState {
     entity.construction ??= 0;
     entity.repair ??= null;
     entity.nextRepairTick ??= 0;
+    if (
+      Object.hasOwn(entity, "waypoints") &&
+      (!Array.isArray(entity.waypoints) ||
+        entity.waypoints.length > MAX_WAYPOINTS ||
+        !entity.waypoints.every(
+          (w) =>
+            w &&
+            (w.type === "move" || w.type === "attack-move") &&
+            w.destination &&
+            Number.isSafeInteger(w.destination.x) &&
+            w.destination.x >= 0 &&
+            w.destination.x < state.map.width * TILE &&
+            Number.isSafeInteger(w.destination.y) &&
+            w.destination.y >= 0 &&
+            w.destination.y < state.map.height * TILE,
+        ))
+    )
+      throw new Error("Invalid unit waypoints");
+    entity.waypoints ??= [];
     const shield = DEFINITIONS[entity.kind].shield;
     if (!Object.hasOwn(entity, "maxShield")) entity.maxShield = shield;
     if (!Object.hasOwn(entity, "shield")) entity.shield = shield;
@@ -92,6 +114,25 @@ export function restore(snapshot: string): GameState {
   }
   restoreProductionIds(state);
   for (const player of state.players) player.nextBuildTick ??= 0;
+  // Version 1 snapshots made before fog of war have no exploration: start
+  // from what each player's entities can see now.
+  if (!Object.hasOwn(state, "explored")) {
+    state.explored = unexplored(state.map);
+    revealVision(state);
+  }
+  const tiles = state.map.width * state.map.height;
+  if (
+    !Array.isArray(state.explored) ||
+    state.explored.length !== 2 ||
+    !state.explored.every(
+      (list) =>
+        Array.isArray(list) &&
+        list.length === tiles &&
+        list.every((t) => t === 0 || t === 1),
+    )
+  )
+    throw new Error("Invalid explored tiles");
+  restoreResearch(state);
   return state;
 }
 
