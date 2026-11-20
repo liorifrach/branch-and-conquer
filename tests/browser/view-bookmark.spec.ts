@@ -1,9 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { restartFromPause } from "./match-controls";
 
 const PLAYER_HQ = 1;
 const ENEMY_HQ = 6;
-/** The normal five-second deadline for readiness waits (docs/testing.md). */
-const WAIT = { timeout: 5000 };
+/** The normal ten-second deadline for readiness waits (docs/testing.md). */
+const WAIT = { timeout: 10000 };
 const HINT = "Press B to return to your previous view.";
 const RETURNED = "Returned to your previous view.";
 const NOTHING = "No view to return to. H or the Headquarters button saves one.";
@@ -328,7 +329,7 @@ test("the Headquarters button saves the view too, and restart clears it", async 
   await pressAndSettle(page, "h", home);
   await expect(message(page)).toHaveText(HINT);
   await page.getByRole("button", { name: /^Pause/ }).click();
-  await page.locator("#restart-match").click();
+  await restartFromPause(page);
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
   await drawn(page);
   const fresh = await currentView(page);

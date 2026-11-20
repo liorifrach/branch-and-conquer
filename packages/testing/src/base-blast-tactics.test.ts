@@ -9,6 +9,7 @@ import {
   createGame,
   distance,
   headquarters,
+  revealVision,
   spawnEntity,
   step,
   submitCommand,
@@ -44,6 +45,8 @@ function redSiege() {
     type: "attack-move",
     destination: { x: hq.x, y: hq.y },
   };
+  // The units were placed by hand: let them see the headquarters they attack.
+  revealVision(state);
   return { state, hq, sentinels: [...sentinels, reinforcement], wallTank };
 }
 
