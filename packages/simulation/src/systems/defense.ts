@@ -5,7 +5,8 @@ import { fireShot, inRange, nearestEnemy } from "./combat";
 
 /**
  * Stationary defenses: inactive while under construction, then fire at the
- * nearest enemy in range. They never move or pursue.
+ * nearest legal enemy in range. Sniper Towers may prefer an armor class;
+ * if none is available, they fall back to nearest. They never pursue.
  */
 export function updateDefense(
   state: GameState,
@@ -17,7 +18,14 @@ export function updateDefense(
     return;
   }
   const def = DEFINITIONS[building.kind];
-  const target = nearestEnemy(state, building, def.range);
+  const target = nearestEnemy(
+    state,
+    building,
+    def.range,
+    building.kind === "sniper-tower"
+      ? (building.sniperTargetPriority ?? "nearest")
+      : "nearest",
+  );
   if (!target || !inRange(building, target, def.range)) return;
   building.facing = Math.atan2(target.y - building.y, target.x - building.x);
   if (building.nextAttack <= state.tick)
