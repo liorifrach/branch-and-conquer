@@ -16,7 +16,9 @@ test("selected Sniper Tower priority is editable and remembered", async ({
   const module = `/@fs/${resolve("packages/simulation/src/index.ts").replaceAll(String.fromCharCode(92), "/")}`;
   const id = await page.evaluate(async (simulation: string) => {
     const session = "/src/game/session.ts";
-    const { view }: {
+    const {
+      view,
+    }: {
       view: typeof import("../../apps/web/src/game/session").view;
     } = await import(/* @vite-ignore */ session);
     const { spawnEntity }: typeof import("../../packages/simulation/src") =
@@ -38,9 +40,9 @@ test("selected Sniper Tower priority is editable and remembered", async ({
     .poll(() =>
       page.evaluate(
         (towerId) =>
-          window.__BAC__!.snapshot().state.entities.find(
-            (e) => e.id === towerId,
-          )?.sniperTargetPriority,
+          window
+            .__BAC__!.snapshot()
+            .state.entities.find((e) => e.id === towerId)?.sniperTargetPriority,
         id,
       ),
     )
@@ -51,9 +53,9 @@ test("selected Sniper Tower priority is editable and remembered", async ({
     .poll(() =>
       page.evaluate(
         (towerId) =>
-          window.__BAC__!.snapshot().state.entities.find(
-            (e) => e.id === towerId,
-          )?.sniperTargetPriority,
+          window
+            .__BAC__!.snapshot()
+            .state.entities.find((e) => e.id === towerId)?.sniperTargetPriority,
         id,
       ),
     )

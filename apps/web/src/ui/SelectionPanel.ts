@@ -133,7 +133,10 @@ export class SelectionPanel {
       first.health > 0;
     priorityControl.hidden = !ownTower;
     prioritySelect.disabled =
-      !ownTower || !view.started || view.paused || view.state.outcome !== "playing";
+      !ownTower ||
+      !view.started ||
+      view.paused ||
+      view.state.outcome !== "playing";
     if (ownTower && first)
       prioritySelect.value = first.sniperTargetPriority ?? "nearest";
     updateBuildButtons(selected);
