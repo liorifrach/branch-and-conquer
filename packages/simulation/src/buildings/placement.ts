@@ -9,6 +9,7 @@ import {
 } from "@bac/shared";
 import {
   BUILD_RADIUS_TILES,
+  buildRadius,
   CONSTRUCTIBLE_KINDS,
   DEFINITIONS,
   FOOTPRINT,
@@ -17,6 +18,7 @@ import {
 } from "@bac/content";
 import { headquarters } from "../entities";
 import { walkable } from "../pathfinding";
+import { isExplored } from "../systems/vision";
 import { availableCredits } from "../commands/available-credits";
 import {
   blockedByStructure,
@@ -25,6 +27,15 @@ import {
   isGroundUnit,
   tileOf,
 } from "./occupancy";
+
+/** Terrain code of water, and the four tiles beside a tile. */
+const WATER = 2;
+const SIDES = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const;
 
 export interface PlacementOptions {
   /** Count commands already queued this tick (validation), or not (execution). */
@@ -93,8 +104,25 @@ export function siteCheck(
       return { ok: false, reason: "Choose a tile inside the battlefield." };
   }
   const home = tileOf(hq);
-  if (Math.hypot(tileX - home.tileX, tileY - home.tileY) > BUILD_RADIUS_TILES)
+  if (Math.hypot(tileX - home.tileX, tileY - home.tileY) > buildRadius(kind))
     return { ok: false, reason: "Too far from your headquarters." };
+  if (kind === "port") {
+    // A port needs a river bank, which can be far from home: the player must
+    // have seen the ground (so building does not reveal unexplored terrain),
+    // and the footprint must be open land that touches water.
+    if (!tiles.every(({ x, y }) => isExplored(state, owner, x, y)))
+      return { ok: false, reason: "Explore that ground first." };
+    const waterAt = (x: number, y: number) =>
+      x >= 0 &&
+      y >= 0 &&
+      x < width &&
+      y < height &&
+      terrain[y * width + x] === WATER;
+    const onBank = tiles.some(({ x, y }) =>
+      SIDES.some(([dx, dy]) => waterAt(x + dx, y + dy)),
+    );
+    if (!onBank) return { ok: false, reason: "Build a port on a river bank." };
+  }
   // New recruits are ordered to the rally tile; a building there would leave
   // them pushing against it forever.
   const rally = tileOf(hq.rally);

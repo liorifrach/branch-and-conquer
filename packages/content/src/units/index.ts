@@ -1,4 +1,10 @@
-import type { Domain, EntityKind, UnitDefinition, UnitKind } from "@bac/shared";
+import type {
+  Domain,
+  EntityKind,
+  ProducerKind,
+  UnitDefinition,
+  UnitKind,
+} from "@bac/shared";
 import { headquartersDefinition } from "./headquarters";
 import { soldierDefinition } from "./soldier";
 import { artilleryDefinition } from "./artillery";
@@ -29,6 +35,11 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
 export const UNIT_KINDS = (Object.keys(DEFINITIONS) as EntityKind[]).filter(
   (kind): kind is UnitKind => DEFINITIONS[kind].category === "unit",
 );
+
+/** The building that trains a unit of `kind`: the headquarters unless its definition says otherwise. */
+export function producerKindOf(kind: EntityKind): ProducerKind {
+  return DEFINITIONS[kind].producer ?? "headquarters";
+}
 
 /** Where a unit of `kind` moves: on the ground unless its definition says water. */
 export function domainOf(kind: EntityKind): Domain {

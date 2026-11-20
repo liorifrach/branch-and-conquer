@@ -15,11 +15,7 @@ export type EntityKind =
   | "gunboat";
 
 /** Stationary kinds that occupy tiles and block movement. */
-export type BuildingKind =
-  | "headquarters"
-  | "turret"
-  | "sniper-tower"
-  | "port";
+export type BuildingKind = "headquarters" | "turret" | "sniper-tower" | "port";
 
 /** Mobile kinds produced at a headquarters or a port (see `producer`). */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;

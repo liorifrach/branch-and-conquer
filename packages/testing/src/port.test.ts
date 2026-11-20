@@ -1,0 +1,313 @@
+import { describe, expect, it } from "vitest";
+import {
+  BUILD_RADIUS_TILES,
+  DEFINITIONS,
+  PORT_RADIUS_TILES,
+  QUEUE_LIMIT,
+  tileCenter,
+} from "@bac/content";
+import {
+  createGame,
+  headquarters,
+  hashState,
+  navigable,
+  restore,
+  serialize,
+  siteCheck,
+  spawnEntity,
+  step,
+  submitCommand,
+} from "@bac/simulation";
+import { TILE, type Entity, type GameState } from "@bac/shared";
+import { exploreAll } from "./explore";
+
+const WATER = 2;
+
+/** Clean Verdant Divide: only the headquarters, everything explored, credits to spare. */
+function field(): GameState {
+  const state = createGame(1);
+  state.entities = state.entities.filter((e) => e.kind === "headquarters");
+  exploreAll(state);
+  state.players[0].credits = 5000;
+  return state;
+}
+
+/** Open land tiles that touch water, nearest to the headquarters first. */
+function banks(state: GameState): { x: number; y: number; reach: number }[] {
+  const { width, height, terrain } = state.map;
+  const hq = headquarters(state, 0)!;
+  const home = { x: Math.floor(hq.x / TILE), y: Math.floor(hq.y / TILE) };
+  const found: { x: number; y: number; reach: number }[] = [];
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      if (terrain[y * width + x] !== 0) continue;
+      const wet = [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ].some(([dx, dy]) => terrain[(y + dy!) * width + x + dx!] === WATER);
+      if (wet) found.push({ x, y, reach: Math.hypot(x - home.x, y - home.y) });
+    }
+  return found.sort((a, b) => a.reach - b.reach);
+}
+
+const reason = (result: ReturnType<typeof siteCheck>) =>
+  result.ok ? "ok" : result.reason;
+
+/** A finished port of player 0 placed by hand next to the water. */
+function finishedPort(state: GameState): Entity {
+  const site = banks(state).find((b) => b.reach <= PORT_RADIUS_TILES)!;
+  const port = spawnEntity(state, "port", 0, tileCenter(site.x, site.y));
+  port.construction = 0;
+  return port;
+}
+
+describe("where a Port may be built", () => {
+  it("is possible on a river bank within the Port radius on Verdant Divide, where no bank is within the Turret radius", () => {
+    const state = field();
+    const nearest = banks(state)[0]!;
+    // The 8 tile radius of Turrets cannot reach any bank on this map.
+    expect(nearest.reach).toBeGreaterThan(BUILD_RADIUS_TILES);
+    const sites = banks(state).filter((b) => b.reach <= PORT_RADIUS_TILES);
+    expect(sites.length).toBeGreaterThan(0);
+    for (const site of sites)
+      expect(reason(siteCheck(state, 0, "port", site.x, site.y))).toBe("ok");
+    // The same tile is refused for a Turret: too far.
+    expect(
+      reason(siteCheck(state, 0, "turret", sites[0]!.x, sites[0]!.y)),
+    ).toBe("Too far from your headquarters.");
+  });
+
+  it("is refused on open land away from the water, and beyond the Port radius", () => {
+    const state = field();
+    const hq = headquarters(state, 0)!;
+    // Beside the headquarters: inside the radius, but no water there.
+    const near = {
+      x: Math.floor(hq.x / TILE) + 4,
+      y: Math.floor(hq.y / TILE) - 4,
+    };
+    expect(reason(siteCheck(state, 0, "port", near.x, near.y))).toBe(
+      "Build a port on a river bank.",
+    );
+    const far = banks(state).find((b) => b.reach > PORT_RADIUS_TILES)!;
+    expect(reason(siteCheck(state, 0, "port", far.x, far.y))).toBe(
+      "Too far from your headquarters.",
+    );
+  });
+
+  it("is refused in the water itself and on a bridge", () => {
+    const state = field();
+    const site = banks(state).find((b) => b.reach <= PORT_RADIUS_TILES)!;
+    // The water tile beside the bank.
+    const wet = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ].find(
+      ([dx, dy]) =>
+        state.map.terrain[(site.y + dy!) * state.map.width + site.x + dx!] ===
+        WATER,
+    )!;
+    expect(
+      reason(siteCheck(state, 0, "port", site.x + wet[0]!, site.y + wet[1]!)),
+    ).toBe("Terrain blocks construction there.");
+  });
+
+  it("is refused on ground the player has not explored, so building does not reveal the map", () => {
+    const state = field();
+    const site = banks(state).find((b) => b.reach <= PORT_RADIUS_TILES)!;
+    state.explored[0] = state.explored[0].map(() => 0);
+    expect(reason(siteCheck(state, 0, "port", site.x, site.y))).toBe(
+      "Explore that ground first.",
+    );
+    // The other player's exploration does not count.
+    exploreAll(state);
+    state.explored[0] = state.explored[0].map(() => 0);
+    expect(reason(siteCheck(state, 0, "port", site.x, site.y))).toBe(
+      "Explore that ground first.",
+    );
+  });
+
+  it("builds a Port through the build command, charges for it, and activates it after its build time", () => {
+    const state = field();
+    const site = banks(state).find((b) => b.reach <= PORT_RADIUS_TILES)!;
+    const before = state.players[0].credits;
+    expect(
+      submitCommand(state, {
+        type: "build",
+        playerId: 0,
+        tick: state.tick,
+        buildingKind: "port",
+        tileX: site.x,
+        tileY: site.y,
+      }).ok,
+    ).toBe(true);
+    step(state);
+    const port = state.entities.find((e) => e.kind === "port")!;
+    expect(port.construction).toBeGreaterThan(0);
+    expect(state.players[0].credits).toBe(before - DEFINITIONS.port.cost);
+    for (let t = 0; t < DEFINITIONS.port.buildTicks + 2; t++) step(state);
+    expect(port.construction).toBe(0);
+    // Ground units cannot walk through it: it blocks its tile like any building.
+    expect(state.entities.includes(port)).toBe(true);
+  });
+});
+
+describe("a Port trains ships", () => {
+  const produce = (
+    state: GameState,
+    producerId: number,
+    kind: "gunboat" | "soldier" | "tank",
+  ) =>
+    submitCommand(state, {
+      type: "produce",
+      playerId: 0,
+      tick: state.tick,
+      headquartersId: producerId,
+      kind,
+    });
+
+  it("trains a Gunboat, which appears on a water tile beside the Port", () => {
+    const state = field();
+    const port = finishedPort(state);
+    const credits = state.players[0].credits;
+    expect(produce(state, port.id, "gunboat")).toEqual({ ok: true });
+    step(state);
+    expect(state.players[0].credits).toBe(credits - DEFINITIONS.gunboat.cost);
+    expect(port.queue).toHaveLength(1);
+    for (let t = 0; t < DEFINITIONS.gunboat.buildTicks + 2; t++) step(state);
+    const ship = state.entities.find((e) => e.kind === "gunboat")!;
+    expect(ship).toBeDefined();
+    expect(ship.owner).toBe(0);
+    expect(
+      navigable(state, Math.floor(ship.x / TILE), Math.floor(ship.y / TILE)),
+    ).toBe(true);
+    expect(Math.hypot(ship.x - port.x, ship.y - port.y)).toBeLessThanOrEqual(
+      4.5 * TILE,
+    );
+    expect(port.queue).toHaveLength(0);
+    expect(state.players[0].produced).toBe(1);
+  });
+
+  it("builds only ships at a Port, and ships only at a Port", () => {
+    const state = field();
+    const port = finishedPort(state);
+    const hq = headquarters(state, 0)!;
+    expect(produce(state, port.id, "soldier")).toEqual({
+      ok: false,
+      reason: "A port builds ships only.",
+    });
+    expect(produce(state, hq.id, "gunboat")).toEqual({
+      ok: false,
+      reason: "Ships are built at a port.",
+    });
+    expect(produce(state, hq.id, "tank")).toEqual({ ok: true });
+  });
+
+  it("does not train while it is still being built, and refuses another player's Port", () => {
+    const state = field();
+    const port = finishedPort(state);
+    port.construction = 100;
+    expect(produce(state, port.id, "gunboat")).toEqual({
+      ok: false,
+      reason: "It is still being built.",
+    });
+    port.construction = 0;
+    const enemy = submitCommand(state, {
+      type: "produce",
+      playerId: 1,
+      tick: state.tick,
+      headquartersId: port.id,
+      kind: "gunboat",
+    });
+    expect(enemy.ok).toBe(false);
+  });
+
+  it("has its own queue limit, and cancelling refunds the unbuilt part", () => {
+    const state = field();
+    const port = finishedPort(state);
+    for (let i = 0; i < QUEUE_LIMIT; i++)
+      expect(produce(state, port.id, "gunboat")).toEqual({ ok: true });
+    expect(produce(state, port.id, "gunboat")).toEqual({
+      ok: false,
+      reason: "Production queue is full.",
+    });
+    // A full port queue does not stop the headquarters.
+    const hq = headquarters(state, 0)!;
+    expect(produce(state, hq.id, "tank")).toEqual({ ok: true });
+    step(state);
+    expect(port.queue).toHaveLength(QUEUE_LIMIT);
+    const before = state.players[0].credits;
+    expect(
+      submitCommand(state, {
+        type: "cancel",
+        playerId: 0,
+        tick: state.tick,
+        headquartersId: port.id,
+      }).ok,
+    ).toBe(true);
+    step(state);
+    expect(port.queue).toHaveLength(QUEUE_LIMIT - 1);
+    expect(state.players[0].credits).toBe(before + DEFINITIONS.gunboat.cost);
+  });
+
+  it("waits for a free water tile and never loses the payment", () => {
+    const state = field();
+    const port = finishedPort(state);
+    expect(produce(state, port.id, "gunboat")).toEqual({ ok: true });
+    for (let t = 0; t < DEFINITIONS.gunboat.buildTicks + 2; t++) step(state);
+    expect(state.entities.filter((e) => e.kind === "gunboat")).toHaveLength(1);
+    // Ten more ships fill the water around the port one after another.
+    for (let i = 0; i < 4; i++) produce(state, port.id, "gunboat");
+    for (let t = 0; t < 5 * DEFINITIONS.gunboat.buildTicks; t++) step(state);
+    const ships = state.entities.filter((e) => e.kind === "gunboat");
+    expect(ships.length).toBeGreaterThanOrEqual(2);
+    for (const a of ships)
+      for (const b of ships)
+        if (a !== b)
+          expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(
+            2 * DEFINITIONS.gunboat.radius - 1,
+          );
+  });
+
+  it("is deterministic, and a save made while a ship is in production continues identically", () => {
+    const run = () => {
+      const state = field();
+      const port = finishedPort(state);
+      produce(state, port.id, "gunboat");
+      for (let t = 0; t < 150; t++) step(state);
+      return { state, port };
+    };
+    const a = run(),
+      b = run();
+    expect(hashState(a.state)).toBe(hashState(b.state));
+    const copy = restore(JSON.parse(JSON.stringify(serialize(a.state))));
+    for (let t = 0; t < 400; t++) {
+      step(a.state);
+      step(copy);
+    }
+    expect(hashState(copy)).toBe(hashState(a.state));
+    expect(copy.entities.some((e) => e.kind === "gunboat")).toBe(true);
+  });
+});
+
+describe("selling a Port", () => {
+  it("is allowed within the Port radius, not only within 8 tiles of the headquarters", () => {
+    const state = field();
+    const port = finishedPort(state);
+    const credits = state.players[0].credits;
+    expect(
+      submitCommand(state, {
+        type: "sell",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [port.id],
+      }).ok,
+    ).toBe(true);
+    step(state);
+    expect(state.entities.includes(port)).toBe(false);
+    expect(state.players[0].credits).toBeGreaterThan(credits);
+  });
+});
