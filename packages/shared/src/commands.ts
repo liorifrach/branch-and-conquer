@@ -34,6 +34,7 @@ export type GameCommand =
       headquartersId: number;
       productionId: number;
       adjacentId: number;
+      direction: "up" | "down";
     })
   | (CommandBase & {
       type: "cancel";
