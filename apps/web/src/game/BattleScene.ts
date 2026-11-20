@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { createGame } from "@bac/simulation";
+import { createTutorialGame, Tutorial } from "@bac/computer-ai";
 import { DEFAULT_BATTLEFIELD } from "@bac/content";
 import { BattlefieldRenderer } from "../rendering/BattlefieldRenderer";
 import { BattlefieldInput } from "../input/BattlefieldInput";
@@ -27,6 +28,8 @@ export class BattleScene extends Phaser.Scene {
   private controls!: BattlefieldInput;
   private cameraController!: BattlefieldCamera;
   private readonly loop = new MatchLoop();
+  /** Which kind of match `restart` starts again. */
+  private mode: "skirmish" | "tutorial" = "skirmish";
   constructor() {
     super("battlefield");
   }
@@ -76,6 +79,31 @@ export class BattleScene extends Phaser.Scene {
   stepTicks(count: number): StepResult {
     return this.loop.stepTicks(count);
   }
+  /** The guided first match in progress, or null in a skirmish (#182). */
+  get tutorial(): Tutorial | null {
+    return this.loop.tutorial;
+  }
+  /** Whether the tutorial holds the battlefield still for an order. */
+  get holding(): boolean {
+    return this.loop.holding;
+  }
+  /**
+   * Starts the guided first match from the main menu. The tutorial always
+   * plays on the default battlefield, so every new player gets the same
+   * lesson; restarting it stays there.
+   */
+  startTutorial(): void {
+    this.mode = "tutorial";
+    this.reset(DEFAULT_BATTLEFIELD);
+    this.start();
+    view.message = "Tutorial: follow the card to learn the basics.";
+  }
+  /** Leaves the tutorial for a new, ordinary skirmish on `battlefield`. */
+  startSkirmish(battlefield: BattlefieldId = DEFAULT_BATTLEFIELD): void {
+    this.mode = "skirmish";
+    this.reset(battlefield);
+    this.start();
+  }
   start(battlefield?: BattlefieldId): void {
     if (
       battlefield &&
@@ -93,19 +121,27 @@ export class BattleScene extends Phaser.Scene {
   }
   /** Discards the current match and waits on the main menu. */
   returnToMenu(): void {
+    this.mode = "skirmish";
     this.reset();
     view.started = false;
     view.message = "Ready to take the field.";
   }
   private reset(battlefield = view.state.map.id ?? DEFAULT_BATTLEFIELD): void {
     view.inspectingResult = false;
-    view.state = createGame(matchSeed(), battlefield);
+    // A tutorial-origin run never counts as an ordinary skirmish.
+    view.practice = this.mode === "tutorial";
+    // The tutorial keeps createGame's fixed seed, so every new player gets
+    // the same lesson; an ordinary skirmish gets a fresh (or URL) seed.
+    view.state =
+      this.mode === "tutorial"
+        ? createTutorialGame(battlefield)
+        : createGame(matchSeed(), battlefield);
     view.selected = [];
     clearControlGroups();
     view.paused = false;
     view.attackMode = false;
     view.patrolMode = false;
-    this.loop.reset();
+    this.loop.reset(this.mode === "tutorial" ? new Tutorial(view.state) : null);
     resetDiagnostics();
     this.controls.reset();
     this.battlefieldRenderer.reset();

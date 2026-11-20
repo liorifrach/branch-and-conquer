@@ -214,3 +214,4 @@ export class SkirmishOpponent implements OpponentStrategy {
     return result;
   }
 }
+export * from "./tutorial";
