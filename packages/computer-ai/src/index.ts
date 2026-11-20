@@ -165,7 +165,6 @@ export class SkirmishOpponent implements OpponentStrategy {
     const air = helicopterCommands(
       seen,
       playerId,
-      hq,
       helicopters,
       !!threat,
       state.tick,
@@ -190,8 +189,8 @@ export class SkirmishOpponent implements OpponentStrategy {
             enemies,
           )
         : undefined;
-    // Guards hold their post, and helicopters on a raid or flying home keep
-    // their orders.
+    // Guards hold their post, and helicopters on a hunt or a raid keep their
+    // orders.
     const attackers = fighters.filter(
       (unit) => !defense?.guards.includes(unit) && !air.busy.includes(unit),
     );

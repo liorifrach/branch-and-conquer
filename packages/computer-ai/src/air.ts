@@ -1,11 +1,10 @@
 import {
-  TILE,
   type Entity,
   type GameCommand,
   type GameState,
   type PlayerId,
 } from "@bac/shared";
-import { distance, isAirborne, other } from "@bac/simulation";
+import { canTarget, distance, isAirborne, other } from "@bac/simulation";
 
 /**
  * How the computer opponent builds and flies Attack Helicopters (#328 phase
@@ -13,8 +12,6 @@ import { distance, isAirborne, other } from "@bac/simulation";
  * acts only through ordinary commands.
  */
 
-/** Below this share of its health a helicopter breaks off and flies home. */
-export const RETREAT_PERCENT = 40;
 /** Fighters it needs before it builds a helicopter on its own initiative. */
 const FIRST_HELICOPTER_FIGHTERS = 6;
 /**
@@ -53,68 +50,71 @@ export function desiredHelicopterCount(
   return Math.max(standard, Math.min(flyers, Math.ceil(fighters / 3)));
 }
 
-export function isDamaged(helicopter: Entity): boolean {
-  return helicopter.health * 100 < helicopter.maxHealth * RETREAT_PERCENT;
+/**
+ * The enemy flyers that can shoot a helicopter (other helicopters): what its
+ * helicopters hunt first. A flyer that cannot hit the air, such as the
+ * Anti-Tank Drone, is no threat to them and is left to the raid or assault.
+ */
+export function enemyAirThreats(
+  seen: Readonly<GameState>,
+  playerId: PlayerId,
+): Entity[] {
+  return seen.entities.filter(
+    (e) =>
+      e.owner === other(playerId) &&
+      e.health > 0 &&
+      isAirborne(e) &&
+      canTarget(e, { kind: "aircraft" }),
+  );
 }
 
 /**
- * Orders for its helicopters, and the ones they keep busy (they are left out
- * of the next assault so it does not overwrite them):
- * - a damaged helicopter flies back to the rally point and stays there as a
- *   defender (it is not sent on raids or assaults again);
- * - while its base is not threatened, idle healthy helicopters raid the
- *   enemy Harvester nearest to them that it can see.
- * Helicopters already attacking something keep their order.
+ * Orders for its idle helicopters, and the ones that are busy (attacking
+ * something), which the next assault leaves alone so it does not overwrite
+ * them. A damaged helicopter keeps fighting like any other unit. Every
+ * `RAID_INTERVAL` ticks its idle helicopters are sent, together:
+ * - to hunt the enemy helicopter nearest to them that it can see, first;
+ * - otherwise, while its base is not threatened, to raid the enemy
+ *   Harvester nearest to them that it can see.
+ * In a fight a helicopter also turns on any enemy helicopter within its
+ * sight by itself (`prioritizesAirThreats`, a simulation rule for both sides).
  */
 export function helicopterCommands(
   seen: Readonly<GameState>,
   playerId: PlayerId,
-  hq: Entity,
   helicopters: readonly Entity[],
   threatened: boolean,
   tick: number,
 ): { commands: GameCommand[]; busy: Entity[] } {
-  const commands: GameCommand[] = [];
-  const base = { playerId, tick };
-  const damaged = helicopters.filter(isDamaged);
-  const returning = damaged.filter(
-    (h) =>
-      distance(h, hq.rally) > 2 * TILE &&
-      !(
-        h.order.type === "move" &&
-        distance(h.order.destination, hq.rally) <= TILE
-      ),
-  );
-  if (returning.length)
-    commands.push({
-      ...base,
-      type: "move",
-      entityIds: returning.map((h) => h.id),
-      destination: { x: hq.rally.x, y: hq.rally.y },
-    });
-  const healthy = helicopters.filter((h) => !isDamaged(h));
-  const raiding = healthy.filter((h) => h.order.type === "attack");
-  const targets = seen.entities.filter(
-    (e) => e.owner === other(playerId) && e.kind === "harvester",
-  );
-  const idle = healthy.filter((h) => h.order.type === "idle");
-  if (
-    !threatened &&
-    tick % RAID_INTERVAL === 0 &&
-    idle.length &&
-    targets.length
-  ) {
-    const lead = idle[0]!;
-    const target = [...targets].sort(
+  const busy = helicopters.filter((h) => h.order.type === "attack");
+  const idle = helicopters.filter((h) => h.order.type === "idle");
+  if (tick % RAID_INTERVAL !== 0 || idle.length === 0)
+    return { commands: [], busy };
+  const lead = idle[0]!;
+  const nearest = (targets: Entity[]) =>
+    [...targets].sort(
       (a, b) => distance(a, lead) - distance(b, lead) || a.id - b.id,
-    )[0]!;
-    commands.push({
-      ...base,
-      type: "attack",
-      entityIds: idle.map((h) => h.id),
-      targetId: target.id,
-    });
-    raiding.push(...idle);
-  }
-  return { commands, busy: [...damaged, ...raiding] };
+    )[0];
+  const target =
+    nearest(enemyAirThreats(seen, playerId)) ??
+    (threatened
+      ? undefined
+      : nearest(
+          seen.entities.filter(
+            (e) => e.owner === other(playerId) && e.kind === "harvester",
+          ),
+        ));
+  if (!target) return { commands: [], busy };
+  return {
+    commands: [
+      {
+        playerId,
+        tick,
+        type: "attack",
+        entityIds: idle.map((h) => h.id),
+        targetId: target.id,
+      },
+    ],
+    busy: [...busy, ...idle],
+  };
 }

@@ -80,6 +80,12 @@ export interface UnitDefinition {
    */
   airDamagePercent?: number;
   /**
+   * Fights an enemy flyer that can shoot it, within its sight, before
+   * anything else its order asks, except a plain move. The order is kept, so
+   * it resumes once the threat is gone.
+   */
+  prioritizesAirThreats?: boolean;
+  /**
    * When this unit is destroyed it falls for `ticks` and then deals `damage`
    * to every ground entity, of either side, within `tileRadius` tiles.
    */

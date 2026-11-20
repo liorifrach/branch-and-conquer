@@ -96,10 +96,10 @@ describe("rocket splash", () => {
     const s = emptyGame();
     const target = place(s, "harvester", 1, 20, 12);
     const friend = place(s, "soldier", 0, 21, 12);
-    const enemyFlyer = place(s, "aircraft", 1, 20, 13);
-    enemyFlyer.maxHealth = enemyFlyer.health = 100000;
-    // Hold its fire, or its own rockets would hit the friendly Sentinel.
-    enemyFlyer.nextAttack = Number.MAX_SAFE_INTEGER;
+    // An Anti-Tank Drone: a flyer that cannot shoot the helicopter, so the
+    // helicopter keeps firing rockets at the target (an enemy helicopter
+    // would draw its fire instead, see "an enemy helicopter comes first").
+    const enemyFlyer = place(s, "anti-tank-drone", 1, 20, 13);
     const heli = place(s, "aircraft", 0, 16, 12);
     expect(attack(s, heli, target).ok).toBe(true);
     untilFirstShot(s, heli);
@@ -434,5 +434,71 @@ describe("air-to-air: the chin gun (#328 phase 2)", () => {
     expect(() => validateDefinitions(heli({ targets: ["ground"] }))).toThrow(
       "Invalid aircraft.airDamagePercent",
     );
+    expect(() =>
+      validateDefinitions(
+        heli({ targets: ["ground"], airDamagePercent: undefined }),
+      ),
+    ).toThrow("Invalid aircraft.prioritizesAirThreats");
+  });
+});
+
+describe("an enemy helicopter comes first (#328 phase 2)", () => {
+  /** A blue helicopter on a raid and a red one that arrives within its sight. */
+  function duel() {
+    const s = emptyGame();
+    const harvester = place(s, "harvester", 1, 30, 12);
+    harvester.maxHealth = harvester.health = 100000;
+    const heli = place(s, "aircraft", 0, 16, 12);
+    expect(attack(s, heli, harvester).ok).toBe(true);
+    const enemy = place(s, "aircraft", 1, 16, 16);
+    enemy.nextAttack = Number.MAX_SAFE_INTEGER;
+    return { s, harvester, heli, enemy };
+  }
+
+  it("breaks off a raid to fight it, keeping its order", () => {
+    const { s, harvester, heli, enemy } = duel();
+    for (let i = 0; i < 40; i++) step(s);
+    expect(enemy.health).toBeLessThan(enemy.maxHealth);
+    expect(harvester.health).toBe(harvester.maxHealth);
+    expect(heli.order).toEqual({ type: "attack", targetId: harvester.id });
+  });
+
+  it("goes back to the raid once the enemy helicopter is gone", () => {
+    const { s, harvester, enemy } = duel();
+    for (let i = 0; i < 10; i++) step(s);
+    enemy.health = 0;
+    for (let i = 0; i < 300; i++) step(s);
+    expect(harvester.health).toBeLessThan(harvester.maxHealth);
+  });
+
+  it("does not interrupt a plain move", () => {
+    const { s, heli, enemy } = duel();
+    submitCommand(s, {
+      type: "move",
+      playerId: 0,
+      tick: s.tick,
+      entityIds: [heli.id],
+      // Far enough that it is still flying after 40 ticks: once it arrives
+      // it is idle again and fights.
+      destination: tileCenter(2, 12),
+    });
+    for (let i = 0; i < 40; i++) step(s);
+    expect(heli.order.type).toBe("move");
+    expect(enemy.health).toBe(enemy.maxHealth);
+  });
+
+  it("ignores an enemy helicopter beyond its sight, and a Drone that cannot hit it", () => {
+    const s = emptyGame();
+    const harvester = place(s, "harvester", 1, 20, 12);
+    harvester.maxHealth = harvester.health = 100000;
+    const heli = place(s, "aircraft", 0, 16, 12);
+    expect(attack(s, heli, harvester).ok).toBe(true);
+    const far = place(s, "aircraft", 1, 16, 12 + 1 + HELI.vision / TILE + 4);
+    far.nextAttack = Number.MAX_SAFE_INTEGER;
+    const drone = place(s, "anti-tank-drone", 1, 16, 14);
+    for (let i = 0; i < 40; i++) step(s);
+    expect(harvester.health).toBeLessThan(harvester.maxHealth);
+    expect(far.health).toBe(far.maxHealth);
+    expect(drone.health).toBe(drone.maxHealth);
   });
 });

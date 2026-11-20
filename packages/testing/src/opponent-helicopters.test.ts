@@ -3,7 +3,6 @@ import {
   desiredHelicopterCount,
   FIRST_HELICOPTER_TICK,
   helicopterCommands,
-  RETREAT_PERCENT,
   SkirmishOpponent,
 } from "@bac/computer-ai";
 import { tileCenter } from "@bac/content";
@@ -114,11 +113,10 @@ function raid(tick: number) {
   return { s, hq, helicopter, harvester };
 }
 
-const plan = (s: GameState, hq: Entity, threatened = false) =>
+const plan = (s: GameState, _hq: Entity, threatened = false) =>
   helicopterCommands(
     observe(s, RED),
     RED,
-    hq,
     s.entities.filter((e) => e.owner === RED && e.kind === "aircraft"),
     threatened,
     s.tick,
@@ -150,22 +148,42 @@ describe("how the opponent flies its helicopters", () => {
     expect(plan(s, hq, true).commands).toEqual([]);
   });
 
-  it("flies a damaged helicopter home and keeps it out of raids and assaults", () => {
+  it("keeps a damaged helicopter fighting instead of sending it home", () => {
+    const { s, hq, helicopter, harvester } = raid(2000);
+    helicopter.health = 20;
+    expect(plan(s, hq).commands).toEqual([
+      expect.objectContaining({ type: "attack", targetId: harvester.id }),
+    ]);
+  });
+
+  it("hunts an enemy helicopter it can see before it raids a Harvester", () => {
     const { s, hq, helicopter } = raid(2000);
-    helicopter.x = tileCenter(30, 22).x;
-    helicopter.y = tileCenter(30, 22).y;
-    helicopter.health = Math.floor(
-      (helicopter.maxHealth * RETREAT_PERCENT) / 100 - 1,
-    );
+    const enemy = spawnEntity(s, "aircraft", 0, tileCenter(40, 30));
     const { commands, busy } = plan(s, hq);
     expect(commands).toEqual([
       expect.objectContaining({
-        type: "move",
+        type: "attack",
         entityIds: [helicopter.id],
-        destination: { x: hq.rally.x, y: hq.rally.y },
+        targetId: enemy.id,
       }),
     ]);
-    expect(busy).toContain(helicopter);
+    expect(busy).toEqual([helicopter]);
     expect(allAccepted(s)).toBe(true);
+  });
+
+  it("hunts an enemy helicopter even while its base is threatened", () => {
+    const { s, hq } = raid(2000);
+    const enemy = spawnEntity(s, "aircraft", 0, tileCenter(40, 30));
+    expect(plan(s, hq, true).commands).toEqual([
+      expect.objectContaining({ type: "attack", targetId: enemy.id }),
+    ]);
+  });
+
+  it("does not hunt an Anti-Tank Drone, which cannot shoot a helicopter", () => {
+    const { s, hq, harvester } = raid(2000);
+    spawnEntity(s, "anti-tank-drone", 0, tileCenter(40, 30));
+    expect(plan(s, hq).commands).toEqual([
+      expect.objectContaining({ type: "attack", targetId: harvester.id }),
+    ]);
   });
 });

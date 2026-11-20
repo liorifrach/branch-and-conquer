@@ -117,6 +117,13 @@ export function validateDefinitions(
     )
       throw new Error(`Invalid ${kind}.airDamagePercent`);
     if (
+      definition.prioritizesAirThreats !== undefined &&
+      (typeof definition.prioritizesAirThreats !== "boolean" ||
+        definition.damage <= 0 ||
+        !(definition.targets ?? layers).includes("air"))
+    )
+      throw new Error(`Invalid ${kind}.prioritizesAirThreats`);
+    if (
       definition.evadesAirstrikes !== undefined &&
       typeof definition.evadesAirstrikes !== "boolean"
     )
