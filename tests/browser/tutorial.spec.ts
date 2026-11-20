@@ -376,3 +376,89 @@ test("always teaches on the default battlefield; a fresh skirmish uses the chose
   expect(await map()).toBe("copper-spring");
   expect((await state(page)).players[0].credits).toBe(360);
 });
+
+test("keeps tutorial-origin results out of personal bests; a fresh skirmish records", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.evaluate(() => localStorage.removeItem("bac-records"));
+  const records = () =>
+    page.evaluate(() => localStorage.getItem("bac-records"));
+  const count = async () => JSON.parse((await records()) ?? "[]").length;
+  const note = page.locator("#result-bests-practice");
+  /** Staged victory: Red's headquarters falls, and the match ends. */
+  const win = async () => {
+    await page.evaluate(async () => {
+      const path = "/src/game/session.ts";
+      const { view } = (await import(
+        /* @vite-ignore */ path
+      )) as typeof import("../../apps/web/src/game/session");
+      view.state.entities.find(
+        (e) => e.owner === 1 && e.kind === "headquarters",
+      )!.health = 0;
+      window.__BAC__!.advance(5);
+    });
+    await expect(page.locator("#result-screen")).toBeVisible();
+  };
+  const finishTutorial = () =>
+    page.evaluate(async () => {
+      const path = "/src/game/create-renderer.ts";
+      const { battle } = (await import(
+        /* @vite-ignore */ path
+      )) as typeof import("../../apps/web/src/game/create-renderer");
+      Object.assign(battle.tutorial!, { index: 6 });
+    });
+
+  // An ordinary skirmish victory is recorded.
+  await page.getByRole("button", { name: /^Start skirmish/ }).click();
+  await win();
+  await expect(note).toBeHidden();
+  expect(await count()).toBe(1);
+  const ordinary = await records();
+
+  // A tutorial victory before the lessons are done: nothing is recorded.
+  await page.locator("#result-menu").click();
+  await page
+    .getByRole("button", { name: "New here? Play the tutorial" })
+    .click();
+  await expectHolding(page, 1);
+  await page.evaluate(async () => {
+    const path = "/src/game/session.ts";
+    const { view, issue } = (await import(
+      /* @vite-ignore */ path
+    )) as typeof import("../../apps/web/src/game/session");
+    issue({
+      type: "harvest",
+      entityIds: view.state.entities
+        .filter((e) => e.owner === 0 && e.kind === "harvester")
+        .map((e) => e.id),
+      depositId: view.state.map.deposits[0]!.id,
+    });
+  });
+  await win();
+  await expect(note).toBeVisible();
+  expect(await records()).toBe(ordinary);
+
+  // Play again restarts the tutorial; a victory after finishing it and
+  // choosing "Keep playing this match" is still not recorded.
+  await page.locator("#restart").click();
+  await expectHolding(page, 1);
+  await finishTutorial();
+  await card(page)
+    .getByRole("button", { name: /Keep playing this match/ })
+    .click();
+  await win();
+  await expect(note).toBeVisible();
+  expect(await records()).toBe(ordinary);
+
+  // A fresh skirmish from the last card records normally again.
+  await page.locator("#restart").click();
+  await expectHolding(page, 1);
+  await finishTutorial();
+  await card(page)
+    .getByRole("button", { name: "Start a fresh skirmish" })
+    .click();
+  await win();
+  await expect(note).toBeHidden();
+  expect(await count()).toBe(2);
+});

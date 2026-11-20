@@ -127,6 +127,8 @@ export class BattleScene extends Phaser.Scene {
   }
   private reset(battlefield = view.state.map.id ?? DEFAULT_BATTLEFIELD): void {
     view.inspectingResult = false;
+    // A tutorial-origin run never counts as an ordinary skirmish.
+    view.practice = this.mode === "tutorial";
     view.state =
       this.mode === "tutorial"
         ? createTutorialGame(battlefield)
