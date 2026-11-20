@@ -34,9 +34,25 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "sell") return sellEntities(state, command);
   if (command.type === "return-cargo")
     return applyReturnCargo(state, command.playerId, command.harvesterId);
-  if (command.type === "produce" || command.type === "cancel") {
+  if (
+    command.type === "produce" ||
+    command.type === "cancel" ||
+    command.type === "reorder-production"
+  ) {
     const hq = headquarters(state, command.playerId);
     if (!hq || hq.id !== command.headquartersId) return;
+    if (command.type === "reorder-production") {
+      const index = hq.queue.findIndex((item) => item.id === command.productionId);
+      const adjacent = hq.queue.findIndex((item) => item.id === command.adjacentId);
+      // Recheck when applied: an earlier command may have changed this queue.
+      if (index < 1 || adjacent < 1 || Math.abs(index - adjacent) !== 1)
+        return;
+      [hq.queue[index], hq.queue[adjacent]] = [
+        hq.queue[adjacent]!,
+        hq.queue[index]!,
+      ];
+      return;
+    }
     if (command.type === "cancel") {
       const index =
         command.productionId === undefined
