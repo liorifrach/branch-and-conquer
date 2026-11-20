@@ -3,6 +3,7 @@ import type { Entity, GameState, Order, Point } from "@bac/shared";
 import { tileOf } from "../buildings/occupancy";
 import { setOrder } from "../orders";
 import { walkable } from "../pathfinding";
+import { isAirborne } from "../targeting";
 import { move } from "./movement";
 
 type PatrolOrder = Extract<Order, { type: "patrol" }>;
@@ -17,9 +18,12 @@ export function advancePatrol(
   entity: Entity,
   order: PatrolOrder,
 ): void {
+  // A flyer patrols over anything, so a rock or building endpoint is fine; a
+  // ground unit's patrol ends when an endpoint is no longer walkable.
+  const flies = isAirborne(entity);
   if (
-    !isWalkable(state, order.origin) ||
-    !isWalkable(state, order.destination)
+    !flies &&
+    (!isWalkable(state, order.origin) || !isWalkable(state, order.destination))
   ) {
     setOrder(entity, { type: "idle" });
     return;
@@ -33,7 +37,8 @@ export function advancePatrol(
   // queueing for the same exact point.
   if (current.tileX === goal.tileX && current.tileY === goal.tileY) {
     setOrder(entity, { ...order, returning: !order.returning });
-  } else if (!entity.path.length && entity.blockedTicks === 0) {
+  } else if (!flies && !entity.path.length && entity.blockedTicks === 0) {
+    // No route left. A flyer never has a path, so this never ends its patrol.
     setOrder(entity, { type: "idle" });
   }
 }

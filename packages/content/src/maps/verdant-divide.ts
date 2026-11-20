@@ -1,11 +1,13 @@
 import type { Battlefield } from "@bac/shared";
 import { tileCenter } from "../coordinates";
 
-export const TERRAIN_OPEN = 0;
-export const TERRAIN_ROCK = 1;
-export const TERRAIN_WATER = 2;
-export const TERRAIN_BRIDGE = 3;
-export const TERRAIN_FOREST = 4;
+import {
+  TERRAIN_OPEN,
+  TERRAIN_ROCK,
+  TERRAIN_WATER,
+  TERRAIN_BRIDGE,
+  TERRAIN_FOREST,
+} from "./terrain";
 
 /**
  * Fixed competitive 72x48 Red Alert-inspired battlefield:

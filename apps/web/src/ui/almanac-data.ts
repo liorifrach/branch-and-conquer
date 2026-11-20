@@ -8,6 +8,7 @@ import {
 } from "@bac/shared";
 import {
   ARMOR_LABELS,
+  DRONE_INFANTRY_IMPACT,
   BUILD_RADIUS_TILES,
   DAMAGE_PERCENT,
   DEFINITIONS,
@@ -58,9 +59,11 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "Your core fighter. Cheap and quick to build: mass them to attack, hold ground or escort Harvesters.",
   tank: "Your heavy hitter. Costs over three times as much as a Sentinel and takes three times as long to build, but takes much more damage and lands far heavier shots: lead an assault with it, or break a turret.",
   "anti-tank-drone":
-    "Flies over terrain. Select it separately and right-click an enemy Tank to commit it. The drone is consumed on contact.",
+    "Flies over terrain. Right-click an enemy Tank for a single-target hit, or an enemy Sentinel, Shielded Sentinel or Medic to hit a cluster of infantry. The drone is consumed on contact.",
   "shielded-sentinel":
     "A durable Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
+  aircraft:
+    "A fast raider that flies over rocks, buildings and ground units. It hits ground targets only, so use it to strike Harvesters and slip away. Sentinels and Turrets can shoot it down; a Sniper Tower and the Artillery cannot, and mines and airstrikes miss it.",
   artillery:
     "A mobile siege gun that can hit the enemy base from friendly territory. Right-click an enemy to prioritize it during the long reload cycle.",
   medic:
@@ -132,7 +135,18 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   let note: string | undefined;
   const dps = damagePerSecond(kind);
 
-  if (dps !== undefined) {
+  if (def.behavior === "intercept") {
+    headline.push({
+      label: "Infantry impact",
+      value: `${DRONE_INFANTRY_IMPACT.directFraction * 100}% max health`,
+    });
+    details.push({
+      label: "Infantry splash",
+      value: `${DRONE_INFANTRY_IMPACT.splashFraction * 100}% max health each, up to ${DRONE_INFANTRY_IMPACT.maxNeighbors} additional enemies`,
+    });
+    note =
+      "An infantry impact can hit nearby observed enemy infantry on the same tile or any adjoining tile, including diagonals. Shields absorb damage first.";
+  } else if (dps !== undefined) {
     headline.push(
       { label: "Damage / s", value: oneDecimal(dps) },
       { label: "Range", value: tiles(def.range) },
