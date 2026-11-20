@@ -155,7 +155,11 @@ export function helicopterCommands(
       ? undefined
       : pick(
           seen.entities.filter(
-            (e) => e.owner === other(playerId) && e.kind === "harvester",
+            // Any gatherer (the Harvester and the Heavy Harvester), by its
+            // behavior rather than a kind list.
+            (e) =>
+              e.owner === other(playerId) &&
+              DEFINITIONS[e.kind].behavior === "harvest",
           ),
         ));
   if (!target) return { commands: [], busy };

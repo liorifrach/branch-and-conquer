@@ -257,3 +257,17 @@ describe("smarter raids: it avoids targets it sees are defended", () => {
     ]);
   });
 });
+
+describe("raids on every kind of gatherer", () => {
+  it("raids a Heavy Harvester too", () => {
+    const { s, hq, harvester } = raid(2000);
+    s.entities = s.entities.filter(
+      (e) => e.kind !== "harvester" || e.owner === RED,
+    );
+    const heavy = spawnEntity(s, "heavy-harvester", 0, tileCenter(30, 20));
+    expect(harvester.kind).toBe("harvester");
+    expect(plan(s, hq).commands).toEqual([
+      expect.objectContaining({ type: "attack", targetId: heavy.id }),
+    ]);
+  });
+});
