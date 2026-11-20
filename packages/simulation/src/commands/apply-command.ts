@@ -16,6 +16,7 @@ import { placeMine } from "../systems/mines";
 import { scheduleAirstrike } from "../systems/airstrikes";
 import { cancelBuilding, placeBuilding } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
+import { canTarget } from "../targeting";
 import { startRepair } from "../buildings/repair";
 import { startResearch } from "../research";
 import { sellEntities } from "./sell";
@@ -84,10 +85,12 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       case "stop":
         setOrder(entity, { type: "idle" });
         break;
-      case "attack":
-        if (canAttack(entity.kind))
+      case "attack": {
+        const target = state.entities.find((e) => e.id === command.targetId);
+        if (canAttack(entity.kind) && (!target || canTarget(entity, target)))
           setOrder(entity, { type: "attack", targetId: command.targetId });
         break;
+      }
       case "escort":
         setOrder(entity, { type: "escort", targetId: command.targetId });
         break;
