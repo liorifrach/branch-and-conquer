@@ -11,7 +11,8 @@ import { exploreBattlefield } from "./fog";
  * faces west, which is how every Red Artillery leaves its headquarters.
  * This samples the Phaser image actually drawn for one Artillery per team
  * while its facing sweeps all eight compass directions, including a turn
- * back east after facing west on the same sprite.
+ * back east after facing west on the same sprite, and due north or south
+ * after each side (it keeps the side it showed).
  */
 test("Artillery stays upright on both teams and faces its heading", async ({
   page,
@@ -91,12 +92,16 @@ test("Artillery stays upright on both teams and faces its heading", async ({
       ["south-east", Math.PI / 4],
       ["south-west", (3 * Math.PI) / 4],
       ["west", Math.PI],
+      ["north after west", -Math.PI / 2],
       ["north-west", (-3 * Math.PI) / 4],
       ["north-east", -Math.PI / 4],
-      ["south", Math.PI / 2],
+      ["south after east", Math.PI / 2],
       ["north", -Math.PI / 2],
       ["east again", 0],
     ] as const;
+    // Due north or south has no horizontal heading: the sprite keeps the
+    // side it last showed instead of flipping (orientation.ts's dead zone).
+    const lastSide = new Map<number, number>();
     const result = [];
     for (const [name, facing] of headings) {
       for (const unit of artillery) if (facing !== null) unit.facing = facing;
@@ -105,13 +110,13 @@ test("Artillery stays upright on both teams and faces its heading", async ({
       for (const unit of artillery) {
         const drawnPose = pose(image(unit.owner as 0 | 1, unit.x, unit.y));
         const east = Math.cos(unit.facing);
+        if (Math.abs(east) >= 0.1) lastSide.set(unit.id, Math.sign(east));
         result.push({
           owner: unit.owner,
           heading: name,
           upright: Number(drawnPose.upright.toFixed(3)),
-          // Pure north/south has no horizontal heading to match.
-          forward: Math.abs(east) < 0.1 ? null : drawnPose.forward,
-          expectedForward: Math.abs(east) < 0.1 ? null : Math.sign(east),
+          forward: drawnPose.forward,
+          expectedForward: lastSide.get(unit.id),
         });
       }
     }
