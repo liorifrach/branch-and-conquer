@@ -39,6 +39,29 @@ describe("Sniper Tower target priority", () => {
     ).toBe(near.id);
   });
 
+  test("an actual tower shot follows the chosen armor priority", () => {
+    const { state, tower, far } = fixture();
+    expect(
+      submitCommand(state, {
+        type: "sniper-priority",
+        playerId: 0,
+        tick: state.tick,
+        buildingId: tower.id,
+        priority: "heavy",
+      }),
+    ).toEqual({ ok: true });
+    step(state);
+    expect(tower.sniperTargetPriority).toBe("heavy");
+    expect(
+      state.events.some(
+        (event) =>
+          event.type === "shot" &&
+          event.entityId === tower.id &&
+          event.hit?.targetId === far.id,
+      ),
+    ).toBe(true);
+  });
+
   test("command validates ownership, value, and kind and persists through replay", () => {
     const { state, tower } = fixture();
     const command = {
