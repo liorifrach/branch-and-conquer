@@ -13,7 +13,7 @@ export function resultScreen(): string {
     ({ key, label }) =>
       `<tr><th scope="row">${label}</th><td id="result-you-${key}">0</td><td id="result-red-${key}">0</td></tr>`,
   ).join("");
-  return `<div id="result-screen" class="screen-overlay" hidden><section class="start-card"><span class="eyebrow">SKIRMISH COMPLETE</span><h2 id="result-title">Victory.</h2><p id="result-description"></p><p class="result-time">Match time <strong id="result-time">00:00</strong></p><table class="result-summary"><caption>Match summary</caption><thead><tr><td></td><th scope="col">You (Blue)</th><th scope="col">Red</th></tr></thead><tbody>${rows}</tbody></table>${personalBestsBlock()}<button id="restart" class="primary-button">Play again <span>↗</span></button><button id="inspect-battlefield" class="secondary-button result-menu" type="button">Inspect battlefield</button><button id="result-menu" class="secondary-button result-menu">Main menu</button></section></div>`;
+  return `<div id="result-screen" class="screen-overlay" hidden><section class="start-card"><span id="result-eyebrow" class="eyebrow">SKIRMISH COMPLETE</span><h2 id="result-title">Victory.</h2><p id="result-description"></p><p class="result-time">Match time <strong id="result-time">00:00</strong></p><table class="result-summary"><caption>Match summary</caption><thead><tr><td></td><th scope="col">You (Blue)</th><th scope="col">Red</th></tr></thead><tbody>${rows}</tbody></table>${personalBestsBlock()}<button id="restart" class="primary-button">Play again <span>↗</span></button><button id="inspect-battlefield" class="secondary-button result-menu" type="button">Inspect battlefield</button><button id="result-menu" class="secondary-button result-menu">Main menu</button></section></div>`;
 }
 
 export function bindResultInspection(): void {
@@ -53,6 +53,10 @@ export function showResult(state: GameState): void {
   $("return-to-results").hidden = true;
   document.querySelector<HTMLElement>(".sidebar")!.inert = false;
   $("result-screen").hidden = false;
+  // A tutorial-origin match is practice, not a competitive result (#297).
+  $("result-eyebrow").textContent = view.practice
+    ? "PRACTICE MATCH COMPLETE"
+    : "SKIRMISH COMPLETE";
   $("result-title").textContent =
     state.outcome === "blue"
       ? "Victory."
