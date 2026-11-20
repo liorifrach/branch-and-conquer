@@ -4,6 +4,7 @@ import { soldierDefinition } from "./soldier";
 import { artilleryDefinition } from "./artillery";
 import { tankDefinition } from "./tank";
 import { shieldedSentinelDefinition } from "./shielded-sentinel";
+import { aircraftDefinition } from "./aircraft";
 import { harvesterDefinition } from "./harvester";
 import { turretDefinition } from "./turret";
 import { sniperTowerDefinition } from "./sniper-tower";
@@ -16,6 +17,7 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   tank: tankDefinition,
   "anti-tank-drone": antiTankDroneDefinition,
   "shielded-sentinel": shieldedSentinelDefinition,
+  aircraft: aircraftDefinition,
   harvester: harvesterDefinition,
   turret: turretDefinition,
   "sniper-tower": sniperTowerDefinition,
