@@ -23,4 +23,7 @@ export const rpgSoldierDefinition: UnitDefinition = {
   shield: 0,
   armor: "light",
   weapon: "cannon",
+  // Rockets fly at ground targets only (#131): no aircraft or drones. Which
+  // ground targets it may pick or be ordered at is its TARGET_RULES entry.
+  targets: ["ground"],
 };

@@ -1,12 +1,7 @@
 import Phaser from "phaser";
 import type { Point } from "@bac/shared";
-import { canAttack, DEFINITIONS, isDroneTarget } from "@bac/content";
-import {
-  distance,
-  isBuilding,
-  isUnit,
-  orderTargetCheck,
-} from "@bac/simulation";
+import { canAttack, DEFINITIONS } from "@bac/content";
+import { distance, isBuilding, isUnit } from "@bac/simulation";
 import {
   cancelPlacement,
   handlePlacementClick,
@@ -16,7 +11,9 @@ import {
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { view, issue, observed } from "../game/session";
 import { onSilhouette } from "../art/units3d";
+import { altitudeOf } from "../art/presentation";
 import { pickAt } from "./pick";
+import { planEnemyClick } from "./attack-orders";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
 import { selectArmy, selectedUnits, stopSelected } from "./selection";
@@ -326,7 +323,9 @@ export class BattlefieldInput {
       const ids = view.state.entities
         .filter((e) => {
           if (e.owner !== 0 || !isUnit(e)) return false;
-          if (contains(e.x * scale, e.y * scale)) return true;
+          // A flyer is selected by its drawn body, not its ground shadow.
+          if (contains(e.x * scale, e.y * scale - altitudeOf(e.kind)))
+            return true;
           const body = e.kind === "anti-tank-drone" && this.spriteFor(e.id);
           return !!body && contains(body.x, body.y);
         })
@@ -397,6 +396,7 @@ export class BattlefieldInput {
         this.marker = { x: world.x, y: world.y, tick: view.state.tick };
       return;
     }
+    const plan = planEnemyClick(soldiers, target, 0);
     if (
       start.button === 2 &&
       !view.attackMode &&
@@ -410,46 +410,30 @@ export class BattlefieldInput {
         entityIds: escorts.map((e) => e.id),
         targetId: target.id,
       });
-    } else if (
-      !p.event.shiftKey &&
-      target &&
-      target.owner !== 0 &&
-      soldiers.length
-    ) {
-      const eligible = soldiers.filter(
-        (e) =>
-          DEFINITIONS[e.kind].behavior !== "intercept" ||
-          isDroneTarget(target.kind),
-      );
-      // Units whose weapon cannot be ordered at this target (an RPG soldier
-      // and enemy infantry) walk with the rest instead: an attack-move to the
-      // target lets them engage only what they may fire at on the way.
-      const refusal = eligible
-        .map((e) => orderTargetCheck(e.kind, target.kind))
-        .find((check) => !check.ok);
-      const attackers = eligible.filter(
-          (e) => orderTargetCheck(e.kind, target.kind).ok,
-        ),
-        followers = eligible.filter((e) => !attackers.includes(e));
-      if (!eligible.length)
-        view.message = "Choose an enemy Tank or infantry unit for the drone.";
-      else if (!attackers.length) {
-        if (refusal && !refusal.ok) view.message = refusal.reason;
-        view.attackMode = false;
-        return;
-      } else {
+    } else if (!p.event.shiftKey && target && plan.type === "attack") {
+      issue({
+        type: "attack",
+        entityIds: plan.attackers.map((e) => e.id),
+        targetId: target.id,
+      });
+      // Units whose weapon reaches the target's layer but whose target rule
+      // refuses it (an RPG soldier and enemy infantry) walk with the rest: an
+      // attack-move to the target lets them engage only what they may fire at.
+      if (plan.followers.length)
         issue({
-          type: "attack",
-          entityIds: attackers.map((e) => e.id),
-          targetId: target.id,
+          type: "attack-move",
+          entityIds: plan.followers.map((e) => e.id),
+          destination: { x: target.x, y: target.y },
         });
-        if (followers.length)
-          issue({
-            type: "attack-move",
-            entityIds: followers.map((e) => e.id),
-            destination: { x: target.x, y: target.y },
-          });
-      }
+    } else if (!p.event.shiftKey && plan.type === "refuse") {
+      // Nothing selected can hit that enemy, so issue no order at all. A
+      // Shift-click is a queued waypoint, not an attack, so it is not refused.
+      view.message =
+        plan.reason ??
+        (soldiers.every((e) => DEFINITIONS[e.kind].behavior === "intercept")
+          ? "Choose an enemy Tank or infantry unit for the drone."
+          : "Selected units cannot hit that target.");
+      return;
     } else {
       const deposit = observed().map.deposits.find(
         (d) => distance(d, destination) < 1600 && d.amount > 0,

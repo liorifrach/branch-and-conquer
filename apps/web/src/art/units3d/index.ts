@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import type { EntityKind, PlayerId, Point } from "@bac/shared";
 import { WORLD_TO_SCREEN } from "../../rendering/metrics";
+import { altitudeOf } from "../presentation";
 import { DIRECTIONS, directionFrame } from "./direction";
 import harvester0 from "./harvester-0.png";
 import harvester1 from "./harvester-1.png";
@@ -195,6 +196,10 @@ export function clickDistance(
   entity: Point & { kind: EntityKind },
   point: Point,
 ): number {
+  // A flyer's body is drawn above its position: measure to the body.
+  const lift = altitudeOf(entity.kind) / WORLD_TO_SCREEN;
+  if (lift > 0)
+    return Math.hypot(point.x - entity.x, point.y - (entity.y - lift));
   const sheet = SHEETS[entity.kind];
   const body = sheet?.standing
     ? (sheet.height * BODY_SHARE) / WORLD_TO_SCREEN

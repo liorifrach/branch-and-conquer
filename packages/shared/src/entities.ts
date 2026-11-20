@@ -7,6 +7,7 @@ export type EntityKind =
   | "tank"
   | "anti-tank-drone"
   | "shielded-sentinel"
+  | "aircraft"
   | "harvester"
   | "turret"
   | "sniper-tower"
@@ -35,7 +36,6 @@ export interface UnitDefinition {
   name: string;
   description: string;
   category: "unit" | "building";
-  layer?: Layer;
   /** `defense` fires at enemies in range and never moves. */
   behavior: "combat" | "harvest" | "stationary" | "defense" | "intercept";
   health: number;
@@ -53,6 +53,16 @@ export interface UnitDefinition {
    */
   vision: number;
   shield: number;
+  /** Where the entity is: `ground` (the default) or `air`. */
+  layer?: Layer;
+  /** Layers this entity's weapon can hit. Defaults to both. */
+  targets?: readonly Layer[];
+  /**
+   * Airstrike missiles pass it by. An airstrike hits every entity on a tile
+   * except the headquarters, so this is set only where that is the intended
+   * rule (the Aircraft); a flyer without it, like the Anti-Tank Drone, is hit.
+   */
+  evadesAirstrikes?: boolean;
   /**
    * A long-range weapon whose range exceeds its sight: it fires only at
    * enemies that one of its owner's units or buildings currently sees.

@@ -9,8 +9,11 @@ import {
   validateTargetRules,
 } from "@bac/content";
 import {
+  autoTargetable,
+  canTarget,
   createGame,
   hashState,
+  orderTargetCheck,
   headquarters,
   restore,
   serialize,
@@ -293,23 +296,22 @@ describe("RPG soldier", () => {
     }
   });
 
-  it("never fires at the airborne anti-tank drone, by itself or when ordered", () => {
-    expect(targetClass("anti-tank-drone")).toBe("air");
-    for (const owner of [0, 1] as const) {
-      const { state, launcher } = field(owner);
-      const drone = spawnNear(
-        state,
-        "anti-tank-drone",
-        other(owner),
-        launcher,
-        2000,
-      );
-      expect(order(state, owner, [launcher.id], drone.id)).toEqual({
-        ok: false,
-        reason,
-      });
-      for (let i = 0; i < 30; i++) step(state);
-      expect(drone.health, `owner ${owner}`).toBe(drone.maxHealth);
+  it("never fires at a flying unit (aircraft or drone), by itself or when ordered", () => {
+    for (const kind of ["aircraft", "anti-tank-drone"] as const) {
+      expect(targetClass(kind)).toBe("air");
+      for (const owner of [0, 1] as const) {
+        const { state, launcher } = field(owner);
+        const flyer = spawnNear(state, kind, other(owner), launcher, 2000);
+        flyer.order = { type: "idle" };
+        flyer.nextAttack = 1_000_000;
+        // The layer rule (#131) refuses it before the RPG's own rule.
+        expect(order(state, owner, [launcher.id], flyer.id)).toEqual({
+          ok: false,
+          reason: "Selected units cannot hit that target.",
+        });
+        for (let i = 0; i < 30; i++) step(state);
+        expect(flyer.health, `${kind}, owner ${owner}`).toBe(flyer.maxHealth);
+      }
     }
   });
 
@@ -350,6 +352,38 @@ describe("RPG soldier", () => {
     const restored = restore(serialize(resumed));
     for (let i = 40; i < 90; i++) step(restored);
     expect(hashState(restored)).toBe(hashState(continuous));
+  });
+
+  it("decides every kind as a target, by itself and when ordered, from one complete table", () => {
+    // Typed over EntityKind, so a new kind fails the typecheck until it has a
+    // row. Both shared rules decide: the layer rule (#131) and TARGET_RULES.
+    const TABLE: Record<EntityKind, { auto: boolean; ordered: boolean }> = {
+      tank: { auto: true, ordered: true },
+      artillery: { auto: true, ordered: true },
+      harvester: { auto: true, ordered: true },
+      headquarters: { auto: false, ordered: true },
+      turret: { auto: false, ordered: true },
+      "sniper-tower": { auto: false, ordered: true },
+      soldier: { auto: false, ordered: false },
+      "shielded-sentinel": { auto: false, ordered: false },
+      medic: { auto: false, ordered: false },
+      "rpg-soldier": { auto: false, ordered: false },
+      aircraft: { auto: false, ordered: false },
+      "anti-tank-drone": { auto: false, ordered: false },
+    };
+    expect(Object.keys(TABLE).sort()).toEqual(
+      (Object.keys(DEFINITIONS) as EntityKind[]).sort(),
+    );
+    for (const [kind, row] of Object.entries(TABLE) as [
+      EntityKind,
+      { auto: boolean; ordered: boolean },
+    ][]) {
+      const layer = canTarget({ kind: "rpg-soldier" }, { kind });
+      expect(layer && autoTargetable("rpg-soldier", kind), kind).toBe(row.auto);
+      expect(layer && orderTargetCheck("rpg-soldier", kind).ok, kind).toBe(
+        row.ordered,
+      );
+    }
   });
 
   it("rejects target rules without a weapon, a reason, or with automatic targets that cannot be ordered", () => {
