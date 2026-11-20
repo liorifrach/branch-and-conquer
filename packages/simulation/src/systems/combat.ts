@@ -1,5 +1,11 @@
 import type { DamageObserver } from "../entities";
-import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
+import {
+  TILE,
+  type Entity,
+  type GameState,
+  type Point,
+  type SniperTargetPriority,
+} from "@bac/shared";
 import { applyDamage, escortTarget } from "../entities";
 import { DEFINITIONS } from "@bac/content";
 import { distance } from "../geometry";
@@ -27,6 +33,7 @@ export function nearestEnemy(
   state: GameState,
   entity: Entity,
   range: number,
+  priority: SniperTargetPriority = "nearest",
 ): Entity | undefined {
   const weapon = DEFINITIONS[entity.kind].range;
   return state.entities
@@ -46,9 +53,17 @@ export function nearestEnemy(
         // ground target that is in range. An explicit attack order still chases.
         (!isAirborne(e) || isAirborne(entity) || inRange(entity, e, weapon)),
     )
-    .sort(
-      (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
-    )[0];
+    .sort((a, b) => {
+      const favored = (target: Entity) =>
+        priority !== "nearest" && DEFINITIONS[target.kind].armor === priority
+          ? 0
+          : 1;
+      return (
+        favored(a) - favored(b) ||
+        distance(a, entity) - distance(b, entity) ||
+        a.id - b.id
+      );
+    })[0];
 }
 
 /** Apply the shot and record the shield response before another attacker can fire. */
