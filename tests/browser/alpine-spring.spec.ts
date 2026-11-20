@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { TILE, type Point } from "../../packages/shared/src";
+import { restartFromPause } from "./match-controls";
 
 async function startAlpine(page: Page, keyboard = false): Promise<void> {
   await page.goto("/");
@@ -55,7 +56,8 @@ test("selects Alpine Spring, restarts it and can switch back to Verdant Divide",
   expect(alpine.waterTiles).toBeGreaterThan(50);
 
   await page.getByRole("button", { name: /^Pause/ }).click();
-  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  await restartFromPause(page);
+  await expect(page.locator("#paused-banner")).toBeHidden();
   await expect(page.locator("#battlefield-map-name")).toHaveText(
     "Alpine Spring",
   );
