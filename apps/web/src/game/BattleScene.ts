@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { createGame } from "@bac/simulation";
 import type { GameMode } from "@bac/shared";
+import { DEFAULT_BATTLEFIELD } from "@bac/content";
 import { BattlefieldRenderer } from "../rendering/BattlefieldRenderer";
 import { BattlefieldInput } from "../input/BattlefieldInput";
 import { BattlefieldCamera } from "../camera/BattlefieldCamera";
@@ -16,7 +17,7 @@ import { preloadSurface } from "../art/battlefield-surface";
 import { preloadSheets } from "../art/units3d";
 import { resetDiagnostics } from "../diagnostics";
 import { WORLD_TO_SCREEN } from "../rendering/metrics";
-import type { Point } from "@bac/shared";
+import type { BattlefieldId, Point } from "@bac/shared";
 export class BattleScene extends Phaser.Scene {
   private markReady!: () => void;
   readonly ready = new Promise<void>((resolve) => {
@@ -77,10 +78,14 @@ export class BattleScene extends Phaser.Scene {
   }
   /** The mode of the current match; Play again repeats it. */
   private mode: GameMode = "skirmish";
-  start(mode: GameMode = this.mode): void {
-    if (mode !== this.mode) {
+  start(battlefield?: BattlefieldId, mode: GameMode = this.mode): void {
+    if (
+      mode !== this.mode ||
+      (battlefield &&
+        battlefield !== (view.state.map.id ?? DEFAULT_BATTLEFIELD))
+    ) {
       this.mode = mode;
-      this.reset();
+      this.reset(battlefield);
     }
     view.started = true;
     view.paused = false;
@@ -100,9 +105,9 @@ export class BattleScene extends Phaser.Scene {
     view.started = false;
     view.message = "Ready to take the field.";
   }
-  private reset(): void {
+  private reset(battlefield = view.state.map.id ?? DEFAULT_BATTLEFIELD): void {
     view.inspectingResult = false;
-    view.state = createGame(undefined, this.mode);
+    view.state = createGame(undefined, battlefield, this.mode);
     view.selected = [];
     clearControlGroups();
     view.paused = false;

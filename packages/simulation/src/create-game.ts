@@ -1,15 +1,16 @@
-import type { GameMode, GameState } from "@bac/shared";
-import { createBattlefield, tileCenter } from "@bac/content";
+import type { BattlefieldId, GameMode, GameState } from "@bac/shared";
+import { BATTLEFIELDS, DEFAULT_BATTLEFIELD, tileCenter } from "@bac/content";
 import { spawnEntity } from "./entities";
 import { revealVision, unexplored } from "./systems/vision";
 
 /**
- * A new match on Verdant Divide. In Survival (issue #230) red keeps only its
- * headquarters, with no harvester, army or credits: its waves are funded by
- * the wave schedule instead.
+ * A new match on the chosen battlefield. In Survival (issue #230) red keeps
+ * only its headquarters, with no harvester, army or credits: its waves are
+ * funded by the wave schedule instead.
  */
 export function createGame(
   seed = 2026,
+  battlefield: BattlefieldId = DEFAULT_BATTLEFIELD,
   mode: GameMode = "skirmish",
 ): GameState {
   const player = () => ({
@@ -20,7 +21,8 @@ export function createGame(
     nextBuildTick: 0,
     upgrades: {},
   });
-  const map = createBattlefield();
+  const layout = BATTLEFIELDS[battlefield];
+  const map = layout.create();
   const state: GameState = {
     version: 1,
     seed: seed >>> 0,
@@ -45,9 +47,10 @@ export function createGame(
     state.players[1].credits = 0;
   }
   for (const owner of [0, 1] as const) {
-    const x = owner === 0 ? 8 : 63,
-      y = owner === 0 ? 37 : 10;
-    spawnEntity(state, "headquarters", owner, tileCenter(x, y));
+    const [x, y] = layout.headquarters[owner];
+    const base = spawnEntity(state, "headquarters", owner, tileCenter(x, y));
+    const [rallyX, rallyY] = layout.rally[owner];
+    base.rally = tileCenter(rallyX, rallyY);
     if (survival && owner === 1) continue;
     spawnEntity(
       state,

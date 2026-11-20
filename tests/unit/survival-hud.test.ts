@@ -18,7 +18,7 @@ describe("survival interface", () => {
   });
 
   test("counts down to the next wave and then shows the final wave", () => {
-    const state = createGame(2026, "survival");
+    const state = createGame(2026, undefined, "survival");
     expect(survivalLabel(survivalProgress(state)!)).toBe("Wave 1/3 in 1:00");
     for (let i = 0; i < 20 * 18; i++) step(state);
     expect(survivalLabel(survivalProgress(state)!)).toBe("Wave 1/3 in 0:42");
@@ -29,7 +29,7 @@ describe("survival interface", () => {
   });
 
   test("reports cleared waves from red's wave losses", () => {
-    const state = createGame(2026, "survival");
+    const state = createGame(2026, undefined, "survival");
     while (state.tick <= SURVIVAL_WAVES[1]!.tick) step(state);
     state.players[1].lost = survivalUnitsThrough(1);
     expect(survivalProgress(state)!.cleared).toBe(1);

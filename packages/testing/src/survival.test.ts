@@ -60,7 +60,7 @@ const killWaves = (state: GameState) => {
 
 describe("Survival setup", () => {
   it("starts red with only its headquarters, no credits and no harvester", () => {
-    const state = createGame(2026, "survival");
+    const state = createGame(2026, undefined, "survival");
     expect(state.mode).toBe("survival");
     expect(state.survival).toEqual({ credited: [] });
     expect(state.players[1].credits).toBe(0);
@@ -86,7 +86,7 @@ describe("Survival setup", () => {
 
 describe("Survival wave schedule", () => {
   it("credits exactly each wave's price on its tick and never otherwise", () => {
-    const state = createGame(2026, "survival");
+    const state = createGame(2026, undefined, "survival");
     const credits: number[] = [];
     // Without the opponent nothing is spent, so credits show every grant.
     for (let i = 0; i <= THIRD.tick + 5; i++) {
@@ -112,7 +112,7 @@ describe("Survival wave schedule", () => {
   });
 
   it("produces exactly the wave units, in order, through legal commands, and sends them at the player", () => {
-    const state = createGame(2026, "survival");
+    const state = createGame(2026, undefined, "survival");
     const produced: string[] = [];
     let attackMoves = 0;
     const opponent = new SurvivalOpponent();
@@ -138,16 +138,38 @@ describe("Survival wave schedule", () => {
   });
 
   it("starts the next wave on schedule while the previous one is still fighting", () => {
-    const state = createGame(2026, "survival");
+    const state = createGame(2026, undefined, "survival");
     playUntil(state, SECOND.tick + 1);
     expect(state.survival!.credited).toHaveLength(2);
     expect(redUnits(state).length).toBeGreaterThan(0);
   });
 });
 
+describe("Survival battlefields", () => {
+  it.each(["verdant-divide", "copper-spring"] as const)(
+    "sends waves at the player's starting headquarters on %s",
+    (battlefield) => {
+      const state = createGame(2026, battlefield, "survival");
+      const blue = headquarters(state, 0)!;
+      const orders: { x: number; y: number }[] = [];
+      const opponent = new SurvivalOpponent();
+      while (state.tick < FIRST.tick + 600 && state.outcome === "playing") {
+        for (const command of opponent.commands(state, 1)) {
+          expect(submitCommand(state, command)).toEqual({ ok: true });
+          if (command.type === "attack-move") orders.push(command.destination);
+        }
+        step(state);
+      }
+      expect(orders.length).toBeGreaterThan(0);
+      for (const destination of orders)
+        expect(destination).toEqual({ x: blue.x, y: blue.y });
+    },
+  );
+});
+
 describe("Survival outcome", () => {
   it("is won only after every wave has been delivered and destroyed", () => {
-    const state = createGame(2026, "survival");
+    const state = createGame(2026, undefined, "survival");
     playUntil(state, THIRD.tick, killWaves);
     // Earlier waves are all dead, but the third has not been credited yet.
     expect(state.outcome).toBe("playing");
@@ -160,7 +182,7 @@ describe("Survival outcome", () => {
   });
 
   it("does not win while a wave unit waits at a blocked exit, through the next scheduled wave", () => {
-    const state = createGame(2026, "survival");
+    const state = createGame(2026, undefined, "survival");
     const hq = headquarters(state, 1)!;
     // Block every exit tile with a finished red Turret (a building, so it
     // takes no unit capacity and the opponent never orders it).
@@ -184,7 +206,7 @@ describe("Survival outcome", () => {
   });
 
   it("is lost when the player's headquarters is destroyed", () => {
-    const state = createGame(2026, "survival");
+    const state = createGame(2026, undefined, "survival");
     play(state, 10);
     headquarters(state, 0)!.health = 0;
     play(state, 1);
@@ -192,7 +214,7 @@ describe("Survival outcome", () => {
   });
 
   it("is won by destroying the red headquarters, as in a skirmish", () => {
-    const state = createGame(2026, "survival");
+    const state = createGame(2026, undefined, "survival");
     play(state, 10);
     headquarters(state, 1)!.health = 0;
     play(state, 1);
@@ -209,14 +231,14 @@ describe("Survival snapshots", () => {
   };
 
   it("continues identically from a snapshot taken during a countdown", () => {
-    const state = createGame(2026, "survival");
+    const state = createGame(2026, undefined, "survival");
     playUntil(state, FIRST.tick - 300);
     const [a, b] = continueFrom(state, 900);
     expect(b).toBe(a);
   });
 
   it("continues identically from a snapshot taken during an active wave", () => {
-    const state = createGame(2026, "survival");
+    const state = createGame(2026, undefined, "survival");
     playUntil(state, FIRST.tick + 150);
     // Mid-wave: units queued or produced and the budget partly spent.
     expect(
@@ -227,7 +249,7 @@ describe("Survival snapshots", () => {
   });
 
   it("rejects invalid survival data on restore", () => {
-    const valid = createGame(2026, "survival");
+    const valid = createGame(2026, undefined, "survival");
     playUntil(valid, FIRST.tick + 10);
     const snapshot = JSON.parse(serialize(valid));
     const broken = (change: (s: Record<string, unknown>) => void) => {

@@ -8,18 +8,12 @@ import {
 import {
   DEFINITIONS,
   QUEUE_LIMIT,
-  SURVIVAL_TARGET_TILE,
+  survivalTargetTile,
   SURVIVAL_UNITS,
   survivalUnitsThrough,
   tileCenter,
 } from "@bac/content";
 import { distance, headquarters, observe } from "@bac/simulation";
-
-/** Survival waves attack the blue headquarters' starting tile. */
-const TARGET = tileCenter(
-  SURVIVAL_TARGET_TILE.tileX,
-  SURVIVAL_TARGET_TILE.tileY,
-);
 
 /** A unit this close to the target has arrived and fights from there. */
 const ARRIVED = 4 * TILE;
@@ -39,6 +33,9 @@ export class SurvivalOpponent implements OpponentStrategy {
     const hq = headquarters(seen, playerId);
     if (!hq) return [];
     const base = { playerId, tick: state.tick };
+    // Survival waves attack the blue headquarters' starting tile.
+    const { tileX, tileY } = survivalTargetTile(state.map.id);
+    const TARGET = tileCenter(tileX, tileY);
     const result: GameCommand[] = [];
 
     // Order the next units of every credited wave, as the queue allows.

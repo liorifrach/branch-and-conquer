@@ -1,5 +1,10 @@
-import { TICKS_PER_SECOND, type UnitKind } from "@bac/shared";
+import {
+  TICKS_PER_SECOND,
+  type BattlefieldId,
+  type UnitKind,
+} from "@bac/shared";
 import { DEFINITIONS } from "./units";
+import { BATTLEFIELDS, DEFAULT_BATTLEFIELD } from "./maps";
 
 /**
  * Survival mode (issue #230, stage 1): three fixed waves. Everything here is
@@ -48,7 +53,15 @@ export function survivalUnitsThrough(waves: number): number {
 }
 
 /**
- * Where survival waves attack: the blue headquarters' fixed starting tile,
- * as placed by `createGame`. It is part of the map, not live intelligence.
+ * Where survival waves attack: the blue headquarters' starting tile on the
+ * battlefield, as placed by `createGame`. It is part of the map layout, not
+ * live intelligence about the player.
  */
-export const SURVIVAL_TARGET_TILE = Object.freeze({ tileX: 8, tileY: 37 });
+export function survivalTargetTile(battlefield: BattlefieldId | undefined): {
+  tileX: number;
+  tileY: number;
+} {
+  const [tileX, tileY] =
+    BATTLEFIELDS[battlefield ?? DEFAULT_BATTLEFIELD].headquarters[0];
+  return { tileX, tileY };
+}
