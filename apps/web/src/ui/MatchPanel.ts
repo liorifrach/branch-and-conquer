@@ -7,6 +7,7 @@ import { formatMatchTime } from "./match-summary";
 import { showResult } from "./result-screen";
 import { updateIdleHarvestersButton } from "./idle-harvesters-button";
 import { disarmRestart } from "./restart-confirmation";
+import { updateSurvivalHud } from "./survival";
 export class MatchPanel {
   update(state: GameState, units: Entity[]): void {
     updateIdleHarvestersButton(units);
@@ -16,6 +17,7 @@ export class MatchPanel {
     if (income.textContent !== rate) income.textContent = rate;
     income.classList.toggle("income-falling", crystalIncome.falling);
     $("match-time").textContent = formatMatchTime(state.tick);
+    updateSurvivalHud(state);
     $("population").textContent = `${units.length} / ${POPULATION_LIMIT}`;
     $("army-count").textContent = String(
       units.filter((e) => DEFINITIONS[e.kind].behavior === "combat").length,

@@ -3,6 +3,7 @@ import { TILE, type GameState } from "@bac/shared";
 import { revealVision, unexplored } from "./systems/vision";
 import { DEFINITIONS } from "@bac/content";
 import { restoreResearch } from "./research";
+import { restoreSurvival } from "./systems/survival";
 
 export function serialize(state: GameState): string {
   return JSON.stringify(state);
@@ -133,6 +134,7 @@ export function restore(snapshot: string): GameState {
   )
     throw new Error("Invalid explored tiles");
   restoreResearch(state);
+  restoreSurvival(state);
   return state;
 }
 

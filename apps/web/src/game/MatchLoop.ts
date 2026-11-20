@@ -1,6 +1,6 @@
 import { TICKS_PER_SECOND } from "@bac/shared";
 import { step, submitCommand, type DamageObserver } from "@bac/simulation";
-import { SkirmishOpponent } from "@bac/computer-ai";
+import { SkirmishOpponent, SurvivalOpponent } from "@bac/computer-ai";
 import {
   capturePositions,
   type PreviousPosition,
@@ -22,6 +22,7 @@ export interface StepResult {
 export class MatchLoop {
   private accumulator = 0;
   private readonly opponent = new SkirmishOpponent();
+  private readonly survivalOpponent = new SurvivalOpponent();
   private readonly damageObserver: DamageObserver = {
     owner: 0,
     hit: (victim) => attackAlerts.record(victim, view.state.tick),
@@ -38,7 +39,9 @@ export class MatchLoop {
       view.state.entities,
       this.previousPositions,
     );
-    for (const command of this.opponent.commands(view.state, 1)) {
+    const opponent =
+      view.state.mode === "survival" ? this.survivalOpponent : this.opponent;
+    for (const command of opponent.commands(view.state, 1)) {
       if (submitCommand(view.state, command).ok) recordCommand(command);
     }
     step(view.state, this.damageObserver);

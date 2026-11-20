@@ -1,9 +1,17 @@
-import type { GameState } from "@bac/shared";
+import type { GameMode, GameState } from "@bac/shared";
 import { createBattlefield, tileCenter } from "@bac/content";
 import { spawnEntity } from "./entities";
 import { revealVision, unexplored } from "./systems/vision";
 
-export function createGame(seed = 2026): GameState {
+/**
+ * A new match on Verdant Divide. In Survival (issue #230) red keeps only its
+ * headquarters, with no harvester, army or credits: its waves are funded by
+ * the wave schedule instead.
+ */
+export function createGame(
+  seed = 2026,
+  mode: GameMode = "skirmish",
+): GameState {
   const player = () => ({
     credits: 360,
     gathered: 0,
@@ -30,10 +38,17 @@ export function createGame(seed = 2026): GameState {
     airstrikes: [],
     explored: unexplored(map),
   };
+  const survival = mode === "survival";
+  if (survival) {
+    state.mode = "survival";
+    state.survival = { credited: [] };
+    state.players[1].credits = 0;
+  }
   for (const owner of [0, 1] as const) {
     const x = owner === 0 ? 8 : 63,
       y = owner === 0 ? 37 : 10;
     spawnEntity(state, "headquarters", owner, tileCenter(x, y));
+    if (survival && owner === 1) continue;
     spawnEntity(
       state,
       "harvester",

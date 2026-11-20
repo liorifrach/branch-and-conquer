@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { createGame } from "@bac/simulation";
+import type { GameMode } from "@bac/shared";
 import { BattlefieldRenderer } from "../rendering/BattlefieldRenderer";
 import { BattlefieldInput } from "../input/BattlefieldInput";
 import { BattlefieldCamera } from "../camera/BattlefieldCamera";
@@ -74,10 +75,19 @@ export class BattleScene extends Phaser.Scene {
   stepTicks(count: number): StepResult {
     return this.loop.stepTicks(count);
   }
-  start(): void {
+  /** The mode of the current match; Play again repeats it. */
+  private mode: GameMode = "skirmish";
+  start(mode: GameMode = this.mode): void {
+    if (mode !== this.mode) {
+      this.mode = mode;
+      this.reset();
+    }
     view.started = true;
     view.paused = false;
-    view.message = "Harvest. Reinforce. Destroy the enemy headquarters.";
+    view.message =
+      mode === "survival"
+        ? "Survival: build up your defenses. The first wave arrives in one minute."
+        : "Harvest. Reinforce. Destroy the enemy headquarters.";
     sound("order");
   }
   restart(): void {
@@ -92,7 +102,7 @@ export class BattleScene extends Phaser.Scene {
   }
   private reset(): void {
     view.inspectingResult = false;
-    view.state = createGame();
+    view.state = createGame(undefined, this.mode);
     view.selected = [];
     clearControlGroups();
     view.paused = false;

@@ -1,0 +1,54 @@
+import { TICKS_PER_SECOND, type UnitKind } from "@bac/shared";
+import { DEFINITIONS } from "./units";
+
+/**
+ * Survival mode (issue #230, stage 1): three fixed waves. Everything here is
+ * content: the simulation credits each wave's budget on its tick, and the
+ * survival opponent spends it through ordinary produce commands.
+ */
+export interface SurvivalWave {
+  /** Units of the wave, produced in this order at the red headquarters. */
+  units: readonly UnitKind[];
+  /** Simulation tick on which the wave's budget is credited to red. */
+  tick: number;
+}
+
+const repeat = (kind: UnitKind, count: number): UnitKind[] =>
+  Array<UnitKind>(count).fill(kind);
+
+/** 60 s to build up, then a wave every 60 s, growing and adding a Tank. */
+export const SURVIVAL_WAVES: readonly SurvivalWave[] = Object.freeze([
+  { tick: 60 * TICKS_PER_SECOND, units: repeat("soldier", 4) },
+  {
+    tick: 120 * TICKS_PER_SECOND,
+    units: [...repeat("soldier", 4), ...repeat("shielded-sentinel", 2)],
+  },
+  {
+    tick: 180 * TICKS_PER_SECOND,
+    units: [...repeat("soldier", 4), ...repeat("shielded-sentinel", 2), "tank"],
+  },
+]);
+
+/** The budget credited for a wave: exactly the price of its units. */
+export function survivalWaveCost(wave: SurvivalWave): number {
+  return wave.units.reduce((sum, kind) => sum + DEFINITIONS[kind].cost, 0);
+}
+
+/** Every wave unit in production order, wave after wave. */
+export const SURVIVAL_UNITS: readonly UnitKind[] = Object.freeze(
+  SURVIVAL_WAVES.flatMap((wave) => wave.units),
+);
+
+/** Units in waves 1..`waves`, for counting progress. */
+export function survivalUnitsThrough(waves: number): number {
+  return SURVIVAL_WAVES.slice(0, waves).reduce(
+    (sum, wave) => sum + wave.units.length,
+    0,
+  );
+}
+
+/**
+ * Where survival waves attack: the blue headquarters' fixed starting tile,
+ * as placed by `createGame`. It is part of the map, not live intelligence.
+ */
+export const SURVIVAL_TARGET_TILE = Object.freeze({ tileX: 8, tileY: 37 });

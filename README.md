@@ -89,6 +89,8 @@ The camera controls above the minimap show the current zoom percentage. Use **âˆ
 
 Harvesters collect crystals and deliver them automatically. Use the command panel to produce harvesters, Sentinels, Tanks and Medics. A Medic fights weakly, but it heals the most wounded troops around it with every shot and keeps treating them between fights. Destroy the red headquarters to win.
 
+**Survival** (main menu, issue #230): red keeps only its headquarters and does not harvest. After a one-minute build-up, three waves arrive one minute apart; red is credited exactly each wave's price and produces it through the ordinary production rules, then attack-moves it toward your headquarters. The top bar shows "Wave N/3" and the countdown. Destroy every wave unit (or the red headquarters) to win; losing your headquarters ends the run.
+
 | Control                                | Action                                             |
 | -------------------------------------- | -------------------------------------------------- |
 | Left click / drag                      | Select one / multiple units                        |

@@ -8,9 +8,11 @@ import { resolveMines } from "./systems/mines";
 import { resolveAirstrikes } from "./systems/airstrikes";
 import { resolveRepairs } from "./buildings/repair";
 import { revealVision } from "./systems/vision";
+import { creditSurvivalWaves } from "./systems/survival";
 
 export function step(state: GameState, observer?: DamageObserver): void {
   if (state.outcome !== "playing") return;
+  creditSurvivalWaves(state);
   const ready = state.commands.filter((c) => c.tick <= state.tick);
   state.commands = state.commands.filter((c) => c.tick > state.tick);
   for (const command of ready) applyCommand(state, command);
