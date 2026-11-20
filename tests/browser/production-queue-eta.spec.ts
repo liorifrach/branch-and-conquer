@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { DEFINITIONS } from "../../packages/content/src/index";
 import { TICKS_PER_SECOND } from "../../packages/shared/src/index";
+import type { view as View } from "../../apps/web/src/game/session";
 
 test("shows cumulative queue times and updates after cancellation", async ({
   page,
@@ -11,7 +12,10 @@ test("shows cumulative queue times and updates after cancellation", async ({
 
   // Give the player enough credits to queue several different units.
   await page.evaluate(async () => {
-    const { view } = await import(/* @vite-ignore */ "/src/game/session.ts");
+    const session = "/src/game/session.ts";
+    const { view }: { view: typeof View } = await import(
+      /* @vite-ignore */ session
+    );
     view.state.players[0].credits = 2000;
   });
   await page.locator("#produce-soldier").click();
@@ -78,7 +82,10 @@ test("blocked exits do not promise later completion", async ({
 
   // Stage a blocked exit via the same authoritative queue the UI reads.
   await page.evaluate(async () => {
-    const { view } = await import(/* @vite-ignore */ "/src/game/session.ts");
+    const session = "/src/game/session.ts";
+    const { view }: { view: typeof View } = await import(
+      /* @vite-ignore */ session
+    );
     const hq = view.state.entities.find(
       (entity) => entity.owner === 0 && entity.kind === "headquarters",
     )!;
