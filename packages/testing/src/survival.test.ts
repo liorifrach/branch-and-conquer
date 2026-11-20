@@ -96,7 +96,7 @@ describe("Survival wave schedule", () => {
     const first = survivalWaveCost(FIRST),
       second = survivalWaveCost(SECOND),
       third = survivalWaveCost(THIRD);
-    expect(first).toBe(10 * DEFINITIONS.soldier.cost);
+    expect(first).toBe(5 * DEFINITIONS.soldier.cost);
     expect(credits[FIRST.tick - 1]).toBe(0);
     expect(credits[FIRST.tick]).toBe(first);
     expect(credits[SECOND.tick - 1]).toBe(first);
