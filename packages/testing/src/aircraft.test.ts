@@ -856,6 +856,7 @@ const COMMAND_FOR_FLYERS: Record<GameCommand["type"], string> = {
   build: "n/a: structures",
   "cancel-build": "n/a: structures",
   repair: "n/a: structures",
+  "sniper-priority": "n/a: Sniper Towers only",
   research: "n/a: headquarters",
 };
 const ORDER_FOR_FLYERS: Record<Order["type"], string> = {
