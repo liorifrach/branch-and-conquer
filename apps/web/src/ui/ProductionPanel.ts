@@ -1,6 +1,5 @@
 import { pieceStatsText } from "./piece-stats";
 import {
-  TICKS_PER_SECOND,
   type Production,
   type GameState,
   type Entity,
@@ -10,6 +9,7 @@ import { DEFINITIONS, UNIT_KINDS, QUEUE_LIMIT } from "@bac/content";
 import { view } from "../game/session";
 import { $ } from "./dom";
 import { updateProductionDetail } from "./production-detail";
+import { productionQueueStatuses } from "./production-queue-eta";
 function createQueueRow(id: number) {
   const element = document.createElement("div");
   element.className = "queue-item";
@@ -86,6 +86,7 @@ export class ProductionPanel {
       return;
     }
     queue.querySelector(".empty-queue")?.remove();
+    const statuses = productionQueueStatuses(items);
     items.forEach((item, index) => {
       let row = this.rows.get(item.id);
       if (!row) {
@@ -97,12 +98,7 @@ export class ProductionPanel {
       const refund = productionRefund(item);
       row.number.textContent = String(index + 1).padStart(2, "0");
       row.name.textContent = name;
-      row.status.textContent =
-        index > 0
-          ? "Queued"
-          : item.remaining === 0
-            ? "Exit blocked"
-            : `${Math.ceil(item.remaining / TICKS_PER_SECOND)}s`;
+      row.status.textContent = statuses[index]!;
       row.cancel.textContent = `Cancel · Refund ${refund}`;
       row.cancel.setAttribute(
         "aria-label",
