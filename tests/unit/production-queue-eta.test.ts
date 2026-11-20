@@ -13,20 +13,34 @@ const queue = (...times: number[]): Production[] =>
 
 describe("production queue estimates", () => {
   it("shows cumulative estimates for different unit durations", () => {
-    expect(productionQueueStatuses(queue(8 * TICKS_PER_SECOND, 20 * TICKS_PER_SECOND, 10 * TICKS_PER_SECOND))).toEqual(["8s", "28s", "38s"]);
+    expect(
+      productionQueueStatuses(
+        queue(8 * TICKS_PER_SECOND, 20 * TICKS_PER_SECOND, 10 * TICKS_PER_SECOND),
+      ),
+    ).toEqual(["8s", "28s", "38s"]);
   });
 
   it("rounds up incomplete seconds without underestimating", () => {
-    expect(productionQueueStatuses(queue(1, TICKS_PER_SECOND + 1))).toEqual(["1s", "2s"]);
+    expect(productionQueueStatuses(queue(1, TICKS_PER_SECOND + 1))).toEqual([
+      "1s",
+      "2s",
+    ]);
   });
 
   it("responds to progress, pause, cancellation, reordering and match restart from the provided queue", () => {
     const items = queue(80, 400, 200);
     const before = productionQueueStatuses(items);
     expect(productionQueueStatuses(items)).toEqual(before); // paused: unchanged state
-    expect(productionQueueStatuses([{ ...items[0]!, remaining: 60 }, ...items.slice(1)])).toEqual(
-      [`${Math.ceil(60 / TICKS_PER_SECOND)}s`, `${Math.ceil(460 / TICKS_PER_SECOND)}s`, `${Math.ceil(660 / TICKS_PER_SECOND)}s`],
-    );
+    expect(
+      productionQueueStatuses([
+        { ...items[0]!, remaining: 60 },
+        ...items.slice(1),
+      ]),
+    ).toEqual([
+      `${Math.ceil(60 / TICKS_PER_SECOND)}s`,
+      `${Math.ceil(460 / TICKS_PER_SECOND)}s`,
+      `${Math.ceil(660 / TICKS_PER_SECOND)}s`,
+    ]);
     expect(productionQueueStatuses([items[0]!, items[2]!])).toEqual([
       `${Math.ceil(80 / TICKS_PER_SECOND)}s`,
       `${Math.ceil(280 / TICKS_PER_SECOND)}s`,
