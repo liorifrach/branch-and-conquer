@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { DEFINITIONS } from "../../packages/content/src/index";
+import type { view as View } from "../../apps/web/src/game/session";
 import { KEYBOARD_TEST_BUDGET, openGame } from "./keyboard-match";
 
 type Ring = { range: number; x: number; y: number } | null;
@@ -23,7 +24,9 @@ test("hovering an observed enemy shows its attack range and leaving hides it", a
   // units. Pause holds the fixture still without disabling the renderer.
   const enemy = await page.evaluate(async () => {
     const session = "/src/game/session.ts";
-    const { view } = await import(/* @vite-ignore */ session);
+    const { view }: { view: typeof View } = await import(
+      /* @vite-ignore */ session
+    );
     const hq = view.state.entities.find(
       (e) => e.owner === 0 && e.kind === "headquarters",
     )!;
