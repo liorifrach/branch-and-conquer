@@ -82,7 +82,7 @@ function fillPolygon(
 }
 
 function drawCrater(g: Phaser.GameObjects.Graphics, x: number, y: number) {
-  const r = TILE_PIXELS * 0.55;
+  const r = TILE_PIXELS * 0.7;
   // Scorched earth, a raised light rim and a dark bowl.
   g.fillStyle(0x2a2418, 0.4);
   g.fillEllipse(x, y, r * 2.6, r * 1.9);
@@ -100,17 +100,18 @@ function drawWreck(
   y: number,
   angle: number,
 ) {
+  const k = 1.35; // a little larger than a live Tank's hull, but flat
   const box = (w: number, h: number, dx = 0, dy = 0) =>
     [
       [-w / 2 + dx, -h / 2 + dy],
       [w / 2 + dx, -h / 2 + dy],
       [w / 2 + dx, h / 2 + dy],
       [-w / 2 + dx, h / 2 + dy],
-    ].map(([px, py]) => turn(x, y, angle, px!, py!));
+    ].map(([px, py]) => turn(x, y, angle, px! * k, py! * k));
   // Scorch mark, tracks, a blackened hull and a knocked-askew turret, with a
   // dull outline so it reads as a dead tank: no team colour, no health bar.
-  g.fillStyle(0x15130f, 0.45);
-  g.fillEllipse(x, y + 3, TILE_PIXELS * 1.5, TILE_PIXELS * 0.95);
+  g.fillStyle(0x15130f, 0.55);
+  g.fillEllipse(x, y + 3, TILE_PIXELS * 2, TILE_PIXELS * 1.3);
   g.fillStyle(0x161514, 0.95);
   fillPolygon(g, box(36, 6, 0, -11));
   fillPolygon(g, box(36, 6, 0, 11));
@@ -123,12 +124,12 @@ function drawWreck(
   g.strokePath();
   const turret = angle + 0.6;
   const top = [-7, 7].flatMap((px) =>
-    [-6, 6].map((py) => turn(x - 2, y, turret, px, py)),
+    [-6, 6].map((py) => turn(x - 2, y, turret, px * k, py * k)),
   );
   g.fillStyle(0x1f1e1b, 1);
   fillPolygon(g, [top[0]!, top[2]!, top[3]!, top[1]!]);
-  const muzzle = turn(x - 2, y, turret, 20, 0),
-    breech = turn(x - 2, y, turret, 6, 0);
+  const muzzle = turn(x - 2, y, turret, 20 * k, 0),
+    breech = turn(x - 2, y, turret, 6 * k, 0);
   g.lineStyle(3, 0x1f1e1b, 1);
   g.lineBetween(breech.x, breech.y, muzzle.x, muzzle.y);
 }
