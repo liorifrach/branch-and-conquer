@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type Phaser from "phaser";
 import type { BattleScene } from "../../apps/web/src/game/BattleScene";
+import { restartFromPause } from "./match-controls";
 
 test("high-detail ground and rock art keep their map positions through restart", async ({
   page,
@@ -97,7 +98,7 @@ test("high-detail ground and rock art keep their map positions through restart",
 
   await checkArt();
   await page.getByRole("button", { name: /^Pause/ }).click();
-  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  await restartFromPause(page);
   await checkArt();
   expect(errors).toEqual([]);
 });
