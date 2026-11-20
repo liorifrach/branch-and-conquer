@@ -11,7 +11,9 @@ test("queue controls reorder waiting units without touching active production", 
 
   await page.evaluate(async () => {
     const path = "/src/game/session.ts";
-    const { view }: {
+    const {
+      view,
+    }: {
       view: typeof import("../../apps/web/src/game/session").view;
     } = await import(/* @vite-ignore */ path);
     const hq = view.state.entities.find(
@@ -27,16 +29,18 @@ test("queue controls reorder waiting units without touching active production", 
   const order = () =>
     page.evaluate(() => {
       const state = window.__BAC__!.snapshot().state;
-      return state.entities.find(
-        (e) => e.owner === 0 && e.kind === "headquarters",
-      )!.queue.map((item) => item.id);
+      return state.entities
+        .find((e) => e.owner === 0 && e.kind === "headquarters")!
+        .queue.map((item) => item.id);
     });
 
   const activeUp = page.locator(".queue-item").first().locator(".queue-up");
   const waitingUp = page.locator(".queue-item").nth(2).locator(".queue-up");
   await expect(waitingUp).toBeEnabled();
   await expect(activeUp).toBeDisabled();
-  await expect(page.locator(".queue-item").nth(1).locator(".queue-up")).toBeDisabled();
+  await expect(
+    page.locator(".queue-item").nth(1).locator(".queue-up"),
+  ).toBeDisabled();
 
   await waitingUp.click();
   await expect.poll(order).toEqual([901, 903, 902]);
@@ -45,15 +49,17 @@ test("queue controls reorder waiting units without touching active production", 
     "Harvester",
     "Sentinel",
   ]);
-  await expect(page.locator(".queue-item").nth(1).locator(".queue-down")).toBeEnabled();
+  await expect(
+    page.locator(".queue-item").nth(1).locator(".queue-down"),
+  ).toBeEnabled();
   // The same unit can move back down, preserving its queue identity.
   await page.locator(".queue-item").nth(1).locator(".queue-down").click();
   await expect.poll(order).toEqual([901, 902, 903]);
 
   const data = await page.evaluate(() => {
-    const hq = window.__BAC__!.snapshot().state.entities.find(
-      (e) => e.owner === 0 && e.kind === "headquarters",
-    )!;
+    const hq = window
+      .__BAC__!.snapshot()
+      .state.entities.find((e) => e.owner === 0 && e.kind === "headquarters")!;
     return hq.queue.map((item) => ({ id: item.id, remaining: item.remaining }));
   });
   expect(data[0]!.id).toBe(901);

@@ -11,7 +11,9 @@ function createQueueRow(id: number) {
   element.className = "queue-item";
   element.innerHTML =
     '<span></span><strong></strong><small></small><span class="queue-order-actions"><button type="button" class="queue-up" aria-label="Move queued unit earlier">↑</button><button type="button" class="queue-down" aria-label="Move queued unit later">↓</button></span><button type="button" class="queue-cancel"></button><div aria-hidden="true"></div>';
-  const [number, name, status, actions, cancel, progress] = [...element.children] as [
+  const [number, name, status, actions, cancel, progress] = [
+    ...element.children,
+  ] as [
     HTMLElement,
     HTMLElement,
     HTMLElement,

@@ -42,8 +42,12 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     const hq = headquarters(state, command.playerId);
     if (!hq || hq.id !== command.headquartersId) return;
     if (command.type === "reorder-production") {
-      const index = hq.queue.findIndex((item) => item.id === command.productionId);
-      const adjacent = hq.queue.findIndex((item) => item.id === command.adjacentId);
+      const index = hq.queue.findIndex(
+        (item) => item.id === command.productionId,
+      );
+      const adjacent = hq.queue.findIndex(
+        (item) => item.id === command.adjacentId,
+      );
       // Recheck when applied: an earlier command may have changed this queue.
       if (
         index < 1 ||

@@ -79,9 +79,16 @@ export function bindControls(battle: BattleScene): void {
     const hq = headquarters(view.state, 0);
     if (!button || button.disabled || !hq) return;
     const productionId = Number(button.dataset.productionId);
-    if (button.classList.contains("queue-up") || button.classList.contains("queue-down")) {
+    if (
+      button.classList.contains("queue-up") ||
+      button.classList.contains("queue-down")
+    ) {
       const adjacentId = Number(button.dataset.adjacentId);
-      if (Number.isSafeInteger(productionId) && Number.isSafeInteger(adjacentId) && adjacentId > 0)
+      if (
+        Number.isSafeInteger(productionId) &&
+        Number.isSafeInteger(adjacentId) &&
+        adjacentId > 0
+      )
         issue({
           type: "reorder-production",
           headquartersId: hq.id,
