@@ -47,6 +47,44 @@ export function baseBlastAvailability(
   return { ok: true };
 }
 
+/**
+ * Checks the saved blast history when a snapshot is restored. Each owner has
+ * at most one record, so a duplicate can't detonate (or be paid for) twice.
+ * A record must refer to an ID already assigned; if that entity still exists
+ * it must be its owner's headquarters. A missing entity is legitimate spent
+ * or cancelled history (the headquarters was destroyed or removed). Blasts
+ * start while a tick is applied, so a saved start tick is always in the past.
+ */
+export function restoreBaseBlasts(state: GameState): void {
+  const invalid = () => new Error("Invalid Base Blasts");
+  // Snapshots made before the Base Blast (#219) have no blast list.
+  if (!Object.hasOwn(state, "baseBlasts")) state.baseBlasts = [];
+  if (!Array.isArray(state.baseBlasts)) throw invalid();
+  const int = (v: unknown): v is number =>
+    typeof v === "number" && Number.isSafeInteger(v);
+  const owners = new Set<PlayerId>();
+  for (const entry of state.baseBlasts as unknown[]) {
+    if (!entry || typeof entry !== "object") throw invalid();
+    const b = entry as Partial<BaseBlast>;
+    const hq =
+      int(b.headquartersId) &&
+      state.entities.find((e) => e.id === b.headquartersId);
+    if (
+      (b.owner !== 0 && b.owner !== 1) ||
+      owners.has(b.owner) ||
+      !int(b.headquartersId) ||
+      b.headquartersId <= 0 ||
+      !(int(state.nextId) && b.headquartersId < state.nextId) ||
+      (hq && (hq.kind !== "headquarters" || hq.owner !== b.owner)) ||
+      !int(b.startTick) ||
+      b.startTick < 0 ||
+      b.startTick >= state.tick
+    )
+      throw invalid();
+    owners.add(b.owner);
+  }
+}
+
 /** Ticks a blast has charged, counted like an airstrike's age. */
 const ageOf = (state: Readonly<GameState>, blast: BaseBlast) =>
   state.tick + 1 - blast.startTick;

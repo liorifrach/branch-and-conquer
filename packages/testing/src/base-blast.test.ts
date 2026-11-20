@@ -219,3 +219,114 @@ describe("Base Blast", () => {
     expect(restore(JSON.stringify(old)).baseBlasts).toEqual([]);
   });
 });
+
+describe("Base Blast snapshot restore", () => {
+  /** A saved game 10 ticks into the blue blast, as plain JSON to corrupt. */
+  function charging() {
+    const fixture = siege();
+    expect(blast(fixture.state, 0, fixture.hq.id).ok).toBe(true);
+    steps(fixture.state, 10);
+    return { ...fixture, saved: JSON.parse(serialize(fixture.state)) };
+  }
+  const restoreWith = (saved: GameState, baseBlasts: unknown) =>
+    restore(JSON.stringify({ ...saved, baseBlasts }));
+
+  it("rejects entries that are not blast records", () => {
+    const { saved } = charging();
+    const record = saved.baseBlasts[0]!;
+    for (const entry of [null, 0, "blast", [], {}])
+      expect(() => restoreWith(saved, [entry])).toThrow("Invalid Base Blasts");
+    for (const field of ["owner", "headquartersId", "startTick"] as const) {
+      const partial: Partial<typeof record> = { ...record };
+      delete partial[field];
+      expect(() => restoreWith(saved, [partial])).toThrow(
+        "Invalid Base Blasts",
+      );
+    }
+  });
+
+  it("rejects a duplicated record, so one activation can't detonate twice", () => {
+    const { saved, units } = charging();
+    const record = saved.baseBlasts[0]!;
+    expect(() => restoreWith(saved, [record, { ...record }])).toThrow(
+      "Invalid Base Blasts",
+    );
+    // A second record for the same owner, even with another start tick.
+    expect(() =>
+      restoreWith(saved, [
+        record,
+        { ...record, startTick: record.startTick + 1 },
+      ]),
+    ).toThrow("Invalid Base Blasts");
+    // The genuine single record still detonates once: 200, not 400.
+    const restored = restoreWith(saved, [record]);
+    steps(restored, BASE_BLAST_CHARGE_TICKS);
+    expect(health(restored, units.tank.id)).toBe(
+      DEFINITIONS.tank.health - BASE_BLAST_DAMAGE,
+    );
+    expect(restored.events.filter((e) => e.type === "base-blast")).toHaveLength(
+      1,
+    );
+  });
+
+  it("rejects an invalid owner, headquarters ID or start tick", () => {
+    const { saved } = charging();
+    const record = saved.baseBlasts[0]!;
+    const bad = [
+      { owner: 2 },
+      { owner: -1 },
+      { owner: "0" },
+      { headquartersId: 0 },
+      { headquartersId: -5 },
+      { headquartersId: 1.5 },
+      { headquartersId: String(record.headquartersId) },
+      { headquartersId: saved.nextId },
+      { startTick: -1 },
+      { startTick: 2.5 },
+      { startTick: Number.MAX_SAFE_INTEGER + 1 },
+      { startTick: null },
+      // A blast starts while a tick is applied, so it is always in the past.
+      { startTick: saved.tick },
+      { startTick: saved.tick + 50 },
+    ];
+    for (const change of bad)
+      expect(() => restoreWith(saved, [{ ...record, ...change }])).toThrow(
+        "Invalid Base Blasts",
+      );
+  });
+
+  it("rejects a record whose existing headquarters isn't its owner's headquarters", () => {
+    const { saved, state, units } = charging();
+    const record = saved.baseBlasts[0]!;
+    const redHq = headquarters(state, 1)!;
+    // Red's record pointing at blue's headquarters, or at a Tank.
+    expect(() => restoreWith(saved, [{ ...record, owner: 1 }])).toThrow(
+      "Invalid Base Blasts",
+    );
+    expect(() =>
+      restoreWith(saved, [{ ...record, headquartersId: redHq.id }]),
+    ).toThrow("Invalid Base Blasts");
+    expect(() =>
+      restoreWith(saved, [{ ...record, headquartersId: units.tank.id }]),
+    ).toThrow("Invalid Base Blasts");
+  });
+
+  it("keeps valid history: both owners, mid-charge, and a destroyed headquarters", () => {
+    const { saved, state, hq, units } = charging();
+    const record = saved.baseBlasts[0]!;
+    const redHq = headquarters(state, 1)!;
+    const red = { owner: 1, headquartersId: redHq.id, startTick: 3 };
+    const both = restoreWith(saved, [record, red]);
+    expect(both.baseBlasts).toEqual([record, red]);
+
+    // Blue's spent blast whose headquarters has since been removed stays
+    // in the history, and blue still can't start another one.
+    const gone = JSON.parse(serialize(state));
+    gone.entities = gone.entities.filter((e: Entity) => e.id !== hq.id);
+    const restored = restore(JSON.stringify(gone));
+    expect(restored.baseBlasts).toEqual([record]);
+    expect(chargingBaseBlasts(restored)).toEqual([]);
+    steps(restored, BASE_BLAST_CHARGE_TICKS);
+    expect(health(restored, units.tank.id)).toBe(DEFINITIONS.tank.health);
+  });
+});
