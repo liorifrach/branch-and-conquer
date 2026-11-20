@@ -71,6 +71,116 @@ describe("aircraft definition", () => {
   });
 });
 
+const patrol = (
+  s: GameState,
+  entities: Entity[],
+  x: number,
+  y: number,
+  owner = entities[0]!.owner,
+) =>
+  submitCommand(s, {
+    type: "patrol",
+    playerId: owner,
+    tick: s.tick,
+    entityIds: entities.map((e) => e.id),
+    destination: tileCenter(x, y),
+  });
+
+/** How many times a unit's patrol turned around over `ticks` ticks. */
+function patrolTurns(s: GameState, unit: Entity, ticks: number): number {
+  let turns = 0;
+  for (let i = 0; i < ticks; i++) {
+    const before = unit.order;
+    step(s);
+    if (
+      before.type === "patrol" &&
+      unit.order.type === "patrol" &&
+      before.returning !== unit.order.returning
+    )
+      turns++;
+  }
+  return turns;
+}
+
+describe("aircraft patrol", () => {
+  it("keeps patrolling back and forth over open ground, as a Sentinel does", () => {
+    for (const kind of ["aircraft", "soldier"] as const) {
+      const s = emptyGame();
+      const unit = idle(spawnEntity(s, kind, 0, tileCenter(12, 36)));
+      expect(patrol(s, [unit], 24, 36).ok, kind).toBe(true);
+      // Several full legs: it must never settle into idle after one step.
+      expect(patrolTurns(s, unit, 600), kind).toBeGreaterThanOrEqual(3);
+      expect(unit.order.type, kind).toBe("patrol");
+    }
+  });
+
+  it("patrols to and from a rock tile, which a Sentinel cannot be sent to", () => {
+    const s = emptyGame();
+    const plane = idle(spawnEntity(s, "aircraft", 0, tileCenter(24, 12)));
+    const sentinel = idle(spawnEntity(s, "soldier", 0, tileCenter(24, 14)));
+    expect(walkable(s, 29, 12)).toBe(false);
+    // Accepted for the flyer, refused for the Sentinel (the control).
+    expect(patrol(s, [sentinel], 29, 12).ok).toBe(false);
+    expect(patrol(s, [plane], 29, 12).ok).toBe(true);
+    expect(patrolTurns(s, plane, 400)).toBeGreaterThanOrEqual(3);
+    expect(plane.order.type).toBe("patrol");
+    // Its far leg really ends over the rock, and it returns to where it began.
+    const legs = new Set<string>();
+    for (let i = 0; i < 400; i++) {
+      step(s);
+      if (plane.order.type === "patrol")
+        legs.add(plane.order.returning ? "back" : "out");
+    }
+    expect([...legs].sort()).toEqual(["back", "out"]);
+  });
+
+  it("does not end a patrol that starts over a rock tile", () => {
+    const s = emptyGame();
+    const plane = idle(spawnEntity(s, "aircraft", 0, tileCenter(29, 12)));
+    expect(patrol(s, [plane], 24, 12).ok).toBe(true);
+    expect(patrolTurns(s, plane, 400)).toBeGreaterThanOrEqual(3);
+    expect(plane.order.type).toBe("patrol");
+  });
+
+  it("patrols together with a Sentinel, each unit keeping its own rules", () => {
+    const s = emptyGame();
+    const plane = idle(spawnEntity(s, "aircraft", 0, tileCenter(12, 36)));
+    const sentinel = idle(spawnEntity(s, "soldier", 0, tileCenter(12, 38)));
+    expect(patrol(s, [plane, sentinel], 24, 36).ok).toBe(true);
+    let planeTurns = 0;
+    let sentinelTurns = 0;
+    for (let i = 0; i < 700; i++) {
+      const [pb, sb] = [plane.order, sentinel.order];
+      step(s);
+      if (
+        pb.type === "patrol" &&
+        plane.order.type === "patrol" &&
+        pb.returning !== plane.order.returning
+      )
+        planeTurns++;
+      if (
+        sb.type === "patrol" &&
+        sentinel.order.type === "patrol" &&
+        sb.returning !== sentinel.order.returning
+      )
+        sentinelTurns++;
+    }
+    expect(planeTurns).toBeGreaterThanOrEqual(3);
+    expect(sentinelTurns).toBeGreaterThanOrEqual(1);
+    expect(plane.order.type).toBe("patrol");
+    expect(sentinel.order.type).toBe("patrol");
+  });
+
+  it("still refuses an unreachable patrol endpoint for a ground unit alone", () => {
+    const s = emptyGame();
+    const sentinel = idle(spawnEntity(s, "soldier", 0, tileCenter(24, 14)));
+    expect(patrol(s, [sentinel], 29, 12)).toEqual({
+      ok: false,
+      reason: "Choose a reachable patrol destination.",
+    });
+  });
+});
+
 describe("aircraft movement", () => {
   it("flies straight onto a rock tile, while a Sentinel stops on open ground", () => {
     const s = emptyGame();
@@ -237,6 +347,19 @@ describe("targeting rules", () => {
     expect(canTarget(air, ground)).toBe(true);
     expect(canTarget(air, { kind: "turret" })).toBe(true);
     expect(canTarget(air, { kind: "headquarters" })).toBe(true);
+    // The released Anti-Tank Drone is also a flyer: the ground-only weapons
+    // (documented in architecture.md) cannot hit it, the others still can.
+    const drone = { kind: "anti-tank-drone" } as const;
+    for (const kind of ["artillery", "sniper-tower"] as const)
+      expect(canTarget({ kind }, drone), kind).toBe(false);
+    for (const kind of [
+      "soldier",
+      "shielded-sentinel",
+      "tank",
+      "medic",
+      "turret",
+    ] as const)
+      expect(canTarget({ kind }, drone), kind).toBe(true);
   });
 
   it("lets a Sentinel and a Turret shoot an aircraft, but not a Sniper Tower", () => {
