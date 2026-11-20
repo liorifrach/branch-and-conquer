@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { resolve } from "node:path";
 import type * as Session from "../../apps/web/src/game/session";
-import type { spawnEntity as spawn } from "../../packages/simulation/src/entities";
+import type * as Simulation from "../../packages/simulation/src";
 
 test("native drone orders hit nearby infantry and preserve the single-target tank strike", async ({
   page,
@@ -16,26 +16,32 @@ test("native drone orders hit nearby infantry and preserve the single-target tan
   const ids = await page.evaluate(async (path) => {
     const session = "/src/game/session.ts";
     const { view }: typeof Session = await import(/* @vite-ignore */ session);
-    const { spawnEntity }: { spawnEntity: typeof spawn } = await import(
-      /* @vite-ignore */ path
-    );
+    const { spawnEntity, headquarters, walkable }: typeof Simulation =
+      await import(/* @vite-ignore */ path);
+    const hq = headquarters(view.state, 0)!;
     const add = (
-      kind: Parameters<typeof spawn>[1],
+      kind: Parameters<typeof spawnEntity>[1],
       owner: 0 | 1,
-      x: number,
-      y: number,
-    ) => spawnEntity(view.state, kind, owner, { x, y }).id;
+      dx: number,
+      dy: number,
+    ) => {
+      const x = hq.x + dx,
+        y = hq.y + dy;
+      if (!walkable(view.state, Math.floor(x / 1000), Math.floor(y / 1000)))
+        throw new Error(`Drone fixture placement is blocked at ${x},${y}`);
+      return spawnEntity(view.state, kind, owner, { x, y }).id;
+    };
     const units = {
-      drone: add("anti-tank-drone", 0, 7500, 9500),
-      secondDrone: add("anti-tank-drone", 0, 8500, 8500),
-      target: add("soldier", 1, 10500, 9500),
-      sameTile: add("soldier", 1, 10850, 9700),
-      nextTile: add("shielded-sentinel", 1, 10080, 10080),
-      diagonal: add("medic", 1, 11060, 10060),
-      fourth: add("soldier", 1, 11550, 10470),
-      outside: add("soldier", 1, 12500, 9500),
-      friendly: add("soldier", 0, 10150, 9300),
-      tank: add("tank", 1, 11200, 9100),
+      drone: add("anti-tank-drone", 0, 4000, 1000),
+      secondDrone: add("anti-tank-drone", 0, 5000, 0),
+      target: add("soldier", 1, 7000, 1000),
+      sameTile: add("soldier", 1, 7350, 1200),
+      nextTile: add("shielded-sentinel", 1, 6580, 1580),
+      diagonal: add("medic", 1, 7560, 1560),
+      fourth: add("soldier", 1, 8050, 1970),
+      outside: add("soldier", 1, 9000, 1000),
+      friendly: add("soldier", 0, 6650, 800),
+      tank: add("tank", 1, 7700, 600),
     };
     for (const e of view.state.entities) {
       e.nextAttack = view.state.tick + 5000;
@@ -51,6 +57,14 @@ test("native drone orders hit nearby infantry and preserve the single-target tan
   const strike = async (droneId: number, targetId: number) => {
     const from = await point(droneId),
       to = await point(targetId);
+    const canvas = await page.locator("#game canvas").boundingBox();
+    expect(canvas).not.toBeNull();
+    for (const { x, y } of [from, to]) {
+      expect(x).toBeGreaterThan(canvas!.x);
+      expect(y).toBeGreaterThan(canvas!.y);
+      expect(x).toBeLessThan(canvas!.x + canvas!.width);
+      expect(y).toBeLessThan(canvas!.y + canvas!.height);
+    }
     await page.mouse.click(from.x, from.y);
     await expect
       .poll(() => page.evaluate(() => window.__BAC__!.snapshot().selected))

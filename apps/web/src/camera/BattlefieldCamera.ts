@@ -15,6 +15,7 @@ const MAX_ZOOM = 1.6;
 /** The closest zoom-out limit; small screens may go further to fit the whole map. */
 const MIN_ZOOM = 0.42;
 const PAN_KEYS = ["A", "D", "W", "S", "LEFT", "RIGHT", "UP", "DOWN"] as const;
+const ARROW_KEYS: readonly string[] = ["LEFT", "RIGHT", "UP", "DOWN"];
 
 export class BattlefieldCamera {
   private lastCenter: Point | null = null;
@@ -201,15 +202,24 @@ export class BattlefieldCamera {
     return { center: this.center(), zoom: this.camera.zoom };
   }
 
-  pan(keys: Record<string, Phaser.Input.Keyboard.Key>, delta: number): void {
+  /**
+   * Pans with the held keys. Without `arrows` (a focused form field owns the
+   * arrow keys), only WASD pans.
+   */
+  pan(
+    keys: Record<string, Phaser.Input.Keyboard.Key>,
+    delta: number,
+    arrows = true,
+  ): void {
     const speed =
         (delta * PAN_SPEED_FACTORS[settings().panSpeed]) / this.camera.zoom,
       camera = this.camera;
-    if (this.fittingMap && PAN_KEYS.some((key) => keys[key]!.isDown))
-      this.fittingMap = false;
-    if (keys.A!.isDown || keys.LEFT!.isDown) camera.scrollX -= speed;
-    if (keys.D!.isDown || keys.RIGHT!.isDown) camera.scrollX += speed;
-    if (keys.W!.isDown || keys.UP!.isDown) camera.scrollY -= speed;
-    if (keys.S!.isDown || keys.DOWN!.isDown) camera.scrollY += speed;
+    const down = (key: (typeof PAN_KEYS)[number]) =>
+      keys[key]!.isDown && (arrows || !ARROW_KEYS.includes(key));
+    if (this.fittingMap && PAN_KEYS.some(down)) this.fittingMap = false;
+    if (down("A") || down("LEFT")) camera.scrollX -= speed;
+    if (down("D") || down("RIGHT")) camera.scrollX += speed;
+    if (down("W") || down("UP")) camera.scrollY -= speed;
+    if (down("S") || down("DOWN")) camera.scrollY += speed;
   }
 }
