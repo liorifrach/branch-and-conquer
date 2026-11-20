@@ -1,5 +1,6 @@
 import type { Battlefield, GameState, Point } from "@bac/shared";
 import { AttackAlertDisplay } from "./attack-alert-display";
+import { minimapFraction } from "./minimap-pointer";
 import { TILE } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
@@ -57,11 +58,7 @@ export class Minimap {
   }
 
   private pointerFraction(e: PointerEvent): Point {
-    const rect = this.canvas.getBoundingClientRect();
-    return {
-      x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
-      y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height)),
-    };
+    return minimapFraction(this.canvas, e.clientX, e.clientY);
   }
 
   /** Converts a pointer position on the minimap to a battlefield position in screen pixels at zoom 1. */
