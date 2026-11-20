@@ -9,6 +9,8 @@ import {
 } from "@bac/shared";
 import {
   createGame,
+  distance,
+  FLYER_SPACING,
   hashState,
   observe,
   restore,
@@ -500,5 +502,76 @@ describe("an enemy helicopter comes first (#328 phase 2)", () => {
     expect(harvester.health).toBeLessThan(harvester.maxHealth);
     expect(far.health).toBe(far.maxHealth);
     expect(drone.health).toBe(drone.maxHealth);
+  });
+});
+
+describe("helicopters keep their distance", () => {
+  const gaps = (s: GameState) => {
+    const helis = s.entities.filter((e) => e.kind === "aircraft");
+    return helis.flatMap((a, i) =>
+      helis.slice(i + 1).map((b) => distance(a, b)),
+    );
+  };
+
+  it("drift apart from the same point and stay apart", () => {
+    const s = emptyGame();
+    for (let i = 0; i < 3; i++) place(s, "aircraft", 0, 20, 20);
+    for (let i = 0; i < 80; i++) step(s);
+    for (const gap of gaps(s))
+      expect(gap).toBeGreaterThanOrEqual(FLYER_SPACING - 2);
+    for (let i = 0; i < 40; i++) step(s);
+    for (const gap of gaps(s))
+      expect(gap).toBeGreaterThanOrEqual(FLYER_SPACING - 2);
+  });
+
+  it("move apart only a little each tick", () => {
+    const s = emptyGame();
+    const a = place(s, "aircraft", 0, 20, 20);
+    place(s, "aircraft", 0, 20, 20);
+    step(s);
+    expect(distance(a, tileCenter(20, 20))).toBeLessThanOrEqual(41);
+  });
+
+  it("still both fire on one target while keeping apart", () => {
+    const s = emptyGame();
+    const target = place(s, "harvester", 1, 24, 20);
+    target.maxHealth = target.health = 100000;
+    const helis = [0, 1].map(() => place(s, "aircraft", 0, 18, 20));
+    for (const h of helis) expect(attack(s, h, target).ok).toBe(true);
+    for (let i = 0; i < 200; i++) step(s);
+    for (const gap of gaps(s))
+      expect(gap).toBeGreaterThanOrEqual(FLYER_SPACING - 2);
+    const shooters = new Set<number>();
+    for (let i = 0; i < 100; i++) {
+      step(s);
+      for (const e of s.events)
+        if (e.type === "shot" && e.tick === s.tick - 1)
+          shooters.add(e.entityId);
+    }
+    expect([...shooters].sort()).toEqual(helis.map((h) => h.id).sort());
+  });
+
+  it("does not push ground units, or a Drone, out of the way", () => {
+    const s = emptyGame();
+    const heli = place(s, "aircraft", 0, 20, 20);
+    heli.nextAttack = Number.MAX_SAFE_INTEGER;
+    const tank = place(s, "tank", 0, 20, 20);
+    const drone = place(s, "anti-tank-drone", 0, 20, 21);
+    const before = [tank, drone].map((e) => ({ x: e.x, y: e.y }));
+    for (let i = 0; i < 20; i++) step(s);
+    expect([tank, drone].map((e) => ({ x: e.x, y: e.y }))).toEqual(before);
+    expect(distance(heli, tileCenter(20, 20))).toBe(0);
+  });
+
+  it("continues identically from a snapshot taken while they part", () => {
+    const s = emptyGame();
+    for (let i = 0; i < 3; i++) place(s, "aircraft", 0, 20, 20);
+    for (let i = 0; i < 10; i++) step(s);
+    const copy = restore(serialize(s));
+    for (let i = 0; i < 60; i++) {
+      step(s);
+      step(copy);
+    }
+    expect(hashState(copy)).toBe(hashState(s));
   });
 });

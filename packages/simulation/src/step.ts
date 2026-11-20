@@ -7,6 +7,7 @@ import { resolveOutcome } from "./systems/outcome";
 import { resolveMines } from "./systems/mines";
 import { resolveAirstrikes } from "./systems/airstrikes";
 import { resolveWrecks } from "./systems/crashes";
+import { separateFlyers } from "./systems/flight";
 import { resolveRepairs } from "./buildings/repair";
 import { resolveSupplyDrops } from "./systems/supply-drops";
 import { revealVision } from "./systems/vision";
@@ -21,6 +22,8 @@ export function step(state: GameState, observer?: DamageObserver): void {
   for (const entity of state.entities)
     if (entity.kind !== "headquarters" && entity.health > 0)
       updateUnit(state, entity, observer);
+  // After every unit has moved: helicopters keep their distance (#328).
+  separateFlyers(state);
   resolveRepairs(state);
   resolveMines(state, observer);
   resolveAirstrikes(state, observer);
