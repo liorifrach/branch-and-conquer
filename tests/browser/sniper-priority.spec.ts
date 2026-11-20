@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { resolve } from "node:path";
 import { KEYBOARD_TEST_BUDGET, openGame } from "./keyboard-match";
 
 test("selected Sniper Tower priority is editable and remembered", async ({
@@ -12,12 +13,12 @@ test("selected Sniper Tower priority is editable and remembered", async ({
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
 
-  const id = await page.evaluate(async () => {
+  const module = `/@fs/${resolve("packages/simulation/src/index.ts").replaceAll("\\\\", "/")}`;
+  const id = await page.evaluate(async (simulation: string) => {
     const session = "/src/game/session.ts";
     const { view }: {
       view: typeof import("../../apps/web/src/game/session").view;
     } = await import(/* @vite-ignore */ session);
-    const simulation = "/@fs/packages/simulation/src/index.ts";
     const { spawnEntity }: typeof import("../../packages/simulation/src") =
       await import(/* @vite-ignore */ simulation);
     const hq = view.state.entities.find(
@@ -29,7 +30,7 @@ test("selected Sniper Tower priority is editable and remembered", async ({
     });
     view.selected = [tower.id];
     return tower.id;
-  });
+  }, module);
   await expect(control).toBeVisible();
   await expect(select).toHaveValue("nearest");
   await select.selectOption("heavy");
