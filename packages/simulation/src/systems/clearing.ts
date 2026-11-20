@@ -119,6 +119,8 @@ export function updateBulldozer(state: GameState, entity: Entity): void {
   }
   entity.clearProgress = 0;
   if (entity.order.type === "move" || entity.order.type === "attack-move") {
-    if (move(state, entity, entity.order.destination)) advanceMoveOrder(entity);
+    const result = move(state, entity, entity.order.destination);
+    if (result === "arrived" || result === "unreachable")
+      advanceMoveOrder(entity);
   }
 }

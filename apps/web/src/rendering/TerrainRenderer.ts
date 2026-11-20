@@ -129,7 +129,7 @@ export class TerrainRenderer {
       for (let x = 0; x < map.width; x++) {
         const index = y * map.width + x;
         const tile = map.terrain[index];
-        if (tile === 1) {
+        if (tile === 1 && map.id !== "copper-spring") {
           const rockNeighbors =
             (isRock(x - 1, y) ? 1 : 0) +
             (isRock(x + 1, y) ? 1 : 0) +

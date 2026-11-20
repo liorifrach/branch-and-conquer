@@ -10,6 +10,7 @@ import { DeliveryEffects } from "./DeliveryEffects";
 import { SmokeTracker, drawSmoke } from "./smoke";
 import { RallyRenderer } from "./RallyRenderer";
 import { drawMines } from "./mines";
+import { drawSupplyDrop } from "./supply-drop";
 import { drawAirstrikes } from "./airstrikes";
 import { TerrainRenderer } from "./TerrainRenderer";
 import { ShroudRenderer } from "./ShroudRenderer";
@@ -19,13 +20,18 @@ import { hoveredClearTile, targetingClearObstacle } from "../input/clearing";
 import { isClearableTile } from "@bac/simulation";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { targetingAirstrike } from "../input/airstrike";
-import { drawRangeRings, rangeRings } from "./range-rings";
+import {
+  drawEnemyHoverRing,
+  drawRangeRings,
+  enemyHoverRangeRing,
+  rangeRings,
+} from "./range-rings";
 export class BattlefieldRenderer {
   private ground: Phaser.GameObjects.Image;
   private readonly overlays: Phaser.GameObjects.Graphics;
   /** Drawn on the ground, under units and terrain objects (heal auras). */
   private readonly groundMarks: Phaser.GameObjects.Graphics;
-  private readonly entities: EntityRenderer;
+  readonly entities: EntityRenderer;
   private readonly health: HealthOverlay;
   private readonly terrain: TerrainRenderer;
   private readonly shroud: ShroudRenderer;
@@ -47,7 +53,7 @@ export class BattlefieldRenderer {
   render(
     previousPositions: ReadonlyMap<number, PreviousPosition>,
     interpolation: number,
-    feedback: Pick<BattlefieldInput, "box" | "marker">,
+    feedback: Pick<BattlefieldInput, "box" | "marker" | "hoveredEnemy">,
   ): void {
     // Only what the player has explored is drawn; see `observed`.
     const state = observed(),
@@ -91,6 +97,7 @@ export class BattlefieldRenderer {
       );
     }
     drawMines(g, state.mines);
+    drawSupplyDrop(g, state);
     const placing = placingBuilding();
     if (placing) drawPlacementPreview(g, state, placing, hoveredTile());
     if (targetingClearObstacle()) {
@@ -120,6 +127,19 @@ export class BattlefieldRenderer {
           },
         },
       ),
+    );
+    drawEnemyHoverRing(
+      g,
+      enemyHoverRangeRing(feedback.hoveredEnemy(), {
+        hidden: !!placing || targetingAirstrike(),
+        position: (e) => {
+          const previous = previousPositions.get(e.id) ?? e;
+          return {
+            x: previous.x + (e.x - previous.x) * interpolation,
+            y: previous.y + (e.y - previous.y) * interpolation,
+          };
+        },
+      }),
     );
     this.rally.render(g);
     if (feedback.box) {

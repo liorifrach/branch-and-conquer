@@ -1,11 +1,13 @@
 import type Phaser from "phaser";
 import type { EntityKind, GameState } from "@bac/shared";
-import { PRESENTATION } from "../art/presentation";
+import { altitudeOf, PRESENTATION } from "../art/presentation";
 import { view } from "../game/session";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { muzzle } from "./buildings";
 import { drawArtilleryShot } from "./artillery-shot";
+import { shooterLiftOf, targetLiftOf } from "./shot-height";
+import { drawDroneImpact } from "./drone-impact";
 
 const SHOT_LIFETIME = 8;
 const IMPACT_LIFETIME = 12;
@@ -36,17 +38,24 @@ export class EffectsRenderer {
     // Tower and the Tank), so a balance change to damage does not change how a
     // unit's shots look or sound.
     for (const e of state.entities) this.kinds.set(e.id, e.kind);
+    const flyers = state.entities.some((e) => altitudeOf(e.kind) > 0);
     for (const event of state.events) {
       const age = state.tick - event.tick;
       const x = event.to.x * scale,
-        y = event.to.y * scale;
+        y =
+          event.to.y * scale -
+          targetLiftOf(event, this.kinds, state.entities, flyers);
       const shooter =
         event.type === "shot" ? this.kinds.get(event.entityId) : undefined;
+      const shooterLift = shooterLiftOf(event, this.kinds);
       const rifle = event.hit && !PRESENTATION[event.hit.shooterKind].tracer;
       const artillery =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "artillery";
       const heavy =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "heavy";
+      if (event.type === "drone-impact" || event.type === "drone-splash-hit") {
+        drawDroneImpact(g, event.type, x, y, age, reduced);
+      }
       if (event.type === "airstrike-impact" && age < 12) {
         g.fillStyle(0xffcf72, (12 - age) / 16);
         g.fillCircle(x, y, reduced ? 13 : 8 + age);
@@ -56,10 +65,13 @@ export class EffectsRenderer {
           ? muzzle(
               shooter,
               event.from.x * scale,
-              event.from.y * scale,
+              event.from.y * scale - shooterLift,
               Math.atan2(event.to.y - event.from.y, event.to.x - event.from.x),
             )
-          : null) ?? { x: event.from.x * scale, y: event.from.y * scale };
+          : null) ?? {
+          x: event.from.x * scale,
+          y: event.from.y * scale - shooterLift,
+        };
         const fromX = start.x,
           fromY = start.y;
         if (artillery) {

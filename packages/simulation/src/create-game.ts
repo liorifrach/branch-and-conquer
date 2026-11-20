@@ -1,9 +1,12 @@
-import type { GameState } from "@bac/shared";
-import { createBattlefield, tileCenter } from "@bac/content";
+import type { BattlefieldId, GameState } from "@bac/shared";
+import { BATTLEFIELDS, DEFAULT_BATTLEFIELD, tileCenter } from "@bac/content";
 import { spawnEntity } from "./entities";
 import { revealVision, unexplored } from "./systems/vision";
 
-export function createGame(seed = 2026): GameState {
+export function createGame(
+  seed = 2026,
+  battlefield: BattlefieldId = DEFAULT_BATTLEFIELD,
+): GameState {
   const player = () => ({
     credits: 360,
     gathered: 0,
@@ -12,7 +15,8 @@ export function createGame(seed = 2026): GameState {
     nextBuildTick: 0,
     upgrades: {},
   });
-  const map = createBattlefield();
+  const layout = BATTLEFIELDS[battlefield];
+  const map = layout.create();
   const state: GameState = {
     version: 1,
     seed: seed >>> 0,
@@ -29,11 +33,13 @@ export function createGame(seed = 2026): GameState {
     mines: [],
     airstrikes: [],
     explored: unexplored(map),
+    supplyDrop: null,
   };
   for (const owner of [0, 1] as const) {
-    const x = owner === 0 ? 8 : 63,
-      y = owner === 0 ? 37 : 10;
-    spawnEntity(state, "headquarters", owner, tileCenter(x, y));
+    const [x, y] = layout.headquarters[owner];
+    const base = spawnEntity(state, "headquarters", owner, tileCenter(x, y));
+    const [rallyX, rallyY] = layout.rally[owner];
+    base.rally = tileCenter(rallyX, rallyY);
     spawnEntity(
       state,
       "harvester",

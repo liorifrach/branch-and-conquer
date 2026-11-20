@@ -10,6 +10,7 @@ import {
   canAttack,
   POPULATION_LIMIT,
   QUEUE_LIMIT,
+  isDroneTarget,
   isUnitKind,
 } from "@bac/content";
 import { validateRally } from "./rally";
@@ -20,10 +21,12 @@ import { escortTarget } from "../entities";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
+import { canTarget } from "../targeting";
 import { repairCheck } from "../buildings/repair";
 import { canObserve } from "../observation";
 import { researchCheck } from "../research";
 import { validateSell } from "./sell";
+import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
 import { validateClearObstacle } from "../systems/clearing";
 
@@ -48,6 +51,7 @@ export function validateCommand(
     "set-rally": ["headquartersId", "destination"],
     move: ["entityIds", "destination", "queued"],
     "attack-move": ["entityIds", "destination", "queued"],
+    patrol: ["entityIds", "destination"],
     attack: ["entityIds", "targetId"],
     escort: ["entityIds", "targetId"],
     harvest: ["entityIds", "depositId"],
@@ -145,9 +149,15 @@ export function validateCommand(
     return { ok: true };
   }
   if (
-    !["move", "attack-move", "attack", "escort", "harvest", "stop"].includes(
-      c.type as string,
-    )
+    ![
+      "move",
+      "attack-move",
+      "attack",
+      "escort",
+      "harvest",
+      "stop",
+      "patrol",
+    ].includes(c.type as string)
   )
     return { ok: false, reason: "Unknown order." };
   if (
@@ -176,8 +186,12 @@ export function validateCommand(
       ok: false,
       reason: "Select Sentinels and a friendly Harvester to escort.",
     };
-  if (c.type === "move" || c.type === "attack-move") {
-    if (c.queued !== undefined && typeof c.queued !== "boolean")
+  if (c.type === "move" || c.type === "attack-move" || c.type === "patrol") {
+    if (
+      c.type !== "patrol" &&
+      c.queued !== undefined &&
+      typeof c.queued !== "boolean"
+    )
       return { ok: false, reason: "Invalid queued movement flag." };
     const p = c.destination as Point | undefined;
     if (
@@ -190,6 +204,7 @@ export function validateCommand(
       p.y >= state.map.height * TILE
     )
       return { ok: false, reason: "Destination is outside the battlefield." };
+    if (c.type === "patrol") return validatePatrol(state, units, p);
   }
   if (c.type === "attack") {
     const player = c.playerId;
@@ -205,13 +220,15 @@ export function validateCommand(
     if (units.some((e) => !canAttack(e!.kind)))
       return { ok: false, reason: "Selected units cannot attack." };
     if (
-      target.kind !== "tank" &&
+      !isDroneTarget(target.kind) &&
       units.some((e) => DEFINITIONS[e!.kind].behavior === "intercept")
     )
       return {
         ok: false,
-        reason: "Anti-tank drones can only target enemy Tanks.",
+        reason: "Select an enemy Tank or infantry unit for the drone.",
       };
+    if (units.some((e) => !canTarget(e!, target)))
+      return { ok: false, reason: "Selected units cannot hit that target." };
   }
   if (
     c.type === "harvest" &&

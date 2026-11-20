@@ -4,12 +4,18 @@ import meadowUrl from "./verdant-meadow.jpg";
 import meadowDetailUrl from "./meadow-detail.jpg";
 import { TILE_PIXELS } from "../rendering/metrics";
 import { TEAM_COLORS } from "./entity-textures";
+import { BATTLEFIELDS } from "@bac/content";
+import {
+  drawCopperSurface,
+  preloadCopperSurface,
+} from "./copper-spring/surface";
 
 const MEADOW = "verdant-meadow";
 const MEADOW_DETAIL = "meadow-detail";
 const MEADOW_DETAIL_REPEAT = 256;
 
 export function preloadSurface(scene: Phaser.Scene): void {
+  preloadCopperSurface(scene);
   scene.load.image(MEADOW, meadowUrl);
   scene.load.image(MEADOW_DETAIL, meadowDetailUrl);
 }
@@ -469,6 +475,14 @@ export function drawSurface(
   random: () => number,
   map: Battlefield,
 ): void {
+  if (map.id === "copper-spring") {
+    drawCopperSurface(scene, c, random, map);
+    for (const team of [0, 1] as const) {
+      const [x, y] = BATTLEFIELDS[map.id].headquarters[team];
+      motorPool(c, (x + 0.5) * TILE_PIXELS, (y + 0.5) * TILE_PIXELS, team);
+    }
+    return;
+  }
   const width = map.width * TILE_PIXELS;
   const height = map.height * TILE_PIXELS;
   c.fillStyle = "#566341";
