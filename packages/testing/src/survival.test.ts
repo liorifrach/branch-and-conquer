@@ -12,6 +12,7 @@ import {
   createGame,
   hashState,
   headquarters,
+  observe,
   restore,
   serialize,
   spawnEntity,
@@ -246,6 +247,39 @@ describe("Survival outcome", () => {
     const units = state.survival!.units;
     expect(units).toHaveLength(state.players[1].produced);
     expect([...units].sort((a, b) => a - b)).toEqual(units);
+  });
+});
+
+describe("Survival observation", () => {
+  it("does not expose hidden red wave units to the player", () => {
+    const state = createGame(2026, undefined, "survival");
+    const opponent = new SurvivalOpponent();
+    while (state.survival!.units.length === 0 && state.tick < 3000) {
+      for (const command of opponent.commands(state, 1))
+        expect(submitCommand(state, command)).toEqual({ ok: true });
+      step(state);
+    }
+    const hidden = state.survival!.units;
+    expect(hidden.length).toBeGreaterThan(0);
+    // The red exit is still unexplored by the player.
+    const red = headquarters(state, 1)!;
+    const tile =
+      Math.floor(red.y / 1000) * state.map.width + Math.floor(red.x / 1000);
+    expect(state.explored[0][tile]).toBe(0);
+
+    const blue = observe(state, 0);
+    expect(blue.survival).toEqual({
+      credited: state.survival!.credited,
+      units: [],
+    });
+    expect(JSON.stringify(blue)).not.toMatch(
+      new RegExp(`"units":\\[[^\\]]*\\b${hidden[0]}\\b`),
+    );
+    expect(blue.entities.some((e) => hidden.includes(e.id))).toBe(false);
+    // Red's own controller still sees its units and issues legal commands.
+    expect(observe(state, 1).survival!.units).toEqual(hidden);
+    for (const command of opponent.commands(state, 1))
+      expect(submitCommand(state, command)).toEqual({ ok: true });
   });
 });
 
