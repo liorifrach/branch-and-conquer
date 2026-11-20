@@ -46,6 +46,8 @@ export type BattleEvent = {
         | "produced"
         | "crystal-pickup"
         | "airstrike-impact"
+        | "drone-impact"
+        | "drone-splash-hit"
         | "heal"
         | "heal-pulse"
         | "base-blast";

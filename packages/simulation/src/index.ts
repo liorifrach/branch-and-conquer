@@ -6,6 +6,7 @@ export { sellCheck, sellRefund, sellSummary } from "./commands/sell";
 export type { SellSummary } from "./commands/sell";
 export { productionRefund } from "./systems/production";
 export { step } from "./step";
+export { canTarget, isAirborne, layerOf } from "./targeting";
 export { airstrikeAvailability } from "./systems/airstrikes";
 export { MAX_WAYPOINTS } from "./orders";
 export {
@@ -34,6 +35,7 @@ export {
   blockedByStructure,
   footprintCovers,
   isBuilding,
+  isGroundUnit,
   isUnit,
   occupiesTile,
   tileOf,
