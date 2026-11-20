@@ -22,10 +22,11 @@ test("the top bar shows delivered income separately from the credit balance", as
   const delivered = await page.evaluate((target) => {
     const match = window.__BAC__!;
     match.advance(target - match.snapshot().state.tick);
-    return match.snapshot().state.players[0].gathered;
+    const gathered = match.snapshot().state.players[0].gathered;
+    return { gathered, label: `+${gathered.toLocaleString()}/min` };
   }, 45 * TICKS_PER_SECOND);
-  expect(delivered).toBeGreaterThan(0);
-  await expect(income).toHaveText(`+${delivered}/min`);
+  expect(delivered.gathered).toBeGreaterThan(0);
+  await expect(income).toHaveText(delivered.label);
   await expect(income).toBeInViewport();
   await expect(page.locator("#match-time")).toHaveText("00:45");
   await page.screenshot({ path: info.outputPath("crystal-income.png") });
