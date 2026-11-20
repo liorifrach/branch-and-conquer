@@ -10,6 +10,7 @@ import { fullscreenButton } from "./fullscreen";
 import { settingsDialog } from "./settings-dialog";
 import { almanacDialog } from "./almanac";
 import { gameSpeedBadge } from "./game-speed";
+import { enemyHqStatusMarkup } from "./enemy-hq-status";
 import { researchButton } from "./research-button";
 import { damageStat } from "./selection-damage";
 import { classesStat } from "./selection-classes";
@@ -58,7 +59,7 @@ export function mountLayout(root: HTMLElement): void {
         <div class="queue-heading"><span>PRODUCTION QUEUE</span><span id="queue-count">0 / 5</span></div>
         <div id="queue" class="queue"><p class="empty-queue">Queue a unit to reinforce your base.</p></div>
       </section>
-      <section class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><h2>Break their command.</h2><p>Destroy the red headquarters.<br>Protect your harvesters.</p></div></section>
+      <section class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><h2>Break their command.</h2><p>Destroy the red headquarters.<br>Protect your harvesters.</p>${enemyHqStatusMarkup()}</div></section>
       <button id="select-army" class="army-button">Select combat units <kbd>${SELECT_ARMY_SHORTCUT}</kbd><span id="army-count">03</span></button>
     </aside>
   </main>

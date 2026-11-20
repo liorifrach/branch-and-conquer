@@ -1,7 +1,8 @@
 import type { GameState, Entity } from "@bac/shared";
 import { DEFINITIONS, POPULATION_LIMIT } from "@bac/content";
 import { crystalIncome } from "../game/crystal-income";
-import { view } from "../game/session";
+import { observed, view } from "../game/session";
+import { updateEnemyHqStatus } from "./enemy-hq-status";
 import { $ } from "./dom";
 import { formatMatchTime } from "./match-summary";
 import { showResult } from "./result-screen";
@@ -16,6 +17,7 @@ export class MatchPanel {
     if (income.textContent !== rate) income.textContent = rate;
     income.classList.toggle("income-falling", crystalIncome.falling);
     $("match-time").textContent = formatMatchTime(state.tick);
+    updateEnemyHqStatus(observed());
     $("population").textContent = `${units.length} / ${POPULATION_LIMIT}`;
     $("army-count").textContent = String(
       units.filter((e) => DEFINITIONS[e.kind].behavior === "combat").length,
