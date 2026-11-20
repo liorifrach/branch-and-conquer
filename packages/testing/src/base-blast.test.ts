@@ -112,6 +112,20 @@ describe("Base Blast", () => {
     }
   });
 
+  it("hits a flying Aircraft over the zone like any other unit", () => {
+    const { state, hq } = siege();
+    const plane = spawnEntity(state, "aircraft", 1, {
+      x: hq.x + TILE,
+      y: hq.y,
+    });
+    plane.nextAttack = Number.MAX_SAFE_INTEGER;
+    expect(blast(state, 0, hq.id).ok).toBe(true);
+    steps(state, BASE_BLAST_CHARGE_TICKS + 3);
+    // The Aircraft (90 health) takes the full damage (110) and is destroyed.
+    expect(DEFINITIONS.aircraft.health).toBeLessThan(BASE_BLAST_DAMAGE);
+    expect(health(state, plane.id)).toBe(0);
+  });
+
   it("can be used once per match and only from your own headquarters", () => {
     const { state, hq } = siege();
     const red = headquarters(state, 1)!;

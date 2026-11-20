@@ -850,6 +850,8 @@ const COMMAND_FOR_FLYERS: Record<GameCommand["type"], string> = {
   "set-rally": "rally tests",
   "place-mine": "n/a: Sentinel only",
   airstrike: "n/a: headquarters ability",
+  "base-blast":
+    "n/a: headquarters ability; it hits every unit in its zone, a flyer too",
   harvest: "n/a: Harvester only",
   "return-cargo": "n/a: Harvester only",
   sell: "n/a: structures and idle units, no layer rule",
