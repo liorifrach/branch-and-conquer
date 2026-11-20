@@ -1,4 +1,4 @@
-import { TILE, type Entity, type GameState } from "@bac/shared";
+import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import {
   FOOTPRINT,
   HARVEST_AMOUNT,
@@ -9,7 +9,7 @@ import { headquarters } from "../entities";
 import { setOrder } from "../orders";
 import { distance } from "../geometry";
 import { event } from "../events";
-import { move } from "./movement";
+import { move, moveIntoArea } from "./movement";
 import { isBuilding } from "../buildings/occupancy";
 
 /** Harvesters within this distance of the headquarters' center unload. */
@@ -26,7 +26,7 @@ const DELIVERY_RANGE = 2600;
  * at most one tile. A Harvester pressed against a unit on the next tile
  * stays outside that reach, so cargo never jumps across an occupied gap.
  */
-function canDeliver(entity: Entity, hq: Entity): boolean {
+function canDeliver(entity: Point, hq: Entity): boolean {
   if (distance(entity, hq) <= DELIVERY_RANGE) return true;
   if (!isBuilding(hq)) return false;
   const halfWidth = (FOOTPRINT[hq.kind] + 0.5) * TILE;
@@ -37,7 +37,9 @@ function canDeliver(entity: Entity, hq: Entity): boolean {
 
 function deliver(state: GameState, entity: Entity, hq: Entity): boolean {
   if (!canDeliver(entity, hq)) {
-    move(state, entity, hq);
+    moveIntoArea(state, entity, `unload:${hq.id}`, (point) =>
+      canDeliver(point, hq),
+    );
     return false;
   }
   const amount = entity.cargo;
