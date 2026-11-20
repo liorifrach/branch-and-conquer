@@ -22,9 +22,11 @@ export class MatchPanel {
     if (bannerHidden) disarmRestart();
     $("pause").innerHTML =
       `${view.paused ? "Resume" : "Pause"} <kbd>SPACE</kbd>`;
-    $("message").textContent = view.attackMode
-      ? "Attack move: click a destination on the battlefield."
-      : view.message;
+    $("message").textContent = view.patrolMode
+      ? "Click the far end of the patrol route. Esc cancels."
+      : view.attackMode
+        ? "Attack move: click a destination on the battlefield."
+        : view.message;
     if (state.outcome !== "playing") showResult(state);
   }
 }
