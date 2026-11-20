@@ -10,6 +10,7 @@ import {
   createGame,
   hashState,
   headquarters,
+  observe,
   restore,
   serialize,
   spawnEntity,
@@ -128,6 +129,34 @@ describe("Base Blast", () => {
     expect(blast(state, 0, hq.id).ok).toBe(false);
     // The other player still has its own.
     expect(blast(state, 1, red.id)).toEqual({ ok: true });
+  });
+
+  it("hits shields first, under the ordinary damage rules", () => {
+    const { state, hq } = siege();
+    const shielded = spawnEntity(state, "shielded-sentinel", 1, {
+      x: hq.x + TILE,
+      y: hq.y,
+    });
+    shielded.nextAttack = Number.MAX_SAFE_INTEGER;
+    const { health: before, shield } = shielded;
+    expect(shield).toBeGreaterThan(0);
+    blast(state, 0, hq.id);
+    steps(state, BASE_BLAST_CHARGE_TICKS + 1);
+    expect(shielded.shield).toBe(Math.max(0, shield - BASE_BLAST_DAMAGE));
+    expect(shielded.health).toBe(
+      before - Math.max(0, BASE_BLAST_DAMAGE - shield),
+    );
+  });
+
+  it("is hidden from the other player while its headquarters is unexplored", () => {
+    const { state, hq } = siege();
+    // Only the two headquarters remain far apart: Red sees nothing of Blue.
+    state.entities = state.entities.filter((e) => e.kind === "headquarters");
+    state.explored[1] = state.explored[1].map(() => 0);
+    blast(state, 0, hq.id);
+    step(state);
+    expect(observe(state, 0).baseBlasts).toHaveLength(1);
+    expect(observe(state, 1).baseBlasts).toHaveLength(0);
   });
 
   it("never destroys its own headquarters", () => {

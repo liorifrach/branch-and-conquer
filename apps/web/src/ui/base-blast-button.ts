@@ -8,12 +8,18 @@ import { TICKS_PER_SECOND, TILE } from "@bac/shared";
 import { baseBlastAvailability, chargingBaseBlasts } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { $ } from "./dom";
+import { secondsUntilBaseBlast } from "./base-blast-warning";
 
-/** A first click arms the button; a second one within this time fires. */
+/** A first click arms the button; a second one within this time fires… */
 const CONFIRM_MS = 3000;
+/**
+ * …but not sooner than this, so a fast double click (or a repeated key)
+ * only arms it and can never be the confirmation.
+ */
+export const CONFIRM_DELAY_MS = 500;
 
 let armedFor: number | undefined;
-let armedUntil = 0;
+let armedAt = 0;
 
 const RULE = `${BASE_BLAST_DAMAGE} damage to every unit within ${BASE_BLAST_RADIUS / TILE} tiles, yours too, after ${BASE_BLAST_CHARGE_TICKS / TICKS_PER_SECOND} seconds. The headquarters loses a quarter of its health.`;
 
@@ -26,12 +32,16 @@ export function bindBaseBlastButton(): void {
   $("base-blast").addEventListener("click", () => {
     const id = view.selected[0];
     if (id === undefined) return;
-    if (armedFor === id && performance.now() < armedUntil) {
+    const now = performance.now(),
+      since = now - armedAt;
+    if (armedFor === id && since < CONFIRM_MS) {
+      // Too soon after arming: the same double click, not a confirmation.
+      if (since < CONFIRM_DELAY_MS) return;
       armedFor = undefined;
       issue({ type: "base-blast", headquartersId: id });
     } else {
       armedFor = id;
-      armedUntil = performance.now() + CONFIRM_MS;
+      armedAt = now;
     }
   });
 }
@@ -52,10 +62,10 @@ export function updateBaseBlastButton(selected: readonly Entity[]): void {
     return;
   }
   const ready = baseBlastAvailability(view.state, 0, hq.id),
-    charging = chargingBaseBlasts(view.state).some(
+    charging = chargingBaseBlasts(view.state).find(
       (blast) => blast.headquartersId === hq.id,
     ),
-    armed = armedFor === hq.id && performance.now() < armedUntil;
+    armed = armedFor === hq.id && performance.now() - armedAt < CONFIRM_MS;
   if (!armed) armedFor = undefined;
   button.disabled =
     !view.started ||
@@ -64,7 +74,7 @@ export function updateBaseBlastButton(selected: readonly Entity[]): void {
     !ready.ok;
   button.classList.toggle("armed", armed);
   $("base-blast-label").textContent = charging
-    ? "Base Blast charging…"
+    ? `Base Blast in ${secondsUntilBaseBlast(view.state, charging.startTick)} s`
     : armed
       ? "Confirm Base Blast"
       : "Base Blast";

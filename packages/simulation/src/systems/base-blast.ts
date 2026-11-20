@@ -48,11 +48,11 @@ export function baseBlastAvailability(
 }
 
 /** Ticks a blast has charged, counted like an airstrike's age. */
-const ageOf = (state: GameState, blast: BaseBlast) =>
+const ageOf = (state: Readonly<GameState>, blast: BaseBlast) =>
   state.tick + 1 - blast.startTick;
 
 /** Blasts still charging (not yet detonated or cancelled). */
-export function chargingBaseBlasts(state: GameState): BaseBlast[] {
+export function chargingBaseBlasts(state: Readonly<GameState>): BaseBlast[] {
   return state.baseBlasts.filter(
     (blast) =>
       ageOf(state, blast) <= BASE_BLAST_CHARGE_TICKS &&

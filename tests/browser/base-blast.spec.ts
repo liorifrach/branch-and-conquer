@@ -11,6 +11,7 @@ type Entity = {
 
 const RADIUS = 6000;
 const CHARGE_TICKS = 80;
+const CONFIRM_DELAY_MS = 500;
 
 const snapshot = (page: Page) =>
   page.evaluate(() => window.__BAC__!.snapshot().state);
@@ -94,9 +95,14 @@ test("a confirmed Base Blast charges a visible zone, the opponent retreats and u
   await expect(button).toBeVisible();
   await expect(button).toBeEnabled();
   await expect(button).toContainText("Base Blast");
-  await button.click();
+  // A fast double click only arms it: the second click is too soon to
+  // count as the confirmation.
+  await button.dblclick();
   await expect(button).toContainText("Confirm Base Blast");
+  await advance(page, 1);
   expect((await snapshot(page)).baseBlasts).toEqual([]);
+  // A deliberate second click after the short delay starts it.
+  await page.waitForTimeout(CONFIRM_DELAY_MS + 100);
   await button.click();
   await expect
     .poll(async () => (await snapshot(page)).baseBlasts.length)
@@ -109,6 +115,11 @@ test("a confirmed Base Blast charges a visible zone, the opponent retreats and u
   await expect(button).toHaveAttribute(
     "aria-description",
     "The Base Blast has already been used.",
+  );
+  // The countdown is written out, not only drawn in red.
+  await expect(button).toContainText(/Base Blast in [1-4] s/);
+  await expect(page.locator("#base-blast-alert")).toHaveText(
+    /^Your Base Blast in [1-4] s: units within 6 tiles of your headquarters are hit, yours too\.$/,
   );
   await capture(page, info, "base-blast-charging.png");
 
@@ -133,6 +144,8 @@ test("a confirmed Base Blast charges a visible zone, the opponent retreats and u
     (e) => e.owner === 1 && e.kind === "soldier",
   ))
     expect(after.find((e) => e.id === unit.id)?.health).toBe(unit.health);
+  // Once it has gone off, the warning is gone.
+  await expect(page.locator("#base-blast-alert")).toBeEmpty();
   await capture(page, info, "base-blast-detonation.png");
   expect(errors).toEqual([]);
 });
