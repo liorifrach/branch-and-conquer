@@ -40,7 +40,10 @@ test("hovering an observed enemy shows its attack range and leaving hides it", a
     return { id: unit.id, x: unit.x, y: unit.y };
   });
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
-  const where = await page.evaluate((id) => window.__BAC__!.screenPoint(id), enemy.id);
+  const where = await page.evaluate(
+    (id) => window.__BAC__!.screenPoint(id),
+    enemy.id,
+  );
   expect(where).not.toBeNull();
   const bounds = await page.locator("#game canvas").boundingBox();
   expect(bounds).not.toBeNull();
@@ -50,11 +53,13 @@ test("hovering an observed enemy shows its attack range and leaving hides it", a
   expect(where!.y).toBeLessThan(bounds!.y + bounds!.height);
 
   await page.mouse.move(where!.x, where!.y);
-  await expect.poll(() => enemyRing(page)).toEqual({
-    range: DEFINITIONS.soldier.range,
-    x: enemy.x,
-    y: enemy.y,
-  });
+  await expect
+    .poll(() => enemyRing(page))
+    .toEqual({
+      range: DEFINITIONS.soldier.range,
+      x: enemy.x,
+      y: enemy.y,
+    });
   // A pointer outside the battlefield must not leave a stale enemy ring.
   await page.mouse.move(5, 5);
   await expect.poll(() => enemyRing(page)).toBeNull();

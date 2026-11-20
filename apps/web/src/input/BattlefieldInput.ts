@@ -258,10 +258,7 @@ export class BattlefieldInput {
   hoveredEnemy(): ReturnType<typeof pickAt> {
     const pointer = this.pointerClient;
     const canvas = this.scene.game.canvas;
-    if (
-      !pointer ||
-      document.elementFromPoint(pointer.x, pointer.y) !== canvas
-    )
+    if (!pointer || document.elementFromPoint(pointer.x, pointer.y) !== canvas)
       return undefined;
     const active = this.scene.input.activePointer;
     const world = this.scene.cameras.main.getWorldPoint(active.x, active.y);
