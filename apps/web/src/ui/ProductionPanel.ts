@@ -10,18 +10,23 @@ function createQueueRow(id: number) {
   const element = document.createElement("div");
   element.className = "queue-item";
   element.innerHTML =
-    '<span></span><strong></strong><small></small><button type="button" class="queue-cancel"></button><div aria-hidden="true"></div>';
-  const [number, name, status, cancel, progress] = [...element.children] as [
+    '<span></span><strong></strong><small></small><span class="queue-order-actions"><button type="button" class="queue-up" aria-label="Move queued unit earlier">↑</button><button type="button" class="queue-down" aria-label="Move queued unit later">↓</button></span><button type="button" class="queue-cancel"></button><div aria-hidden="true"></div>';
+  const [number, name, status, actions, cancel, progress] = [...element.children] as [
+    HTMLElement,
     HTMLElement,
     HTMLElement,
     HTMLElement,
     HTMLButtonElement,
     HTMLElement,
   ];
+  const up = actions.querySelector<HTMLButtonElement>(".queue-up")!;
+  const down = actions.querySelector<HTMLButtonElement>(".queue-down")!;
+  up.dataset.productionId = String(id);
+  down.dataset.productionId = String(id);
   cancel.dataset.productionId = String(id);
   cancel.title =
     "The refund is based on progress when the cancellation is processed.";
-  return { element, number, name, status, cancel, progress };
+  return { element, number, name, status, up, down, cancel, progress };
 }
 
 export class ProductionPanel {
@@ -102,6 +107,14 @@ export class ProductionPanel {
         "aria-label",
         `Cancel ${name} · Refund ${refund} credits`,
       );
+      const earlier = index > 1 ? items[index - 1] : undefined;
+      const later = index >= 1 ? items[index + 1] : undefined;
+      row.up.disabled = disabled || !earlier;
+      row.down.disabled = disabled || !later;
+      row.up.dataset.adjacentId = earlier ? String(earlier.id) : "";
+      row.down.dataset.adjacentId = later ? String(later.id) : "";
+      row.up.setAttribute("aria-label", `Move ${name} earlier in queue`);
+      row.down.setAttribute("aria-label", `Move ${name} later in queue`);
       row.cancel.disabled = disabled;
       row.progress.style.width = `${(1 - item.remaining / item.total) * 100}%`;
     });
