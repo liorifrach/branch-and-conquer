@@ -8,6 +8,7 @@ export type EntityKind =
   | "anti-tank-drone"
   | "shielded-sentinel"
   | "harvester"
+  | "heavy-harvester"
   | "turret"
   | "sniper-tower"
   | "medic";
@@ -57,6 +58,11 @@ export interface UnitDefinition {
    * enemies that one of its owner's units or buildings currently sees.
    */
   needsSpotter?: boolean;
+  /**
+   * Crystals a harvesting unit carries per trip. Only units with the harvest
+   * behavior may set it; others carry nothing. Defaults to HARVEST_CAPACITY.
+   */
+  cargoCapacity?: number;
   /** Armor class that scales incoming shots. */
   armor: ArmorClass;
   /** Weapon class of each shot. Pieces without a conventional shot use null. */
