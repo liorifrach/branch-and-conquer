@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFINITIONS, tileCenter } from "@bac/content";
+import { DEFINITIONS, tileCenter, validateDefinitions } from "@bac/content";
 import {
   TICKS_PER_SECOND,
   TILE,
@@ -335,5 +335,51 @@ describe("balance trial: a lone raid on a Harvester", () => {
         ["tank", 24, 25],
       ]),
     ).toEqual({ harvesterAlive: true, heliAlive: false });
+  });
+});
+
+describe("content validation of the splash and crash rules", () => {
+  const withHeli = (changes: Record<string, unknown>) => ({
+    ...DEFINITIONS,
+    aircraft: { ...HELI, ...changes },
+  });
+
+  it("accepts the released definitions", () => {
+    expect(() => validateDefinitions(DEFINITIONS)).not.toThrow();
+  });
+
+  it("rejects a splash or crash rule that is not made of positive integers", () => {
+    for (const splash of [
+      { ...SPLASH, percent: 0 },
+      { ...SPLASH, percent: 101 },
+      { ...SPLASH, tileRadius: -1 },
+      { ...SPLASH, maxTargets: 1.5 },
+    ])
+      expect(() => validateDefinitions(withHeli({ splash }))).toThrow(
+        "Invalid aircraft.splash",
+      );
+    for (const crash of [
+      { ...CRASH, ticks: 0 },
+      { ...CRASH, damage: -60 },
+      { ...CRASH, tileRadius: Number.NaN },
+    ])
+      expect(() => validateDefinitions(withHeli({ crash }))).toThrow(
+        "Invalid aircraft.crash",
+      );
+  });
+
+  it("rejects a splash on an unarmed piece and a crash on a building", () => {
+    expect(() =>
+      validateDefinitions({
+        ...DEFINITIONS,
+        harvester: { ...DEFINITIONS.harvester, splash: SPLASH },
+      }),
+    ).toThrow("Invalid harvester.splash");
+    expect(() =>
+      validateDefinitions({
+        ...DEFINITIONS,
+        turret: { ...DEFINITIONS.turret, crash: CRASH },
+      }),
+    ).toThrow("Invalid turret.crash");
   });
 });
