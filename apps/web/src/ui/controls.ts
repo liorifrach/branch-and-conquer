@@ -82,7 +82,13 @@ export function bindControls(battle: BattleScene): void {
     if (button.classList.contains("queue-up") || button.classList.contains("queue-down")) {
       const adjacentId = Number(button.dataset.adjacentId);
       if (Number.isSafeInteger(productionId) && Number.isSafeInteger(adjacentId) && adjacentId > 0)
-        issue({ type: "reorder-production", headquartersId: hq.id, productionId, adjacentId });
+        issue({
+          type: "reorder-production",
+          headquartersId: hq.id,
+          productionId,
+          adjacentId,
+          direction: button.classList.contains("queue-up") ? "up" : "down",
+        });
     } else if (button.classList.contains("queue-cancel"))
       issue({ type: "cancel", headquartersId: hq.id, productionId });
   });
