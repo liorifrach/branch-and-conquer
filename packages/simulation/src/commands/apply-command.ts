@@ -45,7 +45,14 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       const index = hq.queue.findIndex((item) => item.id === command.productionId);
       const adjacent = hq.queue.findIndex((item) => item.id === command.adjacentId);
       // Recheck when applied: an earlier command may have changed this queue.
-      if (index < 1 || adjacent < 1 || Math.abs(index - adjacent) !== 1)
+      if (
+        index < 1 ||
+        adjacent < 1 ||
+        !(
+          (command.direction === "up" && adjacent === index - 1) ||
+          (command.direction === "down" && adjacent === index + 1)
+        )
+      )
         return;
       [hq.queue[index], hq.queue[adjacent]] = [
         hq.queue[adjacent]!,
