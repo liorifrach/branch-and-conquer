@@ -50,6 +50,7 @@ export type BattleEvent = {
         | "drone-splash-hit"
         | "heal"
         | "heal-pulse"
+        | "clear-unreachable"
         | "obstacle-cleared";
     }
 );

@@ -1,9 +1,7 @@
 import { TILE, type Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { isClearableTile } from "@bac/simulation";
 import { issue, view } from "../game/session";
-import { cancelAirstrike } from "./airstrike";
-import { cancelPlacement } from "./building";
+import { enterTargeting, registerTargeting } from "./targeting";
 import { selectedUnits } from "./selection";
 
 let active = false;
@@ -21,6 +19,8 @@ export function cancelClearObstacle(): void {
   active = false;
   hover = null;
 }
+
+registerTargeting("clear-obstacle", cancelClearObstacle);
 
 export function updateClearHover(world: Point | undefined): void {
   if (!active || !world) {
@@ -50,9 +50,7 @@ export function toggleClearObstacle(): void {
     view.message = "Select a Bulldozer to clear obstacles.";
     return;
   }
-  cancelPlacement();
-  cancelAirstrike();
-  view.attackMode = false;
+  enterTargeting("clear-obstacle");
   active = true;
   view.message = "Click a rock obstacle to clear. Esc cancels.";
 }
@@ -75,10 +73,6 @@ export function handleClearClick(
   }
   const tileX = Math.floor(destination.x / TILE);
   const tileY = Math.floor(destination.y / TILE);
-  if (!isClearableTile(view.state, tileX, tileY)) {
-    view.message = "Choose a rock obstacle to clear.";
-    return true;
-  }
   if (
     issue({
       type: "clear-obstacle",

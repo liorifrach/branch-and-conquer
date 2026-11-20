@@ -4,7 +4,6 @@ import {
   type Entity,
   type GameState,
   type PlayerId,
-  type Point,
 } from "@bac/shared";
 import {
   DEFINITIONS,
@@ -16,8 +15,7 @@ import { isUnit } from "../buildings/occupancy";
 import { event } from "../events";
 import { distance } from "../geometry";
 import { advanceMoveOrder, setOrder } from "../orders";
-import { walkable } from "../pathfinding";
-import { move } from "./movement";
+import { move, moveIntoArea } from "./movement";
 
 /** Working reach from an adjacent tile (including diagonals) to the obstacle center. */
 const CLEAR_WORK_RANGE = Math.round(TILE * 1.55);
@@ -28,6 +26,7 @@ export function isClearableTile(
   tileY: unknown,
 ): boolean {
   if (
+    state.map.id === "copper-spring" ||
     typeof tileX !== "number" ||
     typeof tileY !== "number" ||
     !Number.isSafeInteger(tileX) ||
@@ -63,28 +62,14 @@ export function validateClearObstacle(
   if (!units.some((e) => e && DEFINITIONS[e.kind].behavior === "clear"))
     return { ok: false, reason: "Select a Bulldozer to clear obstacles." };
   if (!isClearableTile(state, tileX, tileY))
-    return { ok: false, reason: "Choose a rock obstacle to clear." };
+    return {
+      ok: false,
+      reason:
+        state.map.id === "copper-spring"
+          ? "Copper Spring cliffs cannot be cleared."
+          : "Choose a rock obstacle to clear.",
+    };
   return { ok: true };
-}
-
-function adjacentWorkPoint(
-  state: GameState,
-  entity: Entity,
-  tileX: number,
-  tileY: number,
-): Point | null {
-  const candidates: { x: number; y: number; point: Point; dist: number }[] = [];
-  for (let dy = -1; dy <= 1; dy++)
-    for (let dx = -1; dx <= 1; dx++) {
-      if (dx === 0 && dy === 0) continue;
-      const nx = tileX + dx;
-      const ny = tileY + dy;
-      if (!walkable(state, nx, ny)) continue;
-      const point = tileCenter(nx, ny);
-      candidates.push({ x: nx, y: ny, point, dist: distance(entity, point) });
-    }
-  candidates.sort((a, b) => a.dist - b.dist || a.y - b.y || a.x - b.x);
-  return candidates[0]?.point ?? null;
 }
 
 export function updateBulldozer(state: GameState, entity: Entity): void {
@@ -109,12 +94,16 @@ export function updateBulldozer(state: GameState, entity: Entity): void {
       return;
     }
     entity.clearProgress = 0;
-    const workPoint = adjacentWorkPoint(state, entity, tileX, tileY);
-    if (!workPoint) {
+    const approach = moveIntoArea(
+      state,
+      entity,
+      `clear:${tileX},${tileY}`,
+      (point) => distance(point, target) <= CLEAR_WORK_RANGE,
+    );
+    if (approach === "unreachable") {
+      event(state, "clear-unreachable", entity, target);
       setOrder(entity, { type: "idle" });
-      return;
     }
-    move(state, entity, workPoint);
     return;
   }
   entity.clearProgress = 0;
