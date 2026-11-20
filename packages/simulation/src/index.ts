@@ -36,7 +36,13 @@ export {
   weaponDamage,
 } from "./research";
 export { shotDamage } from "./damage";
-export { findPath, nearestWalkable, walkable } from "./pathfinding";
+export {
+  canStand,
+  findPath,
+  navigable,
+  nearestWalkable,
+  walkable,
+} from "./pathfinding";
 export {
   blockedByStructure,
   footprintCovers,
@@ -55,6 +61,7 @@ export {
   siteCheck,
   underConstruction,
 } from "./buildings/placement";
+export { reachableWater } from "./buildings/water-body";
 export {
   repairCheck,
   repairCooldownRemaining,
