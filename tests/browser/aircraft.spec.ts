@@ -152,6 +152,8 @@ test("produces an Aircraft, selects it by its drawn body, and sends it over a ro
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
   const credits = (await state(page)).players[0].credits;
+  // Flyers are listed under "Vehicles & Siege", which starts collapsed.
+  await page.locator("#production-group-toggle-vehicles").click();
   const button = page.locator("#produce-aircraft");
   await expect(button).toBeEnabled();
   await button.click();
