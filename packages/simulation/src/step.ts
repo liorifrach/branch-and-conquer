@@ -8,6 +8,7 @@ import { resolveMines } from "./systems/mines";
 import { resolveAirstrikes } from "./systems/airstrikes";
 import { resolveBaseBlasts } from "./systems/base-blast";
 import { resolveRepairs } from "./buildings/repair";
+import { resolveSupplyDrops } from "./systems/supply-drops";
 import { revealVision } from "./systems/vision";
 
 export function step(state: GameState, observer?: DamageObserver): void {
@@ -23,6 +24,7 @@ export function step(state: GameState, observer?: DamageObserver): void {
   resolveRepairs(state);
   resolveMines(state, observer);
   resolveAirstrikes(state, observer);
+  resolveSupplyDrops(state);
   revealVision(state);
   resolveBaseBlasts(state, observer);
   resolveOutcome(state);

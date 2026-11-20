@@ -34,6 +34,7 @@ export function createGame(
     airstrikes: [],
     explored: unexplored(map),
     baseBlasts: [],
+    supplyDrop: null,
   };
   for (const owner of [0, 1] as const) {
     const [x, y] = layout.headquarters[owner];

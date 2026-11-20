@@ -2,6 +2,7 @@ import type { Battlefield, GameState, Point } from "@bac/shared";
 import { AttackAlertDisplay } from "./attack-alert-display";
 import { baseBlastWarning } from "./base-blast-warning";
 import { $ } from "./dom";
+import { SupplyDropMinimap } from "./supply-drop-minimap";
 import { TILE } from "@bac/shared";
 import { BASE_BLAST_RADIUS, DEFINITIONS } from "@bac/content";
 import { chargingBaseBlasts } from "@bac/simulation";
@@ -28,6 +29,7 @@ export class Minimap {
   private dragging = false;
   private readonly alerts = new AttackAlertDisplay();
   private readonly blastWarning = $("base-blast-alert");
+  private readonly supplyDrop = new SupplyDropMinimap();
   private lastKey = "";
   private lastDraw = 0;
   private lastTeamMarkers = false;
@@ -227,6 +229,7 @@ export class Minimap {
       c.stroke();
     }
 
+    this.supplyDrop.draw(c, state, toMini);
     this.alerts.draw(c, state, toMini);
     const warning = baseBlastWarning(state);
     if (this.blastWarning.textContent !== warning)

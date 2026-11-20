@@ -76,7 +76,8 @@ const SOLDIER_WEAPONS = [
  * - `facing`: screen angle the model's front points at; `forward`: extra yaw
  *   if the model's front is not +Z; `yaw`: a fixed yaw instead of `facing`.
  * - `pose`: animation clip and moment (0..1); `hide`: node names not drawn.
- * - `recolor`: "green", "depleted" or "stone", applied to the rendered
+ * - `drill`: mounts the mining drill from drill.js on the model's front (+Z).
+ * - `recolor`: "green", "depleted", "armored" or "stone", applied to the rendered
  *   pixels.
  */
 export const SHEETS = {
@@ -150,6 +151,25 @@ export const SHEETS = {
     ring: 20,
     shadow: 22,
     frames: directions({ model: "harvester", fit: "footprint", size: 0.95 }),
+  },
+  // The Harvester's model as the Harvester 3000 Pro Max (#251): larger, with
+  // darker armor plating, a stronger team tint and a big drill on the front.
+  "heavy-harvester": {
+    frame: 96,
+    half: 0.72,
+    lookAt: 0.3,
+    teams: true,
+    tint: 0.8,
+    colors: { DrillSteel: "#b4bac0", DrillDark: "#454b51" },
+    ring: 24,
+    shadow: 26,
+    frames: directions({
+      model: "harvester",
+      fit: "footprint",
+      size: 1.3,
+      drill: true,
+      recolor: "armored",
+    }),
   },
   tank: {
     frame: 96,
