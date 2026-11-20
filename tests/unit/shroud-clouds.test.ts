@@ -36,6 +36,10 @@ function tilePixels(pixels: ImageData, tileX: number, tileY: number) {
   return out;
 }
 
+/** cloudDensity at two fixed points, recorded when the clouds were made. */
+const PINNED_A = 0.6551596188213791,
+  PINNED_B = 0.48755728931375514;
+
 /** Explored ground: everything left of x = 5. */
 const explored = (x: number) => x < 5;
 const samples = [0.05, 0.25, 0.5, 0.75, 0.95];
@@ -74,6 +78,9 @@ describe("cloudy shroud (#51 phase 2)", () => {
 
   it("draws the same clouds every match", () => {
     expect(cloudDensity(12.3, 7.8)).toBe(cloudDensity(12.3, 7.8));
+    // Fixed values: a change between matches or versions would show here.
+    expect(cloudDensity(12.3, 7.8)).toBeCloseTo(PINNED_A, 10);
+    expect(cloudDensity(30.1, 2.4)).toBeCloseTo(PINNED_B, 10);
     expect(cloudDensity(12.3, 7.8)).not.toBe(cloudDensity(30.1, 2.4));
   });
 

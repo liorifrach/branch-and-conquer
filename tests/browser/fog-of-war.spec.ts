@@ -302,19 +302,29 @@ async function selectHarvester(page: Page): Promise<number> {
   return harvester.id;
 }
 
-/** Right-clicks the field's centre; returns the Harvester's new order. */
-async function rightClickField(page: Page, harvesterId: number) {
+/** The Harvester's current order. */
+const orderOf = async (page: Page, harvesterId: number) =>
+  (await snapshot(page)).state.entities.find((e) => e.id === harvesterId)!
+    .order;
+
+/**
+ * Right-clicks the field's centre and waits until the Harvester's order is
+ * `expected`'s type: the match keeps running, so a fixed tick count could
+ * read the order before the click's command has been applied.
+ */
+async function rightClickField(
+  page: Page,
+  harvesterId: number,
+  expected: "move" | "harvest",
+) {
   const field = tileCentre(FIELD.tileX, FIELD.tileY);
   await focus(page, field);
   const at = await screenOf(page, field);
-  const before = (await snapshot(page)).state.tick;
   await page.mouse.click(at.x, at.y, { button: "right" });
   await expect
-    .poll(async () => (await snapshot(page)).state.tick)
-    .toBeGreaterThan(before + 1);
-  return (await snapshot(page)).state.entities.find(
-    (e) => e.id === harvesterId,
-  )!.order;
+    .poll(async () => (await orderOf(page, harvesterId)).type)
+    .toBe(expected);
+  return orderOf(page, harvesterId);
 }
 
 test("a crystal field at the shroud edge stays wholly hidden until discovered", async ({
@@ -338,7 +348,12 @@ test("a crystal field at the shroud edge stays wholly hidden until discovered", 
   expect(await minimapShroud(page, FIELD.tileX, FIELD.tileY)).toBe(true);
   // A Harvester's right-click there is a move, not a harvest order.
   const harvester = await selectHarvester(page);
-  expect((await rightClickField(page, harvester)).type).toBe("move");
+  expect((await rightClickField(page, harvester, "move")).type).toBe("move");
+  // Stop it at once, so it is not standing on the field by the next click.
+  await page.keyboard.press("x");
+  await expect
+    .poll(async () => (await orderOf(page, harvester)).type)
+    .toBe("idle");
 
   // Discovered: the whole field appears on the battlefield and the minimap,
   // and the same right-click now sends the Harvester to harvest it.
@@ -350,7 +365,7 @@ test("a crystal field at the shroud edge stays wholly hidden until discovered", 
   await expect
     .poll(() => minimapShroud(page, FIELD.tileX, FIELD.tileY))
     .toBe(false);
-  expect(await rightClickField(page, harvester)).toMatchObject({
+  expect(await rightClickField(page, harvester, "harvest")).toMatchObject({
     type: "harvest",
     depositId: FIELD.id,
   });
