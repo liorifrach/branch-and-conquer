@@ -21,7 +21,9 @@ describe("production queue estimates", () => {
   });
 
   it("rounds up incomplete seconds without underestimating", () => {
-    expect(productionQueueStatuses(queue(1, TICKS_PER_SECOND + 1))).toEqual([
+    const items = queue(1, TICKS_PER_SECOND + 1);
+    items[1]!.total = TICKS_PER_SECOND + 1;
+    expect(productionQueueStatuses(items)).toEqual([
       "1s",
       "2s",
     ]);
@@ -47,11 +49,20 @@ describe("production queue estimates", () => {
     ]);
     expect(productionQueueStatuses([items[1]!, items[0]!])).toEqual([
       `${Math.ceil(400 / TICKS_PER_SECOND)}s`,
-      `${Math.ceil(480 / TICKS_PER_SECOND)}s`,
+      `${Math.ceil(600 / TICKS_PER_SECOND)}s`,
     ]);
     expect(productionQueueStatuses([])).toEqual([]);
     expect(productionQueueStatuses(queue(100))).toEqual([
       `${Math.ceil(100 / TICKS_PER_SECOND)}s`,
+    ]);
+  });
+
+  it("uses the full training time for waiting units, not any stale remaining value", () => {
+    const items = queue(80, 40, 100);
+    expect(productionQueueStatuses(items)).toEqual([
+      `${Math.ceil(80 / TICKS_PER_SECOND)}s`,
+      `${Math.ceil((80 + 20 * TICKS_PER_SECOND) / TICKS_PER_SECOND)}s`,
+      `${Math.ceil((80 + 30 * TICKS_PER_SECOND) / TICKS_PER_SECOND)}s`,
     ]);
   });
 
@@ -63,7 +74,7 @@ describe("production queue estimates", () => {
     ]);
     expect(productionQueueStatuses(queue(1, 400))).toEqual([
       "1s",
-      `${Math.ceil(401 / TICKS_PER_SECOND)}s`,
+      `${Math.ceil((1 + 20 * TICKS_PER_SECOND) / TICKS_PER_SECOND)}s`,
     ]);
   });
 });
