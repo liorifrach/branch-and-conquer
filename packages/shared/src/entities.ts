@@ -67,6 +67,17 @@ export interface UnitDefinition {
    * enemies that one of its owner's units or buildings currently sees.
    */
   needsSpotter?: boolean;
+  /**
+   * Each shot also hits up to `maxTargets` other enemies on the target's
+   * layer within `tileRadius` tiles of the target, nearest first, for
+   * `percent` of the damage a direct shot would deal each of them.
+   */
+  splash?: { percent: number; tileRadius: number; maxTargets: number };
+  /**
+   * When this unit is destroyed it falls for `ticks` and then deals `damage`
+   * to every ground entity, of either side, within `tileRadius` tiles.
+   */
+  crash?: { ticks: number; damage: number; tileRadius: number };
   /** Armor class that scales incoming shots. */
   armor: ArmorClass;
   /** Weapon class of each shot. Pieces without a conventional shot use null. */

@@ -19,10 +19,10 @@ import {
 const MATRIX: Record<EntityKind, { layer: Layer; hits: readonly Layer[] }> = {
   headquarters: { layer: "ground", hits: [] },
   harvester: { layer: "ground", hits: [] },
-  soldier: { layer: "ground", hits: ["ground", "air"] },
-  "shielded-sentinel": { layer: "ground", hits: ["ground", "air"] },
+  soldier: { layer: "ground", hits: ["ground"] },
+  "shielded-sentinel": { layer: "ground", hits: ["ground"] },
   tank: { layer: "ground", hits: ["ground", "air"] },
-  medic: { layer: "ground", hits: ["ground", "air"] },
+  medic: { layer: "ground", hits: ["ground"] },
   turret: { layer: "ground", hits: ["ground", "air"] },
   "sniper-tower": { layer: "ground", hits: ["ground"] },
   artillery: { layer: "ground", hits: ["ground"] },

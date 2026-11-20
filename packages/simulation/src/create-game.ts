@@ -32,6 +32,7 @@ export function createGame(
     outcome: "playing",
     mines: [],
     airstrikes: [],
+    wrecks: [],
     explored: unexplored(map),
   };
   for (const owner of [0, 1] as const) {

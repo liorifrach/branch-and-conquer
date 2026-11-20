@@ -5,7 +5,7 @@ import { DEFINITIONS } from "@bac/content";
 import { distance } from "../geometry";
 import { event } from "../events";
 import { advanceMoveOrder, setOrder } from "../orders";
-import { canTarget, isAirborne } from "../targeting";
+import { canTarget, isAirborne, layerOf } from "../targeting";
 import { move, moveIntoArea } from "./movement";
 import { advancePatrol } from "./patrol";
 import { canObserve } from "../observation";
@@ -73,6 +73,60 @@ export function fireShot(
           ? "absorbed"
           : "broken",
   });
+  if (def.splash) splashShot(state, attacker, target, def.splash, observer);
+}
+
+/**
+ * The other enemies a splash weapon hits around `target`: on the target's
+ * layer, that the weapon can hit, within the splash radius of the target's
+ * centre, nearest first (ties by id, so the choice is deterministic).
+ */
+export function splashTargets(
+  state: Readonly<GameState>,
+  attacker: Entity,
+  target: Entity,
+  splash: { tileRadius: number; maxTargets: number },
+): Entity[] {
+  const layer = layerOf(target.kind);
+  return state.entities
+    .filter(
+      (e) =>
+        e.id !== target.id &&
+        e.owner !== attacker.owner &&
+        e.health > 0 &&
+        layerOf(e.kind) === layer &&
+        canTarget(attacker, e) &&
+        distance(e, target) <= splash.tileRadius * TILE,
+    )
+    .sort((a, b) => distance(a, target) - distance(b, target) || a.id - b.id)
+    .slice(0, splash.maxTargets);
+}
+
+/** Splash damage: a share of a direct shot, scaled by each victim's armor. */
+function splashShot(
+  state: GameState,
+  attacker: Entity,
+  target: Entity,
+  splash: { percent: number; tileRadius: number; maxTargets: number },
+  observer?: DamageObserver,
+): void {
+  for (const victim of splashTargets(state, attacker, target, splash)) {
+    const direct = shotDamage(state, attacker, victim);
+    applyDamage(
+      victim,
+      Math.max(1, Math.floor((direct * splash.percent + 50) / 100)),
+      observer,
+    );
+    // From the impact point to the neighbor, so the effect spreads outwards.
+    state.events.push({
+      tick: state.tick,
+      type: "splash-hit",
+      entityId: attacker.id,
+      from: { x: target.x, y: target.y },
+      to: { x: victim.x, y: victim.y },
+      owner: attacker.owner,
+    });
+  }
 }
 
 export function updateCombatUnit(

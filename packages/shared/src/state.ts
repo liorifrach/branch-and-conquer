@@ -48,6 +48,8 @@ export type BattleEvent = {
         | "airstrike-impact"
         | "drone-impact"
         | "drone-splash-hit"
+        | "splash-hit"
+        | "wreck-impact"
         | "heal"
         | "heal-pulse";
     }
@@ -67,8 +69,23 @@ export interface AirstrikeFlight {
   startTick: number;
 }
 
+/**
+ * A destroyed unit with a `crash` rule, falling where it was shot down. It
+ * lands at `landTick` and then damages the ground beneath it.
+ */
+export interface FallingWreck {
+  owner: PlayerId;
+  kind: EntityKind;
+  x: number;
+  y: number;
+  facing: number;
+  startTick: number;
+  landTick: number;
+}
+
 export interface GameState {
   airstrikes: AirstrikeFlight[];
+  wrecks: FallingWreck[];
   mines: CrystalMine[];
   /**
    * Each player's explored tiles, row-major like `map.terrain`: 1 once any of

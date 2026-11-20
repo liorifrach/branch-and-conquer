@@ -118,6 +118,7 @@ export function observe(
     airstrikes: state.airstrikes.filter(
       (a) => a.owner === player || isExplored(state, player, a.tileX, a.tileY),
     ),
+    wrecks: state.wrecks.filter((w) => w.owner === player || seen(w)),
     players,
     explored,
   };

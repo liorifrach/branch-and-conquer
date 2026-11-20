@@ -26,7 +26,7 @@ interface EntityPresentation {
   /** Shows a ring around the barrel's pivot that fills until the next shot. */
   reloadRing?: boolean;
   /** `heavy` shots draw a thicker tracer and play a lower sound. */
-  tracer?: "light" | "heavy" | "artillery";
+  tracer?: "light" | "heavy" | "artillery" | "rocket";
   /**
    * Screen pixels at zoom 1 that the drawn body is lifted above the
    * simulation position, which stays on the ground under it (and under its
@@ -84,12 +84,13 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
   },
   aircraft: {
     draw: drawAircraft,
-    textureSize: 64,
-    displaySize: 56,
-    selectionRadius: 20,
-    hitRadius: 500,
+    textureSize: 96,
+    displaySize: 84,
+    selectionRadius: 26,
+    hitRadius: 600,
     symbol: "△",
-    altitude: 34,
+    altitude: 38,
+    tracer: "rocket",
   },
   artillery: {
     draw: drawArtillery,

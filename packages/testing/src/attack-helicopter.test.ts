@@ -1,0 +1,263 @@
+import { describe, expect, it } from "vitest";
+import { DEFINITIONS, tileCenter } from "@bac/content";
+import {
+  TICKS_PER_SECOND,
+  TILE,
+  type Entity,
+  type EntityKind,
+  type GameState,
+} from "@bac/shared";
+import {
+  createGame,
+  hashState,
+  observe,
+  restore,
+  serialize,
+  shotDamage,
+  spawnEntity,
+  step,
+  submitCommand,
+} from "@bac/simulation";
+import { exploreAll } from "./explore";
+
+/** Rockets with splash, the crash and its falling wreck (#328). */
+const HELI = DEFINITIONS.aircraft;
+const SPLASH = HELI.splash!;
+const CRASH = HELI.crash!;
+
+function emptyGame(): GameState {
+  const s = exploreAll(createGame());
+  s.entities = s.entities.filter((e) => e.kind === "headquarters");
+  return s;
+}
+
+function place(
+  s: GameState,
+  kind: EntityKind,
+  owner: 0 | 1,
+  x: number,
+  y: number,
+): Entity {
+  const e = spawnEntity(s, kind, owner, tileCenter(x, y));
+  e.order = { type: "idle" };
+  return e;
+}
+
+const attack = (s: GameState, attacker: Entity, target: Entity) =>
+  submitCommand(s, {
+    type: "attack",
+    playerId: attacker.owner,
+    tick: s.tick,
+    entityIds: [attacker.id],
+    targetId: target.id,
+  });
+
+/** Steps until `heli` has fired once, and returns the tick it fired on. */
+function untilFirstShot(s: GameState, heli: Entity): number {
+  for (let i = 0; i < 400; i++) {
+    step(s);
+    const shot = s.events.find(
+      (e) => e.type === "shot" && e.entityId === heli.id,
+    );
+    if (shot) return shot.tick;
+  }
+  throw new Error("the helicopter never fired");
+}
+
+describe("rocket splash", () => {
+  it("hits the target and its nearest enemy neighbors, for a share of a direct shot", () => {
+    const s = emptyGame();
+    const target = place(s, "harvester", 1, 20, 12);
+    // Four Sentinels next to the target: only the configured number are hit.
+    const neighbors = [
+      place(s, "soldier", 1, 21, 12),
+      place(s, "soldier", 1, 19, 12),
+      place(s, "soldier", 1, 20, 13),
+      place(s, "soldier", 1, 20, 11),
+    ];
+    // Out of the splash radius.
+    const far = place(s, "soldier", 1, 23, 12);
+    const heli = place(s, "aircraft", 0, 16, 12);
+    expect(attack(s, heli, target).ok).toBe(true);
+    const tick = untilFirstShot(s, heli);
+    const direct = shotDamage(s, heli, neighbors[0]!);
+    const splash = Math.floor((direct * SPLASH.percent + 50) / 100);
+    const hit = neighbors.filter((n) => n.health < n.maxHealth);
+    expect(hit).toHaveLength(SPLASH.maxTargets);
+    for (const n of hit) expect(n.maxHealth - n.health).toBe(splash);
+    expect(far.health).toBe(far.maxHealth);
+    expect(target.maxHealth - target.health).toBe(shotDamage(s, heli, target));
+    expect(
+      s.events.filter((e) => e.type === "splash-hit" && e.tick === tick),
+    ).toHaveLength(SPLASH.maxTargets);
+  });
+
+  it("never hits the attacker's own units, or a flyer over the target", () => {
+    const s = emptyGame();
+    const target = place(s, "harvester", 1, 20, 12);
+    const friend = place(s, "soldier", 0, 21, 12);
+    const enemyFlyer = place(s, "aircraft", 1, 20, 13);
+    enemyFlyer.maxHealth = enemyFlyer.health = 100000;
+    // Hold its fire, or its own rockets would hit the friendly Sentinel.
+    enemyFlyer.nextAttack = Number.MAX_SAFE_INTEGER;
+    const heli = place(s, "aircraft", 0, 16, 12);
+    expect(attack(s, heli, target).ok).toBe(true);
+    untilFirstShot(s, heli);
+    expect(friend.health).toBe(friend.maxHealth);
+    expect(enemyFlyer.health).toBe(enemyFlyer.maxHealth);
+  });
+
+  it("leaves weapons without a splash rule hitting only their target", () => {
+    const s = emptyGame();
+    const target = place(s, "harvester", 1, 20, 12);
+    const neighbor = place(s, "soldier", 1, 21, 12);
+    const tank = place(s, "tank", 0, 17, 12);
+    expect(attack(s, tank, target).ok).toBe(true);
+    for (let i = 0; i < 100; i++) step(s);
+    expect(target.health).toBeLessThan(target.maxHealth);
+    // The Sentinel fires back at the Tank, but nothing splashes onto it.
+    expect(s.events.some((e) => e.type === "splash-hit")).toBe(false);
+    expect(neighbor.health).toBe(neighbor.maxHealth);
+  });
+});
+
+/** A helicopter over (20, 12), shot down on the next tick. */
+function shotDown() {
+  const s = emptyGame();
+  const heli = place(s, "aircraft", 0, 20, 12);
+  const under = place(s, "harvester", 0, 20, 12);
+  const enemy = place(s, "tank", 1, 21, 12);
+  const outside = place(s, "soldier", 1, 23, 12);
+  const flyer = place(s, "anti-tank-drone", 1, 20, 13);
+  // Keep the Tank from shooting and the helicopter from being shot, so only
+  // the wreck deals damage.
+  enemy.nextAttack = outside.nextAttack = Number.MAX_SAFE_INTEGER;
+  heli.nextAttack = Number.MAX_SAFE_INTEGER;
+  heli.health = 0;
+  step(s);
+  return { s, heli, under, enemy, outside, flyer };
+}
+
+describe("crash and falling wreck", () => {
+  it("leaves a wreck that lands a fixed time after the helicopter is destroyed", () => {
+    const { s, heli } = shotDown();
+    expect(s.entities.some((e) => e.id === heli.id)).toBe(false);
+    expect(s.wrecks).toHaveLength(1);
+    const wreck = s.wrecks[0]!;
+    expect(wreck.owner).toBe(0);
+    expect(wreck.landTick - wreck.startTick).toBe(CRASH.ticks);
+    expect(CRASH.ticks).toBeLessThanOrEqual(2 * TICKS_PER_SECOND);
+  });
+
+  it("damages every ground entity of either side under it when it lands, and nothing else", () => {
+    const { s, under, enemy, outside, flyer } = shotDown();
+    const landTick = s.wrecks[0]!.landTick;
+    while (s.tick < landTick) {
+      step(s);
+      // Nothing is damaged while it falls.
+      expect(under.health).toBe(under.maxHealth);
+    }
+    step(s);
+    expect(s.wrecks).toHaveLength(0);
+    // Flat damage, friend or foe.
+    expect(under.maxHealth - under.health).toBe(CRASH.damage);
+    expect(enemy.maxHealth - enemy.health).toBe(CRASH.damage);
+    expect(outside.health).toBe(outside.maxHealth);
+    expect(flyer.health).toBe(flyer.maxHealth);
+    expect(s.events.filter((e) => e.type === "wreck-impact")).toHaveLength(1);
+  });
+
+  it("removes what the wreck destroys on the tick it lands", () => {
+    const { s, enemy } = shotDown();
+    enemy.health = 1;
+    const landTick = s.wrecks[0]!.landTick;
+    while (s.tick <= landTick) step(s);
+    expect(s.entities.some((e) => e.id === enemy.id)).toBe(false);
+  });
+
+  it("keeps the wreck's radius within a tile and a half of where it fell", () => {
+    expect(CRASH.tileRadius * TILE).toBeLessThanOrEqual(1.5 * TILE);
+  });
+
+  it("continues identically from a snapshot taken while the wreck falls", () => {
+    const { s } = shotDown();
+    for (let i = 0; i < CRASH.ticks / 2; i++) step(s);
+    expect(s.wrecks).toHaveLength(1);
+    const copy = restore(serialize(s));
+    for (let i = 0; i < CRASH.ticks; i++) {
+      step(s);
+      step(copy);
+    }
+    expect(hashState(copy)).toBe(hashState(s));
+  });
+
+  it("restores an older snapshot without a wreck list", () => {
+    const s = createGame();
+    const old = JSON.parse(serialize(s)) as Record<string, unknown>;
+    delete old.wrecks;
+    expect(restore(JSON.stringify(old)).wrecks).toEqual([]);
+  });
+
+  it("hides an enemy wreck that falls on ground the player has not explored", () => {
+    const { s } = shotDown();
+    expect(observe(s, 1).wrecks).toHaveLength(1);
+    s.explored[1] = s.explored[1].map(() => 0);
+    expect(observe(s, 1).wrecks).toHaveLength(0);
+    expect(observe(s, 0).wrecks).toHaveLength(1);
+  });
+});
+
+/**
+ * The balance trial requested on #167, for the numbers chosen on #328: one
+ * helicopter ordered to attack a Harvester, against each defense standing next
+ * to it. The helicopter's range is just short of a Tank's.
+ */
+function raid(defenders: [EntityKind, number, number][]) {
+  const s = emptyGame();
+  const harvester = place(s, "harvester", 1, 24, 24);
+  defenders.forEach(([kind, x, y]) => place(s, kind, 1, x, y));
+  const heli = place(s, "aircraft", 0, 16, 24);
+  expect(attack(s, heli, harvester).ok).toBe(true);
+  for (let i = 0; i < 60 * TICKS_PER_SECOND; i++) step(s);
+  return {
+    harvesterAlive: s.entities.some((e) => e.id === harvester.id),
+    heliAlive: s.entities.some((e) => e.id === heli.id),
+  };
+}
+
+describe("balance trial: a lone raid on a Harvester", () => {
+  it("kills an unprotected Harvester and survives", () => {
+    expect(raid([])).toEqual({ harvesterAlive: false, heliAlive: true });
+  });
+
+  it("is not stopped by Sentinels, which cannot shoot it", () => {
+    expect(
+      raid([
+        ["soldier", 23, 23],
+        ["soldier", 25, 23],
+        ["soldier", 23, 25],
+        ["soldier", 25, 25],
+      ]),
+    ).toEqual({ harvesterAlive: false, heliAlive: true });
+  });
+
+  it("is shot down by one Turret or one Tank, after it kills the Harvester", () => {
+    for (const defender of [
+      ["turret", 24, 26],
+      ["tank", 24, 23],
+    ] as [EntityKind, number, number][])
+      expect(raid([defender]), defender[0]).toEqual({
+        harvesterAlive: false,
+        heliAlive: false,
+      });
+  });
+
+  it("is shot down by two Tanks before it kills the Harvester", () => {
+    expect(
+      raid([
+        ["tank", 24, 23],
+        ["tank", 24, 25],
+      ]),
+    ).toEqual({ harvesterAlive: true, heliAlive: false });
+  });
+});

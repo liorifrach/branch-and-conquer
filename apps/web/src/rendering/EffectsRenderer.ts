@@ -8,6 +8,14 @@ import { muzzle } from "./buildings";
 import { drawArtilleryShot } from "./artillery-shot";
 import { shooterLiftOf, targetLiftOf } from "./shot-height";
 import { drawDroneImpact } from "./drone-impact";
+import {
+  drawBlast,
+  drawRocketShot,
+  ROCKET_BLAST_TICKS,
+  ROCKET_FLIGHT_TICKS,
+  SPLASH_BLAST_TICKS,
+  WRECK_BLAST_TICKS,
+} from "./rockets";
 
 const SHOT_LIFETIME = 8;
 const IMPACT_LIFETIME = 12;
@@ -53,6 +61,34 @@ export class EffectsRenderer {
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "artillery";
       const heavy =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "heavy";
+      const rocket =
+        shooter !== undefined && PRESENTATION[shooter]?.tracer === "rocket";
+      if (event.type === "splash-hit") {
+        // A victim's blast goes off when the rockets arrive, not on the
+        // damage tick, so it matches the drawn impact.
+        drawBlast(
+          g,
+          x,
+          y,
+          age - ROCKET_FLIGHT_TICKS,
+          SPLASH_BLAST_TICKS,
+          0.6,
+          event.to.x + event.to.y,
+          reduced,
+        );
+      }
+      if (event.type === "wreck-impact") {
+        drawBlast(
+          g,
+          x,
+          y,
+          age,
+          WRECK_BLAST_TICKS,
+          2.1,
+          event.to.x + event.to.y,
+          reduced,
+        );
+      }
       if (event.type === "drone-impact" || event.type === "drone-splash-hit") {
         drawDroneImpact(g, event.type, x, y, age, reduced);
       }
@@ -76,6 +112,18 @@ export class EffectsRenderer {
           fromY = start.y;
         if (artillery) {
           drawArtilleryShot(g, { x: fromX, y: fromY }, { x, y }, age, reduced);
+        } else if (rocket) {
+          drawRocketShot(g, { x: fromX, y: fromY }, { x, y }, age, reduced);
+          drawBlast(
+            g,
+            x,
+            y,
+            age - ROCKET_FLIGHT_TICKS,
+            ROCKET_BLAST_TICKS,
+            1,
+            event.entityId + event.tick,
+            reduced,
+          );
         } else if (heavy && age < SHOT_LIFETIME) {
           // A slow, heavy shot: a thick team-tinted trail with a bright core
           // that lingers, and a larger hit, so it reads apart from rifle fire.
@@ -127,6 +175,7 @@ export class EffectsRenderer {
         }
         if (
           !artillery &&
+          !rocket &&
           !rifle &&
           !reduced &&
           age >= SHOT_LIFETIME &&
@@ -186,12 +235,15 @@ export class EffectsRenderer {
         !view.paused &&
         (event.type === "shot" ||
           event.type === "destroyed" ||
+          event.type === "wreck-impact" ||
           event.type === "produced")
       )
         sound(
-          event.type === "shot" && (heavy || artillery)
+          event.type === "shot" && (heavy || artillery || rocket)
             ? "heavy-shot"
-            : event.type,
+            : event.type === "wreck-impact"
+              ? "destroyed"
+              : event.type,
         );
     }
     // step() has finished every tick before state.tick when rendering begins.

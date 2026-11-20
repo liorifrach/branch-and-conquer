@@ -27,4 +27,6 @@ SHA-256: `451599a92e375059fda4c11fc9265e35dde547df6dbc65a6f0572b4d72ae9e88`.
 
 CC0 places the models in the public domain: they can be copied, changed, and redistributed, including the sprites rendered from them, without permission or credit. Credit is given here by choice.
 
+The Attack Helicopter, `attack-helicopter.glb`, is original project artwork under the project MIT license. `make-helicopter-model.mjs` in this folder generates it from simple solids through the shared `gltf-builder.mjs`, so `node tools/sprite-baker/models/make-helicopter-model.mjs` rewrites it byte for byte. Its main blades are not in the model (the game draws them spinning), and `Heli_Paint` takes the team color. SHA-256: `7aa97d20ed03677ddafc013802b79184fd7b1e2fe7472c5b2f6ad92a1f083b4e`.
+
 The original project drone, `anti-tank-drone.glb`, is distributed under the project MIT license. Its mesh includes a beveled body, team-painted panels, a canopy, four rotor guards and an animated `RotorSpin` clip. SHA-256: `e96fe8a4e62d7762744023ee3e50e482ede43706e0bb7163ef2d730be5db7c89`.

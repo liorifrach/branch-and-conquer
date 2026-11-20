@@ -13,9 +13,9 @@ export type EnemyClickPlan =
 /**
  * Decides how a click on `target` is answered by the selected armed units
  * (`armed`: those with a weapon). An attack order is refused if any unit in it
- * cannot hit the target, so it goes only to the units that can: a Sentinel and
- * an Aircraft selected together against an enemy Aircraft, the Sentinel
- * attacks. When armed units are selected but none can hit the enemy, the click
+ * cannot hit the target, so it goes only to the units that can: a Tank, a
+ * Sentinel and an Attack Helicopter selected together against an enemy
+ * helicopter, the Tank attacks. When armed units are selected but none can hit the enemy, the click
  * must not turn into a move: it would drive, for example, an Artillery into
  * the enemy base because the player clicked a flyer it cannot shoot. Units
  * without a weapon (Harvesters) are not armed, so they still move.

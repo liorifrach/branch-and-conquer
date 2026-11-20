@@ -9,6 +9,8 @@ export const TEAMS = [
 
 /** SHA-256 of each source model in models/. */
 export const MODELS = {
+  "attack-helicopter":
+    "7aa97d20ed03677ddafc013802b79184fd7b1e2fe7472c5b2f6ad92a1f083b4e",
   "rock-moss-set":
     "451599a92e375059fda4c11fc9265e35dde547df6dbc65a6f0572b4d72ae9e88",
   "anti-tank-drone":
@@ -30,7 +32,12 @@ export const MODELS = {
 };
 
 /** Models published as binary glTF; they keep the .glb of the original. */
-const BINARY_MODELS = ["tank", "rock-moss-set", "anti-tank-drone"];
+const BINARY_MODELS = [
+  "tank",
+  "rock-moss-set",
+  "anti-tank-drone",
+  "attack-helicopter",
+];
 
 /** File name of a model in models/. */
 export const modelFile = (name) =>
@@ -160,6 +167,23 @@ export const SHEETS = {
     ring: 24,
     shadow: 26,
     frames: directions({ model: "tank", fit: "footprint", size: 1.05 }),
+  },
+  // The Attack Helicopter (#328): body only, nose towards the heading. Its
+  // main blades and ground shadow are drawn by the game, which lifts the body
+  // to its flying height, so the sheet has no ring or shadow of its own.
+  "attack-helicopter": {
+    frame: 96,
+    half: 0.72,
+    lookAt: 0.3,
+    teams: true,
+    paint: "Heli_Paint",
+    ring: 0,
+    shadow: 0,
+    frames: directions({
+      model: "attack-helicopter",
+      fit: "footprint",
+      size: 1.25,
+    }),
   },
   headquarters: {
     frame: 256,
