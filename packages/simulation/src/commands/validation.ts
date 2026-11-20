@@ -44,6 +44,7 @@ export function validateCommand(
     airstrike: ["headquartersId", "tileX", "tileY"],
     research: ["headquartersId", "upgrade"],
     cancel: ["headquartersId", "productionId"],
+    "reorder-production": ["headquartersId", "productionId", "adjacentId"],
     build: ["buildingKind", "tileX", "tileY"],
     "cancel-build": ["buildingId"],
     repair: ["buildingId"],
@@ -104,10 +105,26 @@ export function validateCommand(
     const result = validateReturnCargo(state, c.playerId, c.harvesterId);
     return result.ok ? { ok: true } : result;
   }
-  if (c.type === "produce" || c.type === "cancel") {
+  if (
+    c.type === "produce" ||
+    c.type === "cancel" ||
+    c.type === "reorder-production"
+  ) {
     const hq = state.entities.find((e) => e.id === c.headquartersId);
     if (!hq || hq.owner !== c.playerId || hq.kind !== "headquarters")
       return { ok: false, reason: "Select your headquarters." };
+    if (c.type === "reorder-production") {
+      if (
+        !Number.isSafeInteger(c.productionId) ||
+        !Number.isSafeInteger(c.adjacentId)
+      )
+        return { ok: false, reason: "Invalid production item." };
+      const index = hq.queue.findIndex((item) => item.id === c.productionId);
+      const otherIndex = hq.queue.findIndex((item) => item.id === c.adjacentId);
+      return index >= 1 && otherIndex >= 1 && Math.abs(index - otherIndex) === 1
+        ? { ok: true }
+        : { ok: false, reason: "Queued units are no longer adjacent." };
+    }
     if (c.type === "cancel") {
       if (Object.hasOwn(c, "productionId"))
         return Number.isSafeInteger(c.productionId) &&
