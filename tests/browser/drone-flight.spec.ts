@@ -95,6 +95,7 @@ test("the drone hovers above a fixed shadow and its raised body accepts native o
     // Skip the wait for starting income. The native production queue builds the drone.
     view.state.players[0].credits = 500;
   });
+  await page.locator("#production-group-toggle-vehicles").click();
   await page.locator("#produce-anti-tank-drone").click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   const a = await flight(page, 280),
