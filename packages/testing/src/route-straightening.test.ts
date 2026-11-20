@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   createGame,
   findPath,
+  findPathTo,
   findRoute,
+  findRouteTo,
   hashState,
   restore,
   serialize,
@@ -200,6 +202,22 @@ describe("straight routes at any angle (#288)", () => {
       expect(closest, kind).toBeGreaterThanOrEqual(DEFINITIONS[kind].radius);
       state.entities = state.entities.filter((e) => e !== unit);
     }
+  });
+
+  it("straightens area routes too (#284's firing range and unloading goals)", () => {
+    const state = openField();
+    // Within three tiles of a far point: the tile path takes many steps,
+    // the walked route one straight line.
+    const target = tileCenter(30, 20);
+    const accepts = (p: Point) =>
+      Math.hypot(p.x - target.x, p.y - target.y) <= 3 * TILE;
+    const from = tileCenter(5, 6);
+    const path = findPathTo(state, from, accepts);
+    const route = findRouteTo(state, from, accepts, DEFINITIONS.soldier.radius);
+    expect(path.length).toBeGreaterThan(15);
+    expect(route).toHaveLength(1);
+    expect(route[0]).toEqual(path.at(-1));
+    expect(accepts(route[0]!)).toBe(true);
   });
 
   it("walks straight down a one-tile corridor, even as the widest unit", () => {

@@ -9,7 +9,7 @@ import { headquarters } from "../entities";
 import { setOrder } from "../orders";
 import { distance } from "../geometry";
 import { event } from "../events";
-import { move } from "./movement";
+import { moveIntoArea } from "./movement";
 import { isBuilding } from "../buildings/occupancy";
 
 /** Harvesters within this distance of the headquarters' center unload. */
@@ -26,7 +26,7 @@ const DELIVERY_RANGE = 2600;
  * at most one tile. A Harvester pressed against a unit on the next tile
  * stays outside that reach, so cargo never jumps across an occupied gap.
  */
-function canDeliver(entity: Entity, hq: Entity): boolean {
+function canDeliver(entity: Point, hq: Entity): boolean {
   if (distance(entity, hq) <= DELIVERY_RANGE) return true;
   if (!isBuilding(hq)) return false;
   const halfWidth = (FOOTPRINT[hq.kind] + 0.5) * TILE;
@@ -53,7 +53,9 @@ export function canMine(entity: Point, deposit: Point): boolean {
 
 function deliver(state: GameState, entity: Entity, hq: Entity): boolean {
   if (!canDeliver(entity, hq)) {
-    move(state, entity, hq);
+    moveIntoArea(state, entity, `unload:${hq.id}`, (point) =>
+      canDeliver(point, hq),
+    );
     return false;
   }
   const amount = entity.cargo;
@@ -97,7 +99,8 @@ export function harvesting(state: GameState, entity: Entity): void {
     return;
   }
   if (!deposit) return;
-  if (canMine(entity, deposit)) {
+  const field = deposit;
+  if (canMine(entity, field)) {
     entity.path = [];
     entity.harvestProgress++;
     if (entity.harvestProgress >= HARVEST_TICKS) {
@@ -111,5 +114,12 @@ export function harvesting(state: GameState, entity: Entity): void {
       entity.harvestProgress = 0;
       event(state, "crystal-pickup", entity, deposit);
     }
-  } else move(state, entity, deposit);
+  }
+  // A mining goal in #284's movement-goal contract (#288): walk to the
+  // nearest tile it can mine from, on whichever side it approaches, like
+  // unloading does for the headquarters.
+  else
+    moveIntoArea(state, entity, `mine:${field.id}`, (point) =>
+      canMine(point, field),
+    );
 }

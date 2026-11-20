@@ -170,15 +170,26 @@ export function findPath(
   destination: Point,
   occupied = new Set<number>(),
 ): Point[] {
-  return searchPath(state, obstacleGrid(state), from, destination, occupied);
+  return pathToPoint(state, obstacleGrid(state), from, destination, occupied);
+}
+
+/** Find the lowest-cost reachable tile center that satisfies the action. */
+export function findPathTo(
+  state: GameState,
+  from: Point,
+  accepts: (point: Point) => boolean,
+  occupied = new Set<number>(),
+): Point[] {
+  return pathToArea(state, obstacleGrid(state), from, accepts, occupied);
 }
 
 /** Whether a tile can be walked on, for one search: `walkable` without the per-tile building scan. */
 type Passable = (x: number, y: number) => boolean;
 
 /**
- * Marks building footprints and deposits once into a reused buffer (#137) and returns a
- * check of the same tiles `walkable` accepts. Valid until the next call.
+ * Marks building footprints and deposits once into a reused buffer (#137)
+ * and returns a check of the same tiles `walkable` accepts. Valid until the
+ * next call.
  */
 function obstacleGrid(state: GameState): Passable {
   const { width, height, terrain } = state.map;
@@ -218,7 +229,7 @@ function obstacleGrid(state: GameState): Passable {
   };
 }
 
-function searchPath(
+function pathToPoint(
   state: GameState,
   passable: Passable,
   from: Point,
@@ -227,30 +238,67 @@ function searchPath(
 ): Point[] {
   const goal = nearestWalkable(state, destination);
   if (!goal) return [];
+  const { width } = state.map;
+  const end = Math.floor(goal.y / TILE) * width + Math.floor(goal.x / TILE);
+  return searchPath(
+    state,
+    passable,
+    from,
+    (tile) => tile === end,
+    occupied,
+    end,
+  );
+}
+
+function pathToArea(
+  state: GameState,
+  passable: Passable,
+  from: Point,
+  accepts: (point: Point) => boolean,
+  occupied: ReadonlySet<number>,
+): Point[] {
+  const { width } = state.map;
+  return searchPath(
+    state,
+    passable,
+    from,
+    (index) => accepts(tileCenter(index % width, Math.floor(index / width))),
+    occupied,
+  );
+}
+
+function searchPath(
+  state: GameState,
+  passable: Passable,
+  from: Point,
+  accepts: (index: number) => boolean,
+  occupied: ReadonlySet<number>,
+  end?: number,
+): Point[] {
   const { width, height } = state.map;
   const start = Math.floor(from.y / TILE) * width + Math.floor(from.x / TILE);
-  const end = Math.floor(goal.y / TILE) * width + Math.floor(goal.x / TILE);
-  if (start === end) return [goal];
-  const endX = end % width,
-    endY = Math.floor(end / width);
+  const heuristic = (x: number, y: number) =>
+    end === undefined ? 0 : octile(x, y, end % width, Math.floor(end / width));
   const total = width * height;
   const cost = costBuf.fill(-1, 0, total);
   const parents = parentsBuf.fill(-1, 0, total);
   const done = closedBuf.fill(0, 0, total);
   const frontier = new OpenTiles();
   cost[start] = 0;
-  frontier.push(
-    octile(start % width, Math.floor(start / width), endX, endY),
-    0,
-    start,
-  );
+  frontier.push(heuristic(start % width, Math.floor(start / width)), 0, start);
   while (frontier.size) {
     const current = frontier.pop();
     if (done[current]) continue;
     done[current] = 1;
-    if (current === end) {
+    if (
+      (current !== start ||
+        passable(start % width, Math.floor(start / width))) &&
+      accepts(current)
+    ) {
+      if (current === start)
+        return [tileCenter(start % width, Math.floor(start / width))];
       const path: Point[] = [];
-      for (let cursor = end; cursor !== start; cursor = parents[cursor]!)
+      for (let cursor = current; cursor !== start; cursor = parents[cursor]!)
         path.push(tileCenter(cursor % width, Math.floor(cursor / width)));
       return path.reverse();
     }
@@ -277,7 +325,7 @@ function searchPath(
       if (cost[next] !== -1 && cost[next]! <= step) continue;
       cost[next] = step;
       parents[next] = current;
-      const h = octile(nx, ny, endX, endY);
+      const h = heuristic(nx, ny);
       frontier.push(step + h, h, next);
     }
   }
@@ -285,17 +333,9 @@ function searchPath(
 }
 
 /**
- * The route a unit actually walks (#288): `findPath`'s tile path with every
- * waypoint dropped that a straight line can skip, so units cross open ground
- * at any angle and turn only around obstacles.
- *
- * A straight line is accepted only when a square of half-size `clearance`
- * swept along it touches no blocked tile (terrain, buildings and, when
- * replanning, `occupied` unit tiles other than the destination), so the
- * unit's body never brushes a corner. The result only ever shortens the tile
- * path: each kept waypoint is one of its tile centers, and the next waypoint
- * is always kept, even when the unit starts off-center and the line to it
- * isn't clear, so a route is never worse than the tile path.
+ * The route a unit actually walks to a point (#288): `findPath`'s tile path
+ * with every waypoint dropped that a straight line can skip, so units cross
+ * open ground at any angle and turn only around obstacles. See `straighten`.
  *
  * When the destination point lies in the goal tile, the last waypoint is the
  * destination itself, so the final straight line is checked to where the
@@ -310,7 +350,7 @@ export function findRoute(
   occupied: ReadonlySet<number> = new Set<number>(),
 ): Point[] {
   const grid = obstacleGrid(state);
-  const path = searchPath(state, grid, from, destination, occupied);
+  const path = pathToPoint(state, grid, from, destination, occupied);
   if (!path.length) return path;
   const { width } = state.map;
   const last = path[path.length - 1]!;
@@ -321,6 +361,49 @@ export function findRoute(
     Math.floor(destination.y / TILE) === Math.floor(last.y / TILE)
   )
     path[path.length - 1] = { x: destination.x, y: destination.y };
+  return straighten(state, grid, from, path, clearance, occupied, goalTile);
+}
+
+/**
+ * The route a unit actually walks into an area (#284's movement goals:
+ * firing range, unloading, mining): `findPathTo`'s tile path, straightened
+ * like `findRoute`. The last waypoint is the nearest tile center the area
+ * accepts, so the route still ends inside it.
+ */
+export function findRouteTo(
+  state: GameState,
+  from: Point,
+  accepts: (point: Point) => boolean,
+  clearance: number,
+  occupied: ReadonlySet<number> = new Set<number>(),
+): Point[] {
+  const grid = obstacleGrid(state);
+  const path = pathToArea(state, grid, from, accepts, occupied);
+  return straighten(state, grid, from, path, clearance, occupied, -1);
+}
+
+/**
+ * Drops every waypoint of a tile path that a straight line can skip.
+ *
+ * A straight line is accepted only when a square of half-size `clearance`
+ * swept along it touches no blocked tile (terrain, buildings, deposits and,
+ * when replanning, `occupied` unit tiles other than `goalTile`), so the
+ * unit's body never brushes a corner. The result only ever shortens the tile
+ * path: each kept waypoint is one of its points, and the next waypoint is
+ * always kept, even when the unit starts off-center and the line to it isn't
+ * clear, so a route is never worse than the tile path.
+ */
+function straighten(
+  state: GameState,
+  grid: Passable,
+  from: Point,
+  path: Point[],
+  clearance: number,
+  occupied: ReadonlySet<number>,
+  goalTile: number,
+): Point[] {
+  if (path.length < 2) return path;
+  const { width } = state.map;
   const open: Passable = occupied.size
     ? (x, y) =>
         grid(x, y) &&

@@ -1,7 +1,7 @@
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { distance } from "../geometry";
-import { findRoute, lineIsClear, walkable } from "../pathfinding";
+import { findRoute, findRouteTo, lineIsClear, walkable } from "../pathfinding";
 import { isGroundUnit, isUnit } from "../buildings/occupancy";
 
 export const ARRIVAL_DISTANCE = 160;
@@ -70,45 +70,115 @@ export function occupiedTiles(state: GameState, entity: Entity): Set<number> {
   );
 }
 
+export type MovementResult = "arrived" | "moving" | "blocked" | "unreachable";
+
+type MovementGoal =
+  | { kind: "point"; destination: Point }
+  | {
+      kind: "area";
+      key: string;
+      accepts: (point: Point) => boolean;
+      preferredApproach?: Point;
+    };
+
+const REPLAN_TICKS = 20;
+
 export function move(
   state: GameState,
   entity: Entity,
   destination: Point,
-): boolean {
-  if (distance(entity, destination) < ARRIVAL_DISTANCE) {
+): MovementResult {
+  return navigate(state, entity, { kind: "point", destination });
+}
+
+export function moveIntoArea(
+  state: GameState,
+  entity: Entity,
+  key: string,
+  accepts: (point: Point) => boolean,
+  preferredApproach?: Point,
+): MovementResult {
+  return navigate(state, entity, {
+    kind: "area",
+    key,
+    accepts,
+    preferredApproach,
+  });
+}
+
+function navigate(
+  state: GameState,
+  entity: Entity,
+  goal: MovementGoal,
+): MovementResult {
+  const accepts =
+    goal.kind === "area"
+      ? goal.accepts
+      : (point: Point) => distance(point, goal.destination) < ARRIVAL_DISTANCE;
+  if (accepts(entity)) {
     entity.path = [];
-    return true;
+    entity.pathGoal = "";
+    return "arrived";
   }
-  const goal = `${Math.floor(destination.x / TILE)},${Math.floor(destination.y / TILE)}`;
+  const key =
+    goal.kind === "area"
+      ? goal.key
+      : `${Math.floor(goal.destination.x / TILE)},${Math.floor(goal.destination.y / TILE)}`;
+  const last = entity.path.at(-1);
+  // Keep pursuing moving goals, but stagger retries for disconnected areas.
   if (
-    entity.pathGoal !== goal ||
-    entity.path.length === 0 ||
-    entity.blockedTicks >= 20
+    goal.kind === "area" &&
+    !last &&
+    entity.pathGoal === key &&
+    (state.tick + entity.id) % REPLAN_TICKS !== 0
+  )
+    return "unreachable";
+
+  if (
+    entity.pathGoal !== key ||
+    !last ||
+    (goal.kind === "area" && !accepts(last)) ||
+    entity.blockedTicks >= REPLAN_TICKS
   ) {
+    const crowded = entity.blockedTicks >= REPLAN_TICKS;
     const clearance = routeClearance(entity);
-    entity.path = findRoute(
-      state,
-      entity,
-      destination,
-      clearance,
-      entity.blockedTicks >= 20 ? occupiedTiles(state, entity) : undefined,
-    );
-    entity.pathGoal = goal;
-    if (entity.blockedTicks >= 20 && entity.path.length === 0)
-      entity.path = findRoute(state, entity, destination, clearance);
+    const point =
+      goal.kind === "point" ? goal.destination : goal.preferredApproach;
+    const occupied =
+      crowded || (goal.kind === "area" && !point)
+        ? occupiedTiles(state, entity)
+        : undefined;
+    // Straightened routes (#288) for both kinds of goal.
+    let path = point
+      ? findRoute(state, entity, point, clearance, occupied)
+      : [];
+    if (point && occupied && !path.length)
+      path = findRoute(state, entity, point, clearance);
+    if (goal.kind === "area") {
+      const end = path.at(-1);
+      if (!end || !goal.accepts(end)) {
+        const traffic = occupied ?? occupiedTiles(state, entity);
+        path = findRouteTo(state, entity, goal.accepts, clearance, traffic);
+        if (!path.length)
+          path = findRouteTo(state, entity, goal.accepts, clearance);
+      }
+    }
+    entity.path = path;
+    entity.pathGoal = key;
     entity.blockedTicks = 0;
   }
   let target = entity.path[0];
-  if (!target) return false;
+  if (!target) return "unreachable";
   if (
+    goal.kind === "point" &&
     entity.path.length === 1 &&
     walkable(
       state,
-      Math.floor(destination.x / TILE),
-      Math.floor(destination.y / TILE),
+      Math.floor(goal.destination.x / TILE),
+      Math.floor(goal.destination.y / TILE),
     )
   )
-    target = destination;
+    target = goal.destination;
   const length = distance(entity, target);
   const speed = Math.min(DEFINITIONS[entity.kind].speed, length);
   const dx = Math.round(((target.x - entity.x) / Math.max(length, 1)) * speed);
@@ -144,7 +214,8 @@ export function move(
     overlaps(entity.x, entity.y, e) &&
     Math.hypot(e.x - x, e.y - y) > Math.hypot(e.x - entity.x, e.y - entity.y);
   let chosen: Point | null = null;
-  if (canOccupy(entity.x + dx, entity.y + dy)) {
+  const direct = canOccupy(entity.x + dx, entity.y + dy);
+  if (direct) {
     chosen = { x: entity.x + dx, y: entity.y + dy };
     // Clear of the units it slipped through: walk around them again. Only
     // once it has actually been inside one: a Harvester that earned the
@@ -186,17 +257,24 @@ export function move(
     entity.x = chosen.x;
     entity.y = chosen.y;
   }
+  if (accepts(entity)) {
+    entity.path = [];
+    entity.pathGoal = "";
+    return "arrived";
+  }
+  // An area route must enter the actual action range at its final waypoint.
   // Within ARRIVAL_DISTANCE of a waypoint, a unit turns toward the next one,
   // but only if that shortcut is clear of blocked tiles too (#288): turning
   // early cuts the inside of a bend, and the route was checked from the
   // waypoint, not from here. Otherwise it walks on until it stands on the
   // waypoint (its last step is capped to land exactly there).
   if (
+    (goal.kind === "point" || entity.path.length > 1) &&
     distance(entity, target) < ARRIVAL_DISTANCE &&
     (entity.path.length <= 1 ||
       (entity.x === target.x && entity.y === target.y) ||
       lineIsClear(state, entity, entity.path[1]!, routeClearance(entity)))
   )
     entity.path.shift();
-  return distance(entity, destination) < ARRIVAL_DISTANCE;
+  return direct ? "moving" : "blocked";
 }

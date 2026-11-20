@@ -12,9 +12,15 @@ import {
   submitCommand,
   walkable,
 } from "@bac/simulation";
-import { DEFINITIONS, HARVEST_TICKS, tileCenter } from "@bac/content";
+import {
+  BATTLEFIELDS,
+  DEFINITIONS,
+  HARVEST_TICKS,
+  tileCenter,
+} from "@bac/content";
 import {
   TILE,
+  type BattlefieldId,
   type Entity,
   type GameState,
   type PlayerId,
@@ -160,6 +166,29 @@ describe("solid crystal deposits (#288)", () => {
     }
   });
 
+  it("walks a straight route to the nearest side it can mine from (#284 goal)", () => {
+    const state = emptyGame();
+    const deposit = state.map.deposits.find((d) => d.id === 3)!; // mid island
+    const [x, y] = tile(deposit);
+    // South-east of the field: it mines from the south-east, not from the
+    // tile nearest the deposit's center on the far side.
+    const harvester = spawnEntity(
+      state,
+      "harvester",
+      0,
+      tileCenter(x + 4, y + 3),
+    );
+    harvest(state, harvester, deposit.id);
+    step(state);
+    expect(harvester.pathGoal).toBe(`mine:${deposit.id}`);
+    expect(harvester.path.length).toBeLessThanOrEqual(2);
+    for (let t = 0; t < 400 && harvester.cargo === 0; t++) step(state);
+    expect(harvester.cargo).toBeGreaterThan(0);
+    const [hx, hy] = tile(harvester);
+    expect(hx).toBeGreaterThan(x);
+    expect(hy).toBeGreaterThan(y);
+  });
+
   it("keeps several Harvesters of both sides mining one field and unloading", () => {
     const state = emptyGame();
     const deposit = state.map.deposits.find((d) => d.id === 3)!; // mid island
@@ -236,20 +265,36 @@ describe("solid crystal deposits (#288)", () => {
     expect(state.players[0].gathered).toBeGreaterThan(0);
   });
 
-  it("starts every match with both sides gathering, and replays identically", () => {
-    const run = () => {
-      const state = createGame();
-      advance(state, 1200);
-      return state;
-    };
-    const a = run();
-    expect(a.players[0].gathered).toBeGreaterThan(0);
-    expect(a.players[1].gathered).toBeGreaterThan(0);
-    for (const e of a.entities)
-      if (e.kind === "harvester")
-        for (const d of a.map.deposits)
-          if (d.amount > 0) expect(tile(e)).not.toEqual(tile(d));
-    expect(hashState(run())).toBe(hashState(a));
+  it("leaves every deposit on every map reachable from open tiles", () => {
+    for (const id of Object.keys(BATTLEFIELDS) as BattlefieldId[]) {
+      const state = createGame(2026, id);
+      for (const d of state.map.deposits) {
+        const [x, y] = tile(d);
+        let open = 0;
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++)
+            if ((dx || dy) && walkable(state, x + dx, y + dy)) open++;
+        expect(open, `${id} deposit ${d.id}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
+  it("starts every match on every map with both sides gathering, and replays identically", () => {
+    for (const id of Object.keys(BATTLEFIELDS) as BattlefieldId[]) {
+      const run = () => {
+        const state = createGame(2026, id);
+        advance(state, 1200);
+        return state;
+      };
+      const a = run();
+      expect(a.players[0].gathered, id).toBeGreaterThan(0);
+      expect(a.players[1].gathered, id).toBeGreaterThan(0);
+      for (const e of a.entities)
+        if (e.kind === "harvester")
+          for (const d of a.map.deposits)
+            if (d.amount > 0) expect(tile(e)).not.toEqual(tile(d));
+      expect(hashState(run())).toBe(hashState(a));
+    }
   });
 
   it("continues identically from a snapshot taken while mining", () => {
