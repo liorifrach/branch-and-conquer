@@ -848,3 +848,53 @@ test("an unclaimed crate counts down to expiry and the status says it expired", 
   await expect(alert).toHaveAttribute("data-state", "");
   expect(errors).toEqual([]);
 });
+
+test("on Copper Spring the first crate lands on its own shelf site and is captured there", async ({
+  page,
+}, info) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const alert = page.locator("#supply-alert");
+
+  // Copper Spring is chosen in the main menu. The seed is even, so the first
+  // crate lands on Copper Spring's own first site (17,5) on the northern
+  // shelf, not on a Verdant Divide tile.
+  await page.goto("/?seed=2026");
+  await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
+  await page
+    .getByRole("combobox", { name: "Battlefield", exact: true })
+    .selectOption({ label: "Copper Spring" });
+  await page.getByRole("button", { name: /^Start skirmish/ }).click();
+  await page.waitForFunction(
+    () => window.__BAC__!.snapshot().state.map.id === "copper-spring",
+  );
+  await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
+  await pause(page);
+  await clearField(page);
+  await page.evaluate(() => window.__BAC__!.advance(1));
+  const before = await minimapPixels(page, 17, 5);
+
+  const { drop } = await untilAnnounced(page);
+  expect(drop).toMatchObject({ tileX: 17, tileY: 5, landTick: FIRST_LAND });
+  await expectState(page, "announced", /^Supply drop in 0:1\d$/);
+
+  await advanceTo(page, drop.landTick + 1);
+  await expectState(page, "neutral", "Supply crate open · expires 0:45");
+  expect(
+    changedMinimap(before, await minimapPixels(page, 17, 5)),
+  ).toBeGreaterThan(MINIMAP_PIXELS);
+  const clip = await frameSite(page, drop);
+  await page.screenshot({ path: info.outputPath("copper-spring-crate.png") });
+  expect(clip.width).toBeGreaterThan(0);
+
+  await stageSentinel(page, 0, drop, 0);
+  const credits = (await state(page)).players[0].credits;
+  await page.evaluate(() => window.__BAC__!.advance(100));
+  const after = await state(page);
+  expect(after.supplyDrop).toBeNull();
+  expect(after.players[0].credits).toBe(credits + REWARD);
+  await expect(alert).toHaveText(`Supply captured: +${REWARD}`);
+  expect(errors).toEqual([]);
+});

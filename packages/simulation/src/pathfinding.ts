@@ -163,12 +163,40 @@ export function findPath(
 ): Point[] {
   const goal = nearestWalkable(state, destination);
   if (!goal) return [];
+  const { width } = state.map;
+  const endX = Math.floor(goal.x / TILE),
+    endY = Math.floor(goal.y / TILE);
+  const end = endY * width + endX;
+  return searchPath(state, from, (tile) => tile === end, occupied, end);
+}
+
+/** Find the lowest-cost reachable tile center that satisfies the action. */
+export function findPathTo(
+  state: GameState,
+  from: Point,
+  accepts: (point: Point) => boolean,
+  occupied = new Set<number>(),
+): Point[] {
+  const { width } = state.map;
+  return searchPath(
+    state,
+    from,
+    (index) => accepts(tileCenter(index % width, Math.floor(index / width))),
+    occupied,
+  );
+}
+
+function searchPath(
+  state: GameState,
+  from: Point,
+  accepts: (index: number) => boolean,
+  occupied: ReadonlySet<number>,
+  end?: number,
+): Point[] {
   const { width, height, terrain } = state.map;
   const start = Math.floor(from.y / TILE) * width + Math.floor(from.x / TILE);
-  const end = Math.floor(goal.y / TILE) * width + Math.floor(goal.x / TILE);
-  if (start === end) return [goal];
-  const endX = end % width,
-    endY = Math.floor(end / width);
+  const heuristic = (x: number, y: number) =>
+    end === undefined ? 0 : octile(x, y, end % width, Math.floor(end / width));
   const total = width * height;
   ensureScratch(total);
   // Building footprints, marked once: the same tiles `walkable` refuses.
@@ -201,18 +229,20 @@ export function findPath(
   const done = closedBuf.fill(0, 0, total);
   const frontier = new OpenTiles();
   cost[start] = 0;
-  frontier.push(
-    octile(start % width, Math.floor(start / width), endX, endY),
-    0,
-    start,
-  );
+  frontier.push(heuristic(start % width, Math.floor(start / width)), 0, start);
   while (frontier.size) {
     const current = frontier.pop();
     if (done[current]) continue;
     done[current] = 1;
-    if (current === end) {
+    if (
+      (current !== start ||
+        passable(start % width, Math.floor(start / width))) &&
+      accepts(current)
+    ) {
+      if (current === start)
+        return [tileCenter(start % width, Math.floor(start / width))];
       const path: Point[] = [];
-      for (let cursor = end; cursor !== start; cursor = parents[cursor]!)
+      for (let cursor = current; cursor !== start; cursor = parents[cursor]!)
         path.push(tileCenter(cursor % width, Math.floor(cursor / width)));
       return path.reverse();
     }
@@ -239,7 +269,7 @@ export function findPath(
       if (cost[next] !== -1 && cost[next]! <= step) continue;
       cost[next] = step;
       parents[next] = current;
-      const h = octile(nx, ny, endX, endY);
+      const h = heuristic(nx, ny);
       frontier.push(step + h, h, next);
     }
   }
