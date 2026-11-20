@@ -7,7 +7,13 @@ import {
   MINE_DAMAGE,
   tileCenter,
 } from "@bac/content";
-import { TILE, type Entity, type GameState } from "@bac/shared";
+import {
+  TILE,
+  type Entity,
+  type GameCommand,
+  type GameState,
+  type Order,
+} from "@bac/shared";
 import {
   canTarget,
   createGame,
@@ -822,5 +828,159 @@ describe("snapshots and replay", () => {
     advance(s, 200, [1]);
     advance(copy, 200, [1]);
     expect(hashState(copy)).toBe(hashState(s));
+  });
+});
+
+/**
+ * Every command and every order type, classified for a flyer. These records
+ * are typed over the shared unions, so a new command or order type from main
+ * fails the typecheck here until someone decides what it means for an
+ * Aircraft. That is how a rule written for ground units (a patrol that ended
+ * for lack of a path) gets caught at the merge instead of in play.
+ */
+const COMMAND_FOR_FLYERS: Record<GameCommand["type"], string> = {
+  move: "every-order test",
+  "attack-move": "every-order test",
+  patrol: "every-order test",
+  attack: "every-order test",
+  escort: "every-order test",
+  stop: "every-order test",
+  produce: "production tests",
+  cancel: "n/a: production queue",
+  "set-rally": "rally tests",
+  "place-mine": "n/a: Sentinel only",
+  airstrike: "n/a: headquarters ability",
+  harvest: "n/a: Harvester only",
+  "return-cargo": "n/a: Harvester only",
+  sell: "n/a: structures and idle units, no layer rule",
+  build: "n/a: structures",
+  "cancel-build": "n/a: structures",
+  repair: "n/a: structures",
+  research: "n/a: headquarters",
+};
+const ORDER_FOR_FLYERS: Record<Order["type"], string> = {
+  idle: "every-order test",
+  move: "every-order test",
+  "attack-move": "every-order test",
+  patrol: "every-order test",
+  attack: "every-order test",
+  escort: "every-order test",
+  harvest: "n/a: Harvester only",
+  "return-cargo": "n/a: Harvester only",
+};
+
+describe("every order, given to an Aircraft", () => {
+  it("classifies every command and order type", () => {
+    expect(Object.keys(COMMAND_FOR_FLYERS).length).toBeGreaterThan(0);
+    expect(Object.keys(ORDER_FOR_FLYERS).length).toBeGreaterThan(0);
+  });
+
+  /** A goal over open ground, over a rock, and over a building. */
+  const GOALS = [
+    { name: "open ground", tile: [18, 12] as const, building: false },
+    { name: "a rock", tile: [29, 12] as const, building: false },
+    { name: "a building", tile: [18, 12] as const, building: true },
+  ];
+  const START = tileCenter(12, 12);
+
+  function setup(kind: "aircraft" | "soldier", goal: (typeof GOALS)[number]) {
+    const s = emptyGame();
+    if (goal.building) spawnEntity(s, "turret", 0, tileCenter(18, 12));
+    const unit = idle(spawnEntity(s, kind, 0, START));
+    const [x, y] = goal.tile;
+    return { s, unit, x, y };
+  }
+
+  const ORDERS = ["move", "attack-move", "patrol"] as const;
+
+  for (const goal of GOALS)
+    for (const type of ORDERS)
+      it(`accepts ${type} to ${goal.name} and keeps carrying it out`, () => {
+        const { s, unit, x, y } = setup("aircraft", goal);
+        const result =
+          type === "patrol"
+            ? patrol(s, [unit], x, y)
+            : submitCommand(s, {
+                type,
+                playerId: 0,
+                tick: s.tick,
+                entityIds: [unit.id],
+                destination: tileCenter(x, y),
+              });
+        expect(result.ok).toBe(true);
+        if (type === "patrol") {
+          // Never settles into idle: several full legs.
+          expect(patrolTurns(s, unit, 900)).toBeGreaterThanOrEqual(3);
+          expect(unit.order.type).toBe("patrol");
+        } else {
+          // Reaches the goal (no path needed) and only then goes idle.
+          advance(s, 300);
+          expect(unit.order.type).toBe("idle");
+          expect(distance(unit, tileCenter(x, y))).toBeLessThan(160);
+        }
+      });
+
+  it("runs the same orders for a Sentinel over open ground (control)", () => {
+    for (const type of ORDERS) {
+      const { s, unit, x, y } = setup("soldier", GOALS[0]!);
+      if (type === "patrol") {
+        expect(patrol(s, [unit], x, y).ok).toBe(true);
+        expect(patrolTurns(s, unit, 900)).toBeGreaterThanOrEqual(3);
+        expect(unit.order.type).toBe("patrol");
+      } else {
+        expect(
+          submitCommand(s, {
+            type,
+            playerId: 0,
+            tick: s.tick,
+            entityIds: [unit.id],
+            destination: tileCenter(x, y),
+          }).ok,
+        ).toBe(true);
+        advance(s, 300);
+        expect(unit.order.type).toBe("idle");
+        expect(distance(unit, tileCenter(x, y))).toBeLessThan(160);
+      }
+    }
+  });
+
+  it("escorts a friendly Harvester across the map and stays with it", () => {
+    const s = emptyGame();
+    const harvester = idle(spawnEntity(s, "harvester", 0, tileCenter(18, 12)));
+    const plane = idle(spawnEntity(s, "aircraft", 0, START));
+    expect(
+      submitCommand(s, {
+        type: "escort",
+        playerId: 0,
+        tick: s.tick,
+        entityIds: [plane.id],
+        targetId: harvester.id,
+      }).ok,
+    ).toBe(true);
+    expect(move(s, harvester, 18, 20).ok).toBe(true);
+    advance(s, 400);
+    expect(plane.order).toEqual({ type: "escort", targetId: harvester.id });
+    expect(distance(plane, harvester)).toBeLessThanOrEqual(3 * TILE);
+  });
+
+  it("attacks an enemy it can hit, and stops when told to", () => {
+    const s = emptyGame();
+    const target = idle(spawnEntity(s, "harvester", 1, tileCenter(24, 12)));
+    const plane = idle(spawnEntity(s, "aircraft", 0, START));
+    expect(attack(s, plane, target).ok).toBe(true);
+    advance(s, 5);
+    expect(plane.order).toEqual({ type: "attack", targetId: target.id });
+    expect(
+      submitCommand(s, {
+        type: "stop",
+        playerId: 0,
+        tick: s.tick,
+        entityIds: [plane.id],
+      }).ok,
+    ).toBe(true);
+    step(s);
+    expect(plane.order.type).toBe("idle");
+    advance(s, 100);
+    expect(plane.order.type).toBe("idle");
   });
 });
