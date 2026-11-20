@@ -130,7 +130,10 @@ test("build a Port on a river bank, train a Gunboat there, and it sails on the w
   const buildPort = page.getByRole("button", { name: /Build Port/ });
   await expect(buildPort).toBeVisible();
   await expect(buildPort).toBeEnabled();
+  // The first time, the button is highlighted until it is pressed.
+  await expect(buildPort).toHaveClass(/new-hint/);
   await buildPort.click();
+  await expect(buildPort).not.toHaveClass(/new-hint/);
   await expect(buildPort).toHaveAttribute("aria-pressed", "true");
   await expect(message(page)).toContainText("Port on a river bank");
 
