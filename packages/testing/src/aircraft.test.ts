@@ -963,6 +963,24 @@ describe("every order, given to an Aircraft", () => {
     expect(distance(plane, harvester)).toBeLessThanOrEqual(3 * TILE);
   });
 
+  it("chases a target into weapon range in a straight line over a building, keeping no path", () => {
+    const s = emptyGame();
+    spawnEntity(s, "turret", 0, tileCenter(14, 11));
+    const target = idle(spawnEntity(s, "harvester", 1, tileCenter(28, 11)));
+    const plane = idle(spawnEntity(s, "aircraft", 0, tileCenter(12, 11)));
+    const lane = plane.y;
+    expect(attack(s, plane, target).ok).toBe(true);
+    for (let i = 0; i < 40; i++) {
+      step(s);
+      expect(plane.y).toBe(lane);
+      expect(plane.path).toEqual([]);
+    }
+    // It stopped to fire from weapon range, not on top of the target.
+    expect(plane.x).toBeGreaterThan(tileCenter(14, 11).x);
+    advance(s, 400);
+    expect(s.entities.some((e) => e.id === target.id)).toBe(false);
+  });
+
   it("attacks an enemy it can hit, and stops when told to", () => {
     const s = emptyGame();
     const target = idle(spawnEntity(s, "harvester", 1, tileCenter(24, 12)));

@@ -1,23 +1,19 @@
 import type { DamageObserver } from "../entities";
-import { TILE, type Entity, type GameState } from "@bac/shared";
+import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import { applyDamage, escortTarget } from "../entities";
 import { DEFINITIONS } from "@bac/content";
 import { distance } from "../geometry";
 import { event } from "../events";
 import { advanceMoveOrder, setOrder } from "../orders";
 import { canTarget, isAirborne } from "../targeting";
-import { move } from "./movement";
+import { move, moveIntoArea } from "./movement";
 import { advancePatrol } from "./patrol";
 import { canObserve } from "../observation";
 import { releaseHealPulse, treatWounded } from "./healing";
 import { spotted } from "./siege";
 import { shotDamage } from "../damage";
 
-export function inRange(
-  entity: Entity,
-  target: Entity,
-  range: number,
-): boolean {
+export function inRange(entity: Point, target: Entity, range: number): boolean {
   return distance(entity, target) <= range + DEFINITIONS[target.kind].radius;
 }
 
@@ -127,7 +123,16 @@ export function updateCombatUnit(
         fireShot(state, entity, target, observer);
         releaseHealPulse(state, entity);
       }
-    } else move(state, entity, target);
+    } else {
+      const key = `fire:${target.id}:${Math.floor(target.x / TILE)},${Math.floor(target.y / TILE)}`;
+      moveIntoArea(
+        state,
+        entity,
+        key,
+        (point) => inRange(point, target, def.range),
+        target,
+      );
+    }
   } else {
     treatWounded(state, entity);
     if (entity.order.type === "patrol")
@@ -136,7 +141,8 @@ export function updateCombatUnit(
       entity.order.type === "move" ||
       entity.order.type === "attack-move"
     ) {
-      if (move(state, entity, entity.order.destination))
+      const result = move(state, entity, entity.order.destination);
+      if (result === "arrived" || result === "unreachable")
         advanceMoveOrder(entity);
     }
   }
