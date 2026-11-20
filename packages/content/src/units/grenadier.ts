@@ -18,6 +18,7 @@ export const grenadierDefinition: UnitDefinition = {
   radius: 185,
   damage: 15,
   range: 3000,
+  vision: 5000,
   cooldown: 20,
   shield: 0,
   armor: "light",

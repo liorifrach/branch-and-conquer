@@ -34,6 +34,7 @@ import {
   weaponDamage,
 } from "@bac/simulation";
 import type { DamageObserver } from "@bac/simulation";
+import { exploreAll } from "./explore";
 import { advance } from "./index";
 
 /**
@@ -53,6 +54,7 @@ const EXPECTED_CLASSES: Record<
   EntityKind,
   { weapon: WeaponClass | null; armor: ArmorClass }
 > = {
+  "anti-tank-drone": { weapon: null, armor: "light" },
   soldier: { weapon: "rifle", armor: "light" },
   "shielded-sentinel": { weapon: "rifle", armor: "light" },
   medic: { weapon: "rifle", armor: "light" },
@@ -71,8 +73,12 @@ const EXPECTED_PERCENT: Record<WeaponClass, Record<ArmorClass, number>> = {
 };
 
 /** Only both headquarters remain, far out of every fixture's reach. */
+/**
+ * Only the headquarters, on a battlefield both sides have scouted (fog of war
+ * is not under test here), so units placed directly can see and attack.
+ */
 function emptyField(): GameState {
-  const state = createGame();
+  const state = exploreAll(createGame());
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
   return state;
 }
@@ -214,6 +220,7 @@ describe("armor and damage types: content", () => {
       headquarters: [2400, 0, 0, 0, 0, 0, 0, 0, 1350],
       soldier: [110, 0, 13, 3000, 15, 90, 100, 85, 185],
       artillery: [240, 0, 100, 32000, 160, 2500, 360, 55, 430],
+      "anti-tank-drone": [90, 0, 0, 180, 1, 500, 150, 240, 180],
       tank: [450, 0, 60, 3500, 45, 300, 300, 55, 300],
       "shielded-sentinel": [110, 100, 13, 3000, 15, 150, 150, 70, 185],
       harvester: [280, 0, 0, 0, 0, 220, 180, 60, 290],
@@ -734,30 +741,31 @@ const LAYOUTS: Record<
 > = {
   open: {
     sentinels: [15, 16].flatMap((x) =>
-      [17, 18, 19, 20, 21].map((y) => [x, y] as const),
+      [35, 36, 37, 38, 39].map((y) => [x, y] as const),
     ),
     tanks: [
-      [27, 17],
-      [27, 19],
-      [27, 21],
+      [27, 35],
+      [27, 37],
+      [27, 39],
     ],
     medics: [
-      [14, 19],
-      [28, 19],
+      [14, 37],
+      [28, 37],
     ],
   },
   rocks: {
-    sentinels: [14, 15].flatMap((x) =>
-      [9, 10, 11, 12, 13].map((y) => [x, y] as const),
-    ),
+    sentinels: [
+      ...[18, 19].flatMap((x) => [23, 24, 25].map((y) => [x, y] as const)),
+      ...[22, 23, 24, 25].map((y) => [17, y] as const),
+    ],
     tanks: [
-      [24, 14],
-      [24, 16],
-      [24, 18],
+      [33, 23],
+      [33, 24],
+      [33, 25],
     ],
     medics: [
-      [13, 11],
-      [25, 16],
+      [16, 24],
+      [34, 24],
     ],
   },
 };
@@ -837,7 +845,11 @@ function trial(
       if (!ids.has(e.id)) continue;
       const x = Math.floor(e.x / TILE),
         y = Math.floor(e.y / TILE);
-      if (x >= 19 && x <= 20 && y >= 12 && y <= 15) funneled.add(e.id);
+      if (
+        (x >= 25 && x <= 28 && y >= 23 && y <= 25) ||
+        (x >= 43 && x <= 46 && y >= 22 && y <= 24)
+      )
+        funneled.add(e.id);
     }
   }
   // The fight stays away from both headquarters.

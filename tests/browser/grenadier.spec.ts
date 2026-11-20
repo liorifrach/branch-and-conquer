@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
+import { exploreBattlefield } from "./fog";
 
 type Entity = {
   id: number;
@@ -68,8 +69,11 @@ test("produces a Grenadier, orders a native attack and shows the blast on the ti
   )!;
   expect(grenadier.kind).toBe("grenadier");
 
-  // Select it, bring a red Sentinel into view and right-click it.
+  // Select it, bring a red Sentinel into view and right-click it. The red
+  // base starts unexplored; this case tests the Grenadier, not scouting
+  // (see fog.ts).
   await page.getByRole("button", { name: /^Resume/ }).click();
+  await exploreBattlefield(page);
   await look(page, grenadier);
   const at = await screen(page, grenadier.id);
   await page.mouse.click(at.x, at.y);
@@ -112,9 +116,12 @@ test("produces a Grenadier, orders a native attack and shows the blast on the ti
   expect(hurt.map((e) => e.id)).toContain(target.id);
 
   // The burst is drawn on the same tick, while the game stays paused. Aim the
-  // camera above and to the right of the target, so the blast is clear of the
-  // centred pause panel.
-  await look(page, { x: target.x + 4000, y: target.y - 5000 });
+  // camera below and to the left of the target, so the blast is clear of the
+  // centred pause panel (the red base is in the battlefield's top-right
+  // corner, where the camera cannot move further up or right).
+  // The red Sentinel walked toward the Grenadier, so use where it stands now.
+  const struck = after.find((e) => e.id === target.id) ?? target;
+  await look(page, { x: struck.x - 3000, y: struck.y + 2500 });
   const blast = await screen(page, target.id);
   const game = (await page.locator("#game").boundingBox())!;
   expect(blast.x).toBeGreaterThan(game.x);

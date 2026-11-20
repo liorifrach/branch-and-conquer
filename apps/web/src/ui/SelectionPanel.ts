@@ -1,3 +1,4 @@
+import { pieceAbilityStat } from "./piece-stats";
 import type Phaser from "phaser";
 import type { Entity } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
@@ -21,6 +22,7 @@ import { updateDamageStat } from "./selection-damage";
 import { updateClassesStat } from "./selection-classes";
 export class SelectionPanel {
   private portraitKey = "";
+  private statsKind?: Entity["kind"];
   constructor(private readonly scene: Phaser.Scene) {}
   update(selected: Entity[]): void {
     const first = selected[0];
@@ -31,11 +33,24 @@ export class SelectionPanel {
           ? unitName(first)
           : "Your forces";
     $("selection-count").textContent = String(selected.length).padStart(2, "0");
+    const patrolling = selected.filter(
+      ({ order }) => order.type === "patrol",
+    ).length;
     $("selection-description").textContent = first
       ? selected.length > 1
-        ? "Move together. Right click an enemy to engage."
-        : describeOrder(first)
+        ? patrolling > 0
+          ? `${patrolling} of ${selected.length} units patrolling.`
+          : "Move together. Right click an enemy to engage."
+        : describeOrder(first, view.state)
       : "Select a unit on the battlefield, or return to your headquarters.";
+    const kind = selected.length === 1 ? first?.kind : undefined;
+    if (kind !== this.statsKind) {
+      const stat = kind && pieceAbilityStat(kind);
+      const ability = $("selection-ability");
+      ability.hidden = !stat;
+      ability.textContent = stat ? `${stat.label}: ${stat.value}` : "";
+      this.statsKind = kind;
+    }
     const health = selected.reduce((sum, e) => sum + e.health, 0),
       maxHealth = selected.reduce((sum, e) => sum + e.maxHealth, 0);
     $("health-label").textContent = first ? "INTEGRITY" : "NO SELECTION";
@@ -115,15 +130,28 @@ export class SelectionPanel {
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
     $<HTMLButtonElement>("attack-move").disabled =
-      !selected.some((e) => isUnit(e) && DEFINITIONS[e.kind].damage > 0) ||
+      !selected.some(
+        (e) => isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
+      ) ||
       view.paused ||
       !view.started;
     $<HTMLButtonElement>("stop").disabled =
       !selected.some(isUnit) || view.paused || !view.started;
     $("attack-move").classList.toggle("active", view.attackMode);
+    const patrol = $<HTMLButtonElement>("patrol");
+    patrol.disabled =
+      !selected.some(
+        (e) => isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
+      ) ||
+      !view.started ||
+      view.paused ||
+      view.state.outcome !== "playing";
+    if (patrol.disabled) view.patrolMode = false;
+    patrol.setAttribute("aria-pressed", String(view.patrolMode));
+    patrol.classList.toggle("active", view.patrolMode);
     $("game").classList.toggle(
       "attack-cursor",
-      view.attackMode || targeting || !!placement,
+      view.attackMode || view.patrolMode || targeting || !!placement,
     );
   }
 }

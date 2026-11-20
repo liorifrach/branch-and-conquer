@@ -1,8 +1,12 @@
-import type { GameState } from "@bac/shared";
-import { createBattlefield, tileCenter } from "@bac/content";
+import type { BattlefieldId, GameState } from "@bac/shared";
+import { BATTLEFIELDS, DEFAULT_BATTLEFIELD, tileCenter } from "@bac/content";
 import { spawnEntity } from "./entities";
+import { revealVision, unexplored } from "./systems/vision";
 
-export function createGame(seed = 2026): GameState {
+export function createGame(
+  seed = 2026,
+  battlefield: BattlefieldId = DEFAULT_BATTLEFIELD,
+): GameState {
   const player = () => ({
     credits: 360,
     gathered: 0,
@@ -11,6 +15,8 @@ export function createGame(seed = 2026): GameState {
     nextBuildTick: 0,
     upgrades: {},
   });
+  const layout = BATTLEFIELDS[battlefield];
+  const map = layout.create();
   const state: GameState = {
     version: 1,
     seed: seed >>> 0,
@@ -18,7 +24,7 @@ export function createGame(seed = 2026): GameState {
     tick: 0,
     nextId: 1,
     nextProductionId: 1,
-    map: createBattlefield(),
+    map,
     entities: [],
     players: [player(), player()],
     commands: [],
@@ -26,16 +32,18 @@ export function createGame(seed = 2026): GameState {
     outcome: "playing",
     mines: [],
     airstrikes: [],
+    explored: unexplored(map),
   };
   for (const owner of [0, 1] as const) {
-    const x = owner === 0 ? 5 : 34,
-      y = owner === 0 ? 13 : 14;
-    spawnEntity(state, "headquarters", owner, tileCenter(x, y));
+    const [x, y] = layout.headquarters[owner];
+    const base = spawnEntity(state, "headquarters", owner, tileCenter(x, y));
+    const [rallyX, rallyY] = layout.rally[owner];
+    base.rally = tileCenter(rallyX, rallyY);
     spawnEntity(
       state,
       "harvester",
       owner,
-      tileCenter(x + (owner === 0 ? 2 : -2), y - 2),
+      tileCenter(x + (owner === 0 ? 2 : -2), owner === 0 ? y - 2 : y + 2),
     );
     for (let i = 0; i < 3; i++)
       spawnEntity(
@@ -45,5 +53,6 @@ export function createGame(seed = 2026): GameState {
         tileCenter(x + (owner === 0 ? 3 : -3), y - 1 + i),
       );
   }
+  revealVision(state);
   return state;
 }

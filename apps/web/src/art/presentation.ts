@@ -2,6 +2,7 @@ import type { EntityKind } from "@bac/shared";
 import { drawShieldedSentinel } from "./units/shielded-sentinel";
 import { drawSoldier } from "./units/soldier";
 import { drawHarvester } from "./units/harvester";
+import { drawAntiTankDrone } from "./units/anti-tank-drone";
 import { drawTank } from "./units/tank";
 import { drawHeadquarters } from "./units/headquarters";
 import { drawTurret } from "./units/turret";
@@ -31,6 +32,11 @@ interface EntityPresentation {
   tracer?: "light" | "heavy" | "artillery" | "grenade";
   /** Its destruction leaves a rising plume of smoke (vehicles and buildings). */
   wreckSmoke?: boolean;
+  /**
+   * Drawn from the side, facing right: kept upright and mirrored to face west
+   * instead of rotated by its facing (see `rendering/orientation.ts`).
+   */
+  sideView?: true;
 }
 
 export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
@@ -52,6 +58,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     tracer: "heavy",
     wreckSmoke: true,
   },
+  "anti-tank-drone": {
+    draw: drawAntiTankDrone,
+    textureSize: 64,
+    displaySize: 45,
+    selectionRadius: 18,
+    hitRadius: 550,
+    symbol: "✦",
+  },
   "shielded-sentinel": {
     draw: drawShieldedSentinel,
     textureSize: 64,
@@ -69,6 +83,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     symbol: "◉",
     tracer: "artillery",
     wreckSmoke: true,
+    sideView: true,
   },
   grenadier: {
     draw: drawGrenadier,
@@ -78,6 +93,9 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 500,
     symbol: "✸",
     tracer: "grenade",
+    // A standing figure: kept upright and mirrored instead of rotated, so it
+    // does not appear to lie down when it faces up, down or left.
+    sideView: true,
   },
   medic: {
     draw: drawMedic,

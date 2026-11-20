@@ -1,8 +1,14 @@
 import { type Entity, type GameCommand, type GameState } from "@bac/shared";
-import { DEFINITIONS, POPULATION_LIMIT, QUEUE_LIMIT } from "@bac/content";
+import {
+  canAttack,
+  DEFINITIONS,
+  POPULATION_LIMIT,
+  QUEUE_LIMIT,
+} from "@bac/content";
 import { escortTarget, headquarters } from "../entities";
 import { setOrder } from "../orders";
 import { applyMoveOrders } from "./move-orders";
+import { applyPatrol } from "./patrol";
 import { applyRally } from "./rally";
 import { productionRefund } from "../systems/production";
 import { placeMine } from "../systems/mines";
@@ -71,13 +77,15 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     );
   if (command.type === "move" || command.type === "attack-move")
     return applyMoveOrders(state, command, entities);
+  if (command.type === "patrol")
+    return applyPatrol(state, entities, command.destination);
   for (const entity of entities) {
     switch (command.type) {
       case "stop":
         setOrder(entity, { type: "idle" });
         break;
       case "attack":
-        if (DEFINITIONS[entity.kind].damage > 0)
+        if (canAttack(entity.kind))
           setOrder(entity, { type: "attack", targetId: command.targetId });
         break;
       case "escort":

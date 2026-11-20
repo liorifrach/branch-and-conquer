@@ -19,14 +19,18 @@ import {
   submitCommand,
 } from "@bac/simulation";
 import { advance } from "./index";
+import { exploreAll } from "./explore";
 
 const grenadier = DEFINITIONS.grenadier;
 const blast = SPLASH.grenadier!.radius;
 const sentinelReach = blast + DEFINITIONS.soldier.radius;
 
-/** A field with only the two headquarters, and a Grenadier for `owner`. */
+/**
+ * A field with only the two headquarters, and a Grenadier for `owner`, on a
+ * battlefield both sides have scouted (fog of war is not what is measured).
+ */
 function field(owner: PlayerId = 0) {
-  const state = createGame();
+  const state = exploreAll(createGame());
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
   const thrower = spawnEntity(state, "grenadier", owner, tileCenter(10, 14));
   return { state, thrower };
@@ -107,7 +111,7 @@ describe("Grenadier", () => {
   it.each([0, 1] as const)(
     "hits exactly the members of a real group whose measured bodies the blast reaches, for owner %i",
     (owner) => {
-      const state = createGame();
+      const state = exploreAll(createGame());
       state.entities = state.entities.filter((e) => e.kind === "headquarters");
       const enemy = owner === 0 ? 1 : 0;
       // Nine Sentinels given one ordinary group move, so their spacing comes
@@ -119,7 +123,7 @@ describe("Grenadier", () => {
             state,
             "soldier",
             enemy,
-            tileCenter(16 + (i % 3), 6 + Math.floor(i / 3)),
+            tileCenter(6 + (i % 3), 9 + Math.floor(i / 3)),
           ),
         );
       const destination = tileCenter(20, 14);
@@ -252,7 +256,7 @@ describe("Grenadier", () => {
   );
 
   it("damages the enemy headquarters it is ordered to attack", () => {
-    const state = createGame();
+    const state = exploreAll(createGame());
     state.entities = state.entities.filter((e) => e.kind === "headquarters");
     const enemyHeadquarters = headquarters(state, 1)!;
     const thrower = spawnAt(

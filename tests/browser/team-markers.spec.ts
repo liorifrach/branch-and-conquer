@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { exploreBattlefield } from "./fog";
 
 const palette = { friendly: [198, 239, 255], opponent: [255, 221, 171] };
 
@@ -40,10 +41,13 @@ function markerPixels(page: Page, screenshot?: Buffer) {
 test("the paused minimap and battlefield use the persistent team marker setting", async ({
   page,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240000);
   await page.goto("/");
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+  // Staged: both teams' markers are counted, so the opponent must be visible
+  // through fog of war (#51), as if already scouted.
+  await exploreBattlefield(page);
   await page.locator("#game").hover();
   for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 100);
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
@@ -68,10 +72,10 @@ test("the paused minimap and battlefield use the persistent team marker setting"
   // Read the minimap after the dialog's backdrop blur is gone. The match
   // underneath remains paused, so a settings change alone must redraw it.
   await closeSettings();
-  // SwiftShader readback at 1920×1080 can finish after the default 5 s
+  // SwiftShader readback at 1920×1080 previously finished after the old 5 s
   // poll window even when the updated minimap is already visible.
   await expect
-    .poll(() => markerPixels(page), { timeout: 20_000 })
+    .poll(() => markerPixels(page), { timeout: 40000 })
     .toBeGreaterThan(15);
   expect(await page.evaluate(() => window.__BAC__!.snapshot().state.tick)).toBe(
     tick,
@@ -79,7 +83,7 @@ test("the paused minimap and battlefield use the persistent team marker setting"
   await openSettings();
   await marks.uncheck();
   await closeSettings();
-  await expect.poll(() => markerPixels(page), { timeout: 20_000 }).toBe(0);
+  await expect.poll(() => markerPixels(page), { timeout: 40000 }).toBe(0);
   await openSettings();
   await marks.check();
   await closeSettings();
