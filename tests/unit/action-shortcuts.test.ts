@@ -54,16 +54,26 @@ function running() {
 }
 
 describe("shortcut keys", () => {
-  test("R produces a Sentinel and G selects the army, by physical key", () => {
+  test("production keys and G select army by physical key", () => {
     expect(PRODUCTION_SHORTCUTS.soldier).toBe("R");
+    expect(PRODUCTION_SHORTCUTS.tank).toBe("T");
+    expect(PRODUCTION_SHORTCUTS.harvester).toBe("C");
     expect(DEFINITIONS.soldier.name).toBe("Sentinel");
     expect(SELECT_ARMY_SHORTCUT).toBe("G");
     expect(shortcutAction(key("KeyR"))).toEqual({
       type: "produce",
       kind: "soldier",
     });
+    expect(shortcutAction(key("KeyT"))).toEqual({
+      type: "produce",
+      kind: "tank",
+    });
+    expect(shortcutAction(key("KeyC"))).toEqual({
+      type: "produce",
+      kind: "harvester",
+    });
     expect(shortcutAction(key("KeyG"))).toEqual({ type: "select-army" });
-    expect(shortcutAction(key("KeyT"))).toBeNull();
+    expect(shortcutAction(key("KeyY"))).toBeNull();
     expect(shortcutAction(key("Digit1"))).toBeNull();
   });
 
@@ -72,12 +82,16 @@ describe("shortcut keys", () => {
     (modifier) => {
       expect(shortcutAction(key("KeyR", { [modifier]: true }))).toBeNull();
       expect(shortcutAction(key("KeyG", { [modifier]: true }))).toBeNull();
+      expect(shortcutAction(key("KeyT", { [modifier]: true }))).toBeNull();
+      expect(shortcutAction(key("KeyC", { [modifier]: true }))).toBeNull();
     },
   );
 
   test("typing in a dialog or text field is not a shortcut", () => {
     expect(shortcutAction(key("KeyR", { insideTextEntry: true }))).toBeNull();
     expect(shortcutAction(key("KeyG", { insideTextEntry: true }))).toBeNull();
+    expect(shortcutAction(key("KeyT", { insideTextEntry: true }))).toBeNull();
+    expect(shortcutAction(key("KeyC", { insideTextEntry: true }))).toBeNull();
     expect(isTextEntryTarget(null)).toBe(false);
     // The page body and battlefield canvas are not text entry.
     expect(isTextEntryTarget(key("KeyR").target)).toBe(false);
