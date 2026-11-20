@@ -104,6 +104,7 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | Headquarters → Sentinel Weapons        | Research +3 Sentinel damage (150 credits, 30 s)    |
 | Headquarters → Base Blast (twice)      | Once per match: 200 damage in 6.5 tiles, after 4 s |
 | Headquarters selected + right click    | Set the rally point for new combat units           |
+| Patrol, then click                     | Patrol between the starting tile and destination   |
 | E, then click / X                      | Attack move / stop                                 |
 | Headquarters selected + R              | Queue a Sentinel                                   |
 | G                                      | Select all combat units                            |
