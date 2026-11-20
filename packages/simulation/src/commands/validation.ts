@@ -16,7 +16,7 @@ import { validateRally } from "./rally";
 import { availableCredits } from "./available-credits";
 import { validateMine } from "../systems/mines";
 import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
-import { droneAvailability } from "../systems/drones";
+import { droneAvailability, droneTargetExplored } from "../systems/drones";
 import { escortTarget } from "../entities";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
@@ -90,6 +90,16 @@ export function validateCommand(
   if (c.type === "launch-drone") {
     if (!validStrikeTile(state, c.tileX, c.tileY))
       return { ok: false, reason: "Choose a tile inside the battlefield." };
+    // validStrikeTile has confirmed both are integers on the battlefield.
+    if (
+      !droneTargetExplored(
+        state,
+        c.playerId,
+        c.tileX as number,
+        c.tileY as number,
+      )
+    )
+      return { ok: false, reason: "Choose ground you have explored." };
     return droneAvailability(state, c.playerId, c.headquartersId);
   }
   if (c.type === "research")

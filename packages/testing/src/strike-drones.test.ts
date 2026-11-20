@@ -22,7 +22,10 @@ import {
   submitCommand,
 } from "@bac/simulation";
 import { SkirmishOpponent } from "@bac/computer-ai";
-import { FIRST_DRONE_TICK } from "../../computer-ai/src/drone-target";
+import {
+  DEFENSE_RANGE,
+  FIRST_DRONE_TICK,
+} from "../../computer-ai/src/drone-target";
 import { advance } from "./index";
 import { HIDDEN_SOURCE, observe } from "@bac/simulation";
 
@@ -30,11 +33,22 @@ import { HIDDEN_SOURCE, observe } from "@bac/simulation";
 // a tile, exploding there for heavy, local damage. Headquarters are immune,
 // friendly fire is on, and rifles in range shoot drones down in flight.
 
-/** The battlefield with only the two headquarters. */
+/**
+ * The battlefield with only the two headquarters, already scouted by both
+ * sides: drones may only be aimed at explored ground, and these scenarios
+ * are about the blast, flight and interception, not about fog.
+ */
 function battlefield(): GameState {
   const state = createGame();
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
+  scout(state, 0);
+  scout(state, 1);
   return state;
+}
+
+/** Marks every tile explored for `owner`. */
+function scout(state: GameState, owner: PlayerId): void {
+  state.explored[owner].fill(1);
 }
 
 function launch(
@@ -63,6 +77,27 @@ function place(
   const entity = spawnEntity(state, kind, owner, tileCenter(tileX, tileY));
   entity.order = { type: "idle" };
   return entity;
+}
+
+/**
+ * An open stretch east of the blue headquarters on the current map: the
+ * target used by the flight, interception and counterplay scenarios.
+ */
+const OPEN_TARGET = { x: 30, y: 37 };
+
+/** The tile `share` of the way along `owner`'s flight to a target tile. */
+function alongFlight(
+  state: GameState,
+  owner: PlayerId,
+  target: { x: number; y: number },
+  share: number,
+): { x: number; y: number } {
+  const hq = headquarters(state, owner)!;
+  const to = tileCenter(target.x, target.y);
+  return {
+    x: Math.floor((hq.x + (to.x - hq.x) * share) / 1000),
+    y: Math.floor((hq.y + (to.y - hq.y) * share) / 1000),
+  };
 }
 
 /** Steps until no drone is in flight (or `limit` ticks pass). */
@@ -216,11 +251,12 @@ describe("the blast", () => {
 describe("interception", () => {
   it("rifles in range shoot a drone down; it deals no damage and stays spent", () => {
     const state = battlefield();
-    const target = place(state, "tank", 1, 30, 13);
-    // Two turrets on the flight path, ready to fire.
-    place(state, "turret", 1, 20, 12);
-    place(state, "turret", 1, 20, 14);
-    submitCommand(state, launch(state, 30, 13));
+    const target = place(state, "tank", 1, OPEN_TARGET.x, OPEN_TARGET.y);
+    // Two turrets either side of the middle of the flight, ready to fire.
+    const middle = alongFlight(state, 0, OPEN_TARGET, 0.5);
+    place(state, "turret", 1, middle.x, middle.y - 1);
+    place(state, "turret", 1, middle.x, middle.y + 1);
+    submitCommand(state, launch(state, OPEN_TARGET.x, OPEN_TARGET.y));
     untilLanded(state);
     expect(state.events.some((e) => e.type === "drone-down")).toBe(true);
     expect(state.events.some((e) => e.type === "intercept")).toBe(true);
@@ -231,11 +267,14 @@ describe("interception", () => {
 
   it("cannons cannot hit a drone, so a Tank on the path does not stop it", () => {
     const state = battlefield();
-    const target = place(state, "tank", 1, 30, 13);
-    place(state, "tank", 1, 20, 12);
-    submitCommand(state, launch(state, 30, 13));
+    const target = place(state, "tank", 1, OPEN_TARGET.x, OPEN_TARGET.y);
+    // Right under the middle of the flight.
+    const middle = alongFlight(state, 0, OPEN_TARGET, 0.5);
+    const guard = place(state, "tank", 1, middle.x, middle.y);
+    submitCommand(state, launch(state, OPEN_TARGET.x, OPEN_TARGET.y));
     untilLanded(state);
     expect(state.events.some((e) => e.type === "drone-down")).toBe(false);
+    expect(state.events.some((e) => e.entityId === guard.id)).toBe(false);
     expect(target.maxHealth - target.health).toBe(DRONE_CENTER_DAMAGE);
   });
 
@@ -243,9 +282,9 @@ describe("interception", () => {
     const run = (guards: number) => {
       const state = battlefield();
       const squad = Array.from({ length: guards }, (_, i) =>
-        place(state, "soldier", 1, 30, 11 + i),
+        place(state, "soldier", 1, OPEN_TARGET.x, OPEN_TARGET.y - 1 + i),
       );
-      submitCommand(state, launch(state, 30, 12));
+      submitCommand(state, launch(state, OPEN_TARGET.x, OPEN_TARGET.y));
       untilLanded(state);
       return {
         down: state.events.some((e) => e.type === "drone-down"),
@@ -262,16 +301,17 @@ describe("interception", () => {
 describe("counterplay and balance trials", () => {
   it("an army that moves out of the marker after launch takes no damage", () => {
     const state = battlefield();
-    const squad = [0, 1, 2].map((i) => place(state, "soldier", 1, 32, 12 + i));
-    submitCommand(state, launch(state, 32, 13));
+    const { x, y } = OPEN_TARGET;
+    const squad = [-1, 0, 1].map((dy) => place(state, "soldier", 1, x, y + dy));
+    submitCommand(state, launch(state, x, y));
     step(state);
-    // The defender sees the marker and steps three tiles away.
+    // The defender sees the marker and moves off along open ground.
     submitCommand(state, {
       type: "move",
       tick: state.tick,
       playerId: 1,
       entityIds: squad.map((u) => u.id),
-      destination: tileCenter(32, 18),
+      destination: tileCenter(x + 5, y),
     });
     untilLanded(state);
     expect(state.events.some((e) => e.type === "drone-impact")).toBe(true);
@@ -353,6 +393,44 @@ describe("replay and snapshots", () => {
     corrupt.players[0].drones = DRONE_MAX_STOCK + 1;
     expect(() => restore(JSON.stringify(corrupt))).toThrow();
   });
+
+  it("rejects a snapshot with a malformed drone in flight", () => {
+    const state = battlefield();
+    state.players[0].drones = 2;
+    submitCommand(state, launch(state, 25, 13));
+    submitCommand(state, launch(state, 26, 13));
+    advance(state, 5);
+    expect(state.drones).toHaveLength(2);
+    const text = serialize(state);
+    // The valid mid-flight snapshot restores as it was.
+    expect(hashState(restore(text))).toBe(hashState(state));
+    const { width, height } = state.map;
+    const broken: [string, (flights: Record<string, unknown>[]) => void][] = [
+      ["null member", (f) => (f[0] = null as never)],
+      ["array member", (f) => (f[0] = [] as never)],
+      ["missing health", (f) => delete f[0]!.health],
+      ["no health left", (f) => (f[0]!.health = 0)],
+      ["too much health", (f) => (f[0]!.health = DRONE_HEALTH + 1)],
+      ["unknown owner", (f) => (f[0]!.owner = 2)],
+      ["fractional owner", (f) => (f[0]!.owner = 0.5)],
+      ["position off the field", (f) => (f[0]!.x = width * 1000 + 1)],
+      ["negative position", (f) => (f[0]!.y = -1)],
+      ["text position", (f) => (f[0]!.x = "1000")],
+      ["target off the field", (f) => (f[0]!.tileY = height)],
+      ["fractional target", (f) => (f[0]!.tileX = 2.5)],
+      ["launched in the future", (f) => (f[0]!.launchTick = state.tick + 1)],
+      ["id beyond the sequence", (f) => (f[0]!.id = state.nextId)],
+      ["repeated id", (f) => (f[1]!.id = f[0]!.id)],
+      ["bad headquarters id", (f) => (f[0]!.headquartersId = -1)],
+    ];
+    for (const [name, damage] of broken) {
+      const snapshot = JSON.parse(text);
+      damage(snapshot.drones);
+      expect(() => restore(JSON.stringify(snapshot)), name).toThrow(
+        /drone flight/,
+      );
+    }
+  });
 });
 
 describe("the opponent's drone strategy", () => {
@@ -401,15 +479,27 @@ describe("the opponent's drone strategy", () => {
   });
 
   it("saves its drone for a pair far from its base, but strikes the same pair near it", () => {
-    const far = midgame();
-    place(far, "soldier", 0, 20, 13);
-    place(far, "soldier", 0, 20, 14);
-    expect(decision(far)).toBeUndefined();
-    const near = midgame();
-    // Within eight tiles of the red headquarters at (34, 14).
-    place(near, "soldier", 0, 29, 13);
-    place(near, "soldier", 0, 29, 14);
-    expect(decision(near)).toMatchObject({ tileX: 29 });
+    // The same pair of Sentinels, 6 tiles west of the red headquarters
+    // (inside DEFENSE_RANGE) or 26 tiles west of it (outside).
+    const redHq = headquarters(midgame(), 1)!;
+    const pairAt = (tilesWest: number) => {
+      const state = midgame();
+      const x = Math.floor(redHq.x / 1000) - tilesWest,
+        y = Math.floor(redHq.y / 1000);
+      place(state, "soldier", 0, x, y);
+      place(state, "soldier", 0, x, y + 1);
+      return { state, x };
+    };
+    const far = pairAt(26);
+    expect(Math.hypot(far.x * 1000 + 500 - redHq.x, 500)).toBeGreaterThan(
+      DEFENSE_RANGE,
+    );
+    expect(decision(far.state)).toBeUndefined();
+    const near = pairAt(6);
+    expect(Math.hypot(near.x * 1000 + 500 - redHq.x, 1500)).toBeLessThan(
+      DEFENSE_RANGE,
+    );
+    expect(decision(near.state)).toMatchObject({ tileX: near.x });
   });
 
   it("breaks a lone Turret or Sniper Tower with a drone", () => {
@@ -478,6 +568,7 @@ describe("strike drones under fog of war", () => {
     // A target in the middle, out of sight of the red base; red's
     // exploration is cleared after the tick's vision, so red has seen none.
     submitCommand(state, launch(state, 20, 13));
+    expect(state.drones.length + state.commands.length).toBe(1);
     step(state);
     state.explored[1].fill(0);
     const drone = state.drones[0]!;
@@ -505,24 +596,57 @@ describe("strike drones under fog of war", () => {
   it("a drone explores the ground around it, so the strike shows what it hit", () => {
     const state = battlefield();
     const index = (x: number, y: number) => y * state.map.width + x;
-    expect(state.explored[0][index(30, 13)]).toBe(0);
-    submitCommand(state, launch(state, 30, 13));
+    const target = { x: 30, y: 13 };
+    // Blue has scouted the target tile itself, nothing around it and none
+    // of the diagonal route from its headquarters at (8, 37).
+    state.explored[0].fill(0);
+    state.explored[0][index(target.x, target.y)] = 1;
+    const enRoute = [0.3, 0.5, 0.7].map((share) =>
+      alongFlight(state, 0, target, share),
+    );
+    for (const tile of enRoute)
+      expect(state.explored[0][index(tile.x, tile.y)]).toBe(0);
+    expect(submitCommand(state, launch(state, target.x, target.y))).toEqual({
+      ok: true,
+    });
     untilLanded(state);
-    for (const [x, y] of [
-      [30, 13],
-      [29, 12],
-      [31, 14],
-      [20, 13],
-    ] as const)
+    for (const { x, y } of [
+      { x: target.x - 1, y: target.y - 1 },
+      { x: target.x + 1, y: target.y + 1 },
+      ...enRoute,
+    ])
       expect(state.explored[0][index(x, y)]).toBe(1);
+  });
+
+  it("launches only at ground the launching side has explored, for both sides", () => {
+    for (const owner of [0, 1] as const) {
+      const state = battlefield();
+      const { x, y } = OPEN_TARGET;
+      state.explored[owner][y * state.map.width + x] = 0;
+      expect(submitCommand(state, launch(state, x, y, owner))).toEqual({
+        ok: false,
+        reason: "Choose ground you have explored.",
+      });
+      // The authoritative launch also refuses a command that skipped
+      // validation, and spends nothing.
+      state.commands.push(launch(state, x, y, owner));
+      step(state);
+      expect(state.drones).toEqual([]);
+      expect(state.players[owner].drones).toBe(DRONE_START_STOCK);
+      // Explored ground nearby is a legal target.
+      expect(submitCommand(state, launch(state, x + 1, y, owner))).toEqual({
+        ok: true,
+      });
+    }
   });
 
   it("only a side that has explored the drone's tile can shoot it down", () => {
     const run = (blind: boolean) => {
       const state = battlefield();
-      place(state, "turret", 1, 20, 12);
-      place(state, "turret", 1, 20, 14);
-      submitCommand(state, launch(state, 30, 13));
+      const middle = alongFlight(state, 0, OPEN_TARGET, 0.5);
+      place(state, "turret", 1, middle.x, middle.y - 1);
+      place(state, "turret", 1, middle.x, middle.y + 1);
+      submitCommand(state, launch(state, OPEN_TARGET.x, OPEN_TARGET.y));
       for (let i = 0; i < 400 && (i === 0 || state.drones.length); i++) {
         // A blind defender: red's exploration is cleared before each tick,
         // so its turrets never observe the drone when it is their turn.

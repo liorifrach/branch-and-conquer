@@ -16,7 +16,8 @@ import { DRONE_BLAST_TILES, DRONE_MAX_STOCK } from "@bac/content";
  *
  * Never during the opening, never where its own pieces would be caught
  * (friendly fire is on), never at headquarters (immune), and never at a tile
- * one of its drones is already flying to. Ties go to the lowest tile index,
+ * one of its drones is already flying to. Like the player, it aims only at
+ * ground it has explored. Ties go to the lowest tile index,
  * so the choice is deterministic.
  */
 
@@ -74,6 +75,8 @@ function bestStrike(
     const { x: tileX, y: tileY } = tileOf(candidate.x, candidate.y);
     const index = tileY * state.map.width + tileX;
     if (seen.has(index) || aimed.has(index)) continue;
+    // The launch rule: only explored ground can be targeted.
+    if (state.explored[playerId][index] !== 1) continue;
     seen.add(index);
     let score = 0,
       own = false;

@@ -73,7 +73,7 @@ export function toggleDrone(): void {
   enterTargeting("drone");
   targetingHQ = hq.id;
   view.message =
-    "Click the target of the strike drone. Escape or right click cancels.";
+    "Click explored ground to target the strike drone. Escape or right click cancels.";
 }
 
 export function handleDroneClick(

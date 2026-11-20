@@ -81,7 +81,7 @@ test("the headquarters offers a strike drone with its stock; Esc and right click
   await button.click();
   await expect(button).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#message")).toContainText(
-    "Click the target of the strike drone",
+    "Click explored ground to target the strike drone",
   );
   await page.keyboard.press("Escape");
   await expect(button).toHaveAttribute("aria-pressed", "false");

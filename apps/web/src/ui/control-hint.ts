@@ -20,7 +20,7 @@ function nextAction(
 ): string {
   if (airstrike) return "Click the center of the airstrike. Esc cancels.";
   if (targetingDrone())
-    return "Click the target of the strike drone. Esc cancels.";
+    return "Click explored ground to target the strike drone. Esc cancels.";
   if (placement)
     return "Click open ground near headquarters to build. Esc cancels.";
   if (view.attackMode)

@@ -66,6 +66,20 @@ export function droneAvailability(
   return { ok: true };
 }
 
+/**
+ * Whether `owner` may aim a drone at a tile: only at ground that side has
+ * explored, as agreed on #159 for fog of war. A drone still sees what it
+ * flies over on the way.
+ */
+export function droneTargetExplored(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+  tileX: number,
+  tileY: number,
+): boolean {
+  return isExplored(state, owner, tileX, tileY);
+}
+
 export function launchDrone(
   state: GameState,
   command: Extract<GameCommand, { type: "launch-drone" }>,
@@ -73,7 +87,8 @@ export function launchDrone(
   const { playerId: owner, headquartersId, tileX, tileY } = command;
   if (
     !droneAvailability(state, owner, headquartersId, false).ok ||
-    !validStrikeTile(state, tileX, tileY)
+    !validStrikeTile(state, tileX, tileY) ||
+    !droneTargetExplored(state, owner, tileX, tileY)
   )
     return;
   const hq = state.entities.find((e) => e.id === headquartersId)!;
@@ -260,10 +275,51 @@ export function resolveDrones(
   });
 }
 
-/** Restores drone state for snapshots made before drones existed. */
+const safeInteger = (value: unknown, min: number, max: number) =>
+  typeof value === "number" &&
+  Number.isSafeInteger(value) &&
+  value >= min &&
+  value <= max;
+
+/**
+ * Whether a restored flight has every field this rule reads, in range:
+ * an id from the entity sequence, a real player, a position on the
+ * battlefield, a target tile on it, remaining health and a launch tick
+ * no later than now.
+ */
+function validFlight(
+  state: Readonly<GameState>,
+  drone: unknown,
+): drone is DroneFlight {
+  if (typeof drone !== "object" || drone === null || Array.isArray(drone))
+    return false;
+  const flight = drone as Record<string, unknown>;
+  const { width, height } = state.map;
+  return (
+    safeInteger(flight.id, 1, state.nextId - 1) &&
+    safeInteger(flight.owner, 0, state.players.length - 1) &&
+    safeInteger(flight.headquartersId, 0, state.nextId - 1) &&
+    safeInteger(flight.x, 0, width * TILE) &&
+    safeInteger(flight.y, 0, height * TILE) &&
+    validStrikeTile(state as GameState, flight.tileX, flight.tileY) &&
+    safeInteger(flight.health, 1, DRONE_HEALTH) &&
+    safeInteger(flight.launchTick, 0, state.tick)
+  );
+}
+
+/**
+ * Restores drone state for snapshots made before drones existed, and
+ * rejects malformed stock or flights.
+ */
 export function restoreDrones(state: GameState): void {
   if (!Object.hasOwn(state, "drones")) state.drones = [];
   if (!Array.isArray(state.drones)) throw new Error("Invalid drone flights");
+  const ids = new Set<number>();
+  for (const drone of state.drones) {
+    if (!validFlight(state, drone) || ids.has(drone.id))
+      throw new Error("Invalid drone flight");
+    ids.add(drone.id);
+  }
   for (const player of state.players) {
     if (!Object.hasOwn(player, "drones")) {
       // A legacy match is given the opening stock now, earning more on the
