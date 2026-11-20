@@ -30,11 +30,22 @@ test("issues and stops a patrol through the command panel", async ({
 
   await button.click();
   await page.mouse.click(soldier.x + 3 * 40, soldier.y);
-  await expect(description).toHaveText(/Patrolling/);
   await expect(button).toHaveAttribute("aria-pressed", "false");
-  await expect(description).toHaveText("Patrolling · returning", {
-    timeout: 12_000,
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  // Step the actual engine while paused so software WebGL frame rate does not
+  // determine how far the unit travels before the assertion deadline.
+  await page.evaluate(() => {
+    const game = window.__BAC__!;
+    for (let tick = 0; tick < 80; tick++) {
+      const order = game
+        .snapshot()
+        .state.entities.find(({ id }) => id === 3)?.order;
+      if (order?.type === "patrol" && order.returning) return;
+      game.advance(1);
+    }
   });
+  await expect(description).toHaveText("Patrolling · returning");
+  await page.getByRole("button", { name: /^Resume/ }).click();
   await stop.click();
   await expect(description).toHaveText(/Holding position/);
 });
