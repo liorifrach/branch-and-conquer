@@ -255,6 +255,62 @@ describe("Grenadier", () => {
     },
   );
 
+  it.each([0, 1] as const)(
+    "never hits a flying unit, as the target or in the blast (#131), for owner %i",
+    (owner) => {
+      const { state, thrower } = field(owner);
+      const enemy = owner === 0 ? 1 : 0;
+      const side = owner === 0 ? 1 : -1;
+      const target = spawnAt(
+        state,
+        "soldier",
+        enemy,
+        thrower.x + side * 2500,
+        thrower.y,
+      );
+      // Both flyers hover right over the blast, well inside its radius.
+      const flyers = (["aircraft", "anti-tank-drone"] as const).map((kind) => {
+        const flyer = spawnAt(state, kind, enemy, target.x, target.y + 100);
+        flyer.order = { type: "idle" };
+        return flyer;
+      });
+      throwAt(state, thrower, target);
+      expect(target.health).toBe(DEFINITIONS.soldier.health - grenadier.damage);
+      for (const flyer of flyers)
+        expect(flyer.health, flyer.kind).toBe(flyer.maxHealth);
+
+      // An attack order on a flyer is refused, and with only flyers in range
+      // the Grenadier never throws.
+      for (const flyer of flyers)
+        expect(
+          submitCommand(state, {
+            type: "attack",
+            entityIds: [thrower.id],
+            targetId: flyer.id,
+            playerId: owner,
+            tick: state.tick,
+          }).ok,
+          flyer.kind,
+        ).toBe(false);
+      state.entities = state.entities.filter((e) => e !== target);
+      thrower.order = { type: "idle" };
+      thrower.nextAttack = 0;
+      holdFire(state, thrower);
+      let threw = false;
+      const from = state.tick;
+      for (let i = 0; i < 40; i++) {
+        step(state);
+        threw ||= state.events.some(
+          (e) =>
+            e.type === "shot" && e.entityId === thrower.id && e.tick >= from,
+        );
+      }
+      expect(threw).toBe(false);
+      for (const flyer of flyers)
+        expect(flyer.health, flyer.kind).toBe(flyer.maxHealth);
+    },
+  );
+
   it("damages the enemy headquarters it is ordered to attack", () => {
     const state = exploreAll(createGame());
     state.entities = state.entities.filter((e) => e.kind === "headquarters");

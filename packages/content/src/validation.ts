@@ -87,6 +87,24 @@ export function validateDefinitions(
       (definition.cooldown < 1 || definition.range < 1)
     )
       throw new Error(`Invalid ${kind} weapon`);
+    const layers = ["ground", "air"];
+    if (definition.layer !== undefined && !layers.includes(definition.layer))
+      throw new Error(`Invalid ${kind}.layer`);
+    if (definition.layer === "air" && definition.category !== "unit")
+      throw new Error(`Invalid ${kind} layer: only units can fly`);
+    if (
+      definition.targets !== undefined &&
+      (!Array.isArray(definition.targets) ||
+        new Set(definition.targets).size !== definition.targets.length ||
+        definition.targets.some((layer) => !layers.includes(layer)) ||
+        (definition.damage > 0 && definition.targets.length === 0))
+    )
+      throw new Error(`Invalid ${kind}.targets`);
+    if (
+      definition.evadesAirstrikes !== undefined &&
+      typeof definition.evadesAirstrikes !== "boolean"
+    )
+      throw new Error(`Invalid ${kind}.evadesAirstrikes`);
     if (definition.vision < 1)
       throw new Error(`Invalid ${kind}.vision: expected a positive sight`);
     const sight = definition.range + largestUnit + HALF_TILE_DIAGONAL;

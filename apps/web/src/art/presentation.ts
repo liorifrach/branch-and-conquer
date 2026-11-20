@@ -1,6 +1,7 @@
 import type { EntityKind } from "@bac/shared";
 import { drawShieldedSentinel } from "./units/shielded-sentinel";
 import { drawSoldier } from "./units/soldier";
+import { drawAircraft } from "./units/aircraft";
 import { drawHarvester } from "./units/harvester";
 import { drawAntiTankDrone } from "./units/anti-tank-drone";
 import { drawTank } from "./units/tank";
@@ -30,6 +31,12 @@ interface EntityPresentation {
    * shots are lobbed and burst into a ring the size of the kind's blast.
    */
   tracer?: "light" | "heavy" | "artillery" | "grenade";
+  /**
+   * Screen pixels at zoom 1 that the drawn body is lifted above the
+   * simulation position, which stays on the ground under it (and under its
+   * shadow). Clicks, box selection and shots use the lifted body.
+   */
+  altitude?: number;
   /** Its destruction leaves a rising plume of smoke (vehicles and buildings). */
   wreckSmoke?: boolean;
   /**
@@ -37,6 +44,11 @@ interface EntityPresentation {
    * instead of rotated by its facing (see `rendering/orientation.ts`).
    */
   sideView?: true;
+}
+
+/** How high an entity kind's body is drawn above its position, in screen pixels. */
+export function altitudeOf(kind: EntityKind): number {
+  return PRESENTATION[kind].altitude ?? 0;
 }
 
 export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
@@ -73,6 +85,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 21,
     hitRadius: 500,
     symbol: "◉",
+  },
+  aircraft: {
+    draw: drawAircraft,
+    textureSize: 64,
+    displaySize: 56,
+    selectionRadius: 20,
+    hitRadius: 500,
+    symbol: "△",
+    altitude: 34,
   },
   artillery: {
     draw: drawArtillery,
