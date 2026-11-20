@@ -1,4 +1,4 @@
-import type { EntityKind, UnitDefinition, UnitKind } from "@bac/shared";
+import type { Domain, EntityKind, UnitDefinition, UnitKind } from "@bac/shared";
 import { headquartersDefinition } from "./headquarters";
 import { soldierDefinition } from "./soldier";
 import { artilleryDefinition } from "./artillery";
@@ -9,6 +9,8 @@ import { turretDefinition } from "./turret";
 import { sniperTowerDefinition } from "./sniper-tower";
 import { medicDefinition } from "./medic";
 import { antiTankDroneDefinition } from "./anti-tank-drone";
+import { portDefinition } from "./port";
+import { gunboatDefinition } from "./gunboat";
 export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   headquarters: headquartersDefinition,
   soldier: soldierDefinition,
@@ -20,11 +22,18 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   turret: turretDefinition,
   "sniper-tower": sniperTowerDefinition,
   medic: medicDefinition,
+  port: portDefinition,
+  gunboat: gunboatDefinition,
 };
 
 export const UNIT_KINDS = (Object.keys(DEFINITIONS) as EntityKind[]).filter(
   (kind): kind is UnitKind => DEFINITIONS[kind].category === "unit",
 );
+
+/** Where a unit of `kind` moves: on the ground unless its definition says water. */
+export function domainOf(kind: EntityKind): Domain {
+  return DEFINITIONS[kind].domain ?? "ground";
+}
 
 export function canAttack(kind: EntityKind): boolean {
   const def = DEFINITIONS[kind];

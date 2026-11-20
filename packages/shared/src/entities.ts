@@ -10,12 +10,18 @@ export type EntityKind =
   | "harvester"
   | "turret"
   | "sniper-tower"
-  | "medic";
+  | "medic"
+  | "port"
+  | "gunboat";
 
 /** Stationary kinds that occupy tiles and block movement. */
-export type BuildingKind = "headquarters" | "turret" | "sniper-tower";
+export type BuildingKind =
+  | "headquarters"
+  | "turret"
+  | "sniper-tower"
+  | "port";
 
-/** Mobile kinds produced at the headquarters. */
+/** Mobile kinds produced at a headquarters or a port (see `producer`). */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;
 
 /** Buildings players can place on the battlefield. */
@@ -23,6 +29,15 @@ export type ConstructibleKind = Exclude<BuildingKind, "headquarters">;
 
 /** The layer an entity occupies. Ground is the default. */
 export type Layer = "ground" | "air";
+
+/**
+ * Where a mobile unit can move. Ground units walk on open and bridge tiles;
+ * water units sail on water and bridge tiles (under the bridge).
+ */
+export type Domain = "ground" | "water";
+
+/** Buildings that produce units. */
+export type ProducerKind = "headquarters" | "port";
 
 /** How a weapon's shots interact with armor (see `DAMAGE_PERCENT`). */
 export type WeaponClass = "rifle" | "cannon";
@@ -35,6 +50,10 @@ export interface UnitDefinition {
   description: string;
   category: "unit" | "building";
   layer?: Layer;
+  /** Where it moves. Ground is the default. */
+  domain?: Domain;
+  /** The building that produces it. The headquarters is the default. */
+  producer?: ProducerKind;
   /** `defense` fires at enemies in range and never moves. */
   behavior: "combat" | "harvest" | "stationary" | "defense" | "intercept";
   health: number;

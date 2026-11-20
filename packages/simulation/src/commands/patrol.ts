@@ -1,8 +1,8 @@
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, domainOf } from "@bac/content";
 import type { CommandResult, Entity, GameState, Point } from "@bac/shared";
 import { tileOf } from "../buildings/occupancy";
 import { setOrder } from "../orders";
-import { findPath, walkable } from "../pathfinding";
+import { canStand, findPath } from "../pathfinding";
 
 function patrolUnits(units: (Entity | undefined)[]): Entity[] {
   return units.filter(
@@ -23,9 +23,11 @@ function canReach(
   destination: Point,
 ): boolean {
   const { tileX, tileY } = tileOf(destination);
-  return (
-    walkable(state, tileX, tileY) &&
-    units.every((unit) => findPath(state, unit, destination).length > 0)
+  return units.every(
+    (unit) =>
+      canStand(state, domainOf(unit.kind), tileX, tileY) &&
+      findPath(state, unit, destination, undefined, domainOf(unit.kind))
+        .length > 0,
   );
 }
 

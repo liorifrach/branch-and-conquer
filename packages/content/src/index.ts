@@ -8,7 +8,7 @@ export {
   isDroneTarget,
   isInfantry,
 } from "./units/anti-tank-drone";
-export { UNIT_KINDS, canAttack, isUnitKind } from "./units";
+export { UNIT_KINDS, canAttack, domainOf, isUnitKind } from "./units";
 export { validateDefinitions };
 export { tileCenter } from "./coordinates";
 export { createBattlefield } from "./maps/verdant-divide";

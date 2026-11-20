@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFINITIONS, UNIT_KINDS, tileCenter } from "@bac/content";
+import { DEFINITIONS, UNIT_KINDS, domainOf, tileCenter } from "@bac/content";
 import {
   createGame,
   headquarters,
@@ -134,7 +134,12 @@ describe("destinations blocked by construction", () => {
     expect(sentinel.order.type).toBe("idle");
     expect(unrelated.order).toEqual({ type: "move", destination });
   });
-  it.each(UNIT_KINDS.filter((kind) => DEFINITIONS[kind].behavior === "combat"))(
+  // Ships sail on water and never meet a building on land.
+  const walkers = UNIT_KINDS.filter(
+    (kind) =>
+      DEFINITIONS[kind].behavior === "combat" && domainOf(kind) === "ground",
+  );
+  it.each(walkers)(
     "settles three %s units on distinct adjacent tiles when ordered toward an existing Turret",
     (kind) => {
       const { state, x, y, build } = scenario();
@@ -167,9 +172,7 @@ describe("destinations blocked by construction", () => {
     const state = createGame();
     state.entities = state.entities.filter((e) => e.kind === "headquarters");
     const base = headquarters(state, 0)!;
-    const kinds = UNIT_KINDS.filter(
-      (kind) => DEFINITIONS[kind].behavior === "combat",
-    );
+    const kinds = walkers;
     const units = kinds.map((kind, index) =>
       spawnEntity(state, kind, 0, tileCenter(6 + index, 33)),
     );
