@@ -17,6 +17,11 @@ import { exploreBattlefield } from "./fog";
 test("Artillery stays upright on both teams and faces its heading", async ({
   page,
 }) => {
+  // A deadline, not a wait. It waits only on drawn frames, never a fixed
+  // time. Pinned to one CPU with Chrome's 4x CPU throttling, the slowest run
+  // took 38 s (24 s of it loading and starting the match), too close to the
+  // default 60 s for slower machines.
+  test.setTimeout(120000);
   await page.goto("/");
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.getByRole("button", { name: /^Pause/ }).click();
