@@ -13,8 +13,13 @@ import {
   spawnEntity,
   step,
   submitCommand,
+  walkable,
 } from "@bac/simulation";
-import { REACTION_TICKS, SkirmishOpponent } from "@bac/computer-ai";
+import {
+  baseBlastRetreat,
+  REACTION_TICKS,
+  SkirmishOpponent,
+} from "@bac/computer-ai";
 import { TILE, type Entity, type GameState, type PlayerId } from "@bac/shared";
 import { advance } from "./index";
 
@@ -129,6 +134,106 @@ describe("the opponent and the player's Base Blast", () => {
     expect(state.tick).toBeLessThan(1800);
     for (const sentinel of sentinels)
       expect(distance(sentinel, home), `${sentinel.id}`).toBeLessThan(6 * TILE);
+    // At the wave the opponent sends the same survivors back at the base:
+    // pressure returns. (The decision is checked, since group orders can
+    // leave some units of a large group without a formation slot.)
+    advance(state, 1800 - state.tick, [1]);
+    const wave = new SkirmishOpponent()
+      .commands(state, 1)
+      .find((command) => command.type === "attack-move");
+    expect(wave?.type).toBe("attack-move");
+    if (wave?.type !== "attack-move") return;
+    expect(wave.entityIds).toEqual(
+      expect.arrayContaining(sentinels.map((sentinel) => sentinel.id)),
+    );
+    expect(distance(wave.destination, hq)).toBeLessThan(TILE);
+  });
+});
+
+/**
+ * Eight Red Sentinels crowd together three tiles east of the blue
+ * headquarters, attacking it, with blue Turrets on the given tiles (offsets
+ * from the headquarters). Blue fires its blast and the whole charge runs
+ * through the normal tick path with the opponent deciding every tick; no
+ * unit is moved by the test. Returns the crowd and how many survive.
+ */
+function crowdedExit(turrets: readonly (readonly [number, number])[]) {
+  const state = createGame();
+  const hq = headquarters(state, 0)!;
+  state.entities = state.entities.filter(
+    (e) => e.kind === "headquarters" || e.owner === 1,
+  );
+  const crowd = Array.from({ length: 8 }, (_, i) => {
+    const unit = spawnEntity(state, "soldier", 1, {
+      x: hq.x + 3 * TILE + (i % 2) * 200,
+      y: hq.y + Math.floor(i / 2) * 200,
+    });
+    unit.order = { type: "attack", targetId: hq.id };
+    return unit;
+  });
+  for (const [dx, dy] of turrets) {
+    const turret = spawnEntity(state, "turret", 0, {
+      x: hq.x + dx * TILE + TILE / 2,
+      y: hq.y + dy * TILE + TILE / 2,
+    });
+    turret.nextAttack = Number.MAX_SAFE_INTEGER;
+  }
+  revealVision(state);
+  const start = crowd.map((unit) => ({ x: unit.x, y: unit.y }));
+  startBlast(state, 0, hq.id);
+  advance(state, BASE_BLAST_CHARGE_TICKS, [1]);
+  expect(state.events.some((e) => e.type === "base-blast")).toBe(true);
+  return {
+    crowd,
+    start,
+    survivors: crowd.filter((unit) => state.entities.includes(unit)).length,
+  };
+}
+
+describe("a crowded or blocked way out of the zone", () => {
+  it("costs a crowd behind a wall of buildings more units than an open exit, but everyone tries", () => {
+    const open = crowdedExit([]);
+    const walled = crowdedExit(
+      [-2, -1, 0, 1, 2, 3].map((dy) => [5, dy] as const),
+    );
+    // Measured: 7 of 8 get out in the open, 3 of 8 around the wall.
+    expect(open.survivors).toBeGreaterThanOrEqual(6);
+    expect(walled.survivors).toBeGreaterThan(0);
+    expect(walled.survivors).toBeLessThan(open.survivors);
+    // No one stood still: each walked at least a tile from where it stood.
+    walled.crowd.forEach((unit, i) =>
+      expect(distance(unit, walled.start[i]!), `${unit.id}`).toBeGreaterThan(
+        TILE,
+      ),
+    );
+  });
+
+  it("turns the escape aside when the straight way out ends on a building", () => {
+    const state = createGame();
+    const hq = headquarters(state, 0)!;
+    state.entities = state.entities.filter(
+      (e) => e.kind === "headquarters" || e.owner === 1,
+    );
+    const unit = spawnEntity(state, "soldier", 1, {
+      x: hq.x + 3 * TILE,
+      y: hq.y,
+    });
+    // A Turret covers the straight escape point, nine tiles due east.
+    const straight = { x: hq.x + 9 * TILE, y: hq.y };
+    spawnEntity(state, "turret", 0, straight);
+    const tile = (p: { x: number; y: number }) =>
+      [Math.floor(p.x / TILE), Math.floor(p.y / TILE)] as const;
+    expect(walkable(state, ...tile(straight))).toBe(false);
+    startBlast(state, 0, hq.id);
+    advance(state, REACTION_TICKS);
+    const [order] = baseBlastRetreat(state, 1)!;
+    expect(order?.type).toBe("move");
+    if (order?.type !== "move") return;
+    expect(walkable(state, ...tile(order.destination))).toBe(true);
+    expect(distance(order.destination, hq)).toBeGreaterThanOrEqual(
+      BASE_BLAST_RADIUS + 2 * TILE,
+    );
+    expect(order.entityIds).toEqual([unit.id]);
   });
 });
 

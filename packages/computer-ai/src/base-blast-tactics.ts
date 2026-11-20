@@ -17,6 +17,8 @@ import {
   chargingBaseBlasts,
   distance,
   isUnit,
+  nearestWalkable,
+  walkable,
 } from "@bac/simulation";
 
 /** The opponent's first attack wave, then one every this many ticks. */
@@ -71,9 +73,17 @@ const clampTo = (state: GameState, point: Point): Point => {
   };
 };
 
+/** Turns tried, in order, when the straight way out ends on blocked ground. */
+const TURNS = [0, 1, -1, 2, -2, 3, -3, 4, -4, 6, -6].map(
+  (step) => (step * Math.PI) / 12,
+);
+
 /**
- * A point beyond the zone, straight away from its center through the unit;
- * a unit at the very center runs in the `away` direction.
+ * A walkable point beyond the zone, straight away from its center through
+ * the unit; a unit at the very center runs in the `away` direction. When
+ * that point is a building, water or rock, it turns 15° at a time to
+ * either side (up to 90°) before taking the nearest walkable tile, so the
+ * order is never redirected to a spot by a building inside the zone.
  */
 function escape(
   state: GameState,
@@ -87,12 +97,22 @@ function escape(
     dx = away.x - center.x;
     dy = away.y - center.y;
   }
-  const length = Math.hypot(dx, dy) || 1,
+  const angle = Math.atan2(dy, dx),
     reach = SAFE + TILE;
-  return clampTo(state, {
-    x: center.x + (dx / length) * reach,
-    y: center.y + (dy / length) * reach,
-  });
+  let straight: Point | undefined;
+  for (const turn of TURNS) {
+    const point = clampTo(state, {
+      x: center.x + Math.cos(angle + turn) * reach,
+      y: center.y + Math.sin(angle + turn) * reach,
+    });
+    straight ??= point;
+    if (
+      distance(point, center) >= SAFE &&
+      walkable(state, Math.floor(point.x / TILE), Math.floor(point.y / TILE))
+    )
+      return point;
+  }
+  return nearestWalkable(state, straight!) ?? straight!;
 }
 
 /** Charging blasts this player knows about: its own at once, enemy ones late. */
