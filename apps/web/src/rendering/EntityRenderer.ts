@@ -3,7 +3,8 @@ import type { GameState } from "@bac/shared";
 import { entityTexture } from "../art";
 import { DEFINITIONS } from "@bac/content";
 import { PRESENTATION } from "../art/presentation";
-import { WORLD_TO_SCREEN as scale } from "./metrics";
+import { droneFlightPose, drawDroneShadow } from "./drone-flight";
+import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
 import { isBuilding } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
@@ -46,9 +47,16 @@ export class EntityRenderer {
   private sprites = new Map<number, Phaser.GameObjects.Image>();
   private previousShields = new Map<number, number>();
   private shieldBreakTick = new Map<number, number>();
+  private readonly motion = globalThis.matchMedia?.(
+    "(prefers-reduced-motion: reduce)",
+  );
   private readonly cargo: HarvesterCargo;
   constructor(private readonly scene: Phaser.Scene) {
     this.cargo = new HarvesterCargo(scene);
+  }
+
+  spriteFor(id: number): Phaser.GameObjects.Image | undefined {
+    return this.sprites.get(id);
   }
   render(
     state: GameState,
@@ -109,6 +117,21 @@ export class EntityRenderer {
         sprite.setFrame(
           sentinelFrame(entity.facing, previous, entity, interpolation),
         );
+      } else if (entity.kind === "anti-tank-drone") {
+        const flight = droneFlightPose(
+          entity.id,
+          entity.facing,
+          state.tick,
+          interpolation,
+          entity.x - previous.x,
+          this.motion?.matches ?? false,
+        );
+        drawDroneShadow(ground, x, y);
+        sprite
+          .setY(y - flight.lift)
+          .setDepth(state.map.height * TILE_PIXELS + y)
+          .setFrame(flight.frame)
+          .setRotation(flight.bank);
       } else if (sheet) sprite.setFrame(sheetFrame(entity.kind, entity.facing));
       else if (!isBuilding(entity)) orient(sprite, entity.kind, entity.facing);
       // Sites under construction are drawn faded until they become active.
@@ -169,10 +192,11 @@ export class EntityRenderer {
         }
       }
       if (selected) {
-        g.lineStyle(1.5, 0xbad787, 0.9);
-        g.strokeEllipse(x, ringY, radius * 2, radius * 0.85);
-        g.fillStyle(0xd1e6a4, 0.9);
-        g.fillCircle(x, ringY + radius * 0.43, 2);
+        const ring = entity.kind === "anti-tank-drone" ? ground : g;
+        ring.lineStyle(1.5, 0xbad787, 0.9);
+        ring.strokeEllipse(x, ringY, radius * 2, radius * 0.85);
+        ring.fillStyle(0xd1e6a4, 0.9);
+        ring.fillCircle(x, ringY + radius * 0.43, 2);
         if (
           entity.order.type === "move" ||
           entity.order.type === "attack-move"
@@ -212,7 +236,9 @@ export class EntityRenderer {
       ) {
         const building = isBuilding(entity);
         const width = building ? 32 : entity.kind === "tank" ? 36 : 27;
-        const barY = y - (sheet ? sheet.height + 6 : building ? 30 : 20);
+        const barOriginY = entity.kind === "anti-tank-drone" ? sprite.y : y;
+        const barY =
+          barOriginY - (sheet ? sheet.height + 6 : building ? 30 : 20);
         g.fillStyle(0x0a1715, 0.9);
         g.fillRect(
           x - width / 2 - 1,
