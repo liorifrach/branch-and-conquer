@@ -10,6 +10,7 @@ import { revealVision, unexplored } from "./systems/vision";
 import { DEFINITIONS } from "@bac/content";
 import { restoreResearch } from "./research";
 import { restoreSupplyDrop } from "./systems/supply-drops";
+import { inVantageBuildRadius } from "./topography";
 
 export function serialize(state: GameState): string {
   return JSON.stringify(state);
@@ -118,6 +119,10 @@ export function restore(snapshot: string): GameState {
       state.map.vantagePoints.length
   )
     throw new Error("Invalid vantage points");
+  // Older saves allowed hidden mines inside this public construction zone.
+  state.mines = state.mines.filter(
+    (mine) => !inVantageBuildRadius(state, mine.tileX, mine.tileY),
+  );
   // Version 1 snapshots made before building placement lack construction state.
   for (const entity of state.entities) {
     if (

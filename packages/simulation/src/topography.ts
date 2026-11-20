@@ -5,6 +5,7 @@ import {
   ELEVATION_UPHILL_RANGE_PENALTY,
   TERRAIN_RAMP,
   TILE,
+  VANTAGE_BUILD_RADIUS_TILES,
   VANTAGE_CONTROL_RADIUS,
   VANTAGE_RANGE_BONUS,
   type Entity,
@@ -111,6 +112,19 @@ export function hasVantageBonus(
     }
   }
   return false;
+}
+
+/** Public build radius, independent of occupants and capture state. */
+export function inVantageBuildRadius(
+  state: Readonly<GameState>,
+  tileX: number,
+  tileY: number,
+): boolean {
+  return (state.map.vantagePoints ?? []).some(
+    (vp) =>
+      Math.hypot(tileX - vp.tileX, tileY - vp.tileY) <=
+      VANTAGE_BUILD_RADIUS_TILES,
+  );
 }
 
 export function isVantageTile(

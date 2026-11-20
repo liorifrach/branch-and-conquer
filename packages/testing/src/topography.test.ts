@@ -18,6 +18,7 @@ import {
   findPath,
   maxEffectiveRange,
   hasVantageBonus,
+  observe,
   revealVision,
   restore,
   serialize,
@@ -230,6 +231,39 @@ describe("tactical topography", () => {
         Math.floor(e.y / TILE) === 21,
     );
     expect(turret).toBeDefined();
+  });
+
+  it("keeps observed and authoritative forward sites identical after a legacy mine and a control swap", () => {
+    const legacy = createGame();
+    const west = legacy.map.vantagePoints!.find((vp) => vp.id === 3)!;
+    const empty = restore(serialize(legacy));
+    legacy.mines.push({ owner: 1, tileX: 22, tileY: 21 });
+    const migrated = restore(serialize(legacy));
+    expect(serialize(migrated)).toBe(serialize(empty));
+    expect(serialize(restore(serialize(migrated)))).toBe(serialize(empty));
+
+    for (const game of [empty, migrated]) {
+      const blue = spawnEntity(game, "soldier", 0, west);
+      revealVision(game);
+      const checkSite = (player: 0 | 1, allowed: boolean) => {
+        const preview = siteCheck(
+          observe(game, player),
+          player,
+          "turret",
+          22,
+          21,
+        );
+        expect(preview.ok).toBe(allowed);
+        expect(siteCheck(game, player, "turret", 22, 21)).toEqual(preview);
+      };
+      checkSite(0, true);
+      spawnEntity(game, "soldier", 1, west);
+      revealVision(game);
+      checkSite(0, false);
+      checkSite(1, false);
+      Object.assign(blue, tileCenter(10, 12));
+      checkSite(1, true);
+    }
   });
 
   it("displays only downhill range bonuses within firing distance", () => {

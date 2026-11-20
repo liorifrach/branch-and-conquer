@@ -156,6 +156,11 @@ The default for an omitted `targets` is both layers, so a new armed kind would s
 
 ### Replays and snapshots
 
+Loading an older snapshot removes both players' mines within three tiles of any
+vantage point, including the boundary. This migration uses the map geometry
+even when the point is neutral or contested. Credits stay unchanged. A saved
+mine order is checked again when it executes.
+
 Declaring `layer` and `targets` in content adds no entity state, so a snapshot taken on this version restores and continues identically on it. That is a guarantee for the same engine and content version, and it does not mean a replay recorded on an older build gives the same outcome here, because targeting is now part of the rules. For matches that contain no aircraft, this change was checked not to alter outcomes: three seeded matches of the computer opponent against itself (seeds 2026, 7 and 99, 6,057 ticks each on the 72x48 map, all ending in a red win) end with identical state hashes (`fd8aeefd`, `234a0f29`, `24f06925`) on main at commit 0341422, just before this change was merged, and on this version. That says nothing about matches that use aircraft, which older builds cannot contain. Changing `layer` or `targets` of an existing kind later changes the outcome of any replay in which a flyer is present, and such a change should say so in its PR.
 
 The renderer draws a flyer's body at `altitude` pixels above its simulation position (see `PRESENTATION` in `art/presentation.ts`), with a ground shadow at the position. Clicks, box selection and shot effects use the drawn body; the simulation position stays on the ground.

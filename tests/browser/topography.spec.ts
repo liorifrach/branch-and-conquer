@@ -62,6 +62,11 @@ test("displays terrain and vantage status badges and unlocks forward turret cons
   await expect(page.locator("#selection-terrain")).toBeVisible();
   await expect(page.locator("#selection-terrain")).toContainText("VANTAGE");
 
+  const mine = page.getByRole("button", { name: /Place mine/i });
+  await expect(mine).toBeDisabled();
+  await expect(mine).toHaveAttribute("title", "Too close to a vantage point.");
+  await page.screenshot({ path: test.info().outputPath("vantage-mine.png") });
+
   // 4. Select HQ via H shortcut, click Build Turret, pan back to the captured hill, and place a forward Turret at (26, 36)
   await page.keyboard.press("h");
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
