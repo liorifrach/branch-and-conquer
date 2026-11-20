@@ -7,6 +7,7 @@ import {
 } from "@bac/shared";
 import {
   DEFINITIONS,
+  canAttack,
   POPULATION_LIMIT,
   QUEUE_LIMIT,
   isUnitKind,
@@ -20,8 +21,11 @@ import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
 import { repairCheck } from "../buildings/repair";
+import { canObserve } from "../observation";
+import { researchCheck } from "../research";
 import { validateSell } from "./sell";
 import { validatePatrol } from "./patrol";
+import { validateReturnCargo } from "./return-cargo";
 
 export function validateCommand(
   state: GameState,
@@ -36,19 +40,25 @@ export function validateCommand(
     produce: ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
     airstrike: ["headquartersId", "tileX", "tileY"],
-    cancel: ["headquartersId"],
+    research: ["headquartersId", "upgrade"],
+    cancel: ["headquartersId", "productionId"],
     build: ["buildingKind", "tileX", "tileY"],
     "cancel-build": ["buildingId"],
     repair: ["buildingId"],
     "set-rally": ["headquartersId", "destination"],
-    move: ["entityIds", "destination"],
-    "attack-move": ["entityIds", "destination"],
+    move: ["entityIds", "destination", "queued"],
+    "attack-move": ["entityIds", "destination", "queued"],
     patrol: ["entityIds", "destination"],
     attack: ["entityIds", "targetId"],
     escort: ["entityIds", "targetId"],
     harvest: ["entityIds", "depositId"],
+    "return-cargo": ["harvesterId"],
     stop: ["entityIds"],
     sell: ["entityIds"],
+  };
+  const requiredFields: Record<string, string[]> = {
+    move: ["entityIds", "destination"],
+    "attack-move": ["entityIds", "destination"],
   };
   if (
     typeof c.type !== "string" ||
@@ -58,7 +68,8 @@ export function validateCommand(
         !["type", "playerId", "tick", ...fields[c.type as string]!].includes(
           key,
         ),
-    )
+    ) ||
+    (requiredFields[c.type] ?? []).some((key) => !Object.hasOwn(c, key))
   ) {
     return { ok: false, reason: "Unknown command or unexpected fields." };
   }
@@ -76,6 +87,8 @@ export function validateCommand(
       return { ok: false, reason: "Choose a tile inside the battlefield." };
     return airstrikeAvailability(state, c.playerId, c.headquartersId);
   }
+  if (c.type === "research")
+    return researchCheck(state, c.playerId, c.headquartersId, c.upgrade);
   if (c.type === "set-rally") return validateRally(state, c);
   if (c.type === "build")
     return placementCheck(state, c.playerId, c.buildingKind, c.tileX, c.tileY);
@@ -85,14 +98,27 @@ export function validateCommand(
   if (c.type === "place-mine")
     return validateMine(state, c.playerId, c.sentinelId);
   if (c.type === "sell") return validateSell(state, c.playerId, c.entityIds);
+  if (c.type === "return-cargo") {
+    const result = validateReturnCargo(state, c.playerId, c.harvesterId);
+    return result.ok ? { ok: true } : result;
+  }
   if (c.type === "produce" || c.type === "cancel") {
     const hq = state.entities.find((e) => e.id === c.headquartersId);
     if (!hq || hq.owner !== c.playerId || hq.kind !== "headquarters")
       return { ok: false, reason: "Select your headquarters." };
-    if (c.type === "cancel")
+    if (c.type === "cancel") {
+      if (Object.hasOwn(c, "productionId"))
+        return Number.isSafeInteger(c.productionId) &&
+          hq.queue.some((item) => item.id === c.productionId)
+          ? { ok: true }
+          : {
+              ok: false,
+              reason: "That unit is no longer in the production queue.",
+            };
       return hq.queue.length
         ? { ok: true }
         : { ok: false, reason: "Production queue is empty." };
+    }
     if (!isUnitKind(c.kind)) return { ok: false, reason: "Unknown unit type." };
     const pending = state.commands.filter(
       (cmd) => cmd.type === "produce" && cmd.playerId === c.playerId,
@@ -149,6 +175,12 @@ export function validateCommand(
       reason: "Select Sentinels and a friendly Harvester to escort.",
     };
   if (c.type === "move" || c.type === "attack-move" || c.type === "patrol") {
+    if (
+      c.type !== "patrol" &&
+      c.queued !== undefined &&
+      typeof c.queued !== "boolean"
+    )
+      return { ok: false, reason: "Invalid queued movement flag." };
     const p = c.destination as Point | undefined;
     if (
       !p ||
@@ -162,16 +194,28 @@ export function validateCommand(
       return { ok: false, reason: "Destination is outside the battlefield." };
     if (c.type === "patrol") return validatePatrol(state, units, p);
   }
-  if (
-    c.type === "attack" &&
-    !state.entities.some((e) => e.id === c.targetId && e.owner !== c.playerId)
-  )
-    return { ok: false, reason: "Choose an enemy target." };
-  if (
-    c.type === "attack" &&
-    units.some((e) => DEFINITIONS[e!.kind].damage <= 0)
-  )
-    return { ok: false, reason: "Selected units cannot attack." };
+  if (c.type === "attack") {
+    const player = c.playerId;
+    const target = state.entities.find(
+      // Hidden enemies and missing IDs receive the same rejection.
+      (e) =>
+        e.id === c.targetId &&
+        e.owner !== c.playerId &&
+        e.health > 0 &&
+        canObserve(state, player, e),
+    );
+    if (!target) return { ok: false, reason: "Choose an enemy target." };
+    if (units.some((e) => !canAttack(e!.kind)))
+      return { ok: false, reason: "Selected units cannot attack." };
+    if (
+      target.kind !== "tank" &&
+      units.some((e) => DEFINITIONS[e!.kind].behavior === "intercept")
+    )
+      return {
+        ok: false,
+        reason: "Anti-tank drones can only target enemy Tanks.",
+      };
+  }
   if (
     c.type === "harvest" &&
     (units.some((e) => DEFINITIONS[e!.kind].behavior !== "harvest") ||

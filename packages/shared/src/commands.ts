@@ -1,5 +1,6 @@
 import type { PlayerId, Point } from "./world";
 import type { ConstructibleKind, UnitKind } from "./entities";
+import type { UpgradeKind } from "./state";
 
 export interface CommandBase {
   playerId: PlayerId;
@@ -18,15 +19,21 @@ export type GameCommand =
       type: "move" | "attack-move";
       entityIds: number[];
       destination: Point;
+      queued?: boolean;
     })
   | (CommandBase & { type: "patrol"; entityIds: number[]; destination: Point })
   | (CommandBase & { type: "attack"; entityIds: number[]; targetId: number })
   | (CommandBase & { type: "escort"; entityIds: number[]; targetId: number })
   | (CommandBase & { type: "harvest"; entityIds: number[]; depositId: number })
+  | (CommandBase & { type: "return-cargo"; harvesterId: number })
   | (CommandBase & { type: "stop"; entityIds: number[] })
   | (CommandBase & { type: "sell"; entityIds: number[] })
   | (CommandBase & { type: "produce"; headquartersId: number; kind: UnitKind })
-  | (CommandBase & { type: "cancel"; headquartersId: number })
+  | (CommandBase & {
+      type: "cancel";
+      headquartersId: number;
+      productionId?: number;
+    })
   | (CommandBase & {
       type: "build";
       buildingKind: ConstructibleKind;
@@ -35,6 +42,11 @@ export type GameCommand =
     })
   | (CommandBase & { type: "cancel-build"; buildingId: number })
   | (CommandBase & { type: "repair"; buildingId: number })
+  | (CommandBase & {
+      type: "research";
+      headquartersId: number;
+      upgrade: UpgradeKind;
+    })
   | (CommandBase & {
       type: "set-rally";
       headquartersId: number;

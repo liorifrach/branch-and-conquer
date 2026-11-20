@@ -50,11 +50,14 @@ export function applyPatrol(
   selected: Entity[],
   destination: Point,
 ): void {
-  const units = patrolUnits(selected).filter((unit) =>
-    needsPatrol(unit, destination),
-  );
-  if (!canReach(state, units, destination)) return;
+  const units = patrolUnits(selected);
+  const travelers = units.filter((unit) => needsPatrol(unit, destination));
+  if (!travelers.length || !canReach(state, travelers, destination)) return;
   for (const unit of units) {
+    if (!needsPatrol(unit, destination)) {
+      setOrder(unit, { type: "idle" });
+      continue;
+    }
     setOrder(unit, {
       type: "patrol",
       origin: { x: unit.x, y: unit.y },

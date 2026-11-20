@@ -75,6 +75,7 @@ it("fires during the patrol, resumes the route, and accepts replacement orders",
     (e) => e.owner === 1 && e.kind === "soldier",
   )!;
   Object.assign(enemy, tileCenter(16, 4));
+  state.explored[0][4 * state.map.width + 16] = 1;
   enemy.health = 1;
   expect(patrol(state, 0, [unit.id]).ok).toBe(true);
   const origin = { x: unit.x, y: unit.y };
@@ -168,4 +169,32 @@ it("rejects a patrol on the current tile and preserves the existing route", () =
   ).toEqual({ ok: false, reason: "Choose a different tile to patrol." });
   step(state);
   expect(unit.order).toBe(previous);
+});
+
+it("holds units already at the destination when the group patrols", () => {
+  const { state, soldiers } = fixture(0);
+  const [holding, traveling] = [soldiers[0]!, soldiers[1]!];
+  const destination = tileCenter(20, 5);
+  Object.assign(holding, destination);
+  for (const queued of [false, true]) {
+    expect(
+      submitCommand(state, {
+        type: "move",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [holding.id],
+        destination: tileCenter(22, 5),
+        queued,
+      }).ok,
+    ).toBe(true);
+  }
+  expect(patrol(state, 0, [holding.id, traveling.id]).ok).toBe(true);
+
+  advance(state, 10);
+  expect(holding).toMatchObject({
+    ...destination,
+    order: { type: "idle" },
+    waypoints: [],
+  });
+  expect(traveling.order.type).toBe("patrol");
 });
