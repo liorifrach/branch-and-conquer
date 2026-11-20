@@ -9,11 +9,14 @@ import {
 } from "@bac/shared";
 import { tileCenter } from "../coordinates";
 
-export const TERRAIN_OPEN = 0;
-export const TERRAIN_ROCK = 1;
-export const TERRAIN_WATER = 2;
-export const TERRAIN_BRIDGE = 3;
-export const TERRAIN_FOREST = 4;
+import {
+  TERRAIN_OPEN,
+  TERRAIN_ROCK,
+  TERRAIN_WATER,
+  TERRAIN_BRIDGE,
+  TERRAIN_FOREST,
+} from "./terrain";
+
 export {
   TERRAIN_RAMP,
   ELEVATION_VALLEY,
@@ -29,7 +32,7 @@ export {
  * topography (elevated overlook plateaus, sunken crystal valleys, ramp spurs,
  * and 6 capturable vantage outposts).
  */
-export function createBattlefield(): Battlefield {
+export function createBattlefield(withTopography = true): Battlefield {
   const width = 72,
     height = 48;
   const terrain = Array<number>(width * height).fill(TERRAIN_OPEN);
@@ -168,7 +171,16 @@ export function createBattlefield(): Battlefield {
   // South valley mountain spine framing the contested South Valley crossing
   paintRidge(15, 43, 24, 41, 1.35);
   // South-central canyon ridge separating mid-south approach from the main highway
-  paintRidge(21, 30, 26, 31, 1.2);
+  if (withTopography) {
+    paintRidge(21, 30, 26, 31, 1.2);
+  } else {
+    // Original obstacles determine the landing sites in pre-topography saves.
+    paintRidge(18, 21, 23, 20, 1.2);
+    paintRidge(22, 31, 27, 33, 1.2);
+    setSymmetric(33, 21, TERRAIN_ROCK);
+    setSymmetric(34, 21, TERRAIN_ROCK);
+    setSymmetric(33, 22, TERRAIN_ROCK);
+  }
 
   // 5. Dense organic forest groves along flanks, base outskirts, and river bends
   paintForestBlob(6, 20, 3.6, 2.8); // NW Timberland guarding expansion approach
@@ -219,6 +231,8 @@ export function createBattlefield(): Battlefield {
       }
   }
 
+  if (!withTopography) return { width, height, terrain, deposits };
+
   // 7. Tactical Topography: Elevated hill plateaus (+1), sunken crystal valleys (-1),
   //    ramp spurs (TERRAIN_RAMP), and 6 symmetric Vantage Points
   const paintPlateauSymmetric = (
@@ -254,7 +268,8 @@ export function createBattlefield(): Battlefield {
 
   // (a) North & South Mid-Island Overlook Hills (+1) with highway ramp spurs
   paintPlateauSymmetric(33, 19, 36, 21, ELEVATION_HIGH_GROUND);
-  paintRampSymmetric(34, 22, 35, 22);
+  // Leave the three-by-three supply landing area beside each spur open.
+  paintRampSymmetric(33, 22, 34, 22);
 
   // (b) Broad West & East Bridge Overlook Hills (+1) commanding the main river crossings
   paintPlateauSymmetric(18, 20, 23, 22, ELEVATION_HIGH_GROUND);

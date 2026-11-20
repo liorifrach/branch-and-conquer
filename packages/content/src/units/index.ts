@@ -1,10 +1,13 @@
 import type { EntityKind, UnitDefinition, UnitKind } from "@bac/shared";
+import { HARVEST_CAPACITY } from "../rules";
 import { headquartersDefinition } from "./headquarters";
 import { soldierDefinition } from "./soldier";
 import { artilleryDefinition } from "./artillery";
 import { tankDefinition } from "./tank";
 import { shieldedSentinelDefinition } from "./shielded-sentinel";
+import { aircraftDefinition } from "./aircraft";
 import { harvesterDefinition } from "./harvester";
+import { heavyHarvesterDefinition } from "./heavy-harvester";
 import { turretDefinition } from "./turret";
 import { sniperTowerDefinition } from "./sniper-tower";
 import { medicDefinition } from "./medic";
@@ -16,7 +19,9 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   tank: tankDefinition,
   "anti-tank-drone": antiTankDroneDefinition,
   "shielded-sentinel": shieldedSentinelDefinition,
+  aircraft: aircraftDefinition,
   harvester: harvesterDefinition,
+  "heavy-harvester": heavyHarvesterDefinition,
   turret: turretDefinition,
   "sniper-tower": sniperTowerDefinition,
   medic: medicDefinition,
@@ -29,6 +34,20 @@ export const UNIT_KINDS = (Object.keys(DEFINITIONS) as EntityKind[]).filter(
 export function canAttack(kind: EntityKind): boolean {
   const def = DEFINITIONS[kind];
   return def.damage > 0 || def.behavior === "intercept";
+}
+
+/**
+ * Whether `kind` is a harvesting unit (the Harvester and the Heavy Harvester).
+ * Rules for Harvesters (escort, return cargo, unsticking, alerts) use this,
+ * never a kind name, so every harvesting unit shares them.
+ */
+export function isHarvester(kind: EntityKind): boolean {
+  return DEFINITIONS[kind].behavior === "harvest";
+}
+
+/** Crystals a harvesting unit of `kind` carries per trip. */
+export function cargoCapacity(kind: EntityKind): number {
+  return DEFINITIONS[kind].cargoCapacity ?? HARVEST_CAPACITY;
 }
 
 export function isUnitKind(value: unknown): value is UnitKind {

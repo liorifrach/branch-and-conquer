@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Battlefield } from "@bac/shared";
+import type { Battlefield } from "../../packages/shared/src/world";
 
 test("relief follows hill and valley tiles at either backing density", async ({
   page,

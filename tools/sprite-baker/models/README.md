@@ -1,6 +1,6 @@
 # Source models
 
-The following models are by Quaternius and released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). They were downloaded on 2026-11-12 from each pack's official download folder, linked from the pack page, except `tank.glb`, which was downloaded the same day from the author's page on Poly Pizza, where Quaternius publishes single models under CC0.
+The third-party models listed below are by Quaternius and released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). They were downloaded on 2026-11-12 from each pack's official download folder, linked from the pack page, except `tank.glb`, which was downloaded the same day from the author's page on Poly Pizza, where Quaternius publishes single models under CC0.
 
 | File                 | Original file                            | Pack                                                                                            | SHA-256                                                            |
 | -------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -24,3 +24,7 @@ CC0 places the models in the public domain: they can be copied, changed, and red
 `rock-moss-set.glb` bundles the geometry and 1K JPEG textures of [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01) by Kless Gyzen under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The 1K glTF and its dependencies were downloaded from Poly Haven, verified against the published checksums, and repackaged into one GLB without changing geometry or texture data.
 
 SHA-256: `451599a92e375059fda4c11fc9265e35dde547df6dbc65a6f0572b4d72ae9e88`.
+
+CC0 places the models in the public domain: they can be copied, changed, and redistributed, including the sprites rendered from them, without permission or credit. Credit is given here by choice.
+
+The original project drone, `anti-tank-drone.glb`, is distributed under the project MIT license. Its mesh includes a beveled body, team-painted panels, a canopy, four rotor guards and an animated `RotorSpin` clip. SHA-256: `e96fe8a4e62d7762744023ee3e50e482ede43706e0bb7163ef2d730be5db7c89`.

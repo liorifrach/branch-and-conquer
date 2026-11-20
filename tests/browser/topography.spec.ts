@@ -102,6 +102,10 @@ test("displays terrain and vantage status badges and unlocks forward turret cons
   await expect(page.locator("#selection-terrain")).toBeVisible();
   await expect(page.locator("#selection-terrain")).toContainText("VALLEY");
 
+  await page.screenshot({
+    path: test.info().outputPath("valley-selection.png"),
+  });
+
   // 6. Field manual documents High ground & vantage points
   await page.locator("#help").click();
   await expect(page.locator("#help-dialog")).toContainText(

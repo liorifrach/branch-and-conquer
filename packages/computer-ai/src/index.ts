@@ -17,6 +17,7 @@ import {
   other,
   walkable,
 } from "@bac/simulation";
+import { supplyDropCommands } from "./supply-drops";
 
 import {
   planDefense,
@@ -171,6 +172,7 @@ export class SkirmishOpponent implements OpponentStrategy {
     const attackers = defense
       ? fighters.filter((unit) => !defense.guards.includes(unit))
       : fighters;
+    const idle = attackers.filter((unit) => unit.order.type === "idle");
     const normalAssault =
       state.tick >= FIRST_ASSAULT &&
       state.tick % 600 === 0 &&
@@ -183,7 +185,12 @@ export class SkirmishOpponent implements OpponentStrategy {
         entityIds: attackers.map((e) => e.id),
         destination: { x: destination.x, y: destination.y },
       });
-    else if (state.tick >= 600 && state.tick % 300 === 0 && idle.length >= 2) {
+    else if (
+      !threat &&
+      state.tick >= 600 &&
+      state.tick % 300 === 0 &&
+      idle.length >= 2
+    ) {
       const responder = idle.find(
         (unit) =>
           unit.id !==
@@ -218,6 +225,7 @@ export class SkirmishOpponent implements OpponentStrategy {
         entityIds: [scout.id],
         destination: target,
       });
+    if (!threat) result.push(...supplyDropCommands(seen, playerId, fighters));
     for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
       const deposit = seen.map.deposits
         .filter((d) => d.amount > 0)
@@ -233,3 +241,4 @@ export class SkirmishOpponent implements OpponentStrategy {
     return result;
   }
 }
+export * from "./tutorial";

@@ -35,7 +35,11 @@ export interface VantagePoint extends Point {
   radius: number;
 }
 
+export type BattlefieldId = "verdant-divide" | "copper-spring";
+
 export interface Battlefield {
+  /** Older Verdant Divide snapshots have no map identifier. */
+  id?: BattlefieldId;
   width: number;
   height: number;
   terrain: number[];
