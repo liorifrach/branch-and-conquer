@@ -2,12 +2,13 @@ import type Phaser from "phaser";
 import type { GameState } from "@bac/shared";
 import { entityTexture } from "../art";
 import { DEFINITIONS } from "@bac/content";
-import { PRESENTATION } from "../art/presentation";
+import { altitudeOf, PRESENTATION } from "../art/presentation";
 import { droneFlightPose, drawDroneShadow } from "./drone-flight";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
 import { isBuilding } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
+import { DamageEffects } from "./damage";
 import { activeRifleHits, drawRifleHit, recoil } from "./rifle-hit";
 import { sentinelFrame, type PreviousPosition } from "./sentinel-stride";
 import { HarvesterCargo } from "./harvester-cargo";
@@ -17,6 +18,8 @@ import { settings } from "../settings";
 import { orient } from "./orientation";
 
 const SHIELD_BREAK_TICKS = 10;
+/** Flyers sort above the overlay layer (depth 10000), so nothing hides them. */
+const AIR_DEPTH = 20000;
 
 function drawShieldOctagon(
   g: Phaser.GameObjects.Graphics,
@@ -47,11 +50,13 @@ export class EntityRenderer {
   private sprites = new Map<number, Phaser.GameObjects.Image>();
   private previousShields = new Map<number, number>();
   private shieldBreakTick = new Map<number, number>();
+  private readonly damage: DamageEffects;
   private readonly motion = globalThis.matchMedia?.(
     "(prefers-reduced-motion: reduce)",
   );
   private readonly cargo: HarvesterCargo;
   constructor(private readonly scene: Phaser.Scene) {
+    this.damage = new DamageEffects(scene);
     this.cargo = new HarvesterCargo(scene);
   }
 
@@ -67,6 +72,17 @@ export class EntityRenderer {
     ground: Phaser.GameObjects.Graphics = g,
     reduced = false,
   ): void {
+    // The camera's view in simulation units, to choose which fires to draw.
+    const view = this.scene.cameras?.main?.worldView;
+    this.damage.begin(
+      state.entities,
+      view && {
+        x: view.x / scale,
+        y: view.y / scale,
+        width: view.width / scale,
+        height: view.height / scale,
+      },
+    );
     const hits = activeRifleHits(state.events, state.tick);
     const teamMarkerZoom = settings().teamMarkers
       ? this.scene.cameras.main.zoom
@@ -99,7 +115,13 @@ export class EntityRenderer {
       const x = (previous.x + (entity.x - previous.x) * interpolation) * scale,
         y = (previous.y + (entity.y - previous.y) * interpolation) * scale;
       const size = sheet?.displaySize ?? PRESENTATION[entity.kind].displaySize;
-      sprite.setPosition(x, y).setDisplaySize(size, size).setDepth(y);
+      // A flyer's body is lifted off its ground position and drawn above
+      // everything on the ground, including the overlay layer's shadows.
+      const lift = altitudeOf(entity.kind);
+      sprite
+        .setPosition(x, y - lift)
+        .setDisplaySize(size, size)
+        .setDepth(lift > 0 ? AIR_DEPTH + y : y);
       const hit = hits.get(entity.id);
       if (hit) {
         const shift = recoil(hit, reduced);
@@ -107,10 +129,10 @@ export class EntityRenderer {
           const angle = hit.angle;
           sprite.setPosition(
             x + Math.cos(angle) * shift,
-            y + Math.sin(angle) * shift,
+            y - lift + Math.sin(angle) * shift,
           );
         }
-        drawRifleHit(g, x, y, hit, reduced);
+        drawRifleHit(g, x, y - lift, hit, reduced);
         hits.delete(entity.id);
       }
       if (entity.kind === "soldier") {
@@ -141,10 +163,16 @@ export class EntityRenderer {
       drawBarrel(g, entity, x, y, state.tick);
       drawConstruction(g, entity, x, y);
       drawRepair(g, entity, x, y);
+      this.damage.draw(sprite, entity, x, y, state.tick + interpolation);
       const selected = selectedIds.includes(entity.id);
       const radius = PRESENTATION[entity.kind].selectionRadius;
       // A baked sprite is anchored at its position; flat sprites are centered on it.
       const ringY = sheet ? y : y + radius * 0.35;
+      if (lift > 0) {
+        // The ground shadow shows where the flyer really is.
+        g.fillStyle(0x06100e, 0.5);
+        g.fillEllipse(x, ringY, radius * 2, radius * 0.85);
+      }
       if (teamMarkerZoom !== null)
         drawBattlefieldTeamMarker(
           g,
@@ -197,6 +225,11 @@ export class EntityRenderer {
         ring.strokeEllipse(x, ringY, radius * 2, radius * 0.85);
         ring.fillStyle(0xd1e6a4, 0.9);
         ring.fillCircle(x, ringY + radius * 0.43, 2);
+        if (lift > 0) {
+          // Join the ground ring to the raised body.
+          g.lineStyle(1, 0xbad787, 0.5);
+          g.lineBetween(x, ringY, x, y - lift);
+        }
         if (
           entity.order.type === "move" ||
           entity.order.type === "attack-move"
@@ -206,7 +239,7 @@ export class EntityRenderer {
           const activeColor =
             entity.order.type === "attack-move" ? 0xf4976c : 0xbad787;
           g.lineStyle(1, activeColor, 0.28);
-          g.lineBetween(x, y, prevX, prevY);
+          g.lineBetween(x, y - lift, prevX, prevY);
           const waypoints = entity.waypoints ?? [];
           if (waypoints.length) {
             g.fillStyle(activeColor, 0.55);
@@ -236,9 +269,19 @@ export class EntityRenderer {
       ) {
         const building = isBuilding(entity);
         const width = building ? 32 : entity.kind === "tank" ? 36 : 27;
-        const barOriginY = entity.kind === "anti-tank-drone" ? sprite.y : y;
+        // The Drone positions its own body (see droneFlightPose); an Aircraft
+        // is lifted by its altitude.
+        const barOriginY =
+          entity.kind === "anti-tank-drone" ? sprite.y : y - lift;
         const barY =
-          barOriginY - (sheet ? sheet.height + 6 : building ? 30 : 20);
+          barOriginY -
+          (sheet
+            ? sheet.height + 6
+            : lift > 0
+              ? size / 2 + 4
+              : building
+                ? 30
+                : 20);
         g.fillStyle(0x0a1715, 0.9);
         g.fillRect(
           x - width / 2 - 1,
@@ -290,5 +333,6 @@ export class EntityRenderer {
     this.sprites.clear();
     this.previousShields.clear();
     this.shieldBreakTick.clear();
+    this.damage.reset();
   }
 }
