@@ -9,6 +9,7 @@ import { resultScreen } from "./result-screen";
 import { fullscreenButton } from "./fullscreen";
 import { settingsDialog } from "./settings-dialog";
 import { almanacDialog } from "./almanac";
+import { gameSpeedBadge } from "./game-speed";
 import { researchButton } from "./research-button";
 import { damageStat } from "./selection-damage";
 import { classesStat } from "./selection-classes";
@@ -21,7 +22,7 @@ export function mountLayout(root: HTMLElement): void {
     <a class="brand" href="/" aria-label="Branch and Conquer home"><span class="brand-mark" aria-hidden="true">B<span>↗</span></span><span>BRANCH <i>&</i> CONQUER<small>REAL-TIME STRATEGY</small></span></a>
     <div class="operation"><span class="live-dot"></span> SKIRMISH <span class="divider">/</span> VERDANT DIVIDE</div>
     <div class="resources"><span class="credit-icon" aria-hidden="true">◆</span><strong id="credits">360</strong><span>CREDITS</span></div>
-    <div class="match-clock"><span>TIME</span><span id="match-time" aria-label="Elapsed match time">00:00</span></div>
+    <div class="match-clock"><span>TIME</span><span id="match-time" aria-label="Elapsed match time">00:00</span>${gameSpeedBadge()}</div>
     <div class="top-actions">${idleHarvestersButton()}<button id="help" class="icon-button" title="How to play" aria-label="How to play">?</button><button id="audio" class="icon-button" aria-pressed="true" aria-label="Toggle sound" title="Toggle sound">♪</button><button id="pause" class="small-button">Pause <kbd>SPACE</kbd></button></div>
   </header>
   <main class="command-layout">
@@ -34,7 +35,7 @@ export function mountLayout(root: HTMLElement): void {
       </div>
       ${controlGroupBar()}
       <div class="minimap-panel"><span id="attack-alert" role="status" aria-atomic="true"></span><div class="camera-guide">WASD <span>Pan</span> · SCROLL <span>Zoom</span></div>${cameraControlsMarkup()}<canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the battlefield; unexplored ground is dark. Click or drag to move the camera."></canvas></div>
-      <div id="paused-banner" class="paused-banner" hidden>MATCH PAUSED<span>Press Space to resume</span><span class="pause-actions"><button id="restart-match" class="text-button">Restart skirmish</button><button id="pause-settings" class="text-button">Settings</button><button id="pause-almanac" class="text-button">Almanac</button>${fullscreenButton("pause-fullscreen", "text-button")}<button id="pause-menu" class="text-button">Main menu</button></span></div>
+      <div id="paused-banner" class="paused-banner" hidden>MATCH PAUSED<span>Press Space to resume</span><span class="pause-actions"><button id="restart-match" class="text-button">Restart skirmish</button><button id="pause-settings" class="text-button">Settings</button><button id="pause-almanac" class="text-button">Almanac</button>${fullscreenButton("pause-fullscreen", "text-button")}<button id="pause-menu" class="text-button">Main menu</button></span><span id="restart-note" class="restart-note" role="status" aria-live="polite"></span></div>
     </section>
     <aside class="sidebar" aria-label="Command panel">
       <div class="sidebar-header"><span class="eyebrow">BLUE COMMAND</span></div>

@@ -13,6 +13,7 @@ import { HarvesterCargo } from "./harvester-cargo";
 import { drawHealAura, drawHealerBadge } from "./heal-aura";
 import { drawBattlefieldTeamMarker } from "./team-markers";
 import { settings } from "../settings";
+import { orient } from "./orientation";
 
 const SHIELD_BREAK_TICKS = 10;
 
@@ -111,7 +112,7 @@ export class EntityRenderer {
           sentinelFrame(entity.facing, previous, entity, interpolation),
         );
       } else if (sheet) sprite.setFrame(sheetFrame(entity.kind, entity.facing));
-      else if (!isBuilding(entity)) sprite.setRotation(entity.facing);
+      else if (!isBuilding(entity)) orient(sprite, entity.kind, entity.facing);
       if (typeof sprite.setCrop === "function") {
         if (entrenched && sprite.frame) {
           sprite.setCrop(

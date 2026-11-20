@@ -11,6 +11,7 @@ import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
 import { bindBuildButtons } from "./build-buttons";
 import { bindSellButton } from "./sell-button";
+import { bindProductionGroups } from "./production-buttons";
 import { bindProductionDetail } from "./production-detail";
 import { bindReturnCargoButton } from "./return-cargo-button";
 import { bindResultInspection } from "./result-screen";
@@ -21,6 +22,7 @@ import { bindControlHint } from "./control-hint";
 import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
+import { bindRestartConfirmation } from "./restart-confirmation";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
   $("download-diagnostics").addEventListener("click", () =>
@@ -37,7 +39,7 @@ export function bindControls(battle: BattleScene): void {
     $("result-screen").hidden = true;
     battle.restart();
   });
-  $("restart-match").addEventListener("click", () => {
+  bindRestartConfirmation(() => {
     // Hide the banner now, like Start and Play again hide their screens, so a
     // second key press cannot reach its still-focused button.
     $("paused-banner").hidden = true;
@@ -66,6 +68,7 @@ export function bindControls(battle: BattleScene): void {
   bindSellButton();
   bindReturnCargoButton();
   $("attack-move").addEventListener("click", toggleAttackMove);
+  bindProductionGroups();
   bindProductionDetail();
   for (const kind of UNIT_KINDS)
     $(`produce-${kind}`).addEventListener("click", () => produceUnit(kind));
