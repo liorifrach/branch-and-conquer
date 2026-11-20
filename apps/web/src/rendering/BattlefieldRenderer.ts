@@ -13,6 +13,7 @@ import { drawMines } from "./mines";
 import { drawAirstrikes } from "./airstrikes";
 import { TerrainRenderer } from "./TerrainRenderer";
 import { ShroudRenderer } from "./ShroudRenderer";
+import { drawScenery } from "./scenery";
 import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
@@ -52,6 +53,8 @@ export class BattlefieldRenderer {
       g = this.overlays;
     g.clear();
     this.groundMarks.clear();
+    // Scenery is part of the ground, under every mark and unit (#315).
+    drawScenery(this.groundMarks, state);
     view.selected = view.selected.filter((id) =>
       state.entities.some((e) => e.id === id),
     );
