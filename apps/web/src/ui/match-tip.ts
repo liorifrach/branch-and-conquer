@@ -1,0 +1,71 @@
+import type { GameState, PlayerState } from "@bac/shared";
+
+/**
+ * Rule 1: Blue ends the match holding at least this many credits while Red
+ * out-produced it (rule 2's gap). A balance alone may be an intended reserve.
+ */
+export const UNSPENT_CREDITS_MIN = 1000;
+/** Rule 2: Red produced at least this many times Blue's units… */
+export const PRODUCTION_GAP_RATIO = 2;
+/** …and at least this many more units in absolute terms. */
+export const PRODUCTION_GAP_MIN = 5;
+/** Rule 3: Red gathered at least this many times Blue's credits. */
+export const ECONOMY_GAP_RATIO = 1.5;
+/** Rule 4: Blue lost at least this many times Red's units and buildings… */
+export const LOSSES_RATIO = 2;
+/** …and at least this many in absolute terms. */
+export const LOSSES_MIN = 5;
+
+export type MatchTipRule =
+  "unspent-credits" | "production-gap" | "economy-gap" | "losses";
+
+export interface MatchTip {
+  rule: MatchTipRule;
+  text: string;
+}
+
+/** Fixed locale, so the tip reads the same in every browser and in tests. */
+const format = (value: number) => value.toLocaleString("en-US");
+
+const productionGap = (you: PlayerState, red: PlayerState) =>
+  red.produced >= PRODUCTION_GAP_RATIO * you.produced &&
+  red.produced - you.produced >= PRODUCTION_GAP_MIN;
+
+/**
+ * One coaching tip for the result screen, chosen from Blue's (`players[0]`)
+ * final counters against Red's (`players[1]`). Rules are checked in priority
+ * order and the first match wins; `null` when none applies. Each tip leads
+ * with one action for the next match, followed by the numbers behind it.
+ * Read-only, like `matchSummary`.
+ */
+export function matchTip(state: GameState): MatchTip | null {
+  const [you, red] = state.players;
+  const outProduced = productionGap(you, red);
+
+  if (outProduced && you.credits >= UNSPENT_CREDITS_MIN)
+    return {
+      rule: "unspent-credits",
+      text: `Next match, turn banked credits into units: you ended with ${format(you.credits)} credits while Red produced ${format(red.produced)} units to your ${format(you.produced)}.`,
+    };
+
+  if (outProduced)
+    return {
+      rule: "production-gap",
+      text: `Next match, keep your headquarters producing: Red produced ${format(red.produced)} units to your ${format(you.produced)}.`,
+    };
+
+  // Requiring some income keeps a match where nobody gathered (0 vs 0) out.
+  if (red.gathered > 0 && red.gathered >= ECONOMY_GAP_RATIO * you.gathered)
+    return {
+      rule: "economy-gap",
+      text: `Next match, train extra Harvesters early: Red gathered ${format(red.gathered)} credits to your ${format(you.gathered)}.`,
+    };
+
+  if (you.lost >= LOSSES_RATIO * red.lost && you.lost >= LOSSES_MIN)
+    return {
+      rule: "losses",
+      text: `Next match, attack in groups and pull damaged units back: you lost ${format(you.lost)} units and buildings to Red's ${format(red.lost)}.`,
+    };
+
+  return null;
+}

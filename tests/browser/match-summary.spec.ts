@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { matchTip, type MatchTip } from "../../apps/web/src/ui/match-tip";
 
 const KEYS = ["gathered", "produced", "lost"] as const;
 type Key = (typeof KEYS)[number];
@@ -14,6 +15,10 @@ interface Final {
   red: Record<Key, number>;
   /** Counters formatted by the page's own toLocaleString. */
   text: { you: Record<Key, string>; red: Record<Key, string> };
+  /** Blue's unspent credits at the end of the match. */
+  credits: number;
+  /** The coaching tip of the final snapshot (`null` when no rule applies). */
+  tip: MatchTip | null;
 }
 
 // Same tick-to-mm:ss convention as the HUD match clock (20 ticks/second).
@@ -22,8 +27,8 @@ const clock = (tick: number) => {
   return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 };
 
-const finalState = (page: Page): Promise<Final> =>
-  page.evaluate(() => {
+const finalState = async (page: Page): Promise<Final> => {
+  const { state, ...final } = await page.evaluate(() => {
     const { state } = window.__BAC__!.snapshot();
     const pick = (p: (typeof state.players)[number]) => ({
       gathered: p.gathered,
@@ -41,8 +46,45 @@ const finalState = (page: Page): Promise<Final> =>
       you: pick(state.players[0]),
       red: pick(state.players[1]),
       text: { you: text(state.players[0]), red: text(state.players[1]) },
+      credits: state.players[0].credits,
+      state,
     };
   });
+  return { ...final, tip: matchTip(state) };
+};
+
+/** The snapshot numbers, in en-US format, that each rule's text must quote. */
+const tipNumbers = (final: Final, rule: MatchTip["rule"]): number[] =>
+  ({
+    "unspent-credits": [final.credits],
+    "production-gap": [final.red.produced, final.you.produced],
+    "economy-gap": [final.red.gathered, final.you.gathered],
+    losses: [final.you.lost, final.red.lost],
+  })[rule];
+
+/**
+ * The tip below the summary table matches the final snapshot: the same text
+ * as `matchTip`, quoting that match's real numbers, or hidden when no rule
+ * applies.
+ */
+async function expectTip(page: Page, final: Final) {
+  const tip = page.locator("#result-tip");
+  expect(
+    await tip.evaluate((element) => [
+      element.previousElementSibling?.className,
+      element.nextElementSibling?.id,
+    ]),
+  ).toEqual(["result-summary", "result-bests"]);
+  if (!final.tip) {
+    await expect(tip).toBeHidden();
+    await expect(tip).toHaveText("");
+    return;
+  }
+  await expect(tip).toBeVisible();
+  await expect(tip).toHaveText(final.tip.text);
+  for (const value of tipNumbers(final, final.tip.rule))
+    expect(final.tip.text).toContain(value.toLocaleString("en-US"));
+}
 
 /** Every displayed value must equal the final snapshot of this match. */
 async function expectSummary(page: Page, title: string): Promise<Final> {
@@ -80,6 +122,7 @@ async function expectSummary(page: Page, title: string): Promise<Final> {
       final.text.red[key],
     );
   }
+  await expectTip(page, final);
   return final;
 }
 
@@ -169,7 +212,7 @@ async function inspectFinalBattlefield(page: Page, keyboard = false) {
   await expect(back).toBeHidden();
 }
 
-/** The whole card, its actions included, fits the current viewport. */
+/** The whole card, all three of its actions included, fits the current viewport. */
 async function expectCardFits(page: Page, info: TestInfo, name: string) {
   const card = page.locator("#result-screen .start-card");
   const box = (await card.boundingBox())!;
@@ -184,8 +227,8 @@ async function expectCardFits(page: Page, info: TestInfo, name: string) {
   }));
   expect(overflow.vertical).toBeLessThanOrEqual(0);
   expect(overflow.horizontal).toBeLessThanOrEqual(0);
-  await expect(page.locator("#restart")).toBeInViewport();
-  await expect(page.locator("#result-menu")).toBeInViewport();
+  for (const action of ["#restart", "#inspect-battlefield", "#result-menu"])
+    await expect(page.locator(action)).toBeInViewport();
   await page.screenshot({ path: info.outputPath(name) });
 }
 
@@ -285,6 +328,107 @@ test("result screen summarizes a real defeat, a staged victory and a staged draw
   expect(errors).toEqual([]);
 });
 
+test("result screen hides the coaching tip when no rule applies, without keeping the last match's tip", async ({
+  page,
+}, info) => {
+  test.setTimeout(180000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__BAC__);
+
+  // Match 1: actual defeat with idle Blue, which ends with a tip.
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  const end = await page.evaluate(() => window.__BAC__!.advance(12000));
+  expect(end.outcome).toBe("red");
+  const defeat = await expectSummary(page, "Command lost.");
+  expect(defeat.tip).not.toBeNull();
+  await expect(page.locator("#result-tip")).toBeVisible();
+
+  // Match 2: Red's headquarters falls on the first tick. Nobody has gathered,
+  // produced or spent anything yet, so no rule applies and the tip is hidden.
+  await page.getByRole("button", { name: /Play again/ }).click();
+  await expect(page.locator("#result-screen")).toBeHidden();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await stageHeadquartersLoss(page, [1]);
+  const victory = await expectSummary(page, "Victory.");
+  expect(victory.tip).toBeNull();
+  await expect(page.locator("#result-tip")).toBeHidden();
+  await expectCardFits(page, info, "match-tip-none.png");
+
+  expect(errors).toEqual([]);
+});
+
+type Counters = Partial<Record<Key | "credits", number>>;
+
+/**
+ * Final counters that select each rule with its longest realistic text
+ * (six-digit amounts, five-digit unit counts). Unset counters are zero.
+ */
+const LONGEST_TIPS: Record<MatchTip["rule"], { you: Counters; red: Counters }> =
+  {
+    "unspent-credits": { you: { credits: 999_999 }, red: { produced: 99_999 } },
+    "production-gap": {
+      you: { produced: 49_999 },
+      red: { produced: 99_999 },
+    },
+    "economy-gap": {
+      you: { gathered: 666_666 },
+      red: { gathered: 999_999 },
+    },
+    losses: { you: { lost: 99_998 }, red: { lost: 49_998 } },
+  };
+
+/** Staged counters: the test overwrites both players' final counters. */
+async function stageCounters(page: Page, you: Counters, red: Counters) {
+  await page.evaluate(
+    async ({ you, red }) => {
+      const path = "/src/game/session.ts";
+      const { view } = await import(/* @vite-ignore */ path);
+      const zero = { credits: 0, gathered: 0, produced: 0, lost: 0 };
+      Object.assign(view.state.players[0], zero, you);
+      Object.assign(view.state.players[1], zero, red);
+    },
+    { you, red },
+  );
+}
+
+test("the longest tip of every rule keeps every result action in view", async ({
+  page,
+}, info) => {
+  test.setTimeout(240000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__BAC__);
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  const outcomes = [
+    // The first victory also shows "New best" cues, the tallest bests block.
+    { name: "victory", losers: [1], title: "Victory." },
+    // The defeat description wraps to two lines.
+    { name: "defeat", losers: [0], title: "Command lost." },
+    // The draw has the longest title.
+    { name: "draw", losers: [0, 1], title: "Mutual destruction." },
+  ];
+  let first = true;
+  for (const outcome of outcomes)
+    for (const [rule, { you, red }] of Object.entries(LONGEST_TIPS)) {
+      if (!first) {
+        await page.getByRole("button", { name: /Play again/ }).click();
+        await expect(page.locator("#result-screen")).toBeHidden();
+      }
+      first = false;
+      await page.getByRole("button", { name: /^Pause/ }).click();
+      await stageCounters(page, you, red);
+      await stageHeadquartersLoss(page, outcome.losers);
+      const final = await expectSummary(page, outcome.title);
+      expect(final.tip?.rule, `${outcome.name} ${rule}`).toBe(rule);
+      await expectCardFits(page, info, `match-tip-${outcome.name}-${rule}.png`);
+    }
+  expect(errors).toEqual([]);
+});
+
 /**
  * The element can be brought into view by scrolling and then lies entirely
  * inside both the viewport and the visible box of the result overlay.
@@ -329,7 +473,7 @@ async function expectCardTopReachable(page: Page) {
   );
 }
 
-test("result screen keeps the title and both actions reachable in short viewports", async ({
+test("result screen keeps the title and every action reachable in short viewports", async ({
   page,
 }) => {
   test.setTimeout(180000);
@@ -351,7 +495,12 @@ test("result screen keeps the title and both actions reachable in short viewport
   for (const height of [420, 520]) {
     await page.setViewportSize({ width, height });
     await expectCardTopReachable(page);
-    for (const selector of ["#result-title", "#restart", "#result-menu"])
+    for (const selector of [
+      "#result-title",
+      "#restart",
+      "#inspect-battlefield",
+      "#result-menu",
+    ])
       await expectReachable(page, selector);
   }
 
