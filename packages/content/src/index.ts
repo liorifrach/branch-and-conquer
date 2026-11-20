@@ -24,8 +24,10 @@ export {
   UNIT_KINDS,
   canAttack,
   cargoCapacity,
+  domainOf,
   isHarvester,
   isUnitKind,
+  producerKindOf,
 } from "./units";
 export { validateDefinitions };
 export { tileCenter } from "./coordinates";

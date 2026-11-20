@@ -1,6 +1,7 @@
 import type { DamageObserver } from "./entities";
 import type { GameState } from "@bac/shared";
 import { applyCommand } from "./commands/apply-command";
+import { isProducer } from "./commands/producers";
 import { production } from "./systems/production";
 import { updateUnit } from "./systems/units";
 import { resolveOutcome } from "./systems/outcome";
@@ -21,8 +22,8 @@ export function step(state: GameState, observer?: DamageObserver): void {
   const ready = state.commands.filter((c) => c.tick <= state.tick);
   state.commands = state.commands.filter((c) => c.tick > state.tick);
   for (const command of ready) applyCommand(state, command);
-  for (const hq of state.entities.filter((e) => e.kind === "headquarters"))
-    production(state, hq);
+  for (const producer of state.entities.filter(isProducer))
+    production(state, producer);
   for (const entity of state.entities)
     if (entity.kind !== "headquarters" && entity.health > 0)
       updateUnit(state, entity, observer);

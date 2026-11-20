@@ -1,4 +1,4 @@
-import type { Entity } from "@bac/shared";
+import type { ConstructibleKind, Entity } from "@bac/shared";
 import { DEFINITIONS, isHarvester } from "@bac/content";
 import { isUnit } from "@bac/simulation";
 import { view } from "../game/session";
@@ -15,9 +15,11 @@ export function bindControlHint(): void {
 function nextAction(
   selected: Entity[],
   airstrike: boolean,
-  placement: boolean,
+  placement: ConstructibleKind | undefined,
 ): string {
   if (airstrike) return "Click the center of the airstrike. Esc cancels.";
+  if (placement === "port")
+    return "Click open ground on a river bank to build the Port. Esc cancels.";
   if (placement)
     return "Click open ground near headquarters to build. Esc cancels.";
   if (view.patrolMode)
@@ -26,6 +28,8 @@ function nextAction(
     return selected.some(isUnit)
       ? "Click a destination to attack-move. Esc cancels."
       : "Press Esc to leave attack-move, then select your units.";
+  if (selected.length === 1 && selected[0]?.kind === "port")
+    return "Train Gunboats in Port production. Ships sail only on water and under bridges.";
   if (selected.length === 1 && selected[0]?.kind === "headquarters")
     return "Train units in Base production. Right-click ground to set a rally point for combat units.";
   if (
@@ -43,7 +47,7 @@ function nextAction(
 export function updateControlHint(
   selected: Entity[],
   airstrike: boolean,
-  placement: boolean,
+  placement: ConstructibleKind | undefined,
 ): void {
   const toggle = $("toggle-control-hint");
   const hint = $("control-hint");
