@@ -27,6 +27,8 @@ interface EntityPresentation {
   reloadRing?: boolean;
   /** `heavy` shots draw a thicker tracer and play a lower sound. */
   tracer?: "light" | "heavy" | "artillery";
+  /** Below one third of its health it is drawn scorched, burning and smoking. */
+  damageMarks?: boolean;
   /**
    * Screen pixels at zoom 1 that the drawn body is lifted above the
    * simulation position, which stays on the ground under it (and under its
@@ -64,6 +66,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 700,
     symbol: "▣",
     tracer: "heavy",
+    damageMarks: true,
     wreckSmoke: true,
   },
   "anti-tank-drone": {
@@ -99,6 +102,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 750,
     symbol: "◉",
     tracer: "artillery",
+    damageMarks: true,
     wreckSmoke: true,
     sideView: true,
   },
@@ -117,6 +121,17 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 25,
     hitRadius: 650,
     symbol: "▱",
+    damageMarks: true,
+    wreckSmoke: true,
+  },
+  // Drawn from its baked sheet; the flat Harvester drawing is the fallback.
+  "heavy-harvester": {
+    draw: drawHarvester,
+    textureSize: 96,
+    displaySize: 60,
+    selectionRadius: 30,
+    hitRadius: 700,
+    symbol: "▰",
     wreckSmoke: true,
   },
   headquarters: {
@@ -126,6 +141,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 64,
     hitRadius: 1650,
     symbol: "⌖",
+    damageMarks: true,
     wreckSmoke: true,
   },
   turret: {
@@ -136,6 +152,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 600,
     symbol: "◈",
     barrel: { pivotY: 10, length: 22, width: 6 },
+    damageMarks: true,
     wreckSmoke: true,
   },
   "sniper-tower": {
@@ -148,6 +165,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     barrel: { pivotY: 13, length: 30, width: 4 },
     reloadRing: true,
     tracer: "heavy",
+    damageMarks: true,
     wreckSmoke: true,
   },
 };

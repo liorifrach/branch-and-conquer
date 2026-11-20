@@ -1,11 +1,17 @@
 import { TICKS_PER_SECOND, TILE } from "@bac/shared";
-import { AIRSTRIKE_COST, AIRSTRIKE_DAMAGE, DEFINITIONS } from "@bac/content";
+import {
+  AIRSTRIKE_COST,
+  AIRSTRIKE_DAMAGE,
+  DEFINITIONS,
+  SUPPLY_DROP,
+} from "@bac/content";
 import { BUILD_LABEL, REPOSITORY_URL } from "../build-info";
 import { bugReportUrl } from "../diagnostics";
 import { $, escapeHtml } from "./dom";
 import { openPausingDialog } from "./settings-dialog";
 
 const SNIPER = DEFINITIONS["sniper-tower"];
+const seconds = (ticks: number) => ticks / TICKS_PER_SECOND;
 
 export function helpDialog(): string {
   return `  <dialog id="help-dialog" aria-labelledby="manual-title">
@@ -24,6 +30,7 @@ export function helpDialog(): string {
       <dt>Double-click unit</dt><dd>Select all visible units of the same type</dd>
       <dt>Shift + select</dt><dd>Add units to your selection</dd>
       <dt>Tank</dt><dd>A heavy armored unit. It costs more and takes longer to build than a Sentinel, but hits harder.</dd>
+      <dt>Harvester 3000 Pro Max</dt><dd>A Heavy Harvester: it carries three loads per trip and its heavy armor halves rifle fire, but it is slow, costs more and fills up no faster than a Harvester. Use it for far crystal fields; Tanks and other cannons still beat it.</dd>
       <dt>Artillery</dt><dd>Train a mobile siege gun to hit enemy units and buildings across the map, wherever one of your units or buildings currently sees them. Right-click an enemy to prioritize it.</dd>
       <dt>Shielded Sentinel</dt><dd>A heavy combat unit with a one-use energy shield.</dd>
       <dt>Place mine</dt><dd>Select one Sentinel to place a mine hidden from the enemy on its tile for 50 credits. Each team can have four. The first enemy unit on the tile takes 45 damage and the mine disappears.</dd>
@@ -33,7 +40,10 @@ export function helpDialog(): string {
       <dt>Sell</dt><dd>Sell selected units and buildings within 8 tiles of your headquarters for half their price, scaled by remaining health and shield. Crystals a Harvester carries are lost. The headquarters, sites under construction and buildings being repaired cannot be sold.</dd>
       <dt>Headquarters → Airstrike</dt><dd>Click the center of a row of three tiles to spend ${AIRSTRIKE_COST} credits. A plane flies across the map and drops missiles in sequence. Each hit deals ${AIRSTRIKE_DAMAGE} damage to friendly and enemy units and buildings on that tile (headquarters are not damaged; Aircraft fly clear of the missiles). Right click or Escape cancels targeting.</dd>
       <dt>Headquarters → Sentinel Weapons</dt><dd>Spend 150 credits once to research it in 30 seconds alongside production. When it finishes, your Sentinels and Shielded Sentinels deal 16 damage per shot instead of 13. Select one of your units to see its damage.</dd>
+      <dt>Supply drops</dt><dd>The first supply crate lands between the two bases, on one of two mirrored tiles that alternate from match to match (on Copper Spring, whose middle is a lake, on the northern or southern shelf), ${seconds(SUPPLY_DROP.firstLandTick)} seconds into the match, then another every ${seconds(SUPPLY_DROP.intervalTicks)} seconds somewhere in the middle of the map. Later crates come in mirrored pairs, so each side gets the nearer crate of a pair once; the sites change from match to match. The status above the minimap and a marker on the battlefield and minimap announce it ${seconds(SUPPLY_DROP.noticeTicks)} seconds before it lands. Keep combat units within ${SUPPLY_DROP.radius / TILE} tiles of the crate, with no enemy combat unit there, for ${seconds(SUPPLY_DROP.captureTicks)} seconds to gain ${SUPPLY_DROP.reward} credits; the count restarts when an enemy combat unit enters the ring or all of yours leave it. The status line and the ring show the crate's state: a solid gold ring when it is open, a dashed white ring when both sides are in it, and the holder's arc with a B or R badge, plus the seconds left, while one side holds it. Who holds a crate shows only once your units have explored its ground: until then it reads as open, and a computer capture as claimed. Harvesters and buildings neither capture nor block a crate. An unclaimed crate disappears after ${seconds(SUPPLY_DROP.lifetimeTicks)} seconds. The computer contests crates too.</dd>
       <dt>Headquarters + R</dt><dd>Queue a Sentinel (same rules as its production button)</dd>
+      <dt>Headquarters + T</dt><dd>Queue a Tank (same rules as its production button)</dd>
+      <dt>Headquarters + C</dt><dd>Queue a Harvester (same rules as its production button)</dd>
       <dt>G</dt><dd>Select all combat units</dd>
       <dt>Right click ground</dt><dd>Move selected units</dd>
       <dt>Shift + right click ground</dt><dd>Queue additional movement or attack-move waypoints</dd>

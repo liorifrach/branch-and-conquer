@@ -39,6 +39,7 @@ export function createGame(
     mines: [],
     airstrikes: [],
     explored: unexplored(map),
+    supplyDrop: null,
   };
   const survival = mode === "survival";
   if (survival) {

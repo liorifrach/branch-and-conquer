@@ -133,7 +133,9 @@ test("lists every troop and building with stats taken from the game data", async
     }
     if (def.behavior === "harvest") {
       // An economic unit shows its income from the harvesting rules.
-      expect(headline).toContain(`Load${HARVEST_CAPACITY}`);
+      expect(headline).toContain(
+        `Load${def.cargoCapacity ?? HARVEST_CAPACITY}`,
+      );
       expect(headline).toContain(
         `Gather rate${decimal((HARVEST_AMOUNT * TICKS_PER_SECOND) / HARVEST_TICKS)}/s`,
       );

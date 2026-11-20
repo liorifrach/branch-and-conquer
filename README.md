@@ -87,7 +87,7 @@ Elapsed match time stays in the top bar while you scroll the command panel. The 
 
 The camera controls above the minimap show the current zoom percentage. Use **− / +** to zoom around the center of your view, or **Fit map** to see the entire battlefield. Fit map keeps the overview complete when you resize the window; moving or zooming the camera returns to normal navigation. Tab between the buttons and press Enter or Space to activate them. These controls also work while paused and while inspecting a completed match.
 
-Harvesters collect crystals and deliver them automatically. Use the command panel to produce harvesters, Sentinels, Tanks, Medics and Aircraft. A Medic fights weakly, but it heals the most wounded troops around it with every shot and keeps treating them between fights. Destroy the red headquarters to win.
+Harvesters collect crystals and deliver them automatically. Use the command panel to produce harvesters, Sentinels, Tanks, Medics and Aircraft. A Medic fights weakly, but it heals the most wounded troops around it with every shot and keeps treating them between fights. The Harvester 3000 Pro Max carries three loads per trip and shrugs off rifle fire, but it is slow and expensive: worth it for far crystal fields, not next to your base. Destroy the red headquarters to win.
 
 **Survival** (main menu, issue #230): red keeps only its headquarters and does not harvest. After a one-minute build-up, three waves arrive one minute apart; red is credited exactly each wave's price and produces it through the ordinary production rules, then attack-moves it toward your headquarters. The top bar shows "Wave N/3" and the countdown. Destroy every wave unit (or the red headquarters) to win; losing your headquarters ends the run.
 
