@@ -6,6 +6,7 @@ import { distance } from "../geometry";
 import { event } from "../events";
 import { advanceMoveOrder, setOrder } from "../orders";
 import { move, moveIntoArea } from "./movement";
+import { advancePatrol } from "./patrol";
 import { canObserve } from "../observation";
 import { releaseHealPulse, treatWounded } from "./healing";
 import { spotted } from "./siege";
@@ -124,7 +125,12 @@ export function updateCombatUnit(
     }
   } else {
     treatWounded(state, entity);
-    if (entity.order.type === "move" || entity.order.type === "attack-move") {
+    if (entity.order.type === "patrol")
+      advancePatrol(state, entity, entity.order);
+    else if (
+      entity.order.type === "move" ||
+      entity.order.type === "attack-move"
+    ) {
       const result = move(state, entity, entity.order.destination);
       if (result === "arrived" || result === "unreachable")
         advanceMoveOrder(entity);

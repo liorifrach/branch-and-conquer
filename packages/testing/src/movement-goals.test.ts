@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { DEFINITIONS, tileCenter } from "@bac/content";
 import { TILE } from "@bac/shared";
 import { createGame, spawnEntity, step, submitCommand } from "@bac/simulation";
+import { findPathTo, nearestWalkable } from "../../simulation/src/pathfinding";
 import { move } from "../../simulation/src/systems/movement";
 
 it("distinguishes traffic from an unreachable point and finishes the move when traffic clears", () => {
@@ -25,6 +26,41 @@ it("distinguishes traffic from an unreachable point and finishes the move when t
   expect(result).toBe("arrived");
   state.map.terrain[y * state.map.width + 7] = 1;
   expect(move(state, unit, blocker)).toBe("unreachable");
+});
+
+it("finds an alternate action tile without cutting a terrain corner or entering an occupied goal", () => {
+  const state = createGame();
+  state.entities = [];
+  state.map.terrain.fill(1);
+  const { width, terrain } = state.map;
+  for (const [x, y] of [
+    [5, 5],
+    [6, 6],
+    [5, 4],
+    [4, 4],
+    [4, 3],
+  ] as const)
+    terrain[y * width + x] = 0;
+  const start = tileCenter(5, 5);
+  const acrossCorner = tileCenter(6, 6);
+  const occupiedGoal = tileCenter(4, 4);
+  const openGoal = tileCenter(4, 3);
+  const matches = (point: typeof start) =>
+    [acrossCorner, occupiedGoal, openGoal].some(
+      ({ x, y }) => point.x === x && point.y === y,
+    );
+  expect(findPathTo(state, start, matches)).toEqual([
+    tileCenter(5, 4),
+    occupiedGoal,
+  ]);
+  // Keep an alternate path lit so the occupied action tile isn't needed to
+  // reach the open one.
+  terrain[3 * width + 5] = 0;
+  expect(findPathTo(state, start, matches, new Set([4 * width + 4]))).toEqual([
+    tileCenter(5, 4),
+    tileCenter(5, 3),
+    openGoal,
+  ]);
 });
 
 it("reaches firing range across an impassable wall and pursues a target that retreats", () => {
@@ -65,16 +101,23 @@ it("banks partial cargo when the old fixed approach is cut off", () => {
   const state = createGame();
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
   state.map.terrain.fill(0);
-  // The default route to the blue HQ used its northwest corner (3, 11).
-  // Leave that tile walkable, but seal all four ways into it.
-  for (const [x, y] of [
-    [2, 11],
-    [4, 11],
-    [3, 10],
-    [3, 12],
+  const hq = state.entities.find((entity) => entity.owner === 0)!;
+  // Leave the old point-search destination walkable but isolate it, so the
+  // Harvester must choose another tile within delivery range.
+  const oldApproach = nearestWalkable(state, hq)!;
+  const x = Math.floor(oldApproach.x / TILE);
+  const y = Math.floor(oldApproach.y / TILE);
+  for (const [dx, dy] of [
+    [-1, 0],
+    [1, 0],
+    [0, -1],
+    [0, 1],
   ] as const)
-    state.map.terrain[y * state.map.width + x] = 1;
-  const worker = spawnEntity(state, "harvester", 0, tileCenter(8, 16));
+    state.map.terrain[(y + dy) * state.map.width + x + dx] = 1;
+  const worker = spawnEntity(state, "harvester", 0, {
+    x: hq.x + 4 * TILE,
+    y: hq.y,
+  });
   worker.cargo = 37;
   const credits = state.players[0].credits;
   expect(
