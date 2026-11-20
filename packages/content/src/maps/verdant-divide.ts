@@ -118,7 +118,16 @@ export function createBattlefield(): Battlefield {
     setSymmetric(x, 17, TERRAIN_WATER);
   }
 
-  // 3. Six strategic bridges:
+  // Channels join each canal to the main river, so all the water of the map is
+  // one network: ships (#312) can sail from either base's canal to the river
+  // and to the other base's canal. A bridge over each channel (below) keeps the
+  // ground route open.
+  for (let x = 19; x <= 26; x++) {
+    setSymmetric(x, 16, TERRAIN_WATER);
+    setSymmetric(x, 17, TERRAIN_WATER);
+  }
+
+  // 3. Seven strategic bridges:
   //    - 2 heavy central highway bridges connecting into the Mid Island
   //    - 2 flank river bridges (North & South valleys)
   //    - 2 canal bridges linking bases to their natural expansions
@@ -134,6 +143,8 @@ export function createBattlefield(): Battlefield {
   bridgeRect(21, 7, 29, 8);
   // NW & SE natural-expansion canal bridges (2 tiles wide)
   bridgeRect(10, 15, 11, 18);
+  // NW & SE channel bridges between the canals and the river (2 tiles wide)
+  bridgeRect(22, 16, 23, 17);
 
   // 4. Continuous mountain/cliff ridges shaping chokepoints, passes, and protected valleys
   // NW outer alpine border

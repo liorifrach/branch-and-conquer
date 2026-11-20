@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import type { GameState } from "@bac/shared";
 import { entityTexture } from "../art";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, domainOf } from "@bac/content";
 import { PRESENTATION } from "../art/presentation";
 import { droneFlightPose, drawDroneShadow } from "./drone-flight";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
@@ -17,6 +17,11 @@ import { settings } from "../settings";
 import { orient } from "./orientation";
 
 const SHIELD_BREAK_TICKS = 10;
+/**
+ * Ships sail just below the bridge decks (depth 0, see TerrainRenderer) and
+ * above the ground texture, so a ship under a bridge is hidden by its deck.
+ */
+const SHIP_DEPTH = -0.25;
 
 function drawShieldOctagon(
   g: Phaser.GameObjects.Graphics,
@@ -99,7 +104,12 @@ export class EntityRenderer {
       const x = (previous.x + (entity.x - previous.x) * interpolation) * scale,
         y = (previous.y + (entity.y - previous.y) * interpolation) * scale;
       const size = sheet?.displaySize ?? PRESENTATION[entity.kind].displaySize;
-      sprite.setPosition(x, y).setDisplaySize(size, size).setDepth(y);
+      sprite
+        .setPosition(x, y)
+        .setDisplaySize(size, size)
+        .setDepth(
+          domainOf(entity.kind) === "water" ? SHIP_DEPTH + y * 1e-6 : y,
+        );
       const hit = hits.get(entity.id);
       if (hit) {
         const shift = recoil(hit, reduced);
