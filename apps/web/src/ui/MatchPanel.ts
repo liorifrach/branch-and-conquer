@@ -1,6 +1,7 @@
 import type { GameState, Entity } from "@bac/shared";
 import { DEFINITIONS, POPULATION_LIMIT } from "@bac/content";
 import { countCableCarPassengers } from "@bac/simulation";
+import { crystalIncome } from "../game/crystal-income";
 import { view } from "../game/session";
 import { $ } from "./dom";
 import { formatMatchTime } from "./match-summary";
@@ -11,6 +12,10 @@ export class MatchPanel {
   update(state: GameState, units: Entity[]): void {
     updateIdleHarvestersButton(units);
     $("credits").textContent = state.players[0].credits.toLocaleString();
+    const income = $("crystal-income");
+    const rate = `+${crystalIncome.rate.toLocaleString()}/min`;
+    if (income.textContent !== rate) income.textContent = rate;
+    income.classList.toggle("income-falling", crystalIncome.falling);
     $("match-time").textContent = formatMatchTime(state.tick);
     const population = units.length + countCableCarPassengers(state, 0);
     $("population").textContent = `${population} / ${POPULATION_LIMIT}`;
