@@ -15,6 +15,7 @@ import { drawHealAura, drawHealerBadge } from "./heal-aura";
 import { drawBattlefieldTeamMarker } from "./team-markers";
 import { settings } from "../settings";
 import { orient } from "./orientation";
+import { drawPortPier } from "./port";
 
 const SHIELD_BREAK_TICKS = 10;
 /**
@@ -146,6 +147,7 @@ export class EntityRenderer {
       else if (!isBuilding(entity)) orient(sprite, entity.kind, entity.facing);
       // Sites under construction are drawn faded until they become active.
       sprite.setAlpha(entity.construction > 0 ? 0.55 : 1);
+      if (entity.kind === "port") drawPortPier(ground, state, entity, x, y);
       drawHealAura(ground, state, entity, x, y, interpolation);
       drawHealerBadge(g, entity, x, y - (sheet ? sheet.height : 20));
       drawBarrel(g, entity, x, y, state.tick);

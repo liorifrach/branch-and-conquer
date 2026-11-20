@@ -6,6 +6,9 @@ import { polygon, type Context } from "../drawing";
  * stands on the river bank, so its front edge is the water side.
  */
 export function drawPort(c: Context, accent: string): void {
+  // Drawn on a 96 grid, painted on a 128 texture.
+  c.save();
+  c.scale(128 / 96, 128 / 96);
   // Ground shadow.
   c.fillStyle = "#06100e55";
   c.beginPath();
@@ -91,4 +94,5 @@ export function drawPort(c: Context, accent: string): void {
   c.stroke();
   c.fillStyle = "#d0a24a";
   c.fillRect(57, 46, 6, 4);
+  c.restore();
 }
