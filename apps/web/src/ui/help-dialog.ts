@@ -34,6 +34,8 @@ export function helpDialog(): string {
       <dt>Headquarters → Airstrike</dt><dd>Click the center of a row of three tiles to spend ${AIRSTRIKE_COST} credits. A plane flies across the map and drops missiles in sequence. Each hit deals ${AIRSTRIKE_DAMAGE} damage to friendly and enemy units and buildings on that tile (headquarters are not damaged). Right click or Escape cancels targeting.</dd>
       <dt>Headquarters → Sentinel Weapons</dt><dd>Spend 150 credits once to research it in 30 seconds alongside production. When it finishes, your Sentinels and Shielded Sentinels deal 16 damage per shot instead of 13. Select one of your units to see its damage.</dd>
       <dt>Headquarters + R</dt><dd>Queue a Sentinel (same rules as its production button)</dd>
+      <dt>Headquarters + T</dt><dd>Queue a Tank (same rules as its production button)</dd>
+      <dt>Headquarters + C</dt><dd>Queue a Harvester (same rules as its production button)</dd>
       <dt>G</dt><dd>Select all combat units</dd>
       <dt>Right click ground</dt><dd>Move selected units</dd>
       <dt>Shift + right click ground</dt><dd>Queue additional movement or attack-move waypoints</dd>
