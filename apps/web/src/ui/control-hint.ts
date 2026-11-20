@@ -23,6 +23,8 @@ function nextAction(
     return "Click explored ground to target the strike drone. Esc cancels.";
   if (placement)
     return "Click open ground near headquarters to build. Esc cancels.";
+  if (view.patrolMode)
+    return "Click the far end of the patrol route. Esc cancels.";
   if (view.attackMode)
     return selected.some(isUnit)
       ? "Click a destination to attack-move. Esc cancels."
