@@ -7,6 +7,7 @@ import { event } from "../events";
 import { advanceMoveOrder, setOrder } from "../orders";
 import { canTarget, isAirborne } from "../targeting";
 import { move } from "./movement";
+import { advancePatrol } from "./patrol";
 import { canObserve } from "../observation";
 import { releaseHealPulse, treatWounded } from "./healing";
 import { spotted } from "./siege";
@@ -129,7 +130,12 @@ export function updateCombatUnit(
     } else move(state, entity, target);
   } else {
     treatWounded(state, entity);
-    if (entity.order.type === "move" || entity.order.type === "attack-move") {
+    if (entity.order.type === "patrol")
+      advancePatrol(state, entity, entity.order);
+    else if (
+      entity.order.type === "move" ||
+      entity.order.type === "attack-move"
+    ) {
       if (move(state, entity, entity.order.destination))
         advanceMoveOrder(entity);
     }

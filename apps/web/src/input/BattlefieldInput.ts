@@ -20,6 +20,7 @@ import { selectArmy, selectedUnits, stopSelected } from "./selection";
 import { issueGroundOrder } from "./ground-order";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
+import { handlePatrolClick } from "./patrol";
 import { jumpToHeadquarters, returnToPreviousView } from "./view-return";
 import {
   KeyPressGuard,
@@ -162,6 +163,10 @@ export class BattlefieldInput {
         view.message = "Construction cancelled.";
         return;
       }
+      if (view.patrolMode) {
+        view.patrolMode = false;
+        return;
+      }
       view.attackMode = false;
       view.selected = [];
     });
@@ -299,7 +304,8 @@ export class BattlefieldInput {
     const destination = this.roundWorld(world);
     if (
       handlePlacementClick(start.button, Boolean(this.box), destination) ||
-      handleAirstrikeClick(start.button, Boolean(this.box), destination)
+      handleAirstrikeClick(start.button, Boolean(this.box), destination) ||
+      handlePatrolClick(start.button, Boolean(this.box), destination)
     ) {
       this.box = null;
       return;

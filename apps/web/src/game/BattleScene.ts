@@ -95,6 +95,7 @@ export class BattleScene extends Phaser.Scene {
     clearControlGroups();
     view.paused = false;
     view.attackMode = false;
+    view.patrolMode = false;
     this.loop.reset();
     resetDiagnostics();
     this.controls.reset();
