@@ -1,4 +1,5 @@
 import type { GameState } from "@bac/shared";
+import { survivalResult } from "./survival";
 import { view } from "../game/session";
 import { $ } from "./dom";
 import { matchSummary, SUMMARY_ROWS } from "./match-summary";
@@ -69,6 +70,13 @@ export function showResult(state: GameState): void {
       : state.outcome === "draw"
         ? "Both headquarters were destroyed."
         : "Your headquarters was destroyed. Regroup and try another approach.";
+  const survival = survivalResult(state);
+  if (survival) $("result-description").textContent = survival;
+  $("result-eyebrow").textContent = survival
+    ? "SURVIVAL COMPLETE"
+    : "SKIRMISH COMPLETE";
+  // Personal bests compare skirmishes only; survival is not recorded (#140).
+  $("result-bests").hidden = !!survival;
   const summary = matchSummary(state);
   $("result-time").textContent = summary.time;
   for (const row of summary.rows) {

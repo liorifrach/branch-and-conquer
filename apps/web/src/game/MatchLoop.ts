@@ -1,6 +1,10 @@
 import { TICKS_PER_SECOND } from "@bac/shared";
 import { step, submitCommand, type DamageObserver } from "@bac/simulation";
-import { SkirmishOpponent, type Tutorial } from "@bac/computer-ai";
+import {
+  SkirmishOpponent,
+  SurvivalOpponent,
+  type Tutorial,
+} from "@bac/computer-ai";
 import {
   capturePositions,
   type PreviousPosition,
@@ -23,6 +27,7 @@ export interface StepResult {
 export class MatchLoop {
   private accumulator = 0;
   private readonly opponent = new SkirmishOpponent();
+  private readonly survivalOpponent = new SurvivalOpponent();
   /** The guided first match being played, if any (#182). */
   tutorial: Tutorial | null = null;
   private readonly damageObserver: DamageObserver = {
@@ -47,11 +52,14 @@ export class MatchLoop {
       this.previousPositions,
     );
     // During a tutorial the opponent only does what the tutorial asks; once
-    // it is complete, the opponent plays as in any skirmish.
+    // it is complete, the opponent plays as in any skirmish. Survival uses
+    // its wave controller instead (#230).
     const opponent =
       this.tutorial && this.tutorial.step !== null
         ? this.tutorial.commands(view.state)
-        : this.opponent.commands(view.state, 1);
+        : view.state.mode === "survival"
+          ? this.survivalOpponent.commands(view.state, 1)
+          : this.opponent.commands(view.state, 1);
     for (const command of opponent) {
       if (submitCommand(view.state, command).ok) recordCommand(command);
     }
