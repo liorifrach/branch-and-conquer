@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
+import { exploreBattlefield } from "./fog";
 
 type Entity = {
   id: number;
@@ -57,7 +58,10 @@ test("produces an RPG soldier, refuses infantry targets, splits a mixed selectio
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
 
-  // The production button shows its cost and build time.
+  // Rockets are a cannon weapon, so the RPG soldier is listed under
+  // Vehicles & Siege, which starts collapsed. The button shows its cost and
+  // build time.
+  await page.locator("#production-group-toggle-vehicles").click();
   const button = page.locator("#produce-rpg-soldier");
   await expect(button).toContainText("RPG Soldier");
   await expect(button).toContainText("6 sec");
@@ -82,6 +86,9 @@ test("produces an RPG soldier, refuses infantry targets, splits a mixed selectio
     (e) => e.owner === 1 && e.kind === "harvester",
   )!;
   await page.getByRole("button", { name: /^Resume/ }).click();
+  // The red base starts unexplored; this case tests the RPG soldier's
+  // targeting, not scouting (see fog.ts).
+  await exploreBattlefield(page);
 
   // Alone, an attack order on enemy infantry is refused with the reason.
   await look(page, launcher);

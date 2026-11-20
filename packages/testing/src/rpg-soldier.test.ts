@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entity, EntityKind, GameState, PlayerId } from "@bac/shared";
+import { TILE } from "@bac/shared";
 import {
   DEFINITIONS,
   TARGET_RULES,
@@ -18,6 +19,7 @@ import {
   submitCommand,
 } from "@bac/simulation";
 import { advance } from "./index";
+import { exploreAll } from "./explore";
 
 const rpg = DEFINITIONS["rpg-soldier"];
 const reason = TARGET_RULES["rpg-soldier"]!.reason;
@@ -26,9 +28,12 @@ const reason = TARGET_RULES["rpg-soldier"]!.reason;
 const ROCKET_VS_TANK = 150;
 const other = (owner: PlayerId): PlayerId => (owner === 0 ? 1 : 0);
 
-/** A field with only the two headquarters and an RPG soldier for `owner`. */
+/**
+ * A field with only the two headquarters and an RPG soldier for `owner`, on a
+ * battlefield both sides have scouted (fog of war is not what is measured).
+ */
 function field(owner: PlayerId = 0) {
-  const state = createGame();
+  const state = exploreAll(createGame());
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
   const launcher = spawnEntity(state, "rpg-soldier", owner, tileCenter(12, 6));
   return { state, launcher };
@@ -224,6 +229,87 @@ describe("RPG soldier", () => {
       expect(tank.health < tank.maxHealth).toBe(hits);
       // The Tank, holding position, never fires back from this distance.
       expect(launcher.health).toBe(launcher.maxHealth);
+    }
+  });
+
+  it("sees, under fog of war, a Tank at the edge of its reach and fires at it", () => {
+    // Its sight covers any target its rockets can legally reach.
+    const largest = Math.max(
+      ...Object.values(DEFINITIONS)
+        .filter((d) => d.category === "unit")
+        .map((d) => d.radius),
+    );
+    expect(rpg.vision).toBeGreaterThanOrEqual(
+      rpg.range + largest + Math.ceil((TILE * Math.SQRT2) / 2),
+    );
+    // On a battlefield nobody has scouted, the RPG soldier's own sight reveals
+    // a Tank standing at the farthest distance its rockets reach.
+    for (const owner of [0, 1] as const) {
+      const state = createGame();
+      state.entities = state.entities.filter((e) => e.kind === "headquarters");
+      const launcher = spawnEntity(
+        state,
+        "rpg-soldier",
+        owner,
+        tileCenter(owner === 0 ? 30 : 41, owner === 0 ? 41 : 6),
+      );
+      const tank = spawnNear(
+        state,
+        "tank",
+        other(owner),
+        launcher,
+        (owner === 0 ? 1 : -1) * (rpg.range + DEFINITIONS.tank.radius),
+      );
+      tank.nextAttack = 1_000_000;
+      for (let i = 0; i < 30; i++) step(state);
+      expect(tank.health, `owner ${owner}`).toBe(
+        tank.maxHealth - ROCKET_VS_TANK,
+      );
+    }
+  });
+
+  it("cannot be ordered at an enemy vehicle hidden by fog of war", () => {
+    for (const owner of [0, 1] as const) {
+      const state = createGame();
+      state.entities = state.entities.filter((e) => e.kind === "headquarters");
+      // Beside its own headquarters; the enemy's base is unexplored at the start.
+      const launcher = spawnEntity(
+        state,
+        "rpg-soldier",
+        owner,
+        tileCenter(owner === 0 ? 12 : 59, owner === 0 ? 37 : 10),
+      );
+      const tank = spawnEntity(
+        state,
+        "tank",
+        other(owner),
+        tileCenter(owner === 0 ? 59 : 12, owner === 0 ? 10 : 37),
+      );
+      // The same refusal as for a missing target, so the order reveals nothing.
+      expect(order(state, owner, [launcher.id], tank.id)).toEqual({
+        ok: false,
+        reason: "Choose an enemy target.",
+      });
+    }
+  });
+
+  it("never fires at the airborne anti-tank drone, by itself or when ordered", () => {
+    expect(targetClass("anti-tank-drone")).toBe("air");
+    for (const owner of [0, 1] as const) {
+      const { state, launcher } = field(owner);
+      const drone = spawnNear(
+        state,
+        "anti-tank-drone",
+        other(owner),
+        launcher,
+        2000,
+      );
+      expect(order(state, owner, [launcher.id], drone.id)).toEqual({
+        ok: false,
+        reason,
+      });
+      for (let i = 0; i < 30; i++) step(state);
+      expect(drone.health, `owner ${owner}`).toBe(drone.maxHealth);
     }
   });
 

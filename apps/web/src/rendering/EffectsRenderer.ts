@@ -6,6 +6,7 @@ import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { muzzle } from "./buildings";
 import { drawArtilleryShot } from "./artillery-shot";
+import { drawDroneImpact } from "./drone-impact";
 import { drawRocketShot } from "./rocket-shot";
 
 const SHOT_LIFETIME = 8;
@@ -43,12 +44,16 @@ export class EffectsRenderer {
         y = event.to.y * scale;
       const shooter =
         event.type === "shot" ? this.kinds.get(event.entityId) : undefined;
+      const rifle = event.hit && !PRESENTATION[event.hit.shooterKind].tracer;
       const artillery =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "artillery";
       const heavy =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "heavy";
       const rocket =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "rocket";
+      if (event.type === "drone-impact" || event.type === "drone-splash-hit") {
+        drawDroneImpact(g, event.type, x, y, age, reduced);
+      }
       if (event.type === "airstrike-impact" && age < 12) {
         g.fillStyle(0xffcf72, (12 - age) / 16);
         g.fillCircle(x, y, reduced ? 13 : 8 + age);
@@ -83,7 +88,18 @@ export class EffectsRenderer {
           const progress = clamp(age / SHOT_LIFETIME, 0, 1),
             alpha = 1 - progress,
             beamColor = event.owner === 0 ? 0xe3f6cf : 0xffc89e;
-          if (reduced) {
+          if (rifle) {
+            // Hitscan rifles reach the target on the damage tick. The fading trail is a follow-through.
+            if (age < 3) {
+              const fade = 1 - age / 3;
+              g.lineStyle(1.6, beamColor, fade);
+              g.lineBetween(fromX, fromY, x, y - 10);
+              if (!reduced) {
+                g.fillStyle(0xffe5aa, fade);
+                g.fillCircle(fromX, fromY, 4);
+              }
+            }
+          } else if (reduced) {
             g.lineStyle(2, beamColor, alpha);
             g.lineBetween(fromX, fromY, x, y);
             g.fillStyle(0xfff3c4, alpha);
@@ -109,6 +125,7 @@ export class EffectsRenderer {
         if (
           !artillery &&
           !rocket &&
+          !rifle &&
           !reduced &&
           age >= SHOT_LIFETIME &&
           age < SHOT_LIFETIME + IMPACT_LIFETIME

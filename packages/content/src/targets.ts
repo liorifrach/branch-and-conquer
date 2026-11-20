@@ -2,11 +2,12 @@ import type { EntityKind } from "@bac/shared";
 import { DEFINITIONS } from "./units";
 
 /** What kind of target an entity is, for weapons that only hit some kinds. */
-export type TargetClass = "infantry" | "vehicle" | "building";
+export type TargetClass = "infantry" | "vehicle" | "building" | "air";
 
 /**
- * Mobile kinds that count as vehicles. Every other mobile kind is infantry,
- * and every building kind is a building. Any unit with a target restriction
+ * Mobile kinds that count as vehicles. A flying unit (`layer: "air"`, the
+ * anti-tank drone) is air, every other mobile kind is infantry, and every
+ * building kind is a building. Any unit with a target restriction
  * (`TARGET_RULES`) uses this one classification.
  */
 export const VEHICLE_KINDS: ReadonlySet<EntityKind> = new Set<EntityKind>([
@@ -17,6 +18,7 @@ export const VEHICLE_KINDS: ReadonlySet<EntityKind> = new Set<EntityKind>([
 
 export function targetClass(kind: EntityKind): TargetClass {
   if (DEFINITIONS[kind].category === "building") return "building";
+  if (DEFINITIONS[kind].layer === "air") return "air";
   return VEHICLE_KINDS.has(kind) ? "vehicle" : "infantry";
 }
 

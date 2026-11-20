@@ -20,12 +20,19 @@ function nextAction(
   if (airstrike) return "Click the center of the airstrike. Esc cancels.";
   if (placement)
     return "Click open ground near headquarters to build. Esc cancels.";
+  if (view.patrolMode)
+    return "Click the far end of the patrol route. Esc cancels.";
   if (view.attackMode)
     return selected.some(isUnit)
       ? "Click a destination to attack-move. Esc cancels."
       : "Press Esc to leave attack-move, then select your units.";
   if (selected.length === 1 && selected[0]?.kind === "headquarters")
     return "Train units in Base production. Right-click ground to set a rally point for combat units.";
+  if (
+    selected.length > 0 &&
+    selected.every((e) => DEFINITIONS[e.kind].behavior === "intercept")
+  )
+    return "Right-click an enemy Tank or infantry unit to intercept. Right-click ground to move. X cancels.";
   if (selected.some((e) => isUnit(e) && DEFINITIONS[e.kind].damage > 0))
     return "Right-click ground to move or an enemy to attack. E: attack-move. Shift + 1–9: save a group.";
   if (selected.some((e) => e.kind === "harvester"))

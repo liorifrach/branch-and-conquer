@@ -11,6 +11,8 @@ export const TEAMS = [
 export const MODELS = {
   "rock-moss-set":
     "451599a92e375059fda4c11fc9265e35dde547df6dbc65a6f0572b4d72ae9e88",
+  "anti-tank-drone":
+    "e96fe8a4e62d7762744023ee3e50e482ede43706e0bb7163ef2d730be5db7c89",
   soldier: "d1395255f7cfa8f766369e37e724fa44e2895a46a719d17f720c9c78b014a901",
   harvester: "45851ac7cb29e01f68b6d70b1bb14767ba6ea0920c2eae6b4a19fcea57d1f805",
   headquarters:
@@ -28,7 +30,7 @@ export const MODELS = {
 };
 
 /** Models published as binary glTF; they keep the .glb of the original. */
-const BINARY_MODELS = ["tank", "rock-moss-set"];
+const BINARY_MODELS = ["tank", "rock-moss-set", "anti-tank-drone"];
 
 /** File name of a model in models/. */
 export const modelFile = (name) =>
@@ -81,6 +83,23 @@ const SOLDIER_WEAPONS = [
  *   pixels.
  */
 export const SHEETS = {
+  "anti-tank-drone": {
+    frame: 64,
+    half: 1.4,
+    lookAt: 0.21,
+    teams: true,
+    paint: "Drone_Paint",
+    // Two rotor phases, each with sixteen facings. The shadow is drawn on the ground.
+    frames: [0, 0.125].flatMap((time) =>
+      directions({
+        model: "anti-tank-drone",
+        fit: "footprint",
+        size: 2.1,
+        forward: -Math.PI / 2,
+        pose: { clip: "RotorSpin", time },
+      }),
+    ),
+  },
   soldier: {
     frame: 96,
     half: 0.72,

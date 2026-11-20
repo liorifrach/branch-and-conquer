@@ -189,7 +189,10 @@ window.bake = async (name) => {
   for (const team of sheet.teams ? TEAMS : [null]) {
     const image = createImage(width, height);
     for (const [i, frame] of sheet.frames.entries()) {
-      const key = frame.mesh ?? frame.model;
+      const key =
+        frame.model === "anti-tank-drone" && frame.pose
+          ? `${frame.model}/${frame.pose.clip}/${frame.pose.time}`
+          : (frame.mesh ?? frame.model);
       if (!loaded.has(key)) loaded.set(key, await loadModel(frame));
       const { pivot, materials, setPose } = loaded.get(key);
       if (frame.pose) setPose(frame.pose);

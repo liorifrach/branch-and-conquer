@@ -16,6 +16,9 @@ export const rpgSoldierDefinition: UnitDefinition = {
   radius: 185,
   damage: 120,
   range: 3700,
+  // Sight covers its whole legal reach under fog of war: 3700 + the largest
+  // unit radius (Artillery, 430) + half a tile's diagonal (708) = 4838.
+  vision: 5000,
   cooldown: 60,
   shield: 0,
   armor: "light",
