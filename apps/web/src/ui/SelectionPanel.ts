@@ -124,6 +124,18 @@ export class SelectionPanel {
         : ready.reason;
       airstrike.setAttribute("aria-description", airstrike.title);
     }
+    const priorityControl = $("sniper-priority-control");
+    const prioritySelect = $<HTMLSelectElement>("sniper-priority");
+    const ownTower =
+      selected.length === 1 &&
+      first?.kind === "sniper-tower" &&
+      first.owner === 0 &&
+      first.health > 0;
+    priorityControl.hidden = !ownTower;
+    prioritySelect.disabled =
+      !ownTower || !view.started || view.paused || view.state.outcome !== "playing";
+    if (ownTower && first)
+      prioritySelect.value = first.sniperTargetPriority ?? "nearest";
     updateBuildButtons(selected);
     updateSellButton(selected);
     updateReturnCargoButton(selected);
