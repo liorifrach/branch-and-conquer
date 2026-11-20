@@ -1,7 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { MAX_SHIPS_PER_PORT, PORT_RADIUS_TILES } from "@bac/content";
-import { createGame, headquarters, step, submitCommand } from "@bac/simulation";
-import { SkirmishOpponent } from "@bac/computer-ai";
+import {
+  DEFINITIONS,
+  MAX_SHIPS_PER_PORT,
+  PORT_RADIUS_TILES,
+  tileCenter,
+} from "@bac/content";
+import {
+  createGame,
+  headquarters,
+  navigable,
+  spawnEntity,
+  step,
+  submitCommand,
+} from "@bac/simulation";
+import { SkirmishOpponent, firingPosition, shipOrders } from "@bac/computer-ai";
 import { TILE, type Entity, type GameState } from "@bac/shared";
 
 const GROUND = ["soldier", "tank", "medic", "shielded-sentinel", "artillery"];
@@ -92,5 +104,113 @@ describe("the computer opponent's navy", () => {
     expect(state.entities.some((e) => e.owner === 1 && e.kind === "port")).toBe(
       true,
     );
+  }, 60_000);
+});
+
+describe("where the opponent's ships go", () => {
+  /** Everything explored, the opponent's port built by hand with two ships in its canal. */
+  function fleet() {
+    const state = createGame(1);
+    state.explored = [
+      state.map.terrain.map(() => 1),
+      state.map.terrain.map(() => 1),
+    ];
+    state.entities = state.entities.filter((e) => e.kind === "headquarters");
+    const ships = [
+      spawnEntity(state, "gunboat", 1, tileCenter(60, 31)),
+      spawnEntity(state, "gunboat", 1, tileCenter(61, 31)),
+    ];
+    return { state, ships };
+  }
+
+  it("sends them to water from which they can hit something it has seen, not to the bank nearest the base", () => {
+    const { state, ships } = fleet();
+    // A Harvester on the bank of the main river, in reach of the water beside it.
+    const prey = spawnEntity(state, "harvester", 0, tileCenter(25, 30));
+    const position = firingPosition(state, 1, ships);
+    expect(position, "a position").toBeTruthy();
+    expect(
+      navigable(
+        state,
+        Math.floor(position!.point.x / TILE),
+        Math.floor(position!.point.y / TILE),
+      ),
+    ).toBe(true);
+    expect(
+      Math.hypot(position!.point.x - prey.x, position!.point.y - prey.y),
+    ).toBeLessThanOrEqual(
+      DEFINITIONS.gunboat.range + DEFINITIONS.harvester.radius,
+    );
+    const orders = shipOrders(state, 1, ships, headquarters(state, 0)!);
+    expect(orders).toHaveLength(1);
+    expect(orders[0]).toMatchObject({
+      type: "attack-move",
+      entityIds: ships.map((s) => s.id),
+    });
+  });
+
+  it("patrols the river when nothing it has seen is in reach of the water, instead of sitting on a bank", () => {
+    const { state, ships } = fleet();
+    // Only the headquarters of the player remains: 20 tiles from the water.
+    const enemy = headquarters(state, 0)!;
+    expect(firingPosition(state, 1, ships)).toBeUndefined();
+    const orders = shipOrders(state, 1, ships, enemy);
+    expect(orders).toHaveLength(1);
+    const order = orders[0]!;
+    expect(order.type).toBe("patrol");
+    if (order.type !== "patrol") return;
+    expect(
+      navigable(
+        state,
+        Math.floor(order.destination.x / TILE),
+        Math.floor(order.destination.y / TILE),
+      ),
+    ).toBe(true);
+    // Ships already patrolling are left alone.
+    for (const ship of ships)
+      ship.order = {
+        type: "patrol",
+        origin: { x: ship.x, y: ship.y },
+        destination: order.destination,
+        returning: false,
+      };
+    expect(shipOrders(state, 1, ships, enemy)).toEqual([]);
+  });
+
+  it("does not repeat an order the ships already follow", () => {
+    const { state, ships } = fleet();
+    spawnEntity(state, "harvester", 0, tileCenter(25, 30));
+    const first = shipOrders(state, 1, ships, headquarters(state, 0)!)[0]!;
+    if (first.type !== "attack-move")
+      throw new Error("expected an attack-move");
+    for (const ship of ships)
+      ship.order = { type: "attack-move", destination: first.destination };
+    expect(shipOrders(state, 1, ships, headquarters(state, 0)!)).toEqual([]);
+  });
+
+  it("finds and shoots a unit on the river bank over a match, with its ships", () => {
+    const state = createGame(1);
+    const hq = headquarters(state, 0)!;
+    hq.health = hq.maxHealth = 1e9;
+    // A Tank of the player's that stays on the bank of the river's middle.
+    const tank = spawnEntity(state, "tank", 0, tileCenter(25, 30));
+    tank.nextAttack = Number.MAX_SAFE_INTEGER;
+    const ai = new SkirmishOpponent();
+    let hitByShip = false;
+    for (
+      let t = 0;
+      t < 9000 && state.outcome === "playing" && !hitByShip;
+      t++
+    ) {
+      for (const c of ai.commands(state, 1)) submitCommand(state, c);
+      step(state);
+      hitByShip = state.events.some(
+        (e) =>
+          e.type === "shot" &&
+          e.hit?.shooterKind === "gunboat" &&
+          e.hit.targetId === tank.id,
+      );
+    }
+    expect(hitByShip, "a Gunboat shot the Tank").toBe(true);
   }, 60_000);
 });

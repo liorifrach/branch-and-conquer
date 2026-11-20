@@ -18,6 +18,8 @@ import {
 } from "@bac/simulation";
 
 import { navyPlan } from "./navy";
+
+export { firingPosition, shipOrders } from "./navy";
 import {
   planDefense,
   desiredTankCount,
