@@ -63,7 +63,7 @@ const ROLES: Partial<Record<EntityKind, string>> = {
   "shielded-sentinel":
     "A durable Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
   aircraft:
-    "A heavy gunship that flies over rocks, buildings and ground units and fires rocket salvos that also hit the enemies next to its target. It hits ground targets only and hunts Tanks well. Infantry rifles cannot reach it: only Tanks and Turrets can shoot it down, and mines and airstrikes miss it. When it is shot down it spins to the ground, and the falling wreck damages everything beneath it, yours included.",
+    "A heavy gunship that flies over rocks, buildings and ground units and fires rocket salvos that also hit the enemies next to its target. It hunts Tanks well, and fights other flyers with a weaker chin gun. Infantry rifles cannot reach it: only Tanks, Turrets and other helicopters can shoot it down, and mines and airstrikes miss it. When it is shot down it spins to the ground, and the falling wreck damages everything beneath it, yours included.",
   artillery:
     "A mobile siege gun that can hit the enemy base from friendly territory. Right-click an enemy to prioritize it during the long reload cycle.",
   medic:

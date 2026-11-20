@@ -73,7 +73,10 @@ export function fireShot(
           ? "absorbed"
           : "broken",
   });
-  if (def.splash) splashShot(state, attacker, target, def.splash, observer);
+  // The splash belongs to the main weapon; a secondary anti-air gun's shot
+  // at a flyer does not splash.
+  if (def.splash && !(def.airDamagePercent !== undefined && isAirborne(target)))
+    splashShot(state, attacker, target, def.splash, observer);
 }
 
 /**

@@ -383,3 +383,56 @@ describe("content validation of the splash and crash rules", () => {
     ).toThrow("Invalid turret.crash");
   });
 });
+
+describe("air-to-air: the chin gun (#328 phase 2)", () => {
+  it("deals a reduced share of the damage to a flyer, and full rockets to the ground", () => {
+    const s = emptyGame();
+    const heli = place(s, "aircraft", 0, 10, 10);
+    const enemy = place(s, "aircraft", 1, 12, 10);
+    const tank = place(s, "tank", 1, 12, 12);
+    const air = Math.floor((HELI.damage * HELI.airDamagePercent! + 50) / 100);
+    expect(shotDamage(s, heli, enemy)).toBe(air);
+    expect(shotDamage(s, heli, enemy)).toBeLessThan(shotDamage(s, heli, tank));
+  });
+
+  it("does not splash when it shoots a flyer", () => {
+    const s = emptyGame();
+    const enemy = place(s, "aircraft", 1, 20, 12);
+    enemy.maxHealth = enemy.health = 100000;
+    enemy.nextAttack = Number.MAX_SAFE_INTEGER;
+    const wingman = place(s, "aircraft", 1, 21, 12);
+    wingman.nextAttack = Number.MAX_SAFE_INTEGER;
+    const below = place(s, "soldier", 1, 20, 13);
+    below.nextAttack = Number.MAX_SAFE_INTEGER;
+    const heli = place(s, "aircraft", 0, 16, 12);
+    expect(attack(s, heli, enemy).ok).toBe(true);
+    untilFirstShot(s, heli);
+    expect(enemy.health).toBeLessThan(enemy.maxHealth);
+    expect(wingman.health).toBe(wingman.maxHealth);
+    expect(below.health).toBe(below.maxHealth);
+    expect(s.events.some((e) => e.type === "splash-hit")).toBe(false);
+  });
+
+  it("lets two helicopters fight until one is shot down", () => {
+    const s = emptyGame();
+    const a = place(s, "aircraft", 0, 12, 12);
+    const b = place(s, "aircraft", 1, 15, 12);
+    for (let i = 0; i < 60 * TICKS_PER_SECOND; i++) step(s);
+    const alive = [a, b].filter((h) => s.entities.includes(h));
+    expect(alive.length).toBeLessThan(2);
+  });
+
+  it("rejects an anti-air share that is not a percentage or has no air target", () => {
+    const heli = (changes: Record<string, unknown>) => ({
+      ...DEFINITIONS,
+      aircraft: { ...HELI, ...changes },
+    });
+    for (const airDamagePercent of [0, 101, 2.5])
+      expect(() => validateDefinitions(heli({ airDamagePercent }))).toThrow(
+        "Invalid aircraft.airDamagePercent",
+      );
+    expect(() => validateDefinitions(heli({ targets: ["ground"] }))).toThrow(
+      "Invalid aircraft.airDamagePercent",
+    );
+  });
+});

@@ -35,6 +35,9 @@ export const aircraftDefinition: UnitDefinition = {
   // under it, friend or foe.
   crash: { ticks: 30, damage: 60, tileRadius: 1 },
   layer: "air",
-  targets: ["ground"],
+  // Rockets for the ground; against another flyer it fires its chin gun for
+  // 60% of the damage and no splash (#328 phase 2: helicopters fight in the air).
+  targets: ["ground", "air"],
+  airDamagePercent: 60,
   evadesAirstrikes: true,
 };

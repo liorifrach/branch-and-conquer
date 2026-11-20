@@ -49,10 +49,14 @@ export class EffectsRenderer {
     const flyers = state.entities.some((e) => altitudeOf(e.kind) > 0);
     for (const event of state.events) {
       const age = state.tick - event.tick;
+      const targetLift = targetLiftOf(
+        event,
+        this.kinds,
+        state.entities,
+        flyers,
+      );
       const x = event.to.x * scale,
-        y =
-          event.to.y * scale -
-          targetLiftOf(event, this.kinds, state.entities, flyers);
+        y = event.to.y * scale - targetLift;
       const shooter =
         event.type === "shot" ? this.kinds.get(event.entityId) : undefined;
       const shooterLift = shooterLiftOf(event, this.kinds);
@@ -61,8 +65,12 @@ export class EffectsRenderer {
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "artillery";
       const heavy =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "heavy";
+      // Rockets are for the ground; at a flyer the helicopter's chin gun
+      // fires, drawn as an ordinary light tracer.
       const rocket =
-        shooter !== undefined && PRESENTATION[shooter]?.tracer === "rocket";
+        shooter !== undefined &&
+        PRESENTATION[shooter]?.tracer === "rocket" &&
+        targetLift === 0;
       if (event.type === "splash-hit") {
         // A victim's blast goes off when the rockets arrive, not on the
         // damage tick, so it matches the drawn impact.
