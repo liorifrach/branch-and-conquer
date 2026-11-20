@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { DEFINITIONS } from "../../packages/content/src/index";
 import { TICKS_PER_SECOND } from "../../packages/shared/src/index";
 
-test("queued units display cumulative time and recalculate after cancellation", async ({
+test("shows cumulative queue times and updates after cancellation", async ({
   page,
 }) => {
   await page.goto("/");
@@ -68,7 +68,7 @@ test("queued units display cumulative time and recalculate after cancellation", 
   await expect(statuses).toHaveText(afterCancel);
 });
 
-test("a finished unit blocked at the HQ exit never promises later completion", async ({
+test("blocked exits do not promise later completion", async ({
   page,
 }) => {
   await page.goto("/");
