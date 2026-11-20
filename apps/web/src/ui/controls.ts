@@ -68,6 +68,17 @@ export function bindControls(battle: BattleScene): void {
   bindReturnCargoButton();
   $("attack-move").addEventListener("click", toggleAttackMove);
   $("patrol").addEventListener("click", togglePatrol);
+  $("sniper-priority").addEventListener("change", () => {
+    const selected = view.selected;
+    if (selected.length !== 1) return;
+    const tower = view.state.entities.find(
+      (e) => e.id === selected[0] && e.owner === 0 && e.kind === "sniper-tower",
+    );
+    if (!tower) return;
+    const priority = $<HTMLSelectElement>("sniper-priority").value;
+    if (priority === "nearest" || priority === "light" || priority === "heavy")
+      issue({ type: "sniper-priority", buildingId: tower.id, priority });
+  });
   bindProductionGroups();
   bindProductionDetail();
   for (const kind of UNIT_KINDS)
