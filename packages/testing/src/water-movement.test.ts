@@ -214,4 +214,29 @@ describe("a Gunboat in a fight", () => {
     // It fired from the water without moving onto land.
     expect([WATER, BRIDGE]).toContain(terrainAt(state, ship));
   });
+
+  it("fights across a bridge: a ship under the deck and a Sentinel on it are both ground-layer targets for each other", () => {
+    const state = river();
+    // The ship sails under the first bridge tile, the Sentinel stands on the second.
+    const ship = spawnEntity(state, "gunboat", 0, tileCenter(26, 8));
+    const soldier = spawnEntity(state, "soldier", 1, tileCenter(26, 7));
+    expect(terrainAt(state, ship)).toBe(BRIDGE);
+    expect(terrainAt(state, soldier)).toBe(BRIDGE);
+    for (const [shooter, target] of [
+      [ship, soldier],
+      [soldier, ship],
+    ] as const)
+      expect(
+        submitCommand(state, {
+          type: "attack",
+          playerId: shooter.owner,
+          tick: state.tick,
+          entityIds: [shooter.id],
+          targetId: target.id,
+        }).ok,
+      ).toBe(true);
+    for (let t = 0; t < 120; t++) step(state);
+    expect(soldier.health).toBeLessThan(DEFINITIONS.soldier.health);
+    expect(ship.health).toBeLessThan(DEFINITIONS.gunboat.health);
+  });
 });

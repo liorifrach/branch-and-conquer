@@ -50,6 +50,7 @@ export {
   siteCheck,
   underConstruction,
 } from "./buildings/placement";
+export { reachableWater } from "./buildings/water-body";
 export {
   repairCheck,
   repairCooldownRemaining,

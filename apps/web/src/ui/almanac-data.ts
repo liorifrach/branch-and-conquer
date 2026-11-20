@@ -201,7 +201,7 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
     details.push({ label: "Build radius", value: `${radius} tiles` });
     note =
       kind === "port"
-        ? `Build it on open ground that touches water, a river bank within ${radius} tiles of your headquarters and on ground you have explored. It trains ships, which sail only on water and under bridges.`
+        ? `Build it on open ground that touches water, a river bank within ${radius} tiles of your headquarters and on ground you have explored. It trains ships, which sail only on water and under bridges, and only on the water joined to the Port: a ship cannot leave its lake or canal, and the placement hint says how many water tiles its ships can reach.`
         : `Build it on open ground within ${radius} tiles of your headquarters, keeping ${HEADQUARTERS_CLEARANCE_TILES} tiles clear around the headquarters so units can leave it.`;
   }
 

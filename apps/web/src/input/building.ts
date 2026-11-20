@@ -7,7 +7,7 @@ function siteHint(kind: ConstructibleKind): string {
     ? "Choose a site for the Port on a river bank. Escape or right click cancels."
     : `Choose a site for the ${DEFINITIONS[kind].name} near your headquarters. Escape or right click cancels.`;
 }
-import { buildReadiness, siteCheck } from "@bac/simulation";
+import { buildReadiness, reachableWater, siteCheck } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { enterTargeting, registerTargeting } from "./targeting";
 
@@ -56,6 +56,21 @@ export function togglePlacement(kind: ConstructibleKind): void {
   view.message = siteHint(kind);
 }
 
+/**
+ * What a Port's ships will be able to reach from a site. Ships stay on the
+ * water joined to the site, so a small lake or canal is said to be a trap.
+ */
+function reachNote(kind: ConstructibleKind, tileX: number, tileY: number) {
+  if (kind !== "port") return "";
+  const tiles = reachableWater(view.state, tileX, tileY);
+  return tiles < SMALL_WATER_TILES
+    ? ` Its ships stay in this small lake of ${tiles} water tiles.`
+    : ` Its ships can sail ${tiles} water tiles from here.`;
+}
+
+/** Below this, the water is a lake or canal that does not lead anywhere. */
+const SMALL_WATER_TILES = 100;
+
 /** Tracks the pointer so the preview and status line follow it. */
 export function updatePlacementHover(world: Point | undefined): void {
   if (!world) {
@@ -70,7 +85,7 @@ export function updatePlacementHover(world: Point | undefined): void {
   if (!kind) return;
   const site = siteCheck(view.state, 0, kind, tileX, tileY);
   const message = site.ok
-    ? `Left click to build the ${DEFINITIONS[kind].name}.`
+    ? `Left click to build the ${DEFINITIONS[kind].name}.${reachNote(kind, tileX, tileY)}`
     : site.reason;
   if (
     hover?.tileX !== tileX ||

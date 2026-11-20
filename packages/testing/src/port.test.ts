@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   BUILD_RADIUS_TILES,
   DEFINITIONS,
+  POPULATION_LIMIT,
   PORT_RADIUS_TILES,
   QUEUE_LIMIT,
   tileCenter,
@@ -11,6 +12,7 @@ import {
   headquarters,
   hashState,
   navigable,
+  reachableWater,
   restore,
   serialize,
   siteCheck,
@@ -351,5 +353,150 @@ describe("a remote Port site reveals nothing the player has not seen", () => {
         tileY: site.y,
       });
     expect(ask(hiddenMine)).toEqual(ask(clean));
+  });
+});
+
+describe("the headquarters and a Port share one economy and keep their own queues", () => {
+  const produce = (
+    state: GameState,
+    producerId: number,
+    kind: "gunboat" | "soldier" | "tank",
+  ) =>
+    submitCommand(state, {
+      type: "produce",
+      playerId: 0,
+      tick: state.tick,
+      headquartersId: producerId,
+      kind,
+    });
+  const cancel = (
+    state: GameState,
+    producerId: number,
+    productionId?: number,
+  ) =>
+    submitCommand(state, {
+      type: "cancel",
+      playerId: 0,
+      tick: state.tick,
+      headquartersId: producerId,
+      ...(productionId === undefined ? {} : { productionId }),
+    });
+
+  it("reserves credits for orders accepted in the same tick, whichever building they are for", () => {
+    const state = field();
+    const port = finishedPort(state);
+    const hq = headquarters(state, 0)!;
+    // Enough for the Tank and a Gunboat but one credit short of a second Gunboat.
+    state.players[0].credits =
+      DEFINITIONS.tank.cost + DEFINITIONS.gunboat.cost + 1;
+    expect(produce(state, hq.id, "tank")).toEqual({ ok: true });
+    expect(produce(state, port.id, "gunboat")).toEqual({ ok: true });
+    expect(produce(state, port.id, "gunboat")).toEqual({
+      ok: false,
+      reason: "Not enough credits.",
+    });
+    step(state);
+    expect(state.players[0].credits).toBe(1);
+    expect(hq.queue).toHaveLength(1);
+    expect(port.queue).toHaveLength(1);
+  });
+
+  it("counts pending orders against each building's own queue limit", () => {
+    const state = field();
+    const port = finishedPort(state);
+    const hq = headquarters(state, 0)!;
+    // All accepted in one tick, before any of them reaches a queue.
+    for (let i = 0; i < QUEUE_LIMIT; i++)
+      expect(produce(state, port.id, "gunboat")).toEqual({ ok: true });
+    expect(produce(state, port.id, "gunboat").ok).toBe(false);
+    expect(produce(state, hq.id, "soldier")).toEqual({ ok: true });
+  });
+
+  it("counts the units waiting at every building, and the pending orders, against the population limit", () => {
+    const state = field();
+    const port = finishedPort(state);
+    const hq = headquarters(state, 0)!;
+    const room = 3;
+    for (let i = 0; i < POPULATION_LIMIT - room; i++)
+      spawnEntity(state, "soldier", 0, tileCenter(2 + (i % 30), 2 + (i >> 5)));
+    // One queued at the Port, one at the headquarters, one pending: full.
+    expect(produce(state, port.id, "gunboat")).toEqual({ ok: true });
+    step(state);
+    expect(produce(state, hq.id, "soldier")).toEqual({ ok: true });
+    step(state);
+    expect(produce(state, hq.id, "soldier")).toEqual({ ok: true });
+    expect(produce(state, port.id, "gunboat")).toEqual({
+      ok: false,
+      reason: "Unit capacity reached.",
+    });
+  });
+
+  it("cancels a queued job by its id, and ids stay the same when the queue moves", () => {
+    const state = field();
+    const port = finishedPort(state);
+    const hq = headquarters(state, 0)!;
+    for (let i = 0; i < 3; i++) produce(state, port.id, "gunboat");
+    produce(state, hq.id, "soldier");
+    step(state);
+    const ids = port.queue.map((item) => item.id);
+    expect(new Set(ids).size).toBe(3);
+    const [first, second, third] = ids as [number, number, number];
+    // An id that belongs to the other building's queue is not accepted here.
+    const soldierJob = hq.queue[0]!.id;
+    expect(cancel(state, port.id, soldierJob)).toEqual({
+      ok: false,
+      reason: "That unit is no longer in the production queue.",
+    });
+    // Cancelling the middle job removes exactly that one and refunds it.
+    const credits = state.players[0].credits;
+    expect(cancel(state, port.id, second).ok).toBe(true);
+    step(state);
+    expect(port.queue.map((item) => item.id)).toEqual([first, third]);
+    expect(state.players[0].credits).toBe(credits + DEFINITIONS.gunboat.cost);
+    // When the first ship is finished, the remaining job keeps its id.
+    for (let t = 0; t < DEFINITIONS.gunboat.buildTicks + 2; t++) step(state);
+    expect(port.queue.map((item) => item.id)).toEqual([third]);
+    expect(cancel(state, port.id, second).ok).toBe(false);
+    // The old command shape, without an id, still cancels the last job.
+    expect(cancel(state, port.id).ok).toBe(true);
+    step(state);
+    expect(port.queue).toHaveLength(0);
+  });
+
+  it("keeps the headquarters command shape: a legacy produce and cancel work as before", () => {
+    const state = field();
+    const hq = headquarters(state, 0)!;
+    const credits = state.players[0].credits;
+    expect(produce(state, hq.id, "soldier")).toEqual({ ok: true });
+    step(state);
+    expect(hq.queue).toHaveLength(1);
+    expect(cancel(state, hq.id).ok).toBe(true);
+    step(state);
+    expect(hq.queue).toHaveLength(0);
+    // The refund is the unbuilt part: one tick of progress is not returned.
+    expect(credits - state.players[0].credits).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("how much water a Port's ships can reach", () => {
+  it("counts the whole connected network on Verdant Divide, and only the lake on Copper Spring", () => {
+    const verdant = field();
+    const bank = banks(verdant).find((b) => b.reach <= PORT_RADIUS_TILES)!;
+    const river = reachableWater(verdant, bank.x, bank.y);
+    // Both canals are joined to the river, so the network is the biggest on the map.
+    expect(river).toBeGreaterThan(300);
+    for (const other of banks(verdant).filter(
+      (b) => b.reach <= PORT_RADIUS_TILES,
+    ))
+      expect(reachableWater(verdant, other.x, other.y)).toBe(river);
+
+    const copper = createGame(1, "copper-spring");
+    const shore = banks(copper)[0]!;
+    expect(reachableWater(copper, shore.x, shore.y)).toBe(60);
+  });
+
+  it("is zero where no water touches the tile", () => {
+    const state = field();
+    expect(reachableWater(state, 2, 2)).toBe(0);
   });
 });

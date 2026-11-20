@@ -143,7 +143,9 @@ test("build a Port on a river bank, train a Gunboat there, and it sails on the w
   await expect(message(page)).toHaveText("Build a port on a river bank.");
   const bank = await tilePoint(page, site.x, site.y);
   await page.mouse.move(bank.x, bank.y);
-  await expect(message(page)).toHaveText("Left click to build the Port.");
+  await expect(message(page)).toHaveText(
+    /^Left click to build the Port\. Its ships can sail \d+ water tiles from here\.$/,
+  );
   await capture(page, info, "port-preview.png");
 
   // Place it, then let it finish.
