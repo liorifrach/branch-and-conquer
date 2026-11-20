@@ -8,6 +8,7 @@ import { resolveMines } from "./systems/mines";
 import { resolveAirstrikes } from "./systems/airstrikes";
 import { resolveWrecks } from "./systems/crashes";
 import { resolveRepairs } from "./buildings/repair";
+import { resolveSupplyDrops } from "./systems/supply-drops";
 import { revealVision } from "./systems/vision";
 
 export function step(state: GameState, observer?: DamageObserver): void {
@@ -24,6 +25,7 @@ export function step(state: GameState, observer?: DamageObserver): void {
   resolveMines(state, observer);
   resolveAirstrikes(state, observer);
   resolveWrecks(state, observer);
+  resolveSupplyDrops(state);
   revealVision(state);
   resolveOutcome(state);
   state.events = state.events.filter((e) => state.tick - e.tick < 40);
