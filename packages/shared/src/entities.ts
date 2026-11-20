@@ -31,6 +31,9 @@ export type WeaponClass = "rifle" | "cannon";
 /** How a piece's armor reduces or amplifies incoming shots. */
 export type ArmorClass = "light" | "heavy" | "structure";
 
+/** Optional player-selected fire priority for Sniper Towers. */
+export type SniperTargetPriority = "nearest" | "light" | "heavy";
+
 export interface UnitDefinition {
   name: string;
   description: string;
@@ -108,6 +111,8 @@ export interface Entity extends Point {
   pathGoal: string;
   blockedTicks: number;
   nextAttack: number;
+  /** Missing means nearest (compatible with old match snapshots). */
+  sniperTargetPriority?: SniperTargetPriority;
   facing: number;
   cargo: number;
   harvestProgress: number;
