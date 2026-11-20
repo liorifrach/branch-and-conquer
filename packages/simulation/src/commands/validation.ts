@@ -23,6 +23,7 @@ import { escortTarget } from "../entities";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
+import { canTarget } from "../targeting";
 import { repairCheck } from "../buildings/repair";
 import { canObserve } from "../observation";
 import { researchCheck } from "../research";
@@ -232,6 +233,8 @@ export function validateCommand(
         ok: false,
         reason: "Select an enemy Tank or infantry unit for the drone.",
       };
+    if (units.some((e) => !canTarget(e!, target)))
+      return { ok: false, reason: "Selected units cannot hit that target." };
   }
   if (
     c.type === "harvest" &&

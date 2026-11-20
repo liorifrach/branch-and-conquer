@@ -2,7 +2,7 @@ import type Phaser from "phaser";
 import type { GameState } from "@bac/shared";
 import { entityTexture } from "../art";
 import { DEFINITIONS, domainOf } from "@bac/content";
-import { PRESENTATION } from "../art/presentation";
+import { altitudeOf, PRESENTATION } from "../art/presentation";
 import { droneFlightPose, drawDroneShadow } from "./drone-flight";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
@@ -18,6 +18,8 @@ import { orient } from "./orientation";
 import { drawPortPier } from "./port";
 
 const SHIELD_BREAK_TICKS = 10;
+/** Flyers sort above the overlay layer (depth 10000), so nothing hides them. */
+const AIR_DEPTH = 20000;
 /**
  * Ships sail just below the bridge decks (depth 0, see TerrainRenderer) and
  * above the ground texture, so a ship under a bridge is hidden by its deck.
@@ -105,11 +107,18 @@ export class EntityRenderer {
       const x = (previous.x + (entity.x - previous.x) * interpolation) * scale,
         y = (previous.y + (entity.y - previous.y) * interpolation) * scale;
       const size = sheet?.displaySize ?? PRESENTATION[entity.kind].displaySize;
+      // A flyer's body is lifted off its ground position and drawn above
+      // everything on the ground, including the overlay layer's shadows.
+      const lift = altitudeOf(entity.kind);
       sprite
-        .setPosition(x, y)
+        .setPosition(x, y - lift)
         .setDisplaySize(size, size)
         .setDepth(
-          domainOf(entity.kind) === "water" ? SHIP_DEPTH + y * 1e-6 : y,
+          lift > 0
+            ? AIR_DEPTH + y
+            : domainOf(entity.kind) === "water"
+              ? SHIP_DEPTH + y * 1e-6
+              : y,
         );
       const hit = hits.get(entity.id);
       if (hit) {
@@ -118,10 +127,10 @@ export class EntityRenderer {
           const angle = hit.angle;
           sprite.setPosition(
             x + Math.cos(angle) * shift,
-            y + Math.sin(angle) * shift,
+            y - lift + Math.sin(angle) * shift,
           );
         }
-        drawRifleHit(g, x, y, hit, reduced);
+        drawRifleHit(g, x, y - lift, hit, reduced);
         hits.delete(entity.id);
       }
       if (entity.kind === "soldier") {
@@ -157,6 +166,11 @@ export class EntityRenderer {
       const radius = PRESENTATION[entity.kind].selectionRadius;
       // A baked sprite is anchored at its position; flat sprites are centered on it.
       const ringY = sheet ? y : y + radius * 0.35;
+      if (lift > 0) {
+        // The ground shadow shows where the flyer really is.
+        g.fillStyle(0x06100e, 0.5);
+        g.fillEllipse(x, ringY, radius * 2, radius * 0.85);
+      }
       if (teamMarkerZoom !== null)
         drawBattlefieldTeamMarker(
           g,
@@ -209,6 +223,11 @@ export class EntityRenderer {
         ring.strokeEllipse(x, ringY, radius * 2, radius * 0.85);
         ring.fillStyle(0xd1e6a4, 0.9);
         ring.fillCircle(x, ringY + radius * 0.43, 2);
+        if (lift > 0) {
+          // Join the ground ring to the raised body.
+          g.lineStyle(1, 0xbad787, 0.5);
+          g.lineBetween(x, ringY, x, y - lift);
+        }
         if (
           entity.order.type === "move" ||
           entity.order.type === "attack-move"
@@ -218,7 +237,7 @@ export class EntityRenderer {
           const activeColor =
             entity.order.type === "attack-move" ? 0xf4976c : 0xbad787;
           g.lineStyle(1, activeColor, 0.28);
-          g.lineBetween(x, y, prevX, prevY);
+          g.lineBetween(x, y - lift, prevX, prevY);
           const waypoints = entity.waypoints ?? [];
           if (waypoints.length) {
             g.fillStyle(activeColor, 0.55);
@@ -248,9 +267,19 @@ export class EntityRenderer {
       ) {
         const building = isBuilding(entity);
         const width = building ? 32 : entity.kind === "tank" ? 36 : 27;
-        const barOriginY = entity.kind === "anti-tank-drone" ? sprite.y : y;
+        // The Drone positions its own body (see droneFlightPose); an Aircraft
+        // is lifted by its altitude.
+        const barOriginY =
+          entity.kind === "anti-tank-drone" ? sprite.y : y - lift;
         const barY =
-          barOriginY - (sheet ? sheet.height + 6 : building ? 30 : 20);
+          barOriginY -
+          (sheet
+            ? sheet.height + 6
+            : lift > 0
+              ? size / 2 + 4
+              : building
+                ? 30
+                : 20);
         g.fillStyle(0x0a1715, 0.9);
         g.fillRect(
           x - width / 2 - 1,

@@ -3,6 +3,7 @@ import type { CommandResult, Entity, GameState, Point } from "@bac/shared";
 import { tileOf } from "../buildings/occupancy";
 import { setOrder } from "../orders";
 import { canStand, findPath } from "../pathfinding";
+import { isAirborne } from "../targeting";
 
 function patrolUnits(units: (Entity | undefined)[]): Entity[] {
   return units.filter(
@@ -22,13 +23,18 @@ function canReach(
   units: Entity[],
   destination: Point,
 ): boolean {
+  // A flyer ignores terrain and keeps no path, so only ground units need a
+  // walkable destination they can route to (as with a move order).
+  const ground = units.filter((unit) => !isAirborne(unit));
+  if (!ground.length) return true;
   const { tileX, tileY } = tileOf(destination);
-  return units.every(
-    (unit) =>
-      canStand(state, domainOf(unit.kind), tileX, tileY) &&
-      findPath(state, unit, destination, undefined, domainOf(unit.kind))
-        .length > 0,
-  );
+  return ground.every((unit) => {
+    const domain = domainOf(unit.kind);
+    return (
+      canStand(state, domain, tileX, tileY) &&
+      findPath(state, unit, destination, undefined, domain).length > 0
+    );
+  });
 }
 
 export function validatePatrol(
