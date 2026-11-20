@@ -1,9 +1,5 @@
 import { pieceStatsText } from "./piece-stats";
-import {
-  type Production,
-  type GameState,
-  type Entity,
-} from "@bac/shared";
+import { type Production, type GameState, type Entity } from "@bac/shared";
 import { productionRefund, validateCommand } from "@bac/simulation";
 import { DEFINITIONS, UNIT_KINDS, QUEUE_LIMIT } from "@bac/content";
 import { view } from "../game/session";
@@ -93,8 +89,9 @@ export class ProductionPanel {
         row = createQueueRow(item.id);
         this.rows.set(item.id, row);
       }
-      // Preserve the current queue order if existing entries are rearranged.
-      queue.append(row.element);
+      // Preserve queue order without moving unchanged DOM rows every frame.
+      if (queue.children[index] !== row.element)
+        queue.insertBefore(row.element, queue.children[index] ?? null);
       const name = DEFINITIONS[item.kind].name;
       const refund = productionRefund(item);
       row.number.textContent = String(index + 1).padStart(2, "0");
