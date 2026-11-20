@@ -63,6 +63,18 @@ Armor and damage types scale every shot from a unit or defense. Each definition 
 
 Destroying the opposing headquarters ends the match. If both headquarters are removed in the same tick, the result is a draw.
 
+### Adaptive skirmish opponent
+
+The opponent uses the same filtered observation and legal commands as the
+player. Before the regular assault, it may send a force through a reachable
+flank within its scout's current sight when few observed defenders cover that
+flank. The map's walkable routes determine which flanks are eligible. A threat
+near headquarters calls up to two nearby units back to the rally area. A
+threat near a Harvester instead prompts an escort order. The rest can still
+launch a scheduled assault if enough fighters remain.
+Observed heavy armor can increase the target Tank count. Strategy decisions
+depend only on the current match state, so saved games need no separate AI state.
+
 ## Buildings
 
 Buildings are entities whose definition has `category: "building"`. They occupy a square footprint of tiles, block movement, can be attacked and destroyed, and do not count toward the population limit. Airstrikes damage every building except the headquarters on any tile of its footprint (`occupiesTile`); mines only trigger on units. The headquarters is the map-placed building; players place others with the `build` command.
@@ -86,7 +98,7 @@ Placement is limited to `BUILD_RADIUS_TILES` of the owner's headquarters and kee
 
 ## Navigation
 
-The 72×48 map uses deterministic Manhattan A* shortest paths on a uniform-cost grid. Rock ridges, water, forests, and building footprints block movement; bridges are passable for movement but block construction. Mobile units use circular occupancy, deterministic sidesteps, and periodic rerouting around occupied tiles. Group orders spread destinations.
+The 72×48 map uses deterministic A\* shortest paths (`pathfinding.ts`) with eight directions: a straight step costs 10 and a diagonal 14, with an octile estimate, and ties break by estimated cost, then distance to goal, then tile index. A diagonal step needs both tiles beside it walkable (and unoccupied when rerouting around units), so paths never cut a rock, building or unit corner and reach exactly the tiles straight steps reach. Speed is the same in every direction. Rock ridges, water, forests, and building footprints block movement; bridges are passable for movement but block construction. Building footprints are marked once per search, and the search reuses its arrays between calls. Mobile units use circular occupancy, deterministic sidesteps, and periodic rerouting around occupied tiles. Group orders spread destinations. `passesThrough` (`systems/movement.ts`) is the one exception to unit collision: a Harvester always passes its own side's Harvesters, and passes its own side's other units only while its `blockedTicks` is at `HARVESTER_UNSTICK_TICKS` (10) or more. `blockedTicks` counts ticks whose forward step was refused, including ticks the unit sidestepped or backed off instead. A successful forward step leaves it unchanged, except that a Harvester holding the permission resets it to 0 once that step leaves it clear of all its own other units, so the next group of them blocks it again. It also resets on a new order or a replan (new destination tile, empty path, or 20 blocked ticks). Buildings, enemy units and all other movers always block, and building placement, production exits and rally slots ignore the rule. A unit that already overlaps another, such as a Sentinel a stopped Harvester is still passing, may always step away from it but never deeper, so neither is ever stuck.
 
 This implementation has limits worth considering when proposing navigation work: it has no formation planner, routes can be inefficient in dense traffic, and an open tile in a disconnected area can remain unreachable until the order is replaced or stopped. Move and attack-move orders aimed at impassable terrain (rock, water, forest) or a building footprint resolve to a nearby open tile by shortest Euclidean ring distance and complete there. Establish a reproducible scenario before treating a particular interaction as a confirmed defect.
 

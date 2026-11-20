@@ -35,6 +35,11 @@ interface EntityPresentation {
   altitude?: number;
   /** Its destruction leaves a rising plume of smoke (vehicles and buildings). */
   wreckSmoke?: boolean;
+  /**
+   * Drawn from the side, facing right: kept upright and mirrored to face west
+   * instead of rotated by its facing (see `rendering/orientation.ts`).
+   */
+  sideView?: true;
 }
 
 /** How high an entity kind's body is drawn above its position, in screen pixels. */
@@ -95,6 +100,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     symbol: "◉",
     tracer: "artillery",
     wreckSmoke: true,
+    sideView: true,
   },
   medic: {
     draw: drawMedic,

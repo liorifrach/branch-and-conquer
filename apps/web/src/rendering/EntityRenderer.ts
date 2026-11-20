@@ -13,6 +13,7 @@ import { HarvesterCargo } from "./harvester-cargo";
 import { drawHealAura, drawHealerBadge } from "./heal-aura";
 import { drawBattlefieldTeamMarker } from "./team-markers";
 import { settings } from "../settings";
+import { orient } from "./orientation";
 
 const SHIELD_BREAK_TICKS = 10;
 /** Flyers sort above the overlay layer (depth 10000), so nothing hides them. */
@@ -117,7 +118,7 @@ export class EntityRenderer {
           sentinelFrame(entity.facing, previous, entity, interpolation),
         );
       } else if (sheet) sprite.setFrame(sheetFrame(entity.kind, entity.facing));
-      else if (!isBuilding(entity)) sprite.setRotation(entity.facing);
+      else if (!isBuilding(entity)) orient(sprite, entity.kind, entity.facing);
       // Sites under construction are drawn faded until they become active.
       sprite.setAlpha(entity.construction > 0 ? 0.55 : 1);
       drawHealAura(ground, state, entity, x, y, interpolation);

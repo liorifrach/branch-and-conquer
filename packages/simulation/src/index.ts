@@ -52,3 +52,4 @@ export {
 } from "./buildings/repair";
 
 export type { DamageObserver } from "./entities";
+export { HARVESTER_UNSTICK_TICKS, passesThrough } from "./systems/movement";
