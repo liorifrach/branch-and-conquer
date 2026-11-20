@@ -78,7 +78,7 @@ describe("shortcut keys", () => {
   });
 
   test.each(["ctrlKey", "metaKey", "altKey"] as const)(
-    "%s + R and + G stay with the browser",
+    "%s keeps production and army shortcuts with the browser",
     (modifier) => {
       expect(shortcutAction(key("KeyR", { [modifier]: true }))).toBeNull();
       expect(shortcutAction(key("KeyG", { [modifier]: true }))).toBeNull();
@@ -124,6 +124,36 @@ describe("production shortcut eligibility", () => {
       ),
     ).toEqual({ ok: false });
   });
+
+  test.each(["tank", "harvester"] as const)(
+    "%s uses the same validation as its production button",
+    (kind) => {
+      const { state, hq, context } = running();
+      expect(productionShortcutDecision(context, kind)).toEqual({ ok: true });
+      state.players[0].credits = DEFINITIONS[kind].cost - 1;
+      const expected = validateCommand(state, {
+        type: "produce",
+        playerId: 0,
+        tick: state.tick,
+        headquartersId: hq.id,
+        kind,
+      });
+      expect(expected.ok).toBe(false);
+      expect(productionShortcutDecision(context, kind)).toEqual({
+        ok: false,
+        reason: (expected as { reason: string }).reason,
+      });
+      expect(
+        productionShortcutDecision({ ...context, selected: [] }, kind),
+      ).toEqual({ ok: false });
+      expect(
+        productionShortcutDecision({ ...context, paused: true }, kind),
+      ).toEqual({
+        ok: false,
+        reason: "Resume the match to produce units.",
+      });
+    },
+  );
 
   test("insufficient credits blocks with the button's validation reason", () => {
     const { state, hq, context } = running();
