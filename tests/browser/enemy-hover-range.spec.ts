@@ -129,8 +129,7 @@ test("enemy Tank upper hull is hoverable beyond its ground hit radius", async ({
     const oy = sheet.origin.y * size;
     let top = size;
     for (let y = 0; y < size && top === size; y++)
-      for (let x = 0; x < size; x++)
-        if (alpha(x, y) > 0) top = y;
+      for (let x = 0; x < size; x++) if (alpha(x, y) > 0) top = y;
     for (let y = 2; y < size - 2; y++)
       for (let x = 2; x < size - 2; x++) {
         const dx = (x - ox) * scale;
@@ -174,17 +173,21 @@ test("enemy Tank upper hull is hoverable beyond its ground hit radius", async ({
   }
 
   await page.mouse.move(center!.x, center!.y);
-  await expect.poll(() => enemyRing(page)).toEqual({
-    range: DEFINITIONS.tank.range,
-    x: tank.x,
-    y: tank.y,
-  });
+  await expect
+    .poll(() => enemyRing(page))
+    .toEqual({
+      range: DEFINITIONS.tank.range,
+      x: tank.x,
+      y: tank.y,
+    });
   await page.mouse.move(hull.x, hull.y);
-  await expect.poll(() => enemyRing(page)).toEqual({
-    range: DEFINITIONS.tank.range,
-    x: tank.x,
-    y: tank.y,
-  });
+  await expect
+    .poll(() => enemyRing(page))
+    .toEqual({
+      range: DEFINITIONS.tank.range,
+      x: tank.x,
+      y: tank.y,
+    });
   await page.mouse.move(ground.x, ground.y);
   await expect.poll(() => enemyRing(page)).toBeNull();
   await page.mouse.move(5, 5);
