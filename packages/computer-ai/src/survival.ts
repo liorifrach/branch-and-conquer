@@ -7,13 +7,14 @@ import {
 } from "@bac/shared";
 import {
   DEFINITIONS,
+  POPULATION_LIMIT,
   QUEUE_LIMIT,
   survivalTargetTile,
   SURVIVAL_UNITS,
   survivalUnitsThrough,
   tileCenter,
 } from "@bac/content";
-import { distance, headquarters, observe } from "@bac/simulation";
+import { distance, headquarters, isUnit, observe } from "@bac/simulation";
 
 /** A unit this close to the target has arrived and fights from there. */
 const ARRIVED = 4 * TILE;
@@ -43,7 +44,14 @@ export class SurvivalOpponent implements OpponentStrategy {
       (c) => c.playerId === playerId && c.type === "produce",
     ).length;
     let ordered = seen.players[playerId].produced + hq.queue.length + pending;
-    let space = QUEUE_LIMIT - hq.queue.length - pending;
+    // Respect the queue and the population limit, as production does.
+    const population = seen.entities.filter(
+      (e) => e.owner === playerId && isUnit(e),
+    ).length;
+    let space = Math.min(
+      QUEUE_LIMIT - hq.queue.length - pending,
+      POPULATION_LIMIT - population - hq.queue.length - pending,
+    );
     const allowed = survivalUnitsThrough(seen.survival?.credited.length ?? 0);
     while (ordered < allowed && space > 0) {
       result.push({

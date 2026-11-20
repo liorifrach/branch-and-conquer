@@ -48,7 +48,7 @@ test("Survival starts from the main menu, counts down the waves and ends on the 
     .toBeGreaterThan(0);
 
   // Clearing every wave wins the run.
-  expect(await advanceClearingWaves(page, 6000)).toBe("blue");
+  expect(await advanceClearingWaves(page, 20_000)).toBe("blue");
   await ui(page.locator("#result-screen")).toBeVisible();
   await expect(page.locator("#result-description")).toHaveText(
     "You survived all 3 waves. The field is yours.",

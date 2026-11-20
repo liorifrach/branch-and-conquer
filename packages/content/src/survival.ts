@@ -21,16 +21,29 @@ export interface SurvivalWave {
 const repeat = (kind: UnitKind, count: number): UnitKind[] =>
   Array<UnitKind>(count).fill(kind);
 
-/** 60 s to build up, then a wave every 60 s, growing and adding a Tank. */
+/**
+ * 60 s to build up, then a wave every 60 s. The waves are large: red builds
+ * them one unit at a time through its normal queue, so later waves keep
+ * arriving as a stream after their budget is credited (the schedule stays
+ * fixed), and at most the population limit of red units exist at once.
+ */
 export const SURVIVAL_WAVES: readonly SurvivalWave[] = Object.freeze([
-  { tick: 60 * TICKS_PER_SECOND, units: repeat("soldier", 4) },
+  { tick: 60 * TICKS_PER_SECOND, units: repeat("soldier", 10) },
   {
     tick: 120 * TICKS_PER_SECOND,
-    units: [...repeat("soldier", 4), ...repeat("shielded-sentinel", 2)],
+    units: [
+      ...repeat("soldier", 20),
+      ...repeat("tank", 5),
+      ...repeat("aircraft", 2),
+    ],
   },
   {
     tick: 180 * TICKS_PER_SECOND,
-    units: [...repeat("soldier", 4), ...repeat("shielded-sentinel", 2), "tank"],
+    units: [
+      ...repeat("soldier", 30),
+      ...repeat("tank", 15),
+      ...repeat("aircraft", 10),
+    ],
   },
 ]);
 

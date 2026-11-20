@@ -96,7 +96,7 @@ describe("Survival wave schedule", () => {
     const first = survivalWaveCost(FIRST),
       second = survivalWaveCost(SECOND),
       third = survivalWaveCost(THIRD);
-    expect(first).toBe(4 * DEFINITIONS.soldier.cost);
+    expect(first).toBe(10 * DEFINITIONS.soldier.cost);
     expect(credits[FIRST.tick - 1]).toBe(0);
     expect(credits[FIRST.tick]).toBe(first);
     expect(credits[SECOND.tick - 1]).toBe(first);
@@ -116,7 +116,11 @@ describe("Survival wave schedule", () => {
     const produced: string[] = [];
     let attackMoves = 0;
     const opponent = new SurvivalOpponent();
-    while (state.tick < THIRD.tick + 1500 && state.outcome === "playing") {
+    while (
+      produced.length < SURVIVAL_UNITS.length &&
+      state.tick < 30_000 &&
+      state.outcome === "playing"
+    ) {
       for (const command of opponent.commands(state, 1)) {
         expect(submitCommand(state, command)).toEqual({ ok: true });
         if (command.type === "attack-move") attackMoves++;
@@ -129,13 +133,24 @@ describe("Survival wave schedule", () => {
           );
       // Keep the player alive so every wave is produced.
       headquarters(state, 0)!.health = headquarters(state, 0)!.maxHealth;
+      // Units already sent at the player are destroyed, so red's population
+      // limit keeps freeing up and every wave is produced.
+      const blue = headquarters(state, 0)!;
+      for (const unit of redUnits(state))
+        if (
+          (unit.order.type === "attack-move" &&
+            unit.order.destination.x === blue.x &&
+            unit.order.destination.y === blue.y) ||
+          Math.hypot(unit.x - blue.x, unit.y - blue.y) < 6000
+        )
+          unit.health = 0;
     }
     expect(produced).toEqual([...SURVIVAL_UNITS]);
     expect(attackMoves).toBeGreaterThan(0);
     // Red spends exactly its budget and never harvests.
     expect(state.players[1].credits).toBe(0);
     expect(state.players[1].gathered).toBe(0);
-  });
+  }, 60_000);
 
   it("starts the next wave on schedule while the previous one is still fighting", () => {
     const state = createGame(2026, undefined, "survival");
@@ -171,15 +186,16 @@ describe("Survival outcome", () => {
   it("is won only after every wave has been delivered and destroyed", () => {
     const state = createGame(2026, undefined, "survival");
     playUntil(state, THIRD.tick, killWaves);
-    // Earlier waves are all dead, but the third has not been credited yet.
+    // Every unit produced so far is dead, but the third wave has not even
+    // been credited, so the run is not won.
     expect(state.outcome).toBe("playing");
-    expect(state.players[1].produced).toBe(
-      FIRST.units.length + SECOND.units.length,
-    );
-    play(state, 1500, new SurvivalOpponent(), killWaves);
+    expect(state.survival!.credited).toHaveLength(2);
+    expect(state.players[1].produced).toBeLessThan(SURVIVAL_UNITS.length);
+    // The large waves are built one unit at a time, so this takes minutes.
+    play(state, 30_000, new SurvivalOpponent(), killWaves);
     expect(state.outcome).toBe("blue");
     expect(state.players[1].produced).toBe(SURVIVAL_UNITS.length);
-  });
+  }, 60_000);
 
   it("does not win while a wave unit waits at a blocked exit, through the next scheduled wave", () => {
     const state = createGame(2026, undefined, "survival");
