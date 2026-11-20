@@ -21,11 +21,12 @@ import { classesStat } from "./selection-classes";
 import { SELECT_ARMY_SHORTCUT } from "../input/action-shortcuts";
 import { cameraControlsMarkup } from "./camera-controls";
 import { idleHarvestersButton } from "./idle-harvesters-button";
+import { tutorialCard } from "./tutorial-card";
 export function mountLayout(root: HTMLElement): void {
   root.innerHTML = `
   <header class="topbar">
     <a class="brand" href="/" aria-label="Branch and Conquer home"><span class="brand-mark" aria-hidden="true">B<span>↗</span></span><span>BRANCH <i>&</i> CONQUER<small>REAL-TIME STRATEGY</small></span></a>
-    <div class="operation"><span class="live-dot"></span> SKIRMISH <span class="divider">/</span> VERDANT DIVIDE</div>
+    <div class="operation"><span class="live-dot"></span> SKIRMISH <span class="divider">/</span> <span id="operation-map"></span></div>
     <div class="resources"><span class="credit-icon" aria-hidden="true">◆</span><strong id="credits">360</strong><span class="credit-label">CREDITS</span><span id="crystal-income" title="Crystal credits delivered in the last 60 seconds of game time">+0/min</span></div>
     <div class="match-clock"><span>TIME</span><span id="match-time" aria-label="Elapsed match time">00:00</span>${gameSpeedBadge()}</div>
     <div class="top-actions">${idleHarvestersButton()}<button id="help" class="icon-button" title="How to play" aria-label="How to play">?</button><button id="audio" class="icon-button" aria-pressed="true" aria-label="Toggle sound" title="Toggle sound">♪</button><button id="pause" class="small-button">Pause <kbd>SPACE</kbd></button></div>
@@ -33,13 +34,14 @@ export function mountLayout(root: HTMLElement): void {
   <main class="command-layout">
     <section class="battlefield" aria-label="Battlefield">
       <div id="game" aria-label="Real-time strategy battlefield"></div>
-      <div class="map-heading"><span class="live-dot"></span><span>VERDANT DIVIDE<small>72 × 48 · FOG OF WAR</small><span id="control-hint" hidden></span></span></div>
+      <div class="map-heading"><span class="live-dot"></span><span><span id="map-name"></span><small id="map-details"></small><span id="control-hint" hidden></span></span></div>
       <div class="battlefield-actions">
         <button id="return-to-results" class="small-button" type="button" title="Return to results (Escape)" hidden>Return to results</button>
         <button class="map-home" id="home" title="Focus headquarters (H)" disabled>⌖ <span>Headquarters</span> <kbd>H</kbd></button>
       </div>
       ${controlGroupBar()}
-      <div class="minimap-panel"><span id="attack-alert" role="status" aria-atomic="true"></span><div class="camera-guide">WASD <span>Pan</span> · SCROLL <span>Zoom</span></div>${cameraControlsMarkup()}<canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the battlefield; unexplored ground is dark. Click or drag to move the camera."></canvas></div>
+      <div class="minimap-panel"><span id="supply-alert" role="status" aria-atomic="true" aria-live="polite" data-state="" data-phase=""></span><span id="attack-alert" role="status" aria-atomic="true"></span><div class="camera-guide">WASD <span>Pan</span> · SCROLL <span>Zoom</span></div>${cameraControlsMarkup()}<canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the battlefield; unexplored ground is dark. Click or drag to move the camera."></canvas></div>
+      ${tutorialCard()}
       <div id="paused-banner" class="paused-banner" hidden>MATCH PAUSED<span>Press Space to resume</span><span class="pause-actions"><button id="restart-match" class="text-button">Restart skirmish</button><button id="pause-settings" class="text-button">Settings</button><button id="pause-almanac" class="text-button">Almanac</button>${fullscreenButton("pause-fullscreen", "text-button")}<button id="pause-menu" class="text-button">Main menu</button></span><span id="restart-note" class="restart-note" role="status" aria-live="polite"></span></div>
     </section>
     <aside class="sidebar" aria-label="Command panel">

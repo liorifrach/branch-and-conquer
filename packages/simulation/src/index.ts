@@ -6,8 +6,20 @@ export { sellCheck, sellRefund, sellSummary } from "./commands/sell";
 export type { SellSummary } from "./commands/sell";
 export { productionRefund } from "./systems/production";
 export { step } from "./step";
+export { canTarget, isAirborne, layerOf } from "./targeting";
 export { airstrikeAvailability } from "./systems/airstrikes";
 export { droneAvailability, dronesReady } from "./systems/drones";
+export {
+  resolveSupplyDrops,
+  restoreSupplyDrop,
+  supplyDropContest,
+  supplyDropPhase,
+} from "./systems/supply-drops";
+export type {
+  SupplyDropContest,
+  SupplyDropPhase,
+} from "./systems/supply-drops";
+export { supplyDropSite } from "./supply-drop-site";
 export { MAX_WAYPOINTS } from "./orders";
 export { serialize, restore, hashState } from "./serialization";
 export { isExplored, revealVision, seesTile } from "./systems/vision";
@@ -30,6 +42,7 @@ export {
   blockedByStructure,
   footprintCovers,
   isBuilding,
+  isGroundUnit,
   isUnit,
   occupiesTile,
   tileOf,

@@ -51,9 +51,11 @@ export type BattleEvent = {
         | "crystal-pickup"
         | "airstrike-impact"
         | "drone-launch"
-        | "drone-impact"
+        | "strike-drone-impact"
         | "drone-down"
         | "intercept"
+        | "drone-impact"
+        | "drone-splash-hit"
         | "heal"
         | "heal-pulse";
     }
@@ -88,6 +90,19 @@ export interface DroneFlight {
   launchTick: number;
 }
 
+/**
+ * An announced or landed supply crate. `holder` is the side that alone has
+ * combat units within the capture radius, and `progress` counts its
+ * consecutive holding ticks.
+ */
+export interface SupplyDrop {
+  tileX: number;
+  tileY: number;
+  landTick: number;
+  holder: PlayerId | null;
+  progress: number;
+}
+
 export interface GameState {
   airstrikes: AirstrikeFlight[];
   drones: DroneFlight[];
@@ -97,6 +112,7 @@ export interface GameState {
    * the player's entities has seen the tile. Exploration is permanent.
    */
   explored: [number[], number[]];
+  supplyDrop: SupplyDrop | null;
   version: 1;
   seed: number;
   randomState: number;

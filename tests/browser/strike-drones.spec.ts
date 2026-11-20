@@ -143,7 +143,9 @@ test("a launch spends the stock, blocks the button with a reason, and explodes o
   await expect
     .poll(
       async () =>
-        (await snapshot(page)).events.some((e) => e.type === "drone-impact"),
+        (await snapshot(page)).events.some(
+          (e) => e.type === "strike-drone-impact",
+        ),
       { timeout: 15_000 },
     )
     .toBe(true);

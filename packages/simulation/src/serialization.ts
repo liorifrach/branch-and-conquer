@@ -4,6 +4,7 @@ import { revealVision, unexplored } from "./systems/vision";
 import { DEFINITIONS } from "@bac/content";
 import { restoreResearch } from "./research";
 import { restoreDrones } from "./systems/drones";
+import { restoreSupplyDrop } from "./systems/supply-drops";
 
 export function serialize(state: GameState): string {
   return JSON.stringify(state);
@@ -135,6 +136,7 @@ export function restore(snapshot: string): GameState {
     throw new Error("Invalid explored tiles");
   restoreResearch(state);
   restoreDrones(state);
+  restoreSupplyDrop(state);
   return state;
 }
 

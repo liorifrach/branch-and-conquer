@@ -196,7 +196,7 @@ function explode(
   const center = tileCenter(tileX, tileY);
   state.events.push({
     tick: state.tick,
-    type: "drone-impact",
+    type: "strike-drone-impact",
     entityId: 0,
     owner,
     from: center,

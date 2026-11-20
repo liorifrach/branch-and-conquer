@@ -20,6 +20,7 @@ import {
 import { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
 
 export { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
+import { supplyDropCommands } from "./supply-drops";
 
 import {
   planDefense,
@@ -213,6 +214,7 @@ export class SkirmishOpponent implements OpponentStrategy {
           ...target,
         });
     }
+    if (!threat) result.push(...supplyDropCommands(seen, playerId, fighters));
     for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
       const deposit = seen.map.deposits
         .filter((d) => d.amount > 0)
@@ -228,3 +230,4 @@ export class SkirmishOpponent implements OpponentStrategy {
     return result;
   }
 }
+export * from "./tutorial";

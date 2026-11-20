@@ -1,5 +1,6 @@
 import type { Battlefield, GameState, Point } from "@bac/shared";
 import { AttackAlertDisplay } from "./attack-alert-display";
+import { SupplyDropMinimap } from "./supply-drop-minimap";
 import { TILE } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
@@ -24,6 +25,7 @@ export class Minimap {
   private terrainMap: Battlefield | null = null;
   private dragging = false;
   private readonly alerts = new AttackAlertDisplay();
+  private readonly supplyDrop = new SupplyDropMinimap();
   private lastKey = "";
   private lastDraw = 0;
   private lastTeamMarkers = false;
@@ -95,11 +97,12 @@ export class Minimap {
     layer.width = map.width * TILE_SIZE;
     layer.height = map.height * TILE_SIZE;
     const c = layer.getContext("2d")!;
-    c.fillStyle = "#3d5638";
+    const copper = map.id === "copper-spring";
+    c.fillStyle = copper ? "#ac7951" : "#3d5638";
     c.fillRect(0, 0, layer.width, layer.height);
     const colors: Record<number, string> = {
-      1: "#8b9686",
-      2: "#225a75",
+      1: copper ? "#703e32" : "#8b9686",
+      2: copper ? "#2aa9a0" : "#225a75",
       3: "#b79e76",
       4: "#244222",
     };
@@ -203,6 +206,7 @@ export class Minimap {
       c.lineWidth = 1;
       c.strokeRect(x + 0.5, y + 0.5, right - x - 1, bottom - y - 1);
     }
+    this.supplyDrop.draw(c, state, toMini);
     this.alerts.draw(c, state, toMini);
   }
 }

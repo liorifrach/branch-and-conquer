@@ -198,7 +198,9 @@ describe("launching a strike drone", () => {
     // About 3 to 5 seconds at 20 ticks per second for a cross-field strike.
     expect(flight).toBeGreaterThanOrEqual(60);
     expect(flight).toBeLessThanOrEqual(100);
-    expect(state.events.some((e) => e.type === "drone-impact")).toBe(true);
+    expect(state.events.some((e) => e.type === "strike-drone-impact")).toBe(
+      true,
+    );
   });
 });
 
@@ -260,7 +262,9 @@ describe("interception", () => {
     untilLanded(state);
     expect(state.events.some((e) => e.type === "drone-down")).toBe(true);
     expect(state.events.some((e) => e.type === "intercept")).toBe(true);
-    expect(state.events.some((e) => e.type === "drone-impact")).toBe(false);
+    expect(state.events.some((e) => e.type === "strike-drone-impact")).toBe(
+      false,
+    );
     expect(target.health).toBe(target.maxHealth);
     expect(state.players[0].drones).toBe(0);
   });
@@ -314,7 +318,9 @@ describe("counterplay and balance trials", () => {
       destination: tileCenter(x + 5, y),
     });
     untilLanded(state);
-    expect(state.events.some((e) => e.type === "drone-impact")).toBe(true);
+    expect(state.events.some((e) => e.type === "strike-drone-impact")).toBe(
+      true,
+    );
     for (const unit of squad) expect(unit.health).toBe(unit.maxHealth);
   });
 
@@ -475,7 +481,9 @@ describe("the opponent's drone strategy", () => {
     for (const command of commands)
       expect(submitCommand(state, command)).toEqual({ ok: true });
     untilLanded(state);
-    expect(state.events.some((e) => e.type === "drone-impact")).toBe(true);
+    expect(state.events.some((e) => e.type === "strike-drone-impact")).toBe(
+      true,
+    );
   });
 
   it("saves its drone for a pair far from its base, but strikes the same pair near it", () => {
