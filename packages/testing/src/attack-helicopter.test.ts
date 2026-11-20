@@ -198,6 +198,82 @@ describe("crash and falling wreck", () => {
     expect(restore(JSON.stringify(old)).wrecks).toEqual([]);
   });
 
+  it("lands each wreck once: it is keyed by the destroyed unit's id", () => {
+    const { s, heli } = shotDown();
+    expect(s.wrecks[0]!.id).toBe(heli.id);
+  });
+
+  describe("restoring a snapshot with a falling wreck", () => {
+    /** A snapshot taken mid-fall, with its wreck list replaced. */
+    const withWrecks = (
+      change: (wrecks: unknown[], state: GameState) => void,
+    ) => {
+      const { s } = shotDown();
+      for (let i = 0; i < CRASH.ticks / 2; i++) step(s);
+      const raw = JSON.parse(serialize(s)) as GameState & { wrecks: unknown[] };
+      change(raw.wrecks, raw);
+      return JSON.stringify(raw);
+    };
+    const wreck = (wrecks: unknown[]) => wrecks[0] as Record<string, unknown>;
+
+    it("accepts the wreck this simulation made", () => {
+      expect(restore(withWrecks(() => {})).wrecks).toHaveLength(1);
+    });
+
+    it("rejects a missing or malformed entry instead of failing on a later tick", () => {
+      for (const bad of [null, 7, "wreck", []])
+        expect(
+          () => restore(withWrecks((w) => w.splice(0, 1, bad))),
+          String(bad),
+        ).toThrow("Invalid falling wrecks");
+    });
+
+    it("rejects a duplicated wreck, which would deal its landing damage twice", () => {
+      expect(() => restore(withWrecks((w) => w.push({ ...wreck(w) })))).toThrow(
+        "Invalid falling wrecks",
+      );
+    });
+
+    it("rejects a wreck that could not have been made or has already landed", () => {
+      const cases: [
+        string,
+        (w: Record<string, unknown>, s: GameState) => void,
+      ][] = [
+        ["a kind without a crash rule", (w) => (w.kind = "tank")],
+        ["an unknown kind", (w) => (w.kind = "spaceship")],
+        ["a living entity's id", (w, s) => (w.id = s.entities[0]!.id)],
+        ["an id not yet assigned", (w, s) => (w.id = s.nextId)],
+        ["an owner that is not a player", (w) => (w.owner = 2)],
+        ["a position off the battlefield", (w) => (w.x = -1)],
+        ["a fractional position", (w) => (w.y = 100.5)],
+        [
+          "a fall of the wrong length",
+          (w) => (w.landTick = Number(w.landTick) + 1),
+        ],
+        [
+          "a fall that has already landed",
+          (w, s) => {
+            w.landTick = s.tick - 1;
+            w.startTick = s.tick - 1 - CRASH.ticks;
+          },
+        ],
+        [
+          "a fall that starts in the future",
+          (w, s) => {
+            w.startTick = s.tick;
+            w.landTick = s.tick + CRASH.ticks;
+          },
+        ],
+        ["a facing that is not a number", (w) => (w.facing = null)],
+      ];
+      for (const [name, change] of cases)
+        expect(
+          () => restore(withWrecks((w, s) => change(wreck(w), s))),
+          name,
+        ).toThrow("Invalid falling wrecks");
+    });
+  });
+
   it("hides an enemy wreck that falls on ground the player has not explored", () => {
     const { s } = shotDown();
     expect(observe(s, 1).wrecks).toHaveLength(1);

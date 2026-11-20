@@ -1,5 +1,10 @@
 import type { DamageObserver } from "../entities";
-import { TILE, type Entity, type GameState } from "@bac/shared";
+import {
+  TILE,
+  type Entity,
+  type FallingWreck,
+  type GameState,
+} from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { applyDamage } from "../entities";
 import { distance } from "../geometry";
@@ -14,6 +19,7 @@ export function startCrash(state: GameState, entity: Entity): void {
   const crash = DEFINITIONS[entity.kind].crash;
   if (!crash) return;
   state.wrecks.push({
+    id: entity.id,
     owner: entity.owner,
     kind: entity.kind,
     x: entity.x,
@@ -56,5 +62,56 @@ export function resolveWrecks(
       to: { x: wreck.x, y: wreck.y },
       owner: wreck.owner,
     });
+  }
+}
+
+/**
+ * Checks the falling wrecks of a restored snapshot (#328). Each must be a
+ * wreck this simulation could have made and not yet landed: a known kind with
+ * a `crash` rule, a destroyed unit's id that no living entity or other wreck
+ * has (so its landing damage cannot be applied twice), a position on the
+ * battlefield, and a fall of exactly that kind's length that started before
+ * the snapshot's tick and lands at it or later. Anything else would make a
+ * later tick throw or deal damage twice, so restore rejects it.
+ */
+export function restoreWrecks(state: GameState): void {
+  const invalid = () => new Error("Invalid falling wrecks in snapshot");
+  if (!Object.hasOwn(state, "wrecks")) state.wrecks = [];
+  if (!Array.isArray(state.wrecks)) throw invalid();
+  const living = new Set(state.entities.map((e) => e.id));
+  const seen = new Set<number>();
+  const int = (v: unknown): v is number =>
+    typeof v === "number" && Number.isSafeInteger(v);
+  for (const wreck of state.wrecks as unknown[]) {
+    if (!wreck || typeof wreck !== "object") throw invalid();
+    const w = wreck as Partial<FallingWreck>;
+    const crash =
+      typeof w.kind === "string" && Object.hasOwn(DEFINITIONS, w.kind)
+        ? DEFINITIONS[w.kind].crash
+        : undefined;
+    if (
+      !crash ||
+      !int(w.id) ||
+      w.id <= 0 ||
+      !(int(state.nextId) && w.id < state.nextId) ||
+      living.has(w.id) ||
+      seen.has(w.id) ||
+      (w.owner !== 0 && w.owner !== 1) ||
+      !int(w.x) ||
+      !int(w.y) ||
+      w.x < 0 ||
+      w.y < 0 ||
+      w.x > state.map.width * TILE ||
+      w.y > state.map.height * TILE ||
+      typeof w.facing !== "number" ||
+      !Number.isFinite(w.facing) ||
+      !int(w.startTick) ||
+      !int(w.landTick) ||
+      w.landTick - w.startTick !== crash.ticks ||
+      w.startTick >= state.tick ||
+      w.landTick < state.tick
+    )
+      throw invalid();
+    seen.add(w.id);
   }
 }

@@ -74,6 +74,8 @@ export interface AirstrikeFlight {
  * lands at `landTick` and then damages the ground beneath it.
  */
 export interface FallingWreck {
+  /** The destroyed unit's id: unique, so a wreck can land only once. */
+  id: number;
   owner: PlayerId;
   kind: EntityKind;
   x: number;

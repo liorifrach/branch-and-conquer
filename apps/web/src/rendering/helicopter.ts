@@ -160,7 +160,7 @@ export function fallProgress(wreck: FallingWreck, time: number): number {
 }
 
 function wreckKey(w: FallingWreck): string {
-  return `${w.startTick}:${w.x}:${w.y}`;
+  return String(w.id);
 }
 
 /**

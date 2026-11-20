@@ -4,6 +4,7 @@ import { revealVision, unexplored } from "./systems/vision";
 import { DEFINITIONS } from "@bac/content";
 import { restoreResearch } from "./research";
 import { restoreSupplyDrop } from "./systems/supply-drops";
+import { restoreWrecks } from "./systems/crashes";
 
 export function serialize(state: GameState): string {
   return JSON.stringify(state);
@@ -63,9 +64,6 @@ export function restore(snapshot: string): GameState {
   if (!Object.hasOwn(state, "airstrikes")) state.airstrikes = [];
   if (!Array.isArray(state.airstrikes))
     throw new Error("Invalid pending airstrikes");
-  // Version 1 snapshots made before crashing wrecks (#328) have no wreck list.
-  if (!Object.hasOwn(state, "wrecks")) state.wrecks = [];
-  if (!Array.isArray(state.wrecks)) throw new Error("Invalid falling wrecks");
   // Version 1 snapshots made before building placement lack construction state.
   for (const entity of state.entities) {
     if (
@@ -138,6 +136,9 @@ export function restore(snapshot: string): GameState {
     throw new Error("Invalid explored tiles");
   restoreResearch(state);
   restoreSupplyDrop(state);
+  // After the entities are checked, since a wreck's id may not be a living
+  // entity's. Snapshots made before crashing wrecks (#328) have no list.
+  restoreWrecks(state);
   return state;
 }
 
