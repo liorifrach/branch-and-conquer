@@ -31,11 +31,12 @@ export function nextWave(tick: number): number {
 }
 
 /**
- * Ticks the opponent needs to notice an enemy blast (1.25 seconds), like a
- * player who has to look first. Fast units far from its center still get
- * out; slow ones close to it may not.
+ * Ticks the opponent needs to notice an enemy blast (2.5 seconds), like a
+ * player who has to look first. Most of a siege still gets out, but units
+ * close to the center and slow Tanks are hit: with 1.25 seconds, a siege of
+ * 18 units 3 to 5 tiles out escaped untouched (see base-blast-tactics.test.ts).
  */
-export const REACTION_TICKS = 25;
+export const REACTION_TICKS = 50;
 /** It fires its own blast when this many enemy fighters are in its zone… */
 export const SIEGE_UNITS = 3;
 /** …and its headquarters is at or below this share of its health. */

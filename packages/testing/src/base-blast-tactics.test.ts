@@ -81,14 +81,18 @@ describe("the opponent and the player's Base Blast", () => {
     expect(sentinels[0]!.order.type).toBe("move");
   });
 
-  it("gets fast units out in time, but a slow Tank at the wall is hit", () => {
+  it("gets units near the edge out in time, but those near the center and a slow Tank are hit", () => {
     const { state, hq, sentinels, wallTank } = redSiege();
+    const [near, nearToo, edge, reinforcement] = sentinels;
     startBlast(state, 0, hq.id);
     advance(state, BASE_BLAST_CHARGE_TICKS, [1]);
     expect(state.events.some((e) => e.type === "base-blast")).toBe(true);
-    for (const sentinel of sentinels) {
-      expect(state.entities.includes(sentinel), `${sentinel.id}`).toBe(true);
-      expect(sentinel.health).toBe(DEFINITIONS.soldier.health);
+    // Two tiles from the center there is not enough time left to get out.
+    for (const unit of [near!, nearToo!])
+      expect(state.entities.includes(unit), `${unit.id}`).toBe(false);
+    for (const unit of [edge!, reinforcement!]) {
+      expect(state.entities.includes(unit), `${unit.id}`).toBe(true);
+      expect(unit.health).toBe(DEFINITIONS.soldier.health);
     }
     expect(wallTank.health).toBe(DEFINITIONS.tank.health - BASE_BLAST_DAMAGE);
   });
@@ -132,7 +136,9 @@ describe("the opponent and the player's Base Blast", () => {
     advance(state, BASE_BLAST_CHARGE_TICKS + 900, [1]);
     // Before the first wave (1:30) they wait in front of their base.
     expect(state.tick).toBeLessThan(1800);
-    for (const sentinel of sentinels)
+    const survivors = sentinels.filter((unit) => state.entities.includes(unit));
+    expect(survivors.length).toBeGreaterThan(0);
+    for (const sentinel of survivors)
       expect(distance(sentinel, home), `${sentinel.id}`).toBeLessThan(6 * TILE);
     // At the wave the opponent sends the same survivors back at the base:
     // pressure returns. (The decision is checked, since group orders can
@@ -144,14 +150,14 @@ describe("the opponent and the player's Base Blast", () => {
     expect(wave?.type).toBe("attack-move");
     if (wave?.type !== "attack-move") return;
     expect(wave.entityIds).toEqual(
-      expect.arrayContaining(sentinels.map((sentinel) => sentinel.id)),
+      expect.arrayContaining(survivors.map((sentinel) => sentinel.id)),
     );
     expect(distance(wave.destination, hq)).toBeLessThan(TILE);
   });
 });
 
 /**
- * Eight Red Sentinels crowd together three tiles east of the blue
+ * Eight Red Sentinels crowd together four tiles east of the blue
  * headquarters, attacking it, with blue Turrets on the given tiles (offsets
  * from the headquarters). Blue fires its blast and the whole charge runs
  * through the normal tick path with the opponent deciding every tick; no
@@ -165,7 +171,7 @@ function crowdedExit(turrets: readonly (readonly [number, number])[]) {
   );
   const crowd = Array.from({ length: 8 }, (_, i) => {
     const unit = spawnEntity(state, "soldier", 1, {
-      x: hq.x + 3 * TILE + (i % 2) * 200,
+      x: hq.x + 4 * TILE + (i % 2) * 200,
       y: hq.y + Math.floor(i / 2) * 200,
     });
     unit.order = { type: "attack", targetId: hq.id };
@@ -190,15 +196,52 @@ function crowdedExit(turrets: readonly (readonly [number, number])[]) {
   };
 }
 
+describe("a large siege the player cannot hold", () => {
+  it("breaks it: some attackers are destroyed, the Tanks are hurt, most get away", () => {
+    // 15 Sentinels and 3 Tanks spread 3 to 5 tiles around the headquarters,
+    // as staged in the game when the issue's playtest found that, with a
+    // 1.25 s reaction, all 18 escaped untouched.
+    const state = createGame();
+    const hq = headquarters(state, 0)!;
+    state.entities = state.entities.filter(
+      (e) => e.kind === "headquarters" || e.owner === 1,
+    );
+    const siege = Array.from({ length: 18 }, (_, i) => {
+      const angle = -1.2 + (i / 17) * 2.4,
+        reach = [3.2, 4, 4.8][i % 3]! * TILE;
+      const unit = spawnEntity(state, i % 6 === 0 ? "tank" : "soldier", 1, {
+        x: Math.round(hq.x + Math.cos(angle) * reach),
+        y: Math.round(hq.y + Math.sin(angle) * reach),
+      });
+      unit.order = { type: "attack", targetId: hq.id };
+      return unit;
+    });
+    revealVision(state);
+    // The headquarters' health is not what this measures.
+    hq.health = hq.maxHealth = 1e9;
+    startBlast(state, 0, hq.id);
+    advance(state, BASE_BLAST_CHARGE_TICKS, [1]);
+    const destroyed = siege.filter((unit) => !state.entities.includes(unit)),
+      tanks = siege.filter((unit) => unit.kind === "tank");
+    // Measured: 3 Sentinels destroyed, every Tank hurt, 15 of 18 survive.
+    expect(destroyed.length).toBeGreaterThan(0);
+    expect(destroyed.length).toBeLessThan(siege.length / 2);
+    for (const tank of tanks)
+      expect(tank.health, `${tank.id}`).toBe(
+        DEFINITIONS.tank.health - BASE_BLAST_DAMAGE,
+      );
+  });
+});
+
 describe("a crowded or blocked way out of the zone", () => {
   it("costs a crowd behind a wall of buildings more units than an open exit, but everyone tries", () => {
     const open = crowdedExit([]);
     const walled = crowdedExit(
       [-2, -1, 0, 1, 2, 3].map((dy) => [5, dy] as const),
     );
-    // Measured: 7 of 8 get out in the open, 3 of 8 around the wall.
-    expect(open.survivors).toBeGreaterThanOrEqual(6);
-    expect(walled.survivors).toBeGreaterThan(0);
+    // Measured: 4 of 8 get out in the open, none around the wall.
+    expect(open.survivors).toBeGreaterThan(0);
+    expect(open.survivors).toBeLessThan(8);
     expect(walled.survivors).toBeLessThan(open.survivors);
     // No one stood still: each walked at least a tile from where it stood.
     walled.crowd.forEach((unit, i) =>
