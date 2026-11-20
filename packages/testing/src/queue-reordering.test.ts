@@ -12,6 +12,8 @@ import {
 function fixture() {
   const state = createGame();
   const hq = headquarters(state, 0)!;
+  // All staged IDs must be below the next allocation ID for snapshot restore.
+  state.nextProductionId = 105;
   hq.queue = [
     { id: 101, kind: "tank", total: 300, remaining: 90 },
     { id: 102, kind: "soldier", total: 100, remaining: 100 },
