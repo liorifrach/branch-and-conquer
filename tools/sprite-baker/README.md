@@ -22,6 +22,7 @@ The tool starts a local Vite server for this folder, opens `index.html` in headl
 | `tank`            | `tank-0.png`, `tank-1.png`                       | 16 directions, 96 px                                           |
 | `medic`           | `medic-0.png`, `medic-1.png`                     | 16 directions, 96 px                                           |
 | `harvester`       | `harvester-0.png`, `harvester-1.png`             | 16 directions, 80 px                                           |
+| `heavy-harvester` | `heavy-harvester-0.png`, `heavy-harvester-1.png` | 16 directions, 96 px                                           |
 | `headquarters`    | `headquarters-0.png`, `headquarters-1.png`       | 1 frame, 256 px                                                |
 | `gunboat`         | `gunboat-0.png`, `gunboat-1.png`                 | 16 directions, 96 px                                           |
 | `port`            | `port-0.png`, `port-1.png`                       | 1 frame, 256 px                                                |

@@ -12,6 +12,7 @@ test("classifies every trainable unit into Infantry, Vehicles & Siege, or Suppor
   expect(productionGroupOf("tank")).toBe("vehicles");
   expect(productionGroupOf("artillery")).toBe("vehicles");
   expect(productionGroupOf("harvester")).toBe("support");
+  expect(productionGroupOf("heavy-harvester")).toBe("support");
   expect(productionGroupOf("medic")).toBe("support");
 });
 

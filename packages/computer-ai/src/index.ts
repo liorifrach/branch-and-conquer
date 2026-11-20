@@ -16,6 +16,7 @@ import {
   other,
   walkable,
 } from "@bac/simulation";
+import { supplyDropCommands } from "./supply-drops";
 
 import { navyPlan } from "./navy";
 
@@ -208,6 +209,7 @@ export class SkirmishOpponent implements OpponentStrategy {
         entityIds: [scout.id],
         destination: target,
       });
+    if (!threat) result.push(...supplyDropCommands(seen, playerId, fighters));
     for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
       const deposit = seen.map.deposits
         .filter((d) => d.amount > 0)
@@ -223,3 +225,4 @@ export class SkirmishOpponent implements OpponentStrategy {
     return result;
   }
 }
+export * from "./tutorial";
