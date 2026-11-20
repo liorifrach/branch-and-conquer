@@ -10,6 +10,7 @@ import {
   capturePositions,
   type PreviousPosition,
 } from "../rendering/sentinel-stride";
+import { crystalIncome } from "./crystal-income";
 import { attackAlerts } from "./attack-alerts";
 import { eventFeed } from "./event-feed";
 import { view } from "./session";
@@ -48,16 +49,22 @@ export class MatchLoop {
     }
     step(view.state, this.damageObserver);
     eventFeed.record(observe(view.state, 0));
+    crystalIncome.sample(view.state.tick, view.state.players[0].gathered);
   }
 
-  /** Real-time play: runs as many ticks as the elapsed frame time allows. */
-  advance(delta: number): boolean {
+  /**
+   * Real-time play: runs as many ticks as the elapsed frame time allows.
+   * `speed` scales how much game time that frame time is worth (0.5 runs
+   * half as many ticks, 1.5 half again as many); every tick is unchanged.
+   */
+  advance(delta: number, speed = 1): boolean {
     if (view.started && !view.paused && view.state.outcome === "playing") {
       if (document.hidden) {
         this.accumulator = 0;
         return false;
       }
-      this.accumulator += Math.min(delta, 250);
+      const factor = Number.isFinite(speed) && speed > 0 ? speed : 1;
+      this.accumulator += Math.min(delta, 250) * factor;
       while (
         this.accumulator >= 1000 / TICKS_PER_SECOND &&
         view.state.outcome === "playing"
@@ -97,5 +104,6 @@ export class MatchLoop {
     this.previousPositions.clear();
     attackAlerts.reset();
     eventFeed.reset();
+    crystalIncome.reset();
   }
 }

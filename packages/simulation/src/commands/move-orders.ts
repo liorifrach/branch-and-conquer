@@ -36,28 +36,34 @@ export function applyMoveOrders(
   };
 
   moving.forEach((unit, index) => {
+    // The formation offset of this unit around the clicked point.
+    const spread: Point = {
+      x: Math.max(
+        0,
+        Math.min(
+          state.map.width * TILE - 1,
+          command.destination.x + ((index % columns) - (columns - 1) / 2) * 650,
+        ),
+      ),
+      y: Math.max(
+        0,
+        Math.min(
+          state.map.height * TILE - 1,
+          command.destination.y +
+            (Math.floor(index / columns) - (columns - 1) / 2) * 650,
+        ),
+      ),
+    };
+    // An aircraft may hover over any tile, rocks and buildings included, so
+    // its goal is never moved or redirected. It keeps its formation offset
+    // even when the click is on a building, so a group does not stack.
+    if (isAirborne(unit)) {
+      applyDestination(unit, spread);
+      return;
+    }
     // A click on a building is a shared target. Allocate separate edge tiles
     // instead of snapping overlapping formation offsets to the same tile.
-    const destination: Point = targeted
-      ? command.destination
-      : {
-          x: Math.max(
-            0,
-            Math.min(
-              state.map.width * TILE - 1,
-              command.destination.x +
-                ((index % columns) - (columns - 1) / 2) * 650,
-            ),
-          ),
-          y: Math.max(
-            0,
-            Math.min(
-              state.map.height * TILE - 1,
-              command.destination.y +
-                (Math.floor(index / columns) - (columns - 1) / 2) * 650,
-            ),
-          ),
-        };
+    const destination: Point = targeted ? command.destination : spread;
     const { tileX, tileY } = tileOf(destination);
     if (isAirborne(unit) || walkable(state, tileX, tileY)) {
       applyDestination(unit, destination);

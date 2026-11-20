@@ -76,6 +76,9 @@ test("a research line appears on the exact tick, and clicking it jumps the camer
 }) => {
   const errors = await start(page);
   const list = page.locator("#event-feed-list");
+  // One feed on the page: a second copy would share the id the panel reads.
+  await expect(page.locator("#event-feed")).toHaveCount(1);
+  await expect(page.locator("#event-feed-list")).toHaveCount(1);
   // Control: a fresh match lists nothing.
   await expect(list.locator("button")).toHaveCount(0);
   expect(await feed(page)).toEqual([]);
