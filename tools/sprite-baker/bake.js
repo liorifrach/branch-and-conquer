@@ -14,15 +14,19 @@ import {
   recolor,
 } from "./pixels.js";
 import { SHEETS, TEAMS, modelFile } from "./sheets.js";
+import { buildArmyHeadquarters } from "./compound.js";
 
 const SUPERSAMPLE = 4;
 /** Camera tilt above the ground. */
 const PITCH = (55 * Math.PI) / 180;
 
+/** Models built in code from simple shapes instead of loaded from models/. */
+const BUILDS = { "army-headquarters": buildArmyHeadquarters };
+
 async function loadModel(frame) {
-  const gltf = await new GLTFLoader().loadAsync(
-    `/models/${modelFile(frame.model)}`,
-  );
+  const gltf = frame.build
+    ? { scene: BUILDS[frame.build](), animations: [] }
+    : await new GLTFLoader().loadAsync(`/models/${modelFile(frame.model)}`);
   let model = gltf.scene;
   if (frame.mesh) {
     const mesh = model.getObjectByName(frame.mesh);
@@ -158,7 +162,7 @@ window.bake = async (name) => {
       const key =
         frame.model === "anti-tank-drone" && frame.pose
           ? `${frame.model}/${frame.pose.clip}/${frame.pose.time}`
-          : (frame.mesh ?? frame.model);
+          : (frame.build ?? frame.mesh ?? frame.model);
       if (!loaded.has(key)) loaded.set(key, await loadModel(frame));
       const { pivot, materials, setPose } = loaded.get(key);
       if (frame.pose) setPose(frame.pose);
