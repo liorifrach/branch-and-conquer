@@ -12,6 +12,7 @@ import { usesArrowKeys } from "../input/focused-control";
 import { sound } from "../audio";
 import { MatchLoop, type StepResult } from "./MatchLoop";
 import { view } from "./session";
+import { matchSeed } from "./match-seed";
 import { GAME_SPEED_FACTORS, settings } from "../settings";
 import { preloadSurface } from "../art/battlefield-surface";
 import { preloadSheets } from "../art/units3d";
@@ -129,10 +130,12 @@ export class BattleScene extends Phaser.Scene {
     view.inspectingResult = false;
     // A tutorial-origin run never counts as an ordinary skirmish.
     view.practice = this.mode === "tutorial";
+    // The tutorial keeps createGame's fixed seed, so every new player gets
+    // the same lesson; an ordinary skirmish gets a fresh (or URL) seed.
     view.state =
       this.mode === "tutorial"
         ? createTutorialGame(battlefield)
-        : createGame(undefined, battlefield);
+        : createGame(matchSeed(), battlefield);
     view.selected = [];
     clearControlGroups();
     view.paused = false;
