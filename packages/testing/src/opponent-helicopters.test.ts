@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  coverOf,
   desiredHelicopterCount,
   FIRST_HELICOPTER_TICK,
   helicopterCommands,
@@ -182,6 +183,75 @@ describe("how the opponent flies its helicopters", () => {
   it("does not hunt an Anti-Tank Drone, which cannot shoot a helicopter", () => {
     const { s, hq, harvester } = raid(2000);
     spawnEntity(s, "anti-tank-drone", 0, tileCenter(40, 30));
+    expect(plan(s, hq).commands).toEqual([
+      expect.objectContaining({ type: "attack", targetId: harvester.id }),
+    ]);
+  });
+});
+
+describe("smarter raids: it avoids targets it sees are defended", () => {
+  /** A blue unit near the raid's Harvester at (30, 20). */
+  const guard = (s: GameState, kind: EntityKind, x: number, y: number) => {
+    const e = spawnEntity(s, kind, 0, tileCenter(x, y));
+    e.order = { type: "idle" };
+    return e;
+  };
+
+  it("counts a Tank or Turret next to a target as cover, but not one farther away", () => {
+    const { s, harvester } = raid(2000);
+    const seen = () => observe(s, RED);
+    expect(coverOf(seen(), RED, harvester)).toBe(0);
+    guard(s, "tank", 31, 20);
+    expect(coverOf(seen(), RED, harvester)).toBe(1);
+    guard(s, "tank", 34, 20);
+    expect(coverOf(seen(), RED, harvester)).toBe(1);
+    const turret = guard(s, "turret", 30, 22);
+    expect(coverOf(seen(), RED, harvester)).toBe(2);
+    turret.construction = 100;
+    expect(coverOf(seen(), RED, harvester)).toBe(1);
+    // Sentinels cannot shoot a helicopter: no cover.
+    guard(s, "soldier", 29, 20);
+    expect(coverOf(seen(), RED, harvester)).toBe(1);
+  });
+
+  it("does not count a defender it has not seen", () => {
+    const { s, harvester } = raid(2000);
+    const tank = guard(s, "tank", 31, 20);
+    const index = (t: Entity) =>
+      Math.floor(t.y / 1000) * s.map.width + Math.floor(t.x / 1000);
+    s.explored[RED][index(tank)] = 0;
+    expect(coverOf(observe(s, RED), RED, harvester)).toBe(0);
+  });
+
+  it("raids an unguarded Harvester rather than a nearer guarded one", () => {
+    const { s, hq, harvester } = raid(2000);
+    guard(s, "tank", 31, 20);
+    const far = spawnEntity(s, "harvester", 0, tileCenter(20, 40));
+    expect(plan(s, hq).commands).toEqual([
+      expect.objectContaining({ type: "attack", targetId: far.id }),
+    ]);
+    expect(harvester.id).not.toBe(far.id);
+  });
+
+  it("does not send one helicopter at a Harvester a Tank guards, but sends two", () => {
+    const { s, hq, harvester } = raid(2000);
+    // The only Harvester it can raid (otherwise it would pick an unguarded one).
+    s.entities = s.entities.filter(
+      (e) => e.kind !== "harvester" || e.owner === RED || e.id === harvester.id,
+    );
+    guard(s, "tank", 31, 20);
+    expect(plan(s, hq)).toEqual({ commands: [], busy: [] });
+    const second = spawnEntity(s, "aircraft", RED, tileCenter(56, 10));
+    second.order = { type: "idle" };
+    expect(plan(s, hq).commands).toEqual([
+      expect.objectContaining({ type: "attack", targetId: harvester.id }),
+    ]);
+  });
+
+  it("does not hunt a helicopter that sits over a Turret, and raids instead", () => {
+    const { s, hq, harvester } = raid(2000);
+    spawnEntity(s, "aircraft", 0, tileCenter(40, 30));
+    guard(s, "turret", 40, 31);
     expect(plan(s, hq).commands).toEqual([
       expect.objectContaining({ type: "attack", targetId: harvester.id }),
     ]);
