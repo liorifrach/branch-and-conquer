@@ -103,10 +103,10 @@ describe("computer opponent and supply drops", () => {
   it.each([0, 1] as const)(
     "player %i sends its idle Sentinels to an announced or landed crate with attack-move",
     (owner) => {
-      // The centre crate (on (20,13) for the even seed 2026, on (19,14) for
+      // The centre crate (on (36,23) for the even seed 2026, on (35,24) for
       // the odd seed 7), then both crates of the first mirrored pair.
-      expect(supplyDropSite(2026, 0)).toEqual({ tileX: 20, tileY: 13 });
-      expect(supplyDropSite(7, 0)).toEqual({ tileX: 19, tileY: 14 });
+      expect(supplyDropSite(2026, 0)).toEqual({ tileX: 36, tileY: 23 });
+      expect(supplyDropSite(7, 0)).toEqual({ tileX: 35, tileY: 24 });
       for (const seed of [2026, 7])
         for (const k of [0, 1, 2])
           for (const phase of ["announced", "landed"] as const) {
@@ -207,16 +207,40 @@ describe("computer opponent and supply drops", () => {
       const state = field(owner);
       const site = drop(state, "landed");
       const hq = headquarters(state, owner)!;
+      // Draw the fighters three tiles off the rally point so the base
+      // defense has guards to call back and gives a real order to compare.
+      const fighters = state.entities.filter(
+        (e) => e.owner === owner && e.kind === "soldier",
+      );
+      for (const unit of fighters) {
+        unit.x = hq.rally.x + (owner === 0 ? 3000 : -3000);
+        unit.y = hq.rally.y;
+      }
+      // Control: the same position without the intruder sends a squad of
+      // three, so the intruder alone is what holds it back below.
+      const quiet = structuredClone(state);
+      expect(
+        sentIds(new SkirmishOpponent().commands(quiet, owner), site),
+      ).toHaveLength(3);
       const intruder = spawnEntity(state, "soldier", other(owner), {
         x: hq.x + (owner === 0 ? 3000 : -3000),
         y: hq.y + 2000,
       });
+      // Within the opponent's 6.5-tile headquarters defense radius.
+      expect(distance(intruder, hq)).toBeLessThanOrEqual(6.5 * TILE);
+      const calm = structuredClone(state);
+      calm.supplyDrop = null;
       const commands = new SkirmishOpponent().commands(state, owner);
       expect(sentIds(commands, site)).toEqual([]);
-      // The existing local defense still answers the intruder.
-      expect(
-        commands.some((c) => c.type === "attack" && c.targetId === intruder.id),
-      ).toBe(true);
+      // The base defense runs: it calls two guards back to the rally point.
+      const recall = commands.find((c) => c.type === "move");
+      expect(recall).toMatchObject({ destination: hq.rally });
+      expect(recall && "entityIds" in recall && recall.entityIds).toHaveLength(
+        2,
+      );
+      // While the base is threatened the crate changes nothing: the orders
+      // are exactly those of the same position without a crate.
+      expect(commands).toEqual(new SkirmishOpponent().commands(calm, owner));
     },
   );
 

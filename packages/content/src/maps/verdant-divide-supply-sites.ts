@@ -13,33 +13,32 @@ export interface SupplySite {
  */
 export const VERDANT_DIVIDE_HEADQUARTERS_TILES: readonly Readonly<SupplySite>[] =
   Object.freeze([
-    Object.freeze({ tileX: 5, tileY: 13 }),
-    Object.freeze({ tileX: 34, tileY: 14 }),
+    Object.freeze({ tileX: 8, tileY: 37 }),
+    Object.freeze({ tileX: 63, tileY: 10 }),
   ]);
 
 /**
- * The centre tile of Verdant Divide. A 40x28 half-turn map has no single
- * centre tile; this one and its half-turn mirror (19,14) are both 13
- * `findPath` steps from both headquarters' facing exits, (7,13) and (32,14).
- * The starting Sentinels are not balanced, though: the nearest is 12 tiles
- * from (20,13) for Blue (8,13) and 11 for Red (31,13), and the other way
- * round for (19,14). With the first crate always here, Red took it in 24 of
- * 24 computer-vs-computer matches, so the first crate lands here for an even
- * seed and on the mirror for an odd seed (12 of 24 each way).
+ * The centre tile of Verdant Divide. A 72x48 half-turn map has no single
+ * centre tile; this one and its half-turn mirror (35,24) are each one step
+ * nearer to a different side. Red's nearest starting Sentinel is 26 steps
+ * from (36,23) and Blue's 27, and the other way round for (35,24), so the
+ * first crate lands here for an even seed and on the mirror for an odd seed.
+ * (On the earlier 40x28 map, with the first crate always on the tile nearer
+ * to Red, Red took it in 24 of 24 computer-vs-computer matches.)
  */
 export const SUPPLY_CENTRE: Readonly<SupplySite> = Object.freeze({
-  tileX: 20,
-  tileY: 13,
+  tileX: 36,
+  tileY: 23,
 });
 
 /** The middle band of columns later crates may land in. */
-const BAND = { minTileX: 11, maxTileX: 28 };
+const BAND = { minTileX: 20, maxTileX: 51 };
 /** Rows this close to the top or bottom edge are left out. */
 const EDGE_MARGIN = 2;
 /** Tiles within this Chebyshev distance of a deposit are left out. */
 const DEPOSIT_CLEARANCE = 2;
 /** Minimum Chebyshev distance from each headquarters' centre tile. */
-const HEADQUARTERS_DISTANCE = 10;
+const HEADQUARTERS_DISTANCE = 18;
 
 const chebyshev = (a: SupplySite, b: SupplySite) =>
   Math.max(Math.abs(a.tileX - b.tileX), Math.abs(a.tileY - b.tileY));

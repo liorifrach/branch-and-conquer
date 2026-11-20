@@ -106,8 +106,8 @@ const mirror = ({ tileX, tileY }: Tile): Tile => ({
 });
 const regionKeys = new Set(VERDANT_DIVIDE_SUPPLY_REGION.map(key));
 const inRegion = (t: Tile) => regionKeys.has(key(t));
-/** The half-turn mirror of the centre tile, (19,14). */
-const CENTRE_MIRROR: Tile = { tileX: 19, tileY: 14 };
+/** The half-turn mirror of the centre tile, (35,24). */
+const CENTRE_MIRROR: Tile = { tileX: 35, tileY: 24 };
 /** Where drop 0 lands: the centre tile for even seeds, its mirror for odd. */
 const firstSite = (seed: number): Tile =>
   (seed >>> 0) % 2 === 0 ? tile(SUPPLY_CENTRE) : CENTRE_MIRROR;
@@ -186,7 +186,7 @@ describe("supply drop content", () => {
   });
 
   it("defines the two centre tiles the first crate alternates between", () => {
-    expect(SUPPLY_CENTRE).toEqual({ tileX: 20, tileY: 13 });
+    expect(SUPPLY_CENTRE).toEqual({ tileX: 36, tileY: 23 });
     expect(SUPPLY_CENTRE.tileX).toBe(map.width / 2);
     expect(SUPPLY_CENTRE.tileY).toBe(map.height / 2 - 1);
     expect(mirror(SUPPLY_CENTRE)).toEqual(CENTRE_MIRROR);
@@ -222,14 +222,14 @@ describe("supply drop content", () => {
           if (!open(x + dx, y + dy)) return false;
       return true;
     },
-    "columns 11 to 28": (x) => x >= 11 && x <= 28,
+    "columns 20 to 51": (x) => x >= 20 && x <= 51,
     "two tiles from the top and bottom edges": (_x, y) =>
       y >= 2 && y <= map.height - 3,
     "no deposit within two tiles": (x, y) =>
       deposits.every((d) => chebyshev(d.x, d.y, x, y) > 2),
-    "ten tiles from both headquarters": (x, y) =>
+    "eighteen tiles from both headquarters": (x, y) =>
       VERDANT_DIVIDE_HEADQUARTERS_TILES.every(
-        (hq) => chebyshev(hq.tileX, hq.tileY, x, y) >= 10,
+        (hq) => chebyshev(hq.tileX, hq.tileY, x, y) >= 18,
       ),
   };
   const names = Object.keys(rules);
@@ -238,20 +238,20 @@ describe("supply drop content", () => {
     for (let tileX = 0; tileX < map.width; tileX++)
       tiles.push({ tileX, tileY });
 
-  it("computes the 160-tile region from the map, closed under the half turn", () => {
+  it("computes the 436-tile region from the map, closed under the half turn", () => {
     expect(VERDANT_DIVIDE_HEADQUARTERS_TILES).toEqual([
-      { tileX: 5, tileY: 13 },
-      { tileX: 34, tileY: 14 },
+      { tileX: 8, tileY: 37 },
+      { tileX: 63, tileY: 10 },
     ]);
     const expected = tiles
       .filter((t) => names.every((name) => rules[name]!(t.tileX, t.tileY)))
       .map(key)
       .sort();
-    expect(expected).toHaveLength(160);
-    expect(VERDANT_DIVIDE_SUPPLY_REGION).toHaveLength(160);
+    expect(expected).toHaveLength(436);
+    expect(VERDANT_DIVIDE_SUPPLY_REGION).toHaveLength(436);
     expect(VERDANT_DIVIDE_SUPPLY_REGION.map(key).sort()).toEqual(expected);
     // No duplicates, and the precomputed list is what the function gives.
-    expect(regionKeys.size).toBe(160);
+    expect(regionKeys.size).toBe(436);
     expect(supplyRegion(map).map(key).sort()).toEqual(expected);
     expect(
       supplyRegion(map, VERDANT_DIVIDE_HEADQUARTERS_TILES).map(key).sort(),
@@ -282,28 +282,28 @@ describe("supply drop content", () => {
   );
 
   it.each([
-    ["column 10, one left of the band", { tileX: 10, tileY: 13 }],
-    ["column 29, one right of the band", { tileX: 29, tileY: 14 }],
-    ["row 1, next to the top edge", { tileX: 20, tileY: 1 }],
-    ["row 26, next to the bottom edge", { tileX: 19, tileY: 26 }],
-    ["a tile two from a deposit", { tileX: 20, tileY: 5 }],
-    ["a tile nine from Blue's headquarters", { tileX: 14, tileY: 13 }],
-    ["a tile nine from Red's headquarters", { tileX: 25, tileY: 14 }],
-    ["a rock tile", { tileX: 17, tileY: 3 }],
+    ["column 19, one left of the band", { tileX: 19, tileY: 4 }],
+    ["column 52, one right of the band", { tileX: 52, tileY: 43 }],
+    ["row 1, next to the top edge", { tileX: 30, tileY: 1 }],
+    ["row 46, next to the bottom edge", { tileX: 41, tileY: 46 }],
+    ["a tile two from a deposit", { tileX: 40, tileY: 4 }],
+    ["a tile seventeen from Blue's headquarters", { tileX: 25, tileY: 45 }],
+    ["a tile seventeen from Red's headquarters", { tileX: 46, tileY: 2 }],
+    ["a rock tile", { tileX: 50, tileY: 4 }],
   ])("leaves out %s", (_name, t) => {
     expect(inRegion(t)).toBe(false);
   });
 
-  it("reaches each limit: the band's edge columns, rows two from the edges, ten tiles from a headquarters, three from a deposit", () => {
+  it("reaches each limit: the band's edge columns, rows two from the edges, eighteen tiles from a headquarters, three from a deposit", () => {
     const region = VERDANT_DIVIDE_SUPPLY_REGION;
-    expect(region.some((t) => t.tileX === 11)).toBe(true);
-    expect(region.some((t) => t.tileX === 28)).toBe(true);
+    expect(region.some((t) => t.tileX === 20)).toBe(true);
+    expect(region.some((t) => t.tileX === 51)).toBe(true);
     expect(region.some((t) => t.tileY === 2)).toBe(true);
     expect(region.some((t) => t.tileY === map.height - 3)).toBe(true);
     for (const hq of VERDANT_DIVIDE_HEADQUARTERS_TILES)
       expect(
         region.some(
-          (t) => chebyshev(hq.tileX, hq.tileY, t.tileX, t.tileY) === 10,
+          (t) => chebyshev(hq.tileX, hq.tileY, t.tileX, t.tileY) === 18,
         ),
       ).toBe(true);
     expect(
@@ -323,11 +323,11 @@ describe("supply drop content", () => {
   it.each([
     ["an empty list", []],
     ["a tile outside the map", withPair(-1, 5)],
-    ["a fractional tile", withPair(20.5, 10)],
-    ["a rock tile", withPair(17, 3)],
-    ["a crystal deposit tile", withPair(20, 7)],
-    ["a headquarters footprint tile", withPair(5, 13)],
-    ["a headquarters exit-ring tile", withPair(7, 13)],
+    ["a fractional tile", withPair(36.5, 10)],
+    ["a rock tile", withPair(50, 4)],
+    ["a crystal deposit tile", withPair(40, 6)],
+    ["a headquarters footprint tile", withPair(8, 37)],
+    ["a headquarters exit-ring tile", withPair(10, 37)],
     [
       "a list that is not closed under the half turn",
       [tile(VERDANT_DIVIDE_SUPPLY_REGION[0]!)],
@@ -357,7 +357,7 @@ describe("supply drop content", () => {
     });
     // Nothing in the region is a short walk from either base.
     expect(Math.min(...lengths)).toBeGreaterThanOrEqual(8);
-    // The centre is as fair as a 40x28 half-turn map allows.
+    // The centre is as fair as a 72x48 half-turn map allows.
     expect(
       Math.abs(steps(0, SUPPLY_CENTRE) - steps(1, SUPPLY_CENTRE)),
     ).toBeLessThanOrEqual(1);
@@ -386,8 +386,8 @@ describe("supply drop content", () => {
     expect(lead(centre) + lead(CENTRE_MIRROR)).toBe(0);
     expect(Math.abs(exit(0, centre) - exit(1, centre))).toBeLessThanOrEqual(1);
 
-    // Starting Sentinels: Blue's nearest to (20,13) is as far as Red's
-    // nearest to (19,14), and the other way round.
+    // Starting Sentinels: Blue's nearest to (36,23) is as far as Red's
+    // nearest to (35,24), and the other way round.
     const sentinel = (owner: PlayerId, t: Tile) =>
       Math.min(
         ...state.entities
@@ -397,7 +397,7 @@ describe("supply drop content", () => {
     expect(state.entities.filter((e) => e.kind === "soldier")).toHaveLength(6);
     expect(sentinel(0, centre)).toBe(sentinel(1, CENTRE_MIRROR));
     expect(sentinel(1, centre)).toBe(sentinel(0, CENTRE_MIRROR));
-    // Red's nearest Sentinel is one step closer to (20,13), Blue's to (19,14).
+    // Red's nearest Sentinel is one step closer to (36,23), Blue's to (35,24).
     expect(sentinel(0, centre) - sentinel(1, centre)).toBe(1);
     expect(sentinel(1, CENTRE_MIRROR) - sentinel(0, CENTRE_MIRROR)).toBe(1);
   });
@@ -407,18 +407,18 @@ describe("supply drop sites", () => {
   const SEEDS = [1, 2, 3, 7, 2026, 0, 0xffffffff, 123456789];
 
   it.each([0, 2, 2026, 0xfffffffe, 123456788])(
-    "the first crate of even seed %i lands on the centre tile (20,13)",
+    "the first crate of even seed %i lands on the centre tile (36,23)",
     (seed) => {
-      expect(supplyDropSite(seed, 0)).toEqual({ tileX: 20, tileY: 13 });
+      expect(supplyDropSite(seed, 0)).toEqual({ tileX: 36, tileY: 23 });
       expect(supplyDropSite(seed, 0)).toEqual(SUPPLY_CENTRE);
       expect(tile(schedule(seed, 1)[0]!)).toEqual(SUPPLY_CENTRE);
     },
   );
 
   it.each([1, 3, 7, 3141592653, 0xffffffff, 123456789])(
-    "the first crate of odd seed %i lands on the centre's mirror (19,14)",
+    "the first crate of odd seed %i lands on the centre's mirror (35,24)",
     (seed) => {
-      expect(supplyDropSite(seed, 0)).toEqual({ tileX: 19, tileY: 14 });
+      expect(supplyDropSite(seed, 0)).toEqual({ tileX: 35, tileY: 24 });
       expect(supplyDropSite(seed, 0)).toEqual(mirror(SUPPLY_CENTRE));
       expect(tile(schedule(seed, 1)[0]!)).toEqual(CENTRE_MIRROR);
     },
@@ -433,23 +433,21 @@ describe("supply drop sites", () => {
     sites.forEach((s, i) => expect(s).toBe(key(firstSite(i + 1))));
   });
 
-  // Recorded before drop 0 began to alternate: the pairs of drops 1 to 6
-  // must not move.
+  // Recorded on the 72x48 map, after drop 0 began to alternate (the
+  // earlier record from before the alternation was for the 40x28 map): the
+  // pairs of drops 1 to 6 are a fixed function of the seed.
   it.each([
-    [1, "27,4 12,23 13,3 26,24 17,9 22,18"],
-    [2, "24,25 15,2 28,4 11,23 20,12 19,15"],
-    [2026, "12,23 27,4 16,18 23,9 16,16 23,11"],
-    [0xffffffff, "15,13 24,14 27,3 12,24 19,25 20,2"],
-  ])(
-    "drop 0's alternation leaves seed %i's later pairs unchanged",
-    (seed, sites) => {
-      expect(
-        Array.from({ length: 6 }, (_, i) =>
-          key(supplyDropSite(seed, i + 1)),
-        ).join(" "),
-      ).toBe(sites);
-    },
-  );
+    [1, "30,35 41,12 36,8 35,39 35,43 36,4"],
+    [2, "21,15 50,32 30,7 41,40 43,2 28,45"],
+    [2026, "49,37 22,10 38,9 33,38 42,12 29,35"],
+    [0xffffffff, "32,3 39,44 24,14 47,33 33,5 38,42"],
+  ])("seed %i keeps its recorded pairs for drops 1 to 6", (seed, sites) => {
+    expect(
+      Array.from({ length: 6 }, (_, i) =>
+        key(supplyDropSite(seed, i + 1)),
+      ).join(" "),
+    ).toBe(sites);
+  });
 
   it("later crates come in mirrored pairs from the region", () => {
     for (const seed of SEEDS) {
@@ -509,14 +507,14 @@ describe("supply drop sites", () => {
         key(supplyDropSite(seed + 1, 1)),
       ),
     );
-    // 200 uniform draws from 160 tiles cover about 114 of them.
-    expect(bySeed.size).toBeGreaterThanOrEqual(80);
+    // 200 uniform draws from 436 tiles cover about 160 of them.
+    expect(bySeed.size).toBeGreaterThanOrEqual(110);
     const byPair = new Set(
       Array.from({ length: 200 }, (_, p) =>
         key(supplyDropSite(2026, 2 * p + 1)),
       ),
     );
-    expect(byPair.size).toBeGreaterThanOrEqual(80);
+    expect(byPair.size).toBeGreaterThanOrEqual(110);
   });
 
   it("follows the seed in a real computer match", () => {
@@ -972,8 +970,8 @@ describe("supply drop snapshots", () => {
   it.each([
     ["even", 2026, CENTRE_MIRROR],
     ["even", 0, CENTRE_MIRROR],
-    ["odd", 7, { tileX: 20, tileY: 13 }],
-    ["odd", 0xffffffff, { tileX: 20, tileY: 13 }],
+    ["odd", 7, { tileX: 36, tileY: 23 }],
+    ["odd", 0xffffffff, { tileX: 36, tileY: 23 }],
   ] as const)(
     "rejects drop 0 of an %s seed (%i) on the other centre tile",
     (_parity, seed, wrong) => {

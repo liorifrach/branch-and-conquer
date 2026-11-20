@@ -98,10 +98,10 @@ describe("SupplyDropOutcomes", () => {
   });
 
   it.each([
-    [0, 2026, { tileX: 20, tileY: 13 }],
-    [1, 2026, { tileX: 20, tileY: 13 }],
-    [0, 7, { tileX: 19, tileY: 14 }],
-    [1, 7, { tileX: 19, tileY: 14 }],
+    [0, 2026, { tileX: 36, tileY: 23 }],
+    [1, 2026, { tileX: 36, tileY: 23 }],
+    [0, 7, { tileX: 35, tileY: 24 }],
+    [1, 7, { tileX: 35, tileY: 24 }],
   ] as const)(
     "follows a real simulated capture by player %i (seed %i) and a real expiry",
     (owner, seed, centre) => {

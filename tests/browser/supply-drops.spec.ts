@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import type { view as gameView } from "../../apps/web/src/game/session";
+import { restartFromPause } from "./match-controls";
 
 /**
  * Contested supply drops (#239), driven through native input at both
@@ -33,10 +34,10 @@ const LANDED_TEXT =
 const SEED = 3141592653;
 /**
  * The first crate lands on one of the two centre tiles by seed parity: even
- * seeds on SUPPLY_CENTRE (20,13), odd seeds on its half-turn mirror (19,14).
+ * seeds on SUPPLY_CENTRE (36,23), odd seeds on its half-turn mirror (35,24).
  * SEED is odd, so this match's first crate lands on the mirror.
  */
-const FIRST_SITE = { tileX: 19, tileY: 14 };
+const FIRST_SITE = { tileX: 35, tileY: 24 };
 /** SUPPLY_DROP.reward; the status text shows it too. */
 const REWARD = 250;
 /** SUPPLY_DROP.firstLandTick: the first crate lands at 0:30. */
@@ -344,7 +345,7 @@ test("a supply drop is announced, lands and is captured by Sentinels sent with n
   // drop repeat and the site can be framed before it is announced. The
   // match runs live only until the pause; the camera is framed while paused
   // at the notice tick.
-  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  await restartFromPause(page);
   await expect(alert).toHaveText("");
   await pause(page);
   expect((await state(page)).seed).toBe(SEED);
@@ -483,8 +484,8 @@ test("a supply drop is announced, lands and is captured by Sentinels sent with n
 });
 
 /**
- * Restarts natively from the pause banner (pausing first if the match runs)
- * and returns the new match's seed.
+ * Restarts natively from the pause banner (pausing first if the match runs),
+ * confirming the restart (#191), and returns the new match's seed.
  */
 async function restartSeed(page: Page): Promise<number> {
   if (await page.getByRole("button", { name: /^Pause/ }).isVisible())
@@ -496,7 +497,7 @@ async function restartSeed(page: Page): Promise<number> {
     (window as unknown as { previousMatch: unknown }).previousMatch =
       view.state;
   }, sessionPath);
-  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  await restartFromPause(page);
   await page.waitForFunction(async (path) => {
     const { view }: { view: typeof gameView } = await import(
       /* @vite-ignore */ path

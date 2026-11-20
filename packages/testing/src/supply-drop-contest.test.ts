@@ -93,8 +93,8 @@ describe("supplyDropContest", () => {
   });
 
   it.each([
-    [2026, { tileX: 20, tileY: 13 }],
-    [7, { tileX: 19, tileY: 14 }],
+    [2026, { tileX: 36, tileY: 23 }],
+    [7, { tileX: 35, tileY: 24 }],
   ])(
     "reads the first crate of seed %i on its centre tile for both sides",
     (seed, centre) => {

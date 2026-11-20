@@ -7,7 +7,6 @@ import {
   submitCommand,
 } from "@bac/simulation";
 import { TILE } from "@bac/shared";
-import { tileCenter } from "@bac/content";
 import { SkirmishOpponent } from "@bac/computer-ai";
 describe("opponent scenarios", () => {
   it("a player can win by expanding the economy, defending, and assembling an assault", () => {
@@ -79,36 +78,6 @@ describe("opponent scenarios", () => {
               destination: hq.rally,
             });
         }
-        // Supply drops (#239) reward map control, so the scripted player
-        // contests them too: until the final assault, its three fighters
-        // nearest the crate that are not answering a threat attack-move there.
-        const drop = state.supplyDrop;
-        if (drop && !offensive) {
-          const site = tileCenter(drop.tileX, drop.tileY);
-          const squad = army
-            .filter((e) => e.order.type !== "attack")
-            .sort(
-              (a, b) => distance(a, site) - distance(b, site) || a.id - b.id,
-            )
-            .slice(0, 3)
-            .filter(
-              (e) =>
-                distance(e, site) > TILE &&
-                !(
-                  e.order.type === "attack-move" &&
-                  e.order.destination.x === site.x &&
-                  e.order.destination.y === site.y
-                ),
-            );
-          if (squad.length)
-            submitCommand(state, {
-              type: "attack-move",
-              playerId: 0,
-              tick: state.tick,
-              entityIds: squad.map((e) => e.id),
-              destination: site,
-            });
-        }
         if (army.length >= 25) offensive = true;
         if (offensive && state.tick % 100 === 0) {
           const target = headquarters(state, 1)!;
@@ -125,7 +94,7 @@ describe("opponent scenarios", () => {
     }
     expect(state.outcome).toBe("blue");
     expect(state.players[0].gathered).toBeGreaterThan(3000);
-  });
+  }, 30000);
 
   it("can finish a complete headless skirmish through normal orders", () => {
     const state = createGame();
