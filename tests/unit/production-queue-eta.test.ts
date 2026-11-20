@@ -27,10 +27,7 @@ describe("production queue estimates", () => {
   it("rounds up incomplete seconds without underestimating", () => {
     const items = queue(1, TICKS_PER_SECOND + 1);
     items[1]!.total = TICKS_PER_SECOND + 1;
-    expect(productionQueueStatuses(items)).toEqual([
-      "1s",
-      "2s",
-    ]);
+    expect(productionQueueStatuses(items)).toEqual(["1s", "2s"]);
   });
 
   it("recomputes after progress, pause, cancellation, reordering and restart", () => {

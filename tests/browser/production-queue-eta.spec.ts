@@ -30,9 +30,11 @@ test("shows cumulative queue times and updates after cancellation", async ({
   const statuses = rows.locator("small");
   const expected = await page.evaluate(
     ({ ticks }) => {
-      const queue = window.__BAC__!.snapshot().state.entities.find(
-        (entity) => entity.owner === 0 && entity.kind === "headquarters",
-      )!.queue;
+      const queue = window
+        .__BAC__!.snapshot()
+        .state.entities.find(
+          (entity) => entity.owner === 0 && entity.kind === "headquarters",
+        )!.queue;
       let running = 0;
       return queue.map((item, index) => {
         running += index === 0 ? item.remaining : item.total;
@@ -56,25 +58,22 @@ test("shows cumulative queue times and updates after cancellation", async ({
     DEFINITIONS.harvester.name,
   ]);
   await page.getByRole("button", { name: /^Pause/ }).click();
-  const afterCancel = await page.evaluate(
-    (ticks) => {
-      const queue = window.__BAC__!.snapshot().state.entities.find(
+  const afterCancel = await page.evaluate((ticks) => {
+    const queue = window
+      .__BAC__!.snapshot()
+      .state.entities.find(
         (entity) => entity.owner === 0 && entity.kind === "headquarters",
       )!.queue;
-      let running = 0;
-      return queue.map((item, index) => {
-        running += index === 0 ? item.remaining : item.total;
-        return `${Math.ceil(running / ticks)}s`;
-      });
-    },
-    TICKS_PER_SECOND,
-  );
+    let running = 0;
+    return queue.map((item, index) => {
+      running += index === 0 ? item.remaining : item.total;
+      return `${Math.ceil(running / ticks)}s`;
+    });
+  }, TICKS_PER_SECOND);
   await expect(statuses).toHaveText(afterCancel);
 });
 
-test("blocked exits do not promise later completion", async ({
-  page,
-}) => {
+test("blocked exits do not promise later completion", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
