@@ -253,7 +253,7 @@ describe("a crowded or blocked way out of the zone", () => {
     );
   });
 
-  it("turns the escape aside when the straight way out ends on a building", () => {
+  it("turns the escape aside when the straight way out and the nearest open ground are blocked", () => {
     const state = createGame();
     const hq = headquarters(state, 0)!;
     state.entities = state.entities.filter(
@@ -263,22 +263,32 @@ describe("a crowded or blocked way out of the zone", () => {
       x: hq.x + 3 * TILE,
       y: hq.y,
     });
-    // A Turret covers the straight escape point, nine tiles due east.
-    const straight = { x: hq.x + 9 * TILE, y: hq.y };
-    spawnEntity(state, "turret", 0, straight);
     const tile = (p: { x: number; y: number }) =>
       [Math.floor(p.x / TILE), Math.floor(p.y / TILE)] as const;
-    expect(walkable(state, ...tile(straight))).toBe(false);
+    // The straight escape point, due east: the safe distance (radius plus a
+    // two-tile margin) plus one tile.
+    const safe = BASE_BLAST_RADIUS + 2 * TILE;
+    const [sx, sy] = tile({ x: hq.x + safe + TILE, y: hq.y });
+    // Water around it, open only on the side toward the headquarters: the
+    // nearest walkable tile is then two tiles back inside the safe distance,
+    // so without turning the order would stop where the blast still reaches
+    // the unit's margin. A 15° turn still ends on water; 30° clears it.
+    for (let y = sy - 4; y <= sy + 4; y++)
+      for (let x = sx - 1; x <= sx + 3; x++)
+        state.map.terrain[y * state.map.width + x] = 1;
+    expect(walkable(state, sx, sy)).toBe(false);
+    expect(walkable(state, sx - 2, sy)).toBe(true);
+    expect(
+      distance({ x: (sx - 2) * TILE + TILE / 2, y: hq.y }, hq),
+    ).toBeLessThan(safe);
     startBlast(state, 0, hq.id);
     advance(state, REACTION_TICKS);
     const [order] = baseBlastRetreat(state, 1)!;
     expect(order?.type).toBe("move");
     if (order?.type !== "move") return;
-    expect(walkable(state, ...tile(order.destination))).toBe(true);
-    expect(distance(order.destination, hq)).toBeGreaterThanOrEqual(
-      BASE_BLAST_RADIUS + 2 * TILE,
-    );
     expect(order.entityIds).toEqual([unit.id]);
+    expect(walkable(state, ...tile(order.destination))).toBe(true);
+    expect(distance(order.destination, hq)).toBeGreaterThanOrEqual(safe);
   });
 });
 
