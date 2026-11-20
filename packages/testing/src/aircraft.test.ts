@@ -847,6 +847,7 @@ const COMMAND_FOR_FLYERS: Record<GameCommand["type"], string> = {
   stop: "every-order test",
   produce: "production tests",
   cancel: "n/a: production queue",
+  "reorder-production": "n/a: production queue",
   "set-rally": "rally tests",
   "place-mine": "n/a: Sentinel only",
   airstrike: "n/a: headquarters ability",
