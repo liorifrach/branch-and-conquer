@@ -483,9 +483,10 @@ describe("buildings in the world", () => {
       };
     });
     expect(results.map((r) => r.destroyed)).toEqual([false, true, true, true]);
-    // A small group pays for it; a larger one overwhelms it cheaply.
-    expect(results[1]!.lost).toBeGreaterThanOrEqual(2);
-    expect(results[3]!.lost).toBeLessThanOrEqual(1);
+    // A small group pays for it; a larger one overwhelms it more cheaply.
+    // With diagonal approaches (#221), 3 Sentinels lose 1 and 5 lose none.
+    expect(results[1]!.lost).toBeGreaterThanOrEqual(1);
+    expect(results[3]!.lost).toBeLessThan(results[1]!.lost);
   });
 
   it("is a target: enemies can destroy it", () => {
