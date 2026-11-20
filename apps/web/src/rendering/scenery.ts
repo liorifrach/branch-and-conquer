@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import type { Battlefield, GameState } from "@bac/shared";
+import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
 import { TILE_PIXELS } from "./metrics";
 
 /**
@@ -64,86 +65,260 @@ let drawn: readonly SceneryPiece[] = [];
 /** The scenery drawn on the last frame, for development checks and tests. */
 export const drawnScenery = (): readonly SceneryPiece[] => drawn;
 
-/** Rotates a local point around a centre. */
-const turn = (cx: number, cy: number, angle: number, x: number, y: number) => ({
-  x: cx + x * Math.cos(angle) - y * Math.sin(angle),
-  y: cy + x * Math.sin(angle) + y * Math.cos(angle),
-});
+/** Above the ground image (-1), below ground marks (-0.5) and every unit. */
+const DEPTH = -0.75;
+const CRATER_TEXTURE = "scenery-crater";
+const SCORCH_TEXTURE = "scenery-scorch";
 
-/** Fills a closed polygon given as plain points. */
-function fillPolygon(
-  g: Phaser.GameObjects.Graphics,
-  points: readonly { x: number; y: number }[],
-) {
-  g.beginPath();
-  points.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
-  g.closePath();
-  g.fillPath();
+/** A small seeded generator, so every texture looks the same each visit. */
+function seeded(seed: number) {
+  let value = seed >>> 0 || 1;
+  return () => {
+    value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
+    return value / 2 ** 32;
+  };
 }
 
-function drawCrater(g: Phaser.GameObjects.Graphics, x: number, y: number) {
-  const r = TILE_PIXELS * 0.7;
-  // Scorched earth, a raised light rim and a dark bowl.
-  g.fillStyle(0x2a2418, 0.4);
-  g.fillEllipse(x, y, r * 2.6, r * 1.9);
-  g.fillStyle(0x8a7754, 0.45);
-  g.fillEllipse(x, y - 1, r * 1.9, r * 1.35);
-  g.fillStyle(0x1a160f, 0.75);
-  g.fillEllipse(x, y + 1, r * 1.5, r * 1.0);
-  g.fillStyle(0x0d0b08, 0.6);
-  g.fillEllipse(x + 2, y + 3, r * 0.8, r * 0.5);
-}
-
-function drawWreck(
-  g: Phaser.GameObjects.Graphics,
-  x: number,
-  y: number,
-  angle: number,
+/** An irregular closed blob: a circle whose radius wanders with noise. */
+function blob(
+  c: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  rough: number,
+  random: () => number,
 ) {
-  const k = 1.35; // a little larger than a live Tank's hull, but flat
-  const box = (w: number, h: number, dx = 0, dy = 0) =>
-    [
-      [-w / 2 + dx, -h / 2 + dy],
-      [w / 2 + dx, -h / 2 + dy],
-      [w / 2 + dx, h / 2 + dy],
-      [-w / 2 + dx, h / 2 + dy],
-    ].map(([px, py]) => turn(x, y, angle, px! * k, py! * k));
-  // Scorch mark, tracks, a blackened hull and a knocked-askew turret, with a
-  // dull outline so it reads as a dead tank: no team colour, no health bar.
-  g.fillStyle(0x15130f, 0.55);
-  g.fillEllipse(x, y + 3, TILE_PIXELS * 2, TILE_PIXELS * 1.3);
-  g.fillStyle(0x161514, 0.95);
-  fillPolygon(g, box(36, 6, 0, -11));
-  fillPolygon(g, box(36, 6, 0, 11));
-  g.fillStyle(0x34322e, 0.95);
-  fillPolygon(g, box(32, 18));
-  g.lineStyle(1.5, 0x57534b, 0.8);
-  g.beginPath();
-  box(32, 18).forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
-  g.closePath();
-  g.strokePath();
-  const turret = angle + 0.6;
-  const top = [-7, 7].flatMap((px) =>
-    [-6, 6].map((py) => turn(x - 2, y, turret, px * k, py * k)),
+  const steps = 28;
+  const wobble = Array.from(
+    { length: steps },
+    () => 1 + (random() - 0.5) * rough,
   );
-  g.fillStyle(0x1f1e1b, 1);
-  fillPolygon(g, [top[0]!, top[2]!, top[3]!, top[1]!]);
-  const muzzle = turn(x - 2, y, turret, 20 * k, 0),
-    breech = turn(x - 2, y, turret, 6 * k, 0);
-  g.lineStyle(3, 0x1f1e1b, 1);
-  g.lineBetween(breech.x, breech.y, muzzle.x, muzzle.y);
+  c.beginPath();
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * Math.PI * 2,
+      k = wobble[i % steps]!;
+    const x = cx + Math.cos(a) * rx * k,
+      y = cy + Math.sin(a) * ry * k;
+    if (i) c.lineTo(x, y);
+    else c.moveTo(x, y);
+  }
+  c.closePath();
 }
 
-/** Draws the explored scenery on the ground layer. */
-export function drawScenery(
-  g: Phaser.GameObjects.Graphics,
-  state: Pick<GameState, "map" | "explored">,
-): void {
-  drawn = visibleScenery(state);
-  for (const piece of drawn) {
-    const x = (piece.tileX + 0.5) * TILE_PIXELS,
-      y = (piece.tileY + 0.5) * TILE_PIXELS;
-    if (piece.kind === "crater") drawCrater(g, x, y);
-    else drawWreck(g, x, y, piece.angle);
+/** Soft dark burn: overlapping translucent blobs, fading at the edges. */
+function scorch(
+  c: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  random: () => number,
+) {
+  for (let i = 0; i < 7; i++) {
+    const k = 1 - i * 0.11;
+    c.fillStyle = `rgba(24, 18, 10, ${0.07 + i * 0.025})`;
+    blob(c, cx, cy, rx * k, ry * k, 0.35, random);
+    c.fill();
+  }
+  // Radial burn streaks thrown outward by the blast.
+  c.strokeStyle = "rgba(20, 15, 9, 0.28)";
+  c.lineCap = "round";
+  for (let i = 0; i < 14; i++) {
+    const a = random() * Math.PI * 2,
+      inner = 0.35 + random() * 0.2,
+      outer = 0.85 + random() * 0.35;
+    c.lineWidth = 1 + random() * 2.5;
+    c.beginPath();
+    c.moveTo(cx + Math.cos(a) * rx * inner, cy + Math.sin(a) * ry * inner);
+    c.lineTo(cx + Math.cos(a) * rx * outer, cy + Math.sin(a) * ry * outer);
+    c.stroke();
+  }
+}
+
+/** Small clods, stones and fragments scattered around a point. */
+function debris(
+  c: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  count: number,
+  colors: readonly string[],
+  random: () => number,
+) {
+  for (let i = 0; i < count; i++) {
+    const a = random() * Math.PI * 2,
+      d = 0.75 + random() * 0.45;
+    const x = cx + Math.cos(a) * rx * d,
+      y = cy + Math.sin(a) * ry * d,
+      size = 1.2 + random() * 2.6;
+    c.fillStyle = colors[Math.floor(random() * colors.length)]!;
+    blob(c, x, y, size, size * 0.75, 0.6, random);
+    c.fill();
+  }
+}
+
+function canvasTexture(
+  scene: Phaser.Scene,
+  key: string,
+  width: number,
+  height: number,
+  paint: (c: CanvasRenderingContext2D) => void,
+) {
+  if (scene.textures.exists(key)) return;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  paint(canvas.getContext("2d")!);
+  scene.textures.addCanvas(key, canvas);
+}
+
+/** Paints the crater and the wreck's scorch decal once per page. */
+function ensureTextures(scene: Phaser.Scene): void {
+  canvasTexture(scene, CRATER_TEXTURE, 128, 96, (c) => {
+    const random = seeded(315);
+    scorch(c, 64, 50, 60, 42, random);
+    // Raised dirt rim, lit from the top left, with a soft outer edge.
+    c.fillStyle = "rgba(122, 101, 66, 0.75)";
+    blob(c, 64, 48, 30, 21, 0.25, random);
+    c.fill();
+    c.fillStyle = "rgba(170, 146, 100, 0.6)";
+    blob(c, 61, 45, 26, 17, 0.25, random);
+    c.fill();
+    // The bowl: darker and uneven, deepest toward the lower right.
+    const bowl = c.createRadialGradient(68, 52, 2, 64, 49, 24);
+    bowl.addColorStop(0, "rgba(12, 9, 6, 0.95)");
+    bowl.addColorStop(0.6, "rgba(38, 28, 17, 0.9)");
+    bowl.addColorStop(1, "rgba(70, 54, 33, 0.6)");
+    c.fillStyle = bowl;
+    blob(c, 65, 50, 21, 14, 0.3, random);
+    c.fill();
+    debris(
+      c,
+      64,
+      48,
+      38,
+      27,
+      22,
+      ["#5d4a30", "#7b6644", "#3b2f20", "#8d8270"],
+      random,
+    );
+  });
+  canvasTexture(scene, SCORCH_TEXTURE, 128, 96, (c) => {
+    const random = seeded(1315);
+    scorch(c, 64, 50, 58, 38, random);
+    debris(
+      c,
+      64,
+      50,
+      44,
+      30,
+      18,
+      ["#2b2926", "#3d3a35", "#4a3a2a", "#1c1b19"],
+      random,
+    );
+  });
+}
+
+/**
+ * A burnt copy of one frame of the Tank sheet: greyscale, darkened and warmed
+ * a little, so it reads as a dead tank with no team colour. Built once.
+ */
+function charredTankTexture(scene: Phaser.Scene, frame: number): string {
+  const key = `scenery-wreck-${frame}`;
+  if (scene.textures.exists(key)) return key;
+  const source = scene.textures.getFrame(sheetTexture("tank", 0), frame);
+  const canvas = document.createElement("canvas");
+  canvas.width = source.cutWidth;
+  canvas.height = source.cutHeight;
+  const c = canvas.getContext("2d")!;
+  c.drawImage(
+    source.source.image as CanvasImageSource,
+    source.cutX,
+    source.cutY,
+    source.cutWidth,
+    source.cutHeight,
+    0,
+    0,
+    source.cutWidth,
+    source.cutHeight,
+  );
+  const pixels = c.getImageData(0, 0, canvas.width, canvas.height);
+  const data = pixels.data;
+  for (let i = 0; i < data.length; i += 4) {
+    const grey = 0.3 * data[i]! + 0.59 * data[i + 1]! + 0.11 * data[i + 2]!;
+    const burnt = grey * 0.66;
+    data[i] = burnt + 14;
+    data[i + 1] = burnt + 6;
+    data[i + 2] = burnt + 2;
+  }
+  c.putImageData(pixels, 0, 0);
+  scene.textures.addCanvas(key, canvas);
+  return key;
+}
+
+/**
+ * Draws the scenery as ground images: a painted crater, or a charred,
+ * half-sunk copy of the game's own Tank sprite on a scorch mark. Images are
+ * created once per battlefield and shown only on explored tiles.
+ */
+const keyOf = (map: GameState["map"]) =>
+  `${map.id ?? "verdant-divide"}:${map.width}x${map.height}`;
+
+export class SceneryRenderer {
+  private images: Phaser.GameObjects.Image[][] = [];
+  private pieces: SceneryPiece[] = [];
+  /** The battlefield the images were built for; observed maps are copies. */
+  private built: string | undefined;
+
+  constructor(private readonly scene: Phaser.Scene) {}
+
+  private build(map: GameState["map"]): void {
+    this.reset();
+    this.built = keyOf(map);
+    ensureTextures(this.scene);
+    this.pieces = sceneryLayout(map);
+    this.images = this.pieces.map((piece) => {
+      const x = (piece.tileX + 0.5) * TILE_PIXELS,
+        y = (piece.tileY + 0.5) * TILE_PIXELS;
+      const add = (key: string, frame?: number) =>
+        this.scene.add
+          .image(x, y, key, frame)
+          .setDepth(DEPTH)
+          .setVisible(false);
+      if (piece.kind === "crater")
+        return [add(CRATER_TEXTURE).setDisplaySize(112, 84)];
+      const sheet = entitySheet("tank")!;
+      const hull = add(
+        charredTankTexture(this.scene, sheetFrame("tank", piece.angle)),
+      )
+        .setOrigin(sheet.origin.x, sheet.origin.y)
+        .setDisplaySize(sheet.displaySize, sheet.displaySize)
+        // Charred grey, no team colour; a little sunk and tilted.
+        .setRotation(0.12)
+        .setY(y + 6);
+      return [add(SCORCH_TEXTURE).setDisplaySize(124, 92), hull];
+    });
+  }
+
+  render(state: Pick<GameState, "map" | "explored">): void {
+    if (keyOf(state.map) !== this.built) this.build(state.map);
+    const explored = state.explored[0];
+    const shown: SceneryPiece[] = [];
+    this.pieces.forEach((piece, i) => {
+      const visible =
+        explored[piece.tileY * state.map.width + piece.tileX] === 1;
+      for (const image of this.images[i]!) image.setVisible(visible);
+      if (visible) shown.push(piece);
+    });
+    drawn = shown;
+  }
+
+  reset(): void {
+    for (const group of this.images) for (const image of group) image.destroy();
+    this.images = [];
+    this.pieces = [];
+    this.built = undefined;
   }
 }
