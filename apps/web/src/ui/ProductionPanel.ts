@@ -31,7 +31,20 @@ function createQueueRow(id: number) {
 export class ProductionPanel {
   private readonly rows = new Map<number, ReturnType<typeof createQueueRow>>();
 
+  /**
+   * `hq` is the building that trains units now: the headquarters, or the
+   * Port that is selected. A port lists only ships, the headquarters
+   * everything else.
+   */
   update(state: GameState, hq: Entity | undefined): void {
+    const atPort = hq?.kind === "port";
+    for (const section of document.querySelectorAll<HTMLElement>(
+      ".production-group",
+    ))
+      section.hidden = (section.dataset.group === "ships") !== atPort;
+    $("production-title").textContent = atPort
+      ? "Port production"
+      : "Base production";
     const reasons: Record<string, string> = {};
     for (const kind of UNIT_KINDS) {
       const validation = validateCommand(state, {

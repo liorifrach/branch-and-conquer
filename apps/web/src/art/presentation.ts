@@ -9,6 +9,8 @@ import { drawTurret } from "./units/turret";
 import { drawSniperTower } from "./units/sniper-tower";
 import { drawMedic } from "./units/medic";
 import { drawArtillery } from "./units/artillery";
+import { drawPort } from "./units/port";
+import { drawGunboat } from "./units/gunboat";
 
 interface EntityPresentation {
   draw(context: CanvasRenderingContext2D, accent: string): void;
@@ -128,5 +130,25 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     reloadRing: true,
     tracer: "heavy",
     wreckSmoke: true,
+  },
+  port: {
+    draw: drawPort,
+    textureSize: 96,
+    displaySize: 62,
+    selectionRadius: 26,
+    hitRadius: 700,
+    symbol: "⚓",
+    wreckSmoke: true,
+  },
+  gunboat: {
+    draw: drawGunboat,
+    textureSize: 96,
+    displaySize: 62,
+    selectionRadius: 24,
+    hitRadius: 520,
+    symbol: "≋",
+    tracer: "heavy",
+    wreckSmoke: true,
+    sideView: true,
   },
 };

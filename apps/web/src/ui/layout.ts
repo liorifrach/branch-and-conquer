@@ -53,7 +53,7 @@ export function mountLayout(root: HTMLElement): void {
         <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button><button id="airstrike" aria-pressed="false" hidden><span>Airstrike</span><span>◆ ${AIRSTRIKE_COST}</span></button>${researchButton()}${buildButtons()}${returnCargoButton()}${sellButton()}</div>
       </section>
       <section class="production-panel">
-        <div class="section-heading"><h2>Base production</h2><span id="population">4 / 60</span></div>
+        <div class="section-heading"><h2 id="production-title">Base production</h2><span id="population">4 / 60</span></div>
         ${productionButtons()}
         <div class="queue-heading"><span>PRODUCTION QUEUE</span><span id="queue-count">0 / 5</span></div>
         <div id="queue" class="queue"><p class="empty-queue">Queue a unit to reinforce your base.</p></div>

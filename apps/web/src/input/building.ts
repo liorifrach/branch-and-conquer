@@ -1,5 +1,12 @@
 import { TILE, type ConstructibleKind, type Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
+
+/** What the status line says while a site is chosen. */
+function siteHint(kind: ConstructibleKind): string {
+  return kind === "port"
+    ? "Choose a site for the Port on a river bank. Escape or right click cancels."
+    : `Choose a site for the ${DEFINITIONS[kind].name} near your headquarters. Escape or right click cancels.`;
+}
 import { buildReadiness, siteCheck } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { enterTargeting, registerTargeting } from "./targeting";
@@ -46,14 +53,13 @@ export function togglePlacement(kind: ConstructibleKind): void {
   }
   enterTargeting("placement");
   placing = kind;
-  view.message = `Choose a site for the ${DEFINITIONS[kind].name} near your headquarters. Escape or right click cancels.`;
+  view.message = siteHint(kind);
 }
 
 /** Tracks the pointer so the preview and status line follow it. */
 export function updatePlacementHover(world: Point | undefined): void {
   if (!world) {
-    if (hover && placingBuilding())
-      view.message = `Choose a site for the ${DEFINITIONS[placing!].name} near your headquarters. Escape or right click cancels.`;
+    if (hover && placingBuilding()) view.message = siteHint(placing!);
     hover = undefined;
     hoverMessage = undefined;
     return;
