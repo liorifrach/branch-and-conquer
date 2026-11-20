@@ -19,6 +19,7 @@ import {
 import { headquarters } from "../entities";
 import { walkable } from "../pathfinding";
 import { isExplored } from "../systems/vision";
+import { canObserve } from "../observation";
 import { availableCredits } from "../commands/available-credits";
 import {
   blockedByStructure,
@@ -147,7 +148,17 @@ export function siteCheck(
     // A mine only fires when an enemy unit steps on its tile; under a building
     // nothing can, so it would stay on the map (and count towards the mine
     // limit) without ever being able to trigger.
-    if (state.mines.some((m) => m.tileX === x && m.tileY === y))
+    // A remote site (a port) is far from the headquarters, where the player has
+    // not watched the ground, so the checks use only what the player may know:
+    // another player's mine and an unseen unit never refuse a site, or a
+    // refused preview would reveal them. Inside the build area the player
+    // sees everything, so nothing changes there.
+    const remote = kind === "port";
+    if (
+      state.mines.some(
+        (m) => m.tileX === x && m.tileY === y && (!remote || m.owner === owner),
+      )
+    )
       return { ok: false, reason: "Mine occupies this tile." };
     if (
       state.map.deposits.some(
@@ -161,6 +172,8 @@ export function siteCheck(
     if (
       state.entities.some((e) => {
         if (!isGroundUnit(e) || e.health <= 0) return false;
+        if (remote && e.owner !== owner && !canObserve(state, owner, e))
+          return false;
         const t = tileOf(e);
         return t.tileX === x && t.tileY === y;
       })

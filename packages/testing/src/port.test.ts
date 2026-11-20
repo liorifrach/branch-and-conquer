@@ -311,3 +311,45 @@ describe("selling a Port", () => {
     expect(state.players[0].credits).toBeGreaterThan(credits);
   });
 });
+
+describe("a remote Port site reveals nothing the player has not seen", () => {
+  it("is not refused by another player's hidden mine, is by a unit on the ground the player has explored, and is by their own mine", () => {
+    const state = field();
+    const site = banks(state).find((b) => b.reach <= PORT_RADIUS_TILES)!;
+    // A mine of the other player is hidden: it must not refuse the site, or the
+    // refusal would reveal it.
+    state.mines.push({ owner: 1, tileX: site.x, tileY: site.y });
+    expect(reason(siteCheck(state, 0, "port", site.x, site.y))).toBe("ok");
+    // A unit on explored ground is observed by the rules of the game (the
+    // port needs the ground explored anyway), so it may refuse the site.
+    spawnEntity(state, "soldier", 1, tileCenter(site.x, site.y));
+    expect(reason(siteCheck(state, 0, "port", site.x, site.y))).toBe(
+      "Units are in the way.",
+    );
+    // The player's own mine always refuses, as for any building.
+    const other = banks(state).find(
+      (b) => b.reach <= PORT_RADIUS_TILES && (b.x !== site.x || b.y !== site.y),
+    )!;
+    state.mines.push({ owner: 0, tileX: other.x, tileY: other.y });
+    expect(reason(siteCheck(state, 0, "port", other.x, other.y))).toBe(
+      "Mine occupies this tile.",
+    );
+  });
+
+  it("answers the same for the preview and for the command, whatever is hidden", () => {
+    const hiddenMine = field();
+    const clean = field();
+    const site = banks(hiddenMine).find((b) => b.reach <= PORT_RADIUS_TILES)!;
+    hiddenMine.mines.push({ owner: 1, tileX: site.x, tileY: site.y });
+    const ask = (state: GameState) =>
+      submitCommand(state, {
+        type: "build",
+        playerId: 0,
+        tick: state.tick,
+        buildingKind: "port",
+        tileX: site.x,
+        tileY: site.y,
+      });
+    expect(ask(hiddenMine)).toEqual(ask(clean));
+  });
+});
