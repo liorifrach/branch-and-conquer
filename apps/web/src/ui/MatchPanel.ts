@@ -5,6 +5,7 @@ import {
   DEFINITIONS,
   POPULATION_LIMIT,
 } from "@bac/content";
+import { crystalIncome } from "../game/crystal-income";
 import { view } from "../game/session";
 import { $ } from "./dom";
 import { formatMatchTime } from "./match-summary";
@@ -25,6 +26,10 @@ export class MatchPanel {
     }
     updateIdleHarvestersButton(units);
     $("credits").textContent = state.players[0].credits.toLocaleString();
+    const income = $("crystal-income");
+    const rate = `+${crystalIncome.rate.toLocaleString()}/min`;
+    if (income.textContent !== rate) income.textContent = rate;
+    income.classList.toggle("income-falling", crystalIncome.falling);
     $("match-time").textContent = formatMatchTime(state.tick);
     $("population").textContent = `${units.length} / ${POPULATION_LIMIT}`;
     $("army-count").textContent = String(
