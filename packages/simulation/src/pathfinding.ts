@@ -1,13 +1,22 @@
 import { TILE, type GameState, type Point } from "@bac/shared";
 import { FOOTPRINT, tileCenter } from "@bac/content";
-import { blockedByStructure, isBuilding, tileOf } from "./buildings/occupancy";
+import {
+  blockedByStructure,
+  depositAt,
+  isBuilding,
+  tileOf,
+} from "./buildings/occupancy";
 
+/**
+ * Whether ground units can stand on a tile: open terrain (or a bridge) with
+ * no building and no crystal deposit on it (#288).
+ */
 export function walkable(state: GameState, x: number, y: number): boolean {
   const { width, height, terrain } = state.map;
   if (x < 0 || y < 0 || x >= width || y >= height) return false;
   const tile = terrain[y * width + x];
   if (tile !== 0 && tile !== 3) return false;
-  return !blockedByStructure(state, x, y);
+  return !blockedByStructure(state, x, y) && !depositAt(state, x, y);
 }
 
 export function nearestWalkable(state: GameState, point: Point): Point | null {
@@ -161,14 +170,18 @@ export function findPath(
   destination: Point,
   occupied = new Set<number>(),
 ): Point[] {
-  const goal = nearestWalkable(state, destination);
-  if (!goal) return [];
+  return searchPath(state, obstacleGrid(state), from, destination, occupied);
+}
+
+/** Whether a tile can be walked on, for one search: `walkable` without the per-tile building scan. */
+type Passable = (x: number, y: number) => boolean;
+
+/**
+ * Marks building footprints and deposits once into a reused buffer (#137) and returns a
+ * check of the same tiles `walkable` accepts. Valid until the next call.
+ */
+function obstacleGrid(state: GameState): Passable {
   const { width, height, terrain } = state.map;
-  const start = Math.floor(from.y / TILE) * width + Math.floor(from.x / TILE);
-  const end = Math.floor(goal.y / TILE) * width + Math.floor(goal.x / TILE);
-  if (start === end) return [goal];
-  const endX = end % width,
-    endY = Math.floor(end / width);
   const total = width * height;
   ensureScratch(total);
   // Building footprints, marked once: the same tiles `walkable` refuses.
@@ -190,12 +203,37 @@ export function findPath(
       )
         blocked[by * width + bx] = 1;
   }
-  const passable = (x: number, y: number): boolean => {
+  // Deposits with crystals left, as `walkable` refuses them (#288).
+  for (const deposit of state.map.deposits) {
+    if (deposit.amount <= 0) continue;
+    const { tileX, tileY } = tileOf(deposit);
+    if (tileX >= 0 && tileY >= 0 && tileX < width && tileY < height)
+      blocked[tileY * width + tileX] = 1;
+  }
+  return (x: number, y: number): boolean => {
     if (x < 0 || y < 0 || x >= width || y >= height) return false;
     const i = y * width + x;
     const tile = terrain[i];
     return (tile === 0 || tile === 3) && blocked[i] === 0;
   };
+}
+
+function searchPath(
+  state: GameState,
+  passable: Passable,
+  from: Point,
+  destination: Point,
+  occupied: ReadonlySet<number>,
+): Point[] {
+  const goal = nearestWalkable(state, destination);
+  if (!goal) return [];
+  const { width, height } = state.map;
+  const start = Math.floor(from.y / TILE) * width + Math.floor(from.x / TILE);
+  const end = Math.floor(goal.y / TILE) * width + Math.floor(goal.x / TILE);
+  if (start === end) return [goal];
+  const endX = end % width,
+    endY = Math.floor(end / width);
+  const total = width * height;
   const cost = costBuf.fill(-1, 0, total);
   const parents = parentsBuf.fill(-1, 0, total);
   const done = closedBuf.fill(0, 0, total);
@@ -244,4 +282,134 @@ export function findPath(
     }
   }
   return [];
+}
+
+/**
+ * The route a unit actually walks (#288): `findPath`'s tile path with every
+ * waypoint dropped that a straight line can skip, so units cross open ground
+ * at any angle and turn only around obstacles.
+ *
+ * A straight line is accepted only when a square of half-size `clearance`
+ * swept along it touches no blocked tile (terrain, buildings and, when
+ * replanning, `occupied` unit tiles other than the destination), so the
+ * unit's body never brushes a corner. The result only ever shortens the tile
+ * path: each kept waypoint is one of its tile centers, and the next waypoint
+ * is always kept, even when the unit starts off-center and the line to it
+ * isn't clear, so a route is never worse than the tile path.
+ *
+ * When the destination point lies in the goal tile, the last waypoint is the
+ * destination itself, so the final straight line is checked to where the
+ * unit really stops. Positions stay integers: waypoints are tile centers or
+ * the given destination.
+ */
+export function findRoute(
+  state: GameState,
+  from: Point,
+  destination: Point,
+  clearance: number,
+  occupied: ReadonlySet<number> = new Set<number>(),
+): Point[] {
+  const grid = obstacleGrid(state);
+  const path = searchPath(state, grid, from, destination, occupied);
+  if (!path.length) return path;
+  const { width } = state.map;
+  const last = path[path.length - 1]!;
+  const goalTile =
+    Math.floor(last.y / TILE) * width + Math.floor(last.x / TILE);
+  if (
+    Math.floor(destination.x / TILE) === Math.floor(last.x / TILE) &&
+    Math.floor(destination.y / TILE) === Math.floor(last.y / TILE)
+  )
+    path[path.length - 1] = { x: destination.x, y: destination.y };
+  const open: Passable = occupied.size
+    ? (x, y) =>
+        grid(x, y) &&
+        (!occupied.has(y * width + x) || y * width + x === goalTile)
+    : grid;
+  const route: Point[] = [];
+  let anchor = from;
+  for (let i = 0; i < path.length;) {
+    let j = i;
+    while (
+      j + 1 < path.length &&
+      sweepIsClear(open, anchor, path[j + 1]!, clearance)
+    )
+      j++;
+    route.push(path[j]!);
+    anchor = path[j]!;
+    i = j + 1;
+  }
+  return route;
+}
+
+/**
+ * Whether a body of half-size `clearance` can move in a straight line from
+ * `a` to `b` without touching a blocked tile (`walkable`). For an occasional
+ * check (a unit turning a corner); route planning uses the faster grid.
+ */
+export function lineIsClear(
+  state: GameState,
+  a: Point,
+  b: Point,
+  clearance: number,
+): boolean {
+  return sweepIsClear((x, y) => walkable(state, x, y), a, b, clearance);
+}
+
+/**
+ * Whether a route walked from `from` (straight lines through each waypoint)
+ * comes within `clearance` of any of `tiles` (tile indices). Since a
+ * straightened route skips tiles, this checks the lines, not just the
+ * waypoints.
+ */
+export function routeCrosses(
+  state: GameState,
+  from: Point,
+  route: readonly Point[],
+  tiles: ReadonlySet<number>,
+  clearance: number,
+): boolean {
+  const { width } = state.map;
+  const open: Passable = (x, y) => !tiles.has(y * width + x);
+  let anchor = from;
+  for (const point of route) {
+    if (!sweepIsClear(open, anchor, point, clearance)) return true;
+    anchor = point;
+  }
+  return false;
+}
+
+/**
+ * Whether a square of half-size `r`, moved in a straight line from `a` to
+ * `b`, stays clear of every blocked tile. Column by column, it takes the
+ * range of y the square covers while any part of it is in that column and
+ * checks each tile there. That slightly over-covers (it is a box around the
+ * true swept shape), so it may refuse a line that would just fit, but never
+ * accepts one that touches a blocked tile. Edges touching exactly count as
+ * clear (a box is [x - r, x + r)).
+ */
+function sweepIsClear(open: Passable, a: Point, b: Point, r: number): boolean {
+  const left = Math.min(a.x, b.x),
+    right = Math.max(a.x, b.x);
+  const firstColumn = Math.floor((left - r) / TILE),
+    lastColumn = Math.ceil((right + r) / TILE) - 1;
+  for (let column = firstColumn; column <= lastColumn; column++) {
+    // The part of the line whose square reaches into this column.
+    const from = Math.max(left, column * TILE - r),
+      to = Math.min(right, (column + 1) * TILE + r);
+    let top: number, bottom: number;
+    if (a.x === b.x) {
+      top = Math.min(a.y, b.y);
+      bottom = Math.max(a.y, b.y);
+    } else {
+      const yFrom = a.y + ((b.y - a.y) * (from - a.x)) / (b.x - a.x);
+      const yTo = a.y + ((b.y - a.y) * (to - a.x)) / (b.x - a.x);
+      top = Math.min(yFrom, yTo);
+      bottom = Math.max(yFrom, yTo);
+    }
+    const lastRow = Math.ceil((bottom + r) / TILE) - 1;
+    for (let row = Math.floor((top - r) / TILE); row <= lastRow; row++)
+      if (!open(column, row)) return false;
+  }
+  return true;
 }

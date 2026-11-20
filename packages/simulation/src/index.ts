@@ -24,7 +24,7 @@ export {
   weaponDamage,
 } from "./research";
 export { shotDamage } from "./damage";
-export { findPath, nearestWalkable, walkable } from "./pathfinding";
+export { findPath, findRoute, nearestWalkable, walkable } from "./pathfinding";
 export {
   blockedByStructure,
   footprintCovers,

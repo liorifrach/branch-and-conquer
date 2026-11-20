@@ -370,9 +370,16 @@ describe("buildings in the world", () => {
       destination: tileCenter(14, 39),
     });
     step(s);
-    expect(unit.path.some((p) => Math.floor(p.y / TILE) === 37)).toBe(true);
+    // One straight line down column 14 (#288): it crosses row 37 between
+    // waypoints, without a waypoint there.
+    expect(unit.path).toHaveLength(1);
+    expect(unit.y).toBeLessThan(37 * TILE);
+    expect(unit.path[0]!.y).toBeGreaterThan(38 * TILE);
     build(s, 14, 37);
     step(s);
+    // The line crosses the new footprint, so it is replanned on the same
+    // tick around the building, rather than walked into.
+    expect(unit.path.length).toBeGreaterThan(1);
     advance(s, 400);
     expect(Math.floor(unit.y / TILE)).toBe(39);
     expect(turrets(s, 0)).toHaveLength(1);

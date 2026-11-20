@@ -1,5 +1,4 @@
 import {
-  TILE,
   type CommandResult,
   type Entity,
   type GameCommand,
@@ -7,6 +6,8 @@ import {
 } from "@bac/shared";
 import { BUILD_COOLDOWN_TICKS, DEFINITIONS, tileCenter } from "@bac/content";
 import { spawnEntity } from "../entities";
+import { routeCrosses } from "../pathfinding";
+import { routeClearance } from "../systems/movement";
 import { redirectBlockedDestinations } from "./blocked-destinations";
 import { isBuilding } from "./occupancy";
 import { footprintTiles, placementCheck } from "./placement";
@@ -33,14 +34,12 @@ export function placeBuilding(state: GameState, command: BuildCommand): void {
     footprint.map(({ x, y }) => ({ tileX: x, tileY: y })),
   );
   // Units whose planned route crosses the new footprint plan a new route.
+  // Routes are straight lines between waypoints (#288), so check the lines.
   const blocked = new Set(footprint.map(({ x, y }) => y * state.map.width + x));
   for (const entity of state.entities)
     if (
-      entity.path.some((p) =>
-        blocked.has(
-          Math.floor(p.y / TILE) * state.map.width + Math.floor(p.x / TILE),
-        ),
-      )
+      entity.path.length &&
+      routeCrosses(state, entity, entity.path, blocked, routeClearance(entity))
     )
       entity.path = [];
 }

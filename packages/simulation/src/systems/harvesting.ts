@@ -1,4 +1,4 @@
-import { TILE, type Entity, type GameState } from "@bac/shared";
+import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import {
   FOOTPRINT,
   HARVEST_AMOUNT,
@@ -33,6 +33,22 @@ function canDeliver(entity: Entity, hq: Entity): boolean {
   const gapX = Math.max(0, Math.abs(entity.x - hq.x) - halfWidth);
   const gapY = Math.max(0, Math.abs(entity.y - hq.y) - halfWidth);
   return Math.hypot(gapX, gapY) <= TILE;
+}
+
+/**
+ * Whether a Harvester can mine a deposit: its center within one tile of the
+ * deposit's center on both axes, so from any of the eight tiles around it,
+ * diagonals included (#288). The deposit's own tile is solid, so a Harvester
+ * stands beside it. The old reach, 1000 from the center, covered the four
+ * straight neighbors but not the diagonal ones (about 1414 away), which a
+ * Harvester sharing a field or arriving round a corner often stands on.
+ * A straight approach starts mining at the same distance as before.
+ */
+export function canMine(entity: Point, deposit: Point): boolean {
+  return (
+    Math.abs(entity.x - deposit.x) <= TILE &&
+    Math.abs(entity.y - deposit.y) <= TILE
+  );
 }
 
 function deliver(state: GameState, entity: Entity, hq: Entity): boolean {
@@ -81,7 +97,7 @@ export function harvesting(state: GameState, entity: Entity): void {
     return;
   }
   if (!deposit) return;
-  if (distance(entity, deposit) <= 1000) {
+  if (canMine(entity, deposit)) {
     entity.path = [];
     entity.harvestProgress++;
     if (entity.harvestProgress >= HARVEST_TICKS) {

@@ -3,9 +3,15 @@ import type { Battlefield, GameState } from "@bac/shared";
 import { ROCK_SHEET, TERRAIN_SHEET } from "../art/units3d";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 
-/** Crystals drawn on each deposit, spread inside this many screen pixels. */
-const CRYSTALS_PER_DEPOSIT = 7;
-const DEPOSIT_SPREAD = { x: 34, y: 22 };
+/**
+ * Crystals drawn on each deposit, spread inside this many screen pixels and
+ * scaled to this share of a frame. A deposit blocks only its own tile (#288),
+ * so its crystals stay on that tile: units walking beside it never seem to
+ * walk through crystals.
+ */
+const CRYSTALS_PER_DEPOSIT = 5;
+const DEPOSIT_SPREAD = { x: 9, y: 6 };
+const CRYSTAL_SCALE = { min: 0.5, range: 0.15 };
 /** Rocks are drawn a little smaller than a frame so each stays near its tile. */
 const ROCK_SCALE = 0.86;
 
@@ -178,7 +184,7 @@ export class TerrainRenderer {
             deposit.x * scale + (random() * 2 - 1) * DEPOSIT_SPREAD.x,
             deposit.y * scale + (random() * 2 - 1) * DEPOSIT_SPREAD.y,
             frame,
-            displaySize * (0.7 + random() * 0.25),
+            displaySize * (CRYSTAL_SCALE.min + random() * CRYSTAL_SCALE.range),
           ).setVisible(false),
         });
       }

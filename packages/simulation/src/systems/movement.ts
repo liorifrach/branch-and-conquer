@@ -1,7 +1,7 @@
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { distance } from "../geometry";
-import { findPath, walkable } from "../pathfinding";
+import { findRoute, lineIsClear, walkable } from "../pathfinding";
 import { isGroundUnit, isUnit } from "../buildings/occupancy";
 
 export const ARRIVAL_DISTANCE = 160;
@@ -28,8 +28,8 @@ export const HARVESTER_UNSTICK_TICKS = 10;
  * `blockedTicks` counts the ticks on which `move` refused the unit's forward
  * step, including ticks on which it then sidestepped or backed off instead.
  * A forward step that succeeds leaves it unchanged, except that a Harvester
- * holding the permission resets it to 0 once that step leaves it overlapping
- * none of its own other units. It also resets to 0 on a new order and
+ * holding the permission resets it to 0 once that step takes it from
+ * overlapping one of its own other units to overlapping none. It also resets to 0 on a new order and
  * whenever the unit replans its path (a new destination tile, an empty path,
  * or 20 blocked ticks).
  */
@@ -44,6 +44,16 @@ export function passesThrough(mover: Entity, other: Entity): boolean {
   return (
     other.kind === "harvester" || mover.blockedTicks >= HARVESTER_UNSTICK_TICKS
   );
+}
+
+/**
+ * How far a straightened route keeps from blocked tiles (#288): the unit's
+ * radius, so its body never brushes a rock, building or deposit corner.
+ * Capped just under half a tile so any unit can still walk straight down a
+ * one-tile corridor.
+ */
+export function routeClearance(entity: Entity): number {
+  return Math.min(DEFINITIONS[entity.kind].radius, TILE / 2 - 1);
 }
 
 export function occupiedTiles(state: GameState, entity: Entity): Set<number> {
@@ -75,15 +85,17 @@ export function move(
     entity.path.length === 0 ||
     entity.blockedTicks >= 20
   ) {
-    entity.path = findPath(
+    const clearance = routeClearance(entity);
+    entity.path = findRoute(
       state,
       entity,
       destination,
+      clearance,
       entity.blockedTicks >= 20 ? occupiedTiles(state, entity) : undefined,
     );
     entity.pathGoal = goal;
     if (entity.blockedTicks >= 20 && entity.path.length === 0)
-      entity.path = findPath(state, entity, destination);
+      entity.path = findRoute(state, entity, destination, clearance);
     entity.blockedTicks = 0;
   }
   let target = entity.path[0];
@@ -107,8 +119,18 @@ export function move(
     isGroundUnit(e) &&
     Math.hypot(e.x - x, e.y - y) <
       DEFINITIONS[e.kind].radius + DEFINITIONS[entity.kind].radius;
+  // A unit standing on a blocked tile (a Harvester on a deposit in a snapshot
+  // from before deposits were solid, #288) may move until it is off it.
+  const stuckOnBlocked = !walkable(
+    state,
+    Math.floor(entity.x / TILE),
+    Math.floor(entity.y / TILE),
+  );
   const canOccupy = (x: number, y: number): boolean => {
-    if (!walkable(state, Math.floor(x / TILE), Math.floor(y / TILE)))
+    if (
+      !stuckOnBlocked &&
+      !walkable(state, Math.floor(x / TILE), Math.floor(y / TILE))
+    )
       return false;
     return !state.entities.some(
       (e) =>
@@ -124,10 +146,20 @@ export function move(
   let chosen: Point | null = null;
   if (canOccupy(entity.x + dx, entity.y + dy)) {
     chosen = { x: entity.x + dx, y: entity.y + dy };
-    // Clear of the units it slipped through: walk around them again.
+    // Clear of the units it slipped through: walk around them again. Only
+    // once it has actually been inside one: a Harvester that earned the
+    // permission while rocking between a backoff and an ordinary forward step
+    // beside a wall would otherwise lose it on that ordinary step, every
+    // time, and never get through (#288).
     if (
       entity.kind === "harvester" &&
       entity.blockedTicks >= HARVESTER_UNSTICK_TICKS &&
+      state.entities.some(
+        (e) =>
+          e.kind !== "harvester" &&
+          e.owner === entity.owner &&
+          overlaps(entity.x, entity.y, e),
+      ) &&
       !state.entities.some(
         (e) => e.kind !== "harvester" && overlaps(chosen!.x, chosen!.y, e),
       )
@@ -154,6 +186,17 @@ export function move(
     entity.x = chosen.x;
     entity.y = chosen.y;
   }
-  if (distance(entity, target) < ARRIVAL_DISTANCE) entity.path.shift();
+  // Within ARRIVAL_DISTANCE of a waypoint, a unit turns toward the next one,
+  // but only if that shortcut is clear of blocked tiles too (#288): turning
+  // early cuts the inside of a bend, and the route was checked from the
+  // waypoint, not from here. Otherwise it walks on until it stands on the
+  // waypoint (its last step is capped to land exactly there).
+  if (
+    distance(entity, target) < ARRIVAL_DISTANCE &&
+    (entity.path.length <= 1 ||
+      (entity.x === target.x && entity.y === target.y) ||
+      lineIsClear(state, entity, entity.path[1]!, routeClearance(entity)))
+  )
+    entity.path.shift();
   return distance(entity, destination) < ARRIVAL_DISTANCE;
 }
