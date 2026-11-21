@@ -1,4 +1,10 @@
-import type { EntityKind, UnitDefinition, UnitKind } from "@bac/shared";
+import type {
+  Domain,
+  EntityKind,
+  ProducerKind,
+  UnitDefinition,
+  UnitKind,
+} from "@bac/shared";
 import { HARVEST_CAPACITY } from "../rules";
 import { headquartersDefinition } from "./headquarters";
 import { soldierDefinition } from "./soldier";
@@ -13,6 +19,8 @@ import { sniperTowerDefinition } from "./sniper-tower";
 import { medicDefinition } from "./medic";
 import { bulldozerDefinition } from "./bulldozer";
 import { antiTankDroneDefinition } from "./anti-tank-drone";
+import { portDefinition } from "./port";
+import { gunboatDefinition } from "./gunboat";
 export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   headquarters: headquartersDefinition,
   soldier: soldierDefinition,
@@ -27,11 +35,23 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   "sniper-tower": sniperTowerDefinition,
   medic: medicDefinition,
   bulldozer: bulldozerDefinition,
+  port: portDefinition,
+  gunboat: gunboatDefinition,
 };
 
 export const UNIT_KINDS = (Object.keys(DEFINITIONS) as EntityKind[]).filter(
   (kind): kind is UnitKind => DEFINITIONS[kind].category === "unit",
 );
+
+/** The building that trains a unit of `kind`: the headquarters unless its definition says otherwise. */
+export function producerKindOf(kind: EntityKind): ProducerKind {
+  return DEFINITIONS[kind].producer ?? "headquarters";
+}
+
+/** Where a unit of `kind` moves: on the ground unless its definition says water. */
+export function domainOf(kind: EntityKind): Domain {
+  return DEFINITIONS[kind].domain ?? "ground";
+}
 
 export function canAttack(kind: EntityKind): boolean {
   const def = DEFINITIONS[kind];

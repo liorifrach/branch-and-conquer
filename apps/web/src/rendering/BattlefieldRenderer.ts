@@ -14,6 +14,7 @@ import { drawSupplyDrop } from "./supply-drop";
 import { drawAirstrikes } from "./airstrikes";
 import { TerrainRenderer } from "./TerrainRenderer";
 import { ShroudRenderer } from "./ShroudRenderer";
+import { SceneryRenderer, drawnScenery, scenerySmoke } from "./scenery";
 import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
 import { hoveredClearTile, targetingClearObstacle } from "../input/clearing";
@@ -39,6 +40,7 @@ export class BattlefieldRenderer {
   private readonly deliveries: DeliveryEffects;
   private readonly smoke = new SmokeTracker();
   private readonly rally = new RallyRenderer();
+  private readonly scenery: SceneryRenderer;
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
     this.ground = createGround(scene, view.state.map, view.state.seed);
@@ -46,6 +48,7 @@ export class BattlefieldRenderer {
     this.shroud = new ShroudRenderer(scene);
     this.overlays = scene.add.graphics().setDepth(10000);
     this.groundMarks = scene.add.graphics().setDepth(-0.5);
+    this.scenery = new SceneryRenderer(scene);
     this.entities = new EntityRenderer(scene);
     this.deliveries = new DeliveryEffects(scene);
     this.health = new HealthOverlay(scene);
@@ -60,6 +63,8 @@ export class BattlefieldRenderer {
       g = this.overlays;
     g.clear();
     this.groundMarks.clear();
+    // Scenery is part of the ground, under every mark and unit (#315).
+    this.scenery.render(state);
     view.selected = view.selected.filter((id) =>
       state.entities.some((e) => e.id === id),
     );
@@ -68,7 +73,7 @@ export class BattlefieldRenderer {
     drawSmoke(
       g,
       this.groundMarks,
-      this.smoke.active(),
+      [...this.smoke.active(), ...scenerySmoke(drawnScenery(), state.tick)],
       state.tick,
       window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     );
@@ -187,6 +192,7 @@ export class BattlefieldRenderer {
     this.effects.reset();
     this.deliveries.reset();
     this.smoke.reset();
+    this.scenery.reset();
     this.ground.destroy();
     this.scene.textures.remove("battlefield");
     this.ground = createGround(this.scene, view.state.map, view.state.seed);

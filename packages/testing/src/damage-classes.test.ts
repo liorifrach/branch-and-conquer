@@ -67,6 +67,8 @@ const EXPECTED_CLASSES: Record<
   turret: { weapon: "rifle", armor: "structure" },
   "sniper-tower": { weapon: "cannon", armor: "structure" },
   headquarters: { weapon: null, armor: "structure" },
+  port: { weapon: null, armor: "structure" },
+  gunboat: { weapon: "cannon", armor: "light" },
 };
 
 const EXPECTED_PERCENT: Record<WeaponClass, Record<ArmorClass, number>> = {
@@ -232,6 +234,8 @@ describe("armor and damage types: content", () => {
       "sniper-tower": [300, 0, 60, 7000, 80, 300, 300, 0, 450],
       medic: [130, 0, 5, 4000, 20, 120, 120, 85, 185],
       bulldozer: [200, 0, 0, 0, 0, 120, 100, 75, 295],
+      port: [500, 0, 0, 0, 0, 300, 300, 0, 600],
+      gunboat: [260, 0, 40, 4000, 30, 250, 300, 60, 420],
     });
   });
 });
