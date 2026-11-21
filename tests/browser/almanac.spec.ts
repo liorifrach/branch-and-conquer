@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   MINE_DAMAGE,
-  BUILD_RADIUS_TILES,
   CONSTRUCTIBLE_KINDS,
   ANTI_TANK_DRONE_IMPACT_FRACTION,
   DRONE_INFANTRY_IMPACT,
@@ -152,11 +151,13 @@ test("lists every troop and building with stats taken from the game data", async
       expect(text).not.toContain("Footprint");
     }
     if ((CONSTRUCTIBLE_KINDS as string[]).includes(kind)) {
-      // Buildings players place say how far from the headquarters they go.
-      expect(details).toContain(`Build radius${BUILD_RADIUS_TILES} tiles`);
-      expect(text).toContain(`within ${BUILD_RADIUS_TILES} tiles`);
+      // Buildings players place say where they go: territory (#365).
+      expect(details).toContain("Build onYour connected territory");
+      expect(text).toContain(
+        "in your territory connected to your headquarters",
+      );
     } else {
-      expect(text).not.toContain("Build radius");
+      expect(text).not.toContain("Build on");
     }
   }
 
