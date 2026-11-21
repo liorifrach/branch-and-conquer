@@ -8,6 +8,7 @@ import {
   TERRITORY,
   tileCenter,
   validateTerritory,
+  WORKER_BEHAVIORS,
   type TerritoryRules,
 } from "@bac/content";
 import type {
@@ -119,12 +120,14 @@ describe("start territory", () => {
 
   it("every ground fighter and building pushes the border", () => {
     // A new ground unit or building needs a TERRITORY.presence entry (#365);
-    // flyers, ships and harvesters never get one.
+    // flyers, ships and work units (Harvesters, the Bulldozer) never get one.
     const missing = (Object.keys(DEFINITIONS) as EntityKind[]).filter(
       (kind) => {
         const d = DEFINITIONS[kind];
         const counts =
-          d.layer !== "air" && d.domain !== "water" && d.behavior !== "harvest";
+          d.layer !== "air" &&
+          d.domain !== "water" &&
+          !WORKER_BEHAVIORS.includes(d.behavior);
         return counts && !TERRITORY.presence[kind];
       },
     );
@@ -164,6 +167,15 @@ describe("start territory", () => {
         presence: {
           ...TERRITORY.presence,
           aircraft: { weight: 1, radiusTiles: 3 },
+        },
+      }),
+    ).toThrow();
+    expect(() =>
+      validateTerritory({
+        ...TERRITORY,
+        presence: {
+          ...TERRITORY.presence,
+          bulldozer: { weight: 1, radiusTiles: 3 },
         },
       }),
     ).toThrow();

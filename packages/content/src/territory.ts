@@ -39,7 +39,7 @@ export interface TerritoryRules {
    * true in play; experiments switch it off to measure its effect (#365).
    */
   restrictEnemyDeposits: boolean;
-  /** Kinds that push the border. Flyers, ships and harvesters never do. */
+  /** Kinds that push the border. Flyers, ships and work units never do. */
   presence: Partial<Record<EntityKind, TerritoryPresence>>;
 }
 
@@ -74,6 +74,12 @@ export const TERRITORY: TerritoryRules = {
 };
 
 const positive = (n: number) => Number.isSafeInteger(n) && n > 0;
+
+/**
+ * Work units never push the border: Harvesters and the Bulldozer (#267) do
+ * not fight, so they cannot take ground for free.
+ */
+export const WORKER_BEHAVIORS: readonly string[] = ["harvest", "clear"];
 
 /** Throws when the rules are inconsistent or let a flyer, ship or harvester count. */
 export function validateTerritory(rules: TerritoryRules): void {
@@ -110,7 +116,7 @@ export function validateTerritory(rules: TerritoryRules): void {
     if (
       definition.layer === "air" ||
       definition.domain === "water" ||
-      definition.behavior === "harvest"
+      WORKER_BEHAVIORS.includes(definition.behavior)
     )
       throw new Error(`${kind} cannot push the territory border`);
     if (

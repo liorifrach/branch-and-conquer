@@ -35,6 +35,7 @@ export class Minimap {
   private readonly context: CanvasRenderingContext2D;
   private terrain: HTMLCanvasElement | null = null;
   private terrainMap: Battlefield | null = null;
+  private terrainObstacles = -1;
   private dragging = false;
   private readonly alerts = new AttackAlertDisplay();
   private readonly supplyDrop = new SupplyDropMinimap();
@@ -156,18 +157,23 @@ export class Minimap {
     // (exploration can change without a tick, as staged in tests).
     let discovered = 0;
     for (const tile of state.explored[0]) discovered += tile;
+    let obstacles = 0;
+    for (let i = 0; i < state.map.terrain.length; i++)
+      if (state.map.terrain[i] !== 0) obstacles++;
     // Territory (#365) can also be staged without a tick.
     const border = state.territory
       ? territorySignature(state.territory.owner)
       : 0;
-    const key = `${state.tick}|${discovered}|${view}|${border}`;
-    const sameMap = this.terrainMap?.terrain === state.map.terrain;
+    const key = `${state.tick}|${discovered}|${obstacles}|${view}|${border}`;
+    const sameMap =
+      this.terrainMap?.terrain === state.map.terrain &&
+      obstacles === this.terrainObstacles;
     if (sameMarkers && key === this.lastKey && sameMap) return;
     if (
       sameMarkers &&
       sameMap &&
       now - this.lastDraw < 100 &&
-      view === this.lastKey.split("|")[2]
+      view === this.lastKey.split("|")[3]
     )
       return;
     this.lastKey = key;
@@ -175,9 +181,10 @@ export class Minimap {
     this.lastTeamMarkers = teamMarkers;
     const map = state.map,
       c = this.context;
-    if (this.terrainMap?.terrain !== map.terrain) {
+    if (!sameMap) {
       this.terrain = this.drawTerrain(map);
       this.terrainMap = map;
+      this.terrainObstacles = obstacles;
       this.canvas.width = this.terrain.width;
       this.canvas.height = this.terrain.height;
     }

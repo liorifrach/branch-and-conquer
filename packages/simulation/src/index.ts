@@ -55,6 +55,7 @@ export {
   nearestWalkable,
   walkable,
 } from "./pathfinding";
+export { isClearableTile } from "./systems/clearing";
 export {
   blockedByStructure,
   footprintCovers,
