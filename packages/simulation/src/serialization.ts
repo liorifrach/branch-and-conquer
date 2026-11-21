@@ -1,11 +1,18 @@
+import {
+  ELEVATION_VALLEY,
+  ELEVATION_PLAIN,
+  ELEVATION_HIGH_GROUND,
+  TILE,
+  type GameState,
+} from "@bac/shared";
 import { MAX_WAYPOINTS } from "./orders";
-import { TILE, type GameState } from "@bac/shared";
 import { revealVision, unexplored } from "./systems/vision";
 import { DEFINITIONS } from "@bac/content";
 import { restoreResearch } from "./research";
 import { restoreSurvival } from "./systems/survival";
 import { restoreSupplyDrop } from "./systems/supply-drops";
 import { restoreWrecks } from "./systems/crashes";
+import { inVantageBuildRadius } from "./topography";
 
 export function serialize(state: GameState): string {
   return JSON.stringify(state);
@@ -65,6 +72,59 @@ export function restore(snapshot: string): GameState {
   if (!Object.hasOwn(state, "airstrikes")) state.airstrikes = [];
   if (!Array.isArray(state.airstrikes))
     throw new Error("Invalid pending airstrikes");
+  if (
+    !Object.hasOwn(state.map, "elevation") ||
+    state.map.elevation === undefined
+  )
+    state.map.elevation = Array<number>(
+      state.map.width * state.map.height,
+    ).fill(0);
+  else if (
+    !Array.isArray(state.map.elevation) ||
+    state.map.elevation.length !== state.map.width * state.map.height ||
+    !state.map.elevation.every(
+      (v) =>
+        v === ELEVATION_PLAIN ||
+        v === ELEVATION_VALLEY ||
+        v === ELEVATION_HIGH_GROUND,
+    )
+  )
+    throw new Error("Invalid elevation map");
+  if (
+    !Object.hasOwn(state.map, "vantagePoints") ||
+    state.map.vantagePoints === undefined
+  )
+    state.map.vantagePoints = [];
+  else if (
+    !Array.isArray(state.map.vantagePoints) ||
+    !state.map.vantagePoints.every(
+      (vp) =>
+        vp &&
+        Number.isSafeInteger(vp.id) &&
+        vp.id > 0 &&
+        typeof vp.name === "string" &&
+        vp.name.trim().length > 0 &&
+        Number.isSafeInteger(vp.tileX) &&
+        vp.tileX >= 0 &&
+        vp.tileX < state.map.width &&
+        Number.isSafeInteger(vp.tileY) &&
+        vp.tileY >= 0 &&
+        vp.tileY < state.map.height &&
+        Number.isSafeInteger(vp.x) &&
+        Math.floor(vp.x / TILE) === vp.tileX &&
+        Number.isSafeInteger(vp.y) &&
+        Math.floor(vp.y / TILE) === vp.tileY &&
+        Number.isSafeInteger(vp.radius) &&
+        vp.radius > 0,
+    ) ||
+    new Set(state.map.vantagePoints.map((vp) => vp.id)).size !==
+      state.map.vantagePoints.length
+  )
+    throw new Error("Invalid vantage points");
+  // Older saves allowed hidden mines inside this public construction zone.
+  state.mines = state.mines.filter(
+    (mine) => !inVantageBuildRadius(state, mine.tileX, mine.tileY),
+  );
   // Version 1 snapshots made before building placement lack construction state.
   for (const entity of state.entities) {
     if (
