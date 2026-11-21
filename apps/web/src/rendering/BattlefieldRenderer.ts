@@ -14,6 +14,7 @@ import { drawSupplyDrop } from "./supply-drop";
 import { drawAirstrikes } from "./airstrikes";
 import { TerrainRenderer } from "./TerrainRenderer";
 import { ShroudRenderer } from "./ShroudRenderer";
+import { TerritoryRenderer } from "./TerritoryRenderer";
 import { SceneryRenderer, drawnScenery, scenerySmoke } from "./scenery";
 import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
@@ -36,6 +37,7 @@ export class BattlefieldRenderer {
   private readonly health: HealthOverlay;
   private readonly terrain: TerrainRenderer;
   private readonly shroud: ShroudRenderer;
+  private readonly territory: TerritoryRenderer;
   private readonly effects = new EffectsRenderer();
   private readonly deliveries: DeliveryEffects;
   private readonly smoke = new SmokeTracker();
@@ -57,6 +59,7 @@ export class BattlefieldRenderer {
       this.terrainStyle,
     );
     this.shroud = new ShroudRenderer(scene);
+    this.territory = new TerritoryRenderer(scene);
     this.overlays = scene.add.graphics().setDepth(10000);
     this.groundMarks = scene.add.graphics().setDepth(-0.5);
     this.scenery = new SceneryRenderer(scene);
@@ -104,6 +107,7 @@ export class BattlefieldRenderer {
       window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     );
     this.terrain.render(state);
+    this.territory.render(state);
     this.shroud.render(state);
     for (const deposit of state.map.deposits) {
       const x = deposit.x * scale,
@@ -206,6 +210,7 @@ export class BattlefieldRenderer {
   reset(): void {
     this.entities.reset();
     this.shroud.reset();
+    this.territory.reset();
     this.health.reset();
     this.effects.reset();
     this.deliveries.reset();
