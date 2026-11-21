@@ -10,6 +10,7 @@ import {
 } from "@bac/content";
 import {
   createGame,
+  effectiveAttackDamage,
   hashState,
   headquarters,
   restore,
@@ -17,6 +18,7 @@ import {
   spawnEntity,
   step,
   submitCommand,
+  tileElevation,
 } from "@bac/simulation";
 import { advance } from "./index";
 import { exploreAll } from "./explore";
@@ -401,4 +403,37 @@ describe("Grenadier", () => {
     ).toThrow();
     expect(() => validateSplash(DEFINITIONS, SPLASH)).not.toThrow();
   });
+
+  it.each([0, 1] as const)(
+    "applies the high-ground bonus to every enemy in the blast, for owner %i",
+    (owner) => {
+      const state = exploreAll(createGame());
+      state.entities = state.entities.filter((e) => e.kind === "headquarters");
+      // A hill tile and the plain below it (main's tactical topography), and
+      // its point mirror for red on the symmetric battlefield.
+      const at = (x: number, y: number) =>
+        owner === 0 ? tileCenter(x, y) : tileCenter(71 - x, 47 - y);
+      const hill = at(21, 21),
+        plain = at(21, 24);
+      expect(
+        tileElevation(state, (hill.x / TILE) | 0, (hill.y / TILE) | 0),
+      ).toBeGreaterThan(
+        tileElevation(state, (plain.x / TILE) | 0, (plain.y / TILE) | 0),
+      );
+      const thrower = spawnAt(state, "grenadier", owner, hill.x, hill.y);
+      const other: PlayerId = owner === 0 ? 1 : 0;
+      const first = spawnAt(state, "soldier", other, plain.x, plain.y),
+        second = spawnAt(state, "soldier", other, plain.x + 300, plain.y);
+      const expected = effectiveAttackDamage(
+        state,
+        thrower,
+        first,
+        grenadier.damage,
+      );
+      expect(expected).toBeGreaterThan(grenadier.damage);
+      throwAt(state, thrower, first);
+      expect(first.maxHealth - first.health).toBe(expected);
+      expect(second.maxHealth - second.health).toBe(expected);
+    },
+  );
 });

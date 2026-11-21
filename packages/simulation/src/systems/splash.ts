@@ -4,6 +4,7 @@ import { applyDamage, type DamageObserver } from "../entities";
 import { isBuilding, tileOf } from "../buildings/occupancy";
 import { shotDamage } from "../damage";
 import { canTarget } from "../targeting";
+import { effectiveAttackDamage } from "../topography";
 
 /**
  * Whether a blast of `radius` around `center` reaches an entity: a unit when
@@ -36,7 +37,8 @@ export function blastReaches(
  * Bursts a shot from `shooter` at `center`: every living enemy unit and
  * building the blast reaches takes the shooter's shot damage once, scaled for
  * its own armor and including research, exactly as if it were the target
- * (`shotDamage`); shields absorb first, as for any hit. The shooter's own
+ * (`shotDamage`), adjusted for the height between the shooter and that
+ * entity (`effectiveAttackDamage`); shields absorb first, as for any hit. The shooter's own
  * side is never damaged, and neither is anything its weapon cannot target
  * (`canTarget`): a ground-only grenade passes under aircraft and drones.
  * Entities are visited in stable state order, so the result is deterministic.
@@ -55,5 +57,14 @@ export function explode(
       canTarget(shooter, entity) &&
       blastReaches(entity, center, radius)
     )
-      applyDamage(entity, shotDamage(state, shooter, entity), observer);
+      applyDamage(
+        entity,
+        effectiveAttackDamage(
+          state,
+          shooter,
+          entity,
+          shotDamage(state, shooter, entity),
+        ),
+        observer,
+      );
 }
