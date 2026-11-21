@@ -377,6 +377,33 @@ function blueSiege(count: number, share: number) {
   return { state, hq, blue };
 }
 
+describe("a Hard opponent and the Base Blast", () => {
+  it("gets units near the edge out of the player's blast, as at Normal", () => {
+    const { state, hq, sentinels } = redSiege();
+    state.difficulty = "hard";
+    const [near, nearToo, edge, reinforcement] = sentinels;
+    startBlast(state, 0, hq.id);
+    advance(state, BASE_BLAST_CHARGE_TICKS, [1]);
+    for (const unit of [near!, nearToo!])
+      expect(state.entities.includes(unit), `${unit.id}`).toBe(false);
+    for (const unit of [edge!, reinforcement!]) {
+      expect(state.entities.includes(unit), `${unit.id}`).toBe(true);
+      expect(unit.health).toBe(DEFINITIONS.soldier.health);
+    }
+  });
+
+  it("fires its own blast when its base is hit and besieged", () => {
+    const { state, hq, blue } = blueSiege(3, 0.8);
+    state.difficulty = "hard";
+    advance(state, 1, [1]);
+    expect(state.baseBlasts).toEqual([
+      { owner: 1, headquartersId: hq.id, startTick: 0 },
+    ]);
+    advance(state, BASE_BLAST_CHARGE_TICKS, [1]);
+    for (const unit of blue) expect(state.entities.includes(unit)).toBe(false);
+  });
+});
+
 describe("the opponent's own Base Blast", () => {
   it("fires when its base is hit and besieged, and hurts the besiegers", () => {
     const { state, hq, blue } = blueSiege(3, 0.8);
