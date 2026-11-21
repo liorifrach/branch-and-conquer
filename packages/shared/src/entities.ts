@@ -14,6 +14,7 @@ export type EntityKind =
   | "sniper-tower"
   | "medic"
   | "rpg-soldier"
+  | "grenadier"
   | "port"
   | "gunboat";
 

@@ -9,6 +9,8 @@ import { drawArtilleryShot } from "./artillery-shot";
 import { shooterLiftOf, targetLiftOf } from "./shot-height";
 import { drawDroneImpact } from "./drone-impact";
 import { drawRocketShot, ROCKET_LAUNCH_HEIGHT } from "./rocket-shot";
+import { drawGrenadeShot } from "./grenade-shot";
+import { SPLASH } from "@bac/content";
 
 const SHOT_LIFETIME = 8;
 const IMPACT_LIFETIME = 12;
@@ -64,6 +66,8 @@ export class EffectsRenderer {
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "heavy";
       const rocket =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "rocket";
+      const grenade =
+        shooter !== undefined && PRESENTATION[shooter]?.tracer === "grenade";
       if (event.type === "drone-impact" || event.type === "drone-splash-hit") {
         drawDroneImpact(g, event.type, x, y, age, reduced);
       }
@@ -95,6 +99,16 @@ export class EffectsRenderer {
             { x: fromX, y: fromY - ROCKET_LAUNCH_HEIGHT },
             { x, y },
             age - 1 + interpolation,
+            reduced,
+          );
+        } else if (grenade) {
+          drawGrenadeShot(
+            g,
+            { x: fromX, y: fromY },
+            { x, y },
+            age,
+            (SPLASH[shooter]?.radius ?? 0) * scale,
+            event.owner,
             reduced,
           );
         } else if (heavy && age < SHOT_LIFETIME) {
@@ -149,6 +163,7 @@ export class EffectsRenderer {
         if (
           !artillery &&
           !rocket &&
+          !grenade &&
           !rifle &&
           !reduced &&
           age >= SHOT_LIFETIME &&
@@ -211,7 +226,7 @@ export class EffectsRenderer {
           event.type === "produced")
       )
         sound(
-          event.type === "shot" && (heavy || artillery || rocket)
+          event.type === "shot" && (heavy || artillery || rocket || grenade)
             ? "heavy-shot"
             : event.type,
         );
