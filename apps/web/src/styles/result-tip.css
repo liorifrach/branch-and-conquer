@@ -2,7 +2,7 @@
 .result-tip {
   margin: 0 0 6px;
   padding-left: 8px;
-  border-left: 2px solid #e8c66a;
+  border-left: 2px solid var(--accent);
   color: #d5e5b8;
   font-size: 11px;
   line-height: 1.4;

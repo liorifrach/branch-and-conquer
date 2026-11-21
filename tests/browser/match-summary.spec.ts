@@ -443,6 +443,52 @@ test("the longest tip of every rule keeps every result action in view", async ({
   expect(errors).toEqual([]);
 });
 
+test("Tab reaches every result action under the longest tip at 1366x768", async ({
+  page,
+}, info) => {
+  // The size is set explicitly; a second project would only repeat it.
+  test.skip(info.project.name !== "desktop", "runs once at 1366x768");
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__BAC__);
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  const { you, red } = LONGEST_TIPS["unspent-credits"];
+  await stageCounters(page, you, red);
+  await stageHeadquartersLoss(page, [0]);
+  const final = await expectSummary(page, "Command lost.");
+  expect(final.tip?.rule).toBe("unspent-credits");
+  await expect(page.locator("#result-tip")).toBeVisible();
+
+  // Start with nothing focused and tab forward, as a keyboard player would.
+  await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+  const restart = page.locator("#restart");
+  for (let presses = 0; ; presses++) {
+    if (await restart.evaluate((el) => el === document.activeElement)) break;
+    expect(presses, "Tab presses before Play again").toBeLessThan(100);
+    await page.keyboard.press("Tab");
+  }
+  // The three actions follow each other in tab order, each fully visible and
+  // reachable by scrolling the result overlay.
+  const actions = ["#restart", "#inspect-battlefield", "#result-menu"];
+  for (const [index, selector] of actions.entries()) {
+    if (index > 0) await page.keyboard.press("Tab");
+    const action = page.locator(selector);
+    await expect(action).toBeFocused();
+    await expect(action).toBeInViewport({ ratio: 1 });
+    await expectReachable(page, selector);
+    await expect(action).toBeFocused();
+  }
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#result-screen")).toBeHidden();
+  await expect(
+    page.getByRole("heading", { name: "Take the field." }),
+  ).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test.describe("in a German browser", () => {
   test.use({ locale: "de-DE" });
 
