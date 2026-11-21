@@ -1,4 +1,5 @@
 import {
+  TERRAIN_RAMP,
   TILE,
   type Domain,
   type Entity,
@@ -8,6 +9,7 @@ import {
 import { FOOTPRINT, domainOf, tileCenter } from "@bac/content";
 import { structureAt, isBuilding, tileOf } from "./buildings/occupancy";
 import { canEnterTrench, hasTrench } from "./systems/trenches";
+import { canTraverseElevation } from "./topography";
 
 /** Terrain codes (see `content/src/maps/terrain.ts`). */
 const OPEN = 0,
@@ -22,7 +24,7 @@ const OPEN = 0,
 function enterable(tile: number | undefined, domain: Domain): boolean {
   return domain === "water"
     ? tile === WATER || tile === BRIDGE
-    : tile === OPEN || tile === BRIDGE;
+    : tile === OPEN || tile === BRIDGE || tile === TERRAIN_RAMP;
 }
 
 function resolveTarget(
@@ -348,6 +350,17 @@ function searchPath(
           !passable(x, y + dy) ||
           occupied.has(y * width + x + dx) ||
           occupied.has((y + dy) * width + x))
+      )
+        continue;
+      if (domain === "ground" && !canTraverseElevation(state, x, y, nx, ny))
+        continue;
+      if (
+        diagonal &&
+        domain === "ground" &&
+        (!canTraverseElevation(state, x, y, nx, y) ||
+          !canTraverseElevation(state, nx, y, nx, ny) ||
+          !canTraverseElevation(state, x, y, x, ny) ||
+          !canTraverseElevation(state, x, ny, nx, ny))
       )
         continue;
       if (next !== end && occupied.has(next)) continue;
