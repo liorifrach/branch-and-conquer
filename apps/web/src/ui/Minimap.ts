@@ -8,6 +8,10 @@ import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { TEAM_COLORS } from "../art/entity-textures";
 import { TILE_PIXELS } from "../rendering/metrics";
 import { SHROUD_COLOR } from "../rendering/ShroudRenderer";
+import {
+  MINIMAP_TERRITORY_ALPHA,
+  territorySignature,
+} from "../rendering/TerritoryRenderer";
 import { drawMinimapTeamMarker } from "../rendering/team-markers";
 import { settings } from "../settings";
 
@@ -143,7 +147,11 @@ export class Minimap {
     // (exploration can change without a tick, as staged in tests).
     let discovered = 0;
     for (const tile of state.explored[0]) discovered += tile;
-    const key = `${state.tick}|${discovered}|${view}`;
+    // Territory (#365) can also be staged without a tick.
+    const border = state.territory
+      ? territorySignature(state.territory.owner)
+      : 0;
+    const key = `${state.tick}|${discovered}|${view}|${border}`;
     const sameMap = this.terrainMap?.terrain === state.map.terrain;
     if (sameMarkers && key === this.lastKey && sameMap) return;
     if (
@@ -166,6 +174,21 @@ export class Minimap {
     }
     const toMini = TILE_SIZE / TILE;
     c.drawImage(this.terrain!, 0, 0);
+
+    // Territory (#365): a team tint under everything else; the shroud below
+    // still covers unexplored ground.
+    const owner = state.territory?.owner;
+    if (owner) {
+      c.globalAlpha = MINIMAP_TERRITORY_ALPHA;
+      for (let y = 0; y < map.height; y++)
+        for (let x = 0; x < map.width; x++) {
+          const o = owner[y * map.width + x];
+          if (o !== 0 && o !== 1) continue;
+          c.fillStyle = TEAM_COLORS[o];
+          c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+        }
+      c.globalAlpha = 1;
+    }
 
     for (const deposit of map.deposits) {
       c.fillStyle = deposit.amount > 0 ? "#d4ec8c" : "#6d7b63";
