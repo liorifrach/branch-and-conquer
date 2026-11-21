@@ -26,7 +26,7 @@ test("expands to a central deposit and receives Harvester deliveries", async ({
   test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
+  await page.goto("/?seed=2026");
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(
@@ -104,6 +104,15 @@ test("expands to a central deposit and receives Harvester deliveries", async ({
     })
     .toBe(0);
 
+  await page.mouse.click(site.x, site.y);
+  await expect(page.locator("#selection-title")).toHaveText("Refinery");
+  await expect(page.locator("#selection-description")).toHaveText(
+    "Active · accepts crystal deliveries",
+  );
+  await expect(
+    page.getByRole("button", { name: /Sell Refinery/ }),
+  ).toBeEnabled();
+
   const harvesterScreen = await page.evaluate(
     (id) => window.__BAC__!.screenPoint(id)!,
     harvester,
@@ -147,15 +156,6 @@ test("expands to a central deposit and receives Harvester deliveries", async ({
     )
     .toBe(true);
 
-  const built = await screenPoint(page, { x: 32500, y: 23500 });
-  await page.mouse.click(built.x, built.y);
-  await expect(page.locator("#selection-title")).toHaveText("Refinery");
-  await expect(page.locator("#selection-description")).toHaveText(
-    "Active · accepts crystal deliveries",
-  );
   await page.screenshot({ path: testInfo.outputPath("refinery-in-play.png") });
-  await expect(
-    page.getByRole("button", { name: /Sell Refinery/ }),
-  ).toBeEnabled();
   expect(errors).toEqual([]);
 });
