@@ -40,6 +40,7 @@ export { shotDamage } from "./damage";
 export {
   canStand,
   findPath,
+  findPathToNearest,
   navigable,
   nearestWalkable,
   walkable,
