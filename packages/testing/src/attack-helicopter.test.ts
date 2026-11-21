@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { DEFINITIONS, tileCenter, validateDefinitions } from "@bac/content";
 import {
+  ELEVATION_HIGH_GROUND,
+  ELEVATION_PLAIN,
   TICKS_PER_SECOND,
   TILE,
+  VANTAGE_RANGE_BONUS,
   type Entity,
   type EntityKind,
   type GameState,
@@ -11,8 +14,12 @@ import {
 import {
   createGame,
   distance,
+  effectiveAttackDamage,
+  effectiveAttackRange,
   FLYER_SPACING,
   hashState,
+  hasVantageBonus,
+  maxEffectiveRange,
   observe,
   restore,
   serialize,
@@ -20,6 +27,7 @@ import {
   spawnEntity,
   step,
   submitCommand,
+  tileElevation,
 } from "@bac/simulation";
 import { exploreAll } from "./explore";
 
@@ -739,5 +747,87 @@ describe("helicopters keep their distance", () => {
     for (let i = 0; i < 20; i++) step(s);
     expect({ x: ship.x, y: ship.y }).toEqual(before);
     expect(distance(heli, ship)).toBe(0);
+  });
+});
+
+describe("flyers are above the hills (#225 terrain, #328)", () => {
+  // Tile (21, 21) is high ground and (21, 24) plain on the default map; the
+  // tactical-topography tests rely on the same tiles.
+  const hill = tileCenter(21, 21);
+  const plain = tileCenter(21, 24);
+
+  it("gives a helicopter over high ground no range or damage bonus", () => {
+    const s = createGame();
+    expect(tileElevation(s, 21, 21)).toBe(ELEVATION_HIGH_GROUND);
+    expect(tileElevation(s, 21, 24)).toBe(ELEVATION_PLAIN);
+    const heli = { ...hill, owner: 0 as const, kind: "aircraft" as const };
+    const target = { ...plain, owner: 1 as const, kind: "tank" as const };
+    expect(effectiveAttackRange(s, heli, target, HELI.range)).toBe(HELI.range);
+    expect(effectiveAttackDamage(s, heli, target, HELI.damage)).toBe(
+      HELI.damage,
+    );
+    expect(maxEffectiveRange(s, heli, HELI.range)).toBe(HELI.range);
+    // The same position without a kind still counts as ground (#225).
+    expect(
+      effectiveAttackRange(s, { ...hill, owner: 0 }, target, HELI.range),
+    ).toBeGreaterThan(HELI.range);
+  });
+
+  it("makes a shot at a helicopter neither downhill nor uphill", () => {
+    const s = createGame();
+    const tank = DEFINITIONS.tank;
+    const heliOverHill = {
+      ...hill,
+      owner: 1 as const,
+      kind: "aircraft" as const,
+    };
+    const heliOverPlain = {
+      ...plain,
+      owner: 1 as const,
+      kind: "aircraft" as const,
+    };
+    const tankOnHill = { ...hill, owner: 0 as const, kind: "tank" as const };
+    const tankOnPlain = { ...plain, owner: 0 as const, kind: "tank" as const };
+    expect(effectiveAttackRange(s, tankOnHill, heliOverPlain, tank.range)).toBe(
+      tank.range,
+    );
+    expect(effectiveAttackRange(s, tankOnPlain, heliOverHill, tank.range)).toBe(
+      tank.range,
+    );
+    expect(
+      effectiveAttackDamage(s, tankOnPlain, heliOverHill, tank.damage),
+    ).toBe(tank.damage);
+  });
+
+  it("keeps a ground unit's own vantage bonus, but gives a flyer none", () => {
+    const s = createGame();
+    const vantage = s.map.vantagePoints!.find((vp) => vp.id === 3)!;
+    const soldier = spawnEntity(s, "soldier", 0, vantage);
+    const heli = spawnEntity(s, "aircraft", 0, vantage);
+    expect(hasVantageBonus(s, soldier)).toBe(true);
+    expect(hasVantageBonus(s, heli)).toBe(false);
+    const enemyHeli = {
+      ...vantage,
+      x: vantage.x + 3000,
+      owner: 1 as const,
+      kind: "aircraft" as const,
+    };
+    const range = DEFINITIONS.soldier.range;
+    expect(effectiveAttackRange(s, soldier, enemyHeli, range)).toBe(
+      range + VANTAGE_RANGE_BONUS,
+    );
+  });
+
+  it("hits for the plain rocket damage from over a hill in a real fight", () => {
+    const s = emptyGame();
+    const heli = spawnEntity(s, "aircraft", 0, hill);
+    heli.order = { type: "idle" };
+    const target = spawnEntity(s, "tank", 1, plain);
+    target.order = { type: "idle" };
+    target.nextAttack = Number.MAX_SAFE_INTEGER;
+    const expected = shotDamage(s, heli, target);
+    const before = target.health;
+    untilFirstShot(s, heli);
+    expect(before - target.health).toBe(expected);
   });
 });

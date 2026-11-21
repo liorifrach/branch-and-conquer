@@ -172,7 +172,7 @@ function engage(
           target,
           effectiveAttackRange(
             state,
-            { ...point, owner: entity.owner },
+            { ...point, owner: entity.owner, kind: entity.kind },
             target,
             def.range,
           ),
