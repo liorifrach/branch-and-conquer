@@ -158,6 +158,26 @@ describe("tactical topography", () => {
     );
   });
 
+  it.each(["harvester", "heavy-harvester"] as const)(
+    "%s cannot capture or contest for either player",
+    (kind) => {
+      for (const owner of [0, 1] as const) {
+        const state = createGame();
+        const vantage = state.map.vantagePoints!.find((vp) => vp.id === 3)!;
+        const opponent = owner === 0 ? 1 : 0;
+        spawnEntity(state, kind, owner, vantage);
+        expect(vantageOwner(state, vantage)).toBeNull();
+        expect(siteCheck(state, owner, "turret", 22, 21).ok).toBe(false);
+        const soldier = spawnEntity(state, "soldier", opponent, vantage);
+        expect(vantageOwner(state, vantage)).toBe(opponent);
+        expect(hasVantageBonus(state, soldier)).toBe(true);
+        expect(siteCheck(state, opponent, "turret", 22, 21)).toEqual({
+          ok: true,
+        });
+      }
+    },
+  );
+
   it("captures vantage points, grants +1000 aura range, and unlocks 3-tile forward turret construction", () => {
     const state = createGame();
     state.players[0].credits = 2000;

@@ -1,3 +1,4 @@
+import { isHarvester } from "@bac/content";
 import {
   ELEVATION_PLAIN,
   ELEVATION_VALLEY,
@@ -72,7 +73,7 @@ export function vantageOwner(
   let bluePresent = false;
   let redPresent = false;
   for (const entity of state.entities) {
-    if (entity.health <= 0 || entity.kind === "harvester") continue;
+    if (entity.health <= 0 || isHarvester(entity.kind)) continue;
     const dx = entity.x - vantage.x;
     const dy = entity.y - vantage.y;
     if (dx * dx + dy * dy <= rSq) {
