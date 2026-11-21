@@ -190,7 +190,7 @@ export class BattlefieldRenderer {
       );
     }
     this.health.render(state, previousPositions, interpolation, g);
-    this.effects.render(state, g);
+    this.effects.render(state, g, interpolation);
     this.deliveries.render(state, g, interpolation);
     drawAirstrikes(g, state, interpolation);
     this.drones.render(g, state, interpolation);
