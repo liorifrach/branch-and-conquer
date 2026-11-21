@@ -173,6 +173,7 @@
 #cancel-build,
 #repair,
 #return-cargo,
+#clear-obstacle,
 #sell {
   grid-column: 1 / -1;
 }
