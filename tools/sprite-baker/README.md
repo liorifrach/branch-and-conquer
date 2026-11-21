@@ -21,6 +21,7 @@ The tool starts a local Vite server for this folder, opens `index.html` in headl
 | `anti-tank-drone` | `anti-tank-drone-0.png`, `anti-tank-drone-1.png` | 16 directions per rotor phase, 2 phases, 64 px                 |
 | `tank`            | `tank-0.png`, `tank-1.png`                       | 16 directions, 96 px                                           |
 | `medic`           | `medic-0.png`, `medic-1.png`                     | 16 directions, 96 px                                           |
+| `grenadier`       | `grenadier-0.png`, `grenadier-1.png`             | 16 directions, 136 px                                          |
 | `harvester`       | `harvester-0.png`, `harvester-1.png`             | 16 directions, 80 px                                           |
 | `heavy-harvester` | `heavy-harvester-0.png`, `heavy-harvester-1.png` | 16 directions, 96 px                                           |
 | `headquarters`    | `headquarters-0.png`, `headquarters-1.png`       | 1 frame, 256 px                                                |

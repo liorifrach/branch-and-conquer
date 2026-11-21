@@ -85,6 +85,10 @@ const SOLDIER_WEAPONS = [
  *   if the model's front is not +Z; `yaw`: a fixed yaw instead of `facing`.
  * - `pose`: animation clip and moment (0..1); `hide`: node names not drawn.
  * - `drill`: mounts the mining drill from drill.js on the model's front (+Z).
+ * - `knitCap`: replaces the soldier's helmet with the knit cap from
+ *   grenadier-kit.js; `grenadeBelt`: hangs its grenade belt across the chest;
+ *   `twoHanded`: puts the left hand on the grenade launcher after the pose.
+ * - `bulk`: widens a "height"-fitted figure across its shoulders and depth.
  * - `recolor`: "green", "depleted", "armored" or "stone", applied to the rendered
  *   pixels.
  */
@@ -148,6 +152,35 @@ export const SHEETS = {
       size: 1,
       pose: { clip: "Idle_Shoot", time: 0 },
       hide: ["AK", ...SOLDIER_WEAPONS.filter((name) => name !== "Pistol")],
+    }),
+  },
+  // The Sentinel's model as a Grenadier (#192): a broader build with the team
+  // color on the vest and on a knit cap's cuff, dark olive trousers, a belt of
+  // grenade shells across the chest, and the model's own grenade launcher held
+  // in both hands instead of the rifle (parts from grenadier-kit.js). A larger frame at the Sentinel's pixel density keeps
+  // the launcher inside it in every direction.
+  grenadier: {
+    frame: 136,
+    half: 1.02,
+    lookAt: 0.5,
+    teams: true,
+    paint: "Character_Main",
+    colors: { Pants: "#4a5233" },
+    ring: 17,
+    shadow: 19,
+    frames: directions({
+      model: "soldier",
+      fit: "height",
+      size: 1,
+      pose: { clip: "Idle_Shoot", time: 0 },
+      knitCap: true,
+      grenadeBelt: true,
+      twoHanded: true,
+      bulk: 1.15,
+      hide: [
+        "AK",
+        ...SOLDIER_WEAPONS.filter((name) => name !== "GrenadeLauncher"),
+      ],
     }),
   },
   harvester: {
