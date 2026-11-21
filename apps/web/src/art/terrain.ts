@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import type { Battlefield } from "@bac/shared";
+import { settings, type TerrainStyle } from "../settings";
 import { drawSurface } from "./battlefield-surface";
 import { drawTerrainFeatures } from "./terrain-features";
 import { TILE_PIXELS } from "../rendering/metrics";
@@ -11,6 +12,7 @@ export function createGround(
   scene: Phaser.Scene,
   map: Battlefield,
   seed: number,
+  style: TerrainStyle = settings().terrainStyle,
 ): Phaser.GameObjects.Image {
   const width = map.width * TILE_PIXELS;
   const height = map.height * TILE_PIXELS;
@@ -31,7 +33,7 @@ export function createGround(
     value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
     return value / 4294967296;
   };
-  drawSurface(scene, c, random, map);
+  drawSurface(scene, c, random, map, style);
   drawTerrainFeatures(c, map, random);
   scene.textures.addCanvas("battlefield", canvas);
   return scene.add
