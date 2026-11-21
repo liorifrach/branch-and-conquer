@@ -101,9 +101,11 @@ describe("match tip after complete matches", () => {
     const [you, red] = state.players;
     expect(you.credits).toBeGreaterThanOrEqual(UNSPENT_CREDITS_MIN);
     expect(outProduced(you, red)).toBe(true);
+    // Idle Blue never produces, so the tip names that in words.
+    expect(you.produced).toBe(0);
     expect(matchTip(state)).toEqual({
       rule: "unspent-credits",
-      text: `Next match, turn banked credits into units: you ended with ${fmt(you.credits)} credits while Red produced ${fmt(red.produced)} units to your ${fmt(you.produced)}.`,
+      text: `Next match, turn banked credits into units: you ended with ${fmt(you.credits)} credits while Red produced ${fmt(red.produced)} units and you produced none.`,
     });
   });
 });

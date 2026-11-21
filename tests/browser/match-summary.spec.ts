@@ -60,9 +60,12 @@ const finalState = (page: Page): Promise<Final> =>
  */
 const tipNumbers = (final: Final, rule: MatchTip["rule"]): string[] => {
   const { you, red } = final.text;
+  // A Blue that produced nothing is named in words rather than as "0".
+  const yours =
+    final.you.produced === 0 ? "you produced none" : `to your ${you.produced}`;
   return {
-    "unspent-credits": [final.creditsText, red.produced, you.produced],
-    "production-gap": [red.produced, you.produced],
+    "unspent-credits": [final.creditsText, red.produced, yours],
+    "production-gap": [red.produced, yours],
     "economy-gap": [red.gathered, you.gathered],
     losses: [you.lost, red.lost],
   }[rule];

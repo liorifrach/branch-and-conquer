@@ -1,6 +1,6 @@
 /* One coaching tip between the match summary and the personal bests. */
 .result-tip {
-  margin: 0 0 6px;
+  margin: 0 0 12px;
   padding-left: 8px;
   border-left: 2px solid var(--accent);
   color: #d5e5b8;

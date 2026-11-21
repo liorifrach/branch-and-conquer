@@ -35,6 +35,15 @@ const productionGap = (you: PlayerState, red: PlayerState) =>
   red.produced - you.produced >= PRODUCTION_GAP_MIN;
 
 /**
+ * Red's production against Blue's, ending a tip's sentence. "to your 0"
+ * reads oddly, so a Blue that produced nothing is named in words.
+ */
+const producedAgainst = (you: PlayerState, red: PlayerState, joiner: string) =>
+  you.produced === 0
+    ? `Red produced ${format(red.produced)} units ${joiner} you produced none`
+    : `Red produced ${format(red.produced)} units to your ${format(you.produced)}`;
+
+/**
  * One coaching tip for the result screen, chosen from Blue's (`players[0]`)
  * final counters against Red's (`players[1]`). Rules are checked in priority
  * order and the first match wins; `null` when none applies. The economy rule
@@ -49,13 +58,13 @@ export function matchTip(state: GameState): MatchTip | null {
   if (outProduced && you.credits >= UNSPENT_CREDITS_MIN)
     return {
       rule: "unspent-credits",
-      text: `Next match, turn banked credits into units: you ended with ${format(you.credits)} credits while Red produced ${format(red.produced)} units to your ${format(you.produced)}.`,
+      text: `Next match, turn banked credits into units: you ended with ${format(you.credits)} credits while ${producedAgainst(you, red, "and")}.`,
     };
 
   if (outProduced)
     return {
       rule: "production-gap",
-      text: `Next match, keep your headquarters producing: Red produced ${format(red.produced)} units to your ${format(you.produced)}.`,
+      text: `Next match, keep your headquarters producing: ${producedAgainst(you, red, "while")}.`,
     };
 
   // Skipped after a victory: winning on less income is not a gap to repair.

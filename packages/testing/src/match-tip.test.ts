@@ -106,6 +106,29 @@ describe("match tip", () => {
     ).toBeNull();
   });
 
+  it("names a Blue that produced no units in words, not as 'to your 0'", () => {
+    // Blue produced nothing: both production tips say so in words.
+    expect(matchTip(finished({ credits: 1000 }, { produced: 5 }))?.text).toBe(
+      `Next match, turn banked credits into units: you ended with ${fmt(1000)} credits while Red produced 5 units and you produced none.`,
+    );
+    expect(matchTip(finished({}, { produced: 5 }))?.text).toBe(
+      "Next match, keep your headquarters producing: Red produced 5 units while you produced none.",
+    );
+    // From one unit on, the usual comparison returns.
+    expect(
+      matchTip(finished({ credits: 1000, produced: 1 }, { produced: 6 }))?.text,
+    ).toBe(
+      `Next match, turn banked credits into units: you ended with ${fmt(1000)} credits while Red produced 6 units to your 1.`,
+    );
+    expect(matchTip(finished({ produced: 1 }, { produced: 6 }))?.text).toBe(
+      "Next match, keep your headquarters producing: Red produced 6 units to your 1.",
+    );
+    for (const produced of [0, 1])
+      expect(
+        matchTip(finished({ produced }, { produced: 6 }))?.text,
+      ).not.toContain("to your 0");
+  });
+
   it("rule 3: economy gap at 1.5 times Blue's income", () => {
     expect(matchTip(finished({ gathered: 2000 }, { gathered: 3000 }))).toEqual({
       rule: "economy-gap",
