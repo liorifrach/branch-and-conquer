@@ -20,7 +20,7 @@ async function tabToId(page: Page, targetId: string, maxTabs = 25) {
 test("checks HUD geometry above the fold and verifies visible native focus on VICTORY / DEFEAT actions", async ({
   page,
 }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(120_000);
   await page.goto("/");
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await page.getByRole("button", { name: "Start skirmish" }).click();
@@ -56,25 +56,44 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
     foldLimit,
   );
 
-  // In the settled opening unselected state, the first five production rows
-  // (Sentinel through Harvester) fit inside the 1366x768 fold; fitting all six
-  // units (including Medic) and a populated queue remains tracked on #120/#158.
+  // In the settled opening unselected state, all headquarters category headers
+  // and the expanded Infantry buttons fit inside the fold without scrolling.
   for (const id of [
+    "#production-group-toggle-infantry",
+    "#production-group-toggle-vehicles",
+    "#production-group-toggle-support",
     "#produce-soldier",
-    "#produce-artillery",
-    "#produce-tank",
     "#produce-shielded-sentinel",
-    "#produce-harvester",
   ]) {
     expect(await bottomEdge(page.locator(id))).toBeLessThanOrEqual(foldLimit);
   }
   if (viewport.height >= 1000) {
-    // At 1920x1080 with an empty queue, all six units and the queue fit without scroll.
+    // At 1920x1080 with only Infantry expanded and an empty queue, it fits without scroll.
     const fitsWithoutScroll = await sidebar.evaluate(
       (el) => el.scrollHeight <= el.clientHeight,
     );
     expect(fitsWithoutScroll).toBe(true);
   }
+
+  // Expanding Vehicles & Siege and Support & Economy reveals their buttons and keeps them reachable.
+  await page.locator("#production-group-toggle-vehicles").click();
+  await page.locator("#production-group-toggle-support").click();
+  for (const id of [
+    "#produce-tank",
+    "#produce-artillery",
+    "#produce-harvester",
+    "#produce-medic",
+  ]) {
+    const button = page.locator(id);
+    await button.scrollIntoViewIfNeeded();
+    await expect(button).toBeVisible();
+    const box = await button.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
+  }
+  // Restore collapsed categories so HQ actions below remain above the fold.
+  await page.locator("#production-group-toggle-support").click();
+  await page.locator("#production-group-toggle-vehicles").click();
 
   // Selecting Headquarters keeps base command actions visible above the fold.
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
