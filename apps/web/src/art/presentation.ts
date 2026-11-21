@@ -10,6 +10,7 @@ import { drawTurret } from "./units/turret";
 import { drawSniperTower } from "./units/sniper-tower";
 import { drawMedic } from "./units/medic";
 import { drawArtillery } from "./units/artillery";
+import { drawRpgSoldier } from "./units/rpg-soldier";
 import { drawGrenadier } from "./units/grenadier";
 import {
   drawIronDome,
@@ -54,9 +55,10 @@ interface EntityPresentation {
   reloadRing?: boolean;
   /**
    * `heavy` shots draw a thicker tracer and play a lower sound; `grenade`
-   * shots are lobbed and burst into a ring the size of the kind's blast.
+   * shots are lobbed and burst into a ring the size of the kind's blast;
+   * `rocket` shots are drawn as a missile with a smoke trail.
    */
-  tracer?: "light" | "heavy" | "artillery" | "grenade";
+  tracer?: "light" | "heavy" | "artillery" | "rocket" | "grenade";
   /** Below one third of its health it is drawn scorched, burning and smoking. */
   damageMarks?: boolean;
   /**
@@ -135,6 +137,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     damageMarks: true,
     wreckSmoke: true,
     sideView: true,
+  },
+  "rpg-soldier": {
+    draw: drawRpgSoldier,
+    textureSize: 64,
+    displaySize: 48,
+    selectionRadius: 19,
+    hitRadius: 500,
+    symbol: "➶",
+    tracer: "rocket",
   },
   grenadier: {
     draw: drawGrenadier,
