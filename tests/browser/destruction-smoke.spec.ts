@@ -67,7 +67,10 @@ async function capture(
     const drawn = project();
     return {
       x: Math.max(rect.left, Math.min(drawn.x - width / 2, rect.right - width)),
-      y: Math.max(rect.top, Math.min(drawn.y - height / 2, rect.bottom - height)),
+      y: Math.max(
+        rect.top,
+        Math.min(drawn.y - height / 2, rect.bottom - height),
+      ),
       width,
       height,
     };
