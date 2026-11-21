@@ -25,6 +25,7 @@ import { SkirmishOpponent } from "@bac/computer-ai";
 import {
   DEFENSE_RANGE,
   FIRST_DRONE_TICK,
+  droneTarget,
 } from "../../computer-ai/src/drone-target";
 import { advance } from "./index";
 import { HIDDEN_SOURCE, observe } from "@bac/simulation";
@@ -568,6 +569,55 @@ describe("the opponent's drone strategy", () => {
       DEFENSE_RANGE,
     );
     expect(decision(near.state)).toMatchObject({ tileX: near.x });
+  });
+
+  it("values only what the blast can damage, for both sides", () => {
+    const { x, y } = OPEN_TARGET;
+    for (const owner of [0, 1] as const) {
+      const enemy = owner === 0 ? 1 : 0;
+      /** The same scouted midgame for `owner`, holding `stock` drones. */
+      const scene = (stock: number) => {
+        const state = battlefield();
+        state.tick = FIRST_DRONE_TICK;
+        state.players[owner].drones = stock;
+        return state;
+      };
+      const column = (state: GameState, kind: "aircraft" | "soldier") =>
+        [-1, 0, 1].forEach((dy) => place(state, kind, enemy, x, y + dy));
+
+      // Three Aircraft in a column would score 4, and a lone one 2 at full
+      // stock, but the blast spares them: no strike.
+      const flyers = scene(1);
+      column(flyers, "aircraft");
+      expect(droneTarget(flyers, owner)).toBeNull();
+      const lone = scene(DRONE_MAX_STOCK);
+      place(lone, "aircraft", enemy, x, y);
+      expect(droneTarget(lone, owner)).toBeNull();
+
+      // The same column of Sentinels is worth a drone, aimed at its middle.
+      const ground = scene(1);
+      column(ground, "soldier");
+      expect(droneTarget(ground, owner)).toEqual({ tileX: x, tileY: y });
+
+      // A pair scores 3, below a cluster; an Aircraft beside it adds no
+      // value, so the drone is still saved.
+      const mixed = scene(1);
+      place(mixed, "soldier", enemy, x, y);
+      place(mixed, "soldier", enemy, x, y + 1);
+      place(mixed, "aircraft", enemy, x, y - 1);
+      expect(droneTarget(mixed, owner)).toBeNull();
+
+      // Its own Aircraft in the blast does not hold a strike back, since the
+      // blast spares it; its own Sentinel does.
+      const ownFlyer = scene(1);
+      column(ownFlyer, "soldier");
+      place(ownFlyer, "aircraft", owner, x + 1, y);
+      expect(droneTarget(ownFlyer, owner)).toEqual({ tileX: x, tileY: y });
+      const ownSentinel = scene(1);
+      column(ownSentinel, "soldier");
+      place(ownSentinel, "soldier", owner, x + 1, y);
+      expect(droneTarget(ownSentinel, owner)).toBeNull();
+    }
   });
 
   it("breaks a lone Turret or Sniper Tower with a drone", () => {

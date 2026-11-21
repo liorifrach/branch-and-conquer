@@ -154,6 +154,22 @@ function droneVision(state: GameState, drone: DroneFlight): void {
   }
 }
 
+/**
+ * Whether a strike drone's blast can damage `entity`. Headquarters are
+ * immune, and so is anything that evades airstrikes (the Aircraft): the
+ * drone's blast is a ground blast like a missile's. The opponent's target
+ * scoring uses the same rule, so it never values what the blast spares.
+ */
+export function droneBlastCanHit(
+  entity: Pick<Entity, "kind" | "health">,
+): boolean {
+  return (
+    entity.kind !== "headquarters" &&
+    entity.health > 0 &&
+    !DEFINITIONS[entity.kind].evadesAirstrikes
+  );
+}
+
 /** Whether `entity` can shoot drones down right now. */
 function interceptor(state: GameState, entity: Entity): boolean {
   const definition = DEFINITIONS[entity.kind];
@@ -182,14 +198,7 @@ function explode(
   observer?: DamageObserver,
 ): void {
   for (const target of state.entities) {
-    // Headquarters are immune, and so is anything that evades airstrikes
-    // (the Aircraft): the drone's blast is a ground blast like a missile's.
-    if (
-      target.kind === "headquarters" ||
-      target.health <= 0 ||
-      DEFINITIONS[target.kind].evadesAirstrikes
-    )
-      continue;
+    if (!droneBlastCanHit(target)) continue;
     let damage = 0;
     if (occupiesTile(target, tileX, tileY)) damage = DRONE_CENTER_DAMAGE;
     else

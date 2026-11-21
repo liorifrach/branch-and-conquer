@@ -1,5 +1,6 @@
 import { TILE, type Entity, type GameState, type PlayerId } from "@bac/shared";
 import { DRONE_BLAST_TILES, DRONE_MAX_STOCK } from "@bac/content";
+import { droneBlastCanHit } from "@bac/simulation";
 
 /**
  * The opponent's strike-drone strategy (#159). It uses the same command and
@@ -15,7 +16,8 @@ import { DRONE_BLAST_TILES, DRONE_MAX_STOCK } from "@bac/content";
  *    more, or a Tank or loaded Harvester with company.
  *
  * Never during the opening, never where its own pieces would be caught
- * (friendly fire is on), never at headquarters (immune), and never at a tile
+ * (friendly fire is on), never for pieces the blast spares (headquarters,
+ * Aircraft), and never at a tile
  * one of its drones is already flying to. Like the player, it aims only at
  * ground it has explored. Ties go to the lowest tile index,
  * so the choice is deterministic.
@@ -55,9 +57,10 @@ function bestStrike(
   near?: { x: number; y: number; range: number },
 ): { tileX: number; tileY: number; score: number } | null {
   const reach = DRONE_BLAST_TILES;
-  const pieces = state.entities.filter(
-    (e) => e.kind !== "headquarters" && e.health > 0,
-  );
+  // Only what the blast can damage counts, for either side: an immune
+  // piece (a headquarters, an Aircraft) is neither worth a strike nor a
+  // reason to hold one back.
+  const pieces = state.entities.filter(droneBlastCanHit);
   const aimed = new Set(
     state.drones
       .filter((d) => d.owner === playerId)
