@@ -10,6 +10,8 @@ import { drawTurret } from "./units/turret";
 import { drawSniperTower } from "./units/sniper-tower";
 import { drawMedic } from "./units/medic";
 import { drawArtillery } from "./units/artillery";
+import { drawPort } from "./units/port";
+import { drawGunboat } from "./units/gunboat";
 
 interface EntityPresentation {
   draw(context: CanvasRenderingContext2D, accent: string): void;
@@ -124,6 +126,16 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     damageMarks: true,
     wreckSmoke: true,
   },
+  // Drawn from its baked sheet; the flat Harvester drawing is the fallback.
+  "heavy-harvester": {
+    draw: drawHarvester,
+    textureSize: 96,
+    displaySize: 60,
+    selectionRadius: 30,
+    hitRadius: 700,
+    symbol: "▰",
+    wreckSmoke: true,
+  },
   headquarters: {
     draw: drawHeadquarters,
     textureSize: 192,
@@ -157,5 +169,25 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     tracer: "heavy",
     damageMarks: true,
     wreckSmoke: true,
+  },
+  port: {
+    draw: drawPort,
+    textureSize: 128,
+    displaySize: 132,
+    selectionRadius: 44,
+    hitRadius: 1200,
+    symbol: "⚓",
+    wreckSmoke: true,
+  },
+  gunboat: {
+    draw: drawGunboat,
+    textureSize: 96,
+    displaySize: 92,
+    selectionRadius: 36,
+    hitRadius: 900,
+    symbol: "≋",
+    tracer: "heavy",
+    wreckSmoke: true,
+    sideView: true,
   },
 };

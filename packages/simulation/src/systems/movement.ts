@@ -1,7 +1,7 @@
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, domainOf, isHarvester } from "@bac/content";
 import { distance } from "../geometry";
-import { findPath, findPathTo, walkable } from "../pathfinding";
+import { canStand, findPath, findPathTo } from "../pathfinding";
 import { isGroundUnit, isUnit } from "../buildings/occupancy";
 import { isAirborne } from "../targeting";
 import { fly } from "./flight";
@@ -37,23 +37,27 @@ export const HARVESTER_UNSTICK_TICKS = 10;
  */
 export function passesThrough(mover: Entity, other: Entity): boolean {
   if (
-    mover.kind !== "harvester" ||
+    !isHarvester(mover.kind) ||
     other.owner !== mover.owner ||
     other.id === mover.id ||
     !isUnit(other)
   )
     return false;
   return (
-    other.kind === "harvester" || mover.blockedTicks >= HARVESTER_UNSTICK_TICKS
+    isHarvester(other.kind) || mover.blockedTicks >= HARVESTER_UNSTICK_TICKS
   );
 }
 
 export function occupiedTiles(state: GameState, entity: Entity): Set<number> {
+  const domain = domainOf(entity.kind);
   return new Set(
     state.entities
       .filter(
         (e) =>
-          e.id !== entity.id && isGroundUnit(e) && !passesThrough(entity, e),
+          e.id !== entity.id &&
+          isGroundUnit(e) &&
+          domainOf(e.kind) === domain &&
+          !passesThrough(entity, e),
       )
       .map(
         (e) =>
@@ -125,6 +129,7 @@ function navigate(
     entity.pathGoal = "";
     return "arrived";
   }
+  const domain = domainOf(entity.kind);
   const key =
     goal.kind === "area"
       ? goal.key
@@ -152,15 +157,16 @@ function navigate(
       crowded || (goal.kind === "area" && !point)
         ? occupiedTiles(state, entity)
         : undefined;
-    let path = point ? findPath(state, entity, point, occupied) : [];
+    let path = point ? findPath(state, entity, point, occupied, domain) : [];
     if (point && occupied && !path.length)
-      path = findPath(state, entity, point);
+      path = findPath(state, entity, point, undefined, domain);
     if (goal.kind === "area") {
       const end = path.at(-1);
       if (!end || !goal.accepts(end)) {
         const traffic = occupied ?? occupiedTiles(state, entity);
-        path = findPathTo(state, entity, goal.accepts, traffic);
-        if (!path.length) path = findPathTo(state, entity, goal.accepts);
+        path = findPathTo(state, entity, goal.accepts, traffic, domain);
+        if (!path.length)
+          path = findPathTo(state, entity, goal.accepts, undefined, domain);
       }
     }
     entity.path = path;
@@ -172,8 +178,9 @@ function navigate(
   if (
     goal.kind === "point" &&
     entity.path.length === 1 &&
-    walkable(
+    canStand(
       state,
+      domain,
       Math.floor(goal.destination.x / TILE),
       Math.floor(goal.destination.y / TILE),
     )
@@ -183,14 +190,16 @@ function navigate(
   const speed = Math.min(DEFINITIONS[entity.kind].speed, length);
   const dx = Math.round(((target.x - entity.x) / Math.max(length, 1)) * speed);
   const dy = Math.round(((target.y - entity.y) / Math.max(length, 1)) * speed);
-  // Airborne units fly over: only ground units collide.
+  // Airborne units fly over, and ground units and ships (on the water or
+  // under a bridge) do not touch each other: only units of one domain collide.
   const overlaps = (x: number, y: number, e: Entity): boolean =>
     e.id !== entity.id &&
     isGroundUnit(e) &&
+    domainOf(e.kind) === domain &&
     Math.hypot(e.x - x, e.y - y) <
       DEFINITIONS[e.kind].radius + DEFINITIONS[entity.kind].radius;
   const canOccupy = (x: number, y: number): boolean => {
-    if (!walkable(state, Math.floor(x / TILE), Math.floor(y / TILE)))
+    if (!canStand(state, domain, Math.floor(x / TILE), Math.floor(y / TILE)))
       return false;
     return !state.entities.some(
       (e) =>
@@ -209,10 +218,10 @@ function navigate(
     chosen = { x: entity.x + dx, y: entity.y + dy };
     // Clear of the units it slipped through: walk around them again.
     if (
-      entity.kind === "harvester" &&
+      isHarvester(entity.kind) &&
       entity.blockedTicks >= HARVESTER_UNSTICK_TICKS &&
       !state.entities.some(
-        (e) => e.kind !== "harvester" && overlaps(chosen!.x, chosen!.y, e),
+        (e) => !isHarvester(e.kind) && overlaps(chosen!.x, chosen!.y, e),
       )
     )
       entity.blockedTicks = 0;

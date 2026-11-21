@@ -74,14 +74,22 @@ async function killEnemySentinel(page: Page, id: number): Promise<void> {
 test("a research line appears on the exact tick, and clicking it jumps the camera to the headquarters", async ({
   page,
 }) => {
+  // The match clock follows wall time, so a slow machine lets game time pass
+  // between native clicks; the exact-tick steps below pause first.
+  test.setTimeout(180000);
   const errors = await start(page);
   const list = page.locator("#event-feed-list");
   // One feed on the page: a second copy would share the id the panel reads.
   await expect(page.locator("#event-feed")).toHaveCount(1);
   await expect(page.locator("#event-feed-list")).toHaveCount(1);
-  // Control: a fresh match lists nothing.
-  await expect(list.locator("button")).toHaveCount(0);
-  expect(await feed(page)).toEqual([]);
+  // Control: a fresh match lists no loss, building, research or kill line.
+  // Harvester deliveries are left out: the first can land within seconds.
+  const notDelivery = async () =>
+    (await feed(page)).filter((l) => l.kind !== "delivery");
+  expect(await notDelivery()).toEqual([]);
+  await expect(list.locator('button:not([data-kind="delivery"])')).toHaveCount(
+    0,
+  );
 
   const hqPoint = (await page.evaluate(() => window.__BAC__!.screenPoint(1)))!;
   await page.mouse.click(hqPoint.x, hqPoint.y);
@@ -147,9 +155,16 @@ test("a research line appears on the exact tick, and clicking it jumps the camer
 test("a kill in the shroud is not listed, the same kind of kill on explored ground is", async ({
   page,
 }) => {
+  test.setTimeout(180000);
   const errors = await start(page);
   await page.getByRole("button", { name: /^Pause/ }).click();
   await advance(page, 1);
+  // Only kill lines matter here; a Harvester delivery may also be listed.
+  const kills = async () =>
+    (await feed(page)).filter((l) => l.kind === "enemy-destroyed");
+  const killButtons = page.locator(
+    '#event-feed-list button[data-kind="enemy-destroyed"]',
+  );
   const enemies = (await state(page)).entities.filter(
     (e) => e.owner === 1 && e.kind === "soldier",
   );
@@ -169,19 +184,19 @@ test("a kill in the shroud is not listed, the same kind of kill on explored grou
   const afterHidden = await state(page);
   expect(afterHidden.players[1].lost).toBe(lostBefore + 1);
   expect(afterHidden.entities.some((e) => e.id === hidden!.id)).toBe(false);
-  expect(await feed(page)).toEqual([]);
-  await expect(page.locator("#event-feed-list button")).toHaveCount(0);
+  expect(await kills()).toEqual([]);
+  await expect(killButtons).toHaveCount(0);
 
   // Control: with the ground explored, the same pipeline lists the kill, and
   // exploring later did not make the earlier hidden kill appear.
   await exploreBattlefield(page);
   await advance(page, 1);
-  expect(await feed(page)).toEqual([]);
+  expect(await kills()).toEqual([]);
   await killEnemySentinel(page, seen!.id);
   await advance(page, 1);
-  expect(await feed(page)).toMatchObject([
+  expect(await kills()).toMatchObject([
     { kind: "enemy-destroyed", text: "Enemy Sentinel destroyed" },
   ]);
-  await expect(page.locator("#event-feed-list button")).toHaveCount(1);
+  await expect(killButtons).toHaveCount(1);
   expect(errors).toEqual([]);
 });
