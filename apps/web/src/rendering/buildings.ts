@@ -1,22 +1,28 @@
 import type Phaser from "phaser";
-import type {
-  ConstructibleKind,
-  Entity,
-  EntityKind,
-  GameState,
-  Point,
+import {
+  TILE,
+  VANTAGE_BUILD_RADIUS_TILES,
+  type ConstructibleKind,
+  type Entity,
+  type EntityKind,
+  type GameState,
+  type Point,
 } from "@bac/shared";
 import {
-  BUILD_RADIUS_TILES,
+  buildRadius,
   DEFINITIONS,
   REFINERY_RADIUS_TILES,
   REPAIR_TICKS,
 } from "@bac/content";
 import {
+  controlledVantagePoints,
   footprintTiles,
   headquarters,
   isBuilding,
+  pointExplored,
+  maxEffectiveRange,
   siteCheck,
+  tileOf,
 } from "@bac/simulation";
 import { PRESENTATION } from "../art/presentation";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
@@ -69,25 +75,31 @@ export function drawPlacementPreview(
   const hq = headquarters(state, 0);
   if (!hq) return;
   drawExistingCoverage(g, state);
-  const landmarks =
-    kind === "refinery"
-      ? state.map.deposits.filter((deposit) => deposit.amount > 0)
-      : [hq];
-  const radius =
-    kind === "refinery" ? REFINERY_RADIUS_TILES : BUILD_RADIUS_TILES;
-  for (const landmark of landmarks) {
+  if (kind === "refinery") {
+    for (const deposit of state.map.deposits) {
+      if (deposit.amount <= 0 || !pointExplored(state, 0, deposit)) continue;
+      const radius = (REFINERY_RADIUS_TILES + 0.5) * TILE_PIXELS;
+      g.fillStyle(VALID, 0.05);
+      g.fillCircle(deposit.x * scale, deposit.y * scale, radius);
+      g.lineStyle(1.5, VALID, 0.55);
+      g.strokeCircle(deposit.x * scale, deposit.y * scale, radius);
+    }
+  } else {
+    const home = tileOf(hq);
+    const cx = (home.tileX + 0.5) * TILE_PIXELS,
+      cy = (home.tileY + 0.5) * TILE_PIXELS;
     g.fillStyle(VALID, 0.05);
-    g.fillCircle(
-      landmark.x * scale,
-      landmark.y * scale,
-      (radius + 0.5) * TILE_PIXELS,
-    );
+    g.fillCircle(cx, cy, (buildRadius(kind) + 0.5) * TILE_PIXELS);
     g.lineStyle(1.5, VALID, 0.55);
-    g.strokeCircle(
-      landmark.x * scale,
-      landmark.y * scale,
-      (radius + 0.5) * TILE_PIXELS,
-    );
+    g.strokeCircle(cx, cy, (buildRadius(kind) + 0.5) * TILE_PIXELS);
+    for (const vp of kind === "port" ? [] : controlledVantagePoints(state, 0)) {
+      const vx = (vp.tileX + 0.5) * TILE_PIXELS;
+      const vy = (vp.tileY + 0.5) * TILE_PIXELS;
+      g.fillStyle(VALID, 0.06);
+      g.fillCircle(vx, vy, (VANTAGE_BUILD_RADIUS_TILES + 0.5) * TILE_PIXELS);
+      g.lineStyle(1.5, VALID, 0.65);
+      g.strokeCircle(vx, vy, (VANTAGE_BUILD_RADIUS_TILES + 0.5) * TILE_PIXELS);
+    }
   }
   if (!hover) return;
   const ok = siteCheck(state, 0, kind, hover.tileX, hover.tileY).ok;
@@ -108,8 +120,17 @@ export function drawPlacementPreview(
       TILE_PIXELS - 4,
     );
   }
-  const range = DEFINITIONS[kind].range;
-  if (range > 0) {
+  const baseRange = DEFINITIONS[kind].range;
+  if (baseRange > 0) {
+    const range = maxEffectiveRange(
+      state,
+      {
+        x: (hover.tileX + 0.5) * TILE,
+        y: (hover.tileY + 0.5) * TILE,
+        owner: 0,
+      },
+      baseRange,
+    );
     g.lineStyle(1, color, 0.45);
     g.strokeCircle(
       (hover.tileX + 0.5) * TILE_PIXELS,

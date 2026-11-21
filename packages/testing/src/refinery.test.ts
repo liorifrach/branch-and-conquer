@@ -9,6 +9,7 @@ import {
   createGame,
   hashState,
   headquarters,
+  observe,
   restore,
   serialize,
   siteCheck,
@@ -24,6 +25,7 @@ function setup(owner: PlayerId = 0) {
   state.entities = state.entities.filter(
     (entity) => entity.kind === "headquarters",
   );
+  state.explored[owner].fill(1);
   const hq = headquarters(state, owner)!;
   const deposit = state.map.deposits[owner === 0 ? 2 : 3]!;
   const harvester = spawnEntity(
@@ -192,3 +194,116 @@ describe("Refinery expansion", () => {
     expect(runToDelivery(state, harvester.id).to).toEqual(deliveredAt(hq));
   });
 });
+
+describe.each([
+  { owner: 0, enemy: 1, x: 31, y: 24 },
+  { owner: 1, enemy: 0, x: 40, y: 23 },
+] as const)(
+  "Refinery placement under shroud for player $owner",
+  ({ owner, enemy, x, y }) => {
+    const command = {
+      type: "build",
+      buildingKind: "refinery",
+      playerId: owner,
+      tick: 0,
+      tileX: x,
+      tileY: y,
+    } as const;
+    const preview = (state: ReturnType<typeof createGame>) =>
+      siteCheck(state, owner, "refinery", x, y);
+
+    it("queues and executes the same build with or without a hidden enemy mine", () => {
+      const { state: clean } = setup(owner);
+      const { state: mined } = setup(owner);
+      const mine = { owner: enemy, tileX: x, tileY: y };
+      mined.mines.push(mine);
+      const credits = clean.players[owner].credits;
+      for (const state of [clean, mined]) {
+        expect(observe(state, owner).mines).toEqual([]);
+        expect(preview(state)).toEqual({ ok: true });
+        expect(preview(observe(state, owner))).toEqual({ ok: true });
+        expect(submitCommand(state, command)).toEqual({ ok: true });
+        expect(state.players[owner].credits).toBe(credits);
+      }
+      const restored = restore(serialize(mined));
+      expect(restored.mines).toContainEqual(mine);
+      for (const state of [clean, mined, restored]) {
+        step(state);
+        expect(state.players[owner].credits).toBe(
+          credits - DEFINITIONS.refinery.cost,
+        );
+        expect(state.entities).toContainEqual(
+          expect.objectContaining({
+            kind: "refinery",
+            owner,
+            ...tileCenter(x, y),
+          }),
+        );
+        expect(state.mines).toEqual([]);
+        expect(hashState(state)).toBe(hashState(clean));
+      }
+    });
+
+    it.each(["soldier", "turret"] as const)(
+      "refuses unexplored ground alike with and without a hidden %s",
+      (kind) => {
+        const { state: clear } = setup(owner);
+        const { state: occupied } = setup(owner);
+        const blocker = spawnEntity(occupied, kind, enemy, tileCenter(x, y));
+        for (const state of [clear, occupied]) {
+          state.explored[owner][y * state.map.width + x] = 0;
+          expect(
+            observe(state, owner).entities.some((e) => e.id === blocker.id),
+          ).toBe(false);
+          const expected = {
+            ok: false,
+            reason: "Explore the ground around that site first.",
+          };
+          expect(preview(state)).toEqual(expected);
+          expect(preview(observe(state, owner))).toEqual(expected);
+          expect(submitCommand(state, command)).toEqual(expected);
+          expect(state.commands).toEqual([]);
+          state.explored[owner][y * state.map.width + x] = 1;
+        }
+        expect(preview(clear)).toEqual({ ok: true });
+        expect(
+          observe(occupied, owner).entities.some((e) => e.id === blocker.id),
+        ).toBe(true);
+        expect(preview(occupied).ok).toBe(false);
+        expect(submitCommand(occupied, command).ok).toBe(false);
+      },
+    );
+
+    it("requires a detour through explored ground around the footprint", () => {
+      const { state } = setup(owner);
+      state.map.terrain.fill(1);
+      delete state.map.elevation;
+      const open = (dx: number, dy: number) => {
+        state.map.terrain[(y + dy) * state.map.width + x + dx] = 0;
+      };
+      for (let dx = -1; dx <= 1; dx++) open(dx, 0);
+      expect(preview(state)).toEqual({
+        ok: false,
+        reason: "Leave a walkable route around the site on explored ground.",
+      });
+      for (let dx = -1; dx <= 1; dx++) open(dx, -1);
+      expect(preview(state)).toEqual({ ok: true });
+    });
+
+    it("rechecks occupancy at execution without charging or clearing mines on refusal", () => {
+      const { state } = setup(owner);
+      const mine = { owner: enemy, tileX: x, tileY: y };
+      state.mines.push(mine);
+      const credits = state.players[owner].credits;
+      expect(submitCommand(state, command)).toEqual({ ok: true });
+      spawnEntity(state, "turret", enemy, tileCenter(x, y));
+      step(state);
+      expect(state.players[owner].credits).toBe(credits);
+      expect(state.players[owner].nextBuildTick).toBe(0);
+      expect(state.mines).toEqual([mine]);
+      expect(state.entities.some((entity) => entity.kind === "refinery")).toBe(
+        false,
+      );
+    });
+  },
+);

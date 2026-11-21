@@ -27,8 +27,11 @@ test("expands to a central deposit and receives Harvester deliveries", async ({
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
-  await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(
+    () => (window.__BAC__?.snapshot().state.tick ?? 0) > 2,
+  );
   const harvester = await page.evaluate(() => {
     return window
       .__BAC__!.snapshot()
@@ -36,13 +39,29 @@ test("expands to a central deposit and receives Harvester deliveries", async ({
         (entity) => entity.kind === "harvester" && entity.owner === 0,
       )!.id;
   });
+  await page.getByRole("button", { name: "Fit map" }).click();
+  const home = await screenPoint(page, { x: 8500, y: 37500 });
+  const site = await screenPoint(page, { x: 32500, y: 23500 });
+  await page.mouse.click(home.x, home.y);
+  const build = page.getByRole("button", { name: /Build Refinery/ });
+  await build.click();
+  await page.mouse.move(site.x, site.y);
+  await expect(page.locator("#message")).toHaveText(
+    "Explore the ground around that site first.",
+  );
+  await page.mouse.click(site.x, site.y);
+  await expect(page.locator("#message")).toHaveText(
+    "Explore the ground around that site first.",
+  );
+  await expect(build).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.click(site.x, site.y, { button: "right" });
+
   const worker = await page.evaluate(
     (id) => window.__BAC__!.screenPoint(id)!,
     harvester,
   );
   await page.mouse.click(worker.x, worker.y);
   await expect(page.locator("#selection-title")).toHaveText("Harvester");
-  await page.getByRole("button", { name: "Fit map" }).click();
   const deposit = await screenPoint(page, { x: 32500, y: 24500 });
   await page.mouse.click(deposit.x, deposit.y, { button: "right" });
   await expect
@@ -57,19 +76,9 @@ test("expands to a central deposit and receives Harvester deliveries", async ({
     )
     .toBeLessThan(500);
 
-  const home = await screenPoint(page, { x: 8500, y: 37500 });
   await page.mouse.click(home.x, home.y);
-  const build = page.getByRole("button", { name: /Build Refinery/ });
   await build.click();
 
-  const invalid = await screenPoint(page, { x: 14500, y: 37500 });
-  await page.mouse.click(invalid.x, invalid.y);
-  await expect(page.locator("#message")).toHaveText(
-    "Build the Refinery near an active crystal deposit.",
-  );
-  await expect(build).toHaveAttribute("aria-pressed", "true");
-
-  const site = await screenPoint(page, { x: 32500, y: 23500 });
   await page.mouse.move(site.x, site.y);
   await expect(page.locator("#message")).toHaveText(
     "Left click to build the Refinery.",

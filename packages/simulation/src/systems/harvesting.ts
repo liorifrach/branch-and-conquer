@@ -1,5 +1,5 @@
 import type { Entity, GameState } from "@bac/shared";
-import { HARVEST_AMOUNT, HARVEST_CAPACITY, HARVEST_TICKS } from "@bac/content";
+import { cargoCapacity, HARVEST_AMOUNT, HARVEST_TICKS } from "@bac/content";
 import { headquarters } from "../entities";
 import { event } from "../events";
 import { setOrder } from "../orders";
@@ -33,7 +33,8 @@ export function harvesting(state: GameState, entity: Entity): void {
       )[0];
     order.depositId = deposit?.id ?? null;
   }
-  if (entity.cargo >= HARVEST_CAPACITY || (!deposit && entity.cargo > 0)) {
+  const capacity = cargoCapacity(entity.kind);
+  if (entity.cargo >= capacity || (!deposit && entity.cargo > 0)) {
     deliverCargo(state, entity, order);
     return;
   }
@@ -45,7 +46,7 @@ export function harvesting(state: GameState, entity: Entity): void {
       const amount = Math.min(
         HARVEST_AMOUNT,
         deposit.amount,
-        HARVEST_CAPACITY - entity.cargo,
+        capacity - entity.cargo,
       );
       entity.cargo += amount;
       deposit.amount -= amount;

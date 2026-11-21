@@ -7,7 +7,7 @@ import {
 } from "@bac/shared";
 import { FOOTPRINT, tileCenter } from "@bac/content";
 import { event } from "../events";
-import { findPathToAny, walkable } from "../pathfinding";
+import { findPathTo, walkable } from "../pathfinding";
 import { move, occupiedTiles } from "./movement";
 
 type HarvestOrder = Extract<Order, { type: "harvest" | "return-cargo" }>;
@@ -49,21 +49,23 @@ function planDelivery(
           goals.set(index, depot);
       }
   }
-  const isGoal = (tile: number) => goals.has(tile);
+  const indexOf = (point: Point) =>
+    Math.floor(point.y / TILE) * width + Math.floor(point.x / TILE);
+  const isGoal = (point: Point) => goals.has(indexOf(point));
   const occupied =
     entity.blockedTicks >= 20
       ? occupiedTiles(state, entity)
       : new Set<number>();
   const path =
     occupied.size > 0
-      ? findPathToAny(
+      ? findPathTo(
           state,
           entity,
-          (tile) => isGoal(tile) && !occupied.has(tile),
+          (point) => isGoal(point) && !occupied.has(indexOf(point)),
           occupied,
         )
       : [];
-  entity.path = path.length > 0 ? path : findPathToAny(state, entity, isGoal);
+  entity.path = path.length > 0 ? path : findPathTo(state, entity, isGoal);
   entity.blockedTicks = 0;
   const destination = entity.path.at(-1);
   if (!destination) return;
