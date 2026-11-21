@@ -195,6 +195,7 @@ export const TERRAIN_SHEET = {
   displaySize: 84,
   origin: { x: 0.5, y: 0.619 },
   frames: {
+    rocks: [0, 1, 2, 3],
     largeCrystals: [4, 5],
     smallCrystals: [6, 7],
   },

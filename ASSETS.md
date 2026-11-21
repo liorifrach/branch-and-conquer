@@ -1,6 +1,7 @@
 # Asset attribution
 
 - Entity sprites, battlefield texture, crystal artwork, UI marks, and generated audio: original project code, MIT license. No Command & Conquer/Red Alert assets are used.
+- Classic Verdant Divide meadow (`apps/web/src/art/verdant-meadow.webp`): original AI-generated overhead ground artwork created with OpenAI ImageGen for this project, distributed under the project MIT license. The road, base pads and markings are drawn by the game.
 - Verdant Divide meadow (`apps/web/src/art/verdant-meadow.jpg`): original AI-generated overhead ground artwork created with OpenAI ImageGen for this project, distributed under the project MIT license. The road, base pads and markings are drawn by the game.
 - Copper Spring sand and cliffs (`apps/web/src/art/copper-spring/`): [Sand 01](https://polyhaven.com/a/sand_01) by Rob Tuytel and [Cliff Side](https://polyhaven.com/a/cliff_side) by Dario Barresi, James Ray Cock, and Jenelle van Heerden, from Poly Haven under [CC0](https://polyhaven.com/license). The game draws the ramps, strata, spring, and palms.
 - Meadow detail (`apps/web/src/art/meadow-detail.jpg`): grayscale, resized diffuse texture from [Leafy Grass](https://polyhaven.com/a/leafy_grass), released under CC0 1.0.
