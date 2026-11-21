@@ -178,6 +178,10 @@ The build emits `build-info.json` and displays its source commit in the Field ma
 
 On a successful Harvester handoff, the simulation records the credited amount and the receiving building kind on the `delivered` event. Its `from` and `to` positions follow the Harvester and the actual receiver at delivery time. The battlefield uses that event to draw the transfer and retain a single payout label for its lifetime. Older snapshots can display the transfer even when the amount was never recorded.
 
+## Event feed
+
+The battlefield shows a short event feed above the Headquarters button (`game/event-feed.ts`, `ui/event-feed-panel.ts`). `MatchLoop` hands it `observe(state, 0)` after every simulation tick, so a stepped or fast-forwarded match is covered and an event on unexplored ground never reaches it; nothing is recorded once the match has ended, when `observe` reveals everything. It lists the player's own lost units and destroyed buildings, finished buildings, completed research and Harvester deliveries (merged within ten seconds), plus enemy pieces destroyed on explored ground. The simulation emits no event for a finished building or completed research, so the feed derives both from consecutive observations, and the kind of a destroyed piece comes from the previous observation. It keeps 20 lines, shows the newest four and fades each after 30 seconds of game time. Clicking a line centres the camera on where it happened and saves the view it left for B, like H. The feed is browser presentation state: it is not in the game state, commands or snapshots.
+
 ## Evolving the systems
 
 You can introduce new mechanics, split responsibilities, replace algorithms, and change shared interfaces. Coordinate changes with affected contributors and update consumers and regression coverage in the same PR. Document a new architectural decision under `docs/decisions/` when it changes how other contributors should build on the system.
