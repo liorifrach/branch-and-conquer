@@ -10,6 +10,7 @@ import {
 } from "@bac/shared";
 import { DEFINITIONS, domainOf, isHarvester } from "@bac/content";
 import {
+  depositOpenTo,
   distance,
   headquarters,
   isExplored,
@@ -265,8 +266,9 @@ function normalCommands(
     });
   if (!threat) result.push(...supplyDropCommands(seen, playerId, fighters));
   for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
+    // Territory (#365): only deposits it may harvest, as for the player.
     const deposit = seen.map.deposits
-      .filter((d) => d.amount > 0)
+      .filter((d) => d.amount > 0 && depositOpenTo(seen, playerId, d))
       .sort((a, b) => distance(a, harvester) - distance(b, harvester))[0];
     if (deposit)
       result.push({
@@ -410,7 +412,11 @@ export class SkirmishOpponent implements OpponentStrategy {
       }
     }
     for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
-      const available = seen.map.deposits.filter((d) => d.amount > 0);
+      // Territory (#365): only deposits it may harvest, as for the player,
+      // so it never sends an order the rules refuse.
+      const available = seen.map.deposits.filter(
+        (d) => d.amount > 0 && depositOpenTo(seen, playerId, d),
+      );
       const deposit = spreadHarvesters
         ? available.sort(
             (a, b) =>
