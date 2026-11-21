@@ -11,6 +11,7 @@ import { distance } from "../geometry";
 import { event } from "../events";
 import { move, moveIntoArea } from "./movement";
 import { isBuilding } from "../buildings/occupancy";
+import { depositOpenTo } from "./territory";
 
 /** Harvesters within this distance of the headquarters' center unload. */
 const DELIVERY_RANGE = 2600;
@@ -67,12 +68,15 @@ export function harvesting(state: GameState, entity: Entity): void {
     setOrder(entity, { type: "harvest", depositId: order.depositId });
     return;
   }
+  // A deposit on enemy territory is closed (#365): drop it and find another.
+  const open = (d: (typeof state.map.deposits)[number]) =>
+    d.amount > 0 && depositOpenTo(state, entity.owner, d);
   let deposit = state.map.deposits.find(
-    (d) => d.id === order.depositId && d.amount > 0,
+    (d) => d.id === order.depositId && open(d),
   );
   if (!deposit) {
     deposit = state.map.deposits
-      .filter((d) => d.amount > 0)
+      .filter(open)
       .sort(
         (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
       )[0];

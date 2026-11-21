@@ -30,6 +30,7 @@ import { researchCheck } from "../research";
 import { validateSell } from "./sell";
 import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
+import { depositOpenTo } from "../systems/territory";
 
 export function validateCommand(
   state: GameState,
@@ -245,6 +246,15 @@ export function validateCommand(
       ok: false,
       reason: "Choose a harvester and an active resource deposit.",
     };
+  if (
+    c.type === "harvest" &&
+    !depositOpenTo(
+      state,
+      c.playerId,
+      state.map.deposits.find((d) => d.id === c.depositId)!,
+    )
+  )
+    return { ok: false, reason: "That deposit is in enemy territory." };
   return { ok: true };
 }
 

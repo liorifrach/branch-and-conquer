@@ -2,6 +2,7 @@ import {
   TILE,
   type GameState,
   type PlayerId,
+  type Point,
   type TerritoryState,
 } from "@bac/shared";
 import { TERRITORY, type TerritoryRules } from "@bac/content";
@@ -192,4 +193,18 @@ export function updateTerritory(
         progress[i] = 0;
       }
     }
+}
+
+/** False when the deposit lies on the other player's territory (#365). */
+export function depositOpenTo(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+  deposit: Readonly<Point>,
+): boolean {
+  const holder = territoryOwner(
+    state,
+    Math.floor(deposit.x / TILE),
+    Math.floor(deposit.y / TILE),
+  );
+  return holder === null || holder === owner;
 }
