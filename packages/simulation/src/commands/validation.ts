@@ -1,3 +1,4 @@
+import { orderTargetCheck } from "../target-rules";
 import {
   TILE,
   type CommandResult,
@@ -239,6 +240,11 @@ export function validateCommand(
       };
     if (units.some((e) => !canTarget(e!, target)))
       return { ok: false, reason: "Selected units cannot hit that target." };
+    // Restricted weapons (TARGET_RULES) refuse illegal targets with a reason.
+    for (const unit of units) {
+      const check = orderTargetCheck(unit!.kind, target.kind);
+      if (!check.ok) return check;
+    }
   }
   if (
     c.type === "harvest" &&

@@ -19,35 +19,35 @@ import {
 describe("trench digging", () => {
   it("spends credits, lets friendly infantry enter for 35% cover, and blocks enemies and vehicles", () => {
     const state = createGame(42);
-    const blue = spawnEntity(state, "soldier", 0, tileCenter(12, 12));
-    const blueTank = spawnEntity(state, "tank", 0, tileCenter(11, 12));
-    const red = spawnEntity(state, "soldier", 1, tileCenter(14, 12));
+    const blue = spawnEntity(state, "soldier", 0, tileCenter(12, 13));
+    const blueTank = spawnEntity(state, "tank", 0, tileCenter(11, 13));
+    const red = spawnEntity(state, "soldier", 1, tileCenter(14, 13));
     const startCredits = state.players[0].credits;
 
-    expect(walkable(state, 13, 12)).toBe(true);
+    expect(walkable(state, 13, 13)).toBe(true);
     const result = submitCommand(state, {
       type: "dig-trench",
       playerId: 0,
       tick: state.tick,
       sentinelId: blue.id,
       tileX: 13,
-      tileY: 12,
+      tileY: 13,
     });
     expect(result).toEqual({ ok: true });
     step(state);
 
     expect(state.players[0].credits).toBe(startCredits - TRENCH_COST);
-    expect(hasTrench(state, 13, 12)).toBe(true);
+    expect(hasTrench(state, 13, 13)).toBe(true);
     // Friendly infantry can enter; enemy infantry and friendly vehicles cannot.
-    expect(walkable(state, 13, 12, blue)).toBe(true);
-    expect(walkable(state, 13, 12, red)).toBe(false);
-    expect(walkable(state, 13, 12, blueTank)).toBe(false);
+    expect(walkable(state, 13, 13, blue)).toBe(true);
+    expect(walkable(state, 13, 13, red)).toBe(false);
+    expect(walkable(state, 13, 13, blueTank)).toBe(false);
 
-    // Enemy pathfinding routes around the trench instead of stepping onto (13, 12).
+    // Enemy pathfinding routes around the trench instead of stepping onto (13, 13).
     const enemyPath = findPath(
       state,
-      tileCenter(14, 12),
-      tileCenter(12, 12),
+      tileCenter(14, 13),
+      tileCenter(12, 13),
       undefined,
       red,
     );
@@ -55,7 +55,7 @@ describe("trench digging", () => {
     expect(
       enemyPath.some((p) => {
         const t = tileOf(p);
-        return t.tileX === 13 && t.tileY === 12;
+        return t.tileX === 13 && t.tileY === 13;
       }),
     ).toBe(false);
 
@@ -67,7 +67,7 @@ describe("trench digging", () => {
       tick: state.tick,
       sentinelId: blue.id,
       tileX: 12,
-      tileY: 12,
+      tileY: 13,
     });
     expect(digSelf).toEqual({ ok: true });
     step(state);
@@ -157,20 +157,20 @@ describe("trench digging", () => {
 
   it("preserves trenches across snapshots, migrates legacy snapshots, and rejects corrupt data", () => {
     const state = createGame(99);
-    const sentinel = spawnEntity(state, "soldier", 0, tileCenter(12, 12));
+    const sentinel = spawnEntity(state, "soldier", 0, tileCenter(12, 13));
     submitCommand(state, {
       type: "dig-trench",
       playerId: 0,
       tick: state.tick,
       sentinelId: sentinel.id,
       tileX: 13,
-      tileY: 12,
+      tileY: 13,
     });
     step(state);
 
     const restored = restore(serialize(state));
-    expect(restored.trenches).toEqual([{ owner: 0, tileX: 13, tileY: 12 }]);
-    expect(walkable(restored, 13, 12)).toBe(false);
+    expect(restored.trenches).toEqual([{ owner: 0, tileX: 13, tileY: 13 }]);
+    expect(walkable(restored, 13, 13)).toBe(false);
 
     // Legacy snapshot without `trenches` field migrates to empty list.
     const legacy = JSON.parse(serialize(state)) as Record<string, unknown>;

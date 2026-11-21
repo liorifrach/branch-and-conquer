@@ -21,6 +21,7 @@ import { hoveredTile, placingBuilding } from "../input/building";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { targetingAirstrike } from "../input/airstrike";
 import { hoveredTrenchTile, targetingTrench } from "../input/trench";
+import { onSettingsChange, settings, type TerrainStyle } from "../settings";
 import {
   drawEnemyHoverRing,
   drawRangeRings,
@@ -29,6 +30,7 @@ import {
 } from "./range-rings";
 export class BattlefieldRenderer {
   private ground: Phaser.GameObjects.Image;
+  private terrainStyle: TerrainStyle;
   private readonly overlays: Phaser.GameObjects.Graphics;
   /** Drawn on the ground, under units and terrain objects (heal auras). */
   private readonly groundMarks: Phaser.GameObjects.Graphics;
@@ -43,8 +45,19 @@ export class BattlefieldRenderer {
   private readonly scenery: SceneryRenderer;
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
-    this.ground = createGround(scene, view.state.map, view.state.seed);
-    this.terrain = new TerrainRenderer(scene, view.state.map, view.state.seed);
+    this.terrainStyle = settings().terrainStyle;
+    this.ground = createGround(
+      scene,
+      view.state.map,
+      view.state.seed,
+      this.terrainStyle,
+    );
+    this.terrain = new TerrainRenderer(
+      scene,
+      view.state.map,
+      view.state.seed,
+      this.terrainStyle,
+    );
     this.shroud = new ShroudRenderer(scene);
     this.overlays = scene.add.graphics().setDepth(10000);
     this.groundMarks = scene.add.graphics().setDepth(-0.5);
@@ -52,6 +65,12 @@ export class BattlefieldRenderer {
     this.entities = new EntityRenderer(scene);
     this.deliveries = new DeliveryEffects(scene);
     this.health = new HealthOverlay(scene);
+    const stop = onSettingsChange((next) => {
+      if (next.terrainStyle === this.terrainStyle) return;
+      this.terrainStyle = next.terrainStyle;
+      this.rebuildTerrain();
+    });
+    scene.events.once("shutdown", stop);
   }
   render(
     previousPositions: ReadonlyMap<number, PreviousPosition>,
@@ -173,10 +192,23 @@ export class BattlefieldRenderer {
       );
     }
     this.health.render(state, previousPositions, interpolation, g);
-    this.effects.render(state, g);
+    this.effects.render(state, g, interpolation);
     this.deliveries.render(state, g, interpolation);
     drawAirstrikes(g, state, interpolation);
   }
+  private rebuildTerrain(): void {
+    this.ground.destroy();
+    this.scene.textures.remove("battlefield");
+    this.ground = createGround(
+      this.scene,
+      view.state.map,
+      view.state.seed,
+      this.terrainStyle,
+    );
+    this.terrain.reset(view.state.map, view.state.seed, this.terrainStyle);
+    this.terrain.render(observed());
+  }
+
   reset(): void {
     this.entities.reset();
     this.shroud.reset();
@@ -185,9 +217,7 @@ export class BattlefieldRenderer {
     this.deliveries.reset();
     this.smoke.reset();
     this.scenery.reset();
-    this.ground.destroy();
-    this.scene.textures.remove("battlefield");
-    this.ground = createGround(this.scene, view.state.map, view.state.seed);
-    this.terrain.reset(view.state.map, view.state.seed);
+    this.terrainStyle = settings().terrainStyle;
+    this.rebuildTerrain();
   }
 }
