@@ -79,8 +79,9 @@ describe("match tip after complete matches", () => {
   });
 
   it("army loss: Sentinels sent piecemeal into Red's base", () => {
-    // Blue matches Red's economy, then keeps feeding Sentinels to the front.
-    const state = scriptedMatch(2, 200);
+    // Blue matches Red's economy, then sends its Sentinels to the front every
+    // 100 ticks (5 seconds), so they arrive in small groups.
+    const state = scriptedMatch(2, 100);
     expect(state.outcome).toBe("red");
     const [you, red] = state.players;
     // Guard the fixture: a banked reserve, but no production or income gap.

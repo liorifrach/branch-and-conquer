@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { createGame } from "@bac/simulation";
+import type { GameMode } from "@bac/shared";
 import { createTutorialGame, Tutorial } from "@bac/computer-ai";
 import { DEFAULT_BATTLEFIELD } from "@bac/content";
 import { BattlefieldRenderer } from "../rendering/BattlefieldRenderer";
@@ -12,6 +13,7 @@ import { usesArrowKeys } from "../input/focused-control";
 import { sound } from "../audio";
 import { MatchLoop, type StepResult } from "./MatchLoop";
 import { view } from "./session";
+import { matchSeed } from "./match-seed";
 import { GAME_SPEED_FACTORS, settings } from "../settings";
 import { preloadSurface } from "../art/battlefield-surface";
 import { preloadSheets } from "../art/units3d";
@@ -28,7 +30,8 @@ export class BattleScene extends Phaser.Scene {
   private cameraController!: BattlefieldCamera;
   private readonly loop = new MatchLoop();
   /** Which kind of match `restart` starts again. */
-  private mode: "skirmish" | "tutorial" = "skirmish";
+  /** The current match type; Play again repeats it. */
+  private mode: GameMode | "tutorial" = "skirmish";
   constructor() {
     super("battlefield");
   }
@@ -103,15 +106,25 @@ export class BattleScene extends Phaser.Scene {
     this.reset(battlefield);
     this.start();
   }
-  start(battlefield?: BattlefieldId): void {
+  /**
+   * Starts a match. `mode` switches between a skirmish and Survival (#230);
+   * leaving it out keeps the current mode, so Play again repeats it.
+   */
+  start(battlefield?: BattlefieldId, mode?: GameMode): void {
     if (
-      battlefield &&
-      battlefield !== (view.state.map.id ?? DEFAULT_BATTLEFIELD)
-    )
+      (mode && mode !== this.mode) ||
+      (battlefield &&
+        battlefield !== (view.state.map.id ?? DEFAULT_BATTLEFIELD))
+    ) {
+      if (mode) this.mode = mode;
       this.reset(battlefield);
+    }
     view.started = true;
     view.paused = false;
-    view.message = "Harvest. Reinforce. Destroy the enemy headquarters.";
+    view.message =
+      this.mode === "survival"
+        ? "Survival: build up your defenses. The first wave arrives in one minute."
+        : "Harvest. Reinforce. Destroy the enemy headquarters.";
     sound("order");
   }
   restart(): void {
@@ -129,10 +142,12 @@ export class BattleScene extends Phaser.Scene {
     view.inspectingResult = false;
     // A tutorial-origin run never counts as an ordinary skirmish.
     view.practice = this.mode === "tutorial";
+    // The tutorial keeps createGame's fixed seed, so every new player gets
+    // the same lesson; a skirmish or Survival gets a fresh (or URL) seed.
     view.state =
       this.mode === "tutorial"
         ? createTutorialGame(battlefield)
-        : createGame(undefined, battlefield);
+        : createGame(matchSeed(), battlefield, this.mode);
     view.selected = [];
     clearControlGroups();
     view.paused = false;

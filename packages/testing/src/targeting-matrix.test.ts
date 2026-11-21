@@ -19,6 +19,7 @@ import {
 const MATRIX: Record<EntityKind, { layer: Layer; hits: readonly Layer[] }> = {
   headquarters: { layer: "ground", hits: [] },
   harvester: { layer: "ground", hits: [] },
+  "heavy-harvester": { layer: "ground", hits: [] },
   soldier: { layer: "ground", hits: ["ground", "air"] },
   "shielded-sentinel": { layer: "ground", hits: ["ground", "air"] },
   tank: { layer: "ground", hits: ["ground", "air"] },
@@ -26,6 +27,9 @@ const MATRIX: Record<EntityKind, { layer: Layer; hits: readonly Layer[] }> = {
   turret: { layer: "ground", hits: ["ground", "air"] },
   "sniper-tower": { layer: "ground", hits: ["ground"] },
   artillery: { layer: "ground", hits: ["ground"] },
+  grenadier: { layer: "ground", hits: ["ground"] },
+  port: { layer: "ground", hits: [] },
+  gunboat: { layer: "ground", hits: ["ground"] },
   aircraft: { layer: "air", hits: ["ground"] },
   // Unarmed (damage 0): it crashes into a Tank rather than shooting. The
   // interceptor rule in `canTarget` limits what it may be ordered against.
