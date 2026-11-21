@@ -11,6 +11,7 @@ import { SmokeTracker, drawSmoke } from "./smoke";
 import { RallyRenderer } from "./RallyRenderer";
 import { drawMines } from "./mines";
 import { drawSupplyDrop } from "./supply-drop";
+import { SalvageRenderer } from "./salvage";
 import { drawAirstrikes } from "./airstrikes";
 import { TerrainRenderer } from "./TerrainRenderer";
 import { ShroudRenderer } from "./ShroudRenderer";
@@ -39,6 +40,7 @@ export class BattlefieldRenderer {
   private readonly smoke = new SmokeTracker();
   private readonly rally = new RallyRenderer();
   private readonly scenery: SceneryRenderer;
+  private readonly salvage: SalvageRenderer;
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
     this.ground = createGround(scene, view.state.map, view.state.seed);
@@ -50,6 +52,7 @@ export class BattlefieldRenderer {
     this.entities = new EntityRenderer(scene);
     this.deliveries = new DeliveryEffects(scene);
     this.health = new HealthOverlay(scene);
+    this.salvage = new SalvageRenderer(scene);
   }
   render(
     previousPositions: ReadonlyMap<number, PreviousPosition>,
@@ -86,7 +89,9 @@ export class BattlefieldRenderer {
     );
     this.terrain.render(state);
     this.shroud.render(state);
+    this.salvage.render(state, this.groundMarks, g);
     for (const deposit of state.map.deposits) {
+      if (deposit.salvage) continue;
       const x = deposit.x * scale,
         y = deposit.y * scale;
       g.fillStyle(0x18251b, 0.8);
@@ -179,6 +184,7 @@ export class BattlefieldRenderer {
     this.deliveries.reset();
     this.smoke.reset();
     this.scenery.reset();
+    this.salvage.reset();
     this.ground.destroy();
     this.scene.textures.remove("battlefield");
     this.ground = createGround(this.scene, view.state.map, view.state.seed);

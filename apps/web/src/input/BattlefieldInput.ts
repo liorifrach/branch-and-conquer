@@ -441,9 +441,16 @@ export class BattlefieldInput {
         : "Selected units cannot hit that target.";
       return;
     } else {
-      const deposit = observed().map.deposits.find(
-        (d) => distance(d, destination) < 1600 && d.amount > 0,
-      );
+      // The nearest deposit under the click, so a salvage pile lying beside
+      // a crystal field can be chosen.
+      const deposit = observed()
+        .map.deposits.filter(
+          (d) => distance(d, destination) < 1600 && d.amount > 0,
+        )
+        .sort(
+          (a, b) =>
+            distance(a, destination) - distance(b, destination) || a.id - b.id,
+        )[0];
       if (
         deposit &&
         harvesters.length &&
