@@ -1,5 +1,6 @@
 import { TILE, type EntityKind, type UnitDefinition } from "@bac/shared";
 import { ARMOR_CLASSES, DAMAGE_PERCENT, WEAPON_CLASSES } from "./damage";
+import { HARVEST_AMOUNT } from "./rules";
 
 /** The farthest a point can be from the centre of the tile it stands on. */
 const HALF_TILE_DIAGONAL = Math.ceil((TILE * Math.SQRT2) / 2);
@@ -72,6 +73,24 @@ export function validateDefinitions(
       (definition.cooldown < 1 || definition.range < 1)
     )
       throw new Error(`Invalid ${kind} weapon`);
+    const layers = ["ground", "air"];
+    if (definition.layer !== undefined && !layers.includes(definition.layer))
+      throw new Error(`Invalid ${kind}.layer`);
+    if (definition.layer === "air" && definition.category !== "unit")
+      throw new Error(`Invalid ${kind} layer: only units can fly`);
+    if (
+      definition.targets !== undefined &&
+      (!Array.isArray(definition.targets) ||
+        new Set(definition.targets).size !== definition.targets.length ||
+        definition.targets.some((layer) => !layers.includes(layer)) ||
+        (definition.damage > 0 && definition.targets.length === 0))
+    )
+      throw new Error(`Invalid ${kind}.targets`);
+    if (
+      definition.evadesAirstrikes !== undefined &&
+      typeof definition.evadesAirstrikes !== "boolean"
+    )
+      throw new Error(`Invalid ${kind}.evadesAirstrikes`);
     if (definition.vision < 1)
       throw new Error(`Invalid ${kind}.vision: expected a positive sight`);
     const sight = definition.range + largestUnit + HALF_TILE_DIAGONAL;
@@ -88,6 +107,7 @@ export function validateDefinitions(
       throw new Error(
         `Invalid ${kind}.vision: must see any unit its weapon can reach`,
       );
+    validateCargo(kind, definition);
     validateClasses(kind, definition);
   }
 }
@@ -118,4 +138,25 @@ function validateClasses(kind: string, definition: UnitDefinition): void {
       throw new Error(`Invalid ${kind}.weapon: expected a known weapon class`);
   } else if (weapon !== null)
     throw new Error(`Invalid ${kind}.weapon: an unarmed piece has no weapon`);
+}
+
+/**
+ * Only a harvesting unit carries cargo, in whole loads of HARVEST_AMOUNT, so
+ * a full Harvester always holds exactly its capacity.
+ */
+function validateCargo(kind: string, definition: UnitDefinition): void {
+  const capacity = definition.cargoCapacity;
+  if (capacity === undefined) return;
+  if (definition.behavior !== "harvest")
+    throw new Error(
+      `Invalid ${kind}.cargoCapacity: only harvesters carry cargo`,
+    );
+  if (
+    !Number.isSafeInteger(capacity) ||
+    capacity <= 0 ||
+    capacity % HARVEST_AMOUNT !== 0
+  )
+    throw new Error(
+      `Invalid ${kind}.cargoCapacity: expected a positive multiple of ${HARVEST_AMOUNT}`,
+    );
 }
