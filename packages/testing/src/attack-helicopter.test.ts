@@ -6,6 +6,7 @@ import {
   type Entity,
   type EntityKind,
   type GameState,
+  type Point,
 } from "@bac/shared";
 import {
   createGame,
@@ -532,24 +533,27 @@ describe("helicopters keep their distance", () => {
     expect(distance(a, tileCenter(20, 20))).toBeLessThanOrEqual(41);
   });
 
-  it("still both fire on one target while keeping apart", () => {
-    const s = emptyGame();
-    const target = place(s, "harvester", 1, 24, 20);
-    target.maxHealth = target.health = 100000;
-    const helis = [0, 1].map(() => place(s, "aircraft", 0, 18, 20));
-    for (const h of helis) expect(attack(s, h, target).ok).toBe(true);
-    for (let i = 0; i < 200; i++) step(s);
-    for (const gap of gaps(s))
-      expect(gap).toBeGreaterThanOrEqual(FLYER_SPACING - 2);
-    const shooters = new Set<number>();
-    for (let i = 0; i < 100; i++) {
-      step(s);
-      for (const e of s.events)
-        if (e.type === "shot" && e.tick === s.tick - 1)
-          shooters.add(e.entityId);
-    }
-    expect([...shooters].sort()).toEqual(helis.map((h) => h.id).sort());
-  });
+  for (const count of [2, 3])
+    it(`lets ${count} helicopters all fire on one target while keeping apart`, () => {
+      const s = emptyGame();
+      const target = place(s, "harvester", 1, 24, 20);
+      target.maxHealth = target.health = 100000;
+      const helis = Array.from({ length: count }, () =>
+        place(s, "aircraft", 0, 18, 20),
+      );
+      for (const h of helis) expect(attack(s, h, target).ok).toBe(true);
+      for (let i = 0; i < 200; i++) step(s);
+      for (const gap of gaps(s))
+        expect(gap).toBeGreaterThanOrEqual(FLYER_SPACING - 2);
+      const shooters = new Set<number>();
+      for (let i = 0; i < 100; i++) {
+        step(s);
+        for (const e of s.events)
+          if (e.type === "shot" && e.tick === s.tick - 1)
+            shooters.add(e.entityId);
+      }
+      expect([...shooters].sort()).toEqual(helis.map((h) => h.id).sort());
+    });
 
   it("does not push ground units, or a Drone, out of the way", () => {
     const s = emptyGame();
@@ -573,5 +577,151 @@ describe("helicopters keep their distance", () => {
       step(copy);
     }
     expect(hashState(copy)).toBe(hashState(s));
+  });
+
+  /** Places a helicopter at each of `starts` and gives them one order. */
+  const flyTogether = (
+    s: GameState,
+    starts: Point[],
+    type: "move" | "attack-move",
+    destination: Point,
+  ) => {
+    const helis = starts.map((p) => {
+      const h = place(s, "aircraft", 0, 0, 0);
+      h.x = p.x;
+      h.y = p.y;
+      return h;
+    });
+    submitCommand(s, {
+      type,
+      playerId: 0,
+      tick: s.tick,
+      entityIds: helis.map((h) => h.id),
+      destination,
+    });
+    return helis;
+  };
+  const where = (helis: Entity[]) => helis.map((h) => `${h.x},${h.y}`).join();
+
+  for (const count of [2, 3])
+    it(`lets ${count} helicopters sent to one point finish the order and stop`, () => {
+      const s = emptyGame();
+      const from = tileCenter(10, 10);
+      const to = tileCenter(30, 25);
+      const starts = Array.from({ length: count }, (_, i) =>
+        tileCenter(10 + i, 10),
+      );
+      const helis = flyTogether(s, starts, "move", to);
+      // The flight itself plus 20 ticks: the slots are FLYER_SPACING apart,
+      // so separation only has to undo the start's 1000 gap (5 × 80 a tick).
+      // Without the bound an order that never completes would loop forever.
+      const limit = Math.ceil(distance(from, to) / HELI.speed) + 20;
+      step(s); // Commands apply on the next tick.
+      expect(helis.every((h) => h.order.type === "move")).toBe(true);
+      let ticks = 1;
+      while (helis.some((h) => h.order.type !== "idle")) {
+        expect(++ticks).toBeLessThanOrEqual(limit);
+        step(s);
+      }
+      for (let i = 0; i < 20; i++) step(s);
+      const settled = where(helis);
+      for (let i = 0; i < 100; i++) step(s);
+      expect(where(helis)).toBe(settled);
+      expect(helis.every((h) => h.order.type === "idle")).toBe(true);
+      for (const gap of gaps(s))
+        expect(gap).toBeGreaterThanOrEqual(FLYER_SPACING - 2);
+      for (const h of helis)
+        expect(distance(h, to)).toBeLessThan(2 * FLYER_SPACING);
+    });
+
+  it("keeps helicopters pressed into a map corner inside the map, and apart", () => {
+    const s = emptyGame();
+    const maxX = s.map.width * TILE - 1;
+    const maxY = s.map.height * TILE - 1;
+    // Formation slots past the edge are clamped onto it, so all three aim
+    // at nearly one point in the corner.
+    const corner = { x: maxX, y: maxY };
+    const starts = [0, 1, 2].map((i) =>
+      tileCenter(s.map.width - 6 + i, s.map.height - 6),
+    );
+    const helis = flyTogether(s, starts, "move", corner);
+    for (let i = 0; i < 300; i++) {
+      step(s);
+      for (const h of helis) {
+        expect(h.x).toBeGreaterThanOrEqual(0);
+        expect(h.x).toBeLessThanOrEqual(maxX);
+        expect(h.y).toBeGreaterThanOrEqual(0);
+        expect(h.y).toBeLessThanOrEqual(maxY);
+        expect(Number.isInteger(h.x) && Number.isInteger(h.y)).toBe(true);
+      }
+    }
+    for (const gap of gaps(s))
+      expect(gap).toBeGreaterThanOrEqual(FLYER_SPACING - 2);
+  });
+
+  it("gives the same result whatever order the entities are stored in", () => {
+    const s = emptyGame();
+    for (const [x, y] of [
+      [20, 20],
+      [20, 20],
+      [21, 20],
+      [20, 21],
+      [21, 21],
+    ])
+      place(s, "aircraft", 0, x!, y!);
+    const shuffled = restore(serialize(s));
+    // A fixed permutation: reversed, then rotated, so no flyer keeps its index.
+    shuffled.entities.reverse();
+    shuffled.entities.push(...shuffled.entities.splice(0, 2));
+    expect(shuffled.entities.map((e) => e.id)).not.toEqual(
+      s.entities.map((e) => e.id),
+    );
+    for (let i = 0; i < 60; i++) {
+      step(s);
+      step(shuffled);
+    }
+    shuffled.entities.sort((a, b) => a.id - b.id);
+    s.entities.sort((a, b) => a.id - b.id);
+    expect(gaps(s).every((gap) => gap >= FLYER_SPACING - 2)).toBe(true);
+    expect(hashState(shuffled)).toBe(hashState(s));
+  });
+
+  it("does not shove a formation that is moving together", () => {
+    const s = emptyGame();
+    // Three helicopters already in the slots a three-unit order gives them
+    // (a 2 × 2 grid, FLYER_SPACING apart), flying right across the map.
+    const center = tileCenter(10, 20);
+    const starts = [
+      [-0.5, -0.5],
+      [0.5, -0.5],
+      [-0.5, 0.5],
+    ].map(([dx, dy]) => ({
+      x: center.x + dx! * FLYER_SPACING,
+      y: center.y + dy! * FLYER_SPACING,
+    }));
+    const helis = flyTogether(s, starts, "attack-move", tileCenter(50, 20));
+    const rows = helis.map((h) => h.y);
+    let drift = 0;
+    for (let i = 0; i < 300; i++) {
+      step(s);
+      helis.forEach(
+        (h, k) => (drift = Math.max(drift, Math.abs(h.y - rows[k]!))),
+      );
+    }
+    expect(helis.every((h) => h.order.type === "idle")).toBe(true);
+    // Each flies a straight horizontal line: only rounding moves it up or down.
+    expect(drift).toBeLessThanOrEqual(2);
+  });
+
+  it("does not push ships: only combat flyers keep this distance", () => {
+    const s = emptyGame();
+    const heli = place(s, "aircraft", 0, 20, 20);
+    heli.nextAttack = Number.MAX_SAFE_INTEGER;
+    const ship = place(s, "gunboat", 0, 20, 20);
+    ship.nextAttack = Number.MAX_SAFE_INTEGER;
+    const before = { x: ship.x, y: ship.y };
+    for (let i = 0; i < 20; i++) step(s);
+    expect({ x: ship.x, y: ship.y }).toEqual(before);
+    expect(distance(heli, ship)).toBe(0);
   });
 });
