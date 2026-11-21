@@ -1,14 +1,20 @@
 import { describe, expect, it } from "vitest";
+import type { GameState, PlayerId } from "@bac/shared";
 import {
   BATTLEFIELDS,
+  OBSTACLE_CLEAR_TICKS,
   RANDOM_MAP_VERSION,
   SUPPLY_DROP,
+  SUPPLY_SITES,
   TERRAIN_BRIDGE,
   TERRAIN_FOREST,
+  TERRAIN_OPEN,
   TERRAIN_ROCK,
   TERRAIN_WATER,
   createRandomBattlefield,
+  supplyRegion,
   supplySitesFor,
+  tileCenter,
   validateSupplyCentre,
   validateSupplySites,
   verifyRandomBattlefield,
@@ -22,6 +28,9 @@ import {
   observe,
   restore,
   serialize,
+  spawnEntity,
+  step,
+  submitCommand,
   supplyDropSite,
   walkable,
 } from "@bac/simulation";
@@ -284,5 +293,243 @@ describe("Randomly Generated Map (#299)", () => {
     const restored = restore(serialize(state));
     expect(restored.mode).toBe("survival");
     expect(restored.map.terrain).toEqual(state.map.terrain);
+  });
+
+  it("keeps random supply drop schedules serializable across Bulldozer terrain clearing for both owners", () => {
+    const findSupplyExpandingRock = (
+      state: GameState,
+    ): { rockX: number; rockY: number; adjX: number; adjY: number } => {
+      const { width, height, terrain } = state.map;
+      const baseCount = supplyRegion(state.map).length;
+      const dirs = [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const;
+      for (let y = 2; y <= height - 3; y++) {
+        for (let x = 19; x <= 52; x++) {
+          const idx = y * width + x;
+          if (terrain[idx] !== TERRAIN_ROCK) continue;
+          const adj = dirs.find(
+            ([dx, dy]) => terrain[(y + dy) * width + (x + dx)] === TERRAIN_OPEN,
+          );
+          if (!adj) continue;
+          terrain[idx] = TERRAIN_OPEN;
+          const expandedCount = supplyRegion(state.map).length;
+          terrain[idx] = TERRAIN_ROCK;
+          if (expandedCount > baseCount) {
+            return { rockX: x, rockY: y, adjX: x + adj[0], adjY: y + adj[1] };
+          }
+        }
+      }
+      throw new Error("Expected a mid-band rock that expands supplyRegion");
+    };
+
+    const clearRockLegally = (
+      state: GameState,
+      owner: PlayerId,
+      target: { rockX: number; rockY: number; adjX: number; adjY: number },
+    ) => {
+      const { width } = state.map;
+      const beforeDynamic = supplyRegion(state.map).length;
+      const beforeCatalogue = supplySitesFor(state.map).region.length;
+      const dozer = spawnEntity(
+        state,
+        "bulldozer",
+        owner,
+        tileCenter(target.adjX, target.adjY),
+      );
+      expect(
+        submitCommand(state, {
+          type: "clear-obstacle",
+          playerId: owner,
+          tick: state.tick,
+          entityIds: [dozer.id],
+          tileX: target.rockX,
+          tileY: target.rockY,
+        }).ok,
+      ).toBe(true);
+      let sawClearedEvent = false;
+      for (let i = 0; i < OBSTACLE_CLEAR_TICKS + 40; i++) {
+        step(state);
+        if (state.events.some((e) => e.type === "obstacle-cleared"))
+          sawClearedEvent = true;
+        if (state.map.terrain[target.rockY * width + target.rockX] === 0) break;
+      }
+      expect(sawClearedEvent).toBe(true);
+      expect(state.map.terrain[target.rockY * width + target.rockX]).toBe(
+        TERRAIN_OPEN,
+      );
+      // Clearing genuinely expanded the terrain-derived 3x3-open region,
+      // while the match's immutable supply catalogue stayed unchanged.
+      expect(supplyRegion(state.map).length).toBeGreaterThan(beforeDynamic);
+      expect(supplySitesFor(state.map).region.length).toBe(beforeCatalogue);
+    };
+
+    // Pick a deterministic seed with a mid-band rock that expands eligible sites.
+    const probe = createGame(424242, "random");
+    const blueRock = findSupplyExpandingRock(probe);
+    const redRock = {
+      rockX: probe.map.width - 1 - blueRock.rockX,
+      rockY: probe.map.height - 1 - blueRock.rockY,
+      adjX: probe.map.width - 1 - blueRock.adjX,
+      adjY: probe.map.height - 1 - blueRock.adjY,
+    };
+
+    const owners: readonly {
+      owner: PlayerId;
+      target: typeof blueRock;
+    }[] = [
+      { owner: 0, target: blueRock },
+      { owner: 1, target: redRock },
+    ];
+
+    const secondAnnounce =
+      SUPPLY_DROP.firstLandTick +
+      SUPPLY_DROP.intervalTicks -
+      SUPPLY_DROP.noticeTicks;
+    const secondLand = SUPPLY_DROP.firstLandTick + SUPPLY_DROP.intervalTicks;
+    const thirdAnnounce =
+      SUPPLY_DROP.firstLandTick +
+      2 * SUPPLY_DROP.intervalTicks -
+      SUPPLY_DROP.noticeTicks;
+
+    for (const { owner, target } of owners) {
+      // A) Clear with no active crate -> restore -> continue through drop 0 and drop 1.
+      const beforeCrate = createGame(424242, "random");
+      expect(beforeCrate.supplyDrop).toBeNull();
+      clearRockLegally(beforeCrate, owner, target);
+      expect(beforeCrate.supplyDrop).toBeNull();
+
+      const restoredBefore = restore(serialize(beforeCrate));
+      expect(hashState(restoredBefore)).toBe(hashState(beforeCrate));
+
+      const checkpoints = [
+        SUPPLY_DROP.firstLandTick - SUPPLY_DROP.noticeTicks + 1,
+        SUPPLY_DROP.firstLandTick + 1,
+        secondAnnounce + 1,
+        secondLand + 1,
+      ];
+      for (const tickTarget of checkpoints) {
+        while (beforeCrate.tick < tickTarget) {
+          step(beforeCrate);
+          step(restoredBefore);
+        }
+        expect(restoredBefore.supplyDrop).toEqual(beforeCrate.supplyDrop);
+        expect(hashState(restoredBefore)).toBe(hashState(beforeCrate));
+      }
+      expect(beforeCrate.supplyDrop).not.toBeNull();
+
+      // B) Clear while region-indexed crate (drop 1) is announced -> restore while
+      // announced -> continue to landed -> restore while landed -> continue to drop 2.
+      const duringCrate = createGame(424242, "random");
+      while (duringCrate.tick < secondAnnounce + 5) step(duringCrate);
+      expect(duringCrate.supplyDrop).not.toBeNull();
+      expect(duringCrate.tick).toBeLessThan(duringCrate.supplyDrop!.landTick);
+
+      clearRockLegally(duringCrate, owner, target);
+      expect(duringCrate.supplyDrop).not.toBeNull();
+      expect(duringCrate.tick).toBeLessThan(duringCrate.supplyDrop!.landTick);
+
+      const announcedSnap = serialize(duringCrate);
+      const restoredAnnounced = restore(announcedSnap);
+      expect(restoredAnnounced.supplyDrop).toEqual(duringCrate.supplyDrop);
+      expect(hashState(restoredAnnounced)).toBe(hashState(duringCrate));
+
+      // Tampering with the crate site after a legal clear is still rejected.
+      const tamperedCrate = JSON.parse(announcedSnap) as {
+        supplyDrop: { tileX: number; tileY: number };
+      };
+      tamperedCrate.supplyDrop.tileX =
+        tamperedCrate.supplyDrop.tileX === 25 ? 26 : 25;
+      expect(() => restore(JSON.stringify(tamperedCrate))).toThrow(
+        /Invalid supply drop in snapshot/,
+      );
+
+      // Advance into landed phase, verify parity, then restore again while landed.
+      while (duringCrate.tick < secondLand + 20) {
+        step(duringCrate);
+        step(restoredAnnounced);
+      }
+      expect(duringCrate.supplyDrop).not.toBeNull();
+      expect(duringCrate.tick).toBeGreaterThanOrEqual(
+        duringCrate.supplyDrop!.landTick,
+      );
+      expect(restoredAnnounced.supplyDrop).toEqual(duringCrate.supplyDrop);
+      expect(hashState(restoredAnnounced)).toBe(hashState(duringCrate));
+
+      const restoredLanded = restore(serialize(duringCrate));
+      expect(restoredLanded.supplyDrop).toEqual(duringCrate.supplyDrop);
+      expect(hashState(restoredLanded)).toBe(hashState(duringCrate));
+
+      // Continue through expiry and drop 2 announcement.
+      while (duringCrate.tick < thirdAnnounce + 10) {
+        step(duringCrate);
+        step(restoredAnnounced);
+        step(restoredLanded);
+      }
+      expect(duringCrate.supplyDrop).not.toBeNull();
+      expect(restoredAnnounced.supplyDrop).toEqual(duringCrate.supplyDrop);
+      expect(restoredLanded.supplyDrop).toEqual(duringCrate.supplyDrop);
+      expect(hashState(restoredAnnounced)).toBe(hashState(duringCrate));
+      expect(hashState(restoredLanded)).toBe(hashState(duringCrate));
+    }
+
+    // Corrupt or tampered map.supplySites snapshots are rejected.
+    const validRandomSnap = serialize(createGame(424242, "random"));
+    const missingSites = JSON.parse(validRandomSnap) as {
+      map: { supplySites?: unknown };
+    };
+    delete missingSites.map.supplySites;
+    expect(() => restore(JSON.stringify(missingSites))).toThrow(
+      /Invalid battlefield in snapshot/,
+    );
+
+    const asymmetricSites = JSON.parse(validRandomSnap) as {
+      map: { supplySites: { region: { tileX: number; tileY: number }[] } };
+    };
+    asymmetricSites.map.supplySites.region.pop();
+    expect(() => restore(JSON.stringify(asymmetricSites))).toThrow(
+      /Invalid battlefield in snapshot/,
+    );
+
+    const badCentre = JSON.parse(validRandomSnap) as {
+      map: { supplySites: { centre: { tileX: number; tileY: number } } };
+    };
+    badCentre.map.supplySites.centre = { tileX: 20, tileY: 2 };
+    expect(() => restore(JSON.stringify(badCentre))).toThrow(
+      /Invalid battlefield in snapshot/,
+    );
+
+    // Fixed maps carry no serialized supplySites, reject smuggled supplySites,
+    // and keep their static supply drop schedules unchanged.
+    const verdant = createGame(2026, "verdant-divide");
+    const copper = createGame(2026, "copper-spring");
+    expect(verdant.map.supplySites).toBeUndefined();
+    expect(copper.map.supplySites).toBeUndefined();
+    expect(supplySitesFor(verdant.map)).toBe(SUPPLY_SITES["verdant-divide"]);
+    expect(supplySitesFor(copper.map)).toBe(SUPPLY_SITES["copper-spring"]);
+
+    const verdantBeforeSites = [0, 1, 2, 3].map((k) =>
+      supplyDropSite(2026, k, verdant.map),
+    );
+    const verdantRock = findSupplyExpandingRock(verdant);
+    clearRockLegally(verdant, 0, verdantRock);
+    const restoredVerdant = restore(serialize(verdant));
+    expect(
+      [0, 1, 2, 3].map((k) => supplyDropSite(2026, k, restoredVerdant.map)),
+    ).toEqual(verdantBeforeSites);
+
+    const smuggledFixed = JSON.parse(serialize(verdant)) as {
+      map: { supplySites?: unknown };
+    };
+    smuggledFixed.map.supplySites = createGame(
+      424242,
+      "random",
+    ).map.supplySites;
+    expect(() => restore(JSON.stringify(smuggledFixed))).toThrow(
+      /Invalid battlefield in snapshot/,
+    );
   });
 });

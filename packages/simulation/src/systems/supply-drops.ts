@@ -4,8 +4,8 @@ import {
   DEFINITIONS,
   SUPPLY_DROP,
   isBattlefieldId,
-  supplySitesFor,
   tileCenter,
+  validateRandomSupplySites,
 } from "@bac/content";
 import { supplyDropSite } from "../supply-drop-site";
 
@@ -143,10 +143,12 @@ export function restoreSupplyDrop(state: GameState): void {
     throw new Error("Invalid battlefield in snapshot");
   if (battlefield === "random") {
     try {
-      supplySitesFor(state.map);
+      validateRandomSupplySites(state.map);
     } catch {
       throw new Error("Invalid battlefield in snapshot");
     }
+  } else if (Object.hasOwn(state.map, "supplySites")) {
+    throw new Error("Invalid battlefield in snapshot");
   }
   if (!Object.hasOwn(state, "supplyDrop")) {
     state.supplyDrop = null;

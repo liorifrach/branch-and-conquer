@@ -1,4 +1,10 @@
-import { TILE, type Battlefield, type ResourceDeposit } from "@bac/shared";
+import {
+  TILE,
+  type Battlefield,
+  type BattlefieldSupplySites,
+  type ResourceDeposit,
+  type SupplySite,
+} from "@bac/shared";
 import { tileCenter } from "../coordinates";
 import {
   TERRAIN_BRIDGE,
@@ -277,39 +283,11 @@ export function verifyRandomBattlefield(map: Battlefield): {
       reason: "Map lacks two meaningfully separate routes between bases",
     };
 
-  // 5. Ensure at least one valid 3x3-open mirrored supply-drop region exists in
-  // the central band (columns 20..51, >= 18 Chebyshev tiles from both HQs,
-  // >= 2 rows from edges, > 2 tiles from deposits) and is reachable.
-  const depTiles = deposits.map((d) => ({
-    x: Math.floor(d.x / TILE),
-    y: Math.floor(d.y / TILE),
-  }));
-  let supplyCount = 0;
-  for (let ty = 2; ty <= height - 3; ty++) {
-    for (let tx = 20; tx <= 51; tx++) {
-      if (!reachMap[ty * width + tx]) continue;
-      let clear3x3 = true;
-      for (let dy = -1; dy <= 1 && clear3x3; dy++) {
-        for (let dx = -1; dx <= 1 && clear3x3; dx++) {
-          clear3x3 = terrain[(ty + dy) * width + (tx + dx)] === TERRAIN_OPEN;
-        }
-      }
-      if (!clear3x3) continue;
-      if (
-        Math.max(Math.abs(tx - bhx), Math.abs(ty - bhy)) < 18 ||
-        Math.max(Math.abs(tx - rhx), Math.abs(ty - rhy)) < 18
-      )
-        continue;
-      if (
-        depTiles.some(
-          (d) => Math.max(Math.abs(d.x - tx), Math.abs(d.y - ty)) <= 2,
-        )
-      )
-        continue;
-      supplyCount++;
-    }
-  }
-  if (supplyCount < 10)
+  // 5. Ensure at least 10 valid 3x3-open reachable mirrored supply-drop sites
+  // exist in the central band (columns 20..51, >= 18 Chebyshev tiles from both
+  // HQs, >= 2 rows from edges, > 2 tiles from deposits).
+  const supplySites = buildRandomSupplySites(map, reachMap);
+  if (supplySites.region.length < 10)
     return { ok: false, reason: "Map lacks enough open mid-map supply sites" };
 
   return {
@@ -317,6 +295,100 @@ export function verifyRandomBattlefield(map: Battlefield): {
     primaryRouteLength: primary.length - 1,
     alternateRouteLength: alternate.length - 1,
   };
+}
+
+function pickRandomSupplyCentre(
+  width: number,
+  height: number,
+  region: readonly Readonly<SupplySite>[],
+): SupplySite {
+  const midX = (width - 1) / 2;
+  const midY = (height - 1) / 2;
+  let centre = region[0]!;
+  let bestDistSq = (centre.tileX - midX) ** 2 + (centre.tileY - midY) ** 2;
+  for (const tile of region) {
+    const distSq = (tile.tileX - midX) ** 2 + (tile.tileY - midY) ** 2;
+    if (
+      distSq < bestDistSq ||
+      (distSq === bestDistSq &&
+        (tile.tileY < centre.tileY ||
+          (tile.tileY === centre.tileY && tile.tileX < centre.tileX)))
+    ) {
+      bestDistSq = distSq;
+      centre = tile;
+    }
+  }
+  return { tileX: centre.tileX, tileY: centre.tileY };
+}
+
+function buildRandomSupplySites(
+  map: Battlefield,
+  reachMap?: Uint8Array,
+): BattlefieldSupplySites {
+  const { width, height, terrain, deposits } = map;
+  let reachable = reachMap;
+  if (!reachable) {
+    const [blueRallyX, blueRallyY] = RANDOM_MAP_RALLY[0];
+    reachable = new Uint8Array(width * height);
+    const q = new Int32Array(width * height);
+    let r = 0;
+    let w = 1;
+    const startIdx = blueRallyY * width + blueRallyX;
+    q[0] = startIdx;
+    reachable[startIdx] = 1;
+    while (r < w) {
+      const cur = q[r++]!;
+      const cx = cur % width;
+      const cy = Math.floor(cur / width);
+      for (const [dx, dy] of CARDINAL_STEPS) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+        const ni = ny * width + nx;
+        if (reachable[ni] || !isWalkableTile(terrain[ni]!)) continue;
+        reachable[ni] = 1;
+        q[w++] = ni;
+      }
+    }
+  }
+
+  const [bhx, bhy] = RANDOM_MAP_HEADQUARTERS[0];
+  const [rhx, rhy] = RANDOM_MAP_HEADQUARTERS[1];
+  const depTiles = deposits.map((d) => ({
+    x: Math.floor(d.x / TILE),
+    y: Math.floor(d.y / TILE),
+  }));
+  const region: SupplySite[] = [];
+  for (let tileY = 2; tileY <= height - 3; tileY++) {
+    for (let tileX = 20; tileX <= 51; tileX++) {
+      if (!reachable[tileY * width + tileX]) continue;
+      let clear3x3 = true;
+      for (let dy = -1; dy <= 1 && clear3x3; dy++) {
+        for (let dx = -1; dx <= 1 && clear3x3; dx++) {
+          clear3x3 =
+            terrain[(tileY + dy) * width + (tileX + dx)] === TERRAIN_OPEN;
+        }
+      }
+      if (!clear3x3) continue;
+      if (
+        Math.max(Math.abs(tileX - bhx), Math.abs(tileY - bhy)) < 18 ||
+        Math.max(Math.abs(tileX - rhx), Math.abs(tileY - rhy)) < 18
+      )
+        continue;
+      if (
+        depTiles.some(
+          (d) => Math.max(Math.abs(d.x - tileX), Math.abs(d.y - tileY)) <= 2,
+        )
+      )
+        continue;
+      region.push({ tileX, tileY });
+    }
+  }
+  const centre =
+    region.length > 0
+      ? pickRandomSupplyCentre(width, height, region)
+      : { tileX: 36, tileY: 23 };
+  return { centre, region };
 }
 
 function generateAttempt(seed: number, attempt: number): Battlefield {
@@ -780,7 +852,12 @@ export function createRandomBattlefield(seed = 2026): Battlefield {
   const normalized = seed >>> 0;
   for (let attempt = 0; attempt < 16; attempt++) {
     const candidate = generateAttempt(normalized, attempt);
-    if (verifyRandomBattlefield(candidate).ok) return candidate;
+    if (verifyRandomBattlefield(candidate).ok) {
+      candidate.supplySites = buildRandomSupplySites(candidate);
+      return candidate;
+    }
   }
-  return ensurePlayableFallback(normalized);
+  const fallback = ensurePlayableFallback(normalized);
+  fallback.supplySites = buildRandomSupplySites(fallback);
+  return fallback;
 }
