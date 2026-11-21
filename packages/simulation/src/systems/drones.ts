@@ -163,12 +163,17 @@ function interceptor(state: GameState, entity: Entity): boolean {
     (definition.behavior === "combat" || definition.behavior === "defense") &&
     definition.weapon !== null &&
     DRONE_INTERCEPT_WEAPONS.includes(definition.weapon) &&
+    // A drone flies: a gun that only aims at the ground cannot hit it.
+    (definition.targets ?? ["ground", "air"]).includes("air") &&
     weaponDamage(state, entity) > 0 &&
     entity.nextAttack <= state.tick
   );
 }
 
-/** The blast: every non-headquarters entity in the area is hit once. */
+/**
+ * The blast: every entity in the area is hit once, except headquarters and
+ * pieces that evade airstrikes.
+ */
 function explode(
   state: GameState,
   owner: PlayerId,
@@ -177,7 +182,14 @@ function explode(
   observer?: DamageObserver,
 ): void {
   for (const target of state.entities) {
-    if (target.kind === "headquarters" || target.health <= 0) continue;
+    // Headquarters are immune, and so is anything that evades airstrikes
+    // (the Aircraft): the drone's blast is a ground blast like a missile's.
+    if (
+      target.kind === "headquarters" ||
+      target.health <= 0 ||
+      DEFINITIONS[target.kind].evadesAirstrikes
+    )
+      continue;
     let damage = 0;
     if (occupiesTile(target, tileX, tileY)) damage = DRONE_CENTER_DAMAGE;
     else

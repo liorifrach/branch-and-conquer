@@ -233,6 +233,23 @@ describe("the blast", () => {
     expect(turret.maxHealth - turret.health).toBe(DRONE_EDGE_DAMAGE);
   });
 
+  it("spares an Aircraft over the target, as an airstrike does", () => {
+    const state = battlefield();
+    const { x, y } = OPEN_TARGET;
+    const flyer = place(state, "aircraft", 1, x, y);
+    const edgeFlyer = place(state, "aircraft", 1, x + 1, y);
+    const tank = place(state, "tank", 1, x, y - 1);
+    submitCommand(state, launch(state, x, y));
+    untilLanded(state);
+    expect(state.events.some((e) => e.type === "strike-drone-impact")).toBe(
+      true,
+    );
+    expect(flyer.health).toBe(flyer.maxHealth);
+    expect(edgeFlyer.health).toBe(edgeFlyer.maxHealth);
+    // The ground beside it is still hit.
+    expect(tank.maxHealth - tank.health).toBe(DRONE_EDGE_DAMAGE);
+  });
+
   it("hits your own units too, and shields absorb it first", () => {
     const state = battlefield();
     const own = place(state, "harvester", 0, 20, 10);
@@ -267,6 +284,22 @@ describe("interception", () => {
     );
     expect(target.health).toBe(target.maxHealth);
     expect(state.players[0].drones).toBe(0);
+  });
+
+  it("an Aircraft's ground-only rifle cannot hit a drone", () => {
+    const state = battlefield();
+    const target = place(state, "tank", 1, OPEN_TARGET.x, OPEN_TARGET.y);
+    // Two red Aircraft right beside the middle of the flight, guns ready.
+    const middle = alongFlight(state, 0, OPEN_TARGET, 0.5);
+    const flyers = [-1, 1].map((dy) =>
+      place(state, "aircraft", 1, middle.x, middle.y + dy),
+    );
+    submitCommand(state, launch(state, OPEN_TARGET.x, OPEN_TARGET.y));
+    untilLanded(state);
+    expect(state.events.some((e) => e.type === "intercept")).toBe(false);
+    expect(state.events.some((e) => e.type === "drone-down")).toBe(false);
+    expect(target.maxHealth - target.health).toBe(DRONE_CENTER_DAMAGE);
+    for (const flyer of flyers) expect(flyer.health).toBe(flyer.maxHealth);
   });
 
   it("cannons cannot hit a drone, so a Tank on the path does not stop it", () => {
@@ -330,17 +363,39 @@ describe("counterplay and balance trials", () => {
       const harvester = state.entities.find(
         (e) => e.owner === 1 && e.kind === "harvester",
       )!;
-      if (strike)
-        submitCommand(
-          state,
-          launch(
-            state,
-            Math.floor(harvester.x / 1000),
-            Math.floor(harvester.y / 1000),
-          ),
-        );
-      advance(state, 1200, [1]);
+      const tileX = Math.floor(harvester.x / 1000),
+        tileY = Math.floor(harvester.y / 1000);
+      if (strike) {
+        // Blue has scouted the red Harvester's crystal field, so the
+        // strike is legal; the Harvester mines there through the flight.
+        state.explored[0][tileY * state.map.width + tileX] = 1;
+        expect(submitCommand(state, launch(state, tileX, tileY))).toEqual({
+          ok: true,
+        });
+      }
+      // Both runs play the same first minute with the red opponent active;
+      // the Harvester's damage is read the tick the drone lands.
+      const center = tileCenter(tileX, tileY);
+      const ai = new SkirmishOpponent();
+      let damage = 0,
+        impacts = 0;
+      for (let tick = 0; tick < 1200; tick++) {
+        for (const command of ai.commands(state, 1))
+          submitCommand(state, command);
+        step(state);
+        const landed = state.events.filter(
+          (e) =>
+            e.type === "strike-drone-impact" &&
+            e.tick === state.tick - 1 &&
+            e.to.x === center.x &&
+            e.to.y === center.y,
+        ).length;
+        if (landed) damage = harvester.maxHealth - harvester.health;
+        impacts += landed;
+      }
       return {
+        damage,
+        impacts,
         gathered: state.players[1].gathered,
         harvesters: state.entities.filter(
           (e) => e.owner === 1 && e.kind === "harvester",
@@ -349,6 +404,11 @@ describe("counterplay and balance trials", () => {
     };
     const held = run(false),
       spent = run(true);
+    // The strike really lands on the Harvester and deals its centre damage;
+    // the held run has no strike.
+    expect(held.impacts).toBe(0);
+    expect(spent.impacts).toBe(1);
+    expect(spent.damage).toBe(DRONE_CENTER_DAMAGE);
     // One drone cannot destroy a full-health Harvester: the economy keeps
     // running, and first-minute income stays within a fifth of the held case.
     expect(DRONE_CENTER_DAMAGE).toBeLessThan(280);
