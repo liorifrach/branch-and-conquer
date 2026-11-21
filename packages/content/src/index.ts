@@ -1,5 +1,6 @@
 import { DEFINITIONS } from "./units";
-import { validateDefinitions } from "./validation";
+import { validateDefinitions, validateSplash } from "./validation";
+import { SPLASH } from "./splash";
 import { createBattlefield } from "./maps/verdant-divide";
 import { BATTLEFIELDS } from "./maps";
 import {
@@ -8,6 +9,7 @@ import {
   validateSupplySites,
 } from "./maps/supply-sites";
 validateDefinitions(DEFINITIONS);
+validateSplash(DEFINITIONS, SPLASH);
 for (const [id, sites] of Object.entries(SUPPLY_SITES)) {
   const map = BATTLEFIELDS[id as keyof typeof BATTLEFIELDS].create();
   validateSupplySites(map, sites.region, sites.headquarters);
@@ -29,7 +31,7 @@ export {
   isUnitKind,
   producerKindOf,
 } from "./units";
-export { validateDefinitions };
+export { validateDefinitions, validateSplash };
 export { tileCenter } from "./coordinates";
 export { createBattlefield };
 export {
@@ -53,6 +55,7 @@ export * from "./airstrikes";
 export * from "./base-blast";
 export * from "./buildings";
 export * from "./healing";
+export * from "./splash";
 export * from "./upgrades";
 export * from "./damage";
 export * from "./survival";
