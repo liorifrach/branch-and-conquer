@@ -1,13 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { BATTLEFIELDS, TERRITORY, validateTerritory } from "@bac/content";
-import type { BattlefieldId, GameState } from "@bac/shared";
 import {
+  BATTLEFIELDS,
+  TERRITORY,
+  tileCenter,
+  validateTerritory,
+  type TerritoryRules,
+} from "@bac/content";
+import type {
+  BattlefieldId,
+  Entity,
+  EntityKind,
+  GameState,
+  PlayerId,
+} from "@bac/shared";
+import {
+  captureRate,
   createGame,
   headquarters,
   isCoreTile,
+  spawnEntity,
   startTerritory,
+  step,
   territoryOwner,
   tileOf,
+  updateTerritory,
 } from "@bac/simulation";
 
 /**
@@ -107,5 +123,217 @@ describe("start territory", () => {
         },
       }),
     ).toThrow();
+  });
+});
+
+/** Only both headquarters remain, so nothing else pushes the border. */
+function battlefield(): GameState {
+  const state = createGame();
+  state.entities = state.entities.filter((e) => e.kind === "headquarters");
+  return state;
+}
+
+/** A piece that never fires or walks, so staged presence stays as staged. */
+function passive(
+  state: GameState,
+  kind: EntityKind,
+  owner: PlayerId,
+  tileX: number,
+  tileY: number,
+): Entity {
+  const entity = spawnEntity(state, kind, owner, tileCenter(tileX, tileY));
+  entity.nextAttack = Number.MAX_SAFE_INTEGER;
+  entity.order = { type: "idle" };
+  return entity;
+}
+
+/** The tile with the smallest difference between its two HQ distances. */
+function midline(state: GameState): { x: number; y: number } {
+  let best = { x: 0, y: 0 },
+    bestGap = Infinity;
+  for (let y = 0; y < state.map.height; y++)
+    for (let x = 0; x < state.map.width; x++) {
+      const gap = Math.abs(
+        Math.sqrt(hqDistanceSq(state, 0, x, y)) -
+          Math.sqrt(hqDistanceSq(state, 1, x, y)),
+      );
+      if (gap < bestGap) [best, bestGap] = [{ x, y }, gap];
+    }
+  return best;
+}
+
+const FLAT: TerritoryRules = { ...TERRITORY, distanceStrength: 0 };
+const index = (state: GameState, x: number, y: number) =>
+  y * state.map.width + x;
+
+describe("territory capture", () => {
+  it("a soldier flips a neutral tile after neutralThreshold / baseRate updates", () => {
+    const state = battlefield();
+    const { x, y } = midline(state);
+    passive(state, "soldier", 0, x, y);
+    const updates = FLAT.neutralThreshold / FLAT.baseRate;
+    for (let i = 1; i < updates; i++) updateTerritory(state, FLAT);
+    expect(territoryOwner(state, x, y)).toBeNull();
+    updateTerritory(state, FLAT);
+    expect(territoryOwner(state, x, y)).toBe(0);
+    expect(state.territory!.progress[index(state, x, y)]).toBe(0);
+  });
+
+  it("an enemy tile takes enemyThreshold / rate updates", () => {
+    const state = battlefield();
+    const { x, y } = midline(state);
+    state.territory!.owner[index(state, x, y)] = 1;
+    passive(state, "soldier", 0, x, y);
+    const updates = Math.ceil(FLAT.enemyThreshold / FLAT.baseRate);
+    for (let i = 1; i < updates; i++) updateTerritory(state, FLAT);
+    expect(territoryOwner(state, x, y)).toBe(1);
+    updateTerritory(state, FLAT);
+    expect(territoryOwner(state, x, y)).toBe(0);
+  });
+
+  it("capture is faster near your own HQ and slower deep in enemy ground", () => {
+    const state = battlefield();
+    const blue = tileOf(headquarters(state, 0)!),
+      red = tileOf(headquarters(state, 1)!);
+    const mid = midline(state);
+    const home = captureRate(state, 0, blue.tileX + 5, blue.tileY);
+    const middle = captureRate(state, 0, mid.x, mid.y);
+    const deep = captureRate(state, 0, red.tileX - 5, red.tileY);
+    expect(home).toBeGreaterThan(TERRITORY.baseRate);
+    expect(Math.abs(middle - TERRITORY.baseRate)).toBeLessThanOrEqual(2);
+    expect(deep).toBeLessThan(TERRITORY.baseRate);
+    expect(deep).toBeGreaterThanOrEqual(TERRITORY.minRate);
+    // Red sees the same map from the other side.
+    expect(captureRate(state, 1, red.tileX - 5, red.tileY)).toBe(home);
+    const tiles: [number, number][] = [
+      [blue.tileX + 5, blue.tileY],
+      [mid.x, mid.y],
+      [red.tileX - 5, red.tileY],
+    ];
+    for (const [tx, ty] of tiles)
+      expect(captureRate(state, 0, tx, ty, FLAT)).toBe(TERRITORY.baseRate);
+  });
+
+  it("equal presence holds progress still", () => {
+    const state = battlefield();
+    const { x, y } = midline(state);
+    state.territory!.progress[index(state, x, y)] = 150;
+    passive(state, "soldier", 0, x, y);
+    passive(state, "soldier", 1, x, y);
+    for (let i = 0; i < 5; i++) updateTerritory(state, FLAT);
+    expect(state.territory!.progress[index(state, x, y)]).toBe(150);
+    expect(territoryOwner(state, x, y)).toBeNull();
+  });
+
+  it("progress decays when presence leaves, and ground stays owned", () => {
+    const state = battlefield();
+    const { x, y } = midline(state);
+    state.territory!.owner[index(state, x, y)] = 1;
+    const soldier = passive(state, "soldier", 0, x, y);
+    for (let i = 0; i < 4; i++) updateTerritory(state, FLAT);
+    expect(state.territory!.progress[index(state, x, y)]).toBe(400);
+    state.entities = state.entities.filter((e) => e !== soldier);
+    updateTerritory(state, FLAT);
+    expect(state.territory!.progress[index(state, x, y)]).toBe(
+      400 - FLAT.decayRate,
+    );
+    updateTerritory(state, FLAT);
+    updateTerritory(state, FLAT);
+    expect(state.territory!.progress[index(state, x, y)]).toBe(0);
+    expect(territoryOwner(state, x, y)).toBe(1);
+
+    passive(state, "soldier", 0, x, y);
+    for (let i = 0; i < 8; i++) updateTerritory(state, FLAT);
+    state.entities = state.entities.filter((e) => e.kind === "headquarters");
+    for (let i = 0; i < 20; i++) updateTerritory(state, FLAT);
+    expect(territoryOwner(state, x, y)).toBe(0);
+  });
+
+  it("flyers, ships and harvesters never move the border", () => {
+    const state = battlefield();
+    const { x, y } = midline(state);
+    for (const kind of [
+      "aircraft",
+      "anti-tank-drone",
+      "harvester",
+      "heavy-harvester",
+    ] as const)
+      passive(state, kind, 0, x, y);
+    passive(state, "gunboat", 0, 15, 16);
+    const before = structuredClone(state.territory);
+    for (let i = 0; i < 20; i++) updateTerritory(state, FLAT);
+    expect(state.territory).toEqual(before);
+  });
+
+  it("a building under construction gives no presence", () => {
+    const state = battlefield();
+    const { x, y } = midline(state);
+    const turret = passive(state, "turret", 0, x, y);
+    turret.construction = 100;
+    for (let i = 0; i < 5; i++) updateTerritory(state, FLAT);
+    expect(territoryOwner(state, x, y)).toBeNull();
+    turret.construction = 0;
+    for (let i = 0; i < 2; i++) updateTerritory(state, FLAT);
+    expect(territoryOwner(state, x, y)).toBe(0);
+  });
+
+  it("core tiles never flip", () => {
+    const state = battlefield();
+    const blue = tileOf(headquarters(state, 0)!);
+    const at = { x: blue.tileX + 2, y: blue.tileY };
+    for (let i = 0; i < 6; i++) passive(state, "tank", 1, at.x, at.y);
+    for (let i = 0; i < 200; i++) updateTerritory(state, FLAT);
+    expect(territoryOwner(state, at.x, at.y)).toBe(0);
+    expect(state.territory!.progress[index(state, at.x, at.y)]).toBe(0);
+  });
+
+  it("the update is skipped when an HQ is missing or the match is over", () => {
+    const missing = battlefield();
+    const { x, y } = midline(missing);
+    passive(missing, "soldier", 0, x, y);
+    missing.entities = missing.entities.filter(
+      (e) => !(e.kind === "headquarters" && e.owner === 1),
+    );
+    const before = structuredClone(missing.territory);
+    expect(() => updateTerritory(missing, FLAT)).not.toThrow();
+    expect(missing.territory).toEqual(before);
+
+    const over = battlefield();
+    passive(over, "soldier", 0, x, y);
+    over.outcome = "blue";
+    updateTerritory(over, FLAT);
+    expect(over.territory).toEqual(battlefield().territory);
+  });
+
+  it("step updates territory every updateIntervalTicks", () => {
+    const state = battlefield();
+    const { x, y } = midline(state);
+    passive(state, "soldier", 0, x, y);
+    step(state, undefined, FLAT);
+    expect(state.territory!.progress[index(state, x, y)]).toBe(FLAT.baseRate);
+    for (let i = 1; i < FLAT.updateIntervalTicks; i++)
+      step(state, undefined, FLAT);
+    expect(state.territory!.progress[index(state, x, y)]).toBe(FLAT.baseRate);
+    step(state, undefined, FLAT);
+    expect(territoryOwner(state, x, y)).toBe(0);
+  });
+
+  it("the result does not depend on entity storage order", () => {
+    const build = () => {
+      const state = battlefield();
+      const { x, y } = midline(state);
+      passive(state, "soldier", 0, x, y);
+      passive(state, "tank", 1, x + 2, y);
+      passive(state, "soldier", 1, x + 1, y + 1);
+      return state;
+    };
+    const a = build(),
+      b = build();
+    b.entities.reverse();
+    for (let i = 0; i < 40; i++) {
+      updateTerritory(a);
+      updateTerritory(b);
+    }
+    expect(b.territory).toEqual(a.territory);
   });
 });

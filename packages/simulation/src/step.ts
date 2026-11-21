@@ -1,5 +1,6 @@
 import type { DamageObserver } from "./entities";
 import type { GameState } from "@bac/shared";
+import { TERRITORY, type TerritoryRules } from "@bac/content";
 import { applyCommand } from "./commands/apply-command";
 import { isProducer } from "./commands/producers";
 import { production } from "./systems/production";
@@ -10,13 +11,22 @@ import { resolveAirstrikes } from "./systems/airstrikes";
 import { resolveRepairs } from "./buildings/repair";
 import { resolveSupplyDrops } from "./systems/supply-drops";
 import { revealVision } from "./systems/vision";
+import { updateTerritory } from "./systems/territory";
 import {
   creditSurvivalWaves,
   protectSurvivalHeadquarters,
   recordSurvivalUnits,
 } from "./systems/survival";
 
-export function step(state: GameState, observer?: DamageObserver): void {
+/**
+ * Advances the match by one tick. `territory` overrides the territory rules,
+ * so experiments can compare rule variants (#365); play uses the default.
+ */
+export function step(
+  state: GameState,
+  observer?: DamageObserver,
+  territory: TerritoryRules = TERRITORY,
+): void {
   if (state.outcome !== "playing") return;
   creditSurvivalWaves(state);
   const ready = state.commands.filter((c) => c.tick <= state.tick);
@@ -31,6 +41,8 @@ export function step(state: GameState, observer?: DamageObserver): void {
   resolveMines(state, observer);
   resolveAirstrikes(state, observer);
   resolveSupplyDrops(state);
+  if (state.tick % territory.updateIntervalTicks === 0)
+    updateTerritory(state, territory);
   revealVision(state);
   recordSurvivalUnits(state);
   protectSurvivalHeadquarters(state);

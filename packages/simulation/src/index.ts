@@ -24,9 +24,11 @@ export { MAX_WAYPOINTS } from "./orders";
 export { serialize, restore, hashState } from "./serialization";
 export { isExplored, revealVision, seesTile } from "./systems/vision";
 export {
+  captureRate,
   isCoreTile,
   startTerritory,
   territoryOwner,
+  updateTerritory,
 } from "./systems/territory";
 export { siegeStatus, spotted } from "./systems/siege";
 export {

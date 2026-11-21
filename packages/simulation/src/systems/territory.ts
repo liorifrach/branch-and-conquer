@@ -1,4 +1,9 @@
-import type { GameState, PlayerId, TerritoryState } from "@bac/shared";
+import {
+  TILE,
+  type GameState,
+  type PlayerId,
+  type TerritoryState,
+} from "@bac/shared";
 import { TERRITORY, type TerritoryRules } from "@bac/content";
 import { headquarters } from "../entities";
 import { tileOf } from "../buildings/occupancy";
@@ -77,4 +82,114 @@ export function isCoreTile(
   if (!hqs) return false;
   const limit = rules.coreRadiusTiles ** 2;
   return hqs.some((hq) => distanceSq(tileX, tileY, hq) <= limit);
+}
+
+/**
+ * Capture progress `player` adds to the tile per update. On the midline it
+ * is `baseRate`; near `player`'s own headquarters it grows, and deep in the
+ * other player's ground it shrinks to at least `minRate`. `share` compares
+ * the tile's distance to each headquarters, so the rule is symmetric.
+ */
+export function captureRate(
+  state: Readonly<GameState>,
+  player: PlayerId,
+  tileX: number,
+  tileY: number,
+  rules: TerritoryRules = TERRITORY,
+): number {
+  const hqs = hqTiles(state);
+  if (!hqs) return rules.minRate;
+  const own = Math.sqrt(distanceSq(tileX, tileY, hqs[player])),
+    enemy = Math.sqrt(distanceSq(tileX, tileY, hqs[player === 0 ? 1 : 0]));
+  const share = own + enemy === 0 ? 0.5 : enemy / (own + enemy);
+  const factor = 1 + (rules.distanceStrength / 100) * (2 * share - 1);
+  return Math.max(rules.minRate, Math.floor(rules.baseRate * factor));
+}
+
+/** Adds each eligible entity's weight to the tiles within its radius. */
+function presence(
+  state: Readonly<GameState>,
+  rules: TerritoryRules,
+): [Int32Array, Int32Array] {
+  const { width, height } = state.map;
+  const weights: [Int32Array, Int32Array] = [
+    new Int32Array(width * height),
+    new Int32Array(width * height),
+  ];
+  for (const entity of state.entities) {
+    const source = rules.presence[entity.kind];
+    if (!source || entity.health <= 0 || entity.construction > 0) continue;
+    const reach = source.radiusTiles * TILE,
+      limit = reach * reach;
+    const left = Math.max(0, Math.floor((entity.x - reach) / TILE)),
+      right = Math.min(width - 1, Math.floor((entity.x + reach) / TILE)),
+      top = Math.max(0, Math.floor((entity.y - reach) / TILE)),
+      bottom = Math.min(height - 1, Math.floor((entity.y + reach) / TILE));
+    const tiles = weights[entity.owner];
+    for (let y = top; y <= bottom; y++) {
+      const dy = y * TILE + TILE / 2 - entity.y;
+      for (let x = left; x <= right; x++) {
+        const dx = x * TILE + TILE / 2 - entity.x;
+        if (dx * dx + dy * dy <= limit)
+          tiles[y * width + x] = (tiles[y * width + x] ?? 0) + source.weight;
+      }
+    }
+  }
+  return weights;
+}
+
+/**
+ * Moves every tile's capture toward the side with more presence there, if
+ * that side does not already own it, and turns the tile once the progress
+ * reaches the threshold (lower for a neutral tile). Progress decays toward
+ * zero when the owner is stronger or nobody is there; equal non-zero
+ * presence holds it still. Core tiles never change. Runs after combat, so a
+ * unit destroyed this tick neither captures nor defends.
+ */
+export function updateTerritory(
+  state: GameState,
+  rules: TerritoryRules = TERRITORY,
+): void {
+  const territory = state.territory;
+  const hqs = hqTiles(state);
+  if (!territory || !hqs || state.outcome !== "playing") return;
+  const { width, height } = state.map;
+  const [blue, red] = presence(state, rules);
+  const core = rules.coreRadiusTiles ** 2;
+  const { owner, progress } = territory;
+  const decay = (i: number) => {
+    const p = progress[i] ?? 0;
+    progress[i] =
+      p > 0
+        ? Math.max(0, p - rules.decayRate)
+        : Math.min(0, p + rules.decayRate);
+  };
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      if (distanceSq(x, y, hqs[0]) <= core || distanceSq(x, y, hqs[1]) <= core)
+        continue;
+      const i = y * width + x;
+      const bluePresence = blue[i] ?? 0,
+        redPresence = red[i] ?? 0;
+      if (bluePresence === redPresence) {
+        if (bluePresence === 0) decay(i);
+        continue;
+      }
+      const challenger: PlayerId = bluePresence > redPresence ? 0 : 1;
+      if (challenger === owner[i]) {
+        decay(i);
+        continue;
+      }
+      const direction = challenger === 0 ? 1 : -1;
+      const next =
+        (progress[i] ?? 0) +
+        direction * captureRate(state, challenger, x, y, rules);
+      progress[i] = next;
+      const limit =
+        owner[i] === -1 ? rules.neutralThreshold : rules.enemyThreshold;
+      if (direction * next >= limit) {
+        owner[i] = challenger;
+        progress[i] = 0;
+      }
+    }
 }
