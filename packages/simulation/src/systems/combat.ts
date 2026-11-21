@@ -1,7 +1,7 @@
 import type { DamageObserver } from "../entities";
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import { applyDamage, escortTarget } from "../entities";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, SPLASH } from "@bac/content";
 import { distance } from "../geometry";
 import { event } from "../events";
 import { advanceMoveOrder, setOrder } from "../orders";
@@ -10,6 +10,7 @@ import { move, moveIntoArea } from "./movement";
 import { advancePatrol } from "./patrol";
 import { canObserve } from "../observation";
 import { releaseHealPulse, treatWounded } from "./healing";
+import { explode } from "./splash";
 import { effectiveAttackDamage, effectiveAttackRange } from "../topography";
 import { spotted } from "./siege";
 import { shotDamage } from "../damage";
@@ -63,13 +64,29 @@ export function fireShot(
 ): void {
   const def = DEFINITIONS[attacker.kind];
   const shield = target.shield;
-  const damage = effectiveAttackDamage(
-    state,
-    attacker,
-    target,
-    shotDamage(state, attacker, target),
-  );
-  applyDamage(target, damage, observer);
+  // A splash weapon (the Grenadier) hits every enemy in its blast, the
+  // primary target included; every other weapon hits only its target. Both
+  // apply the height difference between shooter and victim (topography).
+  const splash = SPLASH[attacker.kind];
+  if (splash)
+    explode(
+      state,
+      attacker,
+      { x: target.x, y: target.y },
+      splash.radius,
+      observer,
+    );
+  else
+    applyDamage(
+      target,
+      effectiveAttackDamage(
+        state,
+        attacker,
+        target,
+        shotDamage(state, attacker, target),
+      ),
+      observer,
+    );
   attacker.nextAttack = state.tick + def.cooldown;
   event(state, "shot", attacker, target, {
     shooterKind: attacker.kind,
