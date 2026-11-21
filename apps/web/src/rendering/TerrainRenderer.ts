@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import type { Battlefield, GameState } from "@bac/shared";
+import { vantageOwner } from "@bac/simulation";
 import { ROCK_SHEET, TERRAIN_SHEET } from "../art/units3d";
 import { bridgeDeckPatches, drawBridgeDecks } from "../art/battlefield-surface";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
@@ -79,10 +80,8 @@ function ensureTreeTextures(scene: Phaser.Scene): void {
 /**
  * Draws rocks, forest trees, and crystals as depth-sorted sprites standing on
  * the ground. Each one is depth-sorted by its base like a unit, so a unit
- * behind a rock or tree is covered by it. Crystals start hidden and appear
- * only for deposits in the state passed to `render` (the player's observation),
- * because their artwork reaches past the deposit's tile and would otherwise
- * peek out of the shroud.
+ * behind a rock or tree is covered by it.
+ * Crystal sprites follow the observer’s known deposits.
  */
 export class TerrainRenderer {
   private rocks: Phaser.GameObjects.Image[] = [];
@@ -92,6 +91,8 @@ export class TerrainRenderer {
     { image: Phaser.GameObjects.Image; frame: number }[]
   >();
   private depleted = new Map<number, boolean>();
+  private vantageGraphics?: Phaser.GameObjects.Graphics;
+  private vantageStateKey = "";
   /** Deposits whose crystals are currently shown. */
   private shown = new Set<number>();
 
@@ -186,6 +187,8 @@ export class TerrainRenderer {
       }
       this.crystals.set(deposit.id, crystals);
     }
+    this.vantageGraphics = this.scene.add.graphics().setDepth(2);
+    this.vantageStateKey = "";
   }
 
   /**
@@ -238,12 +241,46 @@ export class TerrainRenderer {
       for (const { image, frame } of this.crystals.get(deposit.id) ?? [])
         image.setFrame(depleted ? frame + TERRAIN_SHEET.depletedOffset : frame);
     }
+    const vps = state.map.vantagePoints ?? [];
+    if (this.vantageGraphics && vps.length > 0) {
+      const owners = vps.map((vp) => vantageOwner(state, vp));
+      const key = owners.map((o) => (o === null ? "n" : String(o))).join(",");
+      if (key !== this.vantageStateKey) {
+        this.vantageStateKey = key;
+        const g = this.vantageGraphics;
+        g.clear();
+        for (let i = 0; i < vps.length; i++) {
+          const vp = vps[i]!;
+          const owner = owners[i];
+          const cx = vp.x * scale;
+          const cy = vp.y * scale;
+          const color =
+            owner === 0 ? 0x4ea8de : owner === 1 ? 0xe05745 : 0xd8cfb0;
+          g.fillStyle(color, owner === null ? 0.14 : 0.24);
+          g.fillCircle(cx, cy, TILE_PIXELS * 0.36);
+          g.lineStyle(2, color, 0.88);
+          g.strokeCircle(cx, cy, TILE_PIXELS * 0.42);
+          // Diamond beacon crosshair
+          const r = TILE_PIXELS * 0.22;
+          g.beginPath();
+          g.moveTo(cx, cy - r);
+          g.lineTo(cx + r, cy);
+          g.lineTo(cx, cy + r);
+          g.lineTo(cx - r, cy);
+          g.closePath();
+          g.strokePath();
+        }
+      }
+    }
   }
 
   reset(map: Battlefield, seed: number): void {
     for (const image of this.rocks) image.destroy();
     for (const crystals of this.crystals.values())
       for (const { image } of crystals) image.destroy();
+    this.vantageGraphics?.destroy();
+    this.vantageGraphics = undefined;
+    this.vantageStateKey = "";
     this.rocks = [];
     this.crystals.clear();
     this.depleted.clear();

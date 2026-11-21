@@ -11,6 +11,7 @@ import { advancePatrol } from "./patrol";
 import { canObserve } from "../observation";
 import { releaseHealPulse, treatWounded } from "./healing";
 import { autoTargetable, orderTargetCheck } from "../target-rules";
+import { effectiveAttackDamage, effectiveAttackRange } from "../topography";
 import { spotted } from "./siege";
 import { shotDamage } from "../damage";
 
@@ -36,7 +37,7 @@ export function nearestEnemy(
         e.owner !== entity.owner &&
         e.health > 0 &&
         canTarget(entity, e) &&
-        inRange(entity, e, range) &&
+        inRange(entity, e, effectiveAttackRange(state, entity, e, range)) &&
         canObserve(state, entity.owner, e) &&
         (!DEFINITIONS[entity.kind].needsSpotter ||
           spotted(state, entity.owner, e)) &&
@@ -45,7 +46,9 @@ export function nearestEnemy(
         // route to chase something faster that ignores the terrain. Leaving the
         // flyer out here, before the nearest is chosen, keeps it from hiding a
         // ground target that is in range. An explicit attack order still chases.
-        (!isAirborne(e) || isAirborne(entity) || inRange(entity, e, weapon)) &&
+        (!isAirborne(e) ||
+          isAirborne(entity) ||
+          inRange(entity, e, effectiveAttackRange(state, entity, e, weapon))) &&
         autoTargetable(entity.kind, e.kind),
     )
     .sort(
@@ -62,7 +65,13 @@ export function fireShot(
 ): void {
   const def = DEFINITIONS[attacker.kind];
   const shield = target.shield;
-  applyDamage(target, shotDamage(state, attacker, target), observer);
+  const damage = effectiveAttackDamage(
+    state,
+    attacker,
+    target,
+    shotDamage(state, attacker, target),
+  );
+  applyDamage(target, damage, observer);
   attacker.nextAttack = state.tick + def.cooldown;
   event(state, "shot", attacker, target, {
     shooterKind: attacker.kind,
@@ -117,7 +126,13 @@ export function updateCombatUnit(
       def.range + (entity.order.type === "attack-move" ? 2000 : 0),
     );
   if (target) {
-    if (inRange(entity, target, def.range)) {
+    if (
+      inRange(
+        entity,
+        target,
+        effectiveAttackRange(state, entity, target, def.range),
+      )
+    ) {
       entity.facing = Math.atan2(target.y - entity.y, target.x - entity.x);
       // No spotter, no fire: a weapon that needs a spotter keeps its order
       // but holds fire until its side currently sees the target.
@@ -132,7 +147,17 @@ export function updateCombatUnit(
         state,
         entity,
         key,
-        (point) => inRange(point, target, def.range),
+        (point) =>
+          inRange(
+            point,
+            target,
+            effectiveAttackRange(
+              state,
+              { ...point, owner: entity.owner },
+              target,
+              def.range,
+            ),
+          ),
         target,
       );
     }

@@ -1,5 +1,10 @@
 import { TICKS_PER_SECOND } from "@bac/shared";
-import { step, submitCommand, type DamageObserver } from "@bac/simulation";
+import {
+  observe,
+  step,
+  submitCommand,
+  type DamageObserver,
+} from "@bac/simulation";
 import {
   SkirmishOpponent,
   SurvivalOpponent,
@@ -11,6 +16,7 @@ import {
 } from "../rendering/sentinel-stride";
 import { crystalIncome } from "./crystal-income";
 import { attackAlerts } from "./attack-alerts";
+import { eventFeed } from "./event-feed";
 import { supplyDropOutcomes } from "./supply-drop-outcome";
 import { view } from "./session";
 import { recordCommand } from "../diagnostics";
@@ -65,6 +71,7 @@ export class MatchLoop {
     }
     const drop = view.state.supplyDrop;
     step(view.state, this.damageObserver);
+    eventFeed.record(observe(view.state, 0));
     supplyDropOutcomes.observe(drop, view.state.supplyDrop, view.state.tick);
     this.tutorial?.update(view.state);
     crystalIncome.sample(view.state.tick, view.state.players[0].gathered);
@@ -133,6 +140,7 @@ export class MatchLoop {
     this.accumulator = 0;
     this.previousPositions.clear();
     attackAlerts.reset();
+    eventFeed.reset();
     supplyDropOutcomes.reset();
     crystalIncome.reset();
   }
