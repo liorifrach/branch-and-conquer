@@ -124,7 +124,9 @@ export function parseRecords(raw: unknown): MatchRecord[] {
 
 /** The record of a finished match, read from its final state. */
 export function recordOf(state: GameState): MatchRecord | undefined {
-  if (state.outcome === "playing") return undefined;
+  // Survival matches are not skirmish records (issue #230).
+  if (state.outcome === "playing" || state.mode === "survival")
+    return undefined;
   const side = ({ gathered, produced, lost }: SideRecord) => ({
     gathered,
     produced,
