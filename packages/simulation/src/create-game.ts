@@ -1,4 +1,11 @@
-import type { BattlefieldId, GameMode, GameState } from "@bac/shared";
+import {
+  DEFAULT_DIFFICULTY,
+  isDifficulty,
+  type BattlefieldId,
+  type Difficulty,
+  type GameMode,
+  type GameState,
+} from "@bac/shared";
 import {
   BATTLEFIELDS,
   DEFAULT_BATTLEFIELD,
@@ -18,7 +25,10 @@ export function createGame(
   seed = 2026,
   battlefield: BattlefieldId = DEFAULT_BATTLEFIELD,
   mode: GameMode = "skirmish",
+  difficulty: Difficulty = DEFAULT_DIFFICULTY,
 ): GameState {
+  if (!isDifficulty(difficulty))
+    throw new RangeError("Unsupported opponent difficulty");
   const player = () => ({
     credits: 360,
     gathered: 0,
@@ -36,6 +46,7 @@ export function createGame(
   const state: GameState = {
     version: 1,
     seed: seed >>> 0,
+    difficulty,
     randomState: seed >>> 0 || 1,
     tick: 0,
     nextId: 1,

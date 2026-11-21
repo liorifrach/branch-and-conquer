@@ -112,6 +112,14 @@ export function applyCommand(state: GameState, command: GameCommand): void {
         if (DEFINITIONS[entity.kind].behavior === "harvest")
           setOrder(entity, { type: "harvest", depositId: command.depositId });
         break;
+      case "clear-obstacle":
+        if (DEFINITIONS[entity.kind].behavior === "clear")
+          setOrder(entity, {
+            type: "clear",
+            tileX: command.tileX,
+            tileY: command.tileY,
+          });
+        break;
     }
   }
 }

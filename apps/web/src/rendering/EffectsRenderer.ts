@@ -222,6 +222,29 @@ export class EffectsRenderer {
         g.fillRect(x - 3, y - 1 - (reduced ? 0 : age), 6, 2);
         g.fillRect(x - 1, y - 3 - (reduced ? 0 : age), 2, 6);
       }
+      if (event.type === "obstacle-cleared" && age < 18) {
+        const progress = age / 18;
+        const alpha = 1 - progress;
+        const radius = reduced ? 16 : 10 + progress * 24;
+        g.fillStyle(0xb7a789, alpha * 0.45);
+        g.fillCircle(x, y, radius);
+        g.lineStyle(2, 0xd4c29a, alpha * 0.75);
+        g.strokeCircle(x, y, radius * 0.85);
+        if (!reduced) {
+          for (let i = 0; i < 6; i++) {
+            const angle =
+              (event.entityId * 1.3 + i * (Math.PI / 3)) % (Math.PI * 2);
+            const dist = 6 + progress * 26;
+            g.fillStyle(i % 2 === 0 ? 0x8e8677 : 0xc5b79c, alpha * 0.9);
+            g.fillRect(
+              x + Math.cos(angle) * dist - 2,
+              y + Math.sin(angle) * dist - 2,
+              4,
+              4,
+            );
+          }
+        }
+      }
       if (event.type === "destroyed" && age < DESTRUCTION_LIFETIME) {
         const progress = age / DESTRUCTION_LIFETIME,
           alpha = 1 - progress;
