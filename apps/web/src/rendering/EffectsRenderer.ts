@@ -8,7 +8,7 @@ import { muzzle } from "./buildings";
 import { drawArtilleryShot } from "./artillery-shot";
 import { shooterLiftOf, targetLiftOf } from "./shot-height";
 import { drawDroneImpact } from "./drone-impact";
-import { drawRocketShot } from "./rocket-shot";
+import { drawRocketShot, ROCKET_LAUNCH_HEIGHT } from "./rocket-shot";
 
 const SHOT_LIFETIME = 8;
 const IMPACT_LIFETIME = 12;
@@ -31,7 +31,15 @@ export class EffectsRenderer {
    */
   private readonly kinds = new Map<number, EntityKind>();
 
-  render(state: GameState, g: Phaser.GameObjects.Graphics): void {
+  /**
+   * `interpolation` is how far the view is between the previous tick and this
+   * one (0..1), as for unit positions, so a moving effect does not jump.
+   */
+  render(
+    state: GameState,
+    g: Phaser.GameObjects.Graphics,
+    interpolation = 1,
+  ): void {
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
@@ -80,7 +88,15 @@ export class EffectsRenderer {
         if (artillery) {
           drawArtilleryShot(g, { x: fromX, y: fromY }, { x, y }, age, reduced);
         } else if (rocket) {
-          drawRocketShot(g, { x: fromX, y: fromY }, { x, y }, age, reduced);
+          // The missile leaves the launcher on the soldier's shoulder. A shot
+          // is first drawn one tick after it fires, so the flight starts there.
+          drawRocketShot(
+            g,
+            { x: fromX, y: fromY - ROCKET_LAUNCH_HEIGHT },
+            { x, y },
+            age - 1 + interpolation,
+            reduced,
+          );
         } else if (heavy && age < SHOT_LIFETIME) {
           // A slow, heavy shot: a thick team-tinted trail with a bright core
           // that lingers, and a larger hit, so it reads apart from rifle fire.
