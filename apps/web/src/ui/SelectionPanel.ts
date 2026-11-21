@@ -36,9 +36,14 @@ export class SelectionPanel {
           ? unitName(first)
           : "Your forces";
     $("selection-count").textContent = String(selected.length).padStart(2, "0");
+    const patrolling = selected.filter(
+      ({ order }) => order.type === "patrol",
+    ).length;
     $("selection-description").textContent = first
       ? selected.length > 1
-        ? "Move together. Right click an enemy to engage."
+        ? patrolling > 0
+          ? `${patrolling} of ${selected.length} units patrolling.`
+          : "Move together. Right click an enemy to engage."
         : isEntrenched(view.state, first)
           ? `${describeOrder(first, view.state)} · Entrenched (−35% damage)`
           : describeOrder(first, view.state)
@@ -125,7 +130,7 @@ export class SelectionPanel {
     airstrike.hidden = selected.length !== 1 || first?.kind !== "headquarters";
     const targeting = targetingAirstrike();
     const placement = placingBuilding();
-    updateControlHint(selected, targeting, !!placement);
+    updateControlHint(selected, targeting, placement);
     updateResearchButton(selected);
     updateDamageStat(selected);
     updateClassesStat(selected);
@@ -157,9 +162,20 @@ export class SelectionPanel {
     $<HTMLButtonElement>("stop").disabled =
       !selected.some(isUnit) || view.paused || !view.started;
     $("attack-move").classList.toggle("active", view.attackMode);
+    const patrol = $<HTMLButtonElement>("patrol");
+    patrol.disabled =
+      !selected.some(
+        (e) => isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
+      ) ||
+      !view.started ||
+      view.paused ||
+      view.state.outcome !== "playing";
+    if (patrol.disabled) view.patrolMode = false;
+    patrol.setAttribute("aria-pressed", String(view.patrolMode));
+    patrol.classList.toggle("active", view.patrolMode);
     $("game").classList.toggle(
       "attack-cursor",
-      view.attackMode || targeting || !!placement,
+      view.attackMode || view.patrolMode || targeting || !!placement,
     );
   }
 }
