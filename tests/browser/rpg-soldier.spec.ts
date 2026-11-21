@@ -103,6 +103,28 @@ test("produces an RPG soldier, refuses infantry targets, splits a mixed selectio
   );
   expect((await entity(page, launcher.id)).order.type).not.toBe("attack");
 
+  // Attack move (E) and a click on the same infantry is refused the same way:
+  // the status line shows the reason, not the attack-move prompt, attack
+  // mode ends, and the RPG soldier gets no order.
+  const orderBefore = (await entity(page, launcher.id)).order;
+  await page.keyboard.press("e");
+  await expect(page.locator("#message")).toHaveText(
+    "Attack move: click a destination on the battlefield.",
+  );
+  at = await screen(page, enemyInfantry.id);
+  await page.mouse.click(at.x, at.y);
+  await expect(page.locator("#message")).toHaveText(
+    "RPG soldiers can only attack vehicles and buildings.",
+  );
+  expect(
+    await page.evaluate(async () => {
+      const session = "/src/game/session.ts";
+      const { view } = await import(/* @vite-ignore */ session);
+      return view.attackMode;
+    }),
+  ).toBe(false);
+  expect((await entity(page, launcher.id)).order).toEqual(orderBefore);
+
   // With a Sentinel added, the Sentinel attacks and the RPG walks along.
   await look(page, launcher);
   at = await screen(page, sentinel.id);

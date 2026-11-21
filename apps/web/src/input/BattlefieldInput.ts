@@ -448,6 +448,9 @@ export class BattlefieldInput {
         (soldiers.every((e) => DEFINITIONS[e.kind].behavior === "intercept")
           ? "Choose an enemy Tank or infantry unit for the drone."
           : "Selected units cannot hit that target.");
+      // Leave attack move like any other click on the battlefield, so the
+      // status line shows the reason instead of the attack-move prompt.
+      view.attackMode = false;
       return;
     } else {
       const deposit = observed().map.deposits.find(
