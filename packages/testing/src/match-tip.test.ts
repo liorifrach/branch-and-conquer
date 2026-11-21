@@ -229,6 +229,28 @@ describe("match tip", () => {
     expect(matchTip(state)).toBeNull();
   });
 
+  it("gives no tip in Survival mode, for a defeat or a victory", () => {
+    // Counters that earn the unspent-credits tip in a skirmish.
+    const counters = (state: GameState, outcome: Outcome) => {
+      Object.assign(state.players[0], ZERO, { credits: 1000 });
+      Object.assign(state.players[1], ZERO, { produced: 5 });
+      state.outcome = outcome;
+      return state;
+    };
+    for (const outcome of ["red", "blue"] as const) {
+      // Guard the fixture: the same counters in a skirmish do get a tip.
+      expect(matchTip(counters(createGame(), outcome))?.rule).toBe(
+        "unspent-credits",
+      );
+      const survival = counters(
+        createGame(2026, undefined, "survival"),
+        outcome,
+      );
+      expect(survival.mode).toBe("survival");
+      expect(matchTip(survival), outcome).toBeNull();
+    }
+  });
+
   it("reads state without mutating it and survives snapshot continuation", () => {
     const state = finished({ gathered: 400 }, { gathered: 900, lost: 1 });
     const before = hashState(state);

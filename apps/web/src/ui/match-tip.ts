@@ -1,4 +1,5 @@
 import type { GameState, PlayerState } from "@bac/shared";
+import { survivalResult } from "./survival";
 
 /**
  * Rule 1: Blue ends the match holding at least this many credits while Red
@@ -46,12 +47,16 @@ const producedAgainst = (you: PlayerState, red: PlayerState, joiner: string) =>
 /**
  * One coaching tip for the result screen, chosen from Blue's (`players[0]`)
  * final counters against Red's (`players[1]`). Rules are checked in priority
- * order and the first match wins; `null` when none applies. The economy rule
- * does not apply to a victory. Each tip leads with one action for the next
+ * order and the first match wins; `null` when none applies. A Survival match
+ * gets no tip, and the economy rule does not apply to a victory. Each tip
+ * leads with one action for the next
  * match, followed by the numbers behind it.
  * Read-only, like `matchSummary`.
  */
 export function matchTip(state: GameState): MatchTip | null {
+  // The rules compare two skirmish armies, not Blue against scheduled waves.
+  // Same check the result screen uses to hide personal bests in Survival.
+  if (survivalResult(state)) return null;
   const [you, red] = state.players;
   const outProduced = productionGap(you, red);
 

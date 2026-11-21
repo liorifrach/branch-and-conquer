@@ -495,6 +495,39 @@ test("Tab reaches every result action under the longest tip at 1366x768", async 
   expect(errors).toEqual([]);
 });
 
+test("a Survival result shows no coaching tip, even right after a skirmish tip", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__BAC__);
+  const { you, red } = LONGEST_TIPS["unspent-credits"];
+
+  // Skirmish: these counters earn the unspent-credits tip.
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await stageCounters(page, you, red);
+  await stageHeadquartersLoss(page, [0]);
+  const skirmish = await expectSummary(page, "Command lost.");
+  expect(skirmish.tip?.rule).toBe("unspent-credits");
+  await expect(page.locator("#result-tip")).toBeVisible();
+
+  // Survival with the same counters: no tip, and nothing left from above.
+  await page.getByRole("button", { name: "Main menu" }).click();
+  await page.getByRole("button", { name: /Survival/ }).click();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await stageCounters(page, you, red);
+  await stageHeadquartersLoss(page, [0]);
+  const survival = await expectSummary(page, "Command lost.");
+  await expect(page.locator("#result-eyebrow")).toHaveText("SURVIVAL COMPLETE");
+  await expect(page.locator("#result-bests")).toBeHidden();
+  expect(survival.tip).toBeNull();
+  await expect(page.locator("#result-tip")).toBeHidden();
+  await expect(page.locator("#result-tip")).toHaveText("");
+  expect(errors).toEqual([]);
+});
+
 test.describe("in a German browser", () => {
   test.use({ locale: "de-DE" });
 
