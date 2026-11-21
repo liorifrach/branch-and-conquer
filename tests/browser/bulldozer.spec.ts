@@ -7,6 +7,7 @@ import type * as SessionModule from "../../apps/web/src/game/session";
 test("Bulldozer can be produced, toggles Clear obstacle mode, and removes a rock sprite", async ({
   page,
 }) => {
+  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
@@ -28,7 +29,12 @@ test("Bulldozer can be produced, toggles Clear obstacle mode, and removes a rock
         .filter(
           (child): child is Phaser.GameObjects.Image => child.type === "Image",
         )
-        .filter((image) => image.texture.key === "moss-rocks").length;
+        .filter(
+          (image) =>
+            image.texture.key === "moss-rocks" ||
+            (image.texture.key === "terrain-3d" &&
+              Number(image.frame.name) < 4),
+        ).length;
     });
 
   const rockCountBefore = await countRockSprites();

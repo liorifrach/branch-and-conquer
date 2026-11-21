@@ -458,14 +458,26 @@ export class BattlefieldInput {
         entityIds: plan.attackers.map((e) => e.id),
         targetId: target.id,
       });
+      // Units whose weapon reaches the target's layer but whose target rule
+      // refuses it (an RPG soldier and enemy infantry) walk with the rest: an
+      // attack-move to the target lets them engage only what they may fire at.
+      if (plan.followers.length)
+        issue({
+          type: "attack-move",
+          entityIds: plan.followers.map((e) => e.id),
+          destination: { x: target.x, y: target.y },
+        });
     } else if (!p.event.shiftKey && plan.type === "refuse") {
       // Nothing selected can hit that enemy, so issue no order at all. A
       // Shift-click is a queued waypoint, not an attack, so it is not refused.
-      view.message = soldiers.every(
-        (e) => DEFINITIONS[e.kind].behavior === "intercept",
-      )
-        ? "Choose an enemy Tank or infantry unit for the drone."
-        : "Selected units cannot hit that target.";
+      view.message =
+        plan.reason ??
+        (soldiers.every((e) => DEFINITIONS[e.kind].behavior === "intercept")
+          ? "Choose an enemy Tank or infantry unit for the drone."
+          : "Selected units cannot hit that target.");
+      // Leave attack move like any other click on the battlefield, so the
+      // status line shows the reason instead of the attack-move prompt.
+      view.attackMode = false;
       return;
     } else {
       const deposit = observed().map.deposits.find(
