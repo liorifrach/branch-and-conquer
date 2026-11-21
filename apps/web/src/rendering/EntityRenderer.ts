@@ -6,7 +6,11 @@ import { altitudeOf, PRESENTATION } from "../art/presentation";
 import { droneFlightPose, drawDroneShadow } from "./drone-flight";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
-import { isBuilding } from "@bac/simulation";
+import {
+  entityElevation,
+  isBuilding,
+  maxEffectiveRange,
+} from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
 import { DamageEffects } from "./damage";
 import { activeRifleHits, drawRifleHit, recoil } from "./rifle-hit";
@@ -242,6 +246,15 @@ export class EntityRenderer {
           // Join the ground ring to the raised body.
           g.lineStyle(1, 0xbad787, 0.5);
           g.lineBetween(x, ringY, x, y - lift);
+        }
+        const baseRange = DEFINITIONS[entity.kind].range;
+        if (baseRange > 0 && entityElevation(state, entity) > 0) {
+          ground.lineStyle(1, 0xd8ec9c, 0.34);
+          ground.strokeCircle(
+            x,
+            y,
+            maxEffectiveRange(state, entity, baseRange) * scale,
+          );
         }
         if (
           entity.order.type === "move" ||
