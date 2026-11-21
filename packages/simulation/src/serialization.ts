@@ -3,6 +3,7 @@ import { TILE, type GameState } from "@bac/shared";
 import { revealVision, unexplored } from "./systems/vision";
 import { DEFINITIONS } from "@bac/content";
 import { restoreResearch } from "./research";
+import { restoreSurvival } from "./systems/survival";
 import { restoreSupplyDrop } from "./systems/supply-drops";
 import { restoreWrecks } from "./systems/crashes";
 
@@ -135,6 +136,7 @@ export function restore(snapshot: string): GameState {
   )
     throw new Error("Invalid explored tiles");
   restoreResearch(state);
+  restoreSurvival(state);
   restoreSupplyDrop(state);
   // After the entities are checked, since a wreck's id may not be a living
   // entity's. Snapshots made before crashing wrecks (#328) have no list.

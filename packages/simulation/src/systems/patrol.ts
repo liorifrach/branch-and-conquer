@@ -1,16 +1,17 @@
-import { tileCenter } from "@bac/content";
+import { domainOf, tileCenter } from "@bac/content";
 import type { Entity, GameState, Order, Point } from "@bac/shared";
 import { tileOf } from "../buildings/occupancy";
 import { setOrder } from "../orders";
-import { walkable } from "../pathfinding";
+import { canStand } from "../pathfinding";
 import { isAirborne } from "../targeting";
 import { move } from "./movement";
 
 type PatrolOrder = Extract<Order, { type: "patrol" }>;
 
-function isWalkable(state: GameState, point: Point): boolean {
+/** Whether the unit can stand at a patrol end (a ship needs water). */
+function isWalkable(state: GameState, entity: Entity, point: Point): boolean {
   const { tileX, tileY } = tileOf(point);
-  return walkable(state, tileX, tileY);
+  return canStand(state, domainOf(entity.kind), tileX, tileY);
 }
 
 export function advancePatrol(
@@ -23,7 +24,8 @@ export function advancePatrol(
   const flies = isAirborne(entity);
   if (
     !flies &&
-    (!isWalkable(state, order.origin) || !isWalkable(state, order.destination))
+    (!isWalkable(state, entity, order.origin) ||
+      !isWalkable(state, entity, order.destination))
   ) {
     setOrder(entity, { type: "idle" });
     return;

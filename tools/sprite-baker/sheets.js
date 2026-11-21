@@ -13,6 +13,8 @@ export const MODELS = {
     "7aa97d20ed03677ddafc013802b79184fd7b1e2fe7472c5b2f6ad92a1f083b4e",
   "rock-moss-set":
     "451599a92e375059fda4c11fc9265e35dde547df6dbc65a6f0572b4d72ae9e88",
+  gunboat: "92ee7aeb9ed087e984aa0bf0f2b82aa25f8510c2c4d4c3adb495452812784e9f",
+  port: "5e78819dc01fa572bd5ee979373f7de4ccb16758abf6687bfc40b0b0a0f0cef5",
   "anti-tank-drone":
     "e96fe8a4e62d7762744023ee3e50e482ede43706e0bb7163ef2d730be5db7c89",
   soldier: "d1395255f7cfa8f766369e37e724fa44e2895a46a719d17f720c9c78b014a901",
@@ -37,6 +39,8 @@ const BINARY_MODELS = [
   "rock-moss-set",
   "anti-tank-drone",
   "attack-helicopter",
+  "gunboat",
+  "port",
 ];
 
 /** File name of a model in models/. */
@@ -214,6 +218,28 @@ export const SHEETS = {
     ring: 0,
     shadow: 72,
     frames: [{ model: "headquarters", fit: "footprint", size: 1.1, yaw: 0.6 }],
+  },
+  // A ship is drawn with its bow towards the heading; its foam ring stands in
+  // for the contact shadow, so there is no ring or shadow of the baker's own.
+  gunboat: {
+    frame: 96,
+    half: 0.78,
+    lookAt: 0.25,
+    teams: true,
+    paint: "Hull_Paint",
+    ring: 0,
+    shadow: 0,
+    frames: directions({ model: "gunboat", fit: "footprint", size: 1.2 }),
+  },
+  port: {
+    frame: 256,
+    half: 0.9,
+    lookAt: 0.5,
+    teams: true,
+    paint: ["Roof_Paint"],
+    ring: 0,
+    shadow: 0,
+    frames: [{ model: "port", fit: "footprint", size: 1.1, yaw: 0.6 }],
   },
   "moss-rocks": {
     frame: 256,
