@@ -94,7 +94,10 @@ describe("finding the nearest of several goals (#345)", () => {
     const path = findPathToNearest(state, from, goals);
     const best = Math.min(
       ...goals.map((goal) => {
-        const tile = tileCenter(goal % state.map.width, goal / state.map.width);
+        const tile = tileCenter(
+          goal % state.map.width,
+          Math.floor(goal / state.map.width),
+        );
         const direct = findPath(state, from, tile);
         return direct.length ? cost(from, direct) : Infinity;
       }),

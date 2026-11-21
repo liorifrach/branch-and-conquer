@@ -60,6 +60,8 @@ for (let t = 0; t < minutes * 60 * 20 && state.outcome === "playing"; t++) {
 const sorted = [...times].sort((a, b) => a - b);
 const percentile = (p: number) =>
   Math.round(sorted[Math.floor((sorted.length - 1) * p)]! * 100) / 100;
+// One untimed warm-up replay, so the first timed one is not a cold run.
+step(restore(worst.snapshot));
 const replays = Array.from({ length: 15 }, () => {
   const copy = restore(worst.snapshot);
   const start = performance.now();

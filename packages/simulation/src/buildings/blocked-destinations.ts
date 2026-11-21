@@ -51,8 +51,9 @@ export function redirectBlockedDestinations(
     if (order) reserved.add(key(tileOf(order.destination)));
   }
 
-  // Stable unit order and row-major tie-breaking give groups distinct slots
-  // and reproduce the same destination after restoring a snapshot.
+  // Stable unit order, reservations and the search's own deterministic
+  // tie-breaking give groups distinct slots and reproduce the same
+  // destination after restoring a snapshot.
   for (const unit of affected.sort((a, b) => a.id - b.id)) {
     const order = travelOrder(unit)!;
     const occupied = new Set(

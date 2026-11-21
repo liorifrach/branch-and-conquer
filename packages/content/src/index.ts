@@ -32,10 +32,22 @@ export {
 export { validateDefinitions };
 export { tileCenter } from "./coordinates";
 export { createBattlefield };
-export { TERRAIN_ROCK, TERRAIN_WATER } from "./maps/terrain";
+export {
+  TERRAIN_OPEN,
+  TERRAIN_ROCK,
+  TERRAIN_WATER,
+  TERRAIN_BRIDGE,
+  TERRAIN_FOREST,
+} from "./maps/terrain";
 export { COPPER_MESA } from "./maps/copper-spring";
 export { BATTLEFIELDS, DEFAULT_BATTLEFIELD } from "./maps";
 export * from "./maps/supply-sites";
+export {
+  TERRAIN_RAMP,
+  ELEVATION_VALLEY,
+  ELEVATION_PLAIN,
+  ELEVATION_HIGH_GROUND,
+} from "@bac/shared";
 export * from "./rules";
 export * from "./airstrikes";
 export * from "./buildings";
