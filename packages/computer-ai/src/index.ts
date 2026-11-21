@@ -11,6 +11,7 @@ import { DEFINITIONS, domainOf } from "@bac/content";
 import {
   headquarters,
   distance,
+  vantageOwner,
   isExplored,
   observe,
   other,
@@ -207,6 +208,7 @@ export class SkirmishOpponent implements OpponentStrategy {
     const attackers = defense
       ? fighters.filter((unit) => !defense.guards.includes(unit))
       : fighters;
+    const idle = attackers.filter((unit) => unit.order.type === "idle");
     const normalAssault =
       state.tick >= FIRST_WAVE_TICK &&
       state.tick % WAVE_EVERY === 0 &&
@@ -219,6 +221,31 @@ export class SkirmishOpponent implements OpponentStrategy {
         entityIds: attackers.map((e) => e.id),
         destination: { x: destination.x, y: destination.y },
       });
+    else if (
+      !threat &&
+      state.tick >= 600 &&
+      state.tick % 300 === 0 &&
+      idle.length >= 2
+    ) {
+      const responder = idle.find(
+        (unit) =>
+          unit.id !==
+          fighters.find((fighter) => fighter.kind === "soldier")?.id,
+      );
+      const targetVantage = (state.map.vantagePoints ?? [])
+        .filter(
+          (vp) =>
+            vantageOwner(seen, vp) !== playerId && distance(vp, hq) <= 22000,
+        )
+        .sort((a, b) => distance(a, hq) - distance(b, hq))[0];
+      if (targetVantage && responder)
+        result.push({
+          ...base,
+          type: "attack-move",
+          entityIds: [responder.id],
+          destination: { x: targetVantage.x, y: targetVantage.y },
+        });
+    }
     // The oldest Sentinel keeps scouting until the next defensive or offensive plan.
     const target =
       !threat &&
