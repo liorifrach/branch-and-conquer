@@ -7,6 +7,7 @@ export type { SellSummary } from "./commands/sell";
 export { productionRefund } from "./systems/production";
 export { harvestUnits, productionPrice } from "./production-price";
 export { step } from "./step";
+export { autoTargetable, orderTargetCheck } from "./target-rules";
 export { survivedAllWaves } from "./systems/survival";
 export { canTarget, isAirborne, layerOf } from "./targeting";
 export { airstrikeAvailability } from "./systems/airstrikes";
