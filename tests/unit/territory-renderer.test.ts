@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   dirtyTiles,
   paintTerritoryTile,
+  stripePhase,
   TERRITORY_BORDER_ALPHA,
+  TERRITORY_DASH_PIXELS as DASH,
+  TERRITORY_DISCONNECTED_TINT_ALPHA,
   TERRITORY_PIXELS_PER_TILE as N,
   TERRITORY_TINT_ALPHA,
   territorySignature,
@@ -106,5 +109,44 @@ describe("territory painting", () => {
     expect(territorySignature([...owner])).toBe(same);
     expect(territorySignature([0, 1, -1, 1])).not.toBe(same);
     expect(territorySignature([1, 0, -1, 0])).not.toBe(same);
+  });
+});
+
+describe("territory states without color alone", () => {
+  const cutTint = Math.round(TERRITORY_DISCONNECTED_TINT_ALPHA * 255);
+
+  it("a cut-off own tile is drawn with a lighter tint and a dashed border", () => {
+    // Row: blue (cut off), neutral.
+    const owner = [0, -1];
+    const cut = Uint8Array.from([1, 0]);
+    const image = canvas(2, 1);
+    paintTerritoryTile(image, owner, 2, 1, 0, 0, cut);
+    expect(pixel(image, 0, 0, mid, mid)[3]).toBe(cutTint);
+    // Along the east border: DASH pixels on, DASH pixels off, repeating.
+    const column = Array.from(
+      { length: N },
+      (_, py) => pixel(image, 0, 0, N - 1, py)[3],
+    );
+    for (let py = 0; py < N; py++)
+      expect(column[py], `row ${py}`).toBe(
+        Math.floor(py / DASH) % 2 === 0 ? line : cutTint,
+      );
+  });
+
+  it("a connected tile keeps the solid border", () => {
+    const owner = [0, -1];
+    const image = canvas(2, 1);
+    paintTerritoryTile(image, owner, 2, 1, 0, 0, Uint8Array.from([0, 0]));
+    for (let py = 0; py < N; py++)
+      expect(pixel(image, 0, 0, N - 1, py)[3]).toBe(line);
+  });
+
+  it("stripePhase is constant with reduced motion and moves otherwise", () => {
+    expect(stripePhase(0, true)).toBe(stripePhase(5000, true));
+    expect(stripePhase(0, false)).not.toBe(stripePhase(500, false));
+    for (const t of [0, 123, 99999]) {
+      expect(stripePhase(t, false)).toBeGreaterThanOrEqual(0);
+      expect(stripePhase(t, false)).toBeLessThan(1);
+    }
   });
 });

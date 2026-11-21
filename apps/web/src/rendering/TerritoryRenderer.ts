@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import type { GameState } from "@bac/shared";
+import { connectedTerritory } from "@bac/simulation";
 import { TEAM_COLORS } from "../art/entity-textures";
 import { TILE_PIXELS } from "./metrics";
 
@@ -18,6 +19,10 @@ export const TERRITORY_TINT_ALPHA = 0.14;
 export const TERRITORY_BORDER_ALPHA = 0.75;
 /** Width of the line, in texture pixels, on the owned side of the border. */
 export const TERRITORY_BORDER_PIXELS = 1;
+/** Opacity of the tint over own territory cut off from the headquarters. */
+export const TERRITORY_DISCONNECTED_TINT_ALPHA = 0.07;
+/** On and off length, in texture pixels, of the dashed border of cut-off ground. */
+export const TERRITORY_DASH_PIXELS = 2;
 /** Opacity of the territory tint on the minimap. */
 export const MINIMAP_TERRITORY_ALPHA = 0.28;
 /**
@@ -64,6 +69,9 @@ export function dirtyTiles(
  * Paints one tile into `pixels`, which covers the whole map: transparent for
  * neutral ground, the team tint for owned ground, and a border strip along
  * each side whose neighbour has another owner. The map edge is not a border.
+ * A tile marked in `cut` (own ground cut off from the headquarters) gets a
+ * lighter tint and a dashed border, so the three states differ by pattern,
+ * not only by color.
  */
 export function paintTerritoryTile(
   pixels: ImageData,
@@ -72,11 +80,14 @@ export function paintTerritoryTile(
   height: number,
   tileX: number,
   tileY: number,
+  cut?: Uint8Array,
 ): void {
   const n = TERRITORY_PIXELS_PER_TILE,
     stride = pixels.width,
     data = pixels.data;
-  const own = owner[tileY * width + tileX] ?? -1;
+  const i = tileY * width + tileX;
+  const own = owner[i] ?? -1;
+  const dashed = cut?.[i] === 1;
   const differs = (dx: number, dy: number) => {
     const x = tileX + dx,
       y = tileY + dy;
@@ -87,9 +98,14 @@ export function paintTerritoryTile(
     east = differs(1, 0),
     north = differs(0, -1),
     south = differs(0, 1);
-  const tint = Math.round(TERRITORY_TINT_ALPHA * 255),
+  const tint = Math.round(
+      (dashed ? TERRITORY_DISCONNECTED_TINT_ALPHA : TERRITORY_TINT_ALPHA) * 255,
+    ),
     line = Math.round(TERRITORY_BORDER_ALPHA * 255),
     edge = TERRITORY_BORDER_PIXELS;
+  // A dash is on along the first TERRITORY_DASH_PIXELS of every pair.
+  const on = (along: number) =>
+    !dashed || Math.floor(along / TERRITORY_DASH_PIXELS) % 2 === 0;
   const color = own === 0 || own === 1 ? COLORS[own] : null;
   for (let py = 0; py < n; py++)
     for (let px = 0; px < n; px++) {
@@ -99,15 +115,23 @@ export function paintTerritoryTile(
         continue;
       }
       const border =
-        (west && px < edge) ||
-        (east && px >= n - edge) ||
-        (north && py < edge) ||
-        (south && py >= n - edge);
+        (west && px < edge && on(py)) ||
+        (east && px >= n - edge && on(py)) ||
+        (north && py < edge && on(px)) ||
+        (south && py >= n - edge && on(px));
       data[o] = color[0];
       data[o + 1] = color[1];
       data[o + 2] = color[2];
       data[o + 3] = border ? line : tint;
     }
+}
+
+/**
+ * Where the diagonal stripes of a contested tile start, from 0 to 1. They
+ * drift slowly; with reduced motion they stand still.
+ */
+export function stripePhase(timeMs: number, reducedMotion: boolean): number {
+  return reducedMotion ? 0 : (timeMs / 1500) % 1;
 }
 
 /** A cheap fingerprint of the owners, to skip redraws when nothing changed. */
@@ -132,7 +156,15 @@ export class TerritoryRenderer {
     if (!territory) return;
     const { width, height } = state.map;
     this.ensureTexture(width, height);
-    const dirty = dirtyTiles(this.previous, territory.owner, width, height);
+    // Only the viewer's own ground is marked cut off: the enemy headquarters
+    // may be unexplored, so the enemy's connectivity is never inferred.
+    const connected = connectedTerritory(state, 0);
+    const cut = Uint8Array.from(territory.owner, (o, i) =>
+      o === 0 && connected[i] === 0 ? 1 : 0,
+    );
+    // Owner and cut together decide a tile's look, so both make it dirty.
+    const looks = territory.owner.map((o, i) => o * 2 + (cut[i] ?? 0));
+    const dirty = dirtyTiles(this.previous, looks, width, height);
     if (dirty.size > 0) {
       for (const i of dirty)
         paintTerritoryTile(
@@ -142,12 +174,13 @@ export class TerritoryRenderer {
           height,
           i % width,
           Math.floor(i / width),
+          cut,
         );
-      this.previous = [...territory.owner];
+      this.previous = looks;
       this.texture!.getContext().putImageData(this.pixels!, 0, 0);
       this.texture!.refresh();
     }
-    this.drawPulse(territory.progress, width);
+    this.drawStripes(territory.progress, width);
   }
 
   /** A new match starts with a fresh border. */
@@ -155,26 +188,35 @@ export class TerritoryRenderer {
     this.previous = null;
   }
 
-  /** Tiles being captured glow in the capturing side's color. */
-  private drawPulse(progress: readonly number[], width: number): void {
+  /**
+   * Tiles being captured carry diagonal stripes in the capturing side's
+   * color: a pattern, not only a tint, so contested ground reads without
+   * color.
+   */
+  private drawStripes(progress: readonly number[], width: number): void {
     const g = (this.pulse ??= this.scene.add
       .graphics()
       .setDepth(TERRITORY_DEPTH + 0.5));
     g.clear();
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const alpha = still
-      ? 0.15
-      : 0.1 + 0.1 * (0.5 + 0.5 * Math.sin(this.scene.time.now / 250));
+    const phase = stripePhase(this.scene.time.now, still);
+    const t = TILE_PIXELS;
     for (let i = 0; i < progress.length; i++) {
       const p = progress[i] ?? 0;
       if (p === 0) continue;
-      g.fillStyle(PHASER_COLORS[p > 0 ? 0 : 1], alpha);
-      g.fillRect(
-        (i % width) * TILE_PIXELS,
-        Math.floor(i / width) * TILE_PIXELS,
-        TILE_PIXELS,
-        TILE_PIXELS,
-      );
+      const x = (i % width) * t,
+        y = Math.floor(i / width) * t;
+      g.lineStyle(2, PHASER_COLORS[p > 0 ? 0 : 1], 0.5);
+      for (let k = 0; k < 3; k++) {
+        // A diagonal from the tile's left/bottom edge to its top/right edge.
+        const d = ((k + phase) / 3) * 2 * t;
+        g.lineBetween(
+          x + Math.max(0, d - t),
+          y + Math.min(d, t),
+          x + Math.min(d, t),
+          y + Math.max(0, d - t),
+        );
+      }
     }
   }
 

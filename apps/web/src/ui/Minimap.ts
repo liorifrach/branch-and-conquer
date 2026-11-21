@@ -3,7 +3,7 @@ import { AttackAlertDisplay } from "./attack-alert-display";
 import { SupplyDropMinimap } from "./supply-drop-minimap";
 import { TILE } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { vantageOwner } from "@bac/simulation";
+import { connectedTerritory, vantageOwner } from "@bac/simulation";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { TEAM_COLORS } from "../art/entity-textures";
 import { TILE_PIXELS } from "../rendering/metrics";
@@ -179,11 +179,15 @@ export class Minimap {
     // still covers unexplored ground.
     const owner = state.territory?.owner;
     if (owner) {
-      c.globalAlpha = MINIMAP_TERRITORY_ALPHA;
+      // Own ground cut off from the headquarters is drawn at half strength.
+      const connected = connectedTerritory(state, 0);
       for (let y = 0; y < map.height; y++)
         for (let x = 0; x < map.width; x++) {
-          const o = owner[y * map.width + x];
+          const i = y * map.width + x;
+          const o = owner[i];
           if (o !== 0 && o !== 1) continue;
+          const cut = o === 0 && connected[i] === 0;
+          c.globalAlpha = MINIMAP_TERRITORY_ALPHA * (cut ? 0.5 : 1);
           c.fillStyle = TEAM_COLORS[o];
           c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
         }
