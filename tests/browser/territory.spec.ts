@@ -43,8 +43,8 @@ test("draws the territory border below units and hides it on unexplored ground",
         "territory",
       ) as Phaser.GameObjects.Image | null;
       const lowestEntity = Math.min(
-        ...(battle.children.list as Phaser.GameObjects.Components.Depth[])
-          .filter((o) => o !== (image as unknown) && o.depth > 2)
+        ...(battle.children.list as Phaser.GameObjects.Image[])
+          .filter((o) => o !== image && o.depth > 2)
           .map((o) => o.depth),
       );
 
