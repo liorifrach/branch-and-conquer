@@ -26,7 +26,7 @@ export function mountLayout(root: HTMLElement): void {
     <div class="operation"><span class="live-dot"></span> <span id="operation-mode">SKIRMISH</span> <span class="divider">/</span> <span id="operation-map"></span></div>
     <div class="resources"><span class="credit-icon" aria-hidden="true">◆</span><strong id="credits">360</strong><span class="credit-label">CREDITS</span><span id="crystal-income" title="Crystal credits delivered in the last 60 seconds of game time">+0/min</span></div>
     <div class="match-clock"><span>TIME</span><span id="match-time" aria-label="Elapsed match time">00:00</span>${gameSpeedBadge()}</div>${survivalHud()}
-    <div class="top-actions">${idleHarvestersButton()}<button id="help" class="icon-button" title="How to play" aria-label="How to play">?</button><button id="audio" class="icon-button" aria-pressed="true" aria-label="Toggle sound" title="Toggle sound">♪</button><button id="pause" class="small-button">Pause <kbd>SPACE</kbd></button></div>
+    <div class="top-actions">${idleHarvestersButton()}<button id="terrain-style" class="small-button" type="button" aria-pressed="false" title="Classic terrain (click for Realistic)">Terrain: Classic</button><button id="help" class="icon-button" title="How to play" aria-label="How to play">?</button><button id="audio" class="icon-button" aria-pressed="true" aria-label="Toggle sound" title="Toggle sound">♪</button><button id="pause" class="small-button">Pause <kbd>SPACE</kbd></button></div>
   </header>
   <main class="command-layout">
     <section class="battlefield" aria-label="Battlefield">
@@ -46,7 +46,7 @@ export function mountLayout(root: HTMLElement): void {
       <div class="sidebar-header"><span class="eyebrow">BLUE COMMAND</span></div>
       <section class="selection-panel">
         <div class="selection-title"><h1 id="selection-title">Your forces</h1><span id="selection-count">00</span></div>
-        <div class="portrait-wrap"><canvas id="portrait" hidden></canvas><span id="portrait-placeholder">⌖</span><span class="portrait-team">BLUE DIVISION</span></div>
+        <div class="portrait-wrap"><canvas id="portrait" hidden></canvas><span id="portrait-placeholder">⌖</span><span id="selection-terrain" class="terrain-badge" hidden></span><span class="portrait-team">BLUE DIVISION</span></div>
         <p id="selection-description">Select a unit on the battlefield, or return to your headquarters.</p>
         <div class="selection-health"><span id="health-label">NO SELECTION</span><span id="health-value">—</span></div>
         <div class="health-track"><span id="health-fill"></span></div>

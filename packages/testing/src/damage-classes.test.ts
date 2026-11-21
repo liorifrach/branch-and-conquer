@@ -58,6 +58,7 @@ const EXPECTED_CLASSES: Record<
   soldier: { weapon: "rifle", armor: "light" },
   "shielded-sentinel": { weapon: "rifle", armor: "light" },
   medic: { weapon: "rifle", armor: "light" },
+  grenadier: { weapon: "rifle", armor: "light" },
   harvester: { weapon: null, armor: "light" },
   "heavy-harvester": { weapon: null, armor: "heavy" },
   tank: { weapon: "cannon", armor: "heavy" },
@@ -232,6 +233,7 @@ describe("armor and damage types: content", () => {
       turret: [400, 0, 12, 4000, 10, 270, 240, 0, 450],
       "sniper-tower": [300, 0, 60, 7000, 80, 300, 300, 0, 450],
       medic: [130, 0, 5, 4000, 20, 120, 120, 85, 185],
+      grenadier: [140, 0, 15, 3000, 20, 150, 120, 80, 185],
       port: [500, 0, 0, 0, 0, 300, 300, 0, 600],
       gunboat: [260, 0, 40, 4000, 30, 250, 300, 60, 420],
     });
