@@ -31,6 +31,7 @@ import { researchCheck } from "../research";
 import { validateSell } from "./sell";
 import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
+import { validateClearObstacle } from "../systems/clearing";
 
 export function validateCommand(
   state: GameState,
@@ -57,6 +58,7 @@ export function validateCommand(
     attack: ["entityIds", "targetId"],
     escort: ["entityIds", "targetId"],
     harvest: ["entityIds", "depositId"],
+    "clear-obstacle": ["entityIds", "tileX", "tileY"],
     "return-cargo": ["harvesterId"],
     stop: ["entityIds"],
     sell: ["entityIds"],
@@ -107,6 +109,14 @@ export function validateCommand(
     const result = validateReturnCargo(state, c.playerId, c.harvesterId);
     return result.ok ? { ok: true } : result;
   }
+  if (c.type === "clear-obstacle")
+    return validateClearObstacle(
+      state,
+      c.playerId,
+      c.entityIds,
+      c.tileX,
+      c.tileY,
+    );
   if (c.type === "produce" || c.type === "cancel") {
     // The command field is `headquartersId`, but a port trains units too.
     const hq = state.entities.find((e) => e.id === c.headquartersId);
