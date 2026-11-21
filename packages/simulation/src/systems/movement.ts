@@ -260,11 +260,13 @@ function navigate(
     )
       entity.blockedTicks = 0;
   } else {
-    // Deterministic sidesteps and backoff let head-on traffic yield without physics timing.
-    const sign = entity.id % 2 === 0 ? 1 : -1;
+    // Deterministic sidesteps and backoff let head-on traffic yield without
+    // physics timing. Every unit tries the same side of its heading first,
+    // so units meeting head-on step apart, and a mirrored unit steps the
+    // mirrored way (a half turn keeps left as left; #343).
     const offsets = [
-      [-dy * sign, dx * sign],
-      [dy * sign, -dx * sign],
+      [-dy, dx],
+      [dy, -dx],
       [-dx, -dy],
     ];
     for (const [ox, oy] of offsets) {

@@ -61,12 +61,15 @@ export function createGame(
       owner,
       tileCenter(x + (owner === 0 ? 2 : -2), owner === 0 ? y - 2 : y + 2),
     );
+    // Red's column is listed in the mirrored order (half-turn symmetry,
+    // #343), so each side's first Sentinel is the other's twin.
+    const forward = owner === 0 ? 1 : -1;
     for (let i = 0; i < 3; i++)
       spawnEntity(
         state,
         "soldier",
         owner,
-        tileCenter(x + (owner === 0 ? 3 : -3), y - 1 + i),
+        tileCenter(x + forward * 3, y + forward * (i - 1)),
       );
   }
   revealVision(state);
