@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
+import { restartFromPause } from "./match-controls";
 
 /** Screen position of a tile centre, derived from two known entity positions. */
 async function tilePoint(page: Page, tileX: number, tileY: number) {
@@ -494,7 +495,7 @@ test("restart clears a finished turret and the build cooldown", async ({
   test.setTimeout(120000);
   await finishedTurret(page);
   expect((await state(page)).players[0].nextBuildTick).toBeGreaterThan(0);
-  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  await restartFromPause(page);
   expect((await state(page)).entities.some((e) => e.kind === "turret")).toBe(
     false,
   );

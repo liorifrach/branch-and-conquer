@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { restartFromPause } from "./match-controls";
 
 test("selects Normal (default) vs Hard difficulty on the main menu and preserves it across restart", async ({
   page,
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
+  await page.goto("/?seed=2026");
   await expect(
     page.getByRole("button", { name: "Start skirmish" }),
   ).toBeEnabled();
@@ -52,7 +53,7 @@ test("selects Normal (default) vs Hard difficulty on the main menu and preserves
   expect(hardSnap.state.players[1].upgrades["sentinel-weapons"]).toBeDefined();
 
   // Restarting a Hard match preserves Hard difficulty in authoritative state.
-  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  await restartFromPause(page);
   await page.getByRole("button", { name: /^Pause/ }).click();
   const restarted = await page.evaluate(() => window.__BAC__!.snapshot());
   expect(restarted.state.difficulty).toBe("hard");

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BUILD_RADIUS_TILES,
+  DEFAULT_BATTLEFIELD,
   DEFINITIONS,
   UPGRADES,
   tileCenter,
@@ -51,17 +52,21 @@ function runOpponentTicks(
   return accepted;
 }
 
+function createWithDifficulty(seed: number, difficulty: Difficulty): GameState {
+  return createGame(seed, DEFAULT_BATTLEFIELD, "skirmish", difficulty);
+}
+
 describe("opponent difficulty and snapshot persistence", () => {
   it("defaults new games to normal and rejects invalid difficulties", () => {
     expect(createGame().difficulty).toBe("normal");
-    expect(createGame(2026, "hard").difficulty).toBe("hard");
+    expect(createWithDifficulty(2026, "hard").difficulty).toBe("hard");
     for (const bad of ["easy", "medium", "", null, 123, {}]) {
-      expect(() => createGame(2026, bad as Difficulty)).toThrow();
+      expect(() => createWithDifficulty(2026, bad as Difficulty)).toThrow();
     }
   });
 
   it("keeps normal difficulty unchanged with zero turrets, no research, and no early raids", () => {
-    const state = createGame(2026, "normal");
+    const state = createWithDifficulty(2026, "normal");
     const opponent = new SkirmishOpponent();
     spawnEntity(state, "harvester", 0, tileCenter(7, 10));
     for (let i = 0; i < 1780; i++) {
@@ -85,8 +90,8 @@ describe("opponent difficulty and snapshot persistence", () => {
   });
 
   it("hard difficulty builds a 3-harvester combined-arms army, researches upgrades, places legal turrets, and pressures earlier than normal", () => {
-    const normal = createGame(2026, "normal");
-    const hard = createGame(2026, "hard");
+    const normal = createWithDifficulty(2026, "normal");
+    const hard = createWithDifficulty(2026, "hard");
     const normalCmds = runOpponentTicks(normal, 2400);
     const hardCmds = runOpponentTicks(hard, 2400);
 
@@ -111,23 +116,21 @@ describe("opponent difficulty and snapshot persistence", () => {
       ),
     ).toBe(true);
 
-    const firstNormalPush = normalCmds.find(
-      (c) =>
-        (c.type === "attack-move" || c.type === "attack") &&
-        c.entityIds.length > 1,
-    )?.tick;
-    const firstHardPush = hardCmds.find(
-      (c) =>
-        (c.type === "attack-move" || c.type === "attack") &&
-        c.entityIds.length > 1,
-    )?.tick;
+    const blueBase = headquarters(normal, 0)!;
+    const isBasePush = (c: GameCommand) =>
+      c.type === "attack-move" &&
+      c.entityIds.length > 3 &&
+      Math.hypot(c.destination.x - blueBase.x, c.destination.y - blueBase.y) <
+        6000;
+    const firstNormalPush = normalCmds.find(isBasePush)?.tick;
+    const firstHardPush = hardCmds.find(isBasePush)?.tick;
     expect(firstHardPush).toBeDefined();
     expect(firstNormalPush).toBeDefined();
     expect(firstHardPush!).toBeLessThan(firstNormalPush!);
   });
 
   it("does not double-reserve turret cost on the build tick and does not stall when no legal site exists", () => {
-    const state = createGame(2026, "hard");
+    const state = createWithDifficulty(2026, "hard");
     const redHome = tileOf(headquarters(state, 1)!);
     // Satisfy Hard's turret prerequisites (3 harvesters, 9 fighters with Tanks
     // and Medics already balanced so next production is a Sentinel).
@@ -179,7 +182,7 @@ describe("opponent difficulty and snapshot persistence", () => {
     }
 
     // Now block every tile in the build radius around Red HQ so siteCheck fails everywhere.
-    const blocked = createGame(2026, "hard");
+    const blocked = createWithDifficulty(2026, "hard");
     const blockedHq = headquarters(blocked, 1)!;
     const blockedEnemy = headquarters(blocked, 0)!;
     const home = tileOf(blockedHq);
@@ -262,7 +265,7 @@ describe("opponent difficulty and snapshot persistence", () => {
   });
 
   it("prefers an unguarded enemy harvester and pivots to headquarters once only one harvester remains", () => {
-    const state = createGame(2026, "hard");
+    const state = createWithDifficulty(2026, "hard");
     // Explore the battlefield for Red so Red observes Blue's Harvesters legally under fog of war.
     state.explored[1] = state.explored[1].map(() => 1);
     const redHq = headquarters(state, 1)!;
@@ -329,7 +332,7 @@ describe("opponent difficulty and snapshot persistence", () => {
   });
 
   it("hard repairs damaged defensive towers using legal commands and costs", () => {
-    const repairState = createGame(2026, "hard");
+    const repairState = createWithDifficulty(2026, "hard");
     const redHome = tileOf(headquarters(repairState, 1)!);
     const damagedTurret = spawnEntity(
       repairState,
@@ -352,7 +355,7 @@ describe("opponent difficulty and snapshot persistence", () => {
   });
 
   it("hard detects enemy turtling behind towers, holds small waves, scales economy, and shells towers with Artillery", () => {
-    const state = createGame(2026, "hard");
+    const state = createWithDifficulty(2026, "hard");
     // Mark the map explored for Red so Red legitimately observes Blue's Turret.
     state.explored[1] = state.explored[1].map(() => 1);
     const redHq = headquarters(state, 1)!;
@@ -441,7 +444,7 @@ describe("opponent difficulty and snapshot persistence", () => {
   });
 
   it("hard never acquires hidden information under fog of war", () => {
-    const state = createGame(2026, "hard");
+    const state = createWithDifficulty(2026, "hard");
     const hidden = restore(serialize(state));
     const blueHome = tileOf(headquarters(hidden, 0)!);
     const blueExpansion = hidden.map.deposits.find((d) => d.id === 5)!;
@@ -479,7 +482,7 @@ describe("opponent difficulty and snapshot persistence", () => {
   });
 
   it("hard decisively defeats normal head-to-head using the same legal commands and costs", () => {
-    const state = createGame(2026, "normal");
+    const state = createWithDifficulty(2026, "normal");
     const opponent = new SkirmishOpponent();
     for (let i = 0; i < 8000 && state.outcome === "playing"; i++) {
       state.difficulty = "normal";
@@ -494,7 +497,7 @@ describe("opponent difficulty and snapshot persistence", () => {
   });
 
   it("persists hard difficulty through snapshot restore with identical command streams and state hashes", () => {
-    const original = createGame(77, "hard");
+    const original = createWithDifficulty(77, "hard");
     const opponentBefore = new SkirmishOpponent();
     runOpponentTicks(original, 900, opponentBefore);
 
@@ -527,7 +530,7 @@ describe("opponent difficulty and snapshot persistence", () => {
   });
 
   it("defaults legacy snapshots without difficulty to normal and rejects invalid present difficulty values", () => {
-    const normal = createGame(77, "normal");
+    const normal = createWithDifficulty(77, "normal");
     runOpponentTicks(normal, 600, new SkirmishOpponent());
 
     const raw = JSON.parse(serialize(normal)) as Record<string, unknown>;
