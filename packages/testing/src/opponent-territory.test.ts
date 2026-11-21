@@ -1,8 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { BATTLEFIELDS, tileCenter } from "@bac/content";
+import { BATTLEFIELDS, DEFINITIONS, tileCenter } from "@bac/content";
 import type { GameState } from "@bac/shared";
 import { SkirmishOpponent } from "@bac/computer-ai";
-import { createGame, spawnEntity, validateCommand } from "@bac/simulation";
+import {
+  createGame,
+  isOwnable,
+  observe,
+  spawnEntity,
+  step,
+  submitCommand,
+  validateCommand,
+} from "@bac/simulation";
+import { frontierPlan } from "../../computer-ai/src/frontier";
+import { ownCorridor } from "./territory-helpers";
 
 /**
  * The computer opponent and territory (#365): it uses the player's rules,
@@ -45,5 +55,144 @@ describe("the opponent and territory", () => {
       expect(validateCommand(state, command), command.type).toEqual({
         ok: true,
       });
+  });
+});
+
+describe("the opponent's forward Turrets", () => {
+  /** Red stands ready: army, Harvesters, surplus credits, a corridor to deposit 8. */
+  function ready(): GameState {
+    const state = battlefield();
+    state.tick = 3000;
+    state.players[1].credits = 2000;
+    const [rx, ry] = BATTLEFIELDS["verdant-divide"].rally[1];
+    for (let i = 0; i < 5; i++)
+      spawnEntity(
+        state,
+        "soldier",
+        1,
+        tileCenter(rx - 1 - (i % 3), ry + 1 + Math.floor(i / 3)),
+      );
+    for (let i = 0; i < 2; i++)
+      spawnEntity(state, "harvester", 1, tileCenter(rx + 1, ry + i));
+    const deposit = state.map.deposits.find((d) => d.id === 8)!;
+    const dx = Math.floor(deposit.x / 1000),
+      dy = Math.floor(deposit.y / 1000);
+    ownCorridor(state, 1, dx, dy);
+    // As presence would leave it: red ground within 3 tiles of the deposit.
+    for (let y = dy - 3; y <= dy + 3; y++)
+      for (let x = dx - 3; x <= dx + 3; x++)
+        if ((x - dx) ** 2 + (y - dy) ** 2 <= 9 && isOwnable(state, x, y))
+          state.territory!.owner[y * state.map.width + x] = 1;
+    return state;
+  }
+
+  function plan(state: GameState, saving = false) {
+    const seen = observe(state, 1);
+    const units = seen.entities.filter((e) => e.owner === 1 && e.health > 0);
+    const fighters = units.filter((e) => e.kind === "soldier").length;
+    const hq = units.find((e) => e.kind === "headquarters")!;
+    return frontierPlan(seen, 1, hq, units, fighters, saving);
+  }
+
+  const deposit8 = (state: GameState) =>
+    state.map.deposits.find((d) => d.id === 8)!;
+
+  it("builds a Turret beside a forward deposit on its connected territory, with a legal command", () => {
+    const state = ready();
+    const commands = plan(state);
+    expect(commands).toHaveLength(1);
+    const build = commands[0]!;
+    expect(build.type).toBe("build");
+    if (build.type !== "build") return;
+    expect(build.buildingKind).toBe("turret");
+    const d = deposit8(state);
+    expect(
+      Math.hypot(
+        build.tileX - Math.floor(d.x / 1000),
+        build.tileY - Math.floor(d.y / 1000),
+      ),
+    ).toBeLessThanOrEqual(3);
+    expect(validateCommand(state, build)).toEqual({ ok: true });
+  });
+
+  it("does not build forward without surplus credits, before its army stands, or while saving for a Port", () => {
+    const poor = ready();
+    poor.players[1].credits =
+      DEFINITIONS.turret.cost + DEFINITIONS.tank.cost - 1;
+    expect(plan(poor)).toEqual([]);
+    const small = ready();
+    const firstSoldier = small.entities.find((e) => e.kind === "soldier");
+    small.entities = small.entities.filter((e) => e !== firstSoldier);
+    expect(plan(small)).toEqual([]);
+    expect(plan(ready(), true)).toEqual([]);
+  });
+
+  it("keeps at most two forward Turrets, counting only living ones", () => {
+    const state = ready();
+    // Two finished Turrets on the forward corridor, away from deposit 8.
+    const d = deposit8(state);
+    const path = ownCorridor(
+      state,
+      1,
+      Math.floor(d.x / 1000),
+      Math.floor(d.y / 1000),
+    );
+    const turrets = [path[12]!, path[14]!].map((t) => {
+      const turret = spawnEntity(state, "turret", 1, tileCenter(t.x, t.y));
+      turret.construction = 0;
+      return turret;
+    });
+    expect(plan(state)).toEqual([]);
+    state.entities = state.entities.filter((e) => e !== turrets[0]);
+    expect(plan(state)).toHaveLength(1);
+  });
+
+  it("skips a ring tile refused for another reason and tries the next", () => {
+    const state = ready();
+    const first = plan(state)[0]!;
+    if (first.type !== "build") throw new Error("expected a build");
+    spawnEntity(state, "soldier", 1, tileCenter(first.tileX, first.tileY));
+    const next = plan(state)[0]!;
+    if (next.type !== "build") throw new Error("expected a build");
+    expect([next.tileX, next.tileY]).not.toEqual([first.tileX, first.tileY]);
+    expect(validateCommand(state, next)).toEqual({ ok: true });
+  });
+
+  it("never builds on a cut-off deposit", () => {
+    const state = ready();
+    const d = deposit8(state);
+    const path = ownCorridor(
+      state,
+      1,
+      Math.floor(d.x / 1000),
+      Math.floor(d.y / 1000),
+    );
+    const cut = path[Math.floor(path.length / 2)]!;
+    state.territory!.owner[cut.y * state.map.width + cut.x] = -1;
+    expect(plan(state)).toEqual([]);
+  });
+});
+
+describe("the opponent's forward Turret and its Port", () => {
+  it("never orders a Turret in the tick it orders a Port, so every command is accepted", () => {
+    // The same head-to-head as difficulty.test.ts, where both used to be
+    // ordered at tick 2400 and the second was refused.
+    const state = createGame(2026);
+    const opponent = new SkirmishOpponent();
+    const refused: string[] = [];
+    for (let i = 0; i < 3000 && state.outcome === "playing"; i++) {
+      for (const [player, difficulty] of [
+        [0, "normal"],
+        [1, "hard"],
+      ] as const) {
+        state.difficulty = difficulty;
+        for (const command of opponent.commands(state, player)) {
+          const result = submitCommand(state, command);
+          if (!result.ok) refused.push(`${state.tick} ${result.reason}`);
+        }
+      }
+      step(state);
+    }
+    expect(refused).toEqual([]);
   });
 });

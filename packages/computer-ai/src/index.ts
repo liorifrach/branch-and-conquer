@@ -26,6 +26,7 @@ import { assessEnemyTurtle } from "./siege";
 import { planBuildingRepairs, planTurretBuild } from "./turrets";
 import { supplyDropCommands } from "./supply-drops";
 import { navyPlan } from "./navy";
+import { frontierPlan } from "./frontier";
 import {
   planDefense,
   desiredTankCount,
@@ -187,6 +188,14 @@ function normalCommands(
   )
     result.push({ ...base, type: "produce", headquartersId: hq.id, kind });
   result.push(...navy.commands);
+  // Territory (#365): a forward Turret on its own connected ground. The Port
+  // comes first: no Turret while saving for one or in the tick it is ordered
+  // (one construction at a time).
+  const portFirst =
+    navy.saving || navy.commands.some((c) => c.type === "build");
+  result.push(
+    ...frontierPlan(seen, playerId, hq, units, fighters.length, portFirst),
+  );
   const threat = threatenedAsset(hq, harvesters, enemies);
   const defense = threat && planDefense(threat, fighters, playerId, state.tick);
   if (defense) result.push(...defense.commands);
