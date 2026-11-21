@@ -1,4 +1,5 @@
 import { pathToFileURL } from "node:url";
+import { economyTable, runEconomyExperiment } from "./territory-economy";
 import { SkirmishOpponent } from "@bac/computer-ai";
 import {
   BATTLEFIELDS,
@@ -251,4 +252,8 @@ if (
   const rows = runExperiment();
   console.log(JSON.stringify(rows, null, 2));
   console.log(table(rows));
+  // The paired economic validation (#365).
+  const economy = runEconomyExperiment();
+  console.log(JSON.stringify(economy, null, 2));
+  console.log(economyTable(economy));
 }
