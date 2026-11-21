@@ -1,8 +1,14 @@
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
-import { DEFINITIONS, domainOf, isHarvester } from "@bac/content";
+import {
+  DEFINITIONS,
+  domainOf,
+  isHarvester,
+  terrainSpeedPercent,
+} from "@bac/content";
 import { distance } from "../geometry";
 import { canStand, findPath, findPathTo } from "../pathfinding";
 import { isGroundUnit, isUnit } from "../buildings/occupancy";
+import { canTraverseElevation, elevationAdjustedSpeed } from "../topography";
 import { isAirborne } from "../targeting";
 import { fly } from "./flight";
 
@@ -175,6 +181,8 @@ function navigate(
   }
   let target = entity.path[0];
   if (!target) return "unreachable";
+  const curTileX = Math.floor(entity.x / TILE);
+  const curTileY = Math.floor(entity.y / TILE);
   if (
     goal.kind === "point" &&
     entity.path.length === 1 &&
@@ -183,11 +191,31 @@ function navigate(
       domain,
       Math.floor(goal.destination.x / TILE),
       Math.floor(goal.destination.y / TILE),
-    )
+    ) &&
+    (domain === "water" ||
+      canTraverseElevation(
+        state,
+        curTileX,
+        curTileY,
+        Math.floor(goal.destination.x / TILE),
+        Math.floor(goal.destination.y / TILE),
+      ))
   )
     target = goal.destination;
   const length = distance(entity, target);
-  const speed = Math.min(DEFINITIONS[entity.kind].speed, length);
+  const tileX = Math.floor(entity.x / TILE);
+  const tileY = Math.floor(entity.y / TILE);
+  const tile = state.map.terrain[tileY * state.map.width + tileX] ?? 0;
+  const baseSpeed = DEFINITIONS[entity.kind].speed;
+  const terrainSpeed =
+    domain === "ground"
+      ? Math.max(1, Math.round((baseSpeed * terrainSpeedPercent(tile)) / 100))
+      : baseSpeed;
+  const stepSpeed =
+    domain === "water"
+      ? terrainSpeed
+      : elevationAdjustedSpeed(state, entity, target, terrainSpeed);
+  const speed = Math.min(stepSpeed, length);
   const dx = Math.round(((target.x - entity.x) / Math.max(length, 1)) * speed);
   const dy = Math.round(((target.y - entity.y) / Math.max(length, 1)) * speed);
   // Airborne units fly over, and ground units and ships (on the water or
@@ -199,7 +227,13 @@ function navigate(
     Math.hypot(e.x - x, e.y - y) <
       DEFINITIONS[e.kind].radius + DEFINITIONS[entity.kind].radius;
   const canOccupy = (x: number, y: number): boolean => {
-    if (!canStand(state, domain, Math.floor(x / TILE), Math.floor(y / TILE)))
+    const nextTileX = Math.floor(x / TILE);
+    const nextTileY = Math.floor(y / TILE);
+    if (!canStand(state, domain, nextTileX, nextTileY)) return false;
+    if (
+      domain === "ground" &&
+      !canTraverseElevation(state, curTileX, curTileY, nextTileX, nextTileY)
+    )
       return false;
     return !state.entities.some(
       (e) =>

@@ -2,6 +2,7 @@ import type { BattleScene } from "../game/BattleScene";
 import { UNIT_KINDS } from "@bac/content";
 import { view, issue } from "../game/session";
 import { toggleAirstrike } from "../input/airstrike";
+import { toggleDrone } from "../input/drone";
 import { guardStaleFocus } from "../input/focused-control";
 import { toggleAttackMove } from "../input/attack-move";
 import { togglePatrol } from "../input/patrol";
@@ -13,6 +14,7 @@ import { bindSellButton } from "./sell-button";
 import { bindProductionGroups } from "./production-buttons";
 import { bindProductionDetail } from "./production-detail";
 import { bindReturnCargoButton } from "./return-cargo-button";
+import { bindClearObstacleButton } from "./clear-obstacle-button";
 import { bindResultInspection } from "./result-screen";
 import { bindMainMenu } from "./main-menu";
 import { bindFieldManual } from "./help-dialog";
@@ -21,6 +23,7 @@ import { bindControlHint } from "./control-hint";
 import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
+import { bindEventFeed } from "./event-feed-panel";
 import { bindRestartConfirmation } from "./restart-confirmation";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
@@ -32,6 +35,7 @@ export function bindControls(battle: BattleScene): void {
   bindControlHint();
   bindMainMenu(battle);
   bindIdleHarvestersButton(() => battle.camera);
+  bindEventFeed(() => battle.camera);
   bindResultInspection();
   bindPersonalBests();
   $("restart").addEventListener("click", () => {
@@ -61,10 +65,12 @@ export function bindControls(battle: BattleScene): void {
       view.message = "Mine placement ordered.";
   });
   $("airstrike").addEventListener("click", toggleAirstrike);
+  $("strike-drone").addEventListener("click", toggleDrone);
   bindResearchButton();
   bindBuildButtons();
   bindSellButton();
   bindReturnCargoButton();
+  bindClearObstacleButton();
   $("attack-move").addEventListener("click", toggleAttackMove);
   $("patrol").addEventListener("click", togglePatrol);
   bindProductionGroups();

@@ -1,5 +1,7 @@
 import type Phaser from "phaser";
 import type { Battlefield, GameState } from "@bac/shared";
+import { settings, type TerrainStyle } from "../settings";
+import { vantageOwner } from "@bac/simulation";
 import { ROCK_SHEET, TERRAIN_SHEET } from "../art/units3d";
 import { bridgeDeckPatches, drawBridgeDecks } from "../art/battlefield-surface";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
@@ -79,19 +81,20 @@ function ensureTreeTextures(scene: Phaser.Scene): void {
 /**
  * Draws rocks, forest trees, and crystals as depth-sorted sprites standing on
  * the ground. Each one is depth-sorted by its base like a unit, so a unit
- * behind a rock or tree is covered by it. Crystals start hidden and appear
- * only for deposits in the state passed to `render` (the player's observation),
- * because their artwork reaches past the deposit's tile and would otherwise
- * peek out of the shroud.
+ * behind a rock or tree is covered by it.
+ * Crystal sprites follow the observer’s known deposits.
  */
 export class TerrainRenderer {
-  private rocks: Phaser.GameObjects.Image[] = [];
+  private rocks = new Map<number, Phaser.GameObjects.Image>();
+  private bridges: Phaser.GameObjects.Image[] = [];
   /** Crystal images of each deposit, with the frame each shows while full. */
   private crystals = new Map<
     number,
     { image: Phaser.GameObjects.Image; frame: number }[]
   >();
   private depleted = new Map<number, boolean>();
+  private vantageGraphics?: Phaser.GameObjects.Graphics;
+  private vantageStateKey = "";
   /** Deposits whose crystals are currently shown. */
   private shown = new Set<number>();
 
@@ -99,11 +102,12 @@ export class TerrainRenderer {
     private readonly scene: Phaser.Scene,
     map: Battlefield,
     seed: number,
+    style: TerrainStyle = settings().terrainStyle,
   ) {
-    this.build(map, seed);
+    this.build(map, seed, style);
   }
 
-  private build(map: Battlefield, seed: number): void {
+  private build(map: Battlefield, seed: number, style: TerrainStyle): void {
     ensureTreeTextures(this.scene);
     // Seeded so a match always looks the same; it never affects the simulation.
     let value = (seed ^ 0x9e3779b9) >>> 0;
@@ -128,8 +132,23 @@ export class TerrainRenderer {
       map.terrain[ty * map.width + tx] === 1;
     for (let y = 0; y < map.height; y++)
       for (let x = 0; x < map.width; x++) {
-        const tile = map.terrain[y * map.width + x];
+        const index = y * map.width + x;
+        const tile = map.terrain[index];
         if (tile === 1 && map.id !== "copper-spring") {
+          if (style === "classic") {
+            // Consume the same jitter draw as Realistic so trees and crystals keep identical poses.
+            random();
+            this.rocks.set(
+              index,
+              place(
+                (x + 0.5) * TILE_PIXELS,
+                (y + 0.6) * TILE_PIXELS,
+                pick(frames.rocks),
+                displaySize * ROCK_SCALE,
+              ),
+            );
+            continue;
+          }
           const rockNeighbors =
             (isRock(x - 1, y) ? 1 : 0) +
             (isRock(x + 1, y) ? 1 : 0) +
@@ -138,7 +157,8 @@ export class TerrainRenderer {
           const ridgeBoost = rockNeighbors >= 2 ? 1.12 : 1.0;
           const baseY = (y + 0.6) * TILE_PIXELS;
           const rockSize = displaySize * ROCK_SCALE * ridgeBoost;
-          this.rocks.push(
+          this.rocks.set(
+            index,
             this.scene.add
               .image(
                 (x + 0.5 + (random() - 0.5) * 0.08) * TILE_PIXELS,
@@ -155,7 +175,8 @@ export class TerrainRenderer {
           const treeSize = 42 + random() * 11;
           const variant =
             TREE_VARIANTS[(x * 73 + y * 37) % TREE_VARIANTS.length]!;
-          this.rocks.push(
+          this.rocks.set(
+            index,
             this.scene.add
               .image(
                 (x + 0.5 + (random() - 0.5) * 0.16) * TILE_PIXELS,
@@ -186,6 +207,8 @@ export class TerrainRenderer {
       }
       this.crystals.set(deposit.id, crystals);
     }
+    this.vantageGraphics = this.scene.add.graphics().setDepth(2);
+    this.vantageStateKey = "";
   }
 
   /**
@@ -209,7 +232,7 @@ export class TerrainRenderer {
       drawBridgeDecks(c, map, patch);
       if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
       this.scene.textures.addCanvas(key, canvas);
-      this.rocks.push(
+      this.bridges.push(
         this.scene.add
           .image(patch.x0 * TILE_PIXELS, patch.y0 * TILE_PIXELS, key)
           .setOrigin(0)
@@ -221,9 +244,15 @@ export class TerrainRenderer {
 
   /**
    * Shows the crystals of exactly the deposits in `state`, with exhausted
-   * crystals on those that have run out.
+   * crystals on those that have run out, and removes sprites of cleared rocks.
    */
   render(state: GameState): void {
+    for (const [index, image] of this.rocks) {
+      if (state.map.terrain[index] === 0) {
+        image.destroy();
+        this.rocks.delete(index);
+      }
+    }
     const seen = new Set(state.map.deposits.map((d) => d.id));
     for (const [id, crystals] of this.crystals) {
       if (seen.has(id) === this.shown.has(id)) continue;
@@ -238,16 +267,56 @@ export class TerrainRenderer {
       for (const { image, frame } of this.crystals.get(deposit.id) ?? [])
         image.setFrame(depleted ? frame + TERRAIN_SHEET.depletedOffset : frame);
     }
+    const vps = state.map.vantagePoints ?? [];
+    if (this.vantageGraphics && vps.length > 0) {
+      const owners = vps.map((vp) => vantageOwner(state, vp));
+      const key = owners.map((o) => (o === null ? "n" : String(o))).join(",");
+      if (key !== this.vantageStateKey) {
+        this.vantageStateKey = key;
+        const g = this.vantageGraphics;
+        g.clear();
+        for (let i = 0; i < vps.length; i++) {
+          const vp = vps[i]!;
+          const owner = owners[i];
+          const cx = vp.x * scale;
+          const cy = vp.y * scale;
+          const color =
+            owner === 0 ? 0x4ea8de : owner === 1 ? 0xe05745 : 0xd8cfb0;
+          g.fillStyle(color, owner === null ? 0.14 : 0.24);
+          g.fillCircle(cx, cy, TILE_PIXELS * 0.36);
+          g.lineStyle(2, color, 0.88);
+          g.strokeCircle(cx, cy, TILE_PIXELS * 0.42);
+          // Diamond beacon crosshair
+          const r = TILE_PIXELS * 0.22;
+          g.beginPath();
+          g.moveTo(cx, cy - r);
+          g.lineTo(cx + r, cy);
+          g.lineTo(cx, cy + r);
+          g.lineTo(cx - r, cy);
+          g.closePath();
+          g.strokePath();
+        }
+      }
+    }
   }
 
-  reset(map: Battlefield, seed: number): void {
-    for (const image of this.rocks) image.destroy();
+  reset(
+    map: Battlefield,
+    seed: number,
+    style: TerrainStyle = settings().terrainStyle,
+  ): void {
+    for (const image of this.rocks.values()) image.destroy();
+    for (const image of this.bridges) image.destroy();
     for (const crystals of this.crystals.values())
       for (const { image } of crystals) image.destroy();
-    this.rocks = [];
+    this.vantageGraphics?.destroy();
+    this.vantageGraphics = undefined;
+    this.vantageStateKey = "";
+    this.rocks.clear();
+    this.bridges = [];
     this.crystals.clear();
     this.depleted.clear();
     this.shown.clear();
-    this.build(map, seed);
+    this.build(map, seed, style);
   }
 }

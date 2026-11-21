@@ -1,15 +1,21 @@
 import { pieceAbilityStat } from "./piece-stats";
 import type Phaser from "phaser";
 import type { Entity } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, domainOf, terrainLabel } from "@bac/content";
 import {
   airstrikeAvailability,
+  entityElevation,
+  hasVantageBonus,
   isUnit,
+  isGroundUnit,
+  tileOf,
   validateCommand,
 } from "@bac/simulation";
 import { updateBuildButtons } from "./build-buttons";
+import { updateDroneButton } from "./drone-button";
 import { updateSellButton } from "./sell-button";
 import { updateReturnCargoButton } from "./return-cargo-button";
+import { updateClearObstacleButton } from "./clear-obstacle-button";
 import { placingBuilding } from "../input/building";
 import { targetingAirstrike } from "../input/airstrike";
 import { view } from "../game/session";
@@ -33,6 +39,18 @@ export class SelectionPanel {
           ? unitName(first)
           : "Your forces";
     $("selection-count").textContent = String(selected.length).padStart(2, "0");
+    let firstTerrain: string | null = null;
+    if (
+      first &&
+      selected.length === 1 &&
+      isGroundUnit(first) &&
+      domainOf(first.kind) === "ground"
+    ) {
+      const { tileX, tileY } = tileOf(first);
+      firstTerrain = terrainLabel(
+        view.state.map.terrain[tileY * view.state.map.width + tileX] ?? 0,
+      );
+    }
     const patrolling = selected.filter(
       ({ order }) => order.type === "patrol",
     ).length;
@@ -41,8 +59,44 @@ export class SelectionPanel {
         ? patrolling > 0
           ? `${patrolling} of ${selected.length} units patrolling.`
           : "Move together. Right click an enemy to engage."
-        : describeOrder(first, view.state)
+        : firstTerrain
+          ? `${describeOrder(first, view.state)} · ${firstTerrain}`
+          : describeOrder(first, view.state)
       : "Select a unit on the battlefield, or return to your headquarters.";
+    const terrainBadge = $("selection-terrain");
+    if (!first) {
+      terrainBadge.hidden = true;
+      terrainBadge.textContent = "";
+      terrainBadge.title = "";
+      terrainBadge.classList.remove("valley");
+    } else {
+      const elev = entityElevation(view.state, first);
+      const vantage = hasVantageBonus(view.state, first);
+      if (vantage) {
+        terrainBadge.hidden = false;
+        terrainBadge.textContent = "⌖ VANTAGE (+2 RNG · +15% DMG)";
+        terrainBadge.title =
+          "Controlled Vantage Point: +2 tile range, +15% downhill damage, and 3-tile forward turret construction.";
+        terrainBadge.classList.remove("valley");
+      } else if (elev > 0) {
+        terrainBadge.hidden = false;
+        terrainBadge.textContent = "▲ HIGH GROUND (+1 RNG · +15% DMG)";
+        terrainBadge.title =
+          "High Ground: +1 tile range and +15% damage against lower targets.";
+        terrainBadge.classList.remove("valley");
+      } else if (elev < 0) {
+        terrainBadge.hidden = false;
+        terrainBadge.textContent = "▼ VALLEY (-20% UPHILL)";
+        terrainBadge.title =
+          "Valley Floor: -0.5 tile range and -20% damage when firing uphill.";
+        terrainBadge.classList.add("valley");
+      } else {
+        terrainBadge.hidden = true;
+        terrainBadge.textContent = "";
+        terrainBadge.title = "";
+        terrainBadge.classList.remove("valley");
+      }
+    }
     const kind = selected.length === 1 ? first?.kind : undefined;
     if (kind !== this.statsKind) {
       const stat = kind && pieceAbilityStat(kind);
@@ -124,9 +178,11 @@ export class SelectionPanel {
         : ready.reason;
       airstrike.setAttribute("aria-description", airstrike.title);
     }
+    updateDroneButton(selected);
     updateBuildButtons(selected);
     updateSellButton(selected);
     updateReturnCargoButton(selected);
+    updateClearObstacleButton(selected);
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
     $<HTMLButtonElement>("attack-move").disabled =
