@@ -34,6 +34,7 @@ export function helpDialog(): string {
       <dt>Shift + select</dt><dd>Add units to your selection</dd>
       <dt>Tank</dt><dd>A heavy armored unit. It costs more and takes longer to build than a Sentinel, but hits harder.</dd>
       <dt>Harvester 3000 Pro Max</dt><dd>A Heavy Harvester: it carries three loads per trip and its heavy armor halves rifle fire, but it is slow, costs more and fills up no faster than a Harvester. Use it for far crystal fields; Tanks and other cannons still beat it.</dd>
+      <dt>Machine Gunner</dt><dd>Train infantry with a rapid-fire machine gun. It fires only once it has stood still for a moment to set up (its status reads "Setting up" until then), and every move undoes the setup. Set up, it holds a line against infantry; Tanks outrange it and shrug off its rounds.</dd>
       <dt>Artillery</dt><dd>Train a mobile siege gun to hit enemy units and buildings across the map, wherever one of your units or buildings currently sees them. Right-click an enemy to prioritize it.</dd>
       <dt>Shielded Sentinel</dt><dd>A heavy combat unit with a one-use energy shield.</dd>
       <dt>Place mine</dt><dd>Select one Sentinel to place a mine hidden from the enemy on its tile for 50 credits. Each team can have four. The first enemy unit on the tile takes 45 damage and the mine disappears.</dd>

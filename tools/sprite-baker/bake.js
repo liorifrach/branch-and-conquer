@@ -15,6 +15,12 @@ import {
 } from "./pixels.js";
 import { SHEETS, TEAMS, modelFile } from "./sheets.js";
 import { addDrill } from "./drill.js";
+import {
+  holdGunLow,
+  mountBandolier,
+  mountBoonieHat,
+  mountMachineGun,
+} from "./gunner-kit.js";
 
 const SUPERSAMPLE = 4;
 /** Camera tilt above the ground. */
@@ -30,6 +36,10 @@ async function loadModel(frame) {
     if (!mesh) throw new Error(`missing mesh ${frame.mesh} in ${frame.model}`);
     model = new THREE.Group().add(mesh);
   }
+  // Parts added in code are mounted before the materials are collected.
+  if (frame.machineGun) mountMachineGun(model);
+  if (frame.boonieHat) mountBoonieHat(model);
+  if (frame.bandolier) mountBandolier(model);
   const materials = new Set();
   model.traverse((node) => {
     if (frame.hide?.includes(node.name)) node.visible = false;
@@ -44,6 +54,7 @@ async function loadModel(frame) {
     mixer.clipAction(clip).reset().play();
     mixer.setTime(pose.time * clip.duration);
     model.updateMatrixWorld(true);
+    if (frame.machineGun) holdGunLow(model);
   }
   // Fit every frame against the same standing pose and foot anchor.
   if (frame.pose) setPose(frame.pose);
@@ -63,6 +74,11 @@ async function loadModel(frame) {
     // the bounding box would shift the body away from an outstretched weapon.
     model.position.y = -box.min.y;
     pivot.scale.setScalar(frame.size / size.y);
+    // A broader build: widen the figure across its shoulders and depth.
+    if (frame.bulk) {
+      pivot.scale.x *= frame.bulk;
+      pivot.scale.z *= frame.bulk;
+    }
   } else {
     const center = box.getCenter(new THREE.Vector3());
     model.position.set(-center.x, -box.min.y, -center.z);
@@ -160,7 +176,8 @@ window.bake = async (name) => {
     squash = Math.sin(PITCH) * 0.62;
 
   const loaded = new Map();
-  const images = [];
+  const images = [],
+    muzzles = [];
   for (const team of sheet.teams ? TEAMS : [null]) {
     const image = createImage(width, height);
     for (const [i, frame] of sheet.frames.entries()) {
@@ -185,6 +202,17 @@ window.bake = async (name) => {
         }
       pivot.rotation.y = frame.yaw ?? yawForFacing(frame.facing, frame.forward);
       scene.add(pivot);
+      // A model with a "Muzzle" marker: where it lands in this frame, as 0..1
+      // fractions like the origin (once, from the first team).
+      const tip = pivot.getObjectByName("Muzzle");
+      if (tip && images.length === 0) {
+        pivot.updateMatrixWorld(true);
+        const at = tip.getWorldPosition(new THREE.Vector3()).project(camera);
+        muzzles.push([
+          Math.round(((at.x + 1) / 2) * 1000) / 1000,
+          Math.round(((1 - at.y) / 2) * 1000) / 1000,
+        ]);
+      }
       const figure = capture(renderer, scene, camera, size);
       scene.remove(pivot);
       if (frame.recolor) recolor(figure, frame.recolor);
@@ -214,6 +242,7 @@ window.bake = async (name) => {
     info = gl.getExtension("WEBGL_debug_renderer_info");
   const result = {
     origin,
+    ...(muzzles.length ? { muzzles } : {}),
     frame: size,
     frames: sheet.frames.length,
     width,

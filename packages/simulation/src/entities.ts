@@ -43,6 +43,8 @@ export function spawnEntity(
     nextRepairTick: 0,
     nextHealTick: 0,
   };
+  // A unit whose weapon needs setting up starts unset: it has just arrived.
+  if (def.setupTicks) entity.movedAt = state.tick;
   state.entities.push(entity);
   return entity;
 }

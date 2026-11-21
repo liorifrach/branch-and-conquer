@@ -1,5 +1,5 @@
 import type { Entity, GameState } from "@bac/shared";
-import { siegeStatus } from "@bac/simulation";
+import { isSetUp, siegeStatus } from "@bac/simulation";
 import { DEFINITIONS, cargoCapacity } from "@bac/content";
 const SIEGE_LABELS = {
   firing: "Engaging enemy",
@@ -44,6 +44,9 @@ export function describeOrder(entity: Entity, state?: GameState): string {
       ? "Patrolling · returning"
       : "Patrolling · outbound";
   if (entity.order.type === "move") return "Moving to destination";
+  // A weapon that needs setting up (#253) says so while it cannot fire yet.
+  if (state && DEFINITIONS[entity.kind].setupTicks && !isSetUp(state, entity))
+    return "Setting up · holds fire until set";
   if (DEFINITIONS[entity.kind].behavior === "intercept")
     return "Awaiting orders · Right-click an enemy Tank or infantry unit";
   return DEFINITIONS[entity.kind].damage > 0

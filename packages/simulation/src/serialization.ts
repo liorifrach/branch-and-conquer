@@ -113,6 +113,19 @@ export function restore(snapshot: string): GameState {
       entity.nextHealTick < 0
     )
       throw new Error("Unsupported or invalid snapshot");
+    // A weapon that needs setting up (#253) stores when its unit last moved:
+    // a past tick, and only on such kinds. Older snapshots have none, so the
+    // unit sets up again from the restored tick.
+    if (DEFINITIONS[entity.kind].setupTicks) {
+      if (!Object.hasOwn(entity, "movedAt")) entity.movedAt = state.tick;
+      else if (
+        !Number.isSafeInteger(entity.movedAt) ||
+        entity.movedAt! < 0 ||
+        entity.movedAt! > state.tick
+      )
+        throw new Error("Unsupported or invalid snapshot");
+    } else if (Object.hasOwn(entity, "movedAt"))
+      throw new Error("Unsupported or invalid snapshot");
   }
   restoreProductionIds(state);
   for (const player of state.players) player.nextBuildTick ??= 0;

@@ -17,6 +17,8 @@ import tank0 from "./tank-0.png";
 import tank1 from "./tank-1.png";
 import medic0 from "./medic-0.png";
 import medic1 from "./medic-1.png";
+import machineGunner0 from "./machine-gunner-0.png";
+import machineGunner1 from "./machine-gunner-1.png";
 import gunboat0 from "./gunboat-0.png";
 import gunboat1 from "./gunboat-1.png";
 import port0 from "./port-0.png";
@@ -48,6 +50,12 @@ interface EntitySheet {
   origin: { x: number; y: number };
   /** Height on screen above the position, for the health bar. */
   height: number;
+  /**
+   * Where the drawn gun's muzzle is in each direction's frame, as 0..1
+   * fractions like `origin` (from the baker's output), so a shot leaves the
+   * end of the barrel. Without it a shot leaves the position.
+   */
+  muzzles?: readonly (readonly [number, number])[];
   /**
    * True when a click anywhere on the sprite's visible pixels selects or
    * targets the entity, in addition to its hit radius around the position.
@@ -87,6 +95,36 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     // The hull and turret rise about 35 pixels above the position at zoom 1,
     // beyond the 700-unit hit radius, so clicks on them use the sprite.
     silhouette: true,
+  },
+  // Drawn a quarter larger than the Sentinel (#253): same pixel density, a
+  // larger frame (room for the gun in every direction) and a taller, broader
+  // figure.
+  "machine-gunner": {
+    urls: { 0: machineGunner0, 1: machineGunner1 },
+    frame: 160,
+    directional: true,
+    standing: true,
+    displaySize: 133,
+    origin: { x: 0.5, y: 0.648 },
+    height: 46,
+    muzzles: [
+      [0.907, 0.562],
+      [0.84, 0.725],
+      [0.718, 0.814],
+      [0.592, 0.86],
+      [0.46, 0.866],
+      [0.336, 0.839],
+      [0.202, 0.767],
+      [0.112, 0.659],
+      [0.102, 0.523],
+      [0.157, 0.383],
+      [0.276, 0.257],
+      [0.387, 0.202],
+      [0.521, 0.188],
+      [0.651, 0.209],
+      [0.773, 0.274],
+      [0.894, 0.42],
+    ],
   },
   medic: {
     urls: { 0: medic0, 1: medic1 },
@@ -161,6 +199,23 @@ export const sheetTexture = (kind: EntityKind, owner: PlayerId): string =>
 /** Frame of an entity's sheet that shows it facing a simulation angle. */
 export function sheetFrame(kind: EntityKind, facing: number): number {
   return SHEETS[kind]?.directional ? directionFrame(facing) : 0;
+}
+
+/**
+ * Screen offset at zoom 1 from an entity's position to the muzzle drawn in the
+ * frame that faces `angle`; null when its sheet records no muzzle.
+ */
+export function sheetMuzzle(
+  kind: EntityKind,
+  angle: number,
+): { x: number; y: number } | null {
+  const sheet = SHEETS[kind];
+  const tip = sheet?.muzzles?.[directionFrame(angle)];
+  if (!sheet || !tip) return null;
+  return {
+    x: (tip[0] - sheet.origin.x) * sheet.displaySize,
+    y: (tip[1] - sheet.origin.y) * sheet.displaySize,
+  };
 }
 
 export const ROCK_SHEET = {

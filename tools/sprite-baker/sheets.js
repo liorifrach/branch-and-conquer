@@ -85,6 +85,11 @@ const SOLDIER_WEAPONS = [
  *   if the model's front is not +Z; `yaw`: a fixed yaw instead of `facing`.
  * - `pose`: animation clip and moment (0..1); `hide`: node names not drawn.
  * - `drill`: mounts the mining drill from drill.js on the model's front (+Z).
+ * - `machineGun`: replaces the soldier's AK with the gun from gunner-kit.js
+ *   and reaches the left hand onto it after the pose, so both hands hold it;
+ *   `boonieHat`: replaces its helmet with the hat and sunglasses from there;
+ *   `bandolier`: hangs the ammunition belt from there across its chest.
+ * - `bulk`: widens a "height"-fitted figure across its shoulders and depth.
  * - `recolor`: "green", "depleted", "armored" or "stone", applied to the rendered
  *   pixels.
  */
@@ -131,6 +136,33 @@ export const SHEETS = {
       }),
     ),
   },
+  // The Sentinel's model as a Machine Gunner (#253): a quarter taller and
+  // broader, in olive fatigues with the team color on the vest, a boonie hat
+  // and sunglasses instead of the helmet, an ammunition belt across the chest,
+  // and the rotary machine gun from gunner-kit.js held at the hip in both hands
+  // (the Walk_Shoot pose holds it low; the left hand reaches onto its handle).
+  "machine-gunner": {
+    frame: 160,
+    half: 1.2,
+    lookAt: 0.62,
+    teams: true,
+    paint: "Character_Main",
+    colors: { Pants: "#3f4a2b" },
+    ring: 21,
+    shadow: 24,
+    frames: directions({
+      model: "soldier",
+      fit: "height",
+      size: 1.25,
+      pose: { clip: "Walk_Shoot", time: 0.25 },
+      hide: SOLDIER_WEAPONS,
+      machineGun: true,
+      boonieHat: true,
+      bandolier: true,
+      bulk: 1.22,
+    }),
+  },
+
   // The Sentinel's model as a field medic: white helmet and vest, team-colored
   // trousers, and a pistol instead of the rifle.
   medic: {

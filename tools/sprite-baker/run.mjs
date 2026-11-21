@@ -112,6 +112,7 @@ try {
         frame: result.frame,
         frames: result.frames,
         origin: result.origin,
+        ...(result.muzzles ? { muzzles: result.muzzles } : {}),
       }),
     );
     const { width, height } = result;

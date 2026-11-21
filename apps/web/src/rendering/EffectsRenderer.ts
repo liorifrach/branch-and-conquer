@@ -5,9 +5,12 @@ import { view } from "../game/session";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { muzzle } from "./buildings";
+import { sheetMuzzle } from "../art/units3d";
 import { drawArtilleryShot } from "./artillery-shot";
 import { shooterLiftOf, targetLiftOf } from "./shot-height";
 import { drawDroneImpact } from "./drone-impact";
+import { burstSound } from "./burst-sound";
+import { DEFINITIONS } from "@bac/content";
 
 const SHOT_LIFETIME = 8;
 const IMPACT_LIFETIME = 12;
@@ -61,17 +64,28 @@ export class EffectsRenderer {
         g.fillCircle(x, y, reduced ? 13 : 8 + age);
       }
       if (event.type === "shot") {
-        const start = (shooter !== undefined
-          ? muzzle(
-              shooter,
-              event.from.x * scale,
-              event.from.y * scale - shooterLift,
-              Math.atan2(event.to.y - event.from.y, event.to.x - event.from.x),
-            )
-          : null) ?? {
-          x: event.from.x * scale,
-          y: event.from.y * scale - shooterLift,
-        };
+        const aim = Math.atan2(
+          event.to.y - event.from.y,
+          event.to.x - event.from.x,
+        );
+        const tip = shooter !== undefined ? sheetMuzzle(shooter, aim) : null;
+        const start = (tip
+          ? {
+              x: event.from.x * scale + tip.x,
+              y: event.from.y * scale - shooterLift + tip.y,
+            }
+          : null) ??
+          (shooter !== undefined
+            ? muzzle(
+                shooter,
+                event.from.x * scale,
+                event.from.y * scale - shooterLift,
+                aim,
+              )
+            : null) ?? {
+            x: event.from.x * scale,
+            y: event.from.y * scale - shooterLift,
+          };
         const fromX = start.x,
           fromY = start.y;
         if (artillery) {
@@ -93,7 +107,30 @@ export class EffectsRenderer {
             beamColor = event.owner === 0 ? 0xe3f6cf : 0xffc89e;
           if (rifle) {
             // Hitscan rifles reach the target on the damage tick. The fading trail is a follow-through.
-            if (age < 3) {
+            if (
+              shooter !== undefined &&
+              PRESENTATION[shooter]?.rapidFire &&
+              age >= 1 &&
+              age <= 3
+            ) {
+              // A shot is first drawn on the tick after it fires (age 1). One
+              // short dash per shot, a third of the way further each tick, so
+              // a shot every three ticks keeps a stream of rounds in the air.
+              const head = age / 3,
+                tail = Math.max(0, head - 0.3),
+                endY = y - 10;
+              g.lineStyle(2, beamColor, 1);
+              g.lineBetween(
+                lerp(fromX, x, tail),
+                lerp(fromY, endY, tail),
+                lerp(fromX, x, head),
+                lerp(fromY, endY, head),
+              );
+              if (age === 1 && !reduced) {
+                g.fillStyle(0xffe5aa, 0.9);
+                g.fillCircle(fromX, fromY, 5);
+              }
+            } else if (age < 3) {
               const fade = 1 - age / 3;
               g.lineStyle(1.6, beamColor, fade);
               g.lineBetween(fromX, fromY, x, y - 10);
@@ -186,7 +223,14 @@ export class EffectsRenderer {
         !view.paused &&
         (event.type === "shot" ||
           event.type === "destroyed" ||
-          event.type === "produced")
+          event.type === "produced") &&
+        (event.type !== "shot" ||
+          shooter === undefined ||
+          burstSound(
+            event.tick,
+            DEFINITIONS[shooter].cooldown,
+            PRESENTATION[shooter]?.soundEvery,
+          ))
       )
         sound(
           event.type === "shot" && (heavy || artillery)
