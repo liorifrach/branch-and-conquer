@@ -1,0 +1,301 @@
+import { describe, expect, it } from "vitest";
+import {
+  createGame,
+  hashState,
+  serialize,
+  submitCommand,
+} from "../../packages/simulation/src";
+import { tileCenter } from "../../packages/content/src";
+import type { GameState } from "../../packages/shared/src";
+import { advance } from "../../packages/testing/src/index";
+import {
+  MAX_SAVE_CHARS,
+  SAVE_FORMAT,
+  SAVE_KEY,
+  canSave,
+  clearSave,
+  loadSavedGame,
+  parseSavedGame,
+  peekSavedGame,
+  rulesFingerprint,
+  saveGame,
+  type SaveStore,
+} from "../../apps/web/src/saved-game";
+
+function memoryStore(initial?: string): SaveStore & { text: string | null } {
+  const store = {
+    text: initial ?? null,
+    getItem: () => store.text,
+    setItem: (_key: string, value: string) => {
+      store.text = value;
+    },
+    removeItem: () => {
+      store.text = null;
+    },
+  };
+  return store;
+}
+
+/** A mid-match state with orders in flight and one still pending. */
+function midMatch(): GameState {
+  const state = createGame(77);
+  advance(state, 400, [1]);
+  submitCommand(state, {
+    type: "attack-move",
+    playerId: 0,
+    tick: state.tick,
+    entityIds: [3, 4, 5],
+    destination: tileCenter(30, 20),
+  });
+  return state;
+}
+
+/** The parts of a snapshot these tests edit. */
+interface Draft {
+  tick: number;
+  nextId: number;
+  outcome: string;
+  map: {
+    width: number;
+    terrain: number[];
+    elevation: number[];
+    vantagePoints: unknown[];
+    deposits: { amount: number }[];
+  };
+  entities: { id: number; x: number; health: number; maxHealth: number }[];
+  players: { credits: number }[];
+  commands: { tick: number }[];
+}
+interface Envelope {
+  rules: string;
+  tick: number;
+  battlefield: string;
+  snapshot: string;
+}
+
+/** The slot text for `state` with `edit` applied to its snapshot. */
+function tampered(state: GameState, edit: (snapshot: Draft) => void): string {
+  const store = memoryStore();
+  expect(saveGame(state, store, 1000)).toBe(true);
+  const envelope = JSON.parse(store.text!);
+  const snapshot = JSON.parse(envelope.snapshot);
+  edit(snapshot);
+  envelope.snapshot = JSON.stringify(snapshot);
+  return JSON.stringify(envelope);
+}
+
+describe("saved game round trip", () => {
+  it("continues to exactly the state an uninterrupted match reaches", () => {
+    const state = midMatch();
+    const store = memoryStore();
+    expect(saveGame(state, store, 1234)).toBe(true);
+    const loaded = loadSavedGame(store);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(hashState(loaded.state)).toBe(hashState(state));
+    expect(loaded.saved.tick).toBe(state.tick);
+    advance(state, 600, [1]);
+    advance(loaded.state, 600, [1]);
+    expect(hashState(loaded.state)).toBe(hashState(state));
+  });
+
+  it("resumes a Survival match from its wave progress", () => {
+    const state = createGame(5, "verdant-divide", "survival");
+    advance(state, 1500, [1]);
+    const store = memoryStore();
+    expect(saveGame(state, store)).toBe(true);
+    const loaded = loadSavedGame(store);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.saved.mode).toBe("survival");
+    expect(serialize(loaded.state)).toBe(serialize(state));
+  });
+
+  it("describes the slot for the menu without restoring it", () => {
+    const store = memoryStore();
+    saveGame(midMatch(), store, 4242);
+    expect(peekSavedGame(store)).toEqual({
+      battlefield: "verdant-divide",
+      mode: "skirmish",
+      tick: 400,
+      savedAt: 4242,
+    });
+    clearSave(store);
+    expect(peekSavedGame(store)).toBeNull();
+  });
+
+  it("identifies the rules with a stable fingerprint", () => {
+    expect(rulesFingerprint()).toMatch(/^[0-9a-f]{8}$/);
+    expect(rulesFingerprint()).toBe(rulesFingerprint());
+  });
+});
+
+describe("saving", () => {
+  it("keeps the previous slot when the browser refuses the write", () => {
+    const store = memoryStore();
+    saveGame(midMatch(), store, 1);
+    const before = store.text;
+    const full: SaveStore = {
+      getItem: store.getItem,
+      removeItem: store.removeItem,
+      setItem: () => {
+        throw new DOMException("quota", "QuotaExceededError");
+      },
+    };
+    expect(saveGame(createGame(9), full, 2)).toBe(false);
+    expect(store.text).toBe(before);
+  });
+
+  it("fails without storage, for a finished match and for a tutorial run", () => {
+    const state = createGame(1);
+    expect(saveGame(state, undefined)).toBe(false);
+    const done = createGame(1);
+    done.outcome = "blue";
+    expect(saveGame(done, memoryStore())).toBe(false);
+    expect(canSave(done, false)).toBe(false);
+    expect(canSave(state, true)).toBe(false);
+    expect(canSave(state, false)).toBe(true);
+  });
+});
+
+describe("loading refuses what it cannot trust", () => {
+  const state = midMatch();
+  const rejected: [string, string | null][] = [
+    ["an empty slot", null],
+    ["text that is not JSON", "{nope"],
+    ["JSON that is not a record", "42"],
+    ["a record from another format", JSON.stringify({ format: 99 })],
+    ["a truncated record", memoryStoreText().slice(0, 200)],
+    ["a slot over the size limit", "x".repeat(MAX_SAVE_CHARS + 1)],
+    [
+      "a record made under other rules",
+      editEnvelope((e) => (e.rules = "00000000")),
+    ],
+    [
+      "a record whose tick does not match its snapshot",
+      editEnvelope((e) => (e.tick = e.tick + 1)),
+    ],
+    [
+      "a record naming another battlefield",
+      editEnvelope((e) => (e.battlefield = "copper-spring")),
+    ],
+    [
+      "a record with a snapshot that is not JSON",
+      editEnvelope((e) => (e.snapshot = "{")),
+    ],
+    [
+      "edited terrain",
+      tampered(state, (s) => {
+        s.map.terrain[0] = s.map.terrain[0] === 0 ? 1 : 0;
+      }),
+    ],
+    [
+      "edited elevation",
+      tampered(state, (s) => {
+        s.map.elevation[0] = s.map.elevation[0] === 1 ? 0 : 1;
+      }),
+    ],
+    [
+      "an added vantage point",
+      tampered(state, (s) => {
+        s.map.vantagePoints.push({
+          id: 9999,
+          name: "Fake",
+          x: 5500,
+          y: 5500,
+          tileX: 5,
+          tileY: 5,
+          radius: 1500,
+        });
+      }),
+    ],
+    [
+      "a unit outside the map",
+      tampered(state, (s) => {
+        s.entities[2]!.x = s.map.width * 1000 + 5;
+      }),
+    ],
+    [
+      "a duplicated entity id",
+      tampered(state, (s) => {
+        s.entities[1]!.id = s.entities[0]!.id;
+      }),
+    ],
+    [
+      "an id the counter has not issued",
+      tampered(state, (s) => {
+        s.nextId = 3;
+      }),
+    ],
+    [
+      "a crystal deposit holding more than it started with",
+      tampered(state, (s) => {
+        s.map.deposits[0]!.amount = 1_000_000_000;
+      }),
+    ],
+    [
+      "negative credits",
+      tampered(state, (s) => {
+        s.players[0]!.credits = -5;
+      }),
+    ],
+    [
+      "health above maximum",
+      tampered(state, (s) => {
+        const unit = s.entities[2]!;
+        unit.health = unit.maxHealth + 1;
+      }),
+    ],
+    [
+      "a pending command from the future",
+      tampered(state, (s) => {
+        s.commands[0]!.tick = s.tick + 50;
+      }),
+    ],
+    [
+      "a match that has already ended",
+      tampered(state, (s) => {
+        s.outcome = "blue";
+      }),
+    ],
+  ];
+
+  function memoryStoreText(): string {
+    const store = memoryStore();
+    saveGame(state, store, 1);
+    return store.text!;
+  }
+  function editEnvelope(edit: (envelope: Envelope) => void): string {
+    const envelope = JSON.parse(memoryStoreText());
+    edit(envelope);
+    return JSON.stringify(envelope);
+  }
+
+  it.each(rejected)("%s", (_name, text) => {
+    const result = parseSavedGame(text);
+    expect(result.ok).toBe(false);
+  });
+
+  it("leaves the stored slot untouched when it refuses", () => {
+    const store = memoryStore("{nope");
+    const result = loadSavedGame(store);
+    expect(result.ok).toBe(false);
+    expect(store.text).toBe("{nope");
+  });
+
+  it("reports unavailable storage as a refusal, not a crash", () => {
+    const broken: SaveStore = {
+      getItem: () => {
+        throw new Error("blocked");
+      },
+      setItem: () => {},
+      removeItem: () => {},
+    };
+    expect(loadSavedGame(broken).ok).toBe(false);
+    expect(peekSavedGame(broken)).toBeNull();
+  });
+
+  it("accepts the untouched record (control)", () => {
+    expect(parseSavedGame(memoryStoreText()).ok).toBe(true);
+    expect(SAVE_FORMAT).toBe(1);
+    expect(SAVE_KEY).toBe("bac-saved-game");
+  });
+});

@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { createGame } from "@bac/simulation";
-import type { GameMode } from "@bac/shared";
+import type { GameMode, GameState } from "@bac/shared";
 import { createTutorialGame, Tutorial } from "@bac/computer-ai";
 import { DEFAULT_BATTLEFIELD } from "@bac/content";
 import { BattlefieldRenderer } from "../rendering/BattlefieldRenderer";
@@ -138,16 +138,35 @@ export class BattleScene extends Phaser.Scene {
     view.started = false;
     view.message = "Ready to take the field.";
   }
-  private reset(battlefield = view.state.map.id ?? DEFAULT_BATTLEFIELD): void {
+  /**
+   * Continues a saved match (#147). `state` must already have passed
+   * `parseSavedGame`. The match resumes paused; selection, control groups,
+   * the camera and presentation state start fresh, as in any new match.
+   */
+  loadSaved(state: GameState): void {
+    this.mode = state.mode ?? "skirmish";
+    this.reset(state.map.id ?? DEFAULT_BATTLEFIELD, state);
+    view.started = true;
+    view.paused = true;
+    view.resumedFromSave = true;
+    view.message = "Saved match loaded. Press Space to resume.";
+    sound("order");
+  }
+  private reset(
+    battlefield = view.state.map.id ?? DEFAULT_BATTLEFIELD,
+    loaded?: GameState,
+  ): void {
     view.inspectingResult = false;
+    view.resumedFromSave = false;
     // A tutorial-origin run never counts as an ordinary skirmish.
     view.practice = this.mode === "tutorial";
     // The tutorial keeps createGame's fixed seed, so every new player gets
     // the same lesson; a skirmish or Survival gets a fresh (or URL) seed.
     view.state =
-      this.mode === "tutorial"
+      loaded ??
+      (this.mode === "tutorial"
         ? createTutorialGame(battlefield)
-        : createGame(matchSeed(), battlefield, this.mode);
+        : createGame(matchSeed(), battlefield, this.mode));
     view.selected = [];
     clearControlGroups();
     view.paused = false;
