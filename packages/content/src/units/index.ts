@@ -19,6 +19,7 @@ import { sniperTowerDefinition } from "./sniper-tower";
 import { medicDefinition } from "./medic";
 import { machineGunnerDefinition } from "./machine-gunner";
 import { antiTankDroneDefinition } from "./anti-tank-drone";
+import { rpgSoldierDefinition } from "./rpg-soldier";
 import { grenadierDefinition } from "./grenadier";
 import { portDefinition } from "./port";
 import { gunboatDefinition } from "./gunboat";
@@ -36,6 +37,7 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   "sniper-tower": sniperTowerDefinition,
   medic: medicDefinition,
   "machine-gunner": machineGunnerDefinition,
+  "rpg-soldier": rpgSoldierDefinition,
   grenadier: grenadierDefinition,
   port: portDefinition,
   gunboat: gunboatDefinition,

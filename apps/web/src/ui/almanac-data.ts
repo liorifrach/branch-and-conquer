@@ -70,6 +70,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "Holds a line against infantry. Once it has stood still for a moment it sets up and fires a stream of rounds that outshoots a Sentinel rush, from a little farther away. It cannot fire on the move and must set up again after every move, its rounds glance off a Tank's heavy armor, and a Tank outranges it, so catch it moving or bring vehicles.",
   medic:
     "Keeps your squad alive. It shoots from behind the Sentinels, and every shot heals the most wounded troops in its circle. Between fights it keeps treating the wounded, so your army is back to full strength before the next battle.",
+  "rpg-soldier":
+    "Hunts vehicles. Its rockets hit only Tanks, Artillery and Harvesters by themselves, and buildings when you order it, but it never fires at infantry, so keep Sentinels around it. It outranges a Tank yet reloads slowly: a Tank that charges it, or infantry, still wins.",
   grenadier:
     "Breaks up crowds. Each grenade bursts on its target and hurts every enemy in the blast, units and buildings alike, but never your own troops. It throws as far as a Sentinel shoots, while Tanks, Medics, Turrets, Sniper Towers and Artillery outrange it, and it reloads slowly, so send it at clustered infantry and keep it away from Tanks and defenses.",
   harvester:

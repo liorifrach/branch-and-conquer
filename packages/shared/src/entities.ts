@@ -13,6 +13,7 @@ export type EntityKind =
   | "turret"
   | "sniper-tower"
   | "medic"
+  | "rpg-soldier"
   | "grenadier"
   | "port"
   | "gunboat"

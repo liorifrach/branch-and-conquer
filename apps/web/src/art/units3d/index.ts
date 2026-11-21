@@ -19,6 +19,8 @@ import medic0 from "./medic-0.png";
 import medic1 from "./medic-1.png";
 import machineGunner0 from "./machine-gunner-0.png";
 import machineGunner1 from "./machine-gunner-1.png";
+import rpgSoldier0 from "./rpg-soldier-0.png";
+import rpgSoldier1 from "./rpg-soldier-1.png";
 import gunboat0 from "./gunboat-0.png";
 import gunboat1 from "./gunboat-1.png";
 import port0 from "./port-0.png";
@@ -135,6 +137,16 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     origin: { x: 0.5, y: 0.699 },
     height: 37,
   },
+  // The Sentinel's model carrying the rocket launcher; same camera and pose.
+  "rpg-soldier": {
+    urls: { 0: rpgSoldier0, 1: rpgSoldier1 },
+    frame: 96,
+    directional: true,
+    standing: true,
+    displaySize: 80,
+    origin: { x: 0.5, y: 0.699 },
+    height: 37,
+  },
   harvester: {
     urls: { 0: harvester0, 1: harvester1 },
     frame: 80,
@@ -238,6 +250,7 @@ export const TERRAIN_SHEET = {
   displaySize: 84,
   origin: { x: 0.5, y: 0.619 },
   frames: {
+    rocks: [0, 1, 2, 3],
     largeCrystals: [4, 5],
     smallCrystals: [6, 7],
   },

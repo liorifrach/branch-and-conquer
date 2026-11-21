@@ -10,6 +10,7 @@ import { drawArtilleryShot } from "./artillery-shot";
 import { shooterLiftOf, targetLiftOf } from "./shot-height";
 import { drawDroneImpact } from "./drone-impact";
 import { burstSound } from "./burst-sound";
+import { drawRocketShot, ROCKET_LAUNCH_HEIGHT } from "./rocket-shot";
 import { drawGrenadeShot } from "./grenade-shot";
 import { DEFINITIONS, SPLASH } from "@bac/content";
 
@@ -34,7 +35,15 @@ export class EffectsRenderer {
    */
   private readonly kinds = new Map<number, EntityKind>();
 
-  render(state: GameState, g: Phaser.GameObjects.Graphics): void {
+  /**
+   * `interpolation` is how far the view is between the previous tick and this
+   * one (0..1), as for unit positions, so a moving effect does not jump.
+   */
+  render(
+    state: GameState,
+    g: Phaser.GameObjects.Graphics,
+    interpolation = 1,
+  ): void {
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
@@ -57,6 +66,8 @@ export class EffectsRenderer {
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "artillery";
       const heavy =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "heavy";
+      const rocket =
+        shooter !== undefined && PRESENTATION[shooter]?.tracer === "rocket";
       const grenade =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "grenade";
       if (event.type === "drone-impact" || event.type === "drone-splash-hit") {
@@ -93,6 +104,16 @@ export class EffectsRenderer {
           fromY = start.y;
         if (artillery) {
           drawArtilleryShot(g, { x: fromX, y: fromY }, { x, y }, age, reduced);
+        } else if (rocket) {
+          // The missile leaves the launcher on the soldier's shoulder. A shot
+          // is first drawn one tick after it fires, so the flight starts there.
+          drawRocketShot(
+            g,
+            { x: fromX, y: fromY - ROCKET_LAUNCH_HEIGHT },
+            { x, y },
+            age - 1 + interpolation,
+            reduced,
+          );
         } else if (grenade) {
           drawGrenadeShot(
             g,
@@ -177,6 +198,7 @@ export class EffectsRenderer {
         }
         if (
           !artillery &&
+          !rocket &&
           !grenade &&
           !rifle &&
           !reduced &&
@@ -247,7 +269,7 @@ export class EffectsRenderer {
           ))
       )
         sound(
-          event.type === "shot" && (heavy || artillery || grenade)
+          event.type === "shot" && (heavy || artillery || rocket || grenade)
             ? "heavy-shot"
             : event.type,
         );
