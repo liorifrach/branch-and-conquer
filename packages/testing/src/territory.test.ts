@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BATTLEFIELDS,
+  DEFINITIONS,
   TERRITORY,
   tileCenter,
   validateTerritory,
@@ -107,6 +108,20 @@ describe("start territory", () => {
   it("startTerritory reproduces the territory of a new game", () => {
     const state = createGame();
     expect(startTerritory(state)).toEqual(state.territory);
+  });
+
+  it("every ground fighter and building pushes the border", () => {
+    // A new ground unit or building needs a TERRITORY.presence entry (#365);
+    // flyers, ships and harvesters never get one.
+    const missing = (Object.keys(DEFINITIONS) as EntityKind[]).filter(
+      (kind) => {
+        const d = DEFINITIONS[kind];
+        const counts =
+          d.layer !== "air" && d.domain !== "water" && d.behavior !== "harvest";
+        return counts && !TERRITORY.presence[kind];
+      },
+    );
+    expect(missing).toEqual([]);
   });
 
   it("content rejects invalid territory rules", () => {

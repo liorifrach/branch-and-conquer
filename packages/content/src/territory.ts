@@ -56,6 +56,7 @@ export const TERRITORY: TerritoryRules = {
     soldier: INFANTRY,
     "shielded-sentinel": INFANTRY,
     grenadier: INFANTRY,
+    "rpg-soldier": INFANTRY,
     medic: INFANTRY,
     tank: VEHICLE,
     artillery: VEHICLE,
