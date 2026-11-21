@@ -34,6 +34,11 @@ export interface TerritoryRules {
    * your own HQ and brings it to `minRate` next to the enemy's.
    */
   distanceStrength: number;
+  /**
+   * Whether a Harvester may not harvest a deposit on enemy territory. Always
+   * true in play; experiments switch it off to measure its effect (#365).
+   */
+  restrictEnemyDeposits: boolean;
   /** Kinds that push the border. Flyers, ships and harvesters never do. */
   presence: Partial<Record<EntityKind, TerritoryPresence>>;
 }
@@ -52,6 +57,7 @@ export const TERRITORY: TerritoryRules = {
   neutralThreshold: 200,
   enemyThreshold: 800,
   distanceStrength: 100,
+  restrictEnemyDeposits: true,
   presence: {
     soldier: INFANTRY,
     "shielded-sentinel": INFANTRY,
@@ -89,6 +95,8 @@ export function validateTerritory(rules: TerritoryRules): void {
     rules.distanceStrength > 100
   )
     throw new Error("Territory distanceStrength must be 0..100");
+  if (typeof rules.restrictEnemyDeposits !== "boolean")
+    throw new Error("Territory restrictEnemyDeposits must be true or false");
   if (rules.coreRadiusTiles >= rules.startRadiusTiles)
     throw new Error("The territory core must lie inside the start radius");
   if (rules.neutralThreshold > rules.enemyThreshold)

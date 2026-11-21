@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { TERRITORY, type TerritoryRules } from "@bac/content";
+import {
+  TERRITORY,
+  validateTerritory,
+  type TerritoryRules,
+} from "@bac/content";
 import { TILE, type Entity, type GameState } from "@bac/shared";
 import { createGame, step, validateCommand } from "@bac/simulation";
 
@@ -49,6 +53,22 @@ describe("harvesting and territory", () => {
     advance(state, 1200);
     expect(target.amount).toBe(before);
     expect(state.players[0].gathered).toBeGreaterThan(0);
+  });
+
+  it("without the restriction a harvester takes crystals from an enemy-territory deposit", () => {
+    const state = createGame();
+    const target = firstDeposit(state);
+    const before = target.amount;
+    setDepositOwner(state, target.id, 1);
+    const open = { ...FROZEN, restrictEnemyDeposits: false };
+    for (let i = 0; i < 1200; i++) step(state, undefined, open);
+    expect(target.amount).toBeLessThan(before);
+    expect(() =>
+      validateTerritory({
+        ...TERRITORY,
+        restrictEnemyDeposits: 1 as unknown as boolean,
+      }),
+    ).toThrow();
   });
 
   it("a harvester whose deposit flips mid-trip delivers its cargo and moves on", () => {

@@ -36,7 +36,7 @@ export function step(
     production(state, producer);
   for (const entity of state.entities)
     if (entity.kind !== "headquarters" && entity.health > 0)
-      updateUnit(state, entity, observer);
+      updateUnit(state, entity, observer, territory);
   resolveRepairs(state);
   resolveMines(state, observer);
   resolveAirstrikes(state, observer);

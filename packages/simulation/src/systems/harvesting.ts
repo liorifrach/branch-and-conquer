@@ -1,5 +1,7 @@
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import {
+  TERRITORY,
+  type TerritoryRules,
   cargoCapacity,
   FOOTPRINT,
   HARVEST_AMOUNT,
@@ -57,7 +59,11 @@ function deliver(state: GameState, entity: Entity, hq: Entity): boolean {
   return true;
 }
 
-export function harvesting(state: GameState, entity: Entity): void {
+export function harvesting(
+  state: GameState,
+  entity: Entity,
+  territory: TerritoryRules = TERRITORY,
+): void {
   const order = entity.order;
   if (order.type !== "harvest" && order.type !== "return-cargo") return;
   const hq = headquarters(state, entity.owner);
@@ -70,7 +76,7 @@ export function harvesting(state: GameState, entity: Entity): void {
   }
   // A deposit on enemy territory is closed (#365): drop it and find another.
   const open = (d: (typeof state.map.deposits)[number]) =>
-    d.amount > 0 && depositOpenTo(state, entity.owner, d);
+    d.amount > 0 && depositOpenTo(state, entity.owner, d, territory);
   let deposit = state.map.deposits.find(
     (d) => d.id === order.depositId && open(d),
   );

@@ -234,12 +234,17 @@ export function updateTerritory(
     }
 }
 
-/** False when the deposit lies on the other player's territory (#365). */
+/**
+ * False when the deposit lies on the other player's territory (#365), unless
+ * the rules switch that restriction off (experiments only).
+ */
 export function depositOpenTo(
   state: Readonly<GameState>,
   owner: PlayerId,
   deposit: Readonly<Point>,
+  rules: TerritoryRules = TERRITORY,
 ): boolean {
+  if (!rules.restrictEnemyDeposits) return true;
   const holder = territoryOwner(
     state,
     Math.floor(deposit.x / TILE),
