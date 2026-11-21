@@ -1,6 +1,13 @@
-import { TILE, type Domain, type GameState, type Point } from "@bac/shared";
+import {
+  TERRAIN_RAMP,
+  TILE,
+  type Domain,
+  type GameState,
+  type Point,
+} from "@bac/shared";
 import { FOOTPRINT, terrainPassable, tileCenter } from "@bac/content";
 import { blockedByStructure, isBuilding, tileOf } from "./buildings/occupancy";
+import { canTraverseElevation } from "./topography";
 
 /** Terrain codes (see `content/src/maps/terrain.ts`). */
 const WATER = 2,
@@ -14,7 +21,7 @@ const WATER = 2,
 function enterable(tile: number | undefined, domain: Domain): boolean {
   return domain === "water"
     ? tile === WATER || tile === BRIDGE
-    : tile !== undefined && terrainPassable(tile);
+    : tile === TERRAIN_RAMP || (tile !== undefined && terrainPassable(tile));
 }
 
 /** Whether a ground unit can stand on tile (x, y). */
@@ -299,6 +306,17 @@ function searchPath(
           !passable(x, y + dy) ||
           occupied.has(y * width + x + dx) ||
           occupied.has((y + dy) * width + x))
+      )
+        continue;
+      if (domain === "ground" && !canTraverseElevation(state, x, y, nx, ny))
+        continue;
+      if (
+        diagonal &&
+        domain === "ground" &&
+        (!canTraverseElevation(state, x, y, nx, y) ||
+          !canTraverseElevation(state, nx, y, nx, ny) ||
+          !canTraverseElevation(state, x, y, x, ny) ||
+          !canTraverseElevation(state, x, ny, nx, ny))
       )
         continue;
       if (next !== end && occupied.has(next)) continue;

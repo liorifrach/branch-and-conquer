@@ -23,6 +23,8 @@ export function createGame(
   });
   const layout = BATTLEFIELDS[battlefield];
   const map = layout.create();
+  map.elevation ??= Array<number>(map.width * map.height).fill(0);
+  map.vantagePoints ??= [];
   const state: GameState = {
     version: 1,
     seed: seed >>> 0,

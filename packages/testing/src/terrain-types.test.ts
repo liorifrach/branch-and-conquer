@@ -85,6 +85,8 @@ describe("new terrain types (lakes, forests, mud)", () => {
       width: 40,
       height: 28,
       terrain: Array(40 * 28).fill(0),
+      elevation: undefined,
+      vantagePoints: undefined,
     });
     state.explored = [Array(40 * 28).fill(0), Array(40 * 28).fill(0)];
     state.map.terrain[0] = 4;
