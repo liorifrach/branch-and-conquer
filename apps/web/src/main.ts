@@ -56,6 +56,12 @@ if (game) {
         }
         return;
       }
+      // Like a right-click on the battlefield, a minimap right-click cancels
+      // patrol targeting instead of sending a plain move (#380).
+      if (view.patrolMode) {
+        view.patrolMode = false;
+        return;
+      }
       if (issueGroundOrder(destination, queued)) battle.markOrder(destination);
     },
   );
