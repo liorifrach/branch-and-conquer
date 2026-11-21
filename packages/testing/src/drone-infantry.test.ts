@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tileCenter } from "@bac/content";
+import { isDroneTarget, isInfantry, tileCenter } from "@bac/content";
 import {
   type Entity,
   type EntityKind,
@@ -233,6 +233,47 @@ describe("explicit drone attacks on infantry", () => {
     expect(soldier.health).toBe(soldier.maxHealth);
     expect(state.events.some((e) => e.type === "drone-impact")).toBe(false);
   });
+});
+
+describe("the Grenadier is infantry for the Drone (#192)", () => {
+  it("is classified as infantry, so it is a legal Drone target", () => {
+    expect(isInfantry("grenadier")).toBe(true);
+    expect(isDroneTarget("grenadier")).toBe(true);
+  });
+
+  it.each([0, 1] as const)(
+    "intercepts an observed enemy Grenadier for three quarters of its maximum health, for player %i",
+    (owner) => {
+      const { state, drone, add, attack } = encounter(owner);
+      const grenadier = add("grenadier", tileCenter(18, 11));
+      expect(attack(grenadier)).toEqual({ ok: true });
+      step(state);
+      advance(state, 15);
+      // ceil(140 × 0.75) = 105
+      expect(grenadier.health).toBe(grenadier.maxHealth - 105);
+      expect(state.entities.some((e) => e.id === drone.id)).toBe(false);
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "splashes a Grenadier next to an infantry target for half of its maximum health, for player %i",
+    (owner) => {
+      const { state, add, attack } = encounter(owner);
+      const target = add("soldier", tileCenter(18, 11));
+      const grenadier = add("grenadier", tileCenter(19, 11));
+      expect(attack(target)).toEqual({ ok: true });
+      step(state);
+      advance(state, 15);
+      expect(target.health).toBe(27); // ceil(110 × 0.75) = 83
+      // ceil(140 × 0.5) = 70
+      expect(grenadier.health).toBe(grenadier.maxHealth - 70);
+      expect(
+        state.events.some(
+          (e) => e.type === "drone-splash-hit" && e.entityId !== undefined,
+        ),
+      ).toBe(true);
+    },
+  );
 });
 
 describe("the Machine Gunner is infantry for the Drone (#253)", () => {
