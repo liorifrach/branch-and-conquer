@@ -14,6 +14,7 @@ import {
 } from "@bac/content";
 import {
   baseBlastAvailability,
+  canTraverseElevation,
   chargingBaseBlasts,
   distance,
   isUnit,
@@ -74,6 +75,26 @@ const clampTo = (state: GameState, point: Point): Point => {
   };
 };
 
+/**
+ * Whether a ground unit can walk the straight line from `from` to `to`
+ * without climbing a step of elevation that has no ramp, sampled every
+ * quarter tile. Off such a line the walk goes around high ground and can
+ * take too long to get out of the zone.
+ */
+function straightWay(state: GameState, from: Point, to: Point): boolean {
+  const samples = Math.ceil((distance(from, to) / TILE) * 4);
+  let lastX = Math.floor(from.x / TILE),
+    lastY = Math.floor(from.y / TILE);
+  for (let i = 1; i <= samples; i++) {
+    const x = Math.floor((from.x + ((to.x - from.x) * i) / samples) / TILE),
+      y = Math.floor((from.y + ((to.y - from.y) * i) / samples) / TILE);
+    if (!canTraverseElevation(state, lastX, lastY, x, y)) return false;
+    lastX = x;
+    lastY = y;
+  }
+  return true;
+}
+
 /** Turns tried, in order, when the straight way out ends on blocked ground. */
 const TURNS = [0, 1, -1, 2, -2, 3, -3, 4, -4, 6, -6].map(
   (step) => (step * Math.PI) / 12,
@@ -82,7 +103,8 @@ const TURNS = [0, 1, -1, 2, -2, 3, -3, 4, -4, 6, -6].map(
 /**
  * A walkable point beyond the zone, straight away from its center through
  * the unit; a unit at the very center runs in the `away` direction. When
- * that point is a building, water or rock, it turns 15° at a time to
+ * that point is a building, water or rock, or the straight line to it
+ * climbs a cliff (see `straightWay`), it turns 15° at a time to
  * either side (up to 90°) before taking the nearest walkable tile, so the
  * order is never redirected to a spot by a building inside the zone.
  */
@@ -109,7 +131,8 @@ function escape(
     straight ??= point;
     if (
       distance(point, center) >= SAFE &&
-      walkable(state, Math.floor(point.x / TILE), Math.floor(point.y / TILE))
+      walkable(state, Math.floor(point.x / TILE), Math.floor(point.y / TILE)) &&
+      straightWay(state, unit, point)
     )
       return point;
   }

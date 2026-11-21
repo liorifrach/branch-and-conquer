@@ -6,6 +6,7 @@ import {
   DEFINITIONS,
 } from "@bac/content";
 import {
+  canTraverseElevation,
   createGame,
   distance,
   headquarters,
@@ -42,7 +43,10 @@ function redSiege() {
   const sentinels = [
     red("soldier", 2 * TILE, 0),
     red("soldier", 2 * TILE, TILE),
-    red("soldier", 0, BASE_BLAST_RADIUS - 300),
+    // Near the edge, north, where the way out is open ground. Due south the
+    // rear high-ground knoll starts right at the zone's edge, so a Sentinel
+    // there cannot get out in time (see "climbs a cliff" below).
+    red("soldier", 0, -(BASE_BLAST_RADIUS - 300)),
   ];
   const wallTank = red("tank", 0, 2 * TILE);
   const reinforcement = red("soldier", BASE_BLAST_RADIUS + 3 * TILE, 0);
@@ -133,13 +137,21 @@ describe("the opponent and the player's Base Blast", () => {
     const { state, hq, sentinels } = redSiege();
     const home = headquarters(state, 1)!;
     startBlast(state, 0, hq.id);
-    advance(state, BASE_BLAST_CHARGE_TICKS + 900, [1]);
-    // Before the first wave (1:30) they wait in front of their base.
-    expect(state.tick).toBeLessThan(1800);
+    advance(state, BASE_BLAST_CHARGE_TICKS, [1]);
+    // Before the first wave (1:30) every survivor comes back in front of its
+    // base. Once there, the opponent may send one out again to take a vantage
+    // point near its base, so each is checked when it arrives, not at the end.
     const survivors = sentinels.filter((unit) => state.entities.includes(unit));
     expect(survivors.length).toBeGreaterThan(0);
-    for (const sentinel of survivors)
-      expect(distance(sentinel, home), `${sentinel.id}`).toBeLessThan(6 * TILE);
+    const cameHome = new Set<number>();
+    while (state.tick < 1800 - 1) {
+      advance(state, 1, [1]);
+      for (const sentinel of survivors)
+        if (distance(sentinel, home) < 6 * TILE) cameHome.add(sentinel.id);
+    }
+    expect([...cameHome].sort((a, b) => a - b)).toEqual(
+      survivors.map((sentinel) => sentinel.id).sort((a, b) => a - b),
+    );
     // At the wave the opponent sends the same survivors back at the base:
     // pressure returns. (The decision is checked, since group orders can
     // leave some units of a large group without a formation slot.)
@@ -290,7 +302,58 @@ describe("a crowded or blocked way out of the zone", () => {
     expect(walkable(state, ...tile(order.destination))).toBe(true);
     expect(distance(order.destination, hq)).toBeGreaterThanOrEqual(safe);
   });
+
+  it("turns the escape aside when the straight way out climbs a cliff", () => {
+    const state = createGame();
+    const hq = headquarters(state, 0)!;
+    state.entities = state.entities.filter(
+      (e) => e.kind === "headquarters" || e.owner === 1,
+    );
+    // Due south of the blue headquarters, inside the zone.
+    const unit = spawnEntity(state, "soldier", 1, {
+      x: hq.x,
+      y: hq.y + BASE_BLAST_RADIUS - 300,
+    });
+    const tile = (p: { x: number; y: number }) =>
+      [Math.floor(p.x / TILE), Math.floor(p.y / TILE)] as const;
+    const safe = BASE_BLAST_RADIUS + 2 * TILE;
+    // The straight escape point is open ground, but the rear high-ground
+    // knoll stands between it and the unit, with its ramp off to the side:
+    // the walk there goes around the knoll and is too long to get out.
+    const straight = { x: hq.x, y: hq.y + safe + TILE };
+    expect(walkable(state, ...tile(straight))).toBe(true);
+    expect(climbsACliff(state, unit, straight)).toBe(true);
+    startBlast(state, 0, hq.id);
+    advance(state, REACTION_TICKS);
+    const [order] = baseBlastRetreat(state, 1)!;
+    expect(order?.type).toBe("move");
+    if (order?.type !== "move") return;
+    expect(order.entityIds).toEqual([unit.id]);
+    expect(walkable(state, ...tile(order.destination))).toBe(true);
+    expect(distance(order.destination, hq)).toBeGreaterThanOrEqual(safe);
+    expect(climbsACliff(state, unit, order.destination)).toBe(false);
+  });
 });
+
+/**
+ * Whether the straight line from `from` to `to` crosses a step of elevation
+ * that ground units cannot walk (no ramp), sampled every quarter tile.
+ */
+function climbsACliff(
+  state: GameState,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+): boolean {
+  const samples = Math.ceil((distance(from, to) / TILE) * 4);
+  let last = [Math.floor(from.x / TILE), Math.floor(from.y / TILE)] as const;
+  for (let i = 1; i <= samples; i++) {
+    const x = Math.floor((from.x + ((to.x - from.x) * i) / samples) / TILE),
+      y = Math.floor((from.y + ((to.y - from.y) * i) / samples) / TILE);
+    if (!canTraverseElevation(state, last[0], last[1], x, y)) return true;
+    last = [x, y];
+  }
+  return false;
+}
 
 /**
  * Blue besieges the red headquarters with `count` Sentinels inside its
