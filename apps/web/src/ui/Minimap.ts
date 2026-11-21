@@ -35,10 +35,25 @@ export class Minimap {
     private readonly canvas: HTMLCanvasElement,
     private readonly camera: () => BattlefieldCamera | undefined,
     private readonly onOrder?: (destination: Point, queued: boolean) => void,
+    /**
+     * Offered a left-click first. Returns true when an armed targeting mode
+     * (attack move, patrol) took the click as its destination, in which case
+     * the camera does not move.
+     */
+    private readonly onTarget?: (
+      destination: Point,
+      queued: boolean,
+    ) => boolean,
   ) {
     this.context = canvas.getContext("2d")!;
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     canvas.addEventListener("pointerdown", (e) => {
+      if (
+        e.button === 0 &&
+        this.terrainMap &&
+        this.onTarget?.(this.toWorld(e, this.terrainMap), e.shiftKey)
+      )
+        return;
       if (e.button === 0) {
         this.dragging = true;
         canvas.setPointerCapture(e.pointerId);
