@@ -40,12 +40,13 @@ describe("side-view sprite mirroring", () => {
     expect(facesWest(Math.PI - edge + 0.01, false)).toBe(true);
   });
 
-  it("applies to the Artillery and the standing Grenadier figure", () => {
+  it("applies to the side-view artwork of the Artillery and the Gunboat, and the standing Grenadier figure", () => {
     const sideViews = Object.entries(PRESENTATION)
       .filter(([, presentation]) => presentation.sideView)
-      .map(([kind]) => kind);
+      .map(([kind]) => kind)
+      .sort();
     // The Grenadier has no directional sheet: rotating its upright drawing
     // made it look like it was lying down when it faced up, down or left.
-    expect(sideViews).toEqual(["artillery", "grenadier"]);
+    expect(sideViews).toEqual(["artillery", "grenadier", "gunboat"]);
   });
 });

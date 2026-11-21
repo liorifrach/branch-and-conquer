@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFINITIONS, UNIT_KINDS, tileCenter } from "@bac/content";
+import { DEFINITIONS, UNIT_KINDS, domainOf, tileCenter } from "@bac/content";
 import {
   createGame,
   headquarters,
@@ -20,9 +20,12 @@ const tile = ({ x, y }: Entity) => [Math.floor(x / TILE), Math.floor(y / TILE)];
  * hovers over or beside it with its formation spread instead, so it is left
  * out here and covered in aircraft.test.ts.
  */
+// Ships sail on water and never meet a building on land.
 const GROUND_COMBAT_KINDS = UNIT_KINDS.filter(
   (kind) =>
-    DEFINITIONS[kind].behavior === "combat" && layerOf(kind) === "ground",
+    DEFINITIONS[kind].behavior === "combat" &&
+    layerOf(kind) === "ground" &&
+    domainOf(kind) === "ground",
 );
 
 function scenario(owner: PlayerId = 0) {
