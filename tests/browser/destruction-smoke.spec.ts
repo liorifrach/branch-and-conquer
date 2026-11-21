@@ -39,12 +39,13 @@ async function capture(
   name: string,
   at: { x: number; y: number },
 ) {
-  const clip = await page.evaluate(async (at) => {
+  const framed = await page.evaluate(async (at) => {
     const path = "/src/game/create-renderer.ts";
     const { battle } = (await import(
       /* @vite-ignore */ path
     )) as typeof import("../../apps/web/src/game/create-renderer");
     const camera = battle.cameras.main;
+    const restore = { x: camera.scrollX, y: camera.scrollY };
     const rect = document.getElementById("game")!.getBoundingClientRect();
     const width = Math.min(360, rect.width);
     const height = Math.min(260, rect.height);
@@ -67,20 +68,40 @@ async function capture(
     );
     const drawn = project();
     return {
-      x: Math.max(rect.left, Math.min(drawn.x - width / 2, rect.right - width)),
-      y: Math.max(
-        rect.top,
-        Math.min(drawn.y - height / 2, rect.bottom - height),
-      ),
-      width,
-      height,
+      clip: {
+        x: Math.max(
+          rect.left,
+          Math.min(drawn.x - width / 2, rect.right - width),
+        ),
+        y: Math.max(
+          rect.top,
+          Math.min(drawn.y - height / 2, rect.bottom - height),
+        ),
+        width,
+        height,
+      },
+      restore,
     };
   }, at);
-  await page.screenshot({
-    path: info.outputPath(name),
-    clip,
-    style: "#paused-banner { visibility: hidden; }",
-  });
+  try {
+    await page.screenshot({
+      path: info.outputPath(name),
+      clip: framed.clip,
+      style: "#paused-banner { visibility: hidden; }",
+    });
+  } finally {
+    // Framing a photo must not put the next native wheel/click under an overlay.
+    await page.evaluate(async (scroll) => {
+      const path = "/src/game/create-renderer.ts";
+      const { battle } = (await import(
+        /* @vite-ignore */ path
+      )) as typeof import("../../apps/web/src/game/create-renderer");
+      battle.cameras.main.setScroll(scroll.x, scroll.y);
+      await new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      );
+    }, framed.restore);
+  }
 }
 
 test("a destroyed Tank and airstrike impacts leave smoke that outlasts their events", async ({
@@ -143,13 +164,36 @@ test("a destroyed Tank and airstrike impacts leave smoke that outlasts their eve
   ]);
   await capture(page, info, "smoke-tank.png", wreck);
 
-  // Zoomed out, as the maintainer asked.
+  // Zoomed out, as the maintainer asked. Screen distance between two fixed
+  // world entities measures scale independently of camera translation.
+  const screenSpan = () =>
+    page.evaluate(
+      ([first, second]) => {
+        const game = window.__BAC__!;
+        const a = game.screenPoint(first)!;
+        const b = game.screenPoint(second)!;
+        return Math.hypot(a.x - b.x, a.y - b.y);
+      },
+      [hq.id, sentinel.id] as const,
+    );
+  const beforeZoom = await screenSpan();
+  expect(beforeZoom).toBeGreaterThan(0);
   const center = await page.evaluate(
     (id) => window.__BAC__!.screenPoint(id)!,
     sentinel.id,
   );
   await page.mouse.move(center.x, center.y);
   for (let step = 0; step < 5; step++) await page.mouse.wheel(0, 200);
+  await expect.poll(screenSpan).toBeLessThan(beforeZoom);
+  const afterZoom = await screenSpan();
+  await info.attach("smoke-native-zoom", {
+    body: JSON.stringify({
+      beforeZoom,
+      afterZoom,
+      ratio: afterZoom / beforeZoom,
+    }),
+    contentType: "application/json",
+  });
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   await capture(page, info, "smoke-tank-zoomed-out.png", wreck);
 
