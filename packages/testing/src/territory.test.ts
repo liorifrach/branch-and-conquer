@@ -16,8 +16,11 @@ import type {
 import {
   captureRate,
   createGame,
+  hashState,
   headquarters,
   isCoreTile,
+  restore,
+  serialize,
   spawnEntity,
   startTerritory,
   step,
@@ -335,5 +338,58 @@ describe("territory capture", () => {
       updateTerritory(b);
     }
     expect(b.territory).toEqual(a.territory);
+  });
+});
+
+describe("territory snapshots", () => {
+  /** Mid-capture: a blue soldier has pushed a neutral tile part of the way. */
+  function midCapture(): { state: GameState; i: number } {
+    const state = battlefield();
+    const { x, y } = midline(state);
+    passive(state, "soldier", 0, x, y);
+    step(state);
+    const i = index(state, x, y);
+    expect(state.territory!.progress[i]).not.toBe(0);
+    return { state, i };
+  }
+
+  it("a snapshot taken mid-capture continues identically", () => {
+    const { state } = midCapture();
+    const copy = restore(serialize(state));
+    for (let t = 0; t < 200; t++) {
+      step(state);
+      step(copy);
+    }
+    expect(hashState(copy)).toBe(hashState(state));
+  });
+
+  it("a snapshot without territory gets the starting territory", () => {
+    const snapshot = JSON.parse(serialize(createGame())) as GameState;
+    delete snapshot.territory;
+    const restored = restore(JSON.stringify(snapshot));
+    expect(restored.territory).toEqual(startTerritory(restored));
+  });
+
+  it("invalid territory is rejected", () => {
+    const corrupt = (change: (state: GameState) => void) => {
+      const { state } = midCapture();
+      change(state);
+      return () => restore(serialize(state));
+    };
+    expect(corrupt((s) => s.territory!.owner.pop())).toThrow(
+      "Invalid territory",
+    );
+    expect(corrupt((s) => (s.territory!.owner[0] = 2))).toThrow(
+      "Invalid territory",
+    );
+    expect(corrupt((s) => (s.territory!.progress[0] = 1.5))).toThrow(
+      "Invalid territory",
+    );
+    expect(
+      corrupt((s) => (s.territory!.progress[0] = TERRITORY.enemyThreshold)),
+    ).toThrow("Invalid territory");
+    expect(corrupt((s) => (s.territory = { owner: [], progress: [] }))).toThrow(
+      "Invalid territory",
+    );
   });
 });
