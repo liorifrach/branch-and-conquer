@@ -60,6 +60,12 @@ export interface EconomyRow {
   regainedTick: number | null;
   /** First tick after regainedTick a blue Harvester took crystals there, or null. */
   harvestAgainTick: number | null;
+  /**
+   * Crystals loads blue took at the deposit while red owned its tile. A
+   * delivery alone does not show where or when it was loaded, so this counts
+   * the pickups themselves (maintainer's diagnostic on #365).
+   */
+  pickupsWhileHostile: number;
   /** Ticks during which blue had no route back (sampled every 20 ticks). */
   routeBlockedTicks: number;
   /** Whether blue had a route back at the end. */
@@ -254,6 +260,7 @@ function run(
     disconnectedTick: number | null = null,
     reconnectedTick: number | null = null,
     incomeWhileLost = 0,
+    pickupsWhileHostile = 0,
     routeBlockedTicks = 0;
   // Held ground: a way back means reaching the edge of the red disc.
   const edge = scenario === "held-ground" ? HELD_RADIUS + 1 : 0;
@@ -275,6 +282,7 @@ function run(
         reliefTarget,
       );
     const gatheredBefore = state.players[0].gathered;
+    const hostile = redOwned();
     step(state, undefined, rules);
     const tick = state.tick;
     if (lostTick !== null && regainedTick === null)
@@ -282,6 +290,16 @@ function run(
     if (lostTick === null && redOwned()) lostTick = tick;
     else if (lostTick !== null && regainedTick === null && !redOwned())
       regainedTick = tick;
+    const pickedUp = state.events.some(
+      (e) =>
+        e.type === "crystal-pickup" &&
+        e.owner === 0 &&
+        e.tick === tick - 1 &&
+        e.to.x === deposit.x &&
+        e.to.y === deposit.y,
+    );
+    // Ownership before this step's update: the tile was hostile when loaded.
+    if (pickedUp && hostile) pickupsWhileHostile++;
     if (
       regainedTick !== null &&
       harvestAgainTick === null &&
@@ -314,6 +332,7 @@ function run(
     restriction,
     income: [state.players[0].gathered, state.players[1].gathered],
     incomeWhileLost,
+    pickupsWhileHostile,
     lostTick,
     regainedTick,
     harvestAgainTick,
@@ -338,13 +357,13 @@ export function runEconomyExperiment(
 
 export function economyTable(rows: EconomyRow[]): string {
   const header =
-    "| Scenario | Map | Restriction | Income blue/red | Blue income while lost | Lost | Regained | Harvests again | No route back (ticks) | Route back at end | Disconnected | Reconnected |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |";
+    "| Scenario | Map | Restriction | Income blue/red | Blue income while lost | Blue loads while hostile | Lost | Regained | Harvests again | No route back (ticks) | Route back at end | Disconnected | Reconnected |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |";
   const t = (v: number | null) => (v === null ? "—" : String(v));
   return [
     header,
     ...rows.map(
       (r) =>
-        `| ${r.scenario} | ${r.map} | ${r.restriction ? "on" : "off"} | ${r.income.join(" / ")} | ${r.incomeWhileLost} | ${t(r.lostTick)} | ${t(r.regainedTick)} | ${t(r.harvestAgainTick)} | ${r.routeBlockedTicks} | ${r.routeBackAtEnd ? "yes" : "no"} | ${t(r.disconnectedTick)} | ${t(r.reconnectedTick)} |`,
+        `| ${r.scenario} | ${r.map} | ${r.restriction ? "on" : "off"} | ${r.income.join(" / ")} | ${r.incomeWhileLost} | ${r.pickupsWhileHostile} | ${t(r.lostTick)} | ${t(r.regainedTick)} | ${t(r.harvestAgainTick)} | ${r.routeBlockedTicks} | ${r.routeBackAtEnd ? "yes" : "no"} | ${t(r.disconnectedTick)} | ${t(r.reconnectedTick)} |`,
     ),
   ].join("\n");
 }

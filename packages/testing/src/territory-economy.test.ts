@@ -68,4 +68,18 @@ describe("territory economy experiment", () => {
     }
     expect(runEconomyExperiment({ maxTicks: 600 })).toEqual(rows);
   });
+
+  it("with the restriction blue never loads crystals at the deposit while red owns it", () => {
+    const rows = runEconomyExperiment({ maxTicks: 3000 });
+    for (const row of rows.filter((r) => r.restriction))
+      expect(row.pickupsWhileHostile, `${row.scenario}/${row.map}`).toBe(0);
+    expect(
+      rows.some(
+        (r) =>
+          r.scenario === "held-ground" &&
+          !r.restriction &&
+          r.pickupsWhileHostile > 0,
+      ),
+    ).toBe(true);
+  });
 });
