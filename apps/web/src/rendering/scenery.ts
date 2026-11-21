@@ -27,7 +27,7 @@ export interface SceneryPiece {
  * is the point mirror, so neither side looks different.
  */
 const VERDANT_DIVIDE_BLUE: readonly SceneryPiece[] = [
-  { kind: "crater", tileX: 36, tileY: 40, angle: 0 },
+  { kind: "crater", tileX: 37, tileY: 40, angle: 0 },
   { kind: "wreck", tileX: 40, tileY: 38, angle: 0.5 },
   { kind: "crater", tileX: 12, tileY: 22, angle: 0 },
   { kind: "wreck", tileX: 14, tileY: 20, angle: -1.1 },
