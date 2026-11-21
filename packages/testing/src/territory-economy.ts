@@ -86,14 +86,16 @@ const HELD_RADIUS = 3;
 const SAMPLE_TICKS = 20;
 
 /**
- * Whether blue can walk from its headquarters to `target` without crossing
- * ground red owns: a 4-neighbour search over walkable tiles. Territory never
- * blocks movement; this asks whether a route back exists that does not pass
- * through enemy territory.
+ * Whether blue can walk from its headquarters to within `reach` tiles of
+ * `target` without crossing ground red owns: a 4-neighbour search over
+ * walkable tiles. Territory never blocks movement; this asks whether a way
+ * back to the contested ground exists that does not pass through enemy
+ * territory. With a reach, the target is the edge of red ground around it.
  */
 export function routeBack(
   state: Readonly<GameState>,
   target: { x: number; y: number },
+  reach = 0,
 ): boolean {
   const hq = headquarters(state, 0);
   if (!hq) return false;
@@ -107,9 +109,9 @@ export function routeBack(
   const queue = [startIndex];
   for (let head = 0; head < queue.length; head++) {
     const i = queue[head]!;
-    if (i === goal) return true;
     const x = i % width,
       y = Math.floor(i / width);
+    if ((x - target.x) ** 2 + (y - target.y) ** 2 <= reach * reach) return true;
     for (const [dx, dy] of [
       [1, 0],
       [-1, 0],
@@ -235,8 +237,12 @@ function run(
         if (dx * dx + dy * dy <= HELD_RADIUS * HELD_RADIUS)
           giveRed(tile.x + dx, tile.y + dy);
   } else {
+    // Cut where the corridor leaves blue's starting territory, so no other
+    // owned ground can reconnect the pocket around the cut.
+    const start = [...owner];
     const path = ownCorridor(state, 0, tile.x, tile.y);
-    reliefTarget = path[Math.floor(path.length / 2)]!;
+    const exit = path.findIndex(({ x, y }) => start[y * width + x] !== 0);
+    reliefTarget = path[Math.min(path.length - 1, exit + 1)]!;
     for (let dy = -1; dy <= 1; dy++)
       for (let dx = -1; dx <= 1; dx++)
         giveRed(reliefTarget.x + dx, reliefTarget.y + dy);
@@ -249,6 +255,8 @@ function run(
     reconnectedTick: number | null = null,
     incomeWhileLost = 0,
     routeBlockedTicks = 0;
+  // Held ground: a way back means reaching the edge of the red disc.
+  const edge = scenario === "held-ground" ? HELD_RADIUS + 1 : 0;
   const redOwned = () => owner[index] === 1;
   // Staged red ground counts as lost from the start.
   if (redOwned()) lostTick = 0;
@@ -297,7 +305,7 @@ function run(
       )
         reconnectedTick = tick;
     }
-    if (tick % SAMPLE_TICKS === 0 && !routeBack(state, tile))
+    if (tick % SAMPLE_TICKS === 0 && !routeBack(state, tile, edge))
       routeBlockedTicks += SAMPLE_TICKS;
   }
   return {
@@ -310,7 +318,7 @@ function run(
     regainedTick,
     harvestAgainTick,
     routeBlockedTicks,
-    routeBackAtEnd: routeBack(state, tile),
+    routeBackAtEnd: routeBack(state, tile, edge),
     disconnectedTick,
     reconnectedTick,
   };
@@ -319,7 +327,7 @@ function run(
 export function runEconomyExperiment(
   options: { maxTicks?: number } = {},
 ): EconomyRow[] {
-  const maxTicks = options.maxTicks ?? 6000;
+  const maxTicks = options.maxTicks ?? 12000;
   const rows: EconomyRow[] = [];
   for (const scenario of ["held-ground", "cut-off"] as const)
     for (const map of Object.keys(BATTLEFIELDS) as BattlefieldId[])

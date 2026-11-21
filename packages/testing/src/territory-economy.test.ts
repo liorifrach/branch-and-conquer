@@ -22,6 +22,23 @@ describe("territory economy experiment", () => {
     expect(routeBack(state, target)).toBe(true);
   });
 
+  it("routeBack with a reach succeeds at the edge of enemy ground around the target", () => {
+    const state = createGame();
+    state.entities = state.entities.filter((e) => e.kind === "headquarters");
+    const { width } = state.map;
+    state.map.terrain.fill(0);
+    state.territory!.owner.fill(-1);
+    const target = { x: 32, y: 24 };
+    // Red owns a disc of radius 3 around the target: the target itself is
+    // unreachable without crossing it, but its edge is not.
+    for (let dy = -3; dy <= 3; dy++)
+      for (let dx = -3; dx <= 3; dx++)
+        if (dx * dx + dy * dy <= 9)
+          state.territory!.owner[(target.y + dy) * width + target.x + dx] = 1;
+    expect(routeBack(state, target)).toBe(false);
+    expect(routeBack(state, target, 4)).toBe(true);
+  });
+
   it("routeBack is false, not an error, when nothing is walkable", () => {
     const state = createGame();
     state.map.terrain.fill(1);
