@@ -20,6 +20,11 @@ function updateHarvester(state: GameState, entity: Entity): void {
   }
 }
 
+/** A building that does not fight (a port) only counts down its construction. */
+function updateStationary(_state: GameState, entity: Entity): void {
+  if (entity.construction > 0) entity.construction--;
+}
+
 type UnitSystem = (
   state: GameState,
   entity: Entity,
@@ -31,7 +36,7 @@ const behaviors: Record<
 > = {
   combat: updateCombatUnit,
   harvest: updateHarvester,
-  stationary: () => {},
+  stationary: updateStationary,
   defense: updateDefense,
   intercept: updateInterceptor,
 };
