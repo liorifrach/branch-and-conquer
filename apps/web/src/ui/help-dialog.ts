@@ -10,6 +10,7 @@ import { BUILD_LABEL, REPOSITORY_URL } from "../build-info";
 import { bugReportUrl } from "../diagnostics";
 import { $, escapeHtml } from "./dom";
 import { openPausingDialog } from "./settings-dialog";
+import { unitRosterHtml } from "./unit-roster";
 
 const SNIPER = DEFINITIONS["sniper-tower"];
 const PORT = DEFINITIONS.port;
@@ -32,13 +33,8 @@ export function helpDialog(): string {
       <dt>Left click / drag</dt><dd>Select one / many units</dd>
       <dt>Double-click unit</dt><dd>Select all visible units of the same type</dd>
       <dt>Shift + select</dt><dd>Add units to your selection</dd>
-      <dt>Tank</dt><dd>A heavy armored unit. It costs more and takes longer to build than a Sentinel, but hits harder.</dd>
-      <dt>RPG soldier</dt><dd>Train infantry whose rockets hit enemy Tanks, Artillery and Harvesters, and buildings you order it to attack, but never infantry. Right-clicking enemy infantry with RPG soldiers selected sends them along with the rest of your selection without firing at it.</dd>
-      <dt>Grenadier</dt><dd>Train infantry whose grenades burst on the target and damage every enemy unit and building on the ground in the blast, never your own or anything flying. It reloads more slowly than a Sentinel, so use it against groups.</dd>
+      ${unitRosterHtml()}
       <dt>High ground &amp; vantage points</dt><dd>Units and defenses on high ground gain +1 tile range and +15% damage against lower targets, while uphill fire deals 20% less damage. Securing a hilltop Vantage Point grants +1 extra tile of range on that hill and lets you build Turrets and Sniper Towers within 3 tiles of the beacon.</dd>
-      <dt>Harvester 3000 Pro Max</dt><dd>A Heavy Harvester: it carries three loads per trip and its heavy armor halves rifle fire, but it is slow, costs more and fills up no faster than a Harvester. Use it for far crystal fields; Tanks and other cannons still beat it.</dd>
-      <dt>Artillery</dt><dd>Train a mobile siege gun to hit enemy units and buildings across the map, wherever one of your units or buildings currently sees them. Right-click an enemy to prioritize it.</dd>
-      <dt>Shielded Sentinel</dt><dd>A heavy combat unit with a one-use energy shield.</dd>
       <dt>Place mine</dt><dd>Select one Sentinel to place a mine hidden from the enemy on its tile for 50 credits. Keep mines more than three tiles from every vantage point. Each team can have four. The first enemy unit on the tile takes 45 damage and the mine disappears.</dd>
       <dt>Headquarters → Build Turret</dt><dd>Click open ground within 8 tiles of your headquarters (the ring shows the range; red means the site is blocked). The turret costs 270 credits, takes 12 seconds to build and cannot fire until finished. You can place one building every 20 seconds. Select a site under construction to cancel it for a refund of the unbuilt part. Units walk around buildings.</dd>
       <dt>Headquarters → Build Sniper Tower</dt><dd>Placed the same way. It costs ${SNIPER.cost} credits and takes ${SNIPER.buildTicks / TICKS_PER_SECOND} seconds to build. It fires one heavy shot every ${SNIPER.cooldown / TICKS_PER_SECOND} seconds at enemies up to ${SNIPER.range / TILE} tiles away; the ring on its platform fills until the next shot, and a group that rushes it while it reloads can destroy it.</dd>
@@ -73,7 +69,7 @@ export function helpDialog(): string {
       <dt>Space / Escape</dt><dd>Pause / clear selection</dd>
       </dl>
     </section>
-    <p>Your harvester collects crystals automatically and delivers them to headquarters. Spend credits on more harvesters, Sentinels, or Tanks. Tanks cost more and take longer to build, but hit far harder. Rifles deal only half damage to a Tank’s heavy armor, while cannons deal extra; the Almanac lists each piece’s weapon and armor.</p>
+    <p>Your harvester collects crystals automatically and delivers them to headquarters. Spend credits on more harvesters and troops; every unit you can train is listed above. Tanks cost more and take longer to build, but hit far harder. Rifles deal only half damage to a Tank’s heavy armor, while cannons deal extra; the Almanac lists each piece’s weapon and armor.</p>
     <p>Production is available from the command panel. The computer uses the same economy and unit rules. Destroy its headquarters to win.</p><p><strong>Survival</strong> (main menu): red has only its headquarters and no harvester. After one minute to build up, a wave arrives every minute: red is credited exactly that wave's price and produces it through the normal rules, then sends it at your headquarters. The top bar counts down to the next wave. Survive all three waves to win; in Survival the red headquarters cannot be destroyed.</p><p>Attach the diagnostic JSON to a bug report when useful. It contains game state, recent orders, and browser information. Review it before sharing.</p>
   </dialog>`;
 }
