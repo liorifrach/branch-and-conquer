@@ -25,6 +25,7 @@ export { serialize, restore, hashState } from "./serialization";
 export { isExplored, revealVision, seesTile } from "./systems/vision";
 export {
   captureRate,
+  depositOpenTo,
   isCoreTile,
   startTerritory,
   territoryOwner,
