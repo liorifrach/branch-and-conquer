@@ -138,6 +138,28 @@ test("terrain style defaults to Classic, switches whole map atomically, and pers
         mossRocks: images.filter((i) => i.texture.key === "moss-rocks").length,
         classicAndCrystals: images.filter((i) => i.texture.key === "terrain-3d")
           .length,
+        crystals: images
+          .filter(
+            (i) => i.texture.key === "terrain-3d" && Number(i.frame.name) >= 4,
+          )
+          .map((i) => ({
+            x: i.x,
+            y: i.y,
+            w: i.displayWidth,
+            h: i.displayHeight,
+            frame: String(i.frame.name),
+            visible: i.visible,
+          })),
+        trees: images
+          .filter((i) => i.texture.key.startsWith("terrain-tree-"))
+          .map((i) => ({
+            x: i.x,
+            y: i.y,
+            w: i.displayWidth,
+            h: i.displayHeight,
+            key: i.texture.key,
+            visible: i.visible,
+          })),
         groundFingerprint: samples.join(","),
       };
     });
@@ -146,6 +168,8 @@ test("terrain style defaults to Classic, switches whole map atomically, and pers
   const classicState = await inspectTerrain();
   expect(classicState.mossRocks).toBe(0);
   expect(classicState.classicAndCrystals).toBeGreaterThan(0);
+  expect(classicState.crystals.length).toBeGreaterThan(0);
+  expect(classicState.trees.length).toBeGreaterThan(0);
 
   await toggle.click();
   await expect(toggle).toHaveText("Terrain: Realistic");
@@ -154,6 +178,8 @@ test("terrain style defaults to Classic, switches whole map atomically, and pers
   expect(realisticState.classicAndCrystals).toBeLessThan(
     classicState.classicAndCrystals,
   );
+  expect(realisticState.crystals).toEqual(classicState.crystals);
+  expect(realisticState.trees).toEqual(classicState.trees);
   expect(realisticState.groundFingerprint).not.toBe(
     classicState.groundFingerprint,
   );
@@ -176,6 +202,8 @@ test("terrain style defaults to Classic, switches whole map atomically, and pers
   expect(backToClassic.classicAndCrystals).toBe(
     classicState.classicAndCrystals,
   );
+  expect(backToClassic.crystals).toEqual(classicState.crystals);
+  expect(backToClassic.trees).toEqual(classicState.trees);
   expect(backToClassic.groundFingerprint).toBe(classicState.groundFingerprint);
   const storedAfter = await page.evaluate(() =>
     localStorage.getItem("bac-settings"),

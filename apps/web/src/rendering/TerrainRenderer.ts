@@ -134,6 +134,8 @@ export class TerrainRenderer {
         const tile = map.terrain[y * map.width + x];
         if (tile === 1 && map.id !== "copper-spring") {
           if (style === "classic") {
+            // Consume the same jitter draw as Realistic so trees and crystals keep identical poses.
+            random();
             this.rocks.push(
               place(
                 (x + 0.5) * TILE_PIXELS,
