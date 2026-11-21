@@ -4,7 +4,10 @@
 // game can draw the spinning blades straight above the sprite's position at
 // every heading. The main blades are not part of the model: the game draws
 // them every frame (apps/web/src/rendering/helicopter.ts), so they spin
-// smoothly at any speed. `Heli_Paint` takes the team color.
+// smoothly at any speed. The tail blades are their own node, `Tail_Rotor`,
+// which the sheet hides so the game can spin them too; hidden, they still
+// count in the bake's fit, so the body's size and centre do not depend on
+// them. `Heli_Paint` takes the team color.
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,6 +26,10 @@ const PALETTE = {
 
 /** Height of the top of the rotor hub; the game draws the blades there. */
 export const HUB_HEIGHT = 0.92;
+/** Centre of the tail rotor (x to the side, y up, z along the body). */
+export const TAIL_HUB = [0.08, 0.66, -1.13];
+/** Reach of a tail blade from that centre. */
+export const TAIL_RADIUS = 0.19;
 
 /** An octagonal cross-section: half-width `w`, from `y0` up to `y1`. */
 function section(z, w, y0, y1, x = 0) {
@@ -71,7 +78,7 @@ function helicopter() {
     section(-0.2, 0.24, 0.14, 0.2),
     section(0.7, 0.2, 0.16, 0.22),
   ]);
-  // Tail boom, fin, stabilizer and the tail rotor.
+  // Tail boom, fin, stabilizer and the tail rotor's hub.
   b.loft("Heli_Paint", [
     section(-1.12, 0.05, 0.38, 0.47),
     section(-0.46, 0.12, 0.33, 0.5),
@@ -79,8 +86,6 @@ function helicopter() {
   b.box("Heli_Paint", [0, 0.64, -1.11], [0.05, 0.46, 0.22]);
   b.box("Heli_Dark", [0, 0.44, -0.98], [0.56, 0.03, 0.15]);
   b.cylinder("Dark_Steel", [0.06, -1.13], 0.03, 0.62, 0.7, 8);
-  b.box("Rotor", [0.08, 0.66, -1.13], [0.02, 0.38, 0.05]);
-  b.box("Rotor", [0.08, 0.66, -1.13], [0.02, 0.05, 0.38]);
 
   // Tandem canopy: the gunner in front, the pilot behind and higher.
   b.loft("Glass", [
@@ -126,7 +131,13 @@ function helicopter() {
   // Rotor mast and hub. The blades are drawn by the game.
   b.cylinder("Dark_Steel", [0, 0], 0.06, 0.62, HUB_HEIGHT - 0.06, 10);
   b.cylinder("Steel", [0, 0], 0.13, HUB_HEIGHT - 0.06, HUB_HEIGHT, 12);
-  return glb(b, PALETTE, "make-helicopter-model.mjs");
+
+  // The tail blades, in a vertical plane along the boom. Hidden in the sheet
+  // and drawn spinning by the game.
+  const tail = new Builder();
+  tail.box("Rotor", TAIL_HUB, [0.02, TAIL_RADIUS * 2, 0.05]);
+  tail.box("Rotor", TAIL_HUB, [0.02, 0.05, TAIL_RADIUS * 2]);
+  return glb(b, PALETTE, "make-helicopter-model.mjs", { Tail_Rotor: tail });
 }
 
 await writeFile(path.join(here, "attack-helicopter.glb"), helicopter());

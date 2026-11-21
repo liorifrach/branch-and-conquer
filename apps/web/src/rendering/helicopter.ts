@@ -2,11 +2,16 @@ import type Phaser from "phaser";
 import type { Entity, FallingWreck, GameState } from "@bac/shared";
 import { altitudeOf, PRESENTATION } from "../art/presentation";
 import { directionFrame, entitySheet, sheetTexture } from "../art/units3d";
-import { HELICOPTER_ROTOR } from "../art/units3d/helicopter-rotor";
+import {
+  HELICOPTER_ROTOR,
+  tailRotorPlacement,
+} from "../art/units3d/helicopter-rotor";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 
 /** Main rotor turn per tick, in radians: about three turns a second. */
 const MAIN_ROTOR_SPEED = 0.95;
+/** Tail rotors turn faster than the main rotor. */
+const TAIL_ROTOR_SPEED = 1.6;
 /** Rotor wash rings expand and fade over this many ticks. */
 const WASH_TICKS = 24;
 
@@ -71,6 +76,53 @@ export function drawRotors(
 }
 
 /**
+ * The spinning tail rotor at the tail hub of the frame actually shown
+ * (`facing` rounded to the sheet's 16 headings). Its blades turn in a
+ * vertical plane along the boom, so it reads as a small disc from the side and
+ * a short upright blur from nose or tail. Like the main rotor, it stands
+ * still with reduced motion.
+ */
+export function drawTailRotor(
+  g: Phaser.GameObjects.Graphics,
+  x: number,
+  y: number,
+  displaySize: number,
+  facing: number,
+  spin: number,
+  reduced: boolean,
+): void {
+  const { hub, along, up } = tailRotorPlacement(directionFrame(facing));
+  const cx = x + hub.x * displaySize,
+    cy = y + hub.y * displaySize;
+  const reach = (a: number) => ({
+    x: (along.x * Math.cos(a) + up.x * Math.sin(a)) * displaySize,
+    y: (along.y * Math.cos(a) + up.y * Math.sin(a)) * displaySize,
+  });
+  g.fillStyle(0xd8e2d4, reduced ? 0.12 : 0.22);
+  g.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const r = reach((i / 16) * Math.PI * 2);
+    if (i === 0) g.moveTo(cx + r.x, cy + r.y);
+    else g.lineTo(cx + r.x, cy + r.y);
+  }
+  g.closePath();
+  g.fillPath();
+  const width = Math.max(1, displaySize * 0.014);
+  const angle = reduced ? Math.PI / 4 : spin;
+  for (const [lag, alpha] of reduced
+    ? ([[0, 0.9]] as const)
+    : ([
+        [0.5, 0.2],
+        [0, 0.9],
+      ] as const))
+    for (let blade = 0; blade < 2; blade++) {
+      const r = reach(angle - lag + (blade * Math.PI) / 2);
+      g.lineStyle(width, 0x15191b, alpha);
+      g.lineBetween(cx - r.x, cy - r.y, cx + r.x, cy + r.y);
+    }
+}
+
+/**
  * Dust blown outwards under a flying helicopter: rings that expand from its
  * shadow and fade. Drawn on the ground layer; nothing with reduced motion.
  */
@@ -130,6 +182,16 @@ export class HelicopterRotors {
       // turn over the fire and smoke.
       .setDepth(sprite.depth + 0.03)
       .setAlpha(sprite.alpha);
+    // The tail rotor first: the main blades sweep over the tail.
+    drawTailRotor(
+      layer,
+      sprite.x,
+      sprite.y,
+      sprite.displayHeight,
+      entity.facing,
+      rotorSpin(entity.id, time) * TAIL_ROTOR_SPEED,
+      reduced,
+    );
     drawRotors(
       layer,
       rotorHub(sprite.x, sprite.y, sprite.displayHeight),
@@ -216,8 +278,8 @@ export class FallingWrecks {
       // It drops slowly at first and faster near the ground.
       const height = lift * (1 - p * p);
       const y = groundY - height;
-      // The tail rotor is gone: the body spins, faster and faster, shown by
-      // turning through the baked headings.
+      // The tail rotor is gone (none is drawn on a wreck): the body spins,
+      // faster and faster, shown by turning through the baked headings.
       const spin = reduced ? 0 : p * p * Math.PI * 5;
       const radius = PRESENTATION[wreck.kind].selectionRadius;
       ground.fillStyle(0x06100e, 0.35 + 0.3 * p);
