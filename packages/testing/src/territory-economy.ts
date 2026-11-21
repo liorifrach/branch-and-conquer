@@ -14,8 +14,8 @@ import type {
 import {
   connectedTerritory,
   createGame,
-  depositOpenTo,
   headquarters,
+  isOwnable,
   spawnEntity,
   step,
   submitCommand,
@@ -26,31 +26,37 @@ import { ownCorridor } from "./territory-helpers";
 
 /**
  * Paired economic validation of the harvesting restriction (#365), as the
- * maintainer asked: the same seed, staged forces and reinforcement ticks,
+ * maintainer asked: the same seed, staged ground and reinforcement ticks,
  * run once with the restriction and once without it.
  *
- * - `contested-deposit`: a red squad takes a neutral deposit blue harvests;
- *   a blue relief arrives at tick 1800 to take it back.
- * - `cut-off`: blue owns a corridor from its headquarters to that deposit;
- *   the red squad sits on the corridor's middle, so the deposit stays blue
- *   but is cut off until the relief reconnects it.
+ * The restriction matters when ground taken earlier stays enemy-owned with
+ * no army on it (ownership persists), so both scenarios stage red ground
+ * rather than a red army, which would simply kill the Harvesters and measure
+ * the fight instead:
  *
- * Harvest orders are given only at tick 0, while the deposit is neutral:
- * command validation always uses the shipped rules, so a later order to an
- * enemy deposit would be refused in both conditions alike.
+ * - `held-ground`: red owns the ground around a neutral deposit blue wants
+ *   to harvest; a blue relief arrives at tick 1800 to take it back.
+ * - `cut-off`: blue owns a corridor from its headquarters to that deposit,
+ *   and red owns a strip across the corridor's middle, so the deposit stays
+ *   blue but is cut off until the relief reconnects it.
+ *
+ * Blue's home deposit starts depleted, so the contested deposit is its
+ * natural next field. Harvest orders are given at tick 0, before red ground
+ * is staged: command validation always uses the shipped rules, so a later
+ * order to an enemy deposit would be refused in both conditions alike.
  */
 
 export interface EconomyRow {
-  scenario: "contested-deposit" | "cut-off";
+  scenario: "held-ground" | "cut-off";
   map: BattlefieldId;
   restriction: boolean;
   /** Crystals delivered by each side over the run. */
   income: [number, number];
-  /** Blue's income while the deposit was closed to it. */
+  /** Blue's income while red owned the deposit's tile. */
   incomeWhileLost: number;
-  /** First tick the contested deposit was closed to blue, or null. */
+  /** First tick red owned the deposit's tile (0 when staged), or null. */
   lostTick: number | null;
-  /** First tick it was open to blue again after lostTick, or null. */
+  /** First tick red no longer owned it after lostTick, or null. */
   regainedTick: number | null;
   /** First tick after regainedTick a blue Harvester took crystals there, or null. */
   harvestAgainTick: number | null;
@@ -63,14 +69,20 @@ export interface EconomyRow {
   reconnectedTick: number | null;
 }
 
-/** The contested deposit: neutral at the start and nearer the blue HQ. */
+/**
+ * The contested deposit: the neutral field nearest the blue headquarters, so
+ * losing it is a real loss (with a farther one, a closed deposit only sends
+ * the Harvesters to a nearer field).
+ */
 const CONTESTED: Record<BattlefieldId, number> = {
-  "verdant-divide": 3,
+  "verdant-divide": 7,
   "copper-spring": 4,
 };
 /** Each side's home deposit. */
 const HOME: Record<PlayerId, number> = { 0: 1, 1: 2 };
 const RELIEF_TICK = 1800;
+/** Radius, in tiles, of the red ground staged around the contested deposit. */
+const HELD_RADIUS = 3;
 const SAMPLE_TICKS = 20;
 
 /**
@@ -193,7 +205,8 @@ function run(
   };
   const index = tile.y * state.map.width + tile.x;
 
-  // Blue: two Harvesters on the contested deposit and two guards there.
+  // Blue's home field is spent, so the contested deposit is the next one.
+  state.map.deposits.find((d) => d.id === HOME[0])!.amount = 0;
   order(
     state,
     0,
@@ -201,8 +214,7 @@ function run(
     spawnAt(state, 0, repeat("harvester", 2), rally(0)),
     deposit.id,
   );
-  spawnAt(state, 0, repeat("soldier", 2), tile);
-  // Red: two Harvesters at home and a squad for the deposit or the corridor.
+  // Red keeps harvesting at home; its ground near the deposit has no army.
   order(
     state,
     1,
@@ -210,18 +222,25 @@ function run(
     spawnAt(state, 1, repeat("harvester", 2), rally(1)),
     HOME[1],
   );
-  let squadTarget = tile;
-  if (scenario === "cut-off") {
+  const { width, height } = state.map;
+  const owner = state.territory!.owner;
+  const giveRed = (x: number, y: number) => {
+    if (x >= 0 && y >= 0 && x < width && y < height && isOwnable(state, x, y))
+      owner[y * width + x] = 1;
+  };
+  let reliefTarget = tile;
+  if (scenario === "held-ground") {
+    for (let dy = -HELD_RADIUS; dy <= HELD_RADIUS; dy++)
+      for (let dx = -HELD_RADIUS; dx <= HELD_RADIUS; dx++)
+        if (dx * dx + dy * dy <= HELD_RADIUS * HELD_RADIUS)
+          giveRed(tile.x + dx, tile.y + dy);
+  } else {
     const path = ownCorridor(state, 0, tile.x, tile.y);
-    squadTarget = path[Math.floor(path.length / 2)]!;
+    reliefTarget = path[Math.floor(path.length / 2)]!;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++)
+        giveRed(reliefTarget.x + dx, reliefTarget.y + dy);
   }
-  order(
-    state,
-    1,
-    "attack-move",
-    spawnAt(state, 1, [...repeat("soldier", 6), "tank"], rally(1)),
-    squadTarget,
-  );
 
   let lostTick: number | null = null,
     regainedTick: number | null = null,
@@ -230,7 +249,9 @@ function run(
     reconnectedTick: number | null = null,
     incomeWhileLost = 0,
     routeBlockedTicks = 0;
-  const closed = () => !depositOpenTo(state, 0, deposit, rules);
+  const redOwned = () => owner[index] === 1;
+  // Staged red ground counts as lost from the start.
+  if (redOwned()) lostTick = 0;
   while (state.tick < maxTicks && state.outcome === "playing") {
     if (state.tick === RELIEF_TICK)
       order(
@@ -243,15 +264,15 @@ function run(
           [...repeat("soldier", 8), ...repeat("tank", 2)],
           rally(0),
         ),
-        squadTarget,
+        reliefTarget,
       );
     const gatheredBefore = state.players[0].gathered;
     step(state, undefined, rules);
     const tick = state.tick;
     if (lostTick !== null && regainedTick === null)
       incomeWhileLost += state.players[0].gathered - gatheredBefore;
-    if (lostTick === null && closed()) lostTick = tick;
-    else if (lostTick !== null && regainedTick === null && !closed())
+    if (lostTick === null && redOwned()) lostTick = tick;
+    else if (lostTick !== null && regainedTick === null && !redOwned())
       regainedTick = tick;
     if (
       regainedTick !== null &&
@@ -300,7 +321,7 @@ export function runEconomyExperiment(
 ): EconomyRow[] {
   const maxTicks = options.maxTicks ?? 6000;
   const rows: EconomyRow[] = [];
-  for (const scenario of ["contested-deposit", "cut-off"] as const)
+  for (const scenario of ["held-ground", "cut-off"] as const)
     for (const map of Object.keys(BATTLEFIELDS) as BattlefieldId[])
       for (const restriction of [true, false])
         rows.push(run(scenario, map, restriction, maxTicks));
