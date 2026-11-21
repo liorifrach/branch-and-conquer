@@ -58,7 +58,7 @@ let contentText: string | undefined;
  * matches played under other rules.
  */
 export function rulesetId(
-  map: Pick<Battlefield, "width" | "height" | "id">,
+  map: Pick<Battlefield, "width" | "height" | "id" | "generatorVersion">,
 ): string {
   // Map metadata is represented separately below. Keep existing records for
   // Verdant Divide when the catalog or art for another map changes.
@@ -69,13 +69,20 @@ export function rulesetId(
       case "COPPER_MESA":
       case "TERRAIN_ROCK":
       case "TERRAIN_WATER":
+      case "RANDOM_MAP_VERSION":
         return undefined;
       default:
         return value;
     }
   });
+  const versionSuffix =
+    map.id === "random" && map.generatorVersion
+      ? `:v${map.generatorVersion}`
+      : "";
   const mapKey =
-    map.id && map.id !== content.DEFAULT_BATTLEFIELD ? `|${map.id}` : "";
+    map.id && map.id !== content.DEFAULT_BATTLEFIELD
+      ? `|${map.id}${versionSuffix}`
+      : "";
   return fingerprint(`${contentText}|${map.width}x${map.height}${mapKey}`);
 }
 
@@ -124,7 +131,9 @@ export function parseRecords(raw: unknown): MatchRecord[] {
 
 /** The record of a finished match, read from its final state. */
 export function recordOf(state: GameState): MatchRecord | undefined {
-  if (state.outcome === "playing") return undefined;
+  // Survival matches are not skirmish records (issue #230).
+  if (state.outcome === "playing" || state.mode === "survival")
+    return undefined;
   const side = ({ gathered, produced, lost }: SideRecord) => ({
     gathered,
     produced,

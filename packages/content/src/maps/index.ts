@@ -25,7 +25,7 @@ export interface BattlefieldEntry {
 export const BATTLEFIELDS: Readonly<Record<BattlefieldId, BattlefieldEntry>> = {
   "verdant-divide": {
     name: "Verdant Divide",
-    create: createBattlefield,
+    create: () => createBattlefield(),
     headquarters: [
       [8, 37],
       [63, 10],
@@ -37,7 +37,7 @@ export const BATTLEFIELDS: Readonly<Record<BattlefieldId, BattlefieldEntry>> = {
   },
   "copper-spring": {
     name: "Copper Spring",
-    create: createCopperSpring,
+    create: () => createCopperSpring(),
     headquarters: [
       [5, 13],
       [34, 14],
@@ -49,7 +49,7 @@ export const BATTLEFIELDS: Readonly<Record<BattlefieldId, BattlefieldEntry>> = {
   },
   random: {
     name: "Randomly Generated Map",
-    create: createRandomBattlefield,
+    create: (seed?: number) => createRandomBattlefield(seed),
     headquarters: RANDOM_MAP_HEADQUARTERS,
     rally: RANDOM_MAP_RALLY,
   },

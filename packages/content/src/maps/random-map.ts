@@ -39,7 +39,12 @@ const CARDINAL_STEPS = [
   [-1, 0],
 ] as const;
 
-/** Pure 32-bit integer PRNG (mulberry32); deterministic across JS runtimes. */
+/**
+ * Pure 32-bit integer PRNG (mulberry32). Note that organic curves (lakes,
+ * rivers, forest blobs) use `Math.sin`/`Math.cos`/`Math.hypot`, so snapshots
+ * serialize the exact generated terrain rather than assuming cross-engine
+ * trigonometric bit-identity.
+ */
 function createRng(seed: number) {
   let state = seed >>> 0;
   const nextUint32 = (): number => {
@@ -271,6 +276,41 @@ export function verifyRandomBattlefield(map: Battlefield): {
       ok: false,
       reason: "Map lacks two meaningfully separate routes between bases",
     };
+
+  // 5. Ensure at least one valid 3x3-open mirrored supply-drop region exists in
+  // the central band (columns 20..51, >= 18 Chebyshev tiles from both HQs,
+  // >= 2 rows from edges, > 2 tiles from deposits) and is reachable.
+  const depTiles = deposits.map((d) => ({
+    x: Math.floor(d.x / TILE),
+    y: Math.floor(d.y / TILE),
+  }));
+  let supplyCount = 0;
+  for (let ty = 2; ty <= height - 3; ty++) {
+    for (let tx = 20; tx <= 51; tx++) {
+      if (!reachMap[ty * width + tx]) continue;
+      let clear3x3 = true;
+      for (let dy = -1; dy <= 1 && clear3x3; dy++) {
+        for (let dx = -1; dx <= 1 && clear3x3; dx++) {
+          clear3x3 = terrain[(ty + dy) * width + (tx + dx)] === TERRAIN_OPEN;
+        }
+      }
+      if (!clear3x3) continue;
+      if (
+        Math.max(Math.abs(tx - bhx), Math.abs(ty - bhy)) < 18 ||
+        Math.max(Math.abs(tx - rhx), Math.abs(ty - rhy)) < 18
+      )
+        continue;
+      if (
+        depTiles.some(
+          (d) => Math.max(Math.abs(d.x - tx), Math.abs(d.y - ty)) <= 2,
+        )
+      )
+        continue;
+      supplyCount++;
+    }
+  }
+  if (supplyCount < 10)
+    return { ok: false, reason: "Map lacks enough open mid-map supply sites" };
 
   return {
     ok: true,
@@ -694,7 +734,7 @@ function generateAttempt(seed: number, attempt: number): Battlefield {
 
 /**
  * Fallback deterministic corridor carving if every random attempt failed
- * playability verification (guarantees no 32-bit seed can ever fail).
+ * playability verification. Verified with `verifyRandomBattlefield`.
  */
 function ensurePlayableFallback(seed: number): Battlefield {
   const map = generateAttempt(seed, 0);
@@ -704,9 +744,9 @@ function ensurePlayableFallback(seed: number): Battlefield {
     terrain[y * width + x] = kind;
     terrain[(height - 1 - y) * width + (width - 1 - x)] = kind;
   };
-  // Carve two widely separated symmetric corridors (north row 6..7 and center row 23..24)
+  // Carve two widely separated symmetric corridors (north row 6..7 and center row 22..25)
   for (let x = 6; x <= width - 7; x++) {
-    for (const y of [6, 7, 23, 24]) {
+    for (const y of [6, 7, 22, 23, 24, 25]) {
       const t = terrain[y * width + x];
       setSym(x, y, t === TERRAIN_WATER ? TERRAIN_BRIDGE : TERRAIN_OPEN);
     }
@@ -716,6 +756,18 @@ function ensurePlayableFallback(seed: number): Battlefield {
       const t = terrain[y * width + x];
       setSym(x, y, t === TERRAIN_WATER ? TERRAIN_BRIDGE : TERRAIN_OPEN);
     }
+  }
+  // Ensure open 3x3 mid-band supply pads exist even on extreme fallback seeds
+  for (let dy = -2; dy <= 2; dy++) {
+    for (let dx = -2; dx <= 2; dx++) {
+      setSym(35 + dx, 14 + dy, TERRAIN_OPEN);
+    }
+  }
+  const check = verifyRandomBattlefield(map);
+  if (!check.ok) {
+    throw new Error(
+      `Random map fallback failed verification for seed ${seed}: ${check.reason ?? "unknown"}`,
+    );
   }
   return map;
 }

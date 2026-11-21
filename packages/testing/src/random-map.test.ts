@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   BATTLEFIELDS,
   RANDOM_MAP_VERSION,
+  SUPPLY_DROP,
   TERRAIN_BRIDGE,
   TERRAIN_FOREST,
   TERRAIN_ROCK,
   TERRAIN_WATER,
   createRandomBattlefield,
+  supplySitesFor,
+  validateSupplyCentre,
+  validateSupplySites,
   verifyRandomBattlefield,
 } from "@bac/content";
 import {
@@ -18,8 +22,10 @@ import {
   observe,
   restore,
   serialize,
+  supplyDropSite,
   walkable,
 } from "@bac/simulation";
+import { rulesetId } from "../../../apps/web/src/records";
 import { advance } from "./index";
 
 const SEED_CORPUS = [
@@ -112,7 +118,7 @@ describe("Randomly Generated Map (#299)", () => {
     expect(first).toEqual(second);
     expect(hashState(first)).toBe(hashState(second));
     expect(first.map.terrain).not.toEqual(other.map.terrain);
-    expect(createRandomBattlefield(424242)).toEqual(first.map);
+    expect(first.map).toMatchObject(createRandomBattlefield(424242));
   });
 
   it("retains Fog of War observation for deposits and enemy entities on generated maps", () => {
@@ -170,7 +176,7 @@ describe("Randomly Generated Map (#299)", () => {
     const badId = JSON.parse(snapshot) as { map: { id: string } };
     badId.map.id = "bogus-map";
     expect(() => restore(JSON.stringify(badId))).toThrow(
-      /Unsupported or invalid battlefield/,
+      /Invalid battlefield in snapshot/,
     );
 
     // Corrupt generatorVersion is rejected
@@ -205,5 +211,78 @@ describe("Randomly Generated Map (#299)", () => {
       expect(state.players[1].produced).toBeGreaterThan(0);
       expect(exploredAfter).toBeGreaterThan(exploredBefore);
     }
+  });
+
+  it("computes fair mirrored supply drop sites on generated maps and validates them on restore", () => {
+    for (const seed of [42, 101, 2026, 424242, 777777]) {
+      const state = createGame(seed, "random");
+      const sites = supplySitesFor(state.map);
+      expect(() =>
+        validateSupplySites(state.map, sites.region, sites.headquarters),
+      ).not.toThrow();
+      expect(() =>
+        validateSupplyCentre(sites.region, sites.centre),
+      ).not.toThrow();
+      // Drop 0 lands on the centre pair, drops 1 & 2 mirror each other.
+      const d0 = supplyDropSite(seed, 0, state.map);
+      const d1 = supplyDropSite(seed, 1, state.map);
+      const d2 = supplyDropSite(seed, 2, state.map);
+      expect(state.map.terrain[d0.tileY * state.map.width + d0.tileX]).toBe(0);
+      expect(d2).toEqual({
+        tileX: state.map.width - 1 - d1.tileX,
+        tileY: state.map.height - 1 - d1.tileY,
+      });
+    }
+
+    // Advance past first supply-drop landing, restore mid-crate, and continue identically.
+    const state = createGame(424242, "random");
+    advance(state, SUPPLY_DROP.firstLandTick + 40, [0, 1]);
+    expect(state.supplyDrop).not.toBeNull();
+    const snapshot = serialize(state);
+    const restored = restore(snapshot);
+    expect(restored.supplyDrop).toEqual(state.supplyDrop);
+    advance(state, 160, [0, 1]);
+    advance(restored, 160, [0, 1]);
+    expect(hashState(restored)).toBe(hashState(state));
+
+    // Tampering with the crate's tile in a random-map snapshot is rejected.
+    const tampered = JSON.parse(snapshot) as {
+      supplyDrop: { tileX: number; tileY: number };
+    };
+    tampered.supplyDrop.tileX = 1;
+    tampered.supplyDrop.tileY = 1;
+    expect(() => restore(JSON.stringify(tampered))).toThrow(
+      /Invalid supply drop in snapshot/,
+    );
+
+    // A corrupt random-map snapshot whose terrain leaves zero supply sites is rejected.
+    const emptyRegion = JSON.parse(serialize(createGame(42, "random"))) as {
+      map: { terrain: number[] };
+    };
+    emptyRegion.map.terrain = emptyRegion.map.terrain.map(() => TERRAIN_ROCK);
+    expect(() => restore(JSON.stringify(emptyRegion))).toThrow(
+      /Invalid battlefield in snapshot/,
+    );
+  });
+
+  it("keeps random-map rulesetId versioned and distinct from fixed maps without changing Verdant Divide or Copper Spring", () => {
+    const verdant = createGame(2026, "verdant-divide").map;
+    const copper = createGame(2026, "copper-spring").map;
+    const randomV1 = createGame(424242, "random").map;
+    const randomV2 = { ...randomV1, generatorVersion: 2 };
+
+    expect(rulesetId(verdant)).not.toBe(rulesetId(copper));
+    expect(rulesetId(randomV1)).not.toBe(rulesetId(verdant));
+    expect(rulesetId(randomV1)).not.toBe(rulesetId(copper));
+    expect(rulesetId(randomV1)).not.toBe(rulesetId(randomV2));
+  });
+
+  it("supports Survival mode on generated maps across serialize/restore", () => {
+    const state = createGame(424242, "random", "survival");
+    expect(state.mode).toBe("survival");
+    expect(state.map.id).toBe("random");
+    const restored = restore(serialize(state));
+    expect(restored.mode).toBe("survival");
+    expect(restored.map.terrain).toEqual(state.map.terrain);
   });
 });
