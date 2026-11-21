@@ -13,6 +13,7 @@ export type EntityKind =
   | "turret"
   | "sniper-tower"
   | "medic"
+  | "grenadier"
   | "port"
   | "gunboat";
 
@@ -87,6 +88,11 @@ export interface UnitDefinition {
    * Each shot also hits up to `maxTargets` other enemies on the target's
    * layer within `tileRadius` tiles of the target, nearest first, for
    * `percent` of the damage a direct shot would deal each of them.
+   *
+   * This is the Attack Helicopter's rocket splash: a few nearby victims for a
+   * share of the damage. It is separate from the Grenadier's blast (`SPLASH`
+   * in content), which hits every enemy in a radius for full damage. No kind
+   * uses both.
    */
   splash?: { percent: number; tileRadius: number; maxTargets: number };
   /**

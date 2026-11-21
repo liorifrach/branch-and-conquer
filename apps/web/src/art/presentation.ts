@@ -10,6 +10,7 @@ import { drawTurret } from "./units/turret";
 import { drawSniperTower } from "./units/sniper-tower";
 import { drawMedic } from "./units/medic";
 import { drawArtillery } from "./units/artillery";
+import { drawGrenadier } from "./units/grenadier";
 import { drawPort } from "./units/port";
 import { drawGunboat } from "./units/gunboat";
 
@@ -27,8 +28,12 @@ interface EntityPresentation {
   barrel?: { pivotY: number; length: number; width: number };
   /** Shows a ring around the barrel's pivot that fills until the next shot. */
   reloadRing?: boolean;
-  /** `heavy` shots draw a thicker tracer and play a lower sound. */
-  tracer?: "light" | "heavy" | "artillery" | "rocket";
+  /**
+   * `heavy` shots draw a thicker tracer and play a lower sound; `rocket`
+   * shots fly a smoke trail and burst on impact; `grenade` shots are lobbed
+   * and burst into a ring the size of the kind's blast.
+   */
+  tracer?: "light" | "heavy" | "artillery" | "rocket" | "grenade";
   /** Below one third of its health it is drawn scorched, burning and smoking. */
   damageMarks?: boolean;
   /**
@@ -108,6 +113,18 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     tracer: "artillery",
     damageMarks: true,
     wreckSmoke: true,
+    sideView: true,
+  },
+  grenadier: {
+    draw: drawGrenadier,
+    textureSize: 64,
+    displaySize: 48,
+    selectionRadius: 19,
+    hitRadius: 500,
+    symbol: "✸",
+    tracer: "grenade",
+    // A standing figure: kept upright and mirrored instead of rotated, so it
+    // does not appear to lie down when it faces up, down or left.
     sideView: true,
   },
   medic: {
