@@ -1,8 +1,20 @@
 import { DEFINITIONS } from "./units";
 import { validateDefinitions, validateTargetRules } from "./validation";
 import { TARGET_RULES } from "./targets";
+import { createBattlefield } from "./maps/verdant-divide";
+import { BATTLEFIELDS } from "./maps";
+import {
+  SUPPLY_SITES,
+  validateSupplyCentre,
+  validateSupplySites,
+} from "./maps/supply-sites";
 validateDefinitions(DEFINITIONS);
 validateTargetRules(DEFINITIONS, TARGET_RULES);
+for (const [id, sites] of Object.entries(SUPPLY_SITES)) {
+  const map = BATTLEFIELDS[id as keyof typeof BATTLEFIELDS].create();
+  validateSupplySites(map, sites.region, sites.headquarters);
+  validateSupplyCentre(sites.region, sites.centre);
+}
 export { DEFINITIONS };
 export {
   ANTI_TANK_DRONE_IMPACT_FRACTION,
@@ -10,13 +22,22 @@ export {
   isDroneTarget,
   isInfantry,
 } from "./units/anti-tank-drone";
-export { UNIT_KINDS, canAttack, isUnitKind } from "./units";
+export {
+  UNIT_KINDS,
+  canAttack,
+  cargoCapacity,
+  domainOf,
+  isHarvester,
+  isUnitKind,
+  producerKindOf,
+} from "./units";
 export { validateDefinitions, validateTargetRules };
 export { tileCenter } from "./coordinates";
-export { createBattlefield } from "./maps/verdant-divide";
+export { createBattlefield };
 export { TERRAIN_ROCK, TERRAIN_WATER } from "./maps/terrain";
 export { COPPER_MESA } from "./maps/copper-spring";
 export { BATTLEFIELDS, DEFAULT_BATTLEFIELD } from "./maps";
+export * from "./maps/supply-sites";
 export * from "./rules";
 export * from "./airstrikes";
 export * from "./buildings";
@@ -24,3 +45,5 @@ export * from "./healing";
 export * from "./targets";
 export * from "./upgrades";
 export * from "./damage";
+export * from "./survival";
+export * from "./supply-drops";

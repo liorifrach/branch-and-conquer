@@ -121,7 +121,15 @@ test("produces an RPG soldier, refuses infantry targets, splits a mixed selectio
     .toEqual({ type: "attack", targetId: enemyInfantry.id });
   const follower = (await entity(page, launcher.id)).order;
   expect(follower.type).toBe("attack-move");
-  expect(follower.destination).toEqual({ x: infantryNow.x, y: infantryNow.y });
+  // The match keeps running, so the enemy may step between this reading and
+  // the click: the attack-move goes to where it stood when clicked, within a
+  // tile of the reading.
+  expect(
+    Math.hypot(
+      follower.destination!.x - infantryNow.x,
+      follower.destination!.y - infantryNow.y,
+    ),
+  ).toBeLessThanOrEqual(1000);
 
   // Alone again, it accepts an enemy Harvester and fires at it.
   await page.keyboard.press("Escape");

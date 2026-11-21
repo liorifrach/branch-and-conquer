@@ -10,8 +10,18 @@ export const DRONE_INFANTRY_IMPACT = {
   maxNeighbors: 3,
 } as const;
 
+/**
+ * Foot soldiers: the Drone's infantry targets (75% of maximum health on the
+ * primary target, 50% on up to three observed infantry neighbours). Every new
+ * infantry kind belongs here; the RPG soldier is infantry (#237).
+ */
 export function isInfantry(kind: EntityKind): boolean {
-  return kind === "soldier" || kind === "shielded-sentinel" || kind === "medic";
+  return (
+    kind === "soldier" ||
+    kind === "shielded-sentinel" ||
+    kind === "medic" ||
+    kind === "rpg-soldier"
+  );
 }
 
 export function isDroneTarget(kind: EntityKind): boolean {
