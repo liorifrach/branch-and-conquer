@@ -83,6 +83,16 @@ export interface SupplyDrop {
   progress: number;
 }
 
+/**
+ * The territory border (#365), row-major like `explored`. `owner` is -1 for
+ * a neutral tile, otherwise the owning player. `progress` is the capture in
+ * progress: positive toward player 0, negative toward player 1.
+ */
+export interface TerritoryState {
+  owner: number[];
+  progress: number[];
+}
+
 export interface GameState {
   airstrikes: AirstrikeFlight[];
   mines: CrystalMine[];
@@ -92,6 +102,8 @@ export interface GameState {
    */
   explored: [number[], number[]];
   supplyDrop: SupplyDrop | null;
+  /** Absent only in snapshots made before territory; `restore` fills it. */
+  territory?: TerritoryState;
   version: 1;
   seed: number;
   randomState: number;

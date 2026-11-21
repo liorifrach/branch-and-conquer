@@ -1,0 +1,114 @@
+import type { EntityKind } from "@bac/shared";
+import { DEFINITIONS } from "./units";
+
+/** How much one entity pushes the border, and over how many tiles around it. */
+export interface TerritoryPresence {
+  weight: number;
+  radiusTiles: number;
+}
+
+/**
+ * Rules for the territory border (#365). Every number is a first guess to be
+ * tuned with the corridor experiment (`pnpm experiment:territory`).
+ */
+export interface TerritoryRules {
+  /** Territory is updated on ticks that are a multiple of this. */
+  updateIntervalTicks: number;
+  /** Each player starts owning the tiles within this distance of its HQ. */
+  startRadiusTiles: number;
+  /** Tiles within this distance of an HQ never change owner. */
+  coreRadiusTiles: number;
+  /** Capture progress added per update on the midline. */
+  baseRate: number;
+  /** Capture progress added per update at least, deep in enemy ground. */
+  minRate: number;
+  /** Progress removed per update when no stronger challenger is present. */
+  decayRate: number;
+  /** Progress that turns a neutral tile. */
+  neutralThreshold: number;
+  /** Progress that turns an enemy tile. */
+  enemyThreshold: number;
+  /**
+   * 0..100: how much capture speed depends on the tile's relative distance
+   * to both headquarters. 0 ignores distance; 100 doubles the speed next to
+   * your own HQ and brings it to `minRate` next to the enemy's.
+   */
+  distanceStrength: number;
+  /** Kinds that push the border. Flyers, ships and harvesters never do. */
+  presence: Partial<Record<EntityKind, TerritoryPresence>>;
+}
+
+const INFANTRY: TerritoryPresence = { weight: 1, radiusTiles: 3 };
+const VEHICLE: TerritoryPresence = { weight: 2, radiusTiles: 3 };
+const DEFENSE: TerritoryPresence = { weight: 4, radiusTiles: 2 };
+
+export const TERRITORY: TerritoryRules = {
+  updateIntervalTicks: 10,
+  startRadiusTiles: 8,
+  coreRadiusTiles: 4,
+  baseRate: 100,
+  minRate: 10,
+  decayRate: 200,
+  neutralThreshold: 200,
+  enemyThreshold: 800,
+  distanceStrength: 100,
+  presence: {
+    soldier: INFANTRY,
+    "shielded-sentinel": INFANTRY,
+    grenadier: INFANTRY,
+    medic: INFANTRY,
+    tank: VEHICLE,
+    artillery: VEHICLE,
+    headquarters: { weight: 4, radiusTiles: 3 },
+    turret: DEFENSE,
+    "sniper-tower": DEFENSE,
+    port: DEFENSE,
+  },
+};
+
+const positive = (n: number) => Number.isSafeInteger(n) && n > 0;
+
+/** Throws when the rules are inconsistent or let a flyer, ship or harvester count. */
+export function validateTerritory(rules: TerritoryRules): void {
+  const counts = [
+    rules.updateIntervalTicks,
+    rules.startRadiusTiles,
+    rules.coreRadiusTiles,
+    rules.baseRate,
+    rules.minRate,
+    rules.decayRate,
+    rules.neutralThreshold,
+    rules.enemyThreshold,
+  ];
+  if (!counts.every(positive))
+    throw new Error("Territory rules need positive whole numbers");
+  if (
+    !Number.isSafeInteger(rules.distanceStrength) ||
+    rules.distanceStrength < 0 ||
+    rules.distanceStrength > 100
+  )
+    throw new Error("Territory distanceStrength must be 0..100");
+  if (rules.coreRadiusTiles >= rules.startRadiusTiles)
+    throw new Error("The territory core must lie inside the start radius");
+  if (rules.neutralThreshold > rules.enemyThreshold)
+    throw new Error(
+      "A neutral tile cannot be harder to take than an enemy one",
+    );
+  if (rules.minRate > rules.baseRate)
+    throw new Error("Territory minRate cannot exceed baseRate");
+  for (const [kind, presence] of Object.entries(rules.presence)) {
+    const definition = DEFINITIONS[kind as EntityKind];
+    if (
+      definition.layer === "air" ||
+      definition.domain === "water" ||
+      definition.behavior === "harvest"
+    )
+      throw new Error(`${kind} cannot push the territory border`);
+    if (
+      !presence ||
+      !positive(presence.weight) ||
+      !positive(presence.radiusTiles)
+    )
+      throw new Error(`Invalid territory presence for ${kind}`);
+  }
+}

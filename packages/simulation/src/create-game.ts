@@ -2,6 +2,7 @@ import type { BattlefieldId, GameMode, GameState } from "@bac/shared";
 import { BATTLEFIELDS, DEFAULT_BATTLEFIELD, tileCenter } from "@bac/content";
 import { spawnEntity } from "./entities";
 import { revealVision, unexplored } from "./systems/vision";
+import { startTerritory } from "./systems/territory";
 
 /**
  * A new match on the chosen battlefield. In Survival (issue #230) red keeps
@@ -69,6 +70,7 @@ export function createGame(
         tileCenter(x + (owner === 0 ? 3 : -3), y - 1 + i),
       );
   }
+  state.territory = startTerritory(state);
   revealVision(state);
   return state;
 }
