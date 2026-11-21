@@ -28,6 +28,7 @@ export {
   captureRate,
   depositOpenTo,
   isCoreTile,
+  isOwnable,
   startTerritory,
   territoryOwner,
   updateTerritory,

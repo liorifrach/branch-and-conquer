@@ -16,6 +16,7 @@ import {
   createGame,
   depositOpenTo,
   headquarters,
+  isOwnable,
   spawnEntity,
   step,
   submitCommand,
@@ -68,7 +69,7 @@ const MAPS = Object.keys(BATTLEFIELDS) as BattlefieldId[];
 const SAMPLE_TICKS = 200;
 const WAVE_TICKS = 600;
 
-/** The tile whose distances to the two headquarters differ the least. */
+/** The ownable tile whose distances to the two headquarters differ the least. */
 export function midlineTile(state: Readonly<GameState>): {
   x: number;
   y: number;
@@ -79,6 +80,7 @@ export function midlineTile(state: Readonly<GameState>): {
     bestGap = Infinity;
   for (let y = 0; y < state.map.height; y++)
     for (let x = 0; x < state.map.width; x++) {
+      if (!isOwnable(state, x, y)) continue;
       const gap = Math.abs(
         Math.sqrt((x - blue.tileX) ** 2 + (y - blue.tileY) ** 2) -
           Math.sqrt((x - red.tileX) ** 2 + (y - red.tileY) ** 2),

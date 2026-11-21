@@ -5,7 +5,12 @@ import {
   type Point,
   type TerritoryState,
 } from "@bac/shared";
-import { TERRITORY, type TerritoryRules } from "@bac/content";
+import {
+  TERRAIN_ROCK,
+  TERRAIN_WATER,
+  TERRITORY,
+  type TerritoryRules,
+} from "@bac/content";
 import { headquarters } from "../entities";
 import { tileOf } from "../buildings/occupancy";
 
@@ -19,6 +24,20 @@ function hqTiles(
     red = headquarters(state, 1);
   if (!blue || !red) return undefined;
   return [tileOf(blue), tileOf(red)];
+}
+
+/**
+ * Whether a tile can belong to anyone. Water and rock never do, so the
+ * border follows ground units can walk on and a river is crossed only by
+ * its bridges (#365).
+ */
+export function isOwnable(
+  state: Readonly<GameState>,
+  tileX: number,
+  tileY: number,
+): boolean {
+  const t = state.map.terrain[tileY * state.map.width + tileX];
+  return t !== TERRAIN_WATER && t !== TERRAIN_ROCK;
 }
 
 const distanceSq = (
@@ -43,6 +62,7 @@ export function startTerritory(
     const limit = rules.startRadiusTiles ** 2;
     for (let y = 0; y < height; y++)
       for (let x = 0; x < width; x++) {
+        if (!isOwnable(state, x, y)) continue;
         const d0 = distanceSq(x, y, hqs[0]),
           d1 = distanceSq(x, y, hqs[1]);
         if (d0 <= limit && (d1 > limit || d0 < d1)) owner[y * width + x] = 0;
@@ -182,6 +202,14 @@ export function updateTerritory(
       if (distanceSq(x, y, hqs[0]) <= core || distanceSq(x, y, hqs[1]) <= core)
         continue;
       const i = y * width + x;
+      // Water and rock belong to nobody; this also clears ownership kept by
+      // a snapshot made before they were excluded, without `restore`
+      // changing what it loads.
+      if (!isOwnable(state, x, y)) {
+        owner[i] = -1;
+        progress[i] = 0;
+        continue;
+      }
       const bluePresence = blue[i] ?? 0,
         redPresence = red[i] ?? 0;
       if (bluePresence === redPresence) {

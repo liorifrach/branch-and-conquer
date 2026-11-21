@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   BATTLEFIELDS,
   DEFINITIONS,
+  TERRAIN_BRIDGE,
+  TERRAIN_ROCK,
+  TERRAIN_WATER,
   TERRITORY,
   tileCenter,
   validateTerritory,
@@ -20,6 +23,7 @@ import {
   hashState,
   headquarters,
   isCoreTile,
+  isOwnable,
   restore,
   serialize,
   spawnEntity,
@@ -56,7 +60,10 @@ describe("start territory", () => {
             d1 = hqDistanceSq(state, 1, x, y);
           const in0 = d0 <= limit,
             in1 = d1 <= limit;
-          if (in0 && in1) expected.push(d0 < d1 ? 0 : d1 < d0 ? 1 : -1);
+          const terrain = state.map.terrain[y * width + x];
+          if (terrain === TERRAIN_WATER || terrain === TERRAIN_ROCK)
+            expected.push(-1);
+          else if (in0 && in1) expected.push(d0 < d1 ? 0 : d1 < d0 ? 1 : -1);
           else expected.push(in0 ? 0 : in1 ? 1 : -1);
         }
       expect(state.territory!.owner).toEqual(expected);
@@ -165,12 +172,13 @@ function passive(
   return entity;
 }
 
-/** The tile with the smallest difference between its two HQ distances. */
+/** The ownable tile with the smallest difference between its two HQ distances. */
 function midline(state: GameState): { x: number; y: number } {
   let best = { x: 0, y: 0 },
     bestGap = Infinity;
   for (let y = 0; y < state.map.height; y++)
     for (let x = 0; x < state.map.width; x++) {
+      if (!isOwnable(state, x, y)) continue;
       const gap = Math.abs(
         Math.sqrt(hqDistanceSq(state, 0, x, y)) -
           Math.sqrt(hqDistanceSq(state, 1, x, y)),
@@ -406,5 +414,77 @@ describe("territory snapshots", () => {
     expect(corrupt((s) => (s.territory = { owner: [], progress: [] }))).toThrow(
       "Invalid territory",
     );
+  });
+});
+
+describe("ownable terrain", () => {
+  const isBarrier = (t: number | undefined) =>
+    t === TERRAIN_WATER || t === TERRAIN_ROCK;
+
+  it("water and rock are never owned at the start", () => {
+    for (const id of MAPS) {
+      const state = createGame(2026, id);
+      const owned = state.territory!.owner;
+      state.map.terrain.forEach((t, i) => {
+        if (isBarrier(t)) expect(owned[i]).toBe(-1);
+      });
+    }
+  });
+
+  it("a soldier on a river bank does not capture the river, but takes a bridge", () => {
+    const state = battlefield();
+    const { width, height, terrain } = state.map;
+    // A bridge tile with a land tile beside it: stand there.
+    let bank = { x: -1, y: -1 };
+    for (let i = 0; i < terrain.length && bank.x < 0; i++) {
+      if (terrain[i] !== TERRAIN_BRIDGE) continue;
+      const x = i % width,
+        y = Math.floor(i / width);
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        const nx = x + dx,
+          ny = y + dy;
+        const t = terrain[ny * width + nx];
+        if (nx >= 0 && ny >= 0 && nx < width && ny < height && t === 0) {
+          bank = { x: nx, y: ny };
+          break;
+        }
+      }
+    }
+    expect(bank.x).toBeGreaterThanOrEqual(0);
+    passive(state, "soldier", 0, bank.x, bank.y);
+    for (let i = 0; i < 20; i++) updateTerritory(state, FLAT);
+    let water = 0,
+      bridges = 0;
+    for (let dy = -2; dy <= 2; dy++)
+      for (let dx = -2; dx <= 2; dx++) {
+        const i = index(state, bank.x + dx, bank.y + dy);
+        const t = terrain[i];
+        if (isBarrier(t)) {
+          water++;
+          expect(state.territory!.owner[i]).toBe(-1);
+          expect(state.territory!.progress[i]).toBe(0);
+        }
+        if (t === TERRAIN_BRIDGE && state.territory!.owner[i] === 0) bridges++;
+      }
+    expect(water).toBeGreaterThan(0);
+    expect(bridges).toBeGreaterThan(0);
+  });
+
+  it("the next update clears water owned in an older snapshot, and restore loads it unchanged", () => {
+    const state = createGame();
+    const water = state.map.terrain.indexOf(TERRAIN_WATER);
+    state.territory!.owner[water] = 0;
+    state.territory!.progress[water] = 150;
+    const snapshot = serialize(state);
+    const restored = restore(snapshot);
+    expect(serialize(restored)).toBe(snapshot);
+    updateTerritory(restored);
+    expect(restored.territory!.owner[water]).toBe(-1);
+    expect(restored.territory!.progress[water]).toBe(0);
   });
 });
