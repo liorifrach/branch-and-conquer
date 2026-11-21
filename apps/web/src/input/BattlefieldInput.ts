@@ -45,6 +45,7 @@ import {
   handleAirstrikeClick,
   targetingAirstrike,
 } from "./airstrike";
+import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
 
 const DOUBLE_CLICK_MS = 400;
 export class BattlefieldInput {
@@ -173,6 +174,11 @@ export class BattlefieldInput {
         view.message = "Airstrike cancelled.";
         return;
       }
+      if (targetingDrone()) {
+        cancelDrone();
+        view.message = "Strike drone cancelled.";
+        return;
+      }
       if (placingBuilding()) {
         cancelPlacement();
         view.message = "Construction cancelled.";
@@ -265,6 +271,7 @@ export class BattlefieldInput {
   }
   reset(): void {
     cancelAirstrike();
+    cancelDrone();
     cancelPlacement();
     cancelClearObstacle();
     this.pointerStart = null;
@@ -348,6 +355,7 @@ export class BattlefieldInput {
     if (
       handlePlacementClick(start.button, Boolean(this.box), destination) ||
       handleAirstrikeClick(start.button, Boolean(this.box), destination) ||
+      handleDroneClick(start.button, Boolean(this.box), destination) ||
       handleClearClick(start.button, Boolean(this.box), destination) ||
       handlePatrolClick(start.button, Boolean(this.box), destination)
     ) {

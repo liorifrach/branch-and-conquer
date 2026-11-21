@@ -6,7 +6,13 @@ import {
   type GameMode,
   type GameState,
 } from "@bac/shared";
-import { BATTLEFIELDS, DEFAULT_BATTLEFIELD, tileCenter } from "@bac/content";
+import {
+  BATTLEFIELDS,
+  DEFAULT_BATTLEFIELD,
+  DRONE_RENEW_TICKS,
+  DRONE_START_STOCK,
+  tileCenter,
+} from "@bac/content";
 import { spawnEntity } from "./entities";
 import { revealVision, unexplored } from "./systems/vision";
 
@@ -29,6 +35,8 @@ export function createGame(
     lost: 0,
     produced: 0,
     nextBuildTick: 0,
+    drones: DRONE_START_STOCK,
+    nextDroneTick: DRONE_RENEW_TICKS,
     upgrades: {},
   });
   const layout = BATTLEFIELDS[battlefield];
@@ -51,6 +59,7 @@ export function createGame(
     outcome: "playing",
     mines: [],
     airstrikes: [],
+    drones: [],
     explored: unexplored(map),
     supplyDrop: null,
   };

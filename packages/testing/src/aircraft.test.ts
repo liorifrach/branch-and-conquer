@@ -851,6 +851,7 @@ const COMMAND_FOR_FLYERS: Record<GameCommand["type"], string> = {
   "clear-obstacle": "n/a: Bulldozer only",
   "place-mine": "n/a: Sentinel only",
   airstrike: "n/a: headquarters ability",
+  "launch-drone": "n/a: headquarters ability",
   harvest: "n/a: Harvester only",
   "return-cargo": "n/a: Harvester only",
   sell: "n/a: structures and idle units, no layer rule",
