@@ -1,6 +1,6 @@
 import type { Entity, UnitKind } from "@bac/shared";
 import { headquarters } from "@bac/simulation";
-import { view, issue } from "../game/session";
+import { view, issue, refuse } from "../game/session";
 import { productionShortcutDecision } from "./action-shortcuts";
 
 /**
@@ -42,7 +42,7 @@ export function produceUnit(kind: UnitKind): boolean {
 export function produceFromShortcut(kind: UnitKind): boolean {
   const decision = productionShortcutDecision(view, kind);
   if (!decision.ok) {
-    if (decision.reason) view.message = decision.reason;
+    if (decision.reason) refuse(decision.reason);
     return false;
   }
   return produceUnit(kind);

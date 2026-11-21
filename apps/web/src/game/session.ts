@@ -39,6 +39,25 @@ export const view: GameView = {
 export function observed(): GameState {
   return observe(view.state, 0);
 }
+type RefusalListener = (reason: string) => void;
+const refusalListeners = new Set<RefusalListener>();
+
+/**
+ * Shows why the player's action was refused (a rejected command, or a check
+ * the interface runs before submitting one) and tells listeners such as the
+ * voice announcer.
+ */
+export function refuse(reason: string): void {
+  view.message = reason;
+  for (const listener of refusalListeners) listener(reason);
+}
+
+/** Calls `listener` with every refusal reason; returns an unsubscribe. */
+export function onRefusal(listener: RefusalListener): () => void {
+  refusalListeners.add(listener);
+  return () => refusalListeners.delete(listener);
+}
+
 /** Submits a player command; returns whether it was accepted. */
 export function issue(command: PlayerCommand): boolean {
   if (!view.started || view.paused || view.state.outcome !== "playing")
@@ -49,7 +68,7 @@ export function issue(command: PlayerCommand): boolean {
     tick: view.state.tick,
   };
   const result = submitCommand(view.state, input);
-  if (!result.ok) view.message = result.reason;
+  if (!result.ok) refuse(result.reason);
   else {
     recordCommand(input);
     view.message = "Order acknowledged.";

@@ -21,6 +21,7 @@ import { issueGroundOrder } from "./input/ground-order";
 import { observed, view } from "./game/session";
 import { $ } from "./ui/dom";
 import { initSettings } from "./settings";
+import { bindVoiceAnnouncer, updateVoice } from "./voice/voice-announcer";
 initSettings();
 mountLayout(document.querySelector<HTMLDivElement>("#app")!);
 const game = startRenderer($("game"));
@@ -33,11 +34,13 @@ if (game) {
   });
   $("game").querySelector("canvas")?.setAttribute("aria-label", "Battlefield");
   bindControls(battle);
+  const unbindVoice = bindVoiceAnnouncer();
   const panel = new CommandPanel(battle, () => battle.camera);
   const tutorialCard = new TutorialCard(battle, () => returnToMenu(battle));
   const uiTimer = window.setInterval(() => {
     panel.update();
     tutorialCard.update();
+    updateVoice();
   }, 100);
   const minimap = new Minimap(
     $<HTMLCanvasElement>("minimap"),
@@ -69,6 +72,7 @@ if (game) {
     "pagehide",
     () => {
       window.clearInterval(uiTimer);
+      unbindVoice();
       window.cancelAnimationFrame(minimapFrame);
       game.destroy(true);
     },

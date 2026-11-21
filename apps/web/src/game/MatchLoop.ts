@@ -20,6 +20,7 @@ import { eventFeed } from "./event-feed";
 import { supplyDropOutcomes } from "./supply-drop-outcome";
 import { view } from "./session";
 import { recordCommand } from "../diagnostics";
+import { resetVoice, voiceHit, voiceTick } from "../voice/voice-announcer";
 
 /** Largest synthetic advance in one call: ten minutes of game time. */
 export const MAX_STEP_TICKS = 10 * 60 * TICKS_PER_SECOND;
@@ -38,7 +39,10 @@ export class MatchLoop {
   tutorial: Tutorial | null = null;
   private readonly damageObserver: DamageObserver = {
     owner: 0,
-    hit: (victim) => attackAlerts.record(victim, view.state.tick),
+    hit: (victim) => {
+      attackAlerts.record(victim, view.state.tick);
+      voiceHit(victim);
+    },
   };
   previousPositions = new Map<number, PreviousPosition>();
   /** Whether a tutorial step holds the battlefield still for an order. */
@@ -71,7 +75,9 @@ export class MatchLoop {
     }
     const drop = view.state.supplyDrop;
     step(view.state, this.damageObserver);
-    eventFeed.record(observe(view.state, 0));
+    const seen = observe(view.state, 0);
+    eventFeed.record(seen);
+    voiceTick(seen);
     supplyDropOutcomes.observe(drop, view.state.supplyDrop, view.state.tick);
     this.tutorial?.update(view.state);
     crystalIncome.sample(view.state.tick, view.state.players[0].gathered);
@@ -141,6 +147,7 @@ export class MatchLoop {
     this.previousPositions.clear();
     attackAlerts.reset();
     eventFeed.reset();
+    resetVoice();
     supplyDropOutcomes.reset();
     crystalIncome.reset();
   }

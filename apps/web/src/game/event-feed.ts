@@ -73,6 +73,17 @@ export class EventFeed {
   private researched = new Set<UpgradeKind>();
   private primed = false;
   private nextId = 1;
+  private readonly listeners = new Set<(line: Readonly<FeedLine>) => void>();
+
+  /**
+   * Calls `listener` with every new line (not a merged delivery update), so
+   * other presentation, such as the voice announcer, reuses the feed's
+   * fog-safe detection. Returns an unsubscribe. Survives `reset`.
+   */
+  subscribe(listener: (line: Readonly<FeedLine>) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
 
   /** Records the events of the tick just stepped. `state` must be observed. */
   record(state: Readonly<GameState>): void {
@@ -162,15 +173,17 @@ export class EventFeed {
     at: Point,
     detail: Pick<FeedLine, "text" | "amount" | "count">,
   ): void {
-    this.lines.push({
+    const line: FeedLine = {
       id: this.nextId++,
       tick,
       kind,
       at: { x: at.x, y: at.y },
       ...detail,
-    });
+    };
+    this.lines.push(line);
     if (this.lines.length > FEED_KEEP)
       this.lines.splice(0, this.lines.length - FEED_KEEP);
+    for (const listener of this.listeners) listener(line);
   }
 
   /** The lines to show at `tick`, newest first. */

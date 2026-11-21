@@ -7,6 +7,8 @@ export type GameSpeed = "slow" | "normal" | "fast";
 
 export interface Settings {
   sound: boolean;
+  /** Spoken announcements (#337); heard only while `sound` is on. */
+  voiceAnnouncer: boolean;
   /** Master volume from 0 to 100. */
   volume: number;
   panSpeed: PanSpeed;
@@ -38,6 +40,7 @@ export const GAME_SPEED_FACTORS: Record<GameSpeed, number> = {
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   sound: true,
+  voiceAnnouncer: true,
   volume: 80,
   panSpeed: "normal",
   gameSpeed: "normal",
@@ -62,6 +65,10 @@ export function parseSettings(
       : legacySound === "off"
         ? false
         : DEFAULT_SETTINGS.sound;
+  const voiceAnnouncer =
+    typeof value.voiceAnnouncer === "boolean"
+      ? value.voiceAnnouncer
+      : DEFAULT_SETTINGS.voiceAnnouncer;
   const volume =
     typeof value.volume === "number" && Number.isFinite(value.volume)
       ? Math.round(Math.min(100, Math.max(0, value.volume)))
@@ -77,7 +84,15 @@ export function parseSettings(
       ? value.showControlHints
       : DEFAULT_SETTINGS.showControlHints;
   const teamMarkers = value.teamMarkers === true;
-  return { sound, volume, panSpeed, gameSpeed, showControlHints, teamMarkers };
+  return {
+    sound,
+    voiceAnnouncer,
+    volume,
+    panSpeed,
+    gameSpeed,
+    showControlHints,
+    teamMarkers,
+  };
 }
 
 type Store = Pick<Storage, "getItem" | "setItem">;

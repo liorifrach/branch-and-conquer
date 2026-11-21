@@ -7,6 +7,7 @@ import {
   updateSettings,
   type PanSpeed,
 } from "../settings";
+import { voiceAnnouncer } from "../voice/voice-announcer";
 import { $ } from "./dom";
 import { bindGameSpeed, gameSpeedSetting } from "./game-speed";
 
@@ -22,7 +23,7 @@ export function settingsDialog(): string {
       `<label class="setting-choice"><input type="radio" name="pan-speed" value="${speed}"/><span>${PAN_LABELS[speed]}</span></label>`,
   ).join("");
   const teamMarkers = `<label class="setting-row"><span>High-contrast team markers</span><input id="setting-team-markers" type="checkbox" aria-describedby="team-marker-legend"/></label><p class="settings-note" id="team-marker-legend">Circle for your forces. Diamond for the opponent.</p>`;
-  return `<dialog id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><div class="section-heading"><h2 id="settings-title">Settings</h2><button class="icon-button" aria-label="Close settings">×</button></div><p class="settings-note">Changes apply immediately and are remembered on this device.</p><label class="setting-row"><span>Sound effects</span><input id="setting-sound" type="checkbox"/></label><div class="setting-row setting-volume"><span><label for="setting-volume">Volume</label> <output id="setting-volume-value" for="setting-volume"></output></span><input id="setting-volume" type="range" min="0" max="100" step="5"/></div><fieldset class="setting-row setting-pan"><legend>Camera pan speed</legend><div class="setting-choices">${panOptions}</div></fieldset>${gameSpeedSetting()}${teamMarkers}<button class="primary-button" value="done">Done <span>✓</span></button></form></dialog>`;
+  return `<dialog id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><div class="section-heading"><h2 id="settings-title">Settings</h2><button class="icon-button" aria-label="Close settings">×</button></div><p class="settings-note">Changes apply immediately and are remembered on this device.</p><label class="setting-row"><span>Sound effects</span><input id="setting-sound" type="checkbox"/></label><label class="setting-row"><span>Voice announcer</span><input id="setting-voice" type="checkbox" aria-describedby="voice-note"/></label><p class="settings-note" id="voice-note">Spoken alerts for your own base, units and funds. Uses the sound volume.</p><div class="setting-row setting-volume"><span><label for="setting-volume">Volume</label> <output id="setting-volume-value" for="setting-volume"></output></span><input id="setting-volume" type="range" min="0" max="100" step="5"/></div><fieldset class="setting-row setting-pan"><legend>Camera pan speed</legend><div class="setting-choices">${panOptions}</div></fieldset>${gameSpeedSetting()}${teamMarkers}<button class="primary-button" value="done">Done <span>✓</span></button></form></dialog>`;
 }
 
 /** Opens a modal dialog, pausing the match until it closes. */
@@ -66,6 +67,13 @@ export function bindSettings(): void {
   const sound = $<HTMLInputElement>("setting-sound");
   const volume = $<HTMLInputElement>("setting-volume");
   const teamMarkers = $<HTMLInputElement>("setting-team-markers");
+  const voice = $<HTMLInputElement>("setting-voice");
+  if (!voiceAnnouncer.available)
+    $("voice-note").textContent =
+      "Spoken alerts are not available in this browser.";
+  voice.addEventListener("change", () =>
+    updateSettings({ voiceAnnouncer: voice.checked }),
+  );
   teamMarkers.addEventListener("change", () =>
     updateSettings({ teamMarkers: teamMarkers.checked }),
   );
@@ -90,6 +98,8 @@ export function bindSettings(): void {
     enableAudio(current.sound);
     setVolume(current.volume);
     sound.checked = current.sound;
+    voice.checked = current.voiceAnnouncer;
+    voice.disabled = !current.sound || !voiceAnnouncer.available;
     teamMarkers.checked = current.teamMarkers;
     volume.value = String(current.volume);
     volume.disabled = !current.sound;
