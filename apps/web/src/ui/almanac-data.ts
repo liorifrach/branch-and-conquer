@@ -22,6 +22,7 @@ import {
   isConstructibleKind,
   WEAPON_LABELS,
 } from "@bac/content";
+import { canTarget } from "@bac/simulation";
 import { weaponNote } from "./damage-class-text";
 
 /**
@@ -63,7 +64,7 @@ const ROLES: Partial<Record<EntityKind, string>> = {
   "shielded-sentinel":
     "A durable Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
   aircraft:
-    "A fast raider that flies over rocks, buildings and ground units. It hits ground targets only, so use it to strike Harvesters and slip away. Sentinels and Turrets can shoot it down; a Sniper Tower and the Artillery cannot, and mines and airstrikes miss it.",
+    "A fast raider that flies over rocks, buildings and ground units. It hits ground targets only, so use it to strike Harvesters and slip away. Any piece whose Targets row reads Ground and air can shoot it down; mines and airstrikes miss it.",
   artillery:
     "A mobile siege gun that can hit the enemy base from friendly territory. Right-click an enemy to prioritize it during the long reload cycle.",
   medic:
@@ -123,6 +124,29 @@ export function armorNote(
   return text[0]!.toUpperCase() + text.slice(1);
 }
 
+const ALL_KINDS = Object.keys(DEFINITIONS) as EntityKind[];
+/** One flying and one ground kind, used to ask `canTarget` about each layer. */
+const AIR_KIND = ALL_KINDS.find((kind) => DEFINITIONS[kind].layer === "air");
+const GROUND_KIND = ALL_KINDS.find(
+  (kind) => (DEFINITIONS[kind].layer ?? "ground") === "ground",
+);
+
+/**
+ * Which layers a piece's weapon reaches, e.g. "Ground and air" or "Ground
+ * only", asked through the simulation's own `canTarget` so the Almanac never
+ * disagrees with combat (#390). Undefined when the game has no flying kind,
+ * since the distinction would then mean nothing.
+ */
+export function targetsLabel(kind: EntityKind): string | undefined {
+  if (!AIR_KIND || !GROUND_KIND) return undefined;
+  const ground = canTarget({ kind }, { kind: GROUND_KIND });
+  const air = canTarget({ kind }, { kind: AIR_KIND });
+  if (ground && air) return "Ground and air";
+  if (ground) return "Ground only";
+  if (air) return "Air only";
+  return undefined;
+}
+
 /** Damage per second for kinds that can fire; undefined otherwise. */
 export function damagePerSecond(kind: EntityKind): number | undefined {
   const def = DEFINITIONS[kind];
@@ -157,6 +181,8 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       { label: "Damage / s", value: oneDecimal(dps) },
       { label: "Range", value: tiles(def.range) },
     );
+    const targets = targetsLabel(kind);
+    if (targets) headline.push({ label: "Targets", value: targets });
     details.push({ label: "Time between shots", value: seconds(def.cooldown) });
     if (def.weapon)
       details.push({ label: "Weapon", value: WEAPON_LABELS[def.weapon] });
