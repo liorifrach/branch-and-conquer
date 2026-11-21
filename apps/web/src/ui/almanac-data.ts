@@ -20,6 +20,8 @@ import {
   HEALERS,
   isBuildingKind,
   isConstructibleKind,
+  SCAN_COST,
+  SCAN_TICKS,
   WEAPON_LABELS,
 } from "@bac/content";
 import { weaponNote } from "./damage-class-text";
@@ -189,6 +191,8 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   }
 
   details.push({ label: "Armor", value: ARMOR_LABELS[def.armor] });
+  if (kind === "headquarters")
+    note = `Map scan costs ◆ ${SCAN_COST} and reveals the whole battlefield, including enemy units, for ${seconds(SCAN_TICKS)} without permanently exploring ground or giving Artillery a spotter.`;
   if (isUnit) {
     details.push({
       label: "Speed",

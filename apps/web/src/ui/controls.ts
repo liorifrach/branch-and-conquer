@@ -20,6 +20,7 @@ import { bindSettings } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
 import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
+import { bindScanButton } from "./scan-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
 import { bindEventFeed } from "./event-feed-panel";
 import { bindRestartConfirmation } from "./restart-confirmation";
@@ -63,6 +64,7 @@ export function bindControls(battle: BattleScene): void {
       view.message = "Mine placement ordered.";
   });
   $("airstrike").addEventListener("click", toggleAirstrike);
+  bindScanButton();
   bindResearchButton();
   bindBuildButtons();
   bindSellButton();

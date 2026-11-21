@@ -20,6 +20,11 @@ export interface PlayerState {
    * effect. A missing key means the upgrade has not been bought.
    */
   upgrades: Partial<Record<UpgradeKind, number>>;
+  /**
+   * The map scan lasts while `state.tick < scanUntil`. Optional so snapshots
+   * made before scans existed restore as if no scan was ever bought.
+   */
+  scanUntil?: number;
 }
 
 export type BattleEvent = {

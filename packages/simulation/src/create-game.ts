@@ -20,6 +20,7 @@ export function createGame(
     produced: 0,
     nextBuildTick: 0,
     upgrades: {},
+    scanUntil: 0,
   });
   const layout = BATTLEFIELDS[battlefield];
   const map = layout.create();

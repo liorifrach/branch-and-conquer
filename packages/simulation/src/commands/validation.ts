@@ -28,6 +28,7 @@ import { canTarget } from "../targeting";
 import { repairCheck } from "../buildings/repair";
 import { canObserve } from "../observation";
 import { researchCheck } from "../research";
+import { scanCheck } from "../scan";
 import { validateSell } from "./sell";
 import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
@@ -46,6 +47,7 @@ export function validateCommand(
     "place-mine": ["sentinelId"],
     airstrike: ["headquartersId", "tileX", "tileY"],
     research: ["headquartersId", "upgrade"],
+    scan: ["headquartersId"],
     cancel: ["headquartersId", "productionId"],
     build: ["buildingKind", "tileX", "tileY"],
     "cancel-build": ["buildingId"],
@@ -94,6 +96,7 @@ export function validateCommand(
   }
   if (c.type === "research")
     return researchCheck(state, c.playerId, c.headquartersId, c.upgrade);
+  if (c.type === "scan") return scanCheck(state, c.playerId, c.headquartersId);
   if (c.type === "set-rally") return validateRally(state, c);
   if (c.type === "build")
     return placementCheck(state, c.playerId, c.buildingKind, c.tileX, c.tileY);
