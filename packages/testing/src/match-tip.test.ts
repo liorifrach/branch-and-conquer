@@ -25,19 +25,36 @@ type Counters = Record<"credits" | "gathered" | "produced" | "lost", number>;
 const ZERO: Counters = { credits: 0, gathered: 0, produced: 0, lost: 0 };
 
 /**
- * A fresh match whose final counters are set directly: the tip reads only
- * `players`, so each rule and threshold edge can be staged exactly. Counters
- * that are not given are zero.
+ * The same formatting as the tip and the summary table (the runtime's
+ * locale), so expected texts hold on a machine with any locale.
  */
-function finished(you: Partial<Counters>, red: Partial<Counters>): GameState {
+const fmt = (value: number) => value.toLocaleString();
+
+type Outcome = GameState["outcome"];
+
+/**
+ * A fresh match whose final counters and outcome are set directly: the tip
+ * reads only `players` and `outcome`, so each rule and threshold edge can be
+ * staged exactly. Counters that are not given are zero; the outcome defaults
+ * to a defeat.
+ */
+function finished(
+  you: Partial<Counters>,
+  red: Partial<Counters>,
+  outcome: Outcome = "red",
+): GameState {
   const state = createGame();
   Object.assign(state.players[0], ZERO, you);
   Object.assign(state.players[1], ZERO, red);
+  state.outcome = outcome;
   return state;
 }
 
-const ruleOf = (you: Partial<Counters>, red: Partial<Counters>) =>
-  matchTip(finished(you, red))?.rule ?? null;
+const ruleOf = (
+  you: Partial<Counters>,
+  red: Partial<Counters>,
+  outcome?: Outcome,
+) => matchTip(finished(you, red, outcome))?.rule ?? null;
 
 /** Rule 2's condition, restated here to guard the outcome fixtures. */
 const outProduced = (you: PlayerState, red: PlayerState) =>
@@ -118,7 +135,7 @@ describe("match tip", () => {
       matchTip(finished({ credits: 12345, produced: 4 }, { produced: 9 })),
     ).toEqual({
       rule: "unspent-credits",
-      text: "Next match, turn banked credits into units: you ended with 12,345 credits while Red produced 9 units to your 4.",
+      text: `Next match, turn banked credits into units: you ended with ${fmt(12345)} credits while Red produced 9 units to your 4.`,
     });
     const gap = [{ produced: 0 }, { produced: PRODUCTION_GAP_MIN }] as const;
     expect(ruleOf({ ...gap[0], credits: UNSPENT_CREDITS_MIN }, gap[1])).toBe(
@@ -159,13 +176,29 @@ describe("match tip", () => {
   it("rule 3: economy gap at 1.5 times Blue's income", () => {
     expect(matchTip(finished({ gathered: 2000 }, { gathered: 3000 }))).toEqual({
       rule: "economy-gap",
-      text: "Next match, train extra Harvesters early: Red gathered 3,000 credits to your 2,000.",
+      text: `Next match, train extra Harvesters early: Red gathered ${fmt(3000)} credits to your ${fmt(2000)}.`,
     });
     expect(ruleOf({ gathered: 1000 }, { gathered: 1500 })).toBe("economy-gap");
     expect(ruleOf({ gathered: 1000 }, { gathered: 1499 })).toBeNull();
     // Blue gathered nothing while Red did.
     expect(ruleOf({ gathered: 0 }, { gathered: 50 })).toBe("economy-gap");
     expect(ruleOf({ gathered: 0 }, { gathered: 0 })).toBeNull();
+  });
+
+  it("rule 3 does not apply to a victory; the other rules still do", () => {
+    const economy = [{ gathered: 1000 }, { gathered: 3000 }] as const;
+    expect(ruleOf(...economy, "red")).toBe("economy-gap");
+    expect(ruleOf(...economy, "draw")).toBe("economy-gap");
+    expect(ruleOf(...economy, "blue")).toBeNull();
+    // A victory with an economy gap falls through to the next rule.
+    expect(
+      ruleOf({ ...economy[0], lost: 6 }, { ...economy[1], lost: 3 }, "blue"),
+    ).toBe("losses");
+    expect(ruleOf({ credits: 1000 }, { produced: 5 }, "blue")).toBe(
+      "unspent-credits",
+    );
+    expect(ruleOf({}, { produced: 5 }, "blue")).toBe("production-gap");
+    expect(ruleOf({ lost: 5 }, {}, "blue")).toBe("losses");
   });
 
   it("rule 4: losses need both the ratio and the minimum", () => {
@@ -208,7 +241,7 @@ describe("match tip", () => {
     }
   });
 
-  it("fast victory: a credit reserve with even production is not flagged", () => {
+  it("fast victory: no tip for a banked reserve or a smaller income", () => {
     const state = createGame();
     const hq = headquarters(state, 0)!.id;
     for (let i = 0; i < 3; i++)
@@ -227,13 +260,17 @@ describe("match tip", () => {
     step(state);
     expect(state.outcome).toBe("blue");
     const [you, red] = state.players;
-    // Guard the fixture: Blue banked credits but kept pace in production.
+    // Guard the fixture: Blue banked credits but kept pace in production,
+    // and Red's income was large enough for an economy tip after a loss.
     expect(you.credits).toBeGreaterThanOrEqual(UNSPENT_CREDITS_MIN);
     expect(outProduced(you, red)).toBe(false);
     expect(red.gathered).toBeGreaterThanOrEqual(
       ECONOMY_GAP_RATIO * you.gathered,
     );
-    expect(matchTip(state)?.rule).toBe("economy-gap");
+    expect(you.lost).toBeLessThan(LOSSES_MIN);
+    // The same counters after a defeat would earn the economy tip.
+    expect(matchTip({ ...state, outcome: "red" })?.rule).toBe("economy-gap");
+    expect(matchTip(state)).toBeNull();
   });
 
   it("economy loss: one Harvester against Red's economy", () => {
@@ -249,7 +286,7 @@ describe("match tip", () => {
     );
     expect(matchTip(state)).toEqual({
       rule: "economy-gap",
-      text: `Next match, train extra Harvesters early: Red gathered ${red.gathered.toLocaleString("en-US")} credits to your ${you.gathered.toLocaleString("en-US")}.`,
+      text: `Next match, train extra Harvesters early: Red gathered ${fmt(red.gathered)} credits to your ${fmt(you.gathered)}.`,
     });
   });
 
@@ -265,7 +302,7 @@ describe("match tip", () => {
     expect(you.lost).toBeGreaterThanOrEqual(LOSSES_RATIO * red.lost);
     expect(matchTip(state)).toEqual({
       rule: "losses",
-      text: `Next match, attack in groups and pull damaged units back: you lost ${you.lost.toLocaleString("en-US")} units and buildings to Red's ${red.lost.toLocaleString("en-US")}.`,
+      text: `Next match, attack in groups and pull damaged units back: you lost ${fmt(you.lost)} units and buildings to Red's ${fmt(red.lost)}.`,
     });
   });
 
@@ -278,7 +315,7 @@ describe("match tip", () => {
     expect(outProduced(you, red)).toBe(true);
     expect(matchTip(state)).toEqual({
       rule: "unspent-credits",
-      text: `Next match, turn banked credits into units: you ended with ${you.credits.toLocaleString("en-US")} credits while Red produced ${red.produced.toLocaleString("en-US")} units to your ${you.produced.toLocaleString("en-US")}.`,
+      text: `Next match, turn banked credits into units: you ended with ${fmt(you.credits)} credits while Red produced ${fmt(red.produced)} units to your ${fmt(you.produced)}.`,
     });
   });
 

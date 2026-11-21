@@ -24,8 +24,11 @@ export interface MatchTip {
   text: string;
 }
 
-/** Fixed locale, so the tip reads the same in every browser and in tests. */
-const format = (value: number) => value.toLocaleString("en-US");
+/**
+ * The browser's locale, exactly like the summary table in `result-screen.ts`,
+ * so the tip and the table never show the same number differently.
+ */
+const format = (value: number) => value.toLocaleString();
 
 const productionGap = (you: PlayerState, red: PlayerState) =>
   red.produced >= PRODUCTION_GAP_RATIO * you.produced &&
@@ -34,8 +37,9 @@ const productionGap = (you: PlayerState, red: PlayerState) =>
 /**
  * One coaching tip for the result screen, chosen from Blue's (`players[0]`)
  * final counters against Red's (`players[1]`). Rules are checked in priority
- * order and the first match wins; `null` when none applies. Each tip leads
- * with one action for the next match, followed by the numbers behind it.
+ * order and the first match wins; `null` when none applies. The economy rule
+ * does not apply to a victory. Each tip leads with one action for the next
+ * match, followed by the numbers behind it.
  * Read-only, like `matchSummary`.
  */
 export function matchTip(state: GameState): MatchTip | null {
@@ -54,8 +58,13 @@ export function matchTip(state: GameState): MatchTip | null {
       text: `Next match, keep your headquarters producing: Red produced ${format(red.produced)} units to your ${format(you.produced)}.`,
     };
 
+  // Skipped after a victory: winning on less income is not a gap to repair.
   // Requiring some income keeps a match where nobody gathered (0 vs 0) out.
-  if (red.gathered > 0 && red.gathered >= ECONOMY_GAP_RATIO * you.gathered)
+  if (
+    state.outcome !== "blue" &&
+    red.gathered > 0 &&
+    red.gathered >= ECONOMY_GAP_RATIO * you.gathered
+  )
     return {
       rule: "economy-gap",
       text: `Next match, train extra Harvesters early: Red gathered ${format(red.gathered)} credits to your ${format(you.gathered)}.`,

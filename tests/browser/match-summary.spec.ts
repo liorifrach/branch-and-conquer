@@ -1,5 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { matchTip, type MatchTip } from "../../apps/web/src/ui/match-tip";
+import type { MatchTip } from "../../apps/web/src/ui/match-tip";
 
 const KEYS = ["gathered", "produced", "lost"] as const;
 type Key = (typeof KEYS)[number];
@@ -15,9 +15,9 @@ interface Final {
   red: Record<Key, number>;
   /** Counters formatted by the page's own toLocaleString. */
   text: { you: Record<Key, string>; red: Record<Key, string> };
-  /** Blue's unspent credits at the end of the match. */
-  credits: number;
-  /** The coaching tip of the final snapshot (`null` when no rule applies). */
+  /** Blue's unspent credits, formatted by the page's own toLocaleString. */
+  creditsText: string;
+  /** The page's `matchTip` of the final snapshot (`null` when none applies). */
   tip: MatchTip | null;
 }
 
@@ -27,8 +27,11 @@ const clock = (tick: number) => {
   return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 };
 
-const finalState = async (page: Page): Promise<Final> => {
-  const { state, ...final } = await page.evaluate(() => {
+const finalState = (page: Page): Promise<Final> =>
+  page.evaluate(async () => {
+    // Evaluated in the page, so the tip uses the browser's locale.
+    const path = "/src/ui/match-tip.ts";
+    const { matchTip } = await import(/* @vite-ignore */ path);
     const { state } = window.__BAC__!.snapshot();
     const pick = (p: (typeof state.players)[number]) => ({
       gathered: p.gathered,
@@ -46,26 +49,29 @@ const finalState = async (page: Page): Promise<Final> => {
       you: pick(state.players[0]),
       red: pick(state.players[1]),
       text: { you: text(state.players[0]), red: text(state.players[1]) },
-      credits: state.players[0].credits,
-      state,
+      creditsText: state.players[0].credits.toLocaleString(),
+      tip: matchTip(state) as MatchTip | null,
     };
   });
-  return { ...final, tip: matchTip(state) };
-};
 
-/** The snapshot numbers, in en-US format, that each rule's text must quote. */
-const tipNumbers = (final: Final, rule: MatchTip["rule"]): number[] =>
-  ({
-    "unspent-credits": [final.credits],
-    "production-gap": [final.red.produced, final.you.produced],
-    "economy-gap": [final.red.gathered, final.you.gathered],
-    losses: [final.you.lost, final.red.lost],
-  })[rule];
+/**
+ * The snapshot numbers each rule's text must quote, formatted exactly as the
+ * summary table shows them.
+ */
+const tipNumbers = (final: Final, rule: MatchTip["rule"]): string[] => {
+  const { you, red } = final.text;
+  return {
+    "unspent-credits": [final.creditsText, red.produced, you.produced],
+    "production-gap": [red.produced, you.produced],
+    "economy-gap": [red.gathered, you.gathered],
+    losses: [you.lost, red.lost],
+  }[rule];
+};
 
 /**
  * The tip below the summary table matches the final snapshot: the same text
- * as `matchTip`, quoting that match's real numbers, or hidden when no rule
- * applies.
+ * as `matchTip`, quoting that match's real numbers formatted like the table,
+ * or hidden when no rule applies.
  */
 async function expectTip(page: Page, final: Final) {
   const tip = page.locator("#result-tip");
@@ -75,6 +81,11 @@ async function expectTip(page: Page, final: Final) {
       element.nextElementSibling?.id,
     ]),
   ).toEqual(["result-summary", "result-bests"]);
+  // The table keeps its existing 8px gap above the tip or the bests.
+  await expect(page.locator(".result-summary")).toHaveCSS(
+    "margin-bottom",
+    "8px",
+  );
   if (!final.tip) {
     await expect(tip).toBeHidden();
     await expect(tip).toHaveText("");
@@ -83,7 +94,7 @@ async function expectTip(page: Page, final: Final) {
   await expect(tip).toBeVisible();
   await expect(tip).toHaveText(final.tip.text);
   for (const value of tipNumbers(final, final.tip.rule))
-    expect(final.tip.text).toContain(value.toLocaleString("en-US"));
+    expect(final.tip.text).toContain(value);
 }
 
 /** Every displayed value must equal the final snapshot of this match. */
@@ -423,10 +434,39 @@ test("the longest tip of every rule keeps every result action in view", async ({
       await stageCounters(page, you, red);
       await stageHeadquartersLoss(page, outcome.losers);
       const final = await expectSummary(page, outcome.title);
-      expect(final.tip?.rule, `${outcome.name} ${rule}`).toBe(rule);
+      // The economy rule does not apply to a victory, so that card has no tip.
+      const expected =
+        outcome.name === "victory" && rule === "economy-gap" ? null : rule;
+      expect(final.tip?.rule ?? null, `${outcome.name} ${rule}`).toBe(expected);
       await expectCardFits(page, info, `match-tip-${outcome.name}-${rule}.png`);
     }
   expect(errors).toEqual([]);
+});
+
+test.describe("in a German browser", () => {
+  test.use({ locale: "de-DE" });
+
+  test("the tip formats numbers exactly like the summary table", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto("/");
+    await page.waitForFunction(() => !!window.__BAC__);
+    await page.getByRole("button", { name: "Start skirmish" }).click();
+    await page.getByRole("button", { name: /^Pause/ }).click();
+    await stageCounters(page, { gathered: 3100 }, { gathered: 4650 });
+    await stageHeadquartersLoss(page, [0]);
+    const final = await expectSummary(page, "Command lost.");
+    expect(final.tip?.rule).toBe("economy-gap");
+    // German groups thousands with a period; table and tip agree.
+    await expect(page.locator("#result-you-gathered")).toHaveText("3.100");
+    await expect(page.locator("#result-red-gathered")).toHaveText("4.650");
+    await expect(page.locator("#result-tip")).toHaveText(
+      "Next match, train extra Harvesters early: Red gathered 4.650 credits to your 3.100.",
+    );
+    expect(errors).toEqual([]);
+  });
 });
 
 /**

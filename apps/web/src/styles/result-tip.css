@@ -1,10 +1,4 @@
-/* One coaching tip between the match summary and the personal bests. The
-   table keeps the tight gap it has next to the bests, and the tip is a plain
-   accented line rather than a padded box, so the card still fits 1366x768
-   without scrolling when a two-line tip is shown. */
-.result-summary:has(+ .result-tip) {
-  margin-bottom: 8px;
-}
+/* One coaching tip between the match summary and the personal bests. */
 .result-tip {
   margin: 0 0 6px;
   padding-left: 8px;
@@ -14,13 +8,16 @@
   line-height: 1.4;
   text-align: left;
 }
-/* A two-line title ("Mutual destruction.") leaves no room for the tip at
-   1366x768, so while a tip is shown on a short screen the card uses the
-   compact padding and title size that responsive.css applies below 730px. */
+/* Keeps the existing 8px gap of dialogs.css' `.result-summary:has(+
+   .result-bests)`, which no longer matches once the tip (shown or hidden)
+   sits between the table and the bests. */
+.result-summary:has(+ .result-tip + .result-bests) {
+  margin-bottom: 8px;
+}
+/* With a tip on a short screen, a two-line title ("Mutual destruction.")
+   would push the actions below 768px. Only then, the title uses the size
+   responsive.css gives it below 730px, which fits it on one line. */
 @media (max-height: 800px) {
-  #result-screen > .start-card:has(> #result-tip:not([hidden])) {
-    padding: 25px 32px;
-  }
   #result-screen > .start-card:has(> #result-tip:not([hidden])) h2 {
     font-size: 53px;
   }
