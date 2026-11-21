@@ -32,7 +32,10 @@ export {
  * topography (elevated overlook plateaus, sunken crystal valleys, ramp spurs,
  * and 6 capturable vantage outposts).
  */
-export function createBattlefield(withTopography = true): Battlefield {
+export function createBattlefield(
+  withTopography = true,
+  withChannels = true,
+): Battlefield {
   const width = 72,
     height = 48;
   const terrain = Array<number>(width * height).fill(TERRAIN_OPEN);
@@ -145,7 +148,17 @@ export function createBattlefield(withTopography = true): Battlefield {
     setSymmetric(x, 17, TERRAIN_WATER);
   }
 
-  // 3. Six strategic bridges:
+  // Channels join each canal to the main river, so all the water of the map is
+  // one network: ships (#312) can sail from either base's canal to the river
+  // and to the other base's canal. A bridge over each channel (below) keeps the
+  // ground route open.
+  if (withChannels)
+    for (let x = 19; x <= 26; x++) {
+      setSymmetric(x, 16, TERRAIN_WATER);
+      setSymmetric(x, 17, TERRAIN_WATER);
+    }
+
+  // 3. Seven strategic bridges:
   //    - 2 heavy central highway bridges connecting into the Mid Island
   //    - 2 flank river bridges (North & South valleys)
   //    - 2 canal bridges linking bases to their natural expansions
@@ -161,6 +174,8 @@ export function createBattlefield(withTopography = true): Battlefield {
   bridgeRect(21, 7, 29, 8);
   // NW & SE natural-expansion canal bridges (2 tiles wide)
   bridgeRect(10, 15, 11, 18);
+  // NW & SE channel bridges between the canals and the river (2 tiles wide)
+  if (withChannels) bridgeRect(22, 16, 23, 17);
 
   // 4. Continuous mountain/cliff ridges shaping chokepoints, passes, and protected valleys
   // NW outer alpine border
@@ -245,6 +260,9 @@ export function createBattlefield(withTopography = true): Battlefield {
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1; x++) {
         if (!inBounds(x, y)) continue;
+        const tile = terrain[y * width + x];
+        if (withChannels && (tile === TERRAIN_WATER || tile === TERRAIN_BRIDGE))
+          continue;
         setSymmetric(x, y, TERRAIN_OPEN);
         setElevationSymmetric(x, y, level);
       }
@@ -260,6 +278,9 @@ export function createBattlefield(withTopography = true): Battlefield {
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1; x++) {
         if (!inBounds(x, y)) continue;
+        const tile = terrain[y * width + x];
+        if (withChannels && (tile === TERRAIN_WATER || tile === TERRAIN_BRIDGE))
+          continue;
         setSymmetric(x, y, TERRAIN_RAMP);
         setElevationSymmetric(x, y, ELEVATION_PLAIN);
       }

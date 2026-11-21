@@ -1,8 +1,9 @@
-import type { BattlefieldId } from "@bac/shared";
+import type { Battlefield, BattlefieldId } from "@bac/shared";
 import {
   DEFAULT_BATTLEFIELD,
   LEGACY_VERDANT_SUPPLY_REGION,
   SUPPLY_SITES,
+  verdantSupplyRegion,
 } from "@bac/content";
 
 /**
@@ -34,14 +35,20 @@ function mix(seed: number, pair: number): number {
 export function supplyDropSite(
   seed: number,
   k: number,
-  battlefield: BattlefieldId = DEFAULT_BATTLEFIELD,
+  battlefield: BattlefieldId | Battlefield = DEFAULT_BATTLEFIELD,
   legacyVerdant = false,
 ): { tileX: number; tileY: number } {
-  const { width, height, centre } = SUPPLY_SITES[battlefield];
-  const region =
-    legacyVerdant && battlefield === DEFAULT_BATTLEFIELD
-      ? LEGACY_VERDANT_SUPPLY_REGION
-      : SUPPLY_SITES[battlefield].region;
+  const id =
+    typeof battlefield === "string"
+      ? battlefield
+      : (battlefield.id ?? DEFAULT_BATTLEFIELD);
+  const { width, height, centre, region: currentRegion } = SUPPLY_SITES[id];
+  let region = currentRegion;
+  if (id === DEFAULT_BATTLEFIELD) {
+    if (typeof battlefield !== "string")
+      region = verdantSupplyRegion(battlefield);
+    else if (legacyVerdant) region = LEGACY_VERDANT_SUPPLY_REGION;
+  }
   const mirror = (tile: { tileX: number; tileY: number }) => ({
     tileX: width - 1 - tile.tileX,
     tileY: height - 1 - tile.tileY,

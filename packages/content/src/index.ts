@@ -24,8 +24,10 @@ export {
   UNIT_KINDS,
   canAttack,
   cargoCapacity,
+  domainOf,
   isHarvester,
   isUnitKind,
+  producerKindOf,
 } from "./units";
 export { validateDefinitions };
 export { tileCenter } from "./coordinates";
@@ -52,4 +54,5 @@ export * from "./buildings";
 export * from "./healing";
 export * from "./upgrades";
 export * from "./damage";
+export * from "./survival";
 export * from "./supply-drops";

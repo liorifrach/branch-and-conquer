@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import type { Battlefield, GameState } from "@bac/shared";
 import { vantageOwner } from "@bac/simulation";
 import { ROCK_SHEET, TERRAIN_SHEET } from "../art/units3d";
+import { bridgeDeckPatches, drawBridgeDecks } from "../art/battlefield-surface";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 
 /** Crystals drawn on each deposit, spread inside this many screen pixels. */
@@ -168,6 +169,7 @@ export class TerrainRenderer {
           );
         }
       }
+    this.buildBridgeDecks(map);
     for (const deposit of map.deposits) {
       const crystals: { image: Phaser.GameObjects.Image; frame: number }[] = [];
       for (let i = 0; i < CRYSTALS_PER_DEPOSIT; i++) {
@@ -187,6 +189,37 @@ export class TerrainRenderer {
     }
     this.vantageGraphics = this.scene.add.graphics().setDepth(2);
     this.vantageStateKey = "";
+  }
+
+  /**
+   * A deck image for each bridge, drawn above the ships (which sit just below
+   * depth 0, see EntityRenderer) and below everything on the ground, so a ship
+   * that sails under a bridge disappears under its deck instead of floating
+   * over it, and comes out on the other side.
+   */
+  private buildBridgeDecks(map: Battlefield): void {
+    const density = 2;
+    bridgeDeckPatches(map).forEach((patch, index) => {
+      const key = `bridge-deck-${index}`;
+      const width = (patch.x1 - patch.x0 + 1) * TILE_PIXELS,
+        height = (patch.y1 - patch.y0 + 1) * TILE_PIXELS;
+      const canvas = document.createElement("canvas");
+      canvas.width = width * density;
+      canvas.height = height * density;
+      const c = canvas.getContext("2d")!;
+      c.scale(density, density);
+      c.translate(-patch.x0 * TILE_PIXELS, -patch.y0 * TILE_PIXELS);
+      drawBridgeDecks(c, map, patch);
+      if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
+      this.scene.textures.addCanvas(key, canvas);
+      this.rocks.push(
+        this.scene.add
+          .image(patch.x0 * TILE_PIXELS, patch.y0 * TILE_PIXELS, key)
+          .setOrigin(0)
+          .setDisplaySize(width, height)
+          .setDepth(0),
+      );
+    });
   }
 
   /**

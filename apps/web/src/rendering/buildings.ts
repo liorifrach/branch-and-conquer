@@ -8,7 +8,7 @@ import {
   type GameState,
   type Point,
 } from "@bac/shared";
-import { BUILD_RADIUS_TILES, DEFINITIONS, REPAIR_TICKS } from "@bac/content";
+import { buildRadius, DEFINITIONS, REPAIR_TICKS } from "@bac/content";
 import {
   controlledVantagePoints,
   footprintTiles,
@@ -73,10 +73,10 @@ export function drawPlacementPreview(
   const cx = (home.tileX + 0.5) * TILE_PIXELS,
     cy = (home.tileY + 0.5) * TILE_PIXELS;
   g.fillStyle(VALID, 0.05);
-  g.fillCircle(cx, cy, (BUILD_RADIUS_TILES + 0.5) * TILE_PIXELS);
+  g.fillCircle(cx, cy, (buildRadius(kind) + 0.5) * TILE_PIXELS);
   g.lineStyle(1.5, VALID, 0.55);
-  g.strokeCircle(cx, cy, (BUILD_RADIUS_TILES + 0.5) * TILE_PIXELS);
-  for (const vp of controlledVantagePoints(state, 0)) {
+  g.strokeCircle(cx, cy, (buildRadius(kind) + 0.5) * TILE_PIXELS);
+  for (const vp of kind === "port" ? [] : controlledVantagePoints(state, 0)) {
     const vx = (vp.tileX + 0.5) * TILE_PIXELS;
     const vy = (vp.tileY + 0.5) * TILE_PIXELS;
     g.fillStyle(VALID, 0.06);

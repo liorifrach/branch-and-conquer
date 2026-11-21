@@ -142,7 +142,7 @@ export class SelectionPanel {
     airstrike.hidden = selected.length !== 1 || first?.kind !== "headquarters";
     const targeting = targetingAirstrike();
     const placement = placingBuilding();
-    updateControlHint(selected, targeting, !!placement);
+    updateControlHint(selected, targeting, placement);
     updateResearchButton(selected);
     updateDamageStat(selected);
     updateClassesStat(selected);
