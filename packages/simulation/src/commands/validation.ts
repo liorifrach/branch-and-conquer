@@ -11,12 +11,14 @@ import {
   POPULATION_LIMIT,
   QUEUE_LIMIT,
   isDroneTarget,
+  isHarvester,
   isUnitKind,
   producerKindOf,
 } from "@bac/content";
 import { validateRally } from "./rally";
 import { isProducer, queuedUnits } from "./producers";
 import { availableCredits } from "./available-credits";
+import { productionPrice } from "../production-price";
 import { validateMine } from "../systems/mines";
 import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
 import { escortTarget } from "../entities";
@@ -143,7 +145,14 @@ export function validateCommand(
     );
     if (hq.queue.length + pendingHere.length >= QUEUE_LIMIT)
       return { ok: false, reason: "Production queue is full." };
-    if (availableCredits(state, c.playerId) < DEFINITIONS[c.kind].cost)
+    // Earlier harvest orders still waiting to apply raise this one's price.
+    const pendingHarvests = pending.filter(
+      (cmd) => cmd.type === "produce" && isHarvester(cmd.kind),
+    ).length;
+    if (
+      availableCredits(state, c.playerId) <
+      productionPrice(state, c.playerId, c.kind, pendingHarvests)
+    )
       return { ok: false, reason: "Not enough credits." };
     if (
       state.entities.filter((e) => e.owner === c.playerId && isUnit(e)).length +

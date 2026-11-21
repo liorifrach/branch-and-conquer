@@ -10,10 +10,9 @@ import { isGroundUnit, tileOf } from "../buildings/occupancy";
 import { isAirborne } from "../targeting";
 import { rallyPosition } from "./rally-formation";
 
+/** The unbuilt share of what `item` was charged when it was ordered. */
 export function productionRefund(item: Production): number {
-  return Math.floor(
-    (DEFINITIONS[item.kind].cost * item.remaining) / item.total,
-  );
+  return Math.floor((item.price * item.remaining) / item.total);
 }
 
 /**

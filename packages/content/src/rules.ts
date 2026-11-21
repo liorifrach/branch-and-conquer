@@ -14,3 +14,9 @@ export const MINE_LIMIT = 4;
 
 /** Share of an entity's price returned when it is sold at full health and shield. */
 export const SELL_REFUND_RATIO = 0.5;
+
+/** Harvest units (alive plus queued) an owner may hold before the price rises. */
+export const BASE_PRICE_HARVESTERS = 2;
+
+/** Credits added to a harvest unit's price for each one beyond the base count. */
+export const HARVESTER_PRICE_STEP = 100;

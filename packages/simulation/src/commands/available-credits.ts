@@ -4,17 +4,25 @@ import {
   DEFINITIONS,
   MINE_COST,
   UPGRADES,
+  isHarvester,
   repairCost,
 } from "@bac/content";
+import { productionPrice } from "../production-price";
 
 export function availableCredits(state: GameState, owner: PlayerId): number {
   let credits = state.players[owner].credits;
+  // Pending harvest orders are priced in submission order: the k-th one
+  // follows k earlier ones, so it reserves the price of the next unit.
+  let pendingHarvests = 0;
   for (const command of state.commands) {
     if (command.playerId !== owner) continue;
     if (command.type === "place-mine") credits -= MINE_COST;
     if (command.type === "airstrike") credits -= AIRSTRIKE_COST;
     if (command.type === "research") credits -= UPGRADES[command.upgrade].cost;
-    if (command.type === "produce") credits -= DEFINITIONS[command.kind].cost;
+    if (command.type === "produce") {
+      credits -= productionPrice(state, owner, command.kind, pendingHarvests);
+      if (isHarvester(command.kind)) pendingHarvests++;
+    }
     if (command.type === "build")
       credits -= DEFINITIONS[command.buildingKind].cost;
     if (command.type === "repair") {

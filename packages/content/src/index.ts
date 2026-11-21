@@ -37,6 +37,7 @@ export { COPPER_MESA } from "./maps/copper-spring";
 export { BATTLEFIELDS, DEFAULT_BATTLEFIELD } from "./maps";
 export * from "./maps/supply-sites";
 export * from "./rules";
+export { harvestPrice } from "./harvester-price";
 export * from "./airstrikes";
 export * from "./buildings";
 export * from "./healing";

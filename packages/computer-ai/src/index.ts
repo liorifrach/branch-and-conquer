@@ -14,6 +14,7 @@ import {
   isExplored,
   observe,
   other,
+  productionPrice,
   walkable,
 } from "@bac/simulation";
 import { supplyDropCommands } from "./supply-drops";
@@ -152,7 +153,7 @@ export class SkirmishOpponent implements OpponentStrategy {
     if (
       hq.queue.length < 2 &&
       (kind === "harvester" || !navy.saving) &&
-      seen.players[playerId].credits >= DEFINITIONS[kind].cost
+      seen.players[playerId].credits >= productionPrice(seen, playerId, kind)
     )
       result.push({ ...base, type: "produce", headquartersId: hq.id, kind });
     result.push(...navy.commands);

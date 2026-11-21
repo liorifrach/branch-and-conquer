@@ -23,6 +23,7 @@ import { startRepair } from "../buildings/repair";
 import { startResearch } from "../research";
 import { sellEntities } from "./sell";
 import { applyReturnCargo } from "./return-cargo";
+import { productionPrice } from "../production-price";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "place-mine")
@@ -55,18 +56,21 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     const population = state.entities.filter(
       (e) => e.owner === command.playerId && isUnit(e),
     ).length;
+    // Priced now, after any unit died or finished since it was submitted.
+    const price = productionPrice(state, command.playerId, command.kind);
     if (
-      state.players[command.playerId].credits < def.cost ||
+      state.players[command.playerId].credits < price ||
       hq.queue.length >= QUEUE_LIMIT ||
       population + queuedUnits(state, command.playerId) >= POPULATION_LIMIT
     )
       return;
-    state.players[command.playerId].credits -= def.cost;
+    state.players[command.playerId].credits -= price;
     hq.queue.push({
       id: state.nextProductionId++,
       kind: command.kind,
       total: def.buildTicks,
       remaining: def.buildTicks,
+      price,
     });
     return;
   }
