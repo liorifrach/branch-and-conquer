@@ -7,7 +7,7 @@ import {
   type Point,
 } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { distance } from "@bac/simulation";
+import { canTarget, distance, orderTargetCheck } from "@bac/simulation";
 
 /** Radius around enemy HQ used to gauge the enemy's home defensive posture. */
 const ENEMY_HOME_RADIUS = 11 * TILE;
@@ -103,13 +103,17 @@ export function planArtilleryOrders(
   const grouped = new Map<number, number[]>();
 
   for (const gun of artilleryUnits) {
+    const eligible = enemies.filter(
+      (e) => canTarget(gun, e) && orderTargetCheck(gun.kind, e.kind).ok,
+    );
+    if (eligible.length === 0) continue;
     const byPriority = (a: Entity, b: Entity) =>
       artilleryTargetPriority(a, hq) - artilleryTargetPriority(b, hq) ||
       a.id - b.id;
-    const inReach = enemies
+    const inReach = eligible
       .filter((e) => distance(gun, e) <= range + DEFINITIONS[e.kind].radius)
       .sort(byPriority);
-    const target = inReach[0] ?? [...enemies].sort(byPriority)[0];
+    const target = inReach[0] ?? [...eligible].sort(byPriority)[0];
     if (!target) continue;
     if (gun.order.type === "attack" && gun.order.targetId === target.id)
       continue;

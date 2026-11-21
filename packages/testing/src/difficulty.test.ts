@@ -9,6 +9,7 @@ import {
 import {
   canObserve,
   createGame,
+  distance,
   hashState,
   headquarters,
   isExplored,
@@ -20,7 +21,7 @@ import {
   submitCommand,
   tileOf,
 } from "@bac/simulation";
-import type { Difficulty, GameCommand, GameState } from "@bac/shared";
+import type { Difficulty, GameCommand, GameState, PlayerId } from "@bac/shared";
 import {
   assessEnemyTurtle,
   chooseNextUnit,
@@ -441,6 +442,143 @@ describe("opponent difficulty and snapshot persistence", () => {
       targetId: blueTurret.id,
     });
     expect(submitCommand(state, orders[0]!).ok).toBe(true);
+  });
+
+  it("hard artillery ignores observed aircraft and selects legal ground targets for both owners", () => {
+    const owners: readonly PlayerId[] = [0, 1];
+    for (const owner of owners) {
+      const enemyOwner: PlayerId = owner === 0 ? 1 : 0;
+      const forward = owner === 0 ? 1 : -1;
+      const opponent = new SkirmishOpponent();
+
+      // 1) Aircraft-only observed scene: idle and moving Artillery beside home
+      // HQ with an observed enemy Aircraft two tiles away and no observed ground
+      // enemies emits no Artillery attack and preserves existing orders.
+      const airOnly = createWithDifficulty(2026, "hard");
+      const ownHq = headquarters(airOnly, owner)!;
+      const enemyHq = headquarters(airOnly, enemyOwner)!;
+      const ownHome = tileOf(ownHq);
+      const gun = spawnEntity(
+        airOnly,
+        "artillery",
+        owner,
+        tileCenter(ownHome.tileX + forward * 2, ownHome.tileY),
+      );
+      const aircraft = spawnEntity(
+        airOnly,
+        "aircraft",
+        enemyOwner,
+        tileCenter(ownHome.tileX + forward * 4, ownHome.tileY),
+      );
+      expect(canObserve(airOnly, owner, aircraft)).toBe(true);
+      expect(canObserve(airOnly, owner, enemyHq)).toBe(false);
+      expect(
+        distance(gun, aircraft) <=
+          DEFINITIONS.artillery.range + DEFINITIONS.aircraft.radius,
+      ).toBe(true);
+
+      const idleCmds = opponent.commands(airOnly, owner);
+      expect(
+        idleCmds.some(
+          (c) => c.type === "attack" && c.entityIds.includes(gun.id),
+        ),
+      ).toBe(false);
+      for (const command of idleCmds) {
+        expect(submitCommand(airOnly, command).ok).toBe(true);
+      }
+      step(airOnly);
+      expect(gun.order.type).toBe("idle");
+
+      // An existing order on Artillery is preserved when only Aircraft are observed.
+      const moveDest = tileCenter(ownHome.tileX + forward * 3, ownHome.tileY);
+      expect(
+        submitCommand(airOnly, {
+          type: "move",
+          playerId: owner,
+          tick: airOnly.tick,
+          entityIds: [gun.id],
+          destination: moveDest,
+        }).ok,
+      ).toBe(true);
+      step(airOnly);
+      expect(gun.order).toMatchObject({
+        type: "move",
+        destination: moveDest,
+      });
+
+      const movingCmds = opponent.commands(airOnly, owner);
+      expect(
+        movingCmds.some(
+          (c) => c.type === "attack" && c.entityIds.includes(gun.id),
+        ),
+      ).toBe(false);
+      for (const command of movingCmds) {
+        expect(submitCommand(airOnly, command).ok).toBe(true);
+      }
+      step(airOnly);
+      expect(gun.order).toMatchObject({
+        type: "move",
+        destination: moveDest,
+      });
+
+      // 2) Mixed scene: a nearby in-range enemy Aircraft must not displace a
+      // distant legal ground target outside Artillery's immediate range.
+      const mixed = createWithDifficulty(2026, "hard");
+      const mixedHq = headquarters(mixed, owner)!;
+      const mixedEnemyHq = headquarters(mixed, enemyOwner)!;
+      const mixedHome = tileOf(mixedHq);
+      const mixedEnemyHome = tileOf(mixedEnemyHq);
+      const mixedGun = spawnEntity(
+        mixed,
+        "artillery",
+        owner,
+        tileCenter(mixedHome.tileX + forward * 2, mixedHome.tileY),
+      );
+      const nearAircraft = spawnEntity(
+        mixed,
+        "aircraft",
+        enemyOwner,
+        tileCenter(mixedHome.tileX + forward * 4, mixedHome.tileY),
+      );
+      const distantTurret = spawnEntity(
+        mixed,
+        "turret",
+        enemyOwner,
+        tileCenter(mixedEnemyHome.tileX - forward * 4, mixedEnemyHome.tileY),
+      );
+      distantTurret.construction = 0;
+      const turretTile = tileOf(distantTurret);
+      mixed.explored[owner][
+        turretTile.tileY * mixed.map.width + turretTile.tileX
+      ] = 1;
+
+      expect(canObserve(mixed, owner, nearAircraft)).toBe(true);
+      expect(canObserve(mixed, owner, distantTurret)).toBe(true);
+      expect(
+        distance(mixedGun, nearAircraft) <=
+          DEFINITIONS.artillery.range + DEFINITIONS.aircraft.radius,
+      ).toBe(true);
+      expect(
+        distance(mixedGun, distantTurret) >
+          DEFINITIONS.artillery.range + DEFINITIONS.turret.radius,
+      ).toBe(true);
+
+      const mixedCmds = opponent.commands(mixed, owner);
+      const artilleryAttacks = mixedCmds.filter(
+        (c): c is Extract<GameCommand, { type: "attack" }> =>
+          c.type === "attack" && c.entityIds.includes(mixedGun.id),
+      );
+      expect(artilleryAttacks).toHaveLength(1);
+      expect(artilleryAttacks[0]!.targetId).toBe(distantTurret.id);
+      for (const command of mixedCmds) {
+        expect(submitCommand(mixed, command).ok).toBe(true);
+      }
+      step(mixed);
+      expect(mixedGun.order).toMatchObject({
+        type: "attack",
+        targetId: distantTurret.id,
+      });
+    }
   });
 
   it("hard never acquires hidden information under fog of war", () => {
