@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { airstrikeDrops } from "../../packages/content/src";
 import { restartFromPause } from "./match-controls";
 
 type Entity = { id: number; kind: string; owner: number; x: number; y: number };
@@ -195,12 +196,37 @@ test("a destroyed Tank and airstrike impacts leave smoke that outlasts their eve
      session.view.paused = true;`,
     hq.id,
   );
+  // Flight rules have separate tests. Run all engine ticks normally, but
+  // render the smoke lifecycle from just before the first planned impact.
+  const queuedAt = await page.evaluate(
+    () => window.__BAC__!.snapshot().state.tick,
+  );
+  expect((await advance(page, 1)).advanced).toBe(1);
+  const active = await page.evaluate(() => window.__BAC__!.snapshot().state);
+  const flight = active.airstrikes.find(
+    (flight) => flight.owner === 0 && flight.headquartersId === hq.id,
+  );
+  expect(flight, "the airstrike command was applied").toBeTruthy();
+  const firstImpact = Math.min(
+    ...airstrikeDrops(flight!, active.map.width).map((drop) => drop.impactAge),
+  );
+  const beforeImpact = flight!.startTick + firstImpact - 1;
+  const toAdvance = beforeImpact - active.tick;
+  const leadingTicks = beforeImpact - queuedAt;
+  expect(toAdvance).toBeGreaterThanOrEqual(0);
+  expect(leadingTicks).toBeLessThan(300);
+  if (toAdvance > 0) {
+    expect((await advance(page, toAdvance)).advanced).toBe(toAdvance);
+  }
+  await frames(page);
+  expect((await smoke(page)).filter((s) => s.kind === "puff")).toEqual([]);
+
   // Keep each normal tick and its two rendered frames in the browser, rather
   // than making three protocol round trips for every tick of the flight.
-  const puffs = await page.evaluate(async () => {
+  const puffs = await page.evaluate(async (remainingTicks) => {
     const game = window.__BAC__!;
     let puffs: ReturnType<typeof game.smoke> = [];
-    for (let tick = 0; tick < 300 && puffs.length < 2; tick++) {
+    for (let tick = 0; tick < remainingTicks && puffs.length < 2; tick++) {
       game.advance(1);
       await new Promise((done) =>
         requestAnimationFrame(() => requestAnimationFrame(done)),
@@ -208,7 +234,7 @@ test("a destroyed Tank and airstrike impacts leave smoke that outlasts their eve
       puffs = game.smoke().filter((s) => s.kind === "puff");
     }
     return puffs;
-  });
+  }, 300 - leadingTicks);
   expect(puffs.length).toBeGreaterThanOrEqual(2);
   await advance(page, 6);
   await capture(page, info, "smoke-airstrike.png", puffs[0]!);
