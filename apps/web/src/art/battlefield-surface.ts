@@ -1,7 +1,9 @@
 import type Phaser from "phaser";
+import classicMeadowUrl from "./verdant-meadow.webp";
 import type { Battlefield } from "@bac/shared";
 import meadowUrl from "./verdant-meadow.jpg";
 import meadowDetailUrl from "./meadow-detail.jpg";
+import type { TerrainStyle } from "../settings";
 import { TILE_PIXELS } from "../rendering/metrics";
 import { TEAM_COLORS } from "./entity-textures";
 import { BATTLEFIELDS } from "@bac/content";
@@ -10,11 +12,13 @@ import {
   preloadCopperSurface,
 } from "./copper-spring/surface";
 
+const CLASSIC_MEADOW = "verdant-meadow-classic";
 const MEADOW = "verdant-meadow";
 const MEADOW_DETAIL = "meadow-detail";
 const MEADOW_DETAIL_REPEAT = 256;
 
 export function preloadSurface(scene: Phaser.Scene): void {
+  scene.load.image(CLASSIC_MEADOW, classicMeadowUrl);
   preloadCopperSurface(scene);
   scene.load.image(MEADOW, meadowUrl);
   scene.load.image(MEADOW_DETAIL, meadowDetailUrl);
@@ -707,6 +711,7 @@ export function drawSurface(
   c: CanvasRenderingContext2D,
   random: () => number,
   map: Battlefield,
+  style: TerrainStyle = "classic",
 ): void {
   if (map.id === "copper-spring") {
     drawCopperSurface(scene, c, random, map);
@@ -720,9 +725,10 @@ export function drawSurface(
   const height = map.height * TILE_PIXELS;
   c.fillStyle = "#566341";
   c.fillRect(0, 0, width, height);
-  if (scene.textures.exists(MEADOW)) {
+  const meadowKey = style === "realistic" ? MEADOW : CLASSIC_MEADOW;
+  if (scene.textures.exists(meadowKey)) {
     c.drawImage(
-      scene.textures.get(MEADOW).getSourceImage() as HTMLImageElement,
+      scene.textures.get(meadowKey).getSourceImage() as HTMLImageElement,
       0,
       0,
       width,
@@ -731,7 +737,7 @@ export function drawSurface(
     c.fillStyle = "#233d3530";
     c.fillRect(0, 0, width, height);
   }
-  if (scene.textures.exists(MEADOW_DETAIL)) {
+  if (style === "realistic" && scene.textures.exists(MEADOW_DETAIL)) {
     const detail = scene.textures
       .get(MEADOW_DETAIL)
       .getSourceImage() as HTMLImageElement;

@@ -33,6 +33,8 @@ export function helpDialog(): string {
       <dt>Double-click unit</dt><dd>Select all visible units of the same type</dd>
       <dt>Shift + select</dt><dd>Add units to your selection</dd>
       <dt>Tank</dt><dd>A heavy armored unit. It costs more and takes longer to build than a Sentinel, but hits harder.</dd>
+      <dt>RPG soldier</dt><dd>Train infantry whose rockets hit enemy Tanks, Artillery and Harvesters, and buildings you order it to attack, but never infantry. Right-clicking enemy infantry with RPG soldiers selected sends them along with the rest of your selection without firing at it.</dd>
+      <dt>Grenadier</dt><dd>Train infantry whose grenades burst on the target and damage every enemy unit and building on the ground in the blast, never your own or anything flying. It reloads more slowly than a Sentinel, so use it against groups.</dd>
       <dt>High ground &amp; vantage points</dt><dd>Units and defenses on high ground gain +1 tile range and +15% damage against lower targets, while uphill fire deals 20% less damage. Securing a hilltop Vantage Point grants +1 extra tile of range on that hill and lets you build Turrets and Sniper Towers within 3 tiles of the beacon.</dd>
       <dt>Harvester 3000 Pro Max</dt><dd>A Heavy Harvester: it carries three loads per trip and its heavy armor halves rifle fire, but it is slow, costs more and fills up no faster than a Harvester. Use it for far crystal fields; Tanks and other cannons still beat it.</dd>
       <dt>Artillery</dt><dd>Train a mobile siege gun to hit enemy units and buildings across the map, wherever one of your units or buildings currently sees them. Right-click an enemy to prioritize it.</dd>

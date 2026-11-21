@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import type { Battlefield, GameState } from "@bac/shared";
+import { settings, type TerrainStyle } from "../settings";
 import { vantageOwner } from "@bac/simulation";
 import { ROCK_SHEET, TERRAIN_SHEET } from "../art/units3d";
 import { bridgeDeckPatches, drawBridgeDecks } from "../art/battlefield-surface";
@@ -100,11 +101,12 @@ export class TerrainRenderer {
     private readonly scene: Phaser.Scene,
     map: Battlefield,
     seed: number,
+    style: TerrainStyle = settings().terrainStyle,
   ) {
-    this.build(map, seed);
+    this.build(map, seed, style);
   }
 
-  private build(map: Battlefield, seed: number): void {
+  private build(map: Battlefield, seed: number, style: TerrainStyle): void {
     ensureTreeTextures(this.scene);
     // Seeded so a match always looks the same; it never affects the simulation.
     let value = (seed ^ 0x9e3779b9) >>> 0;
@@ -131,6 +133,19 @@ export class TerrainRenderer {
       for (let x = 0; x < map.width; x++) {
         const tile = map.terrain[y * map.width + x];
         if (tile === 1 && map.id !== "copper-spring") {
+          if (style === "classic") {
+            // Consume the same jitter draw as Realistic so trees and crystals keep identical poses.
+            random();
+            this.rocks.push(
+              place(
+                (x + 0.5) * TILE_PIXELS,
+                (y + 0.6) * TILE_PIXELS,
+                pick(frames.rocks),
+                displaySize * ROCK_SCALE,
+              ),
+            );
+            continue;
+          }
           const rockNeighbors =
             (isRock(x - 1, y) ? 1 : 0) +
             (isRock(x + 1, y) ? 1 : 0) +
@@ -274,7 +289,11 @@ export class TerrainRenderer {
     }
   }
 
-  reset(map: Battlefield, seed: number): void {
+  reset(
+    map: Battlefield,
+    seed: number,
+    style: TerrainStyle = settings().terrainStyle,
+  ): void {
     for (const image of this.rocks) image.destroy();
     for (const crystals of this.crystals.values())
       for (const { image } of crystals) image.destroy();
@@ -285,6 +304,6 @@ export class TerrainRenderer {
     this.crystals.clear();
     this.depleted.clear();
     this.shown.clear();
-    this.build(map, seed);
+    this.build(map, seed, style);
   }
 }
