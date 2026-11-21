@@ -154,12 +154,20 @@ test("a destroyed Tank and airstrike impacts leave smoke that outlasts their eve
      session.view.paused = true;`,
     hq.id,
   );
-  let puffs: Awaited<ReturnType<typeof smoke>> = [];
-  for (let tick = 0; tick < 300 && puffs.length < 2; tick++) {
-    await advance(page, 1);
-    await frames(page);
-    puffs = (await smoke(page)).filter((s) => s.kind === "puff");
-  }
+  // Keep each normal tick and its two rendered frames in the browser, rather
+  // than making three protocol round trips for every tick of the flight.
+  const puffs = await page.evaluate(async () => {
+    const game = window.__BAC__!;
+    let puffs: ReturnType<typeof game.smoke> = [];
+    for (let tick = 0; tick < 300 && puffs.length < 2; tick++) {
+      game.advance(1);
+      await new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      );
+      puffs = game.smoke().filter((s) => s.kind === "puff");
+    }
+    return puffs;
+  });
   expect(puffs.length).toBeGreaterThanOrEqual(2);
   await advance(page, 6);
   await capture(page, info, "smoke-airstrike.png");
