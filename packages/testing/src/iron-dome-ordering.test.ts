@@ -17,6 +17,7 @@ import {
 import {
   airstrikeAvailability,
   createGame,
+  effectiveAttackRange,
   hashState,
   headquarters,
   restore,
@@ -133,21 +134,37 @@ function playPass(s: GameState): Pass {
 /**
  * The first age at which the plane is inside a dome's range, found by walking
  * the plane along its row. It does not use the dome code, so the tests below
- * check the implementation against this independent calculation.
+ * check the implementation against this independent calculation. The range is
+ * the shared one every weapon uses (`effectiveAttackRange`), so a dome that
+ * stands on higher ground than its row's plane reaches further, as the real
+ * map's elevation dictates.
  */
 function firstInRange(
+  s: GameState,
   owner: PlayerId,
-  width: number,
   domeX: number,
 ): number | undefined {
+  const { width } = s.map;
+  const dome = {
+    x: (domeX + 0.5) * TILE,
+    y: (ROW + 0.5) * TILE,
+    owner: ownerOf(owner),
+  };
   for (let age = 1; age <= airstrikeDuration(width); age++) {
     const x = aircraftColumn(owner, width, age) * TILE;
     // The plane cannot be shot while it is off the map.
     if (x < 0 || x >= width * TILE) continue;
-    if (Math.abs((domeX + 0.5) * TILE - x) <= DOME.range) return age;
+    const plane = { x, y: dome.y };
+    if (
+      Math.abs(dome.x - x) <= effectiveAttackRange(s, dome, plane, DOME.range)
+    )
+      return age;
   }
   return undefined;
 }
+
+/** The dome's owner is the defender: the other player. */
+const ownerOf = (striker: PlayerId): PlayerId => (striker === 0 ? 1 : 0);
 
 /**
  * Owner 0 flies west to east and aims at tile 20: its missiles are released
@@ -176,7 +193,7 @@ describe("an interception before, between and after the releases", () => {
     "player %s's strike at tile %s against a dome on tile %s",
     (owner, strikeX, domeX) => {
       const { s, drops, targets } = scenario(owner, strikeX, [domeX]);
-      const engaged = firstInRange(owner, s.map.width, domeX);
+      const engaged = firstInRange(s, owner, domeX);
       expect(engaged).toBeDefined();
       const pass = playPass(s);
       // The dome shoots the moment the plane is in range: exactly once.

@@ -4,6 +4,7 @@ import { aircraftColumn, DEFINITIONS } from "@bac/content";
 import { event } from "../events";
 import { pointExplored } from "../observation";
 import { distance, other } from "../geometry";
+import { effectiveAttackRange } from "../topography";
 
 /** Where an airstrike's plane is `age` ticks after it entered the map. */
 export function strikePlanePoint(
@@ -21,13 +22,16 @@ export function strikePlanePoint(
  * Lets the Iron Domes of the player an airstrike is aimed at shoot its plane
  * down. The first finished, living dome (in entity order, so the choice is
  * deterministic) that has the plane in range and is not reloading takes the
- * shot. One shot destroys the whole plane: the caller records the age it was
+ * shot. "In range" is the shared rule every weapon uses
+ * (`effectiveAttackRange`): a dome on high ground or an owned vantage point
+ * reaches further, and one shooting up at a plane over higher ground less far. One shot destroys the whole plane: the caller records the age it was
  * shot down (`downedAge`), so nothing more is released, while missiles that
  * were already released still land.
  *
  * Like every weapon it needs its target on ground its owner has explored
- * (`canObserve`); the dome's own vision always covers its range, so this only
- * matters on the tick a plane enters range, before exploration is updated.
+ * (`canObserve`). The dome's vision covers its base range with a margin, so
+ * this only matters on the tick a plane enters range, before exploration is
+ * updated, and for the extra reach high ground can give it (as for a Turret).
  *
  * It reuses the dome's `nextAttack`, so a shot at the plane and a shot at an
  * Aircraft share one reload and no new state needs to be saved. An
@@ -52,7 +56,7 @@ export function shootDownStrikePlane(
       dome.health <= 0 ||
       dome.construction > 0 ||
       dome.nextAttack > state.tick ||
-      distance(dome, plane) > range
+      distance(dome, plane) > effectiveAttackRange(state, dome, plane, range)
     )
       continue;
     dome.nextAttack = state.tick + cooldown;
