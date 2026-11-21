@@ -187,13 +187,15 @@ function emit(part, points, normals) {
     part.idx.push(base, base + i, base + i + 1);
 }
 
-/** Packs the builder into a binary glTF. */
-export function glb(builder, palette, generator) {
-  const names = [...builder.parts.keys()];
+/**
+ * Packs the builder into a binary glTF, as one node named "Model". Each entry
+ * of `extra` (name -> another Builder) becomes a further node of that name, so
+ * a sheet can hide it with `hide` while it still counts in the bake's fit.
+ */
+export function glb(builder, palette, generator, extra = {}) {
   const chunks = [];
   const bufferViews = [],
     accessors = [],
-    primitives = [],
     materials = [];
   let offset = 0;
   const push = (bytes, target) => {
@@ -211,62 +213,66 @@ export function glb(builder, palette, generator) {
     offset += bytes.byteLength + pad;
     return bufferViews.length - 1;
   };
-  for (const name of names) {
-    const part = builder.parts.get(name);
-    const pos = new Float32Array(part.pos),
-      nor = new Float32Array(part.nor),
-      idx = new Uint32Array(part.idx);
-    const min = [Infinity, Infinity, Infinity],
-      max = [-Infinity, -Infinity, -Infinity];
-    for (let i = 0; i < pos.length; i += 3)
-      for (let k = 0; k < 3; k++) {
-        min[k] = Math.min(min[k], pos[i + k]);
-        max[k] = Math.max(max[k], pos[i + k]);
-      }
-    const a = accessors.length;
-    accessors.push(
-      {
-        bufferView: push(pos, 34962),
-        componentType: 5126,
-        count: pos.length / 3,
-        type: "VEC3",
-        min,
-        max,
-      },
-      {
-        bufferView: push(nor, 34962),
-        componentType: 5126,
-        count: nor.length / 3,
-        type: "VEC3",
-      },
-      {
-        bufferView: push(idx, 34963),
-        componentType: 5125,
-        count: idx.length,
-        type: "SCALAR",
-      },
-    );
-    const [r, g, b] = palette[name];
-    materials.push({
-      name,
-      pbrMetallicRoughness: {
-        baseColorFactor: [r, g, b, 1],
-        metallicFactor: 0,
-        roughnessFactor: 0.85,
-      },
-    });
-    primitives.push({
-      attributes: { POSITION: a, NORMAL: a + 1 },
-      indices: a + 2,
-      material: materials.length - 1,
-    });
+  const meshes = [];
+  for (const [mesh, source] of [["Model", builder], ...Object.entries(extra)]) {
+    const primitives = [];
+    meshes.push({ name: mesh, primitives });
+    for (const [name, part] of source.parts) {
+      const pos = new Float32Array(part.pos),
+        nor = new Float32Array(part.nor),
+        idx = new Uint32Array(part.idx);
+      const min = [Infinity, Infinity, Infinity],
+        max = [-Infinity, -Infinity, -Infinity];
+      for (let i = 0; i < pos.length; i += 3)
+        for (let k = 0; k < 3; k++) {
+          min[k] = Math.min(min[k], pos[i + k]);
+          max[k] = Math.max(max[k], pos[i + k]);
+        }
+      const a = accessors.length;
+      accessors.push(
+        {
+          bufferView: push(pos, 34962),
+          componentType: 5126,
+          count: pos.length / 3,
+          type: "VEC3",
+          min,
+          max,
+        },
+        {
+          bufferView: push(nor, 34962),
+          componentType: 5126,
+          count: nor.length / 3,
+          type: "VEC3",
+        },
+        {
+          bufferView: push(idx, 34963),
+          componentType: 5125,
+          count: idx.length,
+          type: "SCALAR",
+        },
+      );
+      const [r, g, b] = palette[name];
+      materials.push({
+        name,
+        pbrMetallicRoughness: {
+          baseColorFactor: [r, g, b, 1],
+          metallicFactor: 0,
+          roughnessFactor: 0.85,
+        },
+      });
+      primitives.push({
+        attributes: { POSITION: a, NORMAL: a + 1 },
+        indices: a + 2,
+        material: materials.length - 1,
+      });
+    }
   }
   const json = {
     asset: { version: "2.0", generator },
     scene: 0,
-    scenes: [{ nodes: [0] }],
-    nodes: [{ name: "Model", mesh: 0 }],
-    meshes: [{ name: "Model", primitives }],
+    scenes: [{ nodes: meshes.map((_, i) => i) }],
+    nodes: meshes.map(({ name }, i) => ({ name, mesh: i })),
+    meshes,
     materials,
     accessors,
     bufferViews,

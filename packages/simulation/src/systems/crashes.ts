@@ -70,9 +70,10 @@ export function resolveWrecks(
  * wreck this simulation could have made and not yet landed: a known kind with
  * a `crash` rule, a destroyed unit's id that no living entity or other wreck
  * has (so its landing damage cannot be applied twice), a position on the
- * battlefield, and a fall of exactly that kind's length that started before
- * the snapshot's tick and lands at it or later. Anything else would make a
- * later tick throw or deal damage twice, so restore rejects it.
+ * battlefield, and a fall of exactly that kind's length that started at tick
+ * 0 or later but before the snapshot's tick, and lands at it or later.
+ * Anything else would make a later tick throw or deal damage twice, so
+ * restore rejects it.
  */
 export function restoreWrecks(state: GameState): void {
   const invalid = () => new Error("Invalid falling wrecks in snapshot");
@@ -108,6 +109,7 @@ export function restoreWrecks(state: GameState): void {
       !int(w.startTick) ||
       !int(w.landTick) ||
       w.landTick - w.startTick !== crash.ticks ||
+      w.startTick < 0 ||
       w.startTick >= state.tick ||
       w.landTick < state.tick
     )

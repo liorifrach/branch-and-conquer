@@ -10,7 +10,7 @@ export const TEAMS = [
 /** SHA-256 of each source model in models/. */
 export const MODELS = {
   "attack-helicopter":
-    "7aa97d20ed03677ddafc013802b79184fd7b1e2fe7472c5b2f6ad92a1f083b4e",
+    "92c02ea81d6f03642b1a7eb576702ec876dc393ee7609a548ec98fadd313b3d5",
   "rock-moss-set":
     "451599a92e375059fda4c11fc9265e35dde547df6dbc65a6f0572b4d72ae9e88",
   gunboat: "92ee7aeb9ed087e984aa0bf0f2b82aa25f8510c2c4d4c3adb495452812784e9f",
@@ -193,7 +193,7 @@ export const SHEETS = {
     frames: directions({ model: "tank", fit: "footprint", size: 1.05 }),
   },
   // The Attack Helicopter (#328): body only, nose towards the heading. Its
-  // main blades and ground shadow are drawn by the game, which lifts the body
+  // main and tail blades and ground shadow are drawn by the game, which lifts the body
   // to its flying height, so the sheet has no ring or shadow of its own.
   "attack-helicopter": {
     frame: 96,
@@ -207,6 +207,8 @@ export const SHEETS = {
       model: "attack-helicopter",
       fit: "footprint",
       size: 1.25,
+      // The game spins the tail blades; hidden, they still set the fit.
+      hide: ["Tail_Rotor"],
     }),
   },
   headquarters: {

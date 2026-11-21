@@ -220,6 +220,22 @@ describe("crash and falling wreck", () => {
       expect(restore(withWrecks(() => {})).wrecks).toHaveLength(1);
     });
 
+    it("rejects a fall that starts before the match began", () => {
+      // The genuine wreck starts at tick 0, lands at 30 and is saved at 16:
+      // moving both ends back by one keeps the fall's length, keeps it started
+      // before the snapshot and still falling, so only the start bound rejects it.
+      const genuine = wreck(JSON.parse(withWrecks(() => {})).wrecks);
+      expect([genuine.startTick, genuine.landTick]).toEqual([0, CRASH.ticks]);
+      expect(() =>
+        restore(
+          withWrecks((w) => {
+            wreck(w).startTick = -1;
+            wreck(w).landTick = CRASH.ticks - 1;
+          }),
+        ),
+      ).toThrow("Invalid falling wrecks");
+    });
+
     it("rejects a missing or malformed entry instead of failing on a later tick", () => {
       for (const bad of [null, 7, "wreck", []])
         expect(
