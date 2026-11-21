@@ -4,16 +4,22 @@ import { restartFromPause } from "./match-controls";
 
 async function startAlpine(page: Page, keyboard = false): Promise<void> {
   await page.goto("/");
-  const selector = page.getByRole("combobox", { name: "Map", exact: true });
+  const selector = page.getByRole("combobox", {
+    name: "Battlefield",
+    exact: true,
+  });
   if (keyboard) {
+    await expect(selector.locator("option")).toHaveText([
+      "Verdant Divide",
+      "Copper Spring",
+      "Alpine Spring",
+    ]);
     await selector.focus();
     await selector.press("a");
     await expect(selector).toHaveValue("alpine-spring");
   } else await selector.selectOption("alpine-spring");
   await page.getByRole("button", { name: "Start skirmish" }).click();
-  await expect(page.locator("#battlefield-map-name")).toHaveText(
-    "Alpine Spring",
-  );
+  await expect(page.locator("#map-name")).toHaveText("ALPINE SPRING");
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
 }
 
@@ -58,9 +64,7 @@ test("selects Alpine Spring, restarts it and can switch back to Verdant Divide",
   await page.getByRole("button", { name: /^Pause/ }).click();
   await restartFromPause(page);
   await expect(page.locator("#paused-banner")).toBeHidden();
-  await expect(page.locator("#battlefield-map-name")).toHaveText(
-    "Alpine Spring",
-  );
+  await expect(page.locator("#map-name")).toHaveText("ALPINE SPRING");
   await expect
     .poll(() => page.evaluate(() => window.__BAC__!.snapshot().state.map.id))
     .toBe("alpine-spring");
@@ -68,12 +72,10 @@ test("selects Alpine Spring, restarts it and can switch back to Verdant Divide",
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.getByRole("button", { name: "Main menu", exact: true }).click();
   await page
-    .getByRole("combobox", { name: "Map", exact: true })
+    .getByRole("combobox", { name: "Battlefield", exact: true })
     .selectOption("verdant-divide");
   await page.getByRole("button", { name: "Start skirmish" }).click();
-  await expect(page.locator("#battlefield-map-name")).toHaveText(
-    "Verdant Divide",
-  );
+  await expect(page.locator("#map-name")).toHaveText("VERDANT DIVIDE");
   const normal = await page.evaluate(
     () => window.__BAC__!.snapshot().state.map,
   );
@@ -84,7 +86,7 @@ test("selects Alpine Spring, restarts it and can switch back to Verdant Divide",
 
 test("boards Alpine Spring infantry from the real battlefield and unloads across the lake", async ({
   page,
-}) => {
+}, testInfo) => {
   await startAlpine(page);
   const stations = await page.evaluate(
     () => window.__BAC__!.snapshot().state.map.cableCar!.stations,
@@ -111,39 +113,53 @@ test("boards Alpine Spring infantry from the real battlefield and unloads across
   const entry = await battlefieldPoint(page, stations[0]);
   await page.mouse.click(entry.x, entry.y, { button: "right" });
 
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  const aboard = await page.evaluate((id) => {
+    const game = window.__BAC__!;
+    for (let trial = 0; trial < 500; trial++) {
+      game.advance(1);
+      const { state } = game.snapshot();
+      if (
+        state.cableCar?.journey?.passengers.some((person) => person.id === id)
+      ) {
+        game.advance(30);
+        return true;
+      }
+    }
+    return false;
+  }, firstId);
+  expect(aboard).toBe(true);
+  const captureBattlefield = (file: string) =>
+    page.screenshot({
+      path: testInfo.outputPath(file),
+      style: "#paused-banner { visibility: hidden; }",
+    });
+  await captureBattlefield("alpine-boarding.png");
+
   const travel = await page.evaluate(
     ({ firstId, tile }) => {
       const game = window.__BAC__!;
-      let boarded = false;
-      for (let trial = 0; trial < 500; trial++) {
+      for (let trial = 0; trial < 200; trial++) {
         game.advance(1);
         const { state } = game.snapshot();
-        if (
-          state.cableCar?.journey?.passengers.some(
-            (person) => person.id === firstId,
-          )
-        )
-          boarded = true;
         const person = state.entities.find((entity) => entity.id === firstId);
-        if (boarded && person) {
-          const landing = state.map.cableCar!.stations[1];
-          const x = Math.floor(person.x / tile);
-          const y = Math.floor(person.y / tile);
-          return {
-            boarded,
-            landingDistance: Math.hypot(
-              person.x - landing.x,
-              person.y - landing.y,
-            ),
-            terrain: state.map.terrain[y * state.map.width + x],
-            order: person.order.type,
-          };
-        }
+        if (!person) continue;
+        const landing = state.map.cableCar!.stations[1];
+        const x = Math.floor(person.x / tile);
+        const y = Math.floor(person.y / tile);
+        return {
+          landingDistance: Math.hypot(
+            person.x - landing.x,
+            person.y - landing.y,
+          ),
+          terrain: state.map.terrain[y * state.map.width + x],
+          order: person.order.type,
+        };
       }
-      return { boarded };
     },
     { firstId, tile: TILE },
   );
-  expect(travel).toMatchObject({ boarded: true, terrain: 0, order: "idle" });
-  expect(travel.landingDistance).toBeLessThan(2 * TILE);
+  expect(travel).toMatchObject({ terrain: 0, order: "idle" });
+  expect(travel?.landingDistance).toBeLessThan(2 * TILE);
+  await captureBattlefield("alpine-landing.png");
 });

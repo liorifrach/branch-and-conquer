@@ -2,31 +2,6 @@
   display: grid;
   gap: 10px;
 }
-#operation-map-name,
-#battlefield-map-name {
-  text-transform: uppercase;
-}
-.map-choice {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 12px;
-  color: #d5e3c4;
-  font-size: 12px;
-  font-weight: 600;
-}
-.map-choice select {
-  min-width: 0;
-  padding: 8px 10px;
-  background: #1f2b23;
-  border: 1px solid #a7bc8155;
-  border-radius: 3px;
-  color: inherit;
-}
-.map-choice select:focus-visible {
-  outline: 2px solid #c9dfaa;
-  outline-offset: 2px;
-}
 .menu-secondary {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -152,4 +127,31 @@
 }
 #settings-dialog .primary-button {
   margin-top: 18px;
+}
+
+#start-screen {
+  overflow: auto;
+  align-items: safe center;
+}
+
+.battlefield-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #c4cebb;
+  font-size: 12px;
+}
+
+.battlefield-choice select {
+  color: #d5e3c4;
+  background: #1f2b23;
+  border: 1px solid #a7bc8155;
+  border-radius: 3px;
+  padding: 6px 9px;
+}
+
+.battlefield-choice select:focus-visible {
+  outline: 2px solid #c9dfaa;
+  outline-offset: 2px;
 }

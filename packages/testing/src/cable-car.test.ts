@@ -52,6 +52,25 @@ function board(
 }
 
 describe("Alpine Spring cable car", () => {
+  it.each(["grenadier", "rpg-soldier"] as const)(
+    "boards and unloads the newly available %s infantry",
+    (kind) => {
+      const state = cableCarFixture();
+      const unit = spawnEntity(state, kind, 0, dockFor(0));
+      expect(board(state, 0, 0, unit.id)).toEqual({ ok: true });
+      step(state);
+      expect(state.cableCar?.journey?.passengers.map(({ id }) => id)).toEqual([
+        unit.id,
+      ]);
+      const restored = restore(serialize(state));
+      advance(restored, 120);
+      expect(restored.entities.find(({ id }) => id === unit.id)).toMatchObject({
+        kind,
+        order: { type: "idle" },
+      });
+    },
+  );
+
   it.each([0, 1] as const)(
     "carries player %i infantry across the lake, dispatching empty if needed",
     (owner) => {

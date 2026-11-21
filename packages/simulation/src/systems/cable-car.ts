@@ -1,4 +1,4 @@
-import { DEFINITIONS, tileCenter } from "@bac/content";
+import { DEFINITIONS, tileCenter, isInfantry } from "@bac/content";
 import {
   TICKS_PER_SECOND,
   type CableCarStation,
@@ -35,12 +35,7 @@ const PLATFORM_OFFSETS = [
 type BoardCommand = Extract<GameCommand, { type: "board-cable-car" }>;
 
 export function canRideCableCar(entity: Entity): boolean {
-  return (
-    entity.health > 0 &&
-    (entity.kind === "soldier" ||
-      entity.kind === "shielded-sentinel" ||
-      entity.kind === "medic")
-  );
+  return entity.health > 0 && isInfantry(entity.kind);
 }
 
 export function countCableCarPassengers(

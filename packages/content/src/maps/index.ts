@@ -1,13 +1,46 @@
-import type { MapId } from "@bac/shared";
+import type { BattlefieldId } from "@bac/shared";
+import { ALPINE_HEADQUARTERS, createAlpineSpring } from "./alpine-spring";
+import { createCopperSpring } from "./copper-spring";
+import { createBattlefield } from "./verdant-divide";
 
-export { alpineHeadquarters, createAlpineSpring } from "./alpine-spring";
-export { createBattlefield } from "./verdant-divide";
+export const DEFAULT_BATTLEFIELD: BattlefieldId = "verdant-divide";
 
-const MAP_NAMES: Record<MapId, string> = {
-  "verdant-divide": "Verdant Divide",
-  "alpine-spring": "Alpine Spring",
-};
+export const BATTLEFIELDS = {
+  "verdant-divide": {
+    name: "Verdant Divide",
+    create: createBattlefield,
+    headquarters: [
+      [8, 37],
+      [63, 10],
+    ],
+    rally: [
+      [12, 36],
+      [59, 11],
+    ],
+  },
+  "copper-spring": {
+    name: "Copper Spring",
+    create: createCopperSpring,
+    headquarters: [
+      [5, 13],
+      [34, 14],
+    ],
+    rally: [
+      [9, 12],
+      [30, 15],
+    ],
+  },
+  "alpine-spring": {
+    name: "Alpine Spring",
+    create: createAlpineSpring,
+    headquarters: ALPINE_HEADQUARTERS,
+    rally: [
+      [10, 20],
+      [29, 7],
+    ],
+  },
+} as const satisfies Record<BattlefieldId, unknown>;
 
-export function mapName(id: MapId): string {
-  return MAP_NAMES[id];
+export function isBattlefieldId(value: string): value is BattlefieldId {
+  return Object.hasOwn(BATTLEFIELDS, value);
 }

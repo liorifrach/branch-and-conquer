@@ -6,6 +6,7 @@ import {
   headquarters,
   restore,
   serialize,
+  supplyDropSite,
   walkable,
 } from "@bac/simulation";
 import { TILE, type PlayerId, type Point } from "@bac/shared";
@@ -110,6 +111,21 @@ describe("Alpine Spring", () => {
       ).toBe(true);
     },
   );
+
+  it("places mirrored supply drops on walkable ground on Alpine Spring", () => {
+    const state = createGame(2026, "alpine-spring");
+    const { width, height } = state.map;
+    const first = supplyDropSite(state.seed, 0, state.map);
+    const mirror = supplyDropSite(state.seed + 1, 0, state.map);
+    expect(first.tileX + mirror.tileX).toBe(width - 1);
+    expect(first.tileY + mirror.tileY).toBe(height - 1);
+    for (const site of [
+      first,
+      mirror,
+      supplyDropSite(state.seed, 1, state.map),
+    ])
+      expect(walkable(state, site.tileX, site.tileY)).toBe(true);
+  });
 
   it("retains the selected map and stations after saving and restoring", () => {
     const state = createGame(2026, "alpine-spring");

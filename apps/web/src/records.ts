@@ -3,7 +3,7 @@
  * read from a match's final state and never affect the simulation.
  */
 import * as content from "@bac/content";
-import { DEFAULT_MAP_ID, type Battlefield, type GameState } from "@bac/shared";
+import type { Battlefield, GameState } from "@bac/shared";
 
 export type Outcome = "blue" | "red" | "draw";
 
@@ -60,10 +60,35 @@ let contentText: string | undefined;
 export function rulesetId(
   map: Pick<Battlefield, "width" | "height" | "id">,
 ): string {
-  contentText ??= JSON.stringify(content);
-  // The original map had no ID in saved records. Keep its existing key.
-  const mapId = map.id && map.id !== DEFAULT_MAP_ID ? `|${map.id}` : "";
-  return fingerprint(`${contentText}|${map.width}x${map.height}${mapId}`);
+  // Map metadata is represented separately below. Keep existing records for
+  // Verdant Divide when the catalog or art for another map changes.
+  contentText ??= JSON.stringify(content, (key, value: unknown) => {
+    switch (key) {
+      case "BATTLEFIELDS":
+      case "DEFAULT_BATTLEFIELD":
+      case "COPPER_MESA":
+      case "TERRAIN_ROCK":
+      case "TERRAIN_WATER":
+        return undefined;
+      case "SUPPLY_SITES":
+        return Object.fromEntries(
+          Object.entries(content.SUPPLY_SITES).filter(
+            ([id]) => id !== "alpine-spring",
+          ),
+        );
+      default:
+        return value;
+    }
+  });
+  const mapKey =
+    map.id && map.id !== content.DEFAULT_BATTLEFIELD ? `|${map.id}` : "";
+  const alpineSupplySites =
+    map.id === "alpine-spring"
+      ? `|${JSON.stringify(content.SUPPLY_SITES[map.id])}`
+      : "";
+  return fingerprint(
+    `${contentText}|${map.width}x${map.height}${mapKey}${alpineSupplySites}`,
+  );
 }
 
 const count = (value: unknown): value is number =>
@@ -111,7 +136,9 @@ export function parseRecords(raw: unknown): MatchRecord[] {
 
 /** The record of a finished match, read from its final state. */
 export function recordOf(state: GameState): MatchRecord | undefined {
-  if (state.outcome === "playing") return undefined;
+  // Survival matches are not skirmish records (issue #230).
+  if (state.outcome === "playing" || state.mode === "survival")
+    return undefined;
   const side = ({ gathered, produced, lost }: SideRecord) => ({
     gathered,
     produced,

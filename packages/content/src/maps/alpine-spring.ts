@@ -1,4 +1,4 @@
-import type { Battlefield, PlayerId, Point } from "@bac/shared";
+import type { Battlefield } from "@bac/shared";
 import { tileCenter } from "../coordinates";
 
 const WIDTH = 40;
@@ -6,9 +6,10 @@ const HEIGHT = 28;
 const LAKE = 2;
 const ROCK = 1;
 
-export function alpineHeadquarters(owner: PlayerId): Point {
-  return owner === 0 ? { x: 6, y: 20 } : { x: 33, y: 7 };
-}
+export const ALPINE_HEADQUARTERS = [
+  [6, 20],
+  [33, 7],
+] as const;
 
 export function createAlpineSpring(): Battlefield {
   const terrain = Array<number>(WIDTH * HEIGHT).fill(0);

@@ -225,6 +225,8 @@ describe("a match's record", () => {
   test("keeps separate bests by map identity, even for maps of the same size", () => {
     const verdant = createGame().map;
     const alpine = createGame(2026, "alpine-spring").map;
+    const copper = createGame(2026, "copper-spring").map;
+    expect(rulesetId(alpine)).not.toBe(rulesetId(copper));
     expect(rulesetId(alpine)).not.toBe(rulesetId(verdant));
     expect(rulesetId({ ...verdant, id: alpine.id })).not.toBe(
       rulesetId(verdant),
