@@ -16,6 +16,7 @@ import { classesStat } from "./selection-classes";
 import { SELECT_ARMY_SHORTCUT } from "../input/action-shortcuts";
 import { cameraControlsMarkup } from "./camera-controls";
 import { idleHarvestersButton } from "./idle-harvesters-button";
+import { eventFeedSection } from "./event-feed-panel";
 import { survivalHud } from "./survival";
 import { tutorialCard } from "./tutorial-card";
 export function mountLayout(root: HTMLElement): void {
@@ -32,6 +33,7 @@ export function mountLayout(root: HTMLElement): void {
       <div id="game" aria-label="Real-time strategy battlefield"></div>
       <div class="map-heading"><span class="live-dot"></span><span><span id="map-name"></span><small id="map-details"></small><span id="control-hint" hidden></span></span></div>
       <div class="battlefield-actions">
+        ${eventFeedSection()}
         <button id="return-to-results" class="small-button" type="button" title="Return to results (Escape)" hidden>Return to results</button>
         <button class="map-home" id="home" title="Focus headquarters (H)" disabled>⌖ <span>Headquarters</span> <kbd>H</kbd></button>
       </div>
