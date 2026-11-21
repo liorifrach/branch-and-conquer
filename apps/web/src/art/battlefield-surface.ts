@@ -324,9 +324,41 @@ function waterAndBridges(
     }
   }
 
-  // Pass 5: Red Alert style heavy concrete & steel tactical bridges (terrain === 3)
-  for (let y = 0; y < map.height; y++) {
-    for (let x = 0; x < map.width; x++) {
+  // Pass 5: the bridge decks. They are also drawn again over the ships that
+  // sail under them (see `bridgeDeckPatches`).
+  drawBridgeDecks(c, map);
+  c.restore();
+}
+
+/** A rectangle of tiles, both ends included. */
+export interface TileRegion {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/**
+ * Red Alert style heavy concrete and steel bridges (terrain 3) inside
+ * `region` (the whole map by default). Used for the ground texture and, again,
+ * for the decks drawn above ships that sail under a bridge.
+ */
+export function drawBridgeDecks(
+  c: CanvasRenderingContext2D,
+  map: Battlefield,
+  region: TileRegion = { x0: 0, y0: 0, x1: map.width - 1, y1: map.height - 1 },
+) {
+  const tileAt = (tx: number, ty: number) =>
+    tx < 0 || ty < 0 || tx >= map.width || ty >= map.height
+      ? -1
+      : map.terrain[ty * map.width + tx]!;
+  const isAquatic = (tx: number, ty: number) => {
+    const t = tileAt(tx, ty);
+    return t === 2 || t === 3;
+  };
+  c.save();
+  for (let y = region.y0; y <= region.y1; y++) {
+    for (let x = region.x0; x <= region.x1; x++) {
       if (tileAt(x, y) !== 3) continue;
       const px = x * TILE_PIXELS,
         py = y * TILE_PIXELS;
@@ -410,6 +442,53 @@ function waterAndBridges(
     }
   }
   c.restore();
+}
+
+/**
+ * The bridges of the map, one rectangle per connected bridge, grown by a tile
+ * so the ramps and rails around its edge are included. Each one gets its own
+ * small deck image above the ships, so a ship sails visibly under it.
+ */
+export function bridgeDeckPatches(map: Battlefield): TileRegion[] {
+  const seen = new Set<number>();
+  const patches: TileRegion[] = [];
+  for (let start = 0; start < map.terrain.length; start++) {
+    if (map.terrain[start] !== 3 || seen.has(start)) continue;
+    const patch = { x0: map.width, y0: map.height, x1: 0, y1: 0 };
+    const stack = [start];
+    seen.add(start);
+    while (stack.length) {
+      const tile = stack.pop()!;
+      const x = tile % map.width,
+        y = Math.floor(tile / map.width);
+      patch.x0 = Math.min(patch.x0, x);
+      patch.y0 = Math.min(patch.y0, y);
+      patch.x1 = Math.max(patch.x1, x);
+      patch.y1 = Math.max(patch.y1, y);
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        const nx = x + dx,
+          ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= map.width || ny >= map.height) continue;
+        const next = ny * map.width + nx;
+        if (map.terrain[next] === 3 && !seen.has(next)) {
+          seen.add(next);
+          stack.push(next);
+        }
+      }
+    }
+    patches.push({
+      x0: Math.max(0, patch.x0 - 1),
+      y0: Math.max(0, patch.y0 - 1),
+      x1: Math.min(map.width - 1, patch.x1 + 1),
+      y1: Math.min(map.height - 1, patch.y1 + 1),
+    });
+  }
+  return patches;
 }
 
 /**

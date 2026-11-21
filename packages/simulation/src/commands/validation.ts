@@ -12,8 +12,10 @@ import {
   QUEUE_LIMIT,
   isDroneTarget,
   isUnitKind,
+  producerKindOf,
 } from "@bac/content";
 import { validateRally } from "./rally";
+import { isProducer, queuedUnits } from "./producers";
 import { availableCredits } from "./available-credits";
 import { validateMine } from "../systems/mines";
 import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
@@ -105,9 +107,12 @@ export function validateCommand(
     return result.ok ? { ok: true } : result;
   }
   if (c.type === "produce" || c.type === "cancel") {
+    // The command field is `headquartersId`, but a port trains units too.
     const hq = state.entities.find((e) => e.id === c.headquartersId);
-    if (!hq || hq.owner !== c.playerId || hq.kind !== "headquarters")
+    if (!hq || hq.owner !== c.playerId || !isProducer(hq))
       return { ok: false, reason: "Select your headquarters." };
+    if (hq.construction > 0)
+      return { ok: false, reason: "It is still being built." };
     if (c.type === "cancel") {
       if (Object.hasOwn(c, "productionId"))
         return Number.isSafeInteger(c.productionId) &&
@@ -122,16 +127,27 @@ export function validateCommand(
         : { ok: false, reason: "Production queue is empty." };
     }
     if (!isUnitKind(c.kind)) return { ok: false, reason: "Unknown unit type." };
+    if (producerKindOf(c.kind) !== hq.kind)
+      return {
+        ok: false,
+        reason:
+          hq.kind === "port"
+            ? "A port builds ships only."
+            : "Ships are built at a port.",
+      };
     const pending = state.commands.filter(
       (cmd) => cmd.type === "produce" && cmd.playerId === c.playerId,
     );
-    if (hq.queue.length + pending.length >= QUEUE_LIMIT)
+    const pendingHere = pending.filter(
+      (cmd) => cmd.type === "produce" && cmd.headquartersId === hq.id,
+    );
+    if (hq.queue.length + pendingHere.length >= QUEUE_LIMIT)
       return { ok: false, reason: "Production queue is full." };
     if (availableCredits(state, c.playerId) < DEFINITIONS[c.kind].cost)
       return { ok: false, reason: "Not enough credits." };
     if (
       state.entities.filter((e) => e.owner === c.playerId && isUnit(e)).length +
-        hq.queue.length +
+        queuedUnits(state, c.playerId) +
         pending.length >=
       POPULATION_LIMIT
     )
