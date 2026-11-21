@@ -247,3 +247,40 @@ export function depositOpenTo(
   );
   return holder === null || holder === owner;
 }
+
+/**
+ * 1 for each tile `player` owns that is 4-connected to its headquarters
+ * tile through tiles it owns, else 0. Computed on demand, never stored: the
+ * owners are the single source of truth (#365).
+ */
+export function connectedTerritory(
+  state: Readonly<GameState>,
+  player: PlayerId,
+): Uint8Array {
+  const { width, height } = state.map;
+  const connected = new Uint8Array(width * height);
+  const hq = headquarters(state, player);
+  const owner = state.territory?.owner;
+  if (!hq || !owner) return connected;
+  const { tileX, tileY } = tileOf(hq);
+  const start = tileY * width + tileX;
+  if (owner[start] !== player) return connected;
+  connected[start] = 1;
+  const stack = [start];
+  while (stack.length > 0) {
+    const i = stack.pop()!;
+    const x = i % width,
+      y = Math.floor(i / width);
+    const visit = (j: number) => {
+      if (connected[j] === 0 && owner[j] === player) {
+        connected[j] = 1;
+        stack.push(j);
+      }
+    };
+    if (x > 0) visit(i - 1);
+    if (x < width - 1) visit(i + 1);
+    if (y > 0) visit(i - width);
+    if (y < height - 1) visit(i + width);
+  }
+  return connected;
+}
