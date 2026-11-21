@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { TWO_RESTART_BUDGET } from "./keyboard-match";
 import type { Point } from "../../packages/shared/src";
 import {
   TUTORIAL_CREDITS,
@@ -380,6 +381,8 @@ test("always teaches on the default battlefield; a fresh skirmish uses the chose
 test("keeps tutorial-origin results out of personal bests; a fresh skirmish records", async ({
   page,
 }) => {
+  // Four outcomes and repeated renderer restarts need the existing restart budget.
+  test.setTimeout(TWO_RESTART_BUDGET);
   await page.goto("/");
   await page.evaluate(() => localStorage.removeItem("bac-records"));
   const records = () =>
