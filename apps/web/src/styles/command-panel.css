@@ -520,3 +520,38 @@
   background: linear-gradient(#a8382a, #7d2a20);
   color: #fff4ee;
 }
+
+/* The first time, the Build Port button stands out until it is pressed. */
+.build-button.new-hint {
+  position: relative;
+  border-color: #e8c66a;
+  box-shadow:
+    0 0 0 1px #e8c66a66,
+    0 0 12px #e8c66a55;
+  animation: new-hint-pulse 1.8s ease-in-out infinite;
+}
+.build-button.new-hint::after {
+  content: "NEW";
+  position: absolute;
+  top: -7px;
+  right: 8px;
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: #e8c66a;
+  color: #1a2114;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+@keyframes new-hint-pulse {
+  50% {
+    box-shadow:
+      0 0 0 1px #e8c66a99,
+      0 0 18px #e8c66a88;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .build-button.new-hint {
+    animation: none;
+  }
+}

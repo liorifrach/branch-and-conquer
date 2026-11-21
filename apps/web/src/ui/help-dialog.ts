@@ -6,6 +6,7 @@ import {
   BASE_BLAST_DAMAGE,
   BASE_BLAST_RADIUS,
   DEFINITIONS,
+  PORT_RADIUS_TILES,
   SUPPLY_DROP,
 } from "@bac/content";
 import { BUILD_LABEL, REPOSITORY_URL } from "../build-info";
@@ -14,6 +15,8 @@ import { $, escapeHtml } from "./dom";
 import { openPausingDialog } from "./settings-dialog";
 
 const SNIPER = DEFINITIONS["sniper-tower"];
+const PORT = DEFINITIONS.port;
+const GUNBOAT = DEFINITIONS.gunboat;
 const seconds = (ticks: number) => ticks / TICKS_PER_SECOND;
 
 export function helpDialog(): string {
@@ -39,6 +42,8 @@ export function helpDialog(): string {
       <dt>Place mine</dt><dd>Select one Sentinel to place a mine hidden from the enemy on its tile for 50 credits. Each team can have four. The first enemy unit on the tile takes 45 damage and the mine disappears.</dd>
       <dt>Headquarters → Build Turret</dt><dd>Click open ground within 8 tiles of your headquarters (the ring shows the range; red means the site is blocked). The turret costs 270 credits, takes 12 seconds to build and cannot fire until finished. You can place one building every 20 seconds. Select a site under construction to cancel it for a refund of the unbuilt part. Units walk around buildings.</dd>
       <dt>Headquarters → Build Sniper Tower</dt><dd>Placed the same way. It costs ${SNIPER.cost} credits and takes ${SNIPER.buildTicks / TICKS_PER_SECOND} seconds to build. It fires one heavy shot every ${SNIPER.cooldown / TICKS_PER_SECOND} seconds at enemies up to ${SNIPER.range / TILE} tiles away; the ring on its platform fills until the next shot, and a group that rushes it while it reloads can destroy it.</dd>
+      <dt>Headquarters → Build Port</dt><dd>Click open ground that touches water, up to ${PORT_RADIUS_TILES} tiles from your headquarters and on ground you have explored. It costs ${PORT.cost} credits and takes ${PORT.buildTicks / TICKS_PER_SECOND} seconds to build. The status line says how many water tiles its ships can reach: a ship cannot leave its lake or canal.</dd>
+      <dt>Port → Gunboat</dt><dd>Select a finished Port to train Gunboats for ${GUNBOAT.cost} credits each, ${GUNBOAT.buildTicks / TICKS_PER_SECOND} seconds. A Gunboat sails only on water and under bridges, never on land, and ground units cross the same bridge over it. It shoots ground units, buildings and other ships, not aircraft. An order to a point on land sends it to the nearest water.</dd>
       <dt>Building → Repair</dt><dd>Select a damaged building to repair it. The price is proportional to the damage (a full repair costs half the building's price); health returns over 10 seconds while it keeps fighting, and the same building can be repaired again 30 seconds after a repair starts. Headquarters cannot be repaired.</dd>
       <dt>Sell</dt><dd>Sell selected units and buildings within 8 tiles of your headquarters for half their price, scaled by remaining health and shield. Crystals a Harvester carries are lost. The headquarters, sites under construction and buildings being repaired cannot be sold.</dd>
       <dt>Headquarters → Airstrike</dt><dd>Click the center of a row of three tiles to spend ${AIRSTRIKE_COST} credits. A plane flies across the map and drops missiles in sequence. Each hit deals ${AIRSTRIKE_DAMAGE} damage to friendly and enemy units and buildings on that tile (headquarters are not damaged; Aircraft fly clear of the missiles). Right click or Escape cancels targeting.</dd>
@@ -70,7 +75,7 @@ export function helpDialog(): string {
       </dl>
     </section>
     <p>Your harvester collects crystals automatically and delivers them to headquarters. Spend credits on more harvesters, Sentinels, or Tanks. Tanks cost more and take longer to build, but hit far harder. Rifles deal only half damage to a Tank’s heavy armor, while cannons deal extra; the Almanac lists each piece’s weapon and armor.</p>
-    <p>Production is available from the command panel. The computer uses the same economy and unit rules. Destroy its headquarters to win.</p><p>Attach the diagnostic JSON to a bug report when useful. It contains game state, recent orders, and browser information. Review it before sharing.</p>
+    <p>Production is available from the command panel. The computer uses the same economy and unit rules. Destroy its headquarters to win.</p><p><strong>Survival</strong> (main menu): red has only its headquarters and no harvester. After one minute to build up, a wave arrives every minute: red is credited exactly that wave's price and produces it through the normal rules, then sends it at your headquarters. The top bar counts down to the next wave. Survive all three waves to win; in Survival the red headquarters cannot be destroyed.</p><p>Attach the diagnostic JSON to a bug report when useful. It contains game state, recent orders, and browser information. Review it before sharing.</p>
   </dialog>`;
 }
 
