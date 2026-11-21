@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { DEFINITIONS, POPULATION_LIMIT } from "@bac/content";
+import {
+  BASE_PRICE_HARVESTERS,
+  DEFINITIONS,
+  HARVESTER_PRICE_STEP,
+  POPULATION_LIMIT,
+} from "@bac/content";
 import {
   createGame,
   headquarters,
@@ -210,19 +215,37 @@ describe("stored production prices in snapshots (#278)", () => {
     expect(restored.players[0].credits - credits).toBe(220);
   });
 
-  it("accepts the largest escalation the population limit allows", () => {
-    const { state } = priced();
-    const snapshot = JSON.parse(serialize(state));
-    items(snapshot)[2]!.price = 220 + 100 * POPULATION_LIMIT;
-    expect(
-      headquarters(restore(JSON.stringify(snapshot)), 0)!.queue[2]!.price,
-    ).toBe(220 + 100 * POPULATION_LIMIT);
-    items(snapshot)[2]!.kind = "heavy-harvester";
-    items(snapshot)[2]!.price = 500;
-    expect(
-      headquarters(restore(JSON.stringify(snapshot)), 0)!.queue[2]!.price,
-    ).toBe(500);
-  });
+  // Validation keeps units + queued + pending below POPULATION_LIMIT, so at
+  // most POPULATION_LIMIT - 1 harvest units exist before an order and its
+  // surcharge is at most POPULATION_LIMIT - BASE_PRICE_HARVESTERS steps.
+  const maxSteps = POPULATION_LIMIT - BASE_PRICE_HARVESTERS;
+  it.each<UnitKind>(["harvester", "heavy-harvester"])(
+    "accepts exactly the largest escalation the population limit allows for %s",
+    (kind) => {
+      const { state } = priced();
+      const snapshot = JSON.parse(serialize(state));
+      const price = DEFINITIONS[kind].cost + HARVESTER_PRICE_STEP * maxSteps;
+      items(snapshot)[2]!.kind = kind;
+      items(snapshot)[2]!.price = price;
+      expect(
+        headquarters(restore(JSON.stringify(snapshot)), 0)!.queue[2]!.price,
+      ).toBe(price);
+    },
+  );
+
+  it.each<UnitKind>(["harvester", "heavy-harvester"])(
+    "rejects one step beyond the population bound for %s",
+    (kind) => {
+      const { state } = priced();
+      const snapshot = JSON.parse(serialize(state));
+      items(snapshot)[2]!.kind = kind;
+      items(snapshot)[2]!.price =
+        DEFINITIONS[kind].cost + HARVESTER_PRICE_STEP * (maxSteps + 1);
+      expect(() => restore(JSON.stringify(snapshot))).toThrow(
+        "Invalid production price in snapshot",
+      );
+    },
+  );
 
   it.each<[string, (queue: Record<string, unknown>[]) => void]>([
     [
@@ -238,7 +261,7 @@ describe("stored production prices in snapshots (#278)", () => {
     ["a Sentinel priced above its cost", (q) => (q[0]!.price = 190)],
     ["a Sentinel priced below its cost", (q) => (q[0]!.price = 0)],
     [
-      "a price beyond the population bound",
+      "a price far beyond the population bound",
       (q) => (q[2]!.price = 220 + 100 * (POPULATION_LIMIT + 1)),
     ],
     [

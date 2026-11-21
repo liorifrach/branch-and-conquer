@@ -8,6 +8,7 @@ import {
 import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
 import {
+  BASE_PRICE_HARVESTERS,
   DEFINITIONS,
   HARVESTER_PRICE_STEP,
   POPULATION_LIMIT,
@@ -85,7 +86,9 @@ function restoreProductionPrices(state: GameState): void {
       surcharge < 0 ||
       (isHarvester(item.kind)
         ? surcharge % HARVESTER_PRICE_STEP !== 0 ||
-          surcharge / HARVESTER_PRICE_STEP > POPULATION_LIMIT
+          // At most POPULATION_LIMIT - 1 harvest units exist before an order.
+          surcharge / HARVESTER_PRICE_STEP >
+            POPULATION_LIMIT - BASE_PRICE_HARVESTERS
         : surcharge !== 0)
     )
       throw invalid();

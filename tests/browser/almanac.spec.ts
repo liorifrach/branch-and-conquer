@@ -10,8 +10,13 @@ import {
   HARVEST_AMOUNT,
   HARVEST_CAPACITY,
   HARVEST_TICKS,
+  isHarvester,
 } from "../../packages/content/src";
-import { TICKS_PER_SECOND, TILE } from "../../packages/shared/src";
+import {
+  TICKS_PER_SECOND,
+  TILE,
+  type EntityKind,
+} from "../../packages/shared/src";
 import { almanacEntries } from "../../apps/web/src/ui/almanac-data";
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Almanac" });
@@ -94,7 +99,11 @@ test("lists every troop and building with stats taken from the game data", async
     expect(details).toContain(`Sight${decimal(def.vision / TILE)} tiles`);
     if (def.shield > 0) expect(headline).toContain(`Shield${def.shield}`);
     else expect(headline).not.toContain("Shield");
-    if (def.cost > 0) expect(headline).toContain(`Cost◆ ${def.cost}`);
+    // Harvest units escalate in price (#278), so their headline is the base.
+    if (def.cost > 0)
+      expect(headline).toContain(
+        `${isHarvester(kind as EntityKind) ? "Base cost" : "Cost"}◆ ${def.cost}`,
+      );
     else expect(text).not.toContain("Cost");
     if (def.behavior === "intercept") {
       expect(headline).not.toContain("No attack");

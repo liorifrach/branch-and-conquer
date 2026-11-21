@@ -22,10 +22,12 @@ import {
   HEALERS,
   isBuildingKind,
   isConstructibleKind,
+  isHarvester,
   SELL_REFUND_RATIO,
   WEAPON_LABELS,
 } from "@bac/content";
 import { weaponNote } from "./damage-class-text";
+import { countWord } from "./number-words";
 
 /**
  * Almanac entries derived from the merged content definitions, so new kinds
@@ -134,9 +136,7 @@ export function damagePerSecond(kind: EntityKind): number | undefined {
 
 /** The escalating price of harvest units (#278), from the content rule. */
 function harvestPriceNote(): string {
-  const words = ["no", "one", "two", "three", "four", "five"];
-  const count = words[BASE_PRICE_HARVESTERS] ?? String(BASE_PRICE_HARVESTERS);
-  return `Your first ${count} harvest units (Harvesters and Heavy Harvesters, alive or queued) cost their base price; beyond that the price rises by +◆${HARVESTER_PRICE_STEP} for each further one. Losing or selling one lowers the price again. Selling refunds at most ${SELL_REFUND_RATIO * 100}% of the base price, whatever you paid.`;
+  return `Your first ${countWord(BASE_PRICE_HARVESTERS)} harvest units (Harvesters and Heavy Harvesters, alive or queued) cost their base price; beyond that the price rises by +◆${HARVESTER_PRICE_STEP} for each further one. Losing, selling or cancelling one lowers the price again. Selling refunds at most ${SELL_REFUND_RATIO * 100}% of the base price, whatever you paid.`;
 }
 
 export function almanacEntry(kind: EntityKind): AlmanacEntry {
@@ -204,7 +204,11 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   }
   // How far it reveals the battlefield through the fog of war.
   details.push({ label: "Sight", value: tiles(def.vision) });
-  if (def.cost > 0) headline.push({ label: "Cost", value: `◆ ${def.cost}` });
+  if (def.cost > 0)
+    headline.push({
+      label: isHarvester(kind) ? "Base cost" : "Cost",
+      value: `◆ ${def.cost}`,
+    });
   if (def.buildTicks > 0)
     details.push({ label: "Build time", value: seconds(def.buildTicks) });
   if (isBuildingKind(kind))

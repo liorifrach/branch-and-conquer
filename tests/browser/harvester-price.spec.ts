@@ -3,6 +3,7 @@ import {
   DEFINITIONS,
   HARVESTER_PRICE_STEP,
 } from "../../packages/content/src/index";
+import type { UnitKind } from "../../packages/shared/src";
 import type { view as View } from "../../apps/web/src/game/session";
 
 // Issue #278: the first two harvest units cost their base price, each further
@@ -125,12 +126,22 @@ test("the Almanac explains the escalating Harvester price", async ({
   await expect(dialog).toBeVisible();
   // The note names the step per further harvest unit, e.g. "+◆100".
   const step = new RegExp(`\\+\\s?◆?\\s?${STEP}\\b`);
-  for (const kind of ["harvester", "heavy-harvester"]) {
+  for (const kind of ["harvester", "heavy-harvester"] as UnitKind[]) {
     const card = dialog.locator(`.almanac-card[data-kind="${kind}"]`);
+    // The headline shows the base cost; the price escalates from there.
+    const headline = card.locator(".almanac-headline");
+    await expect(headline).toContainText(
+      `Base cost◆ ${DEFINITIONS[kind].cost}`,
+    );
+    await expect(headline).not.toContainText("Cost◆");
     await card.locator("summary").click();
     const note = card.locator(".almanac-note");
     await expect(note).toBeVisible();
     await expect(note).toContainText(step);
+    await expect(note).toContainText("Your first two harvest units");
+    await expect(note).toContainText(
+      "Losing, selling or cancelling one lowers the price again.",
+    );
   }
   await dialog
     .locator('.almanac-card[data-kind="harvester"]')
