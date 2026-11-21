@@ -54,10 +54,6 @@ export function showResult(state: GameState): void {
   $("return-to-results").hidden = true;
   document.querySelector<HTMLElement>(".sidebar")!.inert = false;
   $("result-screen").hidden = false;
-  // A tutorial-origin match is practice, not a competitive result (#297).
-  $("result-eyebrow").textContent = view.practice
-    ? "PRACTICE MATCH COMPLETE"
-    : "SKIRMISH COMPLETE";
   $("result-title").textContent =
     state.outcome === "blue"
       ? "Victory."
@@ -72,9 +68,12 @@ export function showResult(state: GameState): void {
         : "Your headquarters was destroyed. Regroup and try another approach.";
   const survival = survivalResult(state);
   if (survival) $("result-description").textContent = survival;
+  // One heading per mode; a tutorial-origin match is practice (#297).
   $("result-eyebrow").textContent = survival
     ? "SURVIVAL COMPLETE"
-    : "SKIRMISH COMPLETE";
+    : view.practice
+      ? "PRACTICE MATCH COMPLETE"
+      : "SKIRMISH COMPLETE";
   // Personal bests compare skirmishes only; survival is not recorded (#140).
   $("result-bests").hidden = !!survival;
   const summary = matchSummary(state);
