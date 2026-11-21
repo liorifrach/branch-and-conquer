@@ -31,14 +31,52 @@ async function stage(page: Page, change: string, arg: unknown = null) {
   );
 }
 
-/** Captures the battlefield; the pause banner is hidden for the capture only. */
-async function capture(page: Page, info: TestInfo, name: string) {
-  const style = await page.addStyleTag({
-    content: "#paused-banner { visibility: hidden; }",
+/** Captures a bounded smoke detail, not an expensive full battlefield image. */
+async function capture(
+  page: Page,
+  info: TestInfo,
+  name: string,
+  at: { x: number; y: number },
+) {
+  const clip = await page.evaluate(async (at) => {
+    const path = "/src/game/create-renderer.ts";
+    const { battle } = (await import(
+      /* @vite-ignore */ path
+    )) as typeof import("../../apps/web/src/game/create-renderer");
+    const camera = battle.cameras.main;
+    const rect = document.getElementById("game")!.getBoundingClientRect();
+    const width = Math.min(360, rect.width);
+    const height = Math.min(260, rect.height);
+    const project = () => ({
+      x: rect.left + (at.x * 0.04 - camera.worldView.x) * camera.zoom,
+      y: rect.top + (at.y * 0.04 - camera.worldView.y) * camera.zoom,
+    });
+    const point = project();
+    if (
+      point.x < rect.left + width / 2 ||
+      point.x > rect.right - width / 2 ||
+      point.y < rect.top + height / 2 ||
+      point.y > rect.bottom - height / 2
+    ) {
+      // Camera framing is presentation-only; do not change the simulation.
+      camera.centerOn(at.x * 0.04, at.y * 0.04);
+    }
+    await new Promise((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(done)),
+    );
+    const drawn = project();
+    return {
+      x: Math.max(rect.left, Math.min(drawn.x - width / 2, rect.right - width)),
+      y: Math.max(rect.top, Math.min(drawn.y - height / 2, rect.bottom - height)),
+      width,
+      height,
+    };
+  }, at);
+  await page.screenshot({
+    path: info.outputPath(name),
+    clip,
+    style: "#paused-banner { visibility: hidden; }",
   });
-  await frames(page);
-  await page.locator("#game").screenshot({ path: info.outputPath(name) });
-  await style.evaluate((node) => (node as Element).remove());
 }
 
 test("a destroyed Tank and airstrike impacts leave smoke that outlasts their events", async ({
@@ -99,7 +137,7 @@ test("a destroyed Tank and airstrike impacts leave smoke that outlasts their eve
   expect(await smoke(page)).toMatchObject([
     { kind: "plume", ...wreck, rising: true },
   ]);
-  await capture(page, info, "smoke-tank.png");
+  await capture(page, info, "smoke-tank.png", wreck);
 
   // Zoomed out, as the maintainer asked.
   const center = await page.evaluate(
@@ -109,7 +147,7 @@ test("a destroyed Tank and airstrike impacts leave smoke that outlasts their eve
   await page.mouse.move(center.x, center.y);
   for (let step = 0; step < 5; step++) await page.mouse.wheel(0, 200);
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
-  await capture(page, info, "smoke-tank-zoomed-out.png");
+  await capture(page, info, "smoke-tank-zoomed-out.png", wreck);
 
   // A Sentinel standing in the smoke is still selected by a native click.
   // Clicks are ignored while paused, so resume for the click only.
@@ -170,7 +208,7 @@ test("a destroyed Tank and airstrike impacts leave smoke that outlasts their eve
   });
   expect(puffs.length).toBeGreaterThanOrEqual(2);
   await advance(page, 6);
-  await capture(page, info, "smoke-airstrike.png");
+  await capture(page, info, "smoke-airstrike.png", puffs[0]!);
 
   // With reduced motion the smoke is a still haze, without rising puffs.
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -178,7 +216,7 @@ test("a destroyed Tank and airstrike impacts leave smoke that outlasts their eve
   const still = await smoke(page);
   expect(still.length).toBeGreaterThan(0);
   expect(still.every((s) => !s.rising)).toBe(true);
-  await capture(page, info, "smoke-reduced-motion.png");
+  await capture(page, info, "smoke-reduced-motion.png", puffs[0]!);
 
   // Restarting the match clears all smoke.
   await restartFromPause(page);
