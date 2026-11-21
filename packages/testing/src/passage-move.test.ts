@@ -17,6 +17,7 @@ import {
   type PlayerId,
   type Point,
 } from "@bac/shared";
+import { applyCommand } from "../../simulation/src/commands/apply-command";
 import { advance } from "./index";
 
 const wall = 19;
@@ -259,6 +260,47 @@ describe("mixed movement through a narrow passage", () => {
       ).toBeLessThanOrEqual(Math.SQRT1_2);
     }
   });
+
+  it.each([0, 1] as const)(
+    "only reserves detectable enemies for owner %i's remote final slots",
+    (owner) => {
+      const plan = (match: ReturnType<typeof scenario>) => {
+        const { state, group, goal } = match;
+        sendMove(state, group, goal);
+        applyCommand(state, state.commands.shift()!);
+        expect(group.every((unit) => unit.passageMove)).toBe(true);
+        return group.map(({ order, passageMove }) => ({ order, passageMove }));
+      };
+
+      const baseline = scenario(owner);
+      const target = plan(baseline)[0]!.order;
+      if (target.type !== "move") throw new Error("Expected a final move slot");
+
+      const control = scenario(owner);
+      const hidden = scenario(owner);
+      const enemy = owner === 0 ? 1 : 0;
+      for (const match of [control, hidden])
+        spawnEntity(match.state, "soldier", enemy, target.destination);
+      const blocker = hidden.state.entities.at(-1)!;
+      control.state.entities.pop();
+
+      const tileX = Math.floor(blocker.x / TILE);
+      const tileY = Math.floor(blocker.y / TILE);
+      const tile = tileY * hidden.state.map.width + tileX;
+      expect(hidden.state.explored[owner][tile]).toBe(0);
+      const seesBlocker = () =>
+        observe(hidden.state, owner).entities.some(
+          ({ id }) => id === blocker.id,
+        );
+      expect(seesBlocker()).toBe(false);
+      const withoutBlocker = plan(control);
+      expect(plan(hidden)).toEqual(withoutBlocker);
+
+      hidden.state.explored[owner][tile] = 1;
+      expect(seesBlocker()).toBe(true);
+      expect(plan(hidden)).not.toEqual(withoutBlocker);
+    },
+  );
 
   it("does not expose the other side's crossing plan through the fog", () => {
     const { state, group, goal } = scenario();

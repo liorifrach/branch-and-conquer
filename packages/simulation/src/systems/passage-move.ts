@@ -8,6 +8,7 @@ import {
 } from "@bac/shared";
 import { isGroundUnit, tileOf } from "../buildings/occupancy";
 import { distance } from "../geometry";
+import { canObserve } from "../observation";
 import { advanceMoveOrder, setOrder } from "../orders";
 import { findPath, walkable } from "../pathfinding";
 import { move } from "./movement";
@@ -208,12 +209,16 @@ export function planPassageMove(
   if (!passage || !queue) return false;
   const { entry, exit, direction } = passage;
 
+  const owner = first.unit.owner;
   const memberIds = new Set(units.map(({ id }) => id));
   const occupied = new Set(
     state.entities
       .filter(
         (unit) =>
-          unit.health > 0 && isGroundUnit(unit) && !memberIds.has(unit.id),
+          unit.health > 0 &&
+          isGroundUnit(unit) &&
+          !memberIds.has(unit.id) &&
+          canObserve(state, owner, unit),
       )
       .map((unit) => tileKey(state, unit)),
   );
@@ -338,7 +343,10 @@ export function updatePassageMove(
   action: PassageAction,
 ): void {
   const plan = unit.passageMove!;
-  if (action.type === "cross" && move(state, unit, action.point)) {
+  if (
+    action.type === "cross" &&
+    move(state, unit, action.point) === "arrived"
+  ) {
     plan.phase =
       plan.phase === "entry"
         ? "exit"
@@ -350,7 +358,7 @@ export function updatePassageMove(
     plan.phase = "advance";
     const { destination } = unit.order;
     const remaining = distance(unit, destination);
-    if (move(state, unit, destination, action.pace)) {
+    if (move(state, unit, destination, action.pace) === "arrived") {
       advanceMoveOrder(unit);
     } else if (stalled(state, unit, remaining)) {
       // Park nearby when settled allies block access to the exact slot.
