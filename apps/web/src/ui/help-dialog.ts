@@ -33,6 +33,7 @@ export function helpDialog(): string {
       <dt>Double-click unit</dt><dd>Select all visible units of the same type</dd>
       <dt>Shift + select</dt><dd>Add units to your selection</dd>
       <dt>Tank</dt><dd>A heavy armored unit. It costs more and takes longer to build than a Sentinel, but hits harder.</dd>
+      <dt>Bulldozer + right click rock / C</dt><dd>Clear a loose rock into open ground over 3 seconds. Copper Spring cliffs are permanent.</dd>
       <dt>Lakes, forests, and mud</dt><dd>Lakes block ground units and construction, though units can fire across them. Dense forest blocks ground movement. Sparse forests slow ground movement by 30% and mud slows it by 45%. Aircraft fly over these tiles and ships use water and bridges. Buildings require open ground. Ground units can take diagonal steps and may route through slow terrain.</dd>
       <dt>RPG soldier</dt><dd>Train infantry whose rockets hit enemy Tanks, Artillery and Harvesters, and buildings you order it to attack, but never infantry. Right-clicking enemy infantry with RPG soldiers selected sends them along with the rest of your selection without firing at it.</dd>
       <dt>Grenadier</dt><dd>Train infantry whose grenades burst on the target and damage every enemy unit and building on the ground in the blast, never your own or anything flying. It reloads more slowly than a Sentinel, so use it against groups.</dd>
