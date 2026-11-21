@@ -238,7 +238,7 @@ describe("supply drop content", () => {
     for (let tileX = 0; tileX < map.width; tileX++)
       tiles.push({ tileX, tileY });
 
-  it("computes the 436-tile region from the map, closed under the half turn", () => {
+  it("computes the 398-tile region from the map, closed under the half turn", () => {
     expect(VERDANT_DIVIDE_HEADQUARTERS_TILES).toEqual([
       { tileX: 8, tileY: 37 },
       { tileX: 63, tileY: 10 },
@@ -247,11 +247,11 @@ describe("supply drop content", () => {
       .filter((t) => names.every((name) => rules[name]!(t.tileX, t.tileY)))
       .map(key)
       .sort();
-    expect(expected).toHaveLength(436);
-    expect(VERDANT_DIVIDE_SUPPLY_REGION).toHaveLength(436);
+    expect(expected).toHaveLength(398);
+    expect(VERDANT_DIVIDE_SUPPLY_REGION).toHaveLength(398);
     expect(VERDANT_DIVIDE_SUPPLY_REGION.map(key).sort()).toEqual(expected);
     // No duplicates, and the precomputed list is what the function gives.
-    expect(regionKeys.size).toBe(436);
+    expect(regionKeys.size).toBe(398);
     expect(supplyRegion(map).map(key).sort()).toEqual(expected);
     expect(
       supplyRegion(map, VERDANT_DIVIDE_HEADQUARTERS_TILES).map(key).sort(),
@@ -434,13 +434,14 @@ describe("supply drop sites", () => {
   });
 
   // Recorded on the 72x48 map, after drop 0 began to alternate (the
-  // earlier record from before the alternation was for the 40x28 map): the
-  // pairs of drops 1 to 6 are a fixed function of the seed.
+  // earlier record from before the alternation was for the 40x28 map) and
+  // after #312's canal-to-river channels took 38 tiles out of the region:
+  // the pairs of drops 1 to 6 are a fixed function of the seed.
   it.each([
-    [1, "30,35 41,12 36,8 35,39 35,43 36,4"],
-    [2, "21,15 50,32 30,7 41,40 43,2 28,45"],
-    [2026, "49,37 22,10 38,9 33,38 42,12 29,35"],
-    [0xffffffff, "32,3 39,44 24,14 47,33 33,5 38,42"],
+    [1, "24,11 47,36 42,43 29,4 41,44 30,3"],
+    [2, "44,7 27,40 36,34 35,13 44,4 27,43"],
+    [2026, "22,9 49,38 35,2 36,45 33,7 38,40"],
+    [0xffffffff, "41,9 30,38 32,34 39,13 50,40 21,7"],
   ])("seed %i keeps its recorded pairs for drops 1 to 6", (seed, sites) => {
     expect(
       Array.from({ length: 6 }, (_, i) =>
@@ -507,7 +508,7 @@ describe("supply drop sites", () => {
         key(supplyDropSite(seed + 1, 1)),
       ),
     );
-    // 200 uniform draws from 436 tiles cover about 160 of them.
+    // 200 uniform draws from 398 tiles cover about 158 of them.
     expect(bySeed.size).toBeGreaterThanOrEqual(110);
     const byPair = new Set(
       Array.from({ length: 200 }, (_, p) =>

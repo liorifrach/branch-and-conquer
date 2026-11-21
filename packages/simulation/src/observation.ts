@@ -126,6 +126,15 @@ export function observe(
     supplyDrop: observedSupplyDrop(state, player),
     players,
     explored,
+    // Survival (#230): the wave schedule and credited budgets are public, but
+    // which red units exist is hidden information. Only red, which owns the
+    // wave units, sees their ids; the player sees enemies through `entities`.
+    ...(state.survival && {
+      survival: {
+        credited: state.survival.credited,
+        units: player === 1 ? state.survival.units : [],
+      },
+    }),
   };
 }
 

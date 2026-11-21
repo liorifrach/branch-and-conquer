@@ -7,7 +7,7 @@ import {
   type PlayerId,
   type Point,
 } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, domainOf } from "@bac/content";
 import {
   headquarters,
   distance,
@@ -18,6 +18,9 @@ import {
 } from "@bac/simulation";
 import { supplyDropCommands } from "./supply-drops";
 
+import { navyPlan } from "./navy";
+
+export { firingPosition, shipOrders } from "./navy";
 import {
   planDefense,
   desiredTankCount,
@@ -123,9 +126,13 @@ export class SkirmishOpponent implements OpponentStrategy {
       (e) => e.owner === playerId && e.health > 0,
     );
     const harvesters = units.filter((e) => e.kind === "harvester");
+    // Ships fight on the water, so they are not part of the ground army.
     const fighters = units.filter(
-      (e) => DEFINITIONS[e.kind].behavior === "combat",
+      (e) =>
+        DEFINITIONS[e.kind].behavior === "combat" &&
+        domainOf(e.kind) === "ground",
     );
+    const navy = navyPlan(seen, playerId, hq, units, fighters.length, enemy);
     const queued = (kind: string) =>
       hq.queue.filter((p) => p.kind === kind).length;
     const tanks =
@@ -153,11 +160,15 @@ export class SkirmishOpponent implements OpponentStrategy {
             : wantsHelicopter
               ? "aircraft"
               : "soldier";
+    // While it saves for a port or its first ship, HQ units wait (a
+    // Harvester never does); a helicopter is an HQ unit, so it waits too.
     if (
       hq.queue.length < 2 &&
+      (kind === "harvester" || !navy.saving) &&
       seen.players[playerId].credits >= DEFINITIONS[kind].cost
     )
       result.push({ ...base, type: "produce", headquartersId: hq.id, kind });
+    result.push(...navy.commands);
     const threat = threatenedAsset(hq, harvesters, enemies);
     const defense =
       threat && planDefense(threat, fighters, playerId, state.tick);
@@ -237,5 +248,6 @@ export class SkirmishOpponent implements OpponentStrategy {
     return result;
   }
 }
+export { SurvivalOpponent } from "./survival";
 export * from "./tutorial";
 export * from "./air";
