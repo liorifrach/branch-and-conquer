@@ -99,7 +99,19 @@ export function captureRate(
   rules: TerritoryRules = TERRITORY,
 ): number {
   const hqs = hqTiles(state);
-  if (!hqs) return rules.minRate;
+  return hqs ? rateAt(hqs, player, tileX, tileY, rules) : rules.minRate;
+}
+
+type HqTiles = NonNullable<ReturnType<typeof hqTiles>>;
+
+/** `captureRate` with the headquarters tiles already looked up. */
+function rateAt(
+  hqs: HqTiles,
+  player: PlayerId,
+  tileX: number,
+  tileY: number,
+  rules: TerritoryRules,
+): number {
   const own = Math.sqrt(distanceSq(tileX, tileY, hqs[player])),
     enemy = Math.sqrt(distanceSq(tileX, tileY, hqs[player === 0 ? 1 : 0]));
   const share = own + enemy === 0 ? 0.5 : enemy / (own + enemy);
@@ -183,8 +195,7 @@ export function updateTerritory(
       }
       const direction = challenger === 0 ? 1 : -1;
       const next =
-        (progress[i] ?? 0) +
-        direction * captureRate(state, challenger, x, y, rules);
+        (progress[i] ?? 0) + direction * rateAt(hqs, challenger, x, y, rules);
       progress[i] = next;
       const limit =
         owner[i] === -1 ? rules.neutralThreshold : rules.enemyThreshold;
