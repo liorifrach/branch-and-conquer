@@ -131,6 +131,25 @@ describe("start territory", () => {
     expect(missing).toEqual([]);
   });
 
+  it("presence never reaches beyond the piece's own sight, so territory reveals nothing hidden", () => {
+    // A tile becomes yours only through your presence; if presence reached
+    // past sight, a refused build or a border change could reveal ground you
+    // have not seen (#365 review note).
+    for (const [kind, presence] of Object.entries(TERRITORY.presence))
+      expect(presence!.radiusTiles * 1000, kind).toBeLessThanOrEqual(
+        DEFINITIONS[kind as EntityKind].vision,
+      );
+    expect(() =>
+      validateTerritory({
+        ...TERRITORY,
+        presence: {
+          ...TERRITORY.presence,
+          soldier: { weight: 1, radiusTiles: 6 },
+        },
+      }),
+    ).toThrow();
+  });
+
   it("content rejects invalid territory rules", () => {
     expect(() => validateTerritory(TERRITORY)).not.toThrow();
     expect(() =>

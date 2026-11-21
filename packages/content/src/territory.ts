@@ -1,4 +1,4 @@
-import type { EntityKind } from "@bac/shared";
+import { TILE, type EntityKind } from "@bac/shared";
 import { DEFINITIONS } from "./units";
 
 /** How much one entity pushes the border, and over how many tiles around it. */
@@ -111,5 +111,9 @@ export function validateTerritory(rules: TerritoryRules): void {
       !positive(presence.radiusTiles)
     )
       throw new Error(`Invalid territory presence for ${kind}`);
+    // Presence must stay within the piece's own sight, so every tile a player
+    // takes is one it sees: territory then reveals nothing hidden (#365).
+    if (presence.radiusTiles * TILE > definition.vision)
+      throw new Error(`${kind} would push the border beyond its sight`);
   }
 }
