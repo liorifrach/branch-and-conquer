@@ -8,6 +8,7 @@ import {
 } from "@bac/shared";
 import {
   ARMOR_LABELS,
+  BASE_PRICE_HARVESTERS,
   DRONE_INFANTRY_IMPACT,
   buildRadius,
   DAMAGE_PERCENT,
@@ -17,9 +18,11 @@ import {
   HARVEST_AMOUNT,
   HARVEST_TICKS,
   HEADQUARTERS_CLEARANCE_TILES,
+  HARVESTER_PRICE_STEP,
   HEALERS,
   isBuildingKind,
   isConstructibleKind,
+  SELL_REFUND_RATIO,
   WEAPON_LABELS,
 } from "@bac/content";
 import { weaponNote } from "./damage-class-text";
@@ -127,6 +130,13 @@ export function damagePerSecond(kind: EntityKind): number | undefined {
   return (def.damage * TICKS_PER_SECOND) / def.cooldown;
 }
 
+/** The escalating price of harvest units (#278), from the content rule. */
+function harvestPriceNote(): string {
+  const words = ["no", "one", "two", "three", "four", "five"];
+  const count = words[BASE_PRICE_HARVESTERS] ?? String(BASE_PRICE_HARVESTERS);
+  return `Your first ${count} harvest units (Harvesters and Heavy Harvesters, alive or queued) cost their base price; beyond that the price rises by +◆${HARVESTER_PRICE_STEP} for each further one. Losing or selling one lowers the price again. Selling refunds at most ${SELL_REFUND_RATIO * 100}% of the base price, whatever you paid.`;
+}
+
 export function almanacEntry(kind: EntityKind): AlmanacEntry {
   const def = DEFINITIONS[kind];
   const isUnit = def.category === "unit";
@@ -180,8 +190,7 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       label: "Fills a load in",
       value: seconds((cargoCapacity(kind) / HARVEST_AMOUNT) * HARVEST_TICKS),
     });
-    note =
-      "Gather rate counts only time spent at a deposit. Travel and delivery to your headquarters take extra, so income is lower the farther the crystals are.";
+    note = `Gather rate counts only time spent at a deposit. Travel and delivery to your headquarters take extra, so income is lower the farther the crystals are. ${harvestPriceNote()}`;
   }
 
   details.push({ label: "Armor", value: ARMOR_LABELS[def.armor] });
