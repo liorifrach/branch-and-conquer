@@ -1,9 +1,40 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import type { GameView } from "../../apps/web/src/game/session";
 
 type Change = "explore" | "damage" | "destroy";
 
-test("objective panel follows the observed enemy HQ: unknown → located → damaged → result", async ({
+/** Changes the authoritative state the way the match would. */
+const change = (page: Page, what: Change) =>
+  page.evaluate(async (what) => {
+    const viewPath = "/src/game/session.ts";
+    const { view }: { view: GameView } = await import(
+      /* @vite-ignore */ viewPath
+    );
+    const state = view.state;
+    const hq = state.entities.find(
+      (e) => e.owner === 1 && e.kind === "headquarters",
+    )!;
+    if (what === "explore") state.explored[0] = state.map.terrain.map(() => 1);
+    if (what === "damage") hq.health = 1820;
+    if (what === "destroy") {
+      state.entities = state.entities.filter((e) => e !== hq);
+      state.outcome = "blue";
+    }
+  }, what);
+
+/** Rounded top/bottom/left/right of an element, in page pixels. */
+const edges = (page: Page, selector: string) =>
+  page.locator(selector).evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return {
+      top: Math.round(box.top),
+      bottom: Math.round(box.bottom),
+      left: Math.round(box.left),
+      right: Math.round(box.right),
+    };
+  });
+
+test("sidebar header follows the observed enemy HQ: unknown → located → damaged → result", async ({
   page,
 }) => {
   await page.goto("/");
@@ -18,44 +49,19 @@ test("objective panel follows the observed enemy HQ: unknown → located → dam
     page
       .locator(".sidebar")
       .screenshot({ path: test.info().outputPath(`${name}.png`) });
-  const change = (what: Change) =>
-    page.evaluate(async (what) => {
-      const viewPath = "/src/game/session.ts";
-      const { view }: { view: GameView } = await import(
-        /* @vite-ignore */ viewPath
-      );
-      const state = view.state;
-      const hq = state.entities.find(
-        (e) => e.owner === 1 && e.kind === "headquarters",
-      )!;
-      if (what === "explore")
-        state.explored[0] = state.map.terrain.map(() => 1);
-      if (what === "damage") hq.health = 1820;
-      if (what === "destroy") {
-        state.entities = state.entities.filter((e) => e !== hq);
-        state.outcome = "blue";
-      }
-    }, what);
 
   // Unknown: no number and no bar, even after hidden damage.
-  await change("damage");
+  await change(page, "damage");
   await expect(value).toHaveText("Not yet located");
   await expect(row).toHaveAttribute("data-status", "unknown");
   await expect(page.locator(".enemy-hq-track")).toHaveCSS(
     "visibility",
     "hidden",
   );
-  // Select combat units: the row stays visible without scrolling the panel.
-  await page.keyboard.press("g");
-  const box = (await row.boundingBox())!;
-  const viewport = page.viewportSize()!;
-  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
-  expect(box.height).toBeLessThanOrEqual(24);
-  expect(await page.locator(".sidebar").evaluate((e) => e.scrollTop)).toBe(0);
   await shoot("unknown");
 
   // Located: the live value already taken, same as the battlefield label.
-  await change("explore");
+  await change(page, "explore");
   await expect(value).toHaveText("1,820 / 2,400");
   await expect(row).toHaveAttribute("data-status", "located");
   await expect(page.locator(".enemy-hq-track")).toHaveCSS(
@@ -65,12 +71,69 @@ test("objective panel follows the observed enemy HQ: unknown → located → dam
   await expect
     .poll(() => fill.evaluate((e) => e.style.width))
     .toBe(`${Math.round((1820 / 2400) * 1000) / 10}%`);
-  expect((await row.boundingBox())!.height).toBe(box.height);
   await shoot("located-damaged");
 
   // Result: the final value, zero for a destroyed HQ.
-  await change("destroy");
+  await change(page, "destroy");
   await expect(value).toHaveText("0 / 2,400");
   await expect(row).toHaveAttribute("data-status", "destroyed");
   await expect.poll(() => fill.evaluate((e) => e.style.width)).toBe("0%");
+});
+
+test("the Enemy HQ row sits in the sidebar header, visible and adding no height, with combat units or the headquarters selected", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await change(page, "explore");
+  await change(page, "damage");
+  await expect(page.locator("#enemy-hq-value")).toHaveText("1,820 / 2,400");
+
+  const viewport = page.viewportSize()!;
+  const fits = async () => {
+    const header = await edges(page, ".sidebar-header");
+    const label = await edges(page, ".sidebar-header .eyebrow");
+    const hq = await edges(page, "#enemy-hq");
+    // Inside the header, beside BLUE COMMAND, never overlapping it.
+    expect(hq.top).toBeGreaterThanOrEqual(header.top);
+    expect(hq.bottom).toBeLessThanOrEqual(header.bottom);
+    expect(hq.left).toBeGreaterThanOrEqual(label.right);
+    expect(hq.right).toBeLessThanOrEqual(header.right);
+    expect(hq.bottom).toBeLessThanOrEqual(viewport.height);
+    // The header keeps its stylesheet height, so nothing below moves.
+    expect(header.bottom - header.top).toBe(
+      await page
+        .locator(".sidebar-header")
+        .evaluate((e) => Math.round(parseFloat(getComputedStyle(e).height))),
+    );
+    expect(await page.locator(".sidebar").evaluate((e) => e.scrollTop)).toBe(0);
+  };
+
+  // Combat units selected.
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  await page.keyboard.press("g");
+  await fits();
+
+  // Headquarters selected with units queued (coordination request on #305).
+  await page.evaluate(async () => {
+    const viewPath = "/src/game/session.ts";
+    const { view }: { view: GameView } = await import(
+      /* @vite-ignore */ viewPath
+    );
+    view.state.players[0].credits = 5000;
+  });
+  await page.locator("#home").click();
+  await expect(page.locator("#build-sniper-tower")).toBeVisible();
+  for (let i = 0; i < 3; i++) await page.locator("#produce-soldier").click();
+  await expect(page.locator("#queue-count")).not.toHaveText("0 / 5");
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  // Clicking the lower production tiles scrolls the panel to reach them, as it
+  // would for a player; the header row is checked from the panel's top.
+  await page.locator(".sidebar").evaluate((e) => (e.scrollTop = 0));
+  await fits();
+  await page
+    .locator(".sidebar")
+    .screenshot({ path: test.info().outputPath("hq-selected-queue.png") });
 });

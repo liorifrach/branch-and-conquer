@@ -433,18 +433,19 @@
   color: #8ea081;
   margin: 0;
 }
-.objective > div {
-  flex: 1;
-  min-width: 0;
-}
-/* Enemy HQ health: one quiet row; the track keeps its space while unknown. */
+/* Enemy HQ health (#305): the right side of the sidebar header, so it is
+   always at the top of the panel and adds no height at any window size. */
 .enemy-hq {
-  margin-top: 7px;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: 12px;
 }
 .enemy-hq-row {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
+  align-items: baseline;
   gap: 8px;
+  white-space: nowrap;
   font-size: 9px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
