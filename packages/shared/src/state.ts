@@ -53,7 +53,9 @@ export type BattleEvent = {
         | "drone-splash-hit"
         | "heal"
         | "heal-pulse"
-        | "base-blast";
+        | "base-blast"
+        | "clear-unreachable"
+        | "obstacle-cleared";
     }
 );
 
@@ -69,6 +71,14 @@ export interface AirstrikeFlight {
   tileX: number;
   tileY: number;
   startTick: number;
+}
+
+export const DIFFICULTIES = ["normal", "hard"] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
+export const DEFAULT_DIFFICULTY: Difficulty = "normal";
+
+export function isDifficulty(value: unknown): value is Difficulty {
+  return value === "normal" || value === "hard";
 }
 
 /**
@@ -107,6 +117,7 @@ export interface GameState {
   supplyDrop: SupplyDrop | null;
   version: 1;
   seed: number;
+  difficulty: Difficulty;
   randomState: number;
   tick: number;
   nextId: number;
