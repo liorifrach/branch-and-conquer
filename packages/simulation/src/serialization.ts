@@ -8,6 +8,8 @@ import {
 import { revealVision, unexplored } from "./systems/vision";
 import { DEFINITIONS } from "@bac/content";
 import { restoreResearch } from "./research";
+import { restoreSurvival } from "./systems/survival";
+import { restoreSupplyDrop } from "./systems/supply-drops";
 
 export function serialize(state: GameState): string {
   return JSON.stringify(state);
@@ -62,7 +64,11 @@ export function restore(snapshot: string): GameState {
   )
     throw new Error("Unsupported or invalid snapshot");
   // The earlier 40×28 terrain prototype used 4 for slow forest and 5 for mud.
-  if (state.map.width === 40 && state.map.height === 28)
+  if (
+    state.map.id === undefined &&
+    state.map.width === 40 &&
+    state.map.height === 28
+  )
     state.map.terrain = state.map.terrain.map((tile) =>
       tile === 4 ? TERRAIN_SPARSE_FOREST : tile === 5 ? TERRAIN_MUD : tile,
     );
@@ -143,6 +149,8 @@ export function restore(snapshot: string): GameState {
   )
     throw new Error("Invalid explored tiles");
   restoreResearch(state);
+  restoreSurvival(state);
+  restoreSupplyDrop(state);
   return state;
 }
 

@@ -5,11 +5,13 @@ import {
 } from "@bac/shared";
 import { tileCenter } from "../coordinates";
 
-export const TERRAIN_OPEN = 0;
-export const TERRAIN_ROCK = 1;
-export const TERRAIN_WATER = 2;
-export const TERRAIN_BRIDGE = 3;
-export const TERRAIN_FOREST = 4;
+import {
+  TERRAIN_OPEN,
+  TERRAIN_ROCK,
+  TERRAIN_WATER,
+  TERRAIN_BRIDGE,
+  TERRAIN_FOREST,
+} from "./terrain";
 
 /**
  * Fixed competitive 72x48 Red Alert-inspired battlefield:
@@ -120,7 +122,16 @@ export function createBattlefield(): Battlefield {
     setSymmetric(x, 17, TERRAIN_WATER);
   }
 
-  // 3. Six strategic bridges:
+  // Channels join each canal to the main river, so all the water of the map is
+  // one network: ships (#312) can sail from either base's canal to the river
+  // and to the other base's canal. A bridge over each channel (below) keeps the
+  // ground route open.
+  for (let x = 19; x <= 26; x++) {
+    setSymmetric(x, 16, TERRAIN_WATER);
+    setSymmetric(x, 17, TERRAIN_WATER);
+  }
+
+  // 3. Seven strategic bridges:
   //    - 2 heavy central highway bridges connecting into the Mid Island
   //    - 2 flank river bridges (North & South valleys)
   //    - 2 canal bridges linking bases to their natural expansions
@@ -136,6 +147,8 @@ export function createBattlefield(): Battlefield {
   bridgeRect(21, 7, 29, 8);
   // NW & SE natural-expansion canal bridges (2 tiles wide)
   bridgeRect(10, 15, 11, 18);
+  // NW & SE channel bridges between the canals and the river (2 tiles wide)
+  bridgeRect(22, 16, 23, 17);
 
   // 4. Continuous mountain/cliff ridges shaping chokepoints, passes, and protected valleys
   // NW outer alpine border
@@ -168,9 +181,9 @@ export function createBattlefield(): Battlefield {
 
   // Slow terrain borders the flanking woods and canal without opening the dense groves.
   for (const [cx, cy, kind] of [
-    [10, 20, TERRAIN_SPARSE_FOREST],
+    [13, 18, TERRAIN_SPARSE_FOREST],
     [14, 11, TERRAIN_SPARSE_FOREST],
-    [21, 17, TERRAIN_MUD],
+    [15, 25, TERRAIN_MUD],
   ] as const) {
     for (let y = cy - 1; y <= cy + 1; y++)
       for (let x = cx - 1; x <= cx + 1; x++)

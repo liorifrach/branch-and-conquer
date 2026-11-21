@@ -1,10 +1,11 @@
 import { pieceAbilityStat } from "./piece-stats";
 import type Phaser from "phaser";
 import type { Entity } from "@bac/shared";
-import { DEFINITIONS, terrainLabel } from "@bac/content";
+import { DEFINITIONS, domainOf, terrainLabel } from "@bac/content";
 import {
   airstrikeAvailability,
   isUnit,
+  isGroundUnit,
   tileOf,
   validateCommand,
 } from "@bac/simulation";
@@ -34,18 +35,26 @@ export class SelectionPanel {
           ? unitName(first)
           : "Your forces";
     $("selection-count").textContent = String(selected.length).padStart(2, "0");
-    const firstTerrain =
-      first && selected.length === 1 && isUnit(first)
-        ? (() => {
-            const { tileX, tileY } = tileOf(first);
-            return terrainLabel(
-              view.state.map.terrain[tileY * view.state.map.width + tileX] ?? 0,
-            );
-          })()
-        : null;
+    let firstTerrain: string | null = null;
+    if (
+      first &&
+      selected.length === 1 &&
+      isGroundUnit(first) &&
+      domainOf(first.kind) === "ground"
+    ) {
+      const { tileX, tileY } = tileOf(first);
+      firstTerrain = terrainLabel(
+        view.state.map.terrain[tileY * view.state.map.width + tileX] ?? 0,
+      );
+    }
+    const patrolling = selected.filter(
+      ({ order }) => order.type === "patrol",
+    ).length;
     $("selection-description").textContent = first
       ? selected.length > 1
-        ? "Move together. Right click an enemy to engage."
+        ? patrolling > 0
+          ? `${patrolling} of ${selected.length} units patrolling.`
+          : "Move together. Right click an enemy to engage."
         : firstTerrain
           ? `${describeOrder(first, view.state)} · ${firstTerrain}`
           : describeOrder(first, view.state)
@@ -113,7 +122,7 @@ export class SelectionPanel {
     airstrike.hidden = selected.length !== 1 || first?.kind !== "headquarters";
     const targeting = targetingAirstrike();
     const placement = placingBuilding();
-    updateControlHint(selected, targeting, !!placement);
+    updateControlHint(selected, targeting, placement);
     updateResearchButton(selected);
     updateDamageStat(selected);
     updateClassesStat(selected);
@@ -145,9 +154,20 @@ export class SelectionPanel {
     $<HTMLButtonElement>("stop").disabled =
       !selected.some(isUnit) || view.paused || !view.started;
     $("attack-move").classList.toggle("active", view.attackMode);
+    const patrol = $<HTMLButtonElement>("patrol");
+    patrol.disabled =
+      !selected.some(
+        (e) => isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
+      ) ||
+      !view.started ||
+      view.paused ||
+      view.state.outcome !== "playing";
+    if (patrol.disabled) view.patrolMode = false;
+    patrol.setAttribute("aria-pressed", String(view.patrolMode));
+    patrol.classList.toggle("active", view.patrolMode);
     $("game").classList.toggle(
       "attack-cursor",
-      view.attackMode || targeting || !!placement,
+      view.attackMode || view.patrolMode || targeting || !!placement,
     );
   }
 }

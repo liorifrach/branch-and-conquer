@@ -56,8 +56,17 @@ test("shows lakes, forests, and mud on the map, displays speed penalties in HUD,
     "In mud (−45% speed)",
   );
 
+  // Centre the camera on the mud beside the canal so the HUD and crossing are visible together.
+  const minimap = page.locator("#minimap");
+  const box = (await minimap.boundingBox())!;
+  await minimap.click({
+    position: { x: (15.5 / 72) * box.width, y: (25.5 / 48) * box.height },
+  });
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
+  await page.screenshot({ path: test.info().outputPath("mud-crossing.png") });
+
   // Field manual documents lakes, forests, and mud.
-  await page.getByRole("button", { name: "How to play" }).click();
+  await page.locator("#help").click();
   await expect(page.locator("#help-dialog")).toContainText(
     "Lakes, forests, and mud",
   );

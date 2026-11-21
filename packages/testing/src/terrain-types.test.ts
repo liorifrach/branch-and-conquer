@@ -3,6 +3,7 @@ import {
   TERRAIN_FOREST,
   TERRAIN_SPARSE_FOREST,
   TERRAIN_LAKE,
+  TERRAIN_BRIDGE,
   TERRAIN_MUD,
   TERRAIN_OPEN,
 } from "@bac/shared";
@@ -35,6 +36,28 @@ describe("new terrain types (lakes, forests, mud)", () => {
     expect(terrain.includes(TERRAIN_FOREST)).toBe(true);
     expect(terrain.includes(TERRAIN_SPARSE_FOREST)).toBe(true);
     expect(terrain.includes(TERRAIN_MUD)).toBe(true);
+  });
+
+  it("places mirrored three-by-three mud patches on the bank and leaves the canal crossing intact", () => {
+    const { map } = createGame();
+    const at = (x: number, y: number) => map.terrain[y * map.width + x];
+    for (let y = 24; y <= 26; y++) {
+      for (let x = 14; x <= 16; x++) {
+        expect(at(x, y)).toBe(TERRAIN_MUD);
+        expect(at(map.width - 1 - x, map.height - 1 - y)).toBe(TERRAIN_MUD);
+      }
+    }
+    expect(at(10, 16)).toBe(TERRAIN_BRIDGE);
+    expect(at(12, 16)).toBe(TERRAIN_LAKE);
+  });
+
+  it("restores Copper Spring without applying the 40×28 prototype conversion", () => {
+    const state = createGame(1, "copper-spring");
+    // A modern 40×28 save must preserve its terrain codes, even on customized ground.
+    state.map.terrain[0] = TERRAIN_FOREST;
+    const resumed = restore(serialize(state));
+    expect(resumed.map.terrain).toEqual(state.map.terrain);
+    expect(serialize(resumed)).toBe(serialize(state));
   });
 
   it("keeps dense groves closed and sparse woodland and bridge tiles open", () => {
@@ -81,7 +104,14 @@ describe("new terrain types (lakes, forests, mud)", () => {
     expect(walkable(state, 12, 2)).toBe(false);
 
     const path = findPath(state, tileCenter(10, 2), tileCenter(14, 2));
-    expect(path.length).toBeGreaterThan(4);
+    expect(path.at(-1)).toEqual(tileCenter(14, 2));
+    expect(
+      path.some(
+        (p) =>
+          tileOf(p).tileX === 12 &&
+          (tileOf(p).tileY < 2 || tileOf(p).tileY > 4),
+      ),
+    ).toBe(true);
     expect(
       path.some((p) => {
         const t = tileOf(p);
