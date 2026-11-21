@@ -8,6 +8,8 @@ import { muzzle } from "./buildings";
 import { drawArtilleryShot } from "./artillery-shot";
 import { shooterLiftOf, targetLiftOf } from "./shot-height";
 import { drawDroneImpact } from "./drone-impact";
+import { drawGrenadeShot } from "./grenade-shot";
+import { SPLASH } from "@bac/content";
 
 const SHOT_LIFETIME = 8;
 const IMPACT_LIFETIME = 12;
@@ -79,6 +81,8 @@ export class EffectsRenderer {
         g.fillStyle(0x4b4f4c, (14 - age) / 18);
         g.fillCircle(x, y - 26, reduced ? 9 : 5 + age * 0.6);
       }
+      const grenade =
+        shooter !== undefined && PRESENTATION[shooter]?.tracer === "grenade";
       if (event.type === "drone-impact" || event.type === "drone-splash-hit") {
         drawDroneImpact(g, event.type, x, y, age, reduced);
       }
@@ -102,6 +106,16 @@ export class EffectsRenderer {
           fromY = start.y;
         if (artillery) {
           drawArtilleryShot(g, { x: fromX, y: fromY }, { x, y }, age, reduced);
+        } else if (grenade) {
+          drawGrenadeShot(
+            g,
+            { x: fromX, y: fromY },
+            { x, y },
+            age,
+            (SPLASH[shooter]?.radius ?? 0) * scale,
+            event.owner,
+            reduced,
+          );
         } else if (heavy && age < SHOT_LIFETIME) {
           // A slow, heavy shot: a thick team-tinted trail with a bright core
           // that lingers, and a larger hit, so it reads apart from rifle fire.
@@ -153,6 +167,7 @@ export class EffectsRenderer {
         }
         if (
           !artillery &&
+          !grenade &&
           !rifle &&
           !reduced &&
           age >= SHOT_LIFETIME &&
@@ -221,7 +236,7 @@ export class EffectsRenderer {
             ? "destroyed"
             : event.type === "intercept"
               ? "shot"
-              : event.type === "shot" && (heavy || artillery)
+              : event.type === "shot" && (heavy || artillery || grenade)
                 ? "heavy-shot"
                 : event.type,
         );

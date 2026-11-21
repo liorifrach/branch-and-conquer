@@ -1,12 +1,16 @@
 import type Phaser from "phaser";
 import type { GameState } from "@bac/shared";
 import { entityTexture } from "../art";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, domainOf } from "@bac/content";
 import { altitudeOf, PRESENTATION } from "../art/presentation";
 import { droneFlightPose, drawDroneShadow } from "./drone-flight";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
-import { isBuilding } from "@bac/simulation";
+import {
+  entityElevation,
+  isBuilding,
+  maxEffectiveRange,
+} from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
 import { DamageEffects } from "./damage";
 import { activeRifleHits, drawRifleHit, recoil } from "./rifle-hit";
@@ -16,10 +20,16 @@ import { drawHealAura, drawHealerBadge } from "./heal-aura";
 import { drawBattlefieldTeamMarker } from "./team-markers";
 import { settings } from "../settings";
 import { orient } from "./orientation";
+import { drawPortPier } from "./port";
 
 const SHIELD_BREAK_TICKS = 10;
 /** Flyers sort above the overlay layer (depth 10000), so nothing hides them. */
 const AIR_DEPTH = 20000;
+/**
+ * Ships sail just below the bridge decks (depth 0, see TerrainRenderer) and
+ * above the ground texture, so a ship under a bridge is hidden by its deck.
+ */
+const SHIP_DEPTH = -0.25;
 
 function drawShieldOctagon(
   g: Phaser.GameObjects.Graphics,
@@ -121,7 +131,13 @@ export class EntityRenderer {
       sprite
         .setPosition(x, y - lift)
         .setDisplaySize(size, size)
-        .setDepth(lift > 0 ? AIR_DEPTH + y : y);
+        .setDepth(
+          lift > 0
+            ? AIR_DEPTH + y
+            : domainOf(entity.kind) === "water"
+              ? SHIP_DEPTH + y * 1e-6
+              : y,
+        );
       const hit = hits.get(entity.id);
       if (hit) {
         const shift = recoil(hit, reduced);
@@ -158,6 +174,7 @@ export class EntityRenderer {
       else if (!isBuilding(entity)) orient(sprite, entity.kind, entity.facing);
       // Sites under construction are drawn faded until they become active.
       sprite.setAlpha(entity.construction > 0 ? 0.55 : 1);
+      if (entity.kind === "port") drawPortPier(ground, state, entity, x, y);
       drawHealAura(ground, state, entity, x, y, interpolation);
       drawHealerBadge(g, entity, x, y - (sheet ? sheet.height : 20));
       drawBarrel(g, entity, x, y, state.tick);
@@ -229,6 +246,15 @@ export class EntityRenderer {
           // Join the ground ring to the raised body.
           g.lineStyle(1, 0xbad787, 0.5);
           g.lineBetween(x, ringY, x, y - lift);
+        }
+        const baseRange = DEFINITIONS[entity.kind].range;
+        if (baseRange > 0 && entityElevation(state, entity) > 0) {
+          ground.lineStyle(1, 0xd8ec9c, 0.34);
+          ground.strokeCircle(
+            x,
+            y,
+            maxEffectiveRange(state, entity, baseRange) * scale,
+          );
         }
         if (
           entity.order.type === "move" ||

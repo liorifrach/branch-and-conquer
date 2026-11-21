@@ -3,9 +3,11 @@ import {
   canAttack,
   DEFINITIONS,
   POPULATION_LIMIT,
+  producerKindOf,
   QUEUE_LIMIT,
 } from "@bac/content";
-import { escortTarget, headquarters } from "../entities";
+import { escortTarget } from "../entities";
+import { producerOf, queuedUnits } from "./producers";
 import { setOrder } from "../orders";
 import { applyMoveOrders } from "./move-orders";
 import { applyPatrol } from "./patrol";
@@ -37,8 +39,9 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "return-cargo")
     return applyReturnCargo(state, command.playerId, command.harvesterId);
   if (command.type === "produce" || command.type === "cancel") {
-    const hq = headquarters(state, command.playerId);
-    if (!hq || hq.id !== command.headquartersId) return;
+    // A headquarters or a port (the field keeps its old name for saved games).
+    const hq = producerOf(state, command.playerId, command.headquartersId);
+    if (!hq) return;
     if (command.type === "cancel") {
       const index =
         command.productionId === undefined
@@ -50,13 +53,14 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       return;
     }
     const def = DEFINITIONS[command.kind];
+    if (producerKindOf(command.kind) !== hq.kind) return;
     const population = state.entities.filter(
       (e) => e.owner === command.playerId && isUnit(e),
     ).length;
     if (
       state.players[command.playerId].credits < def.cost ||
       hq.queue.length >= QUEUE_LIMIT ||
-      population + hq.queue.length >= POPULATION_LIMIT
+      population + queuedUnits(state, command.playerId) >= POPULATION_LIMIT
     )
       return;
     state.players[command.playerId].credits -= def.cost;
