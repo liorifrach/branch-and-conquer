@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { GameState } from "@bac/shared";
+import { tileCenter } from "@bac/content";
 import {
   connectedTerritory,
   createGame,
   headquarters,
+  sellCheck,
   siteCheck,
   spawnEntity,
   tileOf,
 } from "@bac/simulation";
+import { navyPlan, portSite } from "../../computer-ai/src/navy";
 import { ownCorridor } from "./territory-helpers";
 
 /**
@@ -102,7 +105,7 @@ describe("building by territory", () => {
     const state = battlefield();
     const vantage = state.map.vantagePoints!.find((vp) => vp.id === 3)!;
     expect(siteCheck(state, 0, "turret", 22, 21)).toEqual(OFF);
-    spawnEntity(state, "soldier", 0, vantage);
+    spawnEntity(state, "soldier", 0, { x: vantage.x, y: vantage.y });
     expect(siteCheck(state, 0, "turret", 22, 21)).toEqual({ ok: true });
   });
 
@@ -123,3 +126,89 @@ describe("building by territory", () => {
     ).toBe(1);
   });
 });
+
+describe("selling by territory", () => {
+  it("a unit or building on own territory can be sold, and not on neutral or enemy ground", () => {
+    const state = battlefield();
+    const far = farTile(state);
+    const soldier = spawnEntity(state, "soldier", 0, tileCenter(far.x, far.y));
+    const turret = spawnEntity(
+      state,
+      "turret",
+      0,
+      tileCenter(far.x, far.y + 1),
+    );
+    turret.construction = 0;
+    const NOT = {
+      ok: false,
+      reason: "Only units and buildings on your territory can be sold.",
+    };
+    expect(sellCheck(state, 0, soldier.id)).toEqual(NOT);
+    expect(sellCheck(state, 0, turret.id)).toEqual(NOT);
+    const { width } = state.map;
+    state.territory!.owner[far.y * width + far.x] = 0;
+    state.territory!.owner[(far.y + 1) * width + far.x] = 0;
+    // Owned but cut off from the HQ: selling only asks for ownership.
+    expect(sellCheck(state, 0, soldier.id)).toEqual({ ok: true });
+    expect(sellCheck(state, 0, turret.id)).toEqual({ ok: true });
+    state.territory!.owner[far.y * width + far.x] = 1;
+    expect(sellCheck(state, 0, soldier.id)).toEqual(NOT);
+  });
+});
+
+describe("the opponent's Port site", () => {
+  /** Red has explored everything and fights well enough to want a Port. */
+  function readyRed(): GameState {
+    const state = battlefield();
+    state.explored[1].fill(1);
+    state.tick = 3000;
+    state.players[1].credits = 5000;
+    return state;
+  }
+
+  it("picks a Port site only on its connected territory", () => {
+    const state = readyRed();
+    const hq = headquarters(state, 1)!;
+    expect(portSite(state, 1, hq)).toBeUndefined();
+    const site = nearestBank(state, 1);
+    ownCorridor(state, 1, site.x, site.y);
+    expect(portSite(state, 1, hq)).toEqual({ tileX: site.x, tileY: site.y });
+  });
+
+  it("does not hold back credits for a Port while it has no legal bank", () => {
+    const state = readyRed();
+    const hq = headquarters(state, 1)!;
+    const at = { x: hq.x, y: hq.y };
+    for (let i = 0; i < 5; i++) spawnEntity(state, "soldier", 1, at);
+    for (let i = 0; i < 2; i++) spawnEntity(state, "harvester", 1, at);
+    state.players[1].credits = 100;
+    // Between Port attempts (it tries every 100 ticks), where saving used to
+    // be reported without looking for a legal bank.
+    state.tick = 3020;
+    const units = state.entities.filter((e) => e.owner === 1);
+    expect(navyPlan(state, 1, hq, units, 5, { x: 0, y: 0 }).saving).toBe(false);
+    const site = nearestBank(state, 1);
+    ownCorridor(state, 1, site.x, site.y);
+    expect(navyPlan(state, 1, hq, units, 5, { x: 0, y: 0 }).saving).toBe(true);
+  });
+});
+
+/** The open bank tile nearest to `player`'s headquarters. */
+function nearestBank(state: GameState, player: 0 | 1) {
+  const hq = tileOf(headquarters(state, player)!);
+  const { width, height, terrain } = state.map;
+  let bank = { x: -1, y: -1, d: Infinity };
+  for (let y = 1; y < height - 1; y++)
+    for (let x = 1; x < width - 1; x++) {
+      if (terrain[y * width + x] !== 0) continue;
+      const wet = [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ].some(([dx, dy]) => terrain[(y + dy!) * width + x + dx!] === 2);
+      const d = (x - hq.tileX) ** 2 + (y - hq.tileY) ** 2;
+      if (wet && d < bank.d) bank = { x, y, d };
+    }
+  return bank;
+}
