@@ -59,7 +59,7 @@ const EXPECTED_CLASSES: Record<
   "shielded-sentinel": { weapon: "rifle", armor: "light" },
   medic: { weapon: "rifle", armor: "light" },
   "rpg-soldier": { weapon: "cannon", armor: "light" },
-  grenadier: { weapon: "rifle", armor: "light" },
+  grenadier: { weapon: "explosive", armor: "light" },
   harvester: { weapon: null, armor: "light" },
   "heavy-harvester": { weapon: null, armor: "heavy" },
   tank: { weapon: "cannon", armor: "heavy" },
@@ -75,6 +75,7 @@ const EXPECTED_CLASSES: Record<
 const EXPECTED_PERCENT: Record<WeaponClass, Record<ArmorClass, number>> = {
   rifle: { light: 100, heavy: 50, structure: 100 },
   cannon: { light: 100, heavy: 125, structure: 100 },
+  explosive: { light: 100, heavy: 50, structure: 100 },
 };
 
 /** Only both headquarters remain, far out of every fixture's reach. */
@@ -193,12 +194,16 @@ describe("armor and damage types: content", () => {
   it("defines one frozen integer percentage table with the approved values", () => {
     expect(DAMAGE_PERCENT).toEqual(EXPECTED_PERCENT);
     expect(Object.isFrozen(DAMAGE_PERCENT)).toBe(true);
-    for (const weapon of ["rifle", "cannon"] as const)
+    for (const weapon of ["rifle", "cannon", "explosive"] as const)
       expect(Object.isFrozen(DAMAGE_PERCENT[weapon])).toBe(true);
   });
 
   it("names every class for players", () => {
-    expect(WEAPON_LABELS).toEqual({ rifle: "Rifle", cannon: "Cannon" });
+    expect(WEAPON_LABELS).toEqual({
+      rifle: "Rifle",
+      cannon: "Cannon",
+      explosive: "Explosive",
+    });
     expect(ARMOR_LABELS).toEqual({
       light: "Light",
       heavy: "Heavy",

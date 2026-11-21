@@ -119,7 +119,12 @@ export function armorNote(
         `${WEAPON_LABELS[weapon].toLowerCase()}s deal ${DAMAGE_PERCENT[weapon][armor]}%`,
     );
   if (!changed.length) return undefined;
-  const text = `${changed.join(" and ")} of their damage against ${ARMOR_LABELS[armor].toLowerCase()} armor.`;
+  // "a and b", or "a, b and c" once three weapon classes differ (#393).
+  const list =
+    changed.length > 1
+      ? `${changed.slice(0, -1).join(", ")} and ${changed.at(-1)}`
+      : changed[0]!;
+  const text = `${list} of their damage against ${ARMOR_LABELS[armor].toLowerCase()} armor.`;
   return text[0]!.toUpperCase() + text.slice(1);
 }
 
