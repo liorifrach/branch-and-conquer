@@ -40,11 +40,12 @@ test("hidden source remains neutral even with stale cached metadata; dead observ
   expect(observedShooter({ entityId: 44 }, known)).toBeUndefined();
 });
 
-test("battle percussion is beat-aligned on the existing eight-step theme", () => {
-  for (let step = 0; step < 8; step++)
-    expect(warNotesAt(step + 8)).toEqual(warNotesAt(step));
+test("the active percussion varies each phrase and reserves extra impacts for battle", () => {
+  for (let step = 0; step < 128; step++)
+    expect(warNotesAt(step + 128)).toEqual(warNotesAt(step));
   expect(warNotesAt(0).some((n) => n.layer === "pulse")).toBe(true);
-  expect(warNotesAt(1).some((n) => n.layer === "pulse")).toBe(false);
+  expect(warNotesAt(1).some((n) => n.layer === "pulse")).toBe(true);
+  expect(warNotesAt(31).length).toBeGreaterThan(warNotesAt(7).length);
   expect(
     warNotesAt(2).some(
       (n) => n.voice.wave === "noise" && n.voice.duration > 0.1,

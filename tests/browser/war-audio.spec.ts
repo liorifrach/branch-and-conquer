@@ -180,7 +180,7 @@ test("real Web Audio renders distinct bounded weapon voices and an original soun
     }
     const theme = "/src/music.ts",
       score = "/src/soundscape/war-score.ts";
-    const { notesAt, frequency, STEP_SECONDS } = await import(
+    const { notesAt, themeVoices, STEP_SECONDS } = await import(
       /* @vite-ignore */ theme
     );
     const { warNotesAt } = await import(/* @vite-ignore */ score);
@@ -196,18 +196,8 @@ test("real Web Audio renders distinct bounded weapon voices and an original soun
     for (let step = 0; step * STEP_SECONDS < 17; step++) {
       const at = step * STEP_SECONDS;
       for (const note of notesAt(step))
-        synthesize(
-          context,
-          mix,
-          {
-            wave: note.voice === "bass" ? "triangle" : "sine",
-            hz: frequency(note.midi),
-            endHz: frequency(note.midi),
-            duration: note.steps * STEP_SECONDS * 0.95,
-            level: note.voice === "bass" ? 0.07 : 0.03,
-          },
-          at,
-        );
+        for (const voice of themeVoices(note))
+          synthesize(context, mix, voice, at);
       for (const note of warNotesAt(step))
         synthesize(
           context,
@@ -222,6 +212,17 @@ test("real Web Audio renders distinct bounded weapon voices and an original soun
     return { summaries, samples };
   });
   expect(Object.keys(result.summaries)).toHaveLength(12);
+  let musicPeak = 0,
+    musicEnergy = 0,
+    finite = true;
+  for (const sample of result.samples) {
+    finite &&= Number.isFinite(sample);
+    musicPeak = Math.max(musicPeak, Math.abs(sample));
+    musicEnergy += sample * sample;
+  }
+  expect(finite).toBe(true);
+  expect(musicPeak).toBeLessThan(0.8);
+  expect(Math.sqrt(musicEnergy / result.samples.length)).toBeGreaterThan(0.001);
   for (const voice of Object.values(result.summaries)) {
     expect(voice.rms).toBeGreaterThan(0.0001);
     expect(voice.peak).toBeLessThan(0.5);
@@ -252,10 +253,10 @@ test("real Web Audio renders distinct bounded weapon voices and an original soun
       44 + i * 2,
     ),
   );
-  const preview = resolve("output/430-war-score.wav");
+  const preview = resolve("output/430-action-score.wav");
   await mkdir(resolve("output"), { recursive: true });
   await writeFile(preview, wav);
-  await info.attach("War score: calm, battle at 6s, quiet at 13s", {
+  await info.attach("Action score: battle at 6s, recovery at 13s", {
     path: preview,
     contentType: "audio/wav",
   });

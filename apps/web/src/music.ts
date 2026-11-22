@@ -1,11 +1,25 @@
 import { audible, channel } from "./audio";
 import { synthesize, type SynthHandle } from "./soundscape/synth";
 import { warNotesAt } from "./soundscape/war-score";
+import {
+  LOOP_STEPS,
+  STEP_SECONDS,
+  notesAt,
+  themeVoices,
+  type MusicNote,
+} from "./soundscape/action-score";
+export {
+  LOOP_STEPS,
+  STEP_SECONDS,
+  frequency,
+  notesAt,
+  themeVoices,
+} from "./soundscape/action-score";
+export type { MusicNote } from "./soundscape/action-score";
 
 /**
- * Generated background music: a looping eight-bar minor progression with a
- * bass line and an arpeggio, scheduled slightly ahead with Web Audio so the
- * timing stays steady even when frames are slow.
+ * Original action soundtrack, scheduled slightly ahead with Web Audio so the
+ * ostinato, brass and drums stay together even when frames are slow.
  */
 
 /** "stopped" rewinds to the start of the loop; "paused" resumes where it left off. */
@@ -23,62 +37,6 @@ export function musicMode(match: {
   if (match.paused && !match.settingsOpen) return "paused";
   return "playing";
 }
-
-const BEATS_PER_MINUTE = 92;
-/** One step is an eighth note. */
-export const STEP_SECONDS = 60 / BEATS_PER_MINUTE / 2;
-const STEPS_PER_BAR = 8;
-
-/** Chords as MIDI note numbers: bass root and three arpeggio notes. */
-const PROGRESSION: readonly { bass: number; chord: readonly number[] }[] = [
-  { bass: 45, chord: [57, 60, 64] }, // A minor
-  { bass: 41, chord: [53, 57, 60] }, // F major
-  { bass: 48, chord: [55, 60, 64] }, // C major
-  { bass: 43, chord: [55, 59, 62] }, // G major
-  { bass: 45, chord: [57, 60, 64] }, // A minor
-  { bass: 41, chord: [53, 57, 60] }, // F major
-  { bass: 38, chord: [53, 57, 62] }, // D minor
-  { bass: 40, chord: [56, 59, 64] }, // E major, leading back to A minor
-];
-/** Arpeggio order per bar; index 3 is the chord's lowest note an octave up. */
-const ARPEGGIO = [0, 1, 2, 3, 2, 1, 2, 1] as const;
-
-export const LOOP_STEPS = PROGRESSION.length * STEPS_PER_BAR;
-
-export interface MusicNote {
-  midi: number;
-  voice: "bass" | "arpeggio";
-  /** Length in steps. */
-  steps: number;
-}
-
-/** The notes that start on a step of the loop. Pure, so it can be tested. */
-export function notesAt(step: number): MusicNote[] {
-  const position = ((step % LOOP_STEPS) + LOOP_STEPS) % LOOP_STEPS;
-  const bar = PROGRESSION[Math.floor(position / STEPS_PER_BAR)]!;
-  const inBar = position % STEPS_PER_BAR;
-  const index = ARPEGGIO[inBar]!;
-  const notes: MusicNote[] = [
-    {
-      midi: index === 3 ? bar.chord[0]! + 12 : bar.chord[index]!,
-      voice: "arpeggio",
-      steps: 1,
-    },
-  ];
-  // Bass on beats one and three.
-  if (inBar % 4 === 0) notes.push({ midi: bar.bass, voice: "bass", steps: 4 });
-  return notes;
-}
-
-export const frequency = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
-
-const VOICES = {
-  bass: { waveform: "triangle", level: 0.07 },
-  arpeggio: { waveform: "sine", level: 0.03 },
-} as const satisfies Record<
-  MusicNote["voice"],
-  { waveform: OscillatorType; level: number }
->;
 
 /** How far ahead notes are scheduled, and how often the scheduler runs. */
 const LOOKAHEAD_SECONDS = 0.2;
@@ -109,19 +67,7 @@ function track(
 }
 
 function play(context: AudioContext, note: MusicNote, at: number): void {
-  const voice = VOICES[note.voice];
-  track(
-    context,
-    fader!,
-    {
-      wave: voice.waveform,
-      hz: frequency(note.midi),
-      endHz: frequency(note.midi),
-      duration: note.steps * STEP_SECONDS * 0.95,
-      level: voice.level,
-    },
-    at,
-  );
+  for (const voice of themeVoices(note)) track(context, fader!, voice, at);
 }
 
 function schedule(): void {

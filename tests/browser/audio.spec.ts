@@ -6,7 +6,9 @@ import {
   STEP_SECONDS,
   frequency,
   notesAt,
+  themeVoices,
 } from "../../apps/web/src/music";
+import { warNotesAt } from "../../apps/web/src/soundscape/war-score";
 
 // These checks prove which sounds are created, on which volume channel, and
 // when; they cannot judge how the mix sounds. That needs a listening check.
@@ -84,9 +86,16 @@ const MUSIC_HZ = new Set(
   ),
 );
 const PURCHASE = [1568, 2093];
+const PERCUSSION_HZ = new Set(
+  [...Array(LOOP_STEPS).keys()].flatMap((step) =>
+    warNotesAt(step)
+      .filter((n) => n.voice.wave !== "noise")
+      .map((n) => Math.round(n.voice.hz)),
+  ),
+);
 const PRODUCED = 620;
 const ORDER = 440;
-// The order beep shares A4 with the music, so tests that look for it keep music silent.
+// Keep music silent when checking isolated interface cues.
 
 const slider = (page: Page, name: string) =>
   page.getByRole("slider", { name, exact: true });
@@ -302,27 +311,33 @@ test("restarting a match runs one music loop from the beginning", async ({
   const [startBeep, ...arrangement] = recorded.slice(before);
   // The Start click's order beep comes first, then only music.
   expect(startBeep!.hz).toBe(ORDER);
-  // War drums share the scheduler; count the original theme separately so
+  // War drums share the scheduler; count the pitched theme separately so
   // this still detects a duplicated music loop after repeated restarts.
   expect(
-    arrangement.every(
-      (t) => MUSIC_HZ.has(t.hz) || [90, 145, 210].includes(t.hz),
-    ),
+    arrangement.every((t) => MUSIC_HZ.has(t.hz) || PERCUSSION_HZ.has(t.hz)),
   ).toBe(true);
-  expect(arrangement.some((t) => t.hz === 90)).toBe(true);
+  expect(arrangement.some((t) => t.hz === 101)).toBe(true);
   const notes = arrangement.filter((t) => MUSIC_HZ.has(t.hz));
   const first = Math.min(...notes.map((t) => t.at));
   const span = notes.filter((t) => t.at < first + 1.5);
-  // One loop schedules an arpeggio note every step plus bass every fourth;
-  // a duplicated loop would roughly double this.
-  const expected = (1.5 / STEP_SECONDS) * 1.25;
+  // Include the detuned string pairs and brass chord, while still rejecting
+  // a duplicate scheduler (which would roughly double this count).
+  const expected = [...Array(Math.ceil(1.5 / STEP_SECONDS)).keys()].reduce(
+    (count, step) => count + notesAt(step).flatMap(themeVoices).length,
+    0,
+  );
   expect(span.length).toBeGreaterThan(expected * 0.6);
   expect(span.length).toBeLessThan(expected * 1.5);
-  // The new loop opens on the first chord: A minor with its A bass.
+  // Restart returns to the D-minor opening, including its layered timbres.
   const opening = notes
     .filter((t) => t.at === first)
     .map((t) => t.hz)
     .sort((a, b) => a - b);
-  expect(opening).toEqual([110, 220]);
+  expect(opening).toEqual(
+    notesAt(0)
+      .flatMap(themeVoices)
+      .map((voice) => Math.round(voice.hz))
+      .sort((a, b) => a - b),
+  );
   expect(errors).toEqual([]);
 });

@@ -7,6 +7,9 @@ export interface SynthVoice {
   delay?: number;
   wave: OscillatorType | "noise";
   filter?: number;
+  attack?: number;
+  sustain?: number;
+  detune?: number;
 }
 export interface SynthHandle {
   stop(): void;
@@ -40,8 +43,13 @@ export function synthesize(
   gain.gain.setValueAtTime(0.0001, start);
   gain.gain.exponentialRampToValueAtTime(
     voice.level,
-    start + Math.min(0.006, voice.duration / 4),
+    start + Math.min(voice.attack ?? 0.006, voice.duration / 4),
   );
+  if (voice.sustain !== undefined) {
+    const held = Math.max(0.0001, voice.level * voice.sustain);
+    gain.gain.exponentialRampToValueAtTime(held, start + voice.duration * 0.35);
+    gain.gain.setValueAtTime(held, end - Math.min(0.08, voice.duration * 0.25));
+  }
   gain.gain.exponentialRampToValueAtTime(0.0001, end);
   let source: AudioScheduledSourceNode;
   let filter: BiquadFilterNode | undefined;
@@ -60,7 +68,15 @@ export function synthesize(
     oscillator.type = voice.wave;
     oscillator.frequency.setValueAtTime(voice.hz, start);
     oscillator.frequency.exponentialRampToValueAtTime(voice.endHz, end);
-    oscillator.connect(gain);
+    if (voice.detune !== undefined)
+      oscillator.detune.setValueAtTime(voice.detune, start);
+    if (voice.filter !== undefined) {
+      filter = context.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(voice.filter, start);
+      filter.frequency.exponentialRampToValueAtTime(voice.filter * 0.65, end);
+      oscillator.connect(filter).connect(gain);
+    } else oscillator.connect(gain);
     source = oscillator;
   }
   gain.connect(output);
