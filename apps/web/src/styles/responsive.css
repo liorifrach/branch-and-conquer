@@ -1,19 +1,12 @@
 @media (min-height: 900px) {
-  .portrait-wrap {
-    height: 155px;
-  }
-  .portrait-wrap canvas {
-    width: 138px;
-    height: 138px;
-  }
   .selection-panel {
-    padding-top: 24px;
+    padding-top: 12px;
   }
   .selection-title h1 {
-    font-size: 28px;
+    font-size: 22px;
   }
   .order-actions {
-    margin-bottom: 26px;
+    margin-bottom: 14px;
   }
   .sidebar {
     padding: 0 24px;
@@ -21,11 +14,10 @@
   .command-layout {
     grid-template-columns: minmax(0, 1fr) 320px;
   }
-  .objective {
-    margin-bottom: 24px;
-  }
-  .selection-panel #selection-description {
-    margin: 17px 0;
+}
+@media (max-width: 1520px) {
+  .operation {
+    display: none;
   }
 }
 @media (max-width: 1100px) {
@@ -48,21 +40,16 @@
 }
 @media (max-height: 730px) {
   .selection-panel {
-    padding-top: 12px;
-  }
-  .selection-panel #selection-description {
-    min-height: 28px;
-    margin: 8px 0;
+    padding-top: 6px;
   }
   .objective {
-    padding-top: 12px;
-    margin-bottom: 10px;
+    padding: 5px 0;
   }
   .topbar {
-    height: 64px;
+    height: 56px;
   }
   .screen-overlay {
-    inset: 64px 0 35px;
+    inset: 56px 0 35px;
   }
   .start-card {
     padding: 25px 32px;
