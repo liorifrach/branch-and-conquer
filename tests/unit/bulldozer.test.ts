@@ -42,7 +42,7 @@ describe("bulldozer obstacle clearing", () => {
     expect(dozer).toBeDefined();
     expect(dozer!.maxHealth).toBe(DEFINITIONS.bulldozer.health);
     expect(DEFINITIONS.bulldozer.weapon).toBeUndefined();
-    expect(DEFINITIONS.bulldozer.weapon).toBeNull();
+    expect(dozer!.weapon).toBeUndefined();
   });
 
   it("drives to a rock, clears it over OBSTACLE_CLEAR_TICKS, opens pathing and building placement", () => {

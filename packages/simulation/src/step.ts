@@ -7,6 +7,7 @@ import { updateUnit } from "./systems/units";
 import { resolveOutcome } from "./systems/outcome";
 import { resolveMines } from "./systems/mines";
 import { resolveAirstrikes } from "./systems/airstrikes";
+import { resolveBaseBlasts } from "./systems/base-blast";
 import { resolveDrones } from "./systems/drones";
 import { resolveRepairs } from "./buildings/repair";
 import { resolveSupplyDrops } from "./systems/supply-drops";
@@ -36,6 +37,7 @@ export function step(state: GameState, observer?: DamageObserver): void {
   resolveAirstrikes(state, observer);
   resolveSupplyDrops(state);
   revealVision(state);
+  resolveBaseBlasts(state, observer);
   recordSurvivalUnits(state);
   protectSurvivalHeadquarters(state);
   resolveOutcome(state);
