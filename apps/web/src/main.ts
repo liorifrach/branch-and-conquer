@@ -18,6 +18,7 @@ import type { BattlefieldCamera } from "./camera/BattlefieldCamera";
 import { cancelAirstrike, targetingAirstrike } from "./input/airstrike";
 import { cancelPlacement, placingBuilding } from "./input/building";
 import { issueGroundOrder } from "./input/ground-order";
+import { handlePatrolClick } from "./input/patrol";
 import { observed, view } from "./game/session";
 import { $ } from "./ui/dom";
 import { initSettings } from "./settings";
@@ -63,6 +64,18 @@ if (game) {
         return;
       }
       if (issueGroundOrder(destination, queued)) battle.markOrder(destination);
+    },
+    // A left-click on the minimap sets the destination of an armed attack
+    // move or patrol, like a battlefield click, instead of moving the camera.
+    (destination, queued) => {
+      if (!view.started || view.paused || view.state.outcome !== "playing")
+        return false;
+      if (view.attackMode) {
+        if (issueGroundOrder(destination, queued))
+          battle.markOrder(destination);
+        return true;
+      }
+      return handlePatrolClick(0, false, destination);
     },
   );
   let minimapFrame = 0;
