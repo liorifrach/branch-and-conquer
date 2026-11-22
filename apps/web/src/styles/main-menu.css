@@ -179,3 +179,63 @@
   border-radius: 3px;
   padding: 6px 9px;
 }
+
+/* Short laptop screens (#404): compact the main menu so every control fits
+   without scrolling. Scoped to #start-screen so the result screen and the
+   shared .start-card rules keep their look; nothing changes at >= 900px. */
+@media (max-height: 899px) {
+  #start-screen {
+    padding-block: 12px;
+  }
+  #start-screen .start-card {
+    padding: 24px 32px;
+  }
+  #start-screen .start-card h2 {
+    font-size: 48px;
+    margin: 8px 0 10px;
+  }
+  #start-screen .briefing {
+    margin: 14px 0;
+  }
+  #start-screen .briefing p {
+    margin: 8px 0;
+  }
+  #start-screen .menu-difficulty {
+    padding: 8px 0;
+  }
+  #start-screen .menu-actions,
+  #start-screen .menu-secondary {
+    gap: 8px;
+  }
+  #start-screen .primary-button {
+    padding-block: 11px;
+  }
+  #start-screen .secondary-button {
+    padding-block: 8px;
+  }
+  #start-screen .tutorial-button {
+    margin-top: 0;
+    padding-block: 9px;
+  }
+  #start-screen .start-footnote {
+    margin-top: 8px;
+  }
+}
+@media (max-height: 730px) {
+  #start-screen .start-card {
+    padding: 18px 32px;
+  }
+  #start-screen .start-card h2 {
+    font-size: 42px;
+    margin: 4px 0 6px;
+  }
+  #start-screen .briefing {
+    margin: 10px 0;
+  }
+  #start-screen .start-intro {
+    line-height: 1.45;
+  }
+  #start-screen .briefing p {
+    margin: 6px 0;
+  }
+}
