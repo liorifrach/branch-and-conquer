@@ -10,6 +10,7 @@ import { resolveAirstrikes } from "./systems/airstrikes";
 import { resolveBaseBlasts } from "./systems/base-blast";
 import { resolveDrones } from "./systems/drones";
 import { resolveRepairs } from "./buildings/repair";
+import { maintainTunnels, updateTunnelUnit } from "./tunnels/transit";
 import { resolveSupplyDrops } from "./systems/supply-drops";
 import { revealVision } from "./systems/vision";
 import { resolveCableCar } from "./systems/cable-car";
@@ -25,17 +26,26 @@ export function step(state: GameState, observer?: DamageObserver): void {
   const ready = state.commands.filter((c) => c.tick <= state.tick);
   state.commands = state.commands.filter((c) => c.tick > state.tick);
   for (const command of ready) applyCommand(state, command);
+  if (state.tunnels.length) maintainTunnels(state, true);
   for (const producer of state.entities.filter(isProducer))
     production(state, producer);
   // Drones fly before units act: a rifle that fires at a drone this tick has
   // spent its shot on it.
   resolveDrones(state, observer);
   for (const entity of state.entities)
-    if (entity.kind !== "headquarters" && entity.health > 0)
-      updateUnit(state, entity, observer);
+    if (
+      entity.kind !== "headquarters" &&
+      entity.kind !== "tunnel-entrance" &&
+      entity.health > 0
+    ) {
+      if (entity.tunnel || entity.order.type === "enter-tunnel")
+        updateTunnelUnit(state, entity, observer);
+      else updateUnit(state, entity, observer);
+    }
   resolveRepairs(state);
   resolveMines(state, observer);
   resolveAirstrikes(state, observer);
+  if (state.tunnels.length) maintainTunnels(state);
   resolveCableCar(state);
   resolveSupplyDrops(state);
   revealVision(state);

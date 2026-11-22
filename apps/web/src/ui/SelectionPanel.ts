@@ -57,9 +57,11 @@ export class SelectionPanel {
     ).length;
     $("selection-description").textContent = first
       ? selected.length > 1
-        ? patrolling > 0
-          ? `${patrolling} of ${selected.length} units patrolling.`
-          : "Move together. Right click an enemy to engage."
+        ? selected.every((e) => e.tunnel)
+          ? "Underground squad · fights en route and exits automatically"
+          : patrolling > 0
+            ? `${patrolling} of ${selected.length} units patrolling.`
+            : "Move together. Right click an enemy to engage."
         : firstTerrain
           ? `${describeOrder(first, view.state)} · ${firstTerrain}`
           : describeOrder(first, view.state)
@@ -141,6 +143,7 @@ export class SelectionPanel {
     const mine = $<HTMLButtonElement>("place-mine");
     mine.hidden =
       selected.length !== 1 ||
+      !!first?.tunnel ||
       (first?.kind !== "soldier" && first?.kind !== "shielded-sentinel");
     if (!mine.hidden && first) {
       const result = validateCommand(view.state, {
@@ -189,17 +192,21 @@ export class SelectionPanel {
     $("portrait-placeholder").hidden = !!first;
     $<HTMLButtonElement>("attack-move").disabled =
       !selected.some(
-        (e) => isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
+        (e) =>
+          !e.tunnel && isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
       ) ||
       view.paused ||
       !view.started;
     $<HTMLButtonElement>("stop").disabled =
-      !selected.some(isUnit) || view.paused || !view.started;
+      !selected.some((e) => !e.tunnel && isUnit(e)) ||
+      view.paused ||
+      !view.started;
     $("attack-move").classList.toggle("active", view.attackMode);
     const patrol = $<HTMLButtonElement>("patrol");
     patrol.disabled =
       !selected.some(
-        (e) => isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
+        (e) =>
+          !e.tunnel && isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
       ) ||
       !view.started ||
       view.paused ||
