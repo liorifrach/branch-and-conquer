@@ -14,7 +14,7 @@ import { groupProductionUnits } from "./production-groups";
  * from its definition whether or not it has a tip, so a new unit can never be
  * missing from the manual (#346).
  */
-const TIPS: Partial<Record<UnitKind, string>> = {
+export const TIPS: Partial<Record<UnitKind, string>> = {
   tank: "It costs more and takes longer to build than a Sentinel, but hits harder.",
   "rpg-soldier":
     "Its rockets hit enemy Tanks, Artillery and Harvesters, and buildings you order it to attack, but never infantry. Right-clicking enemy infantry with RPG soldiers selected sends them along with the rest of your selection without firing at it.",

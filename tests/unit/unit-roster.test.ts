@@ -7,6 +7,7 @@ import {
 } from "../../packages/content/src";
 import { describe, expect, it } from "vitest";
 import {
+  TIPS,
   productionBriefing,
   unitRoster,
   unitRosterHtml,
@@ -58,6 +59,26 @@ describe("Field manual unit roster", () => {
     expect(text("soldier")).toContain("Rifle");
     expect(text("gunboat")).toContain("at a Port.");
     expect(text("gunboat")).not.toContain("at your headquarters");
+  });
+
+  it("keeps the hand-written tips and shows each with its unit", () => {
+    // The tips explain behavior the numbers cannot, such as the RPG
+    // soldier ignoring infantry, so losing one should be a deliberate choice.
+    expect(Object.keys(TIPS).sort()).toEqual([
+      "artillery",
+      "grenadier",
+      "heavy-harvester",
+      "rpg-soldier",
+      "shielded-sentinel",
+      "tank",
+    ]);
+    const roster = unitRoster();
+    for (const [kind, tip] of Object.entries(TIPS)) {
+      expect(tip, kind).toBeTruthy();
+      const entry = roster.find((e) => e.kind === kind);
+      expect(entry, kind).toBeDefined();
+      expect(entry!.text, kind).toContain(tip);
+    }
   });
 
   it("no longer calls the light-armored Shielded Sentinel heavy (#385)", () => {
