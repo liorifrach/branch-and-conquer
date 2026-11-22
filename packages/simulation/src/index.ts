@@ -11,6 +11,11 @@ export { survivedAllWaves } from "./systems/survival";
 export { canTarget, isAirborne, layerOf } from "./targeting";
 export { airstrikeAvailability } from "./systems/airstrikes";
 export {
+  droneAvailability,
+  droneBlastCanHit,
+  dronesReady,
+} from "./systems/drones";
+export {
   resolveSupplyDrops,
   restoreSupplyDrop,
   supplyDropContest,
@@ -22,6 +27,11 @@ export type {
 } from "./systems/supply-drops";
 export { supplyDropSite } from "./supply-drop-site";
 export { MAX_WAYPOINTS } from "./orders";
+export {
+  baseBlastAvailability,
+  baseBlastProgress,
+  chargingBaseBlasts,
+} from "./systems/base-blast";
 export { serialize, restore, hashState } from "./serialization";
 export { isExplored, revealVision, seesTile } from "./systems/vision";
 export { siegeStatus, spotted } from "./systems/siege";
@@ -41,10 +51,12 @@ export { shotDamage } from "./damage";
 export {
   canStand,
   findPath,
+  findPathToNearest,
   navigable,
   nearestWalkable,
   walkable,
 } from "./pathfinding";
+export { isClearableTile } from "./systems/clearing";
 export {
   blockedByStructure,
   footprintCovers,

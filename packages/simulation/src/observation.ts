@@ -59,6 +59,7 @@ export function canObserve(
  *   inside that player's own build area. No new mine may be laid there, so
  *   this only shows mines from older snapshots, which building placement
  *   would otherwise detect.
+ * - Another player's Base Blast is kept only while its headquarters is seen.
  * - Only the player's own pending commands, credits, research and exploration
  *   are kept.
  * - The supply crate is a public objective: its tile, landing tick and so its
@@ -90,19 +91,23 @@ export function observe(
     produced: 0,
     nextBuildTick: 0,
     upgrades: {},
+    // The other player's drone stock is as private as their credits.
+    drones: 0,
+    nextDroneTick: 0,
   };
   const players: GameState["players"] =
     player === 0 ? [state.players[0], hidden] : [hidden, state.players[1]];
   const explored: GameState["explored"] =
     player === 0 ? [state.explored[0], []] : [[], state.explored[1]];
   const seen = (point: Point) => pointExplored(state, player, point);
+  const entities = state.entities.filter((e) => canObserve(state, player, e));
   return {
     ...state,
     map: {
       ...state.map,
       deposits: state.map.deposits.filter(seen),
     },
-    entities: state.entities.filter((e) => canObserve(state, player, e)),
+    entities,
     mines: state.mines.filter(
       (m) => m.owner === player || inBuildArea(state, player, m.tileX, m.tileY),
     ),
@@ -119,9 +124,28 @@ export function observe(
       if (to) return [{ ...bare, from: e.to, entityId: HIDDEN_SOURCE }];
       return [];
     }),
+    // A Base Blast is seen with its headquarters.
+    baseBlasts: state.baseBlasts.filter(
+      (b) =>
+        b.owner === player || entities.some((e) => e.id === b.headquartersId),
+    ),
     airstrikes: state.airstrikes.filter(
       (a) => a.owner === player || isExplored(state, player, a.tileX, a.tileY),
     ),
+    // Strike drones (#159): your own always; an enemy drone while it flies
+    // over explored ground or is aimed at an explored tile, so the warning
+    // marker reaches a defender who has seen that ground. Its launching
+    // headquarters stays anonymous unless that headquarters is observed.
+    drones: state.drones.flatMap((d) => {
+      if (d.owner === player) return [d];
+      if (!seen(d) && !isExplored(state, player, d.tileX, d.tileY)) return [];
+      const base = state.entities.find((e) => e.id === d.headquartersId);
+      return [
+        base && canObserve(state, player, base)
+          ? d
+          : { ...d, headquartersId: HIDDEN_SOURCE },
+      ];
+    }),
     supplyDrop: observedSupplyDrop(state, player),
     players,
     explored,
