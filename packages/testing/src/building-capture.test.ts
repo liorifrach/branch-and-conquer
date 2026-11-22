@@ -392,3 +392,93 @@ describe("what a capture changes for the rest of the game", () => {
 function createGameCredits(): number {
   return battlefield().players[1].credits;
 }
+
+describe("commands the previous owner had queued", () => {
+  /** A blue port with a queued item, captured in the step at tick 100. */
+  function pending() {
+    const state = battlefield();
+    const tile = farTile(state);
+    const port = buildingOn(state, "port", 0, tile);
+    port.queue = [
+      {
+        id: 1,
+        kind: "gunboat",
+        total: DEFINITIONS.gunboat.buildTicks,
+        remaining: 100,
+      },
+    ];
+    state.tick = 100; // a territory update tick: the flip happens in this step
+    stageFlip(state, tile, 1);
+    return { state, port, tile };
+  }
+  const later = (state: GameState) => state.tick + 1;
+
+  it("rejects an order for the captured port, and spends and refunds nothing more", () => {
+    const { state, port } = pending();
+    // The captured step trains first (100 → 99 ticks left), then flips.
+    const refund = productionRefund({ ...port.queue[0]!, remaining: 99 });
+    const blue = state.players[0].credits;
+    for (const command of [
+      {
+        type: "produce" as const,
+        kind: "gunboat" as const,
+        headquartersId: port.id,
+      },
+      { type: "cancel" as const, headquartersId: port.id },
+    ])
+      expect(
+        submitCommand(state, {
+          ...command,
+          playerId: 0,
+          tick: later(state),
+        }).ok,
+      ).toBe(true);
+    step(state); // captures: queue cancelled, refunded once
+    expect(port.owner).toBe(1);
+    expect(state.players[0].credits).toBe(blue + refund);
+    step(state); // the queued orders run now and are refused
+    expect(port.queue).toEqual([]);
+    expect(state.players[0].credits).toBe(blue + refund);
+  });
+
+  it("does not sell, repair or cancel a building it no longer owns", () => {
+    const state = battlefield();
+    const tile = farTile(state);
+    const turret = buildingOn(state, "turret", 0, tile);
+    turret.health = turret.maxHealth - 100;
+    state.tick = 100;
+    stageFlip(state, tile, 1);
+    const blue = state.players[0].credits;
+    for (const command of [
+      { type: "sell" as const, entityIds: [turret.id] },
+      { type: "repair" as const, buildingId: turret.id },
+    ])
+      submitCommand(state, { ...command, playerId: 0, tick: later(state) });
+    step(state); // captured
+    const health = turret.health;
+    step(state); // the old owner's orders run and are refused
+    expect(state.entities).toContain(turret);
+    expect(turret.owner).toBe(1);
+    expect(turret.repair).toBeNull();
+    expect(state.players[0].credits).toBe(blue);
+    expect(turret.health).toBeLessThanOrEqual(health);
+  });
+
+  it("refunds a cancelled queue once, even when the port changes hands again", () => {
+    const { state, port, tile } = pending();
+    // The captured step trains first (100 → 99 ticks left), then flips.
+    const refund = productionRefund({ ...port.queue[0]!, remaining: 99 });
+    const blue = state.players[0].credits;
+    step(state);
+    expect(state.players[0].credits).toBe(blue + refund);
+    // Blue takes it back: nothing is left to refund to red, or to blue again.
+    state.entities = state.entities.filter((e) => e.kind !== "tank");
+    state.tick = 200;
+    const red = state.players[1].credits;
+    stageFlip(state, tile, 0);
+    step(state);
+    expect(port.owner).toBe(0);
+    expect(state.players[0].credits).toBe(blue + refund);
+    expect(state.players[1].credits).toBe(red);
+  });
+});

@@ -69,15 +69,22 @@ test("a captured Turret keeps its id and is redrawn in the new owner's colour", 
       await drawn();
       const before = sprites.spriteFor(turret.id)?.texture.key ?? null;
       const id = turret.id;
+      view.selected = [id];
+      await drawn();
+      const selectedBefore = [...view.selected];
       step(state);
       await drawn();
       await drawn();
       const after = sprites.spriteFor(turret.id)?.texture.key ?? null;
+      const selectedAfter = [...view.selected];
       return {
+        selectedBefore,
+        selectedAfter,
         before,
         after,
         expectedBefore: spriteTexture("turret", 0),
         expectedAfter: spriteTexture("turret", 1),
+        id,
         owner: turret.owner,
         sameEntity: state.entities.some((e) => e.id === id && e === turret),
       };
@@ -85,6 +92,9 @@ test("a captured Turret keeps its id and is redrawn in the new owner's colour", 
     { simulation, content, scale: WORLD_TO_SCREEN },
   );
 
+  // The captured building leaves the player's selection (no stale panel).
+  expect(result.selectedBefore).toEqual([result.id]);
+  expect(result.selectedAfter).toEqual([]);
   expect(result.owner).toBe(1);
   expect(result.sameEntity).toBe(true);
   expect(result.before).toBe(result.expectedBefore);
