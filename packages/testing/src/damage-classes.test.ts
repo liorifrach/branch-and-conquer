@@ -60,6 +60,7 @@ const EXPECTED_CLASSES: Record<
   medic: { weapon: "rifle", armor: "light" },
   "rpg-soldier": { weapon: "cannon", armor: "light" },
   grenadier: { weapon: "explosive", armor: "light" },
+  "flak-truck": { weapon: "rifle", armor: "light" },
   harvester: { weapon: null, armor: "light" },
   bulldozer: { weapon: null, armor: "heavy" },
   "heavy-harvester": { weapon: null, armor: "heavy" },
@@ -243,6 +244,7 @@ describe("armor and damage types: content", () => {
       bulldozer: [200, 0, 0, 0, 0, 120, 100, 75, 295],
       "rpg-soldier": [130, 0, 120, 3700, 60, 150, 120, 75, 185],
       grenadier: [140, 0, 15, 3000, 20, 150, 120, 80, 185],
+      "flak-truck": [160, 0, 25, 5000, 10, 160, 140, 105, 240],
       port: [500, 0, 0, 0, 0, 300, 300, 0, 600],
       gunboat: [260, 0, 40, 4000, 30, 250, 300, 60, 420],
     });

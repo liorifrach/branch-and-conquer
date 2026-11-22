@@ -57,20 +57,22 @@ export interface AlmanacEntry {
  */
 const ROLES: Partial<Record<EntityKind, string>> = {
   soldier:
-    "Your core fighter. Cheap and quick to build: mass them to attack, hold ground or escort Harvesters.",
-  tank: "Your heavy hitter. Costs over three times as much as a Sentinel and takes three times as long to build, but takes much more damage and lands far heavier shots: lead an assault with it, or break a turret.",
+    "Your core ground fighter. Cheap and quick to build: mass them to attack, hold ground or escort Harvesters, and pair them with Flak Trucks against air raids.",
+  tank: "Your heavy ground hitter. Costs over three times as much as a Sentinel and takes three times as long to build, but takes much more damage and lands far heavier shots: lead an assault with it or break a turret, and bring anti-air escort against flyers.",
   "anti-tank-drone":
-    "Flies over terrain. Right-click an enemy Tank for a single-target hit, or an enemy Sentinel, Shielded Sentinel or Medic to hit a cluster of infantry. The drone is consumed on contact.",
+    "Flies over terrain. Right-click an enemy Tank for a single-target hit, or an enemy Sentinel, Shielded Sentinel or Medic to hit a cluster of infantry. Flak Trucks and Turrets can shoot it down; the drone is consumed on contact.",
   "shielded-sentinel":
-    "A durable Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
+    "A durable ground Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
   aircraft:
-    "A fast raider that flies over rocks, buildings and ground units. It hits ground targets only, so use it to strike Harvesters and slip away. Any piece whose Targets row reads Ground and air can shoot it down; mines and airstrikes miss it.",
+    "A fast raider that flies over rocks, buildings and ground units. It hits ground targets only, so use it to strike unescorted armies and Harvesters and slip away. Any piece whose Targets row reads Air only or Ground and air can shoot it down; mines and airstrikes miss it.",
+  "flak-truck":
+    "Your mobile anti-air escort. Fast enough to travel with ground armies and long-ranged enough to shut down Aircraft, Anti-Tank Drones and Strike Drones. It hits air targets only and has light armor, so ground units and RPG Soldiers can eliminate it to open your force to air raids.",
   artillery:
     "A mobile siege gun that can hit the enemy base from friendly territory. Right-click an enemy to prioritize it during the long reload cycle.",
   medic:
-    "Keeps your squad alive. It shoots from behind the Sentinels, and every shot heals the most wounded troops in its circle. Between fights it keeps treating the wounded, so your army is back to full strength before the next battle.",
+    "Keeps your ground squad alive. It shoots ground enemies from behind the Sentinels, and every shot heals the most wounded troops in its circle. Between fights—or when raided from the air—it keeps treating the wounded.",
   "rpg-soldier":
-    "Hunts vehicles. Its rockets hit only Tanks, Artillery and Harvesters by themselves, and buildings when you order it, but it never fires at infantry, so keep Sentinels around it. It outranges a Tank yet reloads slowly: a Tank that charges it, or infantry, still wins.",
+    "Hunts vehicles. Its rockets hit only Tanks, Flak Trucks, Artillery and Harvesters by themselves, and buildings when you order it, but it never fires at infantry, so keep Sentinels around it. It outranges a Tank yet reloads slowly: a Tank that charges it, or infantry, still wins.",
   grenadier:
     "Breaks up crowds. Each grenade bursts on its target and hurts every enemy in the blast, units and buildings alike, but never your own troops. It throws as far as a Sentinel shoots, while Tanks, Medics, Turrets, Sniper Towers and Artillery outrange it, and it reloads slowly, so send it at clustered infantry and keep it away from Tanks and defenses.",
   harvester:
@@ -82,7 +84,7 @@ const ROLES: Partial<Record<EntityKind, string>> = {
   headquarters:
     "Your base. Produces every unit and receives crystal deliveries. If it falls, the match is lost.",
   turret:
-    "A fixed gun that guards your base on its own. Place it where attacks arrive; it outranges a Sentinel but cannot move, so a large enough group still overwhelms it.",
+    "A fixed gun that guards your base against both ground and air. Place it where attacks arrive; it provides baseline base anti-air, though Flak Trucks outrange and out-damage it against flyers, and a large enough ground group still overwhelms it.",
   "sniper-tower":
     "A lookout that covers far more ground than a Turret. It picks off lone raiders before they get close, which suits guarding Harvesters, but its long reload leaves an opening: a group that rushes it between shots destroys it.",
 };

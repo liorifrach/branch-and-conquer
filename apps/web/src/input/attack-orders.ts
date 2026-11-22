@@ -1,5 +1,10 @@
 import type { Entity, PlayerId } from "@bac/shared";
-import { canTarget, orderTargetCheck } from "@bac/simulation";
+import { DEFINITIONS } from "@bac/content";
+import {
+  canTarget,
+  orderTargetCheck,
+  targetLayerRefusal,
+} from "@bac/simulation";
 
 /** What a click on a unit asks of the selected armed units. */
 export type EnemyClickPlan =
@@ -47,7 +52,8 @@ export function planEnemyClick(
   const refusal = followers
     .map((unit) => orderTargetCheck(unit.kind, target.kind))
     .find((check) => !check.ok);
-  return refusal && !refusal.ok
-    ? { type: "refuse", reason: refusal.reason }
-    : { type: "refuse" };
+  if (refusal && !refusal.ok) return { type: "refuse", reason: refusal.reason };
+  if (armed.every((unit) => DEFINITIONS[unit.kind].behavior === "intercept"))
+    return { type: "refuse" };
+  return { type: "refuse", reason: targetLayerRefusal(target) };
 }

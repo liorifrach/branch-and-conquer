@@ -13,6 +13,7 @@ import { drawArtillery } from "./units/artillery";
 import { drawBulldozer } from "./units/bulldozer";
 import { drawRpgSoldier } from "./units/rpg-soldier";
 import { drawGrenadier } from "./units/grenadier";
+import { drawFlakTruck } from "./units/flak-truck";
 import { drawPort } from "./units/port";
 import { drawGunboat } from "./units/gunboat";
 
@@ -135,6 +136,17 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     // A standing figure: kept upright and mirrored instead of rotated, so it
     // does not appear to lie down when it faces up, down or left.
     sideView: true,
+  },
+  "flak-truck": {
+    draw: drawFlakTruck,
+    textureSize: 96,
+    displaySize: 52,
+    selectionRadius: 24,
+    hitRadius: 650,
+    symbol: "◬",
+    tracer: "light",
+    damageMarks: true,
+    wreckSmoke: true,
   },
   medic: {
     draw: drawMedic,

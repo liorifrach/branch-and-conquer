@@ -345,33 +345,47 @@ describe("targeting rules", () => {
   it("declares which weapons can hit which layer", () => {
     const air = { kind: "aircraft" } as const;
     const ground = { kind: "soldier" } as const;
-    expect(canTarget({ kind: "soldier" }, air)).toBe(true);
+    expect(canTarget({ kind: "flak-truck" }, air)).toBe(true);
+    expect(canTarget({ kind: "flak-truck" }, ground)).toBe(false);
     expect(canTarget({ kind: "turret" }, air)).toBe(true);
-    expect(canTarget({ kind: "sniper-tower" }, air)).toBe(false);
-    expect(canTarget({ kind: "sniper-tower" }, ground)).toBe(true);
-    expect(canTarget(air, air)).toBe(false);
-    expect(canTarget(air, ground)).toBe(true);
-    expect(canTarget(air, { kind: "turret" })).toBe(true);
-    expect(canTarget(air, { kind: "headquarters" })).toBe(true);
-    // The released Anti-Tank Drone is also a flyer: the ground-only weapons
-    // (documented in architecture.md) cannot hit it, the others still can.
-    const drone = { kind: "anti-tank-drone" } as const;
-    for (const kind of ["artillery", "sniper-tower"] as const)
-      expect(canTarget({ kind }, drone), kind).toBe(false);
+    expect(canTarget({ kind: "turret" }, ground)).toBe(true);
     for (const kind of [
       "soldier",
       "shielded-sentinel",
       "tank",
       "medic",
-      "turret",
+      "sniper-tower",
+      "artillery",
+    ] as const) {
+      expect(canTarget({ kind }, air), kind).toBe(false);
+      expect(canTarget({ kind }, ground), kind).toBe(true);
+    }
+    expect(canTarget(air, air)).toBe(false);
+    expect(canTarget(air, ground)).toBe(true);
+    expect(canTarget(air, { kind: "turret" })).toBe(true);
+    expect(canTarget(air, { kind: "headquarters" })).toBe(true);
+    // The Anti-Tank Drone is also a flyer: ground-only weapons cannot hit it,
+    // while anti-air Flak Trucks and Turrets can (#429).
+    const drone = { kind: "anti-tank-drone" } as const;
+    for (const kind of [
+      "soldier",
+      "shielded-sentinel",
+      "tank",
+      "medic",
+      "artillery",
+      "sniper-tower",
     ] as const)
+      expect(canTarget({ kind }, drone), kind).toBe(false);
+    for (const kind of ["flak-truck", "turret"] as const)
       expect(canTarget({ kind }, drone), kind).toBe(true);
   });
 
-  it("lets a Sentinel and a Turret shoot an aircraft, but not a Sniper Tower", () => {
+  it("lets a Flak Truck and a Turret shoot an aircraft, but not a Sentinel, Tank, or Sniper Tower", () => {
     for (const [kind, shot] of [
-      ["soldier", true],
+      ["flak-truck", true],
       ["turret", true],
+      ["soldier", false],
+      ["tank", false],
       ["sniper-tower", false],
     ] as const) {
       const s = emptyGame();
@@ -415,8 +429,14 @@ describe("targeting rules", () => {
     expect(result.ok).toBe(false);
     expect(hashState(s)).toBe(before);
     const sentinel = idle(spawnEntity(s, "soldier", 0, tileCenter(10, 12)));
-    expect(attack(s, sentinel, b).ok).toBe(true);
+    const flak = idle(spawnEntity(s, "flak-truck", 0, tileCenter(10, 13)));
+    expect(attack(s, sentinel, b).ok).toBe(false);
+    expect(attack(s, flak, b).ok).toBe(true);
     expect(attack(s, a, sentinel).ok).toBe(false);
+    const enemySentinel = idle(
+      spawnEntity(s, "soldier", 1, tileCenter(20, 13)),
+    );
+    expect(attack(s, flak, enemySentinel).ok).toBe(false);
   });
 });
 
@@ -509,11 +529,10 @@ describe("raid and escort", () => {
     expect(s.entities.some((e) => e.id === plane.id)).toBe(true);
   });
 
-  it("is shot down by an escorted Harvester's guards before the Harvester dies", () => {
+  it("is shot down by an escorted Harvester's anti-air guard before the Harvester dies", () => {
     const s = emptyGame();
     const harvester = idle(spawnEntity(s, "harvester", 1, tileCenter(20, 12)));
-    idle(spawnEntity(s, "soldier", 1, tileCenter(19, 12)));
-    idle(spawnEntity(s, "soldier", 1, tileCenter(21, 12)));
+    idle(spawnEntity(s, "flak-truck", 1, tileCenter(19, 12)));
     const plane = idle(spawnEntity(s, "aircraft", 0, tileCenter(14, 12)));
     expect(attack(s, plane, harvester).ok).toBe(true);
     advance(s, 500);
@@ -534,34 +553,34 @@ describe("ground units and a flyer", () => {
 
   it("does not leave its route to chase an aircraft out of weapon range", () => {
     const s = emptyGame();
-    const sentinel = idle(spawnEntity(s, "soldier", 0, tileCenter(10, 12)));
-    // 5 tiles away: inside an attack-move's acquire range, outside the rifle's.
-    const plane = idle(spawnEntity(s, "aircraft", 1, tileCenter(10, 7)));
-    expect(attackMove(s, sentinel, 14, 12).ok).toBe(true);
+    const flak = idle(spawnEntity(s, "flak-truck", 0, tileCenter(10, 12)));
+    // 6 tiles away: inside an attack-move's acquire range (5 + 2), outside weapon range (5).
+    const plane = idle(spawnEntity(s, "aircraft", 1, tileCenter(10, 6)));
+    expect(attackMove(s, flak, 14, 12).ok).toBe(true);
     advance(s, 100);
-    expect(sentinel.order.type).toBe("idle");
-    expect(distance(sentinel, tileCenter(14, 12))).toBeLessThan(160);
+    expect(flak.order.type).toBe("idle");
+    expect(distance(flak, tileCenter(14, 12))).toBeLessThan(160);
     expect(plane.health).toBe(plane.maxHealth);
   });
 
   it("still chases an aircraft it was explicitly ordered to attack", () => {
     const s = emptyGame();
-    const sentinel = idle(spawnEntity(s, "soldier", 0, tileCenter(10, 12)));
-    const plane = idle(spawnEntity(s, "aircraft", 1, tileCenter(10, 7)));
-    const before = distance(sentinel, plane);
-    expect(attack(s, sentinel, plane).ok).toBe(true);
+    const flak = idle(spawnEntity(s, "flak-truck", 0, tileCenter(10, 12)));
+    const plane = idle(spawnEntity(s, "aircraft", 1, tileCenter(10, 5)));
+    const before = distance(flak, plane);
+    expect(attack(s, flak, plane).ok).toBe(true);
     advance(s, 20);
-    expect(distance(sentinel, plane)).toBeLessThan(before - 1000);
+    expect(distance(flak, plane)).toBeLessThan(before - 1000);
   });
 
   it("shoots an aircraft that comes into range while holding its position", () => {
     const s = emptyGame();
-    const sentinel = idle(spawnEntity(s, "soldier", 0, tileCenter(10, 12)));
-    const start = { x: sentinel.x, y: sentinel.y };
-    const plane = idle(spawnEntity(s, "aircraft", 1, tileCenter(12, 12)));
+    const flak = idle(spawnEntity(s, "flak-truck", 0, tileCenter(10, 12)));
+    const start = { x: flak.x, y: flak.y };
+    const plane = idle(spawnEntity(s, "aircraft", 1, tileCenter(13, 12)));
     advance(s, 20);
     expect(plane.health).toBeLessThan(plane.maxHealth);
-    expect(distance(sentinel, start)).toBe(0);
+    expect(distance(flak, start)).toBe(0);
   });
 });
 

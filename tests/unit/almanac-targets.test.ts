@@ -38,15 +38,13 @@ describe("Almanac Targets row", () => {
   );
 
   it("names the units that can and cannot shoot down an Aircraft", () => {
+    expect(targetsRow("turret")).toBe("Ground and air");
+    expect(targetsRow("flak-truck")).toBe("Air only");
     for (const kind of [
       "soldier",
       "shielded-sentinel",
       "tank",
       "medic",
-      "turret",
-    ] as const)
-      expect(targetsRow(kind), kind).toBe("Ground and air");
-    for (const kind of [
       "artillery",
       "sniper-tower",
       "rpg-soldier",

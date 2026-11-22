@@ -22,4 +22,6 @@ export const medicDefinition: UnitDefinition = {
   shield: 0,
   armor: "light",
   weapon: "rifle",
+  // Ground-only squad support (#429); still heals wounded allies passively under air raids.
+  targets: ["ground"],
 };

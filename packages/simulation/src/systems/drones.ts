@@ -170,7 +170,13 @@ export function droneBlastCanHit(
   );
 }
 
-/** Whether `entity` can shoot drones down right now. */
+/**
+ * Whether `entity` can shoot low-flying Strike Drones down right now.
+ * Unlike high-altitude air units (`Aircraft`, `Anti-Tank Drone`), Strike Drones
+ * are low-altitude projectile strikes intercepted by surface rapid-fire weapons
+ * (`DRONE_INTERCEPT_WEAPONS`: Flak Trucks, Turrets, Sentinels, Shielded
+ * Sentinels, Medics), while cannons and ground-attack Aircraft cannot (#159, #429).
+ */
 function interceptor(state: GameState, entity: Entity): boolean {
   const definition = DEFINITIONS[entity.kind];
   return (
@@ -179,8 +185,8 @@ function interceptor(state: GameState, entity: Entity): boolean {
     (definition.behavior === "combat" || definition.behavior === "defense") &&
     definition.weapon !== null &&
     DRONE_INTERCEPT_WEAPONS.includes(definition.weapon) &&
-    // A drone flies: a gun that only aims at the ground cannot hit it.
-    (definition.targets ?? ["ground", "air"]).includes("air") &&
+    // Ground-attack aircraft fly above the strike drone and only aim downward.
+    (definition.layer ?? "ground") === "ground" &&
     weaponDamage(state, entity) > 0 &&
     entity.nextAttack <= state.tick
   );

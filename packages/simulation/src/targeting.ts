@@ -29,3 +29,13 @@ export function canTarget(
   if (def.behavior === "intercept" && !isDroneTarget(target.kind)) return false;
   return (def.targets ?? ALL_LAYERS).includes(layerOf(target.kind));
 }
+
+/**
+ * Player-facing explanation when a layer rule refuses an explicit attack order.
+ * Shared by command validation and browser click feedback so both always agree.
+ */
+export function targetLayerRefusal(target: { kind: EntityKind }): string {
+  return isAirborne(target)
+    ? "Selected units cannot attack air targets."
+    : "Selected units can only attack air targets.";
+}
