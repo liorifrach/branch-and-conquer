@@ -327,7 +327,7 @@ export function buildAircraft() {
     );
     edge.rotation.y = Math.atan2(side * 0.46, -0.2);
     add(edge, side * 0.23, height + 0.005, 0.02);
-    const pod = add(
+    add(
       new THREE.Mesh(
         along(new THREE.CylinderGeometry(0.018, 0.018, 0.2, 14)),
         dark,
