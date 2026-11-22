@@ -4,6 +4,7 @@ import {
   createGame,
   distance,
   hashState,
+  move,
   restore,
   serialize,
   spawnEntity,
@@ -54,6 +55,18 @@ function emptyMatch(): GameState {
   // map. Keep it standing so the match cannot end during a scenario.
   for (const hq of state.entities) hq.health = hq.maxHealth = 1_000_000;
   return state;
+}
+
+/** Spawn a unit that stands idle (a new Harvester would start harvesting). */
+function spawnIdle(
+  state: GameState,
+  kind: UnitKind,
+  owner: PlayerId,
+  at: Point,
+): Entity {
+  const unit = spawnEntity(state, kind, owner, at);
+  unit.order = { type: "idle" };
+  return unit;
 }
 
 /** Spawn units on open tiles two apart, row by row from `firstRow`. */
@@ -254,5 +267,128 @@ describe("destinations crowded by other units (#183)", () => {
     advance(restored, 500);
     expect(hashState(first.state)).toBe(hashState(second.state));
     expect(hashState(restored)).toBe(hashState(first.state));
+  });
+
+  it.each([0, 1] as const)(
+    "settles a second group the same way for player %i",
+    (owner) => {
+      const { state, units, destinations } = secondWave(
+        "soldier",
+        4,
+        "move",
+        owner,
+      );
+      expect(units.every((unit) => unit.owner === owner)).toBe(true);
+      advance(state, 600);
+      expectSettled(state, units, destinations);
+    },
+  );
+
+  it("keeps settled units facing one way", () => {
+    const { state, units, destinations } = secondWave("tank", 10);
+    advance(state, 900);
+    expectSettled(state, units, destinations);
+    const facing = units.map((unit) => unit.facing);
+    advance(state, 200);
+    expect(units.map((unit) => unit.facing)).toEqual(facing);
+  });
+});
+
+// The settle rule is only for a move or attack-move order's own destination.
+// An escort calls `move` with the Harvester it follows as the destination,
+// and that Harvester always stands there.
+describe("units following an entity in a crowd (#183)", () => {
+  /** A soldier two tiles from `target`, with an idle wall in between. */
+  function chaseScene(): { state: GameState; chaser: Entity; target: Entity } {
+    const state = emptyMatch();
+    const target = spawnIdle(state, "harvester", 0, CLICK);
+    for (let x = 12; x <= 20; x++)
+      spawnEntity(state, "soldier", 0, tileCenter(x, 9));
+    const chaser = spawnEntity(state, "soldier", 0, tileCenter(16, 10));
+    return { state, chaser, target };
+  }
+
+  it("never treats a blocked escort as arrived beside its Harvester", () => {
+    const { state, chaser, target } = chaseScene();
+    const results = [];
+    for (let tick = 0; tick < 80; tick++)
+      results.push(move(state, chaser, target));
+    expect(results).not.toContain("arrived");
+    // As on main: after 20 blocked ticks it re-plans around the wall.
+    expect(chaser.path.length).toBeGreaterThan(0);
+  });
+
+  it("settles the same unit when it is a move order's destination", () => {
+    // Control for the test above: the scene does reach the settle rule.
+    const { state, chaser, target } = chaseScene();
+    const results = [];
+    for (let tick = 0; tick < 80; tick++)
+      results.push(move(state, chaser, target, { settleInCrowd: true }));
+    expect(results).toContain("arrived");
+  });
+});
+
+// Settling uses the same blocker rule as the step itself: a unit this one may
+// pass through (#226: a Harvester passes its own side's Harvesters) never
+// counts as standing on the destination or as the idle blocker.
+describe("passable units in a crowd (#183, #226)", () => {
+  /**
+   * A Harvester two tiles from CLICK, one tick before its 20th blocked tick,
+   * with `blockers` spawned just past its next step (each overlaps that step
+   * but not the Harvester).
+   */
+  function blockedHarvester(
+    state: GameState,
+    blockers: (spot: Point) => void,
+  ): Entity {
+    const mover = spawnIdle(state, "harvester", 0, tileCenter(16, 10));
+    expect(move(state, mover, CLICK, { settleInCrowd: true })).toBe("moving");
+    const next = mover.path[0]!;
+    const length = distance(mover, next);
+    const reach =
+      DEFINITIONS.harvester.speed + DEFINITIONS.harvester.radius * 2 - 1;
+    blockers({
+      x: Math.round(mover.x + ((next.x - mover.x) / length) * reach),
+      y: Math.round(mover.y + ((next.y - mover.y) / length) * reach),
+    });
+    mover.blockedTicks = 19;
+    return mover;
+  }
+
+  it("does not settle because its own Harvester stands on its destination", () => {
+    const state = emptyMatch();
+    // Passable: a Harvester always passes its own side's Harvesters.
+    spawnIdle(state, "harvester", 0, CLICK);
+    const mover = blockedHarvester(state, (spot) => {
+      // An idle enemy blocks the way (enemy Harvesters never fire).
+      spawnIdle(state, "harvester", 1, spot);
+    });
+    expect(move(state, mover, CLICK, { settleInCrowd: true })).toBe("blocked");
+    expect(mover.path.length).toBeGreaterThan(0);
+  });
+
+  it("does not count its own idle Harvester in the way as the idle blocker", () => {
+    const state = emptyMatch();
+    // An enemy stands on the destination.
+    spawnIdle(state, "harvester", 1, CLICK);
+    const mover = blockedHarvester(state, (spot) => {
+      // A moving enemy blocks but is not idle; the mover's own idle
+      // Harvester is idle but passable.
+      const moving = spawnEntity(state, "harvester", 1, spot);
+      moving.order = { type: "move", destination: tileCenter(16, 4) };
+      spawnIdle(state, "harvester", 0, spot);
+    });
+    expect(move(state, mover, CLICK, { settleInCrowd: true })).toBe("blocked");
+    expect(mover.path.length).toBeGreaterThan(0);
+  });
+
+  it("still settles beside a blocking idle enemy when an enemy stands on its destination", () => {
+    // Control for the two tests above: with nothing passable, it settles.
+    const state = emptyMatch();
+    spawnIdle(state, "harvester", 1, CLICK);
+    const mover = blockedHarvester(state, (spot) => {
+      spawnIdle(state, "harvester", 1, spot);
+    });
+    expect(move(state, mover, CLICK, { settleInCrowd: true })).toBe("arrived");
   });
 });

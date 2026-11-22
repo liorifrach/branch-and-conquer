@@ -76,8 +76,18 @@ export function occupiedTiles(state: GameState, entity: Entity): Set<number> {
 
 export type MovementResult = "arrived" | "moving" | "blocked" | "unreachable";
 
+export interface MoveOptions {
+  /**
+   * Only for a move or attack-move order's own destination: may end the
+   * order in a crowd (#183). Callers that follow an entity (an escort
+   * following its Harvester) leave it off, because the entity they follow
+   * always stands on their destination.
+   */
+  settleInCrowd?: boolean;
+}
+
 type MovementGoal =
-  | { kind: "point"; destination: Point }
+  | { kind: "point"; destination: Point; settleInCrowd: boolean }
   | {
       kind: "area";
       key: string;
@@ -91,8 +101,13 @@ export function move(
   state: GameState,
   entity: Entity,
   destination: Point,
+  options: MoveOptions = {},
 ): MovementResult {
-  return navigate(state, entity, { kind: "point", destination });
+  return navigate(state, entity, {
+    kind: "point",
+    destination,
+    settleInCrowd: options.settleInCrowd ?? false,
+  });
 }
 
 export function moveIntoArea(
@@ -290,6 +305,7 @@ function navigate(
     const step = { x: entity.x + dx, y: entity.y + dy };
     if (
       goal.kind === "point" &&
+      goal.settleInCrowd &&
       entity.blockedTicks >= REPLAN_TICKS &&
       distance(entity, goal.destination) <= CROWD_ARRIVAL_DISTANCE &&
       state.entities.some((e) =>

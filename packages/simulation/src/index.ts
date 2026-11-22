@@ -92,4 +92,9 @@ export {
 } from "./topography";
 
 export type { DamageObserver } from "./entities";
-export { HARVESTER_UNSTICK_TICKS, passesThrough } from "./systems/movement";
+export {
+  CROWD_ARRIVAL_DISTANCE,
+  HARVESTER_UNSTICK_TICKS,
+  move,
+  passesThrough,
+} from "./systems/movement";
