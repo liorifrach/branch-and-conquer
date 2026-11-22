@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS } from "../../packages/content/src/index";
 import {
   createGame,
   headquarters,
   serialize,
   step,
   submitCommand,
-} from "@bac/simulation";
+} from "../../packages/simulation/src/index";
 
 describe("production affordability feedback without a live browser clock", () => {
   it.each([0, 1] as const)(
