@@ -12,7 +12,7 @@ import { redirectBlockedDestinations } from "../buildings/blocked-destinations";
 import { structureAt, tileOf } from "../buildings/occupancy";
 import { footprintTiles } from "../buildings/placement";
 import { queueWaypoint, setOrder } from "../orders";
-import { canStand, nearestWalkable } from "../pathfinding";
+import { canStand, mirroredFor, nearestWalkable } from "../pathfinding";
 
 type MoveCommand = Extract<GameCommand, { type: "move" | "attack-move" }>;
 
@@ -86,7 +86,7 @@ export function applyMoveOrders(
       else blocked.set(structure, [unit]);
       return;
     }
-    const goal = nearestWalkable(state, destination, domain);
+    const goal = nearestWalkable(state, destination, domain, mirroredFor(unit));
     if (goal) applyDestination(unit, goal);
   });
 

@@ -52,6 +52,7 @@ export {
   canStand,
   findPath,
   findPathToNearest,
+  mirroredFor,
   navigable,
   nearestWalkable,
   walkable,
