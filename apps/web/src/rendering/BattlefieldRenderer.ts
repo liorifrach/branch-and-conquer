@@ -10,6 +10,7 @@ import { DeliveryEffects } from "./DeliveryEffects";
 import { SmokeTracker, drawSmoke } from "./smoke";
 import { RallyRenderer } from "./RallyRenderer";
 import { drawMines } from "./mines";
+import { drawTrenchPreview, drawTrenches } from "./trenches";
 import { drawSupplyDrop } from "./supply-drop";
 import { drawAirstrikes } from "./airstrikes";
 import { drawBaseBlasts } from "./base-blast";
@@ -25,6 +26,7 @@ import { isClearableTile } from "@bac/simulation";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { drawTunnels, drawTunnelPreview } from "./tunnels";
 import { targetingAirstrike } from "../input/airstrike";
+import { hoveredTrenchTile, targetingTrench } from "../input/trench";
 import { targetingDrone } from "../input/drone";
 import { onSettingsChange, settings, type TerrainStyle } from "../settings";
 import {
@@ -133,12 +135,16 @@ export class BattlefieldRenderer {
         3,
       );
     }
+    drawTrenches(this.groundMarks, state.trenches);
     drawMines(g, state.mines);
     drawTunnels(g, state, view.selected);
     drawTunnelPreview(g, state);
     drawSupplyDrop(g, state);
     const placing = placingBuilding();
+    const trenching = targetingTrench();
     if (placing) drawPlacementPreview(g, state, placing, hoveredTile());
+    if (trenching !== undefined)
+      drawTrenchPreview(g, state, trenching, hoveredTrenchTile());
     if (targetingClearObstacle()) {
       const hover = hoveredClearTile();
       if (hover) {
@@ -156,7 +162,11 @@ export class BattlefieldRenderer {
       rangeRings(
         state.entities.filter((e) => view.selected.includes(e.id)),
         {
-          hidden: !!placing || targetingAirstrike() || targetingDrone(),
+          hidden:
+            !!placing ||
+            targetingAirstrike() ||
+            targetingDrone() ||
+            trenching !== undefined,
           position: (e) => {
             const previous = previousPositions.get(e.id) ?? e;
             return {

@@ -2,6 +2,7 @@ import type { BattleScene } from "../game/BattleScene";
 import { UNIT_KINDS } from "@bac/content";
 import { view, issue } from "../game/session";
 import { toggleAirstrike } from "../input/airstrike";
+import { toggleTrench } from "../input/trench";
 import { toggleDrone } from "../input/drone";
 import { guardStaleFocus } from "../input/focused-control";
 import { toggleAttackMove } from "../input/attack-move";
@@ -66,6 +67,7 @@ export function bindControls(battle: BattleScene): void {
     )
       view.message = "Mine placement ordered.";
   });
+  $("dig-trench").addEventListener("click", toggleTrench);
   $("airstrike").addEventListener("click", toggleAirstrike);
   $("strike-drone").addEventListener("click", toggleDrone);
   bindResearchButton();

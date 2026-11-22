@@ -14,6 +14,8 @@ import soldier1 from "./soldier-1.png";
 import drone0 from "./anti-tank-drone-0.png";
 import drone1 from "./anti-tank-drone-1.png";
 import tank0 from "./tank-0.png";
+import helicopter0 from "./attack-helicopter-0.png";
+import helicopter1 from "./attack-helicopter-1.png";
 import tank1 from "./tank-1.png";
 import medic0 from "./medic-0.png";
 import medic1 from "./medic-1.png";
@@ -129,6 +131,18 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
       [0.773, 0.274],
       [0.894, 0.42],
     ],
+  },
+  // The Attack Helicopter (#328), sized like the Tank. The game lifts it to
+  // its flying height and draws its main rotor and shadow (rendering/helicopter.ts).
+  aircraft: {
+    urls: { 0: helicopter0, 1: helicopter1 },
+    frame: 96,
+    directional: true,
+    standing: false,
+    displaySize: 84,
+    origin: { x: 0.5, y: 0.619 },
+    height: 22,
+    silhouette: true,
   },
   medic: {
     urls: { 0: medic0, 1: medic1 },
