@@ -119,13 +119,16 @@ test("a longer tunnel shows its build time and stays protected until the whole p
       });
       enemy.order = { type: "idle" };
       sim.revealVision(s);
-      return sim.submitCommand(s, {
-        type: "attack",
-        playerId: 1,
-        tick: s.tick,
-        entityIds: [enemy.id],
-        targetId: site.id,
-      });
+      return {
+        enemyId: enemy.id,
+        ...sim.submitCommand(s, {
+          type: "attack",
+          playerId: 1,
+          tick: s.tick,
+          entityIds: [enemy.id],
+          targetId: site.id,
+        }),
+      };
     },
     { engine: engineUrl, entranceId: t.entrances[0] },
   );
@@ -152,7 +155,25 @@ test("a longer tunnel shows its build time and stays protected until the whole p
   expect(
     t.entrances.map((id) => s.entities.find((e) => e.id === id)!.health),
   ).toEqual([350, 350]);
-  await page.evaluate(() => window.__BAC__!.advance(1));
+  // The live opponent can redirect this seeded rifle or spend its shot on a
+  // surface target. Isolate a ready rifle with a recorded attack at the boundary, without
+  // altering the entrances, protection rule, damage or construction clock.
+  await page.evaluate(
+    async ({ enemyId, entranceId }) => {
+      const sessionPath = "/src/game/session.ts";
+      const { view } = (await import(
+        /* @vite-ignore */ sessionPath
+      )) as typeof import("../../apps/web/src/game/session");
+      const enemy = view.state.entities.find((e) => e.id === enemyId)!;
+      const site = view.state.entities.find((e) => e.id === entranceId)!;
+      enemy.order = { type: "attack", targetId: site.id };
+      enemy.x = site.x - 2000;
+      enemy.y = site.y - 1000;
+      enemy.nextAttack = view.state.tick;
+      window.__BAC__!.advance(1);
+    },
+    { enemyId: result.enemyId, entranceId: t.entrances[0] },
+  );
   s = (await snapshot(page)).state;
   expect(
     t.entrances.map((id) => s.entities.find((e) => e.id === id)!.construction),
