@@ -66,9 +66,13 @@ async function expectMenuFits(page: Page, info: TestInfo, name: string) {
   const names = layout.controls.map((control) => control.name).join(", ");
   for (const id of [
     "difficulty-normal",
+    "difficulty-hard",
     "battlefield-choice",
     "start",
+    "start-survival",
     "start-tutorial",
+    "menu-settings",
+    "menu-help",
     "menu-almanac",
   ])
     expect(names, `#${id} visible (${where})`).toContain(`#${id}`);
@@ -118,17 +122,24 @@ test("main menu fits the configured viewport without scrolling", async ({
   expect(errors).toEqual([]);
 });
 
-test("main menu fits a short 1440x700 laptop viewport without scrolling", async ({
-  page,
-}, info) => {
-  test.skip(
-    info.project.name !== "desktop",
-    "One short-viewport run covers this case.",
-  );
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.setViewportSize({ width: 1440, height: 700 });
-  await openMenu(page);
-  await expectMenuFits(page, info, "main-menu-1440x700.png");
-  expect(errors).toEqual([]);
-});
+// 1440x700 uses the tightest step; 1280x732 sits just above responsive.css's
+// 730 px boundary, where the first compact step alone used to overflow.
+for (const { width, height } of [
+  { width: 1440, height: 700 },
+  { width: 1280, height: 732 },
+]) {
+  test(`main menu fits a short ${width}x${height} laptop viewport without scrolling`, async ({
+    page,
+  }, info) => {
+    test.skip(
+      info.project.name !== "desktop",
+      "One short-viewport run covers this case.",
+    );
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width, height });
+    await openMenu(page);
+    await expectMenuFits(page, info, `main-menu-${width}x${height}.png`);
+    expect(errors).toEqual([]);
+  });
+}
