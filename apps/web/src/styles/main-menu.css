@@ -180,6 +180,11 @@
   padding: 6px 9px;
 }
 
+.battlefield-choice select:focus-visible {
+  outline: 2px solid #c9dfaa;
+  outline-offset: 2px;
+}
+
 /* Short laptop screens (#404): compact the main menu so every control fits
    without scrolling. Scoped to #start-screen so the result screen and the
    shared .start-card rules keep their look; nothing changes at >= 900px. */
