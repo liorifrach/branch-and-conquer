@@ -43,6 +43,12 @@ const LAYOUTS: Record<BattlefieldId, SupplyLayout> = {
     band: { minTileX: 11, maxTileX: 28 },
     headquartersDistance: 10,
   },
+  // The first crate alternates between two open banks beyond the frozen lake.
+  "alpine-spring": {
+    centre: { tileX: 21, tileY: 5 },
+    band: { minTileX: 11, maxTileX: 28 },
+    headquartersDistance: 10,
+  },
 };
 
 /** Rows this close to the top or bottom edge are left out. */

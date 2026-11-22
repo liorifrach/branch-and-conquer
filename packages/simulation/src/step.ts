@@ -12,6 +12,7 @@ import { resolveDrones } from "./systems/drones";
 import { resolveRepairs } from "./buildings/repair";
 import { resolveSupplyDrops } from "./systems/supply-drops";
 import { revealVision } from "./systems/vision";
+import { resolveCableCar } from "./systems/cable-car";
 import {
   creditSurvivalWaves,
   protectSurvivalHeadquarters,
@@ -35,6 +36,7 @@ export function step(state: GameState, observer?: DamageObserver): void {
   resolveRepairs(state);
   resolveMines(state, observer);
   resolveAirstrikes(state, observer);
+  resolveCableCar(state);
   resolveSupplyDrops(state);
   revealVision(state);
   resolveBaseBlasts(state, observer);

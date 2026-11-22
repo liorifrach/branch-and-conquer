@@ -34,6 +34,10 @@ import { validateSell } from "./sell";
 import { validateUnitUpgrade } from "./unit-upgrade";
 import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
+import {
+  countCableCarPassengers,
+  validateCableCarBoarding,
+} from "../systems/cable-car";
 import { validateClearObstacle } from "../systems/clearing";
 
 export function validateCommand(
@@ -68,6 +72,7 @@ export function validateCommand(
     stop: ["entityIds"],
     sell: ["entityIds"],
     "upgrade-unit": ["upgrade", "entityIds"],
+    "board-cable-car": ["entityIds", "station"],
   };
   const requiredFields: Record<string, string[]> = {
     move: ["entityIds", "destination"],
@@ -130,6 +135,8 @@ export function validateCommand(
   if (c.type === "sell") return validateSell(state, c.playerId, c.entityIds);
   if (c.type === "upgrade-unit")
     return validateUnitUpgrade(state, c.playerId, c.upgrade, c.entityIds);
+  if (c.type === "board-cable-car")
+    return validateCableCarBoarding(state, c.playerId, c.station, c.entityIds);
   if (c.type === "return-cargo") {
     const result = validateReturnCargo(state, c.playerId, c.harvesterId);
     return result.ok ? { ok: true } : result;
@@ -183,6 +190,7 @@ export function validateCommand(
       return { ok: false, reason: "Not enough credits." };
     if (
       state.entities.filter((e) => e.owner === c.playerId && isUnit(e)).length +
+        countCableCarPassengers(state, c.playerId) +
         queuedUnits(state, c.playerId) +
         pending.length >=
       POPULATION_LIMIT
