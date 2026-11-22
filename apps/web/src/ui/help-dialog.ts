@@ -73,6 +73,7 @@ export function helpDialog(): string {
       <dt>Shift + right click ground</dt><dd>Queue additional movement or attack-move waypoints</dd>
       <dt>Right click enemy</dt><dd>Attack with selected combat units</dd>
       <dt>Right click a friendly Harvester</dt><dd>Escort it with selected combat units along its route</dd>
+      <dt>Alpine Spring cable car</dt><dd>Select infantry and right-click an explored station on the battlefield. The cabin carries up to four across the lake. If the landing is occupied, infantry wait inside until there is room. Tanks, Harvesters and other vehicles use the ground routes.</dd>
       <dt>Right click crystals</dt><dd>Send selected harvesters to collect</dd>
       <dt>Headquarters + right click</dt><dd>Set the rally point where new combat units gather</dd>
       <dt>E, then click</dt><dd>Attack move: advance and engage enemies en route</dd>

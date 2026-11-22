@@ -27,6 +27,10 @@ import { startResearch } from "../research";
 import { sellEntities } from "./sell";
 import { applyReturnCargo } from "./return-cargo";
 import { productionPrice } from "../production-price";
+import {
+  applyCableCarBoarding,
+  countCableCarPassengers,
+} from "../systems/cable-car";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "place-mine")
@@ -40,6 +44,8 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "cancel-build") return cancelBuilding(state, command);
   if (command.type === "repair") return startRepair(state, command);
   if (command.type === "sell") return sellEntities(state, command);
+  if (command.type === "board-cable-car")
+    return applyCableCarBoarding(state, command);
   if (command.type === "return-cargo")
     return applyReturnCargo(state, command.playerId, command.harvesterId);
   if (command.type === "produce" || command.type === "cancel") {
@@ -66,7 +72,10 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     if (
       state.players[command.playerId].credits < price ||
       hq.queue.length >= QUEUE_LIMIT ||
-      population + queuedUnits(state, command.playerId) >= POPULATION_LIMIT
+      population +
+        countCableCarPassengers(state, command.playerId) +
+        queuedUnits(state, command.playerId) >=
+        POPULATION_LIMIT
     )
       return;
     state.players[command.playerId].credits -= price;
