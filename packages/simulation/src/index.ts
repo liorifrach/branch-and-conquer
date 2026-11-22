@@ -4,7 +4,11 @@ export { distance, other } from "./geometry";
 export { submitCommand, validateCommand } from "./commands/validation";
 export { sellCheck, sellRefund, sellSummary } from "./commands/sell";
 export type { SellSummary } from "./commands/sell";
-export { productionRefund } from "./systems/production";
+export {
+  productionRefund,
+  productionDuration,
+  productionHasStarted,
+} from "./systems/production";
 export { step } from "./step";
 export { autoTargetable, orderTargetCheck } from "./target-rules";
 export { survivedAllWaves } from "./systems/survival";
