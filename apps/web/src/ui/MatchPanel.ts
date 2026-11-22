@@ -5,6 +5,7 @@ import {
   DEFINITIONS,
   POPULATION_LIMIT,
 } from "@bac/content";
+import { countCableCarPassengers } from "@bac/simulation";
 import { crystalIncome } from "../game/crystal-income";
 import { view } from "../game/session";
 import { $ } from "./dom";
@@ -35,7 +36,8 @@ export class MatchPanel {
     income.classList.toggle("income-falling", crystalIncome.falling);
     $("match-time").textContent = formatMatchTime(state.tick);
     updateSurvivalHud(state);
-    $("population").textContent = `${units.length} / ${POPULATION_LIMIT}`;
+    const population = units.length + countCableCarPassengers(state, 0);
+    $("population").textContent = `${population} / ${POPULATION_LIMIT}`;
     $("army-count").textContent = String(
       units.filter((e) => DEFINITIONS[e.kind].behavior === "combat").length,
     ).padStart(2, "0");

@@ -7,6 +7,7 @@ import type { TerrainStyle } from "../settings";
 import { TILE_PIXELS } from "../rendering/metrics";
 import { TEAM_COLORS } from "./entity-textures";
 import { BATTLEFIELDS, DEFAULT_BATTLEFIELD } from "@bac/content";
+import { preloadAlpine } from "./alpine-surface";
 import {
   drawCopperSurface,
   preloadCopperSurface,
@@ -22,6 +23,7 @@ export function preloadSurface(scene: Phaser.Scene): void {
   preloadCopperSurface(scene);
   scene.load.image(MEADOW, meadowUrl);
   scene.load.image(MEADOW_DETAIL, meadowDetailUrl);
+  preloadAlpine(scene);
 }
 
 function createUnderlayStamp(

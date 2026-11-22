@@ -47,6 +47,12 @@ const LAYOUTS: Record<BattlefieldId, SupplyLayout> = {
     band: { minTileX: 11, maxTileX: 28 },
     headquartersDistance: 10,
   },
+  // The first crate alternates between two open banks beyond the frozen lake.
+  "alpine-spring": {
+    centre: { tileX: 21, tileY: 5 },
+    band: { minTileX: 11, maxTileX: 28 },
+    headquartersDistance: 10,
+  },
   // Random maps share Verdant Divide's 72x48 dimensions and HQ positions; their
   // actual region and centre tile are computed dynamically from the generated
   // terrain via `supplySitesFor(map)`.
@@ -143,6 +149,7 @@ export interface SupplySites {
 const FIXED_SUPPLY_IDS: readonly FixedBattlefieldId[] = [
   "verdant-divide",
   "copper-spring",
+  "alpine-spring",
 ];
 
 /** Each fixed battlefield's supply sites, computed once from its map. */

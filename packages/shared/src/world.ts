@@ -53,7 +53,8 @@ export interface VantagePoint extends Point {
   radius: number;
 }
 
-export type BattlefieldId = "verdant-divide" | "copper-spring" | "random";
+export type BattlefieldId =
+  "verdant-divide" | "copper-spring" | "alpine-spring" | "random";
 
 export interface SupplySite {
   tileX: number;
@@ -78,6 +79,7 @@ export interface Battlefield {
    * Omitted on fixed maps, which use their static `SUPPLY_SITES` table.
    */
   supplySites?: BattlefieldSupplySites;
+  cableCar?: { stations: [Point, Point] };
   width: number;
   height: number;
   terrain: number[];

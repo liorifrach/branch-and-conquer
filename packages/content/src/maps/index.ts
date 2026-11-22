@@ -1,4 +1,5 @@
 import type { Battlefield, BattlefieldId } from "@bac/shared";
+import { ALPINE_HEADQUARTERS, createAlpineSpring } from "./alpine-spring";
 import { createCopperSpring } from "./copper-spring";
 import {
   createRandomBattlefield,
@@ -45,6 +46,15 @@ export const BATTLEFIELDS: Readonly<Record<BattlefieldId, BattlefieldEntry>> = {
     rally: [
       [9, 12],
       [30, 15],
+    ],
+  },
+  "alpine-spring": {
+    name: "Alpine Spring",
+    create: () => createAlpineSpring(),
+    headquarters: ALPINE_HEADQUARTERS,
+    rally: [
+      [10, 20],
+      [29, 7],
     ],
   },
   random: {
