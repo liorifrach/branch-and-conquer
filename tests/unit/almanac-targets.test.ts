@@ -37,16 +37,15 @@ describe("Almanac Targets row", () => {
     },
   );
 
+  // Attack Helicopter (#328): infantry rifles cannot reach a helicopter, so only
+  // the Tank and the Turret are anti-air.
   it("names the units that can and cannot shoot down an Aircraft", () => {
+    for (const kind of ["tank", "turret"] as const)
+      expect(targetsRow(kind), kind).toBe("Ground and air");
     for (const kind of [
       "soldier",
       "shielded-sentinel",
-      "tank",
       "medic",
-      "turret",
-    ] as const)
-      expect(targetsRow(kind), kind).toBe("Ground and air");
-    for (const kind of [
       "artillery",
       "sniper-tower",
       "rpg-soldier",

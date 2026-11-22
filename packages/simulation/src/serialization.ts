@@ -28,6 +28,7 @@ import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
 import { restoreSurvival } from "./systems/survival";
 import { restoreSupplyDrop } from "./systems/supply-drops";
+import { restoreWrecks } from "./systems/crashes";
 import { inVantageBuildRadius } from "./topography";
 
 export function serialize(state: GameState): string {
@@ -301,6 +302,9 @@ export function restore(snapshot: string): GameState {
   restoreDrones(state);
   restoreSurvival(state);
   restoreSupplyDrop(state);
+  // After the entities are checked, since a wreck's id may not be a living
+  // entity's. Snapshots made before crashing wrecks (#328) have no list.
+  restoreWrecks(state);
   return state;
 }
 
