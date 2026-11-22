@@ -1,23 +1,19 @@
-import { TILE, type Point, type Entity } from "@bac/shared";
-import { airstrikeAvailability } from "@bac/simulation";
+import { TILE, type Point } from "@bac/shared";
+import { airstrikeAvailability, headquarters } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { enterTargeting, registerTargeting } from "./targeting";
 import { airstrikeFootprint, type AimedTile } from "./airstrike-footprint";
 
 let targetingHQ: number | undefined;
 
-function selectedHQ(): Entity | undefined {
-  if (view.selected.length !== 1) return undefined;
-  return view.state.entities.find(
-    (e) =>
-      e.id === view.selected[0] && e.owner === 0 && e.kind === "headquarters",
-  );
+function ownHQ() {
+  return headquarters(view.state, 0);
 }
 
 export function targetingAirstrike(): boolean {
   if (
     targetingHQ !== undefined &&
-    (selectedHQ()?.id !== targetingHQ || view.state.outcome !== "playing")
+    (ownHQ()?.id !== targetingHQ || view.state.outcome !== "playing")
   )
     targetingHQ = undefined;
   return targetingHQ !== undefined;
@@ -50,7 +46,7 @@ export function toggleAirstrike(): void {
     view.message = "Airstrike cancelled.";
     return;
   }
-  const hq = selectedHQ();
+  const hq = ownHQ();
   if (!hq || !view.started || view.paused || view.state.outcome !== "playing")
     return;
   const result = airstrikeAvailability(view.state, 0, hq.id);

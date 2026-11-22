@@ -11,6 +11,7 @@ import {
 import {
   buildCooldownRemaining,
   buildReadiness,
+  headquarters,
   isBuilding,
   repairCheck,
   repairCooldownRemaining,
@@ -43,13 +44,17 @@ function markPortHintSeen(): void {
   }
 }
 
-/** One Build button per constructible kind, plus Cancel construction. */
-export function buildButtons(): string {
+/** Construction cards shown inside the Buildings command tab. */
+export function buildConstructionButtons(): string {
+  return CONSTRUCTIBLE_KINDS.map(
+    (kind) =>
+      `<button id="build-${kind}" class="production-button build-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true"><canvas id="build-portrait-${kind}"></canvas></span><strong>Build ${DEFINITIONS[kind].name}</strong><span class="unit-meta"><span id="build-${kind}-cost" class="unit-cost">◆ ${DEFINITIONS[kind].cost}</span><span class="unit-time">${DEFINITIONS[kind].buildTicks / TICKS_PER_SECOND} sec</span></span></button>`,
+  ).join("");
+}
+
+/** Per-selected-building actions shown in the Selection panel. */
+export function buildingSelectionButtons(): string {
   return (
-    CONSTRUCTIBLE_KINDS.map(
-      (kind) =>
-        `<button id="build-${kind}" class="build-button" aria-pressed="false" hidden><span>Build ${DEFINITIONS[kind].name}</span><span id="build-${kind}-cost">◆ ${DEFINITIONS[kind].cost}</span></button>`,
-    ).join("") +
     `<button id="cancel-build" hidden><span>Cancel construction</span><span id="cancel-build-refund"></span></button>` +
     `<button id="repair" hidden><span>Repair</span><span id="repair-cost"></span></button>`
   );
@@ -96,19 +101,15 @@ export function bindBuildButtons(): void {
   });
 }
 
-export function updateBuildButtons(selected: Entity[]): void {
-  const first = selected[0];
-  const hqSelected =
-    selected.length === 1 &&
-    first?.kind === "headquarters" &&
-    first.owner === 0;
+export function updateBuildButtons(): void {
+  const hasHq = Boolean(headquarters(view.state, 0));
   const active =
     view.started && !view.paused && view.state.outcome === "playing";
   const placing = placingBuilding();
   const cooldown = buildCooldownRemaining(view.state, 0);
   for (const kind of CONSTRUCTIBLE_KINDS) {
     const button = $<HTMLButtonElement>(`build-${kind}`);
-    button.hidden = !hqSelected;
+    button.hidden = !hasHq;
     if (button.hidden) continue;
     const ready = buildReadiness(view.state, 0, kind);
     const pressed = placing === kind;

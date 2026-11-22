@@ -1,6 +1,7 @@
-import { TICKS_PER_SECOND, type Entity, type GameState } from "@bac/shared";
+import { TICKS_PER_SECOND, type GameState } from "@bac/shared";
 import { DEFINITIONS, UPGRADES } from "@bac/content";
 import {
+  headquarters,
   researchCheck,
   researchComplete,
   researchRemaining,
@@ -61,18 +62,19 @@ export function researchButtonView(
   };
 }
 
-/** The research button shown with headquarters selected. */
+const UPGRADE_ART = `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 42l12-12 4 4 14-14 6 2 4-4 3 3-8 8-2 6-14 14-6-6-9 9z" fill="#8fd0ff" stroke="#183044" stroke-width="1.6" stroke-linejoin="round"/><path d="M26 30l8 8" stroke="#183044" stroke-width="2"/><path d="M40 12l8-6 8 6h-5v8h-6v-8z" fill="#f7d665" stroke="#5c4208" stroke-width="1.2" stroke-linejoin="round"/><path d="M42 25h12v3H42z" fill="#f7d665"/></svg>`;
+
+/** The research card shown inside the Upgrades command tab. */
 export function researchButton(): string {
-  return `<button id="research-sentinel-weapons" hidden><span>${DEFINITION.name} +${BONUS}</span><span id="research-sentinel-weapons-status">◆ ${DEFINITION.cost}</span></button>`;
+  return `<button id="research-sentinel-weapons" class="production-button" hidden><span class="unit-symbol" aria-hidden="true">${UPGRADE_ART}</span><strong>${DEFINITION.name} +${BONUS}</strong><span class="unit-meta"><span id="research-sentinel-weapons-status" class="unit-cost">◆ ${DEFINITION.cost}</span><span class="unit-time">${DEFINITION.researchTicks / TICKS_PER_SECOND} sec</span></span></button>`;
 }
 
 export function bindResearchButton(): void {
   $("research-sentinel-weapons").addEventListener("click", () => {
-    const [headquartersId] = view.selected;
+    const hq = headquarters(view.state, 0);
     if (
-      view.selected.length === 1 &&
-      headquartersId !== undefined &&
-      issue({ type: "research", headquartersId, upgrade: UPGRADE })
+      hq &&
+      issue({ type: "research", headquartersId: hq.id, upgrade: UPGRADE })
     )
       view.message = `${DEFINITION.name} research started.`;
   });
@@ -82,7 +84,7 @@ export function bindResearchButton(): void {
 // appears once, on the tick research finishes, and not after a restart.
 let observed: { state: GameState; complete: boolean } | undefined;
 
-export function updateResearchButton(selected: Entity[]): void {
+export function updateResearchButton(): void {
   const complete = researchComplete(view.state, 0, UPGRADE);
   if (observed?.state === view.state && !observed.complete && complete)
     view.message = `${DEFINITION.name} research complete.`;
@@ -90,7 +92,7 @@ export function updateResearchButton(selected: Entity[]): void {
   const button = $<HTMLButtonElement>("research-sentinel-weapons");
   const model = researchButtonView(
     view.state,
-    selected.length === 1 ? selected[0]?.id : undefined,
+    headquarters(view.state, 0)?.id,
     view.paused,
     view.started,
   );

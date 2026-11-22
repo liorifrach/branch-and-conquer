@@ -6,6 +6,7 @@ import {
   airstrikeAvailability,
   entityElevation,
   hasVantageBonus,
+  headquarters,
   isUnit,
   isGroundUnit,
   tileOf,
@@ -157,18 +158,19 @@ export class SelectionPanel {
           : result.reason;
       mine.setAttribute("aria-description", mine.title);
     }
+    const hq = headquarters(view.state, 0);
     const airstrike = $<HTMLButtonElement>("airstrike");
-    airstrike.hidden = selected.length !== 1 || first?.kind !== "headquarters";
+    airstrike.hidden = !hq;
     const targeting = targetingAirstrike();
     const placement = placingBuilding();
     updateControlHint(selected, targeting, placement);
-    updateResearchButton(selected);
+    updateResearchButton();
     updateDamageStat(selected);
     updateClassesStat(selected);
     airstrike.setAttribute("aria-pressed", String(targeting));
     airstrike.classList.toggle("active", targeting);
-    if (!airstrike.hidden && first) {
-      const ready = airstrikeAvailability(view.state, 0, first.id);
+    if (!airstrike.hidden && hq) {
+      const ready = airstrikeAvailability(view.state, 0, hq.id);
       airstrike.disabled =
         !view.started ||
         view.paused ||
@@ -179,12 +181,16 @@ export class SelectionPanel {
         : ready.reason;
       airstrike.setAttribute("aria-description", airstrike.title);
     }
-    updateBaseBlastButton(selected);
-    updateDroneButton(selected);
-    updateBuildButtons(selected);
+    updateBaseBlastButton();
+    updateDroneButton();
+    updateBuildButtons();
     updateSellButton(selected);
     updateReturnCargoButton(selected);
     updateClearObstacleButton(selected);
+    const onlyHqSelected =
+      selected.length === 1 && first?.kind === "headquarters";
+    document.querySelector<HTMLElement>(".order-actions")!.hidden =
+      onlyHqSelected;
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
     $<HTMLButtonElement>("attack-move").disabled =
