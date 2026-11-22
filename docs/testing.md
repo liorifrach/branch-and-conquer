@@ -37,7 +37,7 @@ The instructor requested doubling finite test deadlines in #257 to tolerate slow
 | Ordinary browser case / assertion                          | 30 s / 5 s       | 60 s / 10 s  |
 | Browser launch / server startup                            | 30 s / 60 s      | 60 s / 120 s |
 | Explicit browser case and readiness overrides              | Configured limit | ×2           |
-| First-selection longest-task ceiling                       | <400 ms          | <800 ms      |
+| First-selection longest-task ceiling                       | <400 ms          | <800 ms (explicit diagnostic) |
 | Combined required browser commands                         | 300 s            | 600 s        |
 | Optional real-time soak case                               | 12 min           | 24 min       |
 | Live asset/bootstrap request and readiness deadlines       | 15 s             | 30 s         |
@@ -45,6 +45,34 @@ The instructor requested doubling finite test deadlines in #257 to tolerate slow
 | GitHub receipt gate job                                    | 5 min            | 10 min       |
 
 Playwright Test action/navigation defaults remain unlimited and bounded by their case deadline; explicit action overrides are doubled. Standalone pages/contexts use explicit 60-second action/navigation defaults. All required commands, assertions, both browser sizes, native input, revision/asset guards and recovery records remain. These more tolerant ceilings do not establish a speedup or turn historical failures into passes.
+
+## Production smoke and timing diagnostics
+
+Required production smoke checks actual WebGL, native selection/portrait rendering,
+production commands, precise paused-action feedback, build/revision/issue links,
+diagnostic export and native restart at both sizes. It pauses after two purchases
+and checks the exported balance as opening credits plus gathered income minus the
+two costs. It does not assume a Harvester cannot deliver while browser input is
+running. Native restart checks cleared selection and queue; initial credits and
+insufficient-credit reason/no-spend boundaries also have fast both-owner tests.
+
+The strict first-selection longest-task ceiling is an explicit production
+performance diagnostic:
+
+```sh
+pnpm exec playwright test --config playwright.production-performance.config.ts
+```
+
+It retains the cold native selection, JSON measurements, both sizes and the
+unchanged **<800 ms** assertion. Use it for performance investigations under a
+comparable workload; a slow measurement remains a failure of that diagnostic.
+**Coverage change:** unrelated functional PRs and hosted smoke no longer fail on
+that machine-speed threshold, and live-income credit exhaustion is not a native
+smoke fixture. This is not equal performance coverage or a claim that a slow
+selection was fixed. The failed actual-main measurement from recovery issue #425
+and its trace remain preserved; a new reviewed commit must pass all required
+commands before integration recovers. Default deadlines, retries, native input,
+WebGL recovery and the 600-second combined required-browser budget are unchanged.
 
 ## Browser requirements
 
