@@ -42,6 +42,7 @@ export function spawnEntity(
     repair: null,
     nextRepairTick: 0,
     nextHealTick: 0,
+    clearProgress: 0,
   };
   // A unit whose weapon needs setting up starts unset: it has just arrived.
   if (def.setupTicks) entity.movedAt = state.tick;
