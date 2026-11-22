@@ -8,13 +8,13 @@
     height: 64px;
   }
   .selection-panel {
-    padding-top: 10px;
+    padding-top: 12px;
   }
   .selection-title h1 {
-    font-size: 24px;
+    font-size: 22px;
   }
   .order-actions {
-    margin: 9px 0 10px;
+    margin: 9px 0 14px;
   }
   .order-actions button {
     padding: 7px 10px;
@@ -37,13 +37,15 @@
   .command-layout {
     grid-template-columns: minmax(0, 1fr) 320px;
   }
-  .objective {
-    margin-bottom: 8px;
-  }
   .selection-panel #selection-description {
     min-height: 22px;
     margin: 6px 0;
     line-height: 1.35;
+  }
+}
+@media (max-width: 1520px) {
+  .operation {
+    display: none;
   }
 }
 @media (max-width: 1100px) {
@@ -66,21 +68,16 @@
 }
 @media (max-height: 730px) {
   .selection-panel {
-    padding-top: 12px;
-  }
-  .selection-panel #selection-description {
-    min-height: 28px;
-    margin: 8px 0;
+    padding-top: 6px;
   }
   .objective {
-    padding-top: 12px;
-    margin-bottom: 10px;
+    padding: 5px 0;
   }
   .topbar {
-    height: 48px;
+    height: 56px;
   }
   .screen-overlay {
-    inset: 48px 0 35px;
+    inset: 56px 0 35px;
   }
   .start-card {
     padding: 25px 32px;
