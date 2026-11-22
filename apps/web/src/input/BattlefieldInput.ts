@@ -46,8 +46,10 @@ import {
   targetingAirstrike,
 } from "./airstrike";
 import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
+import { settings } from "../settings";
 
 const DOUBLE_CLICK_MS = 400;
+const EDGE_SCROLL_MARGIN = 14;
 export class BattlefieldInput {
   keys!: Record<string, Phaser.Input.Keyboard.Key>;
   pointerStart: {
@@ -60,6 +62,7 @@ export class BattlefieldInput {
   marker: { x: number; y: number; tick: number } | null = null;
   private lastUnitClick: { id: number; time: number } | null = null;
   private pointerClient: { x: number; y: number } | undefined;
+  private middlePan: { x: number; y: number } | null = null;
   private readonly placementMatrix =
     new Phaser.GameObjects.Components.TransformMatrix();
   /**
@@ -82,6 +85,11 @@ export class BattlefieldInput {
     };
     const clearPointer = () => {
       this.pointerClient = undefined;
+      this.stopMiddlePan();
+    };
+    const blockMiddleAutoscroll = (event: MouseEvent) => {
+      if (event.button === 1 && event.target === this.scene.game.canvas)
+        event.preventDefault();
     };
     const interruptClick = (event: PointerEvent) => {
       if (event.button !== 0 || event.target !== this.scene.game.canvas)
@@ -99,12 +107,15 @@ export class BattlefieldInput {
         event.preventDefault();
     };
     window.addEventListener("pointerdown", interruptClick, true);
+    window.addEventListener("mousedown", blockMiddleAutoscroll);
     window.addEventListener("keydown", blockArrowScroll);
     window.addEventListener("pointermove", trackPointer);
     window.addEventListener("blur", clearPointer);
     document.documentElement.addEventListener("pointerleave", clearPointer);
     this.scene.events.once("shutdown", () => {
+      this.stopMiddlePan();
       window.removeEventListener("pointerdown", interruptClick, true);
+      window.removeEventListener("mousedown", blockMiddleAutoscroll);
       window.removeEventListener("keydown", blockArrowScroll);
       window.removeEventListener("pointermove", trackPointer);
       window.removeEventListener("blur", clearPointer);
@@ -203,6 +214,15 @@ export class BattlefieldInput {
       this.actionShortcutKey(event),
     );
     this.scene.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
+      const canPan =
+        view.inspectingResult ||
+        (view.started && !view.paused && view.state.outcome === "playing");
+      if (p.button === 1) {
+        if (!canPan) return;
+        this.middlePan = { x: p.x, y: p.y };
+        this.scene.game.canvas.style.cursor = "grabbing";
+        return;
+      }
       if (!view.started || view.paused || view.state.outcome !== "playing")
         return;
       const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
@@ -214,6 +234,18 @@ export class BattlefieldInput {
       };
     });
     this.scene.input.on("pointermove", (p: Phaser.Input.Pointer) => {
+      if (this.middlePan) {
+        if (!(p.buttons & 4)) {
+          this.stopMiddlePan();
+          return;
+        }
+        this.camera.panByScreenDelta(
+          p.x - this.middlePan.x,
+          p.y - this.middlePan.y,
+        );
+        this.middlePan = { x: p.x, y: p.y };
+        return;
+      }
       const start = this.pointerStart;
       if (
         !start ||
@@ -229,9 +261,13 @@ export class BattlefieldInput {
         height: Math.abs(world.y - start.world.y),
       };
     });
-    this.scene.input.on("pointerup", (p: Phaser.Input.Pointer) =>
-      this.pointerUp(p),
-    );
+    this.scene.input.on("pointerup", (p: Phaser.Input.Pointer) => {
+      if (p.button === 1 && this.middlePan) {
+        this.stopMiddlePan();
+        return;
+      }
+      this.pointerUp(p);
+    });
     this.scene.input.on(
       "wheel",
       (p: Phaser.Input.Pointer, _objects: unknown, _dx: number, dy: number) => {
@@ -274,10 +310,33 @@ export class BattlefieldInput {
     cancelDrone();
     cancelPlacement();
     cancelClearObstacle();
+    this.stopMiddlePan();
     this.pointerStart = null;
     this.box = null;
     this.marker = null;
     this.lastUnitClick = null;
+  }
+  private stopMiddlePan(): void {
+    if (!this.middlePan) return;
+    this.middlePan = null;
+    if (this.scene.game?.canvas) this.scene.game.canvas.style.cursor = "";
+  }
+  /** Pan direction (-1..1 per axis) when the pointer rests near a battlefield edge. */
+  edgePanVector(): Point {
+    if (!settings().edgeScroll || this.middlePan || this.box)
+      return { x: 0, y: 0 };
+    const pointer = this.pointerClient;
+    const canvas = this.scene.game.canvas;
+    if (!pointer || document.elementFromPoint(pointer.x, pointer.y) !== canvas)
+      return { x: 0, y: 0 };
+    const rect = canvas.getBoundingClientRect();
+    let x = 0;
+    let y = 0;
+    if (pointer.x - rect.left < EDGE_SCROLL_MARGIN) x = -1;
+    else if (rect.right - pointer.x < EDGE_SCROLL_MARGIN) x = 1;
+    if (pointer.y - rect.top < EDGE_SCROLL_MARGIN) y = -1;
+    else if (rect.bottom - pointer.y < EDGE_SCROLL_MARGIN) y = 1;
+    return { x, y };
   }
   /** The observed enemy directly under the pointer, never an unseen one. */
   hoveredEnemy(): ReturnType<typeof pickAt> {

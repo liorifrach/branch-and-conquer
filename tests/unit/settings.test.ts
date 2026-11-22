@@ -33,6 +33,7 @@ test("valid preferences survive saving and a fresh load, with legacy sound migra
     sound: true,
     volume: 35,
     panSpeed: "fast" as const,
+    edgeScroll: false,
     gameSpeed: "slow" as const,
     showControlHints: false,
     teamMarkers: true,

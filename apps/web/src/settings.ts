@@ -11,6 +11,7 @@ export interface Settings {
   /** Master volume from 0 to 100. */
   volume: number;
   panSpeed: PanSpeed;
+  edgeScroll: boolean;
   gameSpeed: GameSpeed;
   showControlHints: boolean;
   teamMarkers: boolean;
@@ -43,6 +44,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   sound: true,
   volume: 80,
   panSpeed: "normal",
+  edgeScroll: true,
   gameSpeed: "normal",
   showControlHints: true,
   teamMarkers: false,
@@ -73,6 +75,10 @@ export function parseSettings(
   const panSpeed = PAN_SPEEDS.includes(value.panSpeed as PanSpeed)
     ? (value.panSpeed as PanSpeed)
     : DEFAULT_SETTINGS.panSpeed;
+  const edgeScroll =
+    typeof value.edgeScroll === "boolean"
+      ? value.edgeScroll
+      : DEFAULT_SETTINGS.edgeScroll;
   const gameSpeed = GAME_SPEEDS.includes(value.gameSpeed as GameSpeed)
     ? (value.gameSpeed as GameSpeed)
     : DEFAULT_SETTINGS.gameSpeed;
@@ -90,6 +96,7 @@ export function parseSettings(
     sound,
     volume,
     panSpeed,
+    edgeScroll,
     gameSpeed,
     showControlHints,
     teamMarkers,
