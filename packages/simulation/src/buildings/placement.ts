@@ -164,6 +164,8 @@ export function siteCheck(
       )
         return { ok: false, reason: "Keep the headquarters exits clear." };
     }
+    if (state.trenches.some((t) => t.tileX === x && t.tileY === y))
+      return { ok: false, reason: "A trench blocks construction there." };
     if (blockedByStructure(state, x, y))
       return { ok: false, reason: "Another building is in the way." };
     if (x === rally.tileX && y === rally.tileY)
