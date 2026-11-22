@@ -41,7 +41,6 @@ export function helpDialog(): string {
       <dt>Left click / drag</dt><dd>Select one / many units</dd>
       <dt>Double-click unit</dt><dd>Select all visible units of the same type</dd>
       <dt>Shift + select</dt><dd>Add units to your selection</dd>
-      ${unitRosterHtml()}
       <dt>Dig trench</dt><dd>Select one Sentinel to dig a sandbagged trench on its tile or an open tile within 2 tiles for 60 credits (up to 8 per team). Friendly infantry can enter trenches for 35% damage reduction, while enemy units and vehicles are blocked and must route around. Right click or Escape cancels targeting.</dd>
       <dt>Bulldozer + right click rock / C</dt><dd>Clear a loose rock into open ground over 3 seconds. Copper Spring cliffs are permanent.</dd>
       <dt>Lakes, forests, and mud</dt><dd>Lakes block ground units and construction, though units can fire across them. Dense forest blocks ground movement. Sparse forests slow ground movement by 30% and mud slows it by 45%. Aircraft fly over these tiles and ships use water and bridges. Buildings require open ground. Ground units can take diagonal steps and may route through slow terrain.</dd>
@@ -82,6 +81,7 @@ export function helpDialog(): string {
       <dt>B</dt><dd>Return to the view you left with H or the Headquarters button</dd>
       <dt>Camera controls above the minimap</dt><dd>Use minus and plus to zoom around the center of your view; the percentage shows the current zoom. Fit map shows the whole battlefield and keeps it fitted when you resize, until you move or zoom again. Tab between these buttons and press Enter or Space to use them, including while paused or inspecting the final battlefield.</dd>
       <dt>Space / Escape</dt><dd>Pause / clear selection</dd>
+      ${unitRosterHtml()}
       </dl>
     </section>
     <p>Your harvester collects crystals automatically and delivers them to headquarters. Spend credits on more harvesters and troops; every unit you can train is listed above. Tanks cost more and take longer to build, but hit far harder. Rifles deal only half damage to a Tank’s heavy armor, while cannons deal extra; the Almanac lists each piece’s weapon and armor.</p>

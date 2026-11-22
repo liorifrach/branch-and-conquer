@@ -19,9 +19,9 @@ export const TIPS: Partial<Record<UnitKind, string>> = {
   "rpg-soldier":
     "Its rockets hit enemy Tanks, Artillery and Harvesters, and buildings you order it to attack, but never infantry. Right-clicking enemy infantry with RPG soldiers selected sends them along with the rest of your selection without firing at it.",
   grenadier:
-    "Its grenades burst on the target and damage every enemy unit and building on the ground in the blast, never your own or anything flying. It reloads more slowly than a Sentinel, so use it against groups.",
+    "Each grenade bursts on its target and damages units and buildings on the ground alike, but never your own or anything flying. It reloads more slowly than a Sentinel, so use it against groups.",
   "heavy-harvester":
-    "It carries three loads per trip and its heavy armor halves rifle fire, but it is slow, costs more and fills up no faster than a Harvester. Use it for far crystal fields; Tanks and other cannons still beat it.",
+    "Its armor halves rifle fire, but it costs more and fills up no faster than a Harvester, so it pays off on far crystal fields, where it makes fewer trips. Tanks and other cannons still beat it.",
   artillery:
     "It hits enemy units and buildings across the map, wherever one of your units or buildings currently sees them. Right-click an enemy to prioritize it.",
   "shielded-sentinel": `Its ${DEFINITIONS["shielded-sentinel"].shield}-point shield never recharges; damage beyond it reaches health.`,
@@ -73,8 +73,8 @@ export function unitRosterHtml(): string {
 }
 
 /**
- * The main-menu briefing's production line, e.g. "Produce Sentinels, Tanks
- * and 8 more unit types at your headquarters.", counted from the
+ * The main-menu briefing's production line, "Produce Sentinels, Tanks and
+ * N more unit types at your headquarters.", with N counted from the
  * definitions so it grows with the roster instead of naming two units.
  */
 export function productionBriefing(): string {
