@@ -60,6 +60,7 @@ export function createGame(
     mines: [],
     airstrikes: [],
     drones: [],
+    recons: [],
     explored: unexplored(map),
     supplyDrop: null,
   };

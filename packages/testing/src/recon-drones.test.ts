@@ -1,0 +1,446 @@
+import { describe, expect, it } from "vitest";
+import {
+  RECON_COST,
+  RECON_ENDURANCE_TICKS,
+  RECON_HEALTH,
+  RECON_SIGHT,
+  RECON_SPEED,
+  tileCenter,
+} from "@bac/content";
+import type {
+  Entity,
+  GameCommand,
+  GameState,
+  PlayerId,
+  RouteTile,
+  UnitKind,
+} from "@bac/shared";
+import {
+  canObserve,
+  createGame,
+  hashState,
+  headquarters,
+  observe,
+  restore,
+  serialize,
+  spawnEntity,
+  step,
+  submitCommand,
+} from "@bac/simulation";
+import { SkirmishOpponent } from "@bac/computer-ai";
+import {
+  FIRST_RECON_TICK,
+  RECON_INTERVAL,
+  RECON_RESERVE,
+  reconCommands,
+} from "../../computer-ai/src/recon-route";
+import { advance } from "./index";
+
+// Recon drones (#370): a headquarters ability that flies one pass along two
+// to four waypoints for a limited time. While it flies, enemies within its
+// sight are observed through the fog, but nothing is explored, and weapons
+// that can aim at the air shoot it down.
+
+/** The battlefield with only the two headquarters, nothing explored yet. */
+function battlefield(): GameState {
+  const state = createGame();
+  state.entities = state.entities.filter((e) => e.kind === "headquarters");
+  state.explored[0].fill(0);
+  state.explored[1].fill(0);
+  return state;
+}
+
+function launch(
+  state: GameState,
+  route: RouteTile[],
+  owner: PlayerId = 0,
+): Extract<GameCommand, { type: "launch-recon" }> {
+  return {
+    type: "launch-recon" as const,
+    tick: state.tick,
+    playerId: owner,
+    headquartersId: headquarters(state, owner)!.id,
+    route,
+  };
+}
+
+function place(
+  state: GameState,
+  kind: UnitKind | "turret",
+  owner: PlayerId,
+  tileX: number,
+  tileY: number,
+): Entity {
+  const entity = spawnEntity(state, kind, owner, tileCenter(tileX, tileY));
+  entity.order = { type: "idle" };
+  return entity;
+}
+
+/** Steps until no recon drone is in flight (or `limit` ticks pass). */
+function untilLanded(state: GameState, limit = 600): number {
+  let ticks = 0;
+  do {
+    step(state);
+    ticks++;
+  } while (state.recons.length && ticks < limit);
+  return ticks;
+}
+
+/** An open route east of the blue headquarters (8, 37) on the current map. */
+const EAST: RouteTile[] = [
+  { tileX: 20, tileY: 37 },
+  { tileX: 30, tileY: 37 },
+];
+
+describe("launching a recon drone", () => {
+  it("validates the route, the headquarters, extra fields, credits and one in flight", () => {
+    const state = battlefield();
+    const { width, height } = state.map;
+    const order = launch(state, EAST);
+    for (const changes of [
+      { route: [{ tileX: 20, tileY: 37 }] },
+      {
+        route: [1, 2, 3, 4, 5].map((i) => ({ tileX: 10 + i, tileY: 37 })),
+      },
+      { route: [{ tileX: width, tileY: 37 }, EAST[1]] },
+      { route: [{ tileX: 20, tileY: height }, EAST[1]] },
+      { route: [{ tileX: 2.5, tileY: 37 }, EAST[1]] },
+      { route: [{ tileX: 20, tileY: 37, extra: 1 }, EAST[1]] },
+      { route: [null, EAST[1]] },
+      { route: "east" },
+      { headquartersId: headquarters(state, 1)!.id },
+      { damage: 5 },
+    ])
+      expect(submitCommand(state, { ...order, ...changes } as never).ok).toBe(
+        false,
+      );
+    const credits = state.players[0].credits;
+    expect(submitCommand(state, order)).toEqual({ ok: true });
+    // A second launch while one is queued or flying is refused.
+    expect(submitCommand(state, launch(state, EAST))).toEqual({
+      ok: false,
+      reason: "A recon drone is already flying.",
+    });
+    step(state);
+    expect(state.recons).toHaveLength(1);
+    expect(state.players[0].credits).toBe(credits - RECON_COST);
+    expect(submitCommand(state, launch(state, EAST)).ok).toBe(false);
+    expect(state.events.some((e) => e.type === "recon-launch")).toBe(true);
+
+    const poor = battlefield();
+    poor.players[0].credits = RECON_COST - 1;
+    expect(submitCommand(poor, launch(poor, EAST))).toEqual({
+      ok: false,
+      reason: "Not enough credits.",
+    });
+  });
+
+  it("flies the route once, in order, at a fixed speed, then is gone", () => {
+    const state = battlefield();
+    const hq = headquarters(state, 0)!;
+    const route: RouteTile[] = [
+      { tileX: 16, tileY: 37 },
+      { tileX: 16, tileY: 30 },
+      { tileX: 22, tileY: 30 },
+    ];
+    submitCommand(state, launch(state, route));
+    const visits: number[] = [];
+    let previous = { x: hq.x, y: hq.y };
+    for (let i = 0; i < 400; i++) {
+      step(state);
+      const recon = state.recons[0];
+      if (!recon) break;
+      // Never more than one step a tick, including around a corner.
+      expect(
+        Math.hypot(recon.x - previous.x, recon.y - previous.y),
+      ).toBeLessThanOrEqual(RECON_SPEED + 1);
+      previous = { x: recon.x, y: recon.y };
+      if (visits[visits.length - 1] !== recon.leg) visits.push(recon.leg);
+    }
+    expect(visits).toEqual([0, 1, 2]);
+    expect(state.recons).toEqual([]);
+  });
+
+  it("ends when its endurance runs out before the last waypoint", () => {
+    const state = battlefield();
+    // A long route out and back across the map, more than 54 tiles.
+    submitCommand(
+      state,
+      launch(state, [
+        { tileX: 60, tileY: 37 },
+        { tileX: 10, tileY: 37 },
+      ]),
+    );
+    const ticks = untilLanded(state);
+    expect(ticks).toBe(RECON_ENDURANCE_TICKS + 1);
+  });
+});
+
+describe("temporary sight", () => {
+  it("shows enemies in its sight through the fog without exploring anything", () => {
+    const state = battlefield();
+    const enemy = place(state, "tank", 1, 30, 37);
+    expect(canObserve(state, 0, enemy)).toBe(false);
+    submitCommand(state, launch(state, EAST));
+    let spotted = false;
+    for (let i = 0; i < 300 && (i === 0 || state.recons.length); i++) {
+      // Exploration is cleared each tick so only the drone could reveal it.
+      state.explored[0].fill(0);
+      step(state);
+      state.explored[0].fill(0);
+      const recon = state.recons[0];
+      if (!recon) break;
+      const inSight =
+        Math.hypot(enemy.x - recon.x, enemy.y - recon.y) <= RECON_SIGHT;
+      expect(canObserve(state, 0, enemy)).toBe(inSight);
+      expect(observe(state, 0).entities.some((e) => e.id === enemy.id)).toBe(
+        inSight,
+      );
+      spotted ||= inSight;
+    }
+    expect(spotted).toBe(true);
+    // Gone: the Tank is back in the shroud.
+    expect(state.recons).toEqual([]);
+    expect(canObserve(state, 0, enemy)).toBe(false);
+  });
+
+  it("writes nothing to the explored tiles of either side", () => {
+    const state = battlefield();
+    // Without the drone, the two headquarters explore the same tiles.
+    const plain = battlefield();
+    submitCommand(state, launch(state, EAST));
+    for (let i = 0; i < 80; i++) {
+      step(state);
+      step(plain);
+    }
+    expect(state.explored).toEqual(plain.explored);
+  });
+
+  it("adds to other sight: an enemy seen by both stays seen when one goes", () => {
+    const state = battlefield();
+    const enemy = place(state, "tank", 1, 20, 37);
+    // Blue explored that tile earlier.
+    state.explored[0][37 * state.map.width + 20] = 1;
+    expect(canObserve(state, 0, enemy)).toBe(true);
+    submitCommand(state, launch(state, EAST));
+    untilLanded(state);
+    expect(canObserve(state, 0, enemy)).toBe(true);
+  });
+
+  it("lets an attack order target an enemy only while the drone sees it", () => {
+    const state = battlefield();
+    const enemy = place(state, "tank", 1, 30, 37);
+    const tank = place(state, "tank", 0, 12, 37);
+    const attack = () => ({
+      type: "attack" as const,
+      tick: state.tick,
+      playerId: 0 as const,
+      entityIds: [tank.id],
+      targetId: enemy.id,
+    });
+    expect(submitCommand(state, attack()).ok).toBe(false);
+    submitCommand(state, launch(state, EAST));
+    let accepted = false;
+    for (
+      let i = 0;
+      i < 300 && (i === 0 || state.recons.length) && !accepted;
+      i++
+    ) {
+      step(state);
+      state.explored[0].fill(0);
+      if (canObserve(state, 0, enemy))
+        accepted = submitCommand(state, attack()).ok;
+    }
+    expect(accepted).toBe(true);
+  });
+
+  it("the other side sees an enemy recon drone only over ground it has explored", () => {
+    const state = battlefield();
+    submitCommand(state, launch(state, EAST));
+    step(state);
+    state.explored[1].fill(0);
+    expect(observe(state, 1).recons).toEqual([]);
+    const recon = state.recons[0]!;
+    const width = state.map.width;
+    state.explored[1][
+      Math.floor(recon.y / 1000) * width + Math.floor(recon.x / 1000)
+    ] = 1;
+    expect(observe(state, 1).recons).toHaveLength(1);
+    expect(observe(state, 0).recons).toHaveLength(1);
+  });
+});
+
+describe("shooting a recon drone down", () => {
+  /** Red guards on both sides of the route, already able to see it. */
+  function guarded(kind: UnitKind | "turret", count: number): GameState {
+    const state = battlefield();
+    state.explored[1].fill(1);
+    for (let i = 0; i < count; i++)
+      place(state, kind, 1, 24 + (i % 2) * 2, i < 2 ? 36 : 38);
+    return state;
+  }
+
+  it("rifles that can aim at the air end the pass early", () => {
+    const state = guarded("turret", 2);
+    submitCommand(state, launch(state, EAST));
+    untilLanded(state);
+    expect(state.events.some((e) => e.type === "intercept")).toBe(true);
+    expect(state.events.some((e) => e.type === "recon-down")).toBe(true);
+  });
+
+  it("is fragile: a lone Sentinel beside the route cannot bring it down; a pair can", () => {
+    const run = (guards: number) => {
+      const state = battlefield();
+      state.explored[1].fill(1);
+      // Sentinels a tile north of the middle of the route, ready to fire.
+      for (let i = 0; i < guards; i++) place(state, "soldier", 1, 23 + i, 36);
+      submitCommand(state, launch(state, EAST));
+      untilLanded(state);
+      return {
+        shots: state.events.filter((e) => e.type === "intercept").length,
+        down: state.events.some((e) => e.type === "recon-down"),
+      };
+    };
+    const one = run(1),
+      two = run(2);
+    expect(one.shots).toBeGreaterThan(0);
+    expect(one.down).toBe(false);
+    expect(two.down).toBe(true);
+  });
+
+  it("an Aircraft's ground-only rifle cannot hit it", () => {
+    const state = guarded("aircraft", 2);
+    submitCommand(state, launch(state, EAST));
+    untilLanded(state);
+    expect(state.events.some((e) => e.type === "intercept")).toBe(false);
+    expect(state.events.some((e) => e.type === "recon-down")).toBe(false);
+  });
+
+  it("guards that cannot see it do not fire", () => {
+    const state = guarded("turret", 2);
+    submitCommand(state, launch(state, EAST));
+    for (let i = 0; i < 600 && (i === 0 || state.recons.length); i++) {
+      state.explored[1].fill(0);
+      step(state);
+    }
+    expect(state.events.some((e) => e.type === "intercept")).toBe(false);
+  });
+});
+
+describe("replay and snapshots", () => {
+  it("is deterministic, and a snapshot taken mid-flight continues identically", () => {
+    const run = () => {
+      const state = battlefield();
+      place(state, "turret", 1, 26, 36);
+      state.explored[1].fill(1);
+      submitCommand(state, launch(state, EAST));
+      advance(state, 20);
+      return state;
+    };
+    const a = run(),
+      b = run();
+    expect(a.recons).toHaveLength(1);
+    const copy = restore(serialize(a));
+    advance(a, 200);
+    advance(b, 200);
+    advance(copy, 200);
+    expect(hashState(b)).toBe(hashState(a));
+    expect(hashState(copy)).toBe(hashState(a));
+  });
+
+  it("restores older snapshots without recon drones and rejects malformed ones", () => {
+    const state = battlefield();
+    submitCommand(state, launch(state, EAST));
+    advance(state, 5);
+    const text = serialize(state);
+    expect(hashState(restore(text))).toBe(hashState(state));
+    const legacy = JSON.parse(text);
+    delete legacy.recons;
+    expect(restore(JSON.stringify(legacy)).recons).toEqual([]);
+    const broken: [string, (flights: Record<string, unknown>[]) => void][] = [
+      ["null member", (f) => (f[0] = null as never)],
+      ["one waypoint", (f) => (f[0]!.route = [EAST[0]])],
+      ["leg past the route", (f) => (f[0]!.leg = 2)],
+      ["no health left", (f) => (f[0]!.health = 0)],
+      ["too much health", (f) => (f[0]!.health = RECON_HEALTH + 1)],
+      ["unknown owner", (f) => (f[0]!.owner = 2)],
+      ["off the field", (f) => (f[0]!.x = -1)],
+      [
+        "endurance too long",
+        (f) =>
+          (f[0]!.endTick =
+            (f[0]!.launchTick as number) + RECON_ENDURANCE_TICKS + 1),
+      ],
+      ["launched in the future", (f) => (f[0]!.launchTick = state.tick + 1)],
+      ["id beyond the sequence", (f) => (f[0]!.id = state.nextId)],
+    ];
+    for (const [name, damage] of broken) {
+      const snapshot = JSON.parse(text);
+      damage(snapshot.recons);
+      expect(() => restore(JSON.stringify(snapshot)), name).toThrow(
+        /recon flight/,
+      );
+    }
+  });
+});
+
+describe("the opponent's recon rule", () => {
+  const midgame = () => {
+    const state = battlefield();
+    state.tick = FIRST_RECON_TICK;
+    state.players[1].credits = RECON_COST + RECON_RESERVE;
+    return state;
+  };
+  const decide = (state: GameState) => {
+    const seen = observe(state, 1);
+    const hq = headquarters(seen, 1)!;
+    const enemy = headquarters(state, 0)!;
+    return reconCommands(seen, 1, hq, enemy, {
+      playerId: 1,
+      tick: state.tick,
+    });
+  };
+
+  it("sends one legal pass toward the enemy while it has not found their headquarters", () => {
+    const state = midgame();
+    const [command] = decide(state);
+    expect(command).toMatchObject({ type: "launch-recon", playerId: 1 });
+    expect(submitCommand(state, command!)).toEqual({ ok: true });
+  });
+
+  it("does not launch in the opening, off its minute, when poor, or once it has found the enemy headquarters", () => {
+    const opening = midgame();
+    opening.tick = FIRST_RECON_TICK - RECON_INTERVAL;
+    expect(decide(opening)).toEqual([]);
+    const offMinute = midgame();
+    offMinute.tick += 20;
+    expect(decide(offMinute)).toEqual([]);
+    const poor = midgame();
+    poor.players[1].credits = RECON_COST + RECON_RESERVE - 1;
+    expect(decide(poor)).toEqual([]);
+    const found = midgame();
+    found.explored[1].fill(1);
+    expect(decide(found)).toEqual([]);
+  });
+
+  it.each(["normal", "hard"] as const)(
+    "every recon launch in a full %s computer match is accepted",
+    (difficulty) => {
+      const state = createGame(undefined, undefined, undefined, difficulty);
+      const ai = new SkirmishOpponent();
+      let launches = 0;
+      for (let i = 0; i < 9000 && state.outcome === "playing"; i++) {
+        for (const playerId of [0, 1] as const)
+          for (const command of ai.commands(state, playerId)) {
+            const result = submitCommand(state, command);
+            if (command.type === "launch-recon") {
+              expect(result).toEqual({ ok: true });
+              launches++;
+            }
+          }
+        step(state);
+      }
+      expect(launches).toBeGreaterThan(0);
+    },
+  );
+});

@@ -54,6 +54,8 @@ export type BattleEvent = {
         | "crystal-pickup"
         | "airstrike-impact"
         | "drone-launch"
+        | "recon-launch"
+        | "recon-down"
         | "strike-drone-impact"
         | "drone-down"
         | "intercept"
@@ -116,9 +118,36 @@ export interface SupplyDrop {
   progress: number;
 }
 
+/** A waypoint of a recon drone's route. */
+export interface RouteTile {
+  tileX: number;
+  tileY: number;
+}
+
+/**
+ * A recon drone (#370) flying one pass along its route. `leg` is the index of
+ * the waypoint it is flying to; it is removed at the last waypoint or at
+ * `endTick`, whichever comes first.
+ */
+export interface ReconFlight {
+  /** Unique within the match, taken from the entity id sequence. */
+  id: number;
+  owner: PlayerId;
+  headquartersId: number;
+  /** Current position, in world units. */
+  x: number;
+  y: number;
+  route: RouteTile[];
+  leg: number;
+  health: number;
+  launchTick: number;
+  endTick: number;
+}
+
 export interface GameState {
   airstrikes: AirstrikeFlight[];
   drones: DroneFlight[];
+  recons: ReconFlight[];
   mines: CrystalMine[];
   /**
    * Each player's explored tiles, row-major like `map.terrain`: 1 once any of

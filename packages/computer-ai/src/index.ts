@@ -20,6 +20,7 @@ import {
   walkable,
 } from "@bac/simulation";
 import { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
+import { reconCommands } from "./recon-route";
 import { DIFFICULTY_PROFILES } from "./profiles";
 import { planHeadquartersProduction } from "./production";
 import { findHomeThreat, planHardCombatOrders } from "./raids";
@@ -27,6 +28,7 @@ import { assessEnemyTurtle } from "./siege";
 import { planBuildingRepairs, planTurretBuild } from "./turrets";
 
 export { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
+export { FIRST_RECON_TICK, reconCommands, reconRoute } from "./recon-route";
 import { supplyDropCommands } from "./supply-drops";
 import { navyPlan } from "./navy";
 import {
@@ -287,6 +289,7 @@ function normalCommands(
       destination: target,
     });
   result.push(...droneCommands(seen, playerId, hq, base));
+  result.push(...reconCommands(seen, playerId, hq, enemy, base));
   if (!threat) result.push(...supplyDropCommands(seen, playerId, fighters));
   for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
     const deposit = seen.map.deposits
@@ -459,6 +462,7 @@ export class SkirmishOpponent implements OpponentStrategy {
       }
     }
     result.push(...droneCommands(seen, playerId, hq, base));
+    result.push(...reconCommands(seen, playerId, hq, enemy, base));
     return result;
   }
 }

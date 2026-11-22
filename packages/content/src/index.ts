@@ -59,6 +59,7 @@ export {
 export * from "./rules";
 export * from "./airstrikes";
 export * from "./drones";
+export * from "./recon";
 export * from "./buildings";
 export * from "./healing";
 export * from "./targets";

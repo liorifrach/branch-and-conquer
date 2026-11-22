@@ -14,6 +14,7 @@ import { revealVision, unexplored } from "./systems/vision";
 import { DEFINITIONS } from "@bac/content";
 import { restoreResearch } from "./research";
 import { restoreDrones } from "./systems/drones";
+import { restoreRecons } from "./systems/recon";
 import { restoreSurvival } from "./systems/survival";
 import { restoreSupplyDrop } from "./systems/supply-drops";
 import { inVantageBuildRadius } from "./topography";
@@ -222,6 +223,7 @@ export function restore(snapshot: string): GameState {
     throw new Error("Invalid explored tiles");
   restoreResearch(state);
   restoreDrones(state);
+  restoreRecons(state);
   restoreSurvival(state);
   restoreSupplyDrop(state);
   return state;
