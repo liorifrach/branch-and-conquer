@@ -20,6 +20,8 @@ import {
   HEALERS,
   isBuildingKind,
   isConstructibleKind,
+  TUNNEL_TILE_COST,
+  TUNNEL_BUILD_TICKS_PER_TILE,
   WEAPON_LABELS,
 } from "@bac/content";
 import { canTarget } from "@bac/simulation";
@@ -233,7 +235,18 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   // How far it reveals the battlefield through the fog of war.
   details.push({ label: "Sight", value: tiles(def.vision) });
   if (def.cost > 0) headline.push({ label: "Cost", value: `◆ ${def.cost}` });
-  if (def.buildTicks > 0)
+  if (kind === "tunnel-entrance") {
+    headline.push({
+      label: "Cost",
+      value: `${TUNNEL_TILE_COST} credits / underground block`,
+    });
+    details.push({
+      label: "Build time",
+      value: `${seconds(TUNNEL_BUILD_TICKS_PER_TILE)} / underground block`,
+    });
+    note =
+      "Both entrances share the route's construction time and remain protected from enemy attacks until both finish. Either side's Sentinels and Medics can then enter.";
+  } else if (def.buildTicks > 0)
     details.push({ label: "Build time", value: seconds(def.buildTicks) });
   if (isBuildingKind(kind))
     details.push({ label: "Footprint", value: footprint(FOOTPRINT[kind]) });

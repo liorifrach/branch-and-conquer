@@ -101,7 +101,7 @@ describe("land/air targeting rebalance (#429)", () => {
           const res = attack(state, unit, flyer);
           expect(res, `${attackerKind} vs ${airKind}`).toEqual({
             ok: false,
-            reason: targetLayerRefusal(flyer),
+            reason: targetLayerRefusal([unit], flyer),
           });
           expect(res.ok ? "" : res.reason).toBe(
             "Selected units cannot attack air targets.",

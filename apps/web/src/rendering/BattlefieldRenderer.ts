@@ -23,6 +23,7 @@ import { hoveredTile, placingBuilding } from "../input/building";
 import { hoveredClearTile, targetingClearObstacle } from "../input/clearing";
 import { isClearableTile } from "@bac/simulation";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
+import { drawTunnels, drawTunnelPreview } from "./tunnels";
 import { targetingAirstrike } from "../input/airstrike";
 import { targetingDrone } from "../input/drone";
 import { onSettingsChange, settings, type TerrainStyle } from "../settings";
@@ -133,6 +134,8 @@ export class BattlefieldRenderer {
       );
     }
     drawMines(g, state.mines);
+    drawTunnels(g, state, view.selected);
+    drawTunnelPreview(g, state);
     drawSupplyDrop(g, state);
     const placing = placingBuilding();
     if (placing) drawPlacementPreview(g, state, placing, hoveredTile());

@@ -55,5 +55,5 @@ export function planEnemyClick(
   if (refusal && !refusal.ok) return { type: "refuse", reason: refusal.reason };
   if (armed.every((unit) => DEFINITIONS[unit.kind].behavior === "intercept"))
     return { type: "refuse" };
-  return { type: "refuse", reason: targetLayerRefusal(target) };
+  return { type: "refuse", reason: targetLayerRefusal(armed, target) };
 }

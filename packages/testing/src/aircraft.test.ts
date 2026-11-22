@@ -858,6 +858,8 @@ describe("snapshots and replay", () => {
  * for lack of a path) gets caught at the merge instead of in play.
  */
 const COMMAND_FOR_FLYERS: Record<GameCommand["type"], string> = {
+  "enter-tunnel": "n/a: surface Sentinels and Medics only",
+  "build-tunnel": "n/a: shared structures",
   move: "every-order test",
   "attack-move": "every-order test",
   patrol: "every-order test",
@@ -883,6 +885,7 @@ const COMMAND_FOR_FLYERS: Record<GameCommand["type"], string> = {
   research: "n/a: headquarters",
 };
 const ORDER_FOR_FLYERS: Record<Order["type"], string> = {
+  "enter-tunnel": "n/a: surface Sentinels and Medics only",
   clear: "n/a: Bulldozer only",
   idle: "every-order test",
   move: "every-order test",
