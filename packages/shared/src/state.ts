@@ -1,6 +1,7 @@
 import type { PlayerId, Point, Battlefield } from "./world";
 import type { Entity, EntityKind } from "./entities";
 import type { GameCommand } from "./commands";
+import type { TunnelConnection } from "./tunnels";
 
 /** How a match is played; a skirmish is the default. */
 export type GameMode = "skirmish" | "survival";
@@ -20,9 +21,15 @@ export interface PlayerState {
    * effect. A missing key means the upgrade has not been bought.
    */
   upgrades: Partial<Record<UpgradeKind, number>>;
+  /** Strike drones ready to launch (#159). */
+  drones: number;
+  /** Tick at which the next drone is earned while below the maximum. */
+  nextDroneTick: number;
 }
 
 export type BattleEvent = {
+  /** Present for underground events; never drawn as surface gunfire. */
+  tunnelId?: number;
   tick: number;
   /** Captured on the damage tick. Older snapshots have position-only shots. */
   hit?: {
@@ -49,16 +56,29 @@ export type BattleEvent = {
         | "produced"
         | "crystal-pickup"
         | "airstrike-impact"
+        | "drone-launch"
+        | "strike-drone-impact"
+        | "drone-down"
+        | "intercept"
         | "drone-impact"
         | "drone-splash-hit"
         | "splash-hit"
         | "wreck-impact"
         | "heal"
-        | "heal-pulse";
+        | "heal-pulse"
+        | "base-blast"
+        | "clear-unreachable"
+        | "obstacle-cleared";
     }
 );
 
 export interface CrystalMine {
+  owner: PlayerId;
+  tileX: number;
+  tileY: number;
+}
+
+export interface Trench {
   owner: PlayerId;
   tileX: number;
   tileY: number;
@@ -70,6 +90,42 @@ export interface AirstrikeFlight {
   tileX: number;
   tileY: number;
   startTick: number;
+}
+
+export type CableCarStation = 0 | 1;
+
+export interface CableCarState {
+  station: CableCarStation;
+  boardingSince?: number;
+  journey?: {
+    destination: CableCarStation;
+    startedAt: number;
+    arrivesAt: number;
+    passengers: Entity[];
+  };
+}
+
+/** A strike drone in flight from its headquarters to a target tile. */
+export interface DroneFlight {
+  /** Unique within the match, taken from the entity id sequence. */
+  id: number;
+  owner: PlayerId;
+  headquartersId: number;
+  /** Current position, in world units. */
+  x: number;
+  y: number;
+  tileX: number;
+  tileY: number;
+  health: number;
+  launchTick: number;
+}
+
+export const DIFFICULTIES = ["normal", "hard"] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
+export const DEFAULT_DIFFICULTY: Difficulty = "normal";
+
+export function isDifficulty(value: unknown): value is Difficulty {
+  return value === "normal" || value === "hard";
 }
 
 /**
@@ -89,6 +145,17 @@ export interface FallingWreck {
 }
 
 /**
+ * A player's once-per-match Base Blast. It stays in the state after it
+ * detonates, so a player who used it can't start another.
+ */
+export interface BaseBlast {
+  owner: PlayerId;
+  headquartersId: number;
+  /** Tick of the command that started the charge. */
+  startTick: number;
+}
+
+/**
  * An announced or landed supply crate. `holder` is the side that alone has
  * combat units within the capture radius, and `progress` counts its
  * consecutive holding ticks.
@@ -102,9 +169,14 @@ export interface SupplyDrop {
 }
 
 export interface GameState {
+  tunnels: TunnelConnection[];
+  cableCar?: CableCarState;
   airstrikes: AirstrikeFlight[];
   wrecks: FallingWreck[];
+  baseBlasts: BaseBlast[];
+  drones: DroneFlight[];
   mines: CrystalMine[];
+  trenches: Trench[];
   /**
    * Each player's explored tiles, row-major like `map.terrain`: 1 once any of
    * the player's entities has seen the tile. Exploration is permanent.
@@ -113,6 +185,7 @@ export interface GameState {
   supplyDrop: SupplyDrop | null;
   version: 1;
   seed: number;
+  difficulty: Difficulty;
   randomState: number;
   tick: number;
   nextId: number;

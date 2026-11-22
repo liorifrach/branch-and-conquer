@@ -19,12 +19,16 @@ import helicopter1 from "./attack-helicopter-1.png";
 import tank1 from "./tank-1.png";
 import medic0 from "./medic-0.png";
 import medic1 from "./medic-1.png";
+import rpgSoldier0 from "./rpg-soldier-0.png";
+import rpgSoldier1 from "./rpg-soldier-1.png";
 import gunboat0 from "./gunboat-0.png";
 import gunboat1 from "./gunboat-1.png";
 import port0 from "./port-0.png";
 import port1 from "./port-1.png";
 import terrain from "./terrain.png";
 import mossRocks from "./moss-rocks.png";
+import strikeDrone0 from "./drone-0.png";
+import strikeDrone1 from "./drone-1.png";
 
 /**
  * Pre-rendered 3D sprites. Sheets are baked offline by tools/sprite-baker from
@@ -111,6 +115,16 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     origin: { x: 0.5, y: 0.699 },
     height: 37,
   },
+  // The Sentinel's model carrying the rocket launcher; same camera and pose.
+  "rpg-soldier": {
+    urls: { 0: rpgSoldier0, 1: rpgSoldier1 },
+    frame: 96,
+    directional: true,
+    standing: true,
+    displaySize: 80,
+    origin: { x: 0.5, y: 0.699 },
+    height: 37,
+  },
   harvester: {
     urls: { 0: harvester0, 1: harvester1 },
     frame: 80,
@@ -152,15 +166,19 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
   },
   headquarters: {
     urls: { 0: headquarters0, 1: headquarters1 },
-    frame: 256,
+    frame: 368,
     directional: false,
     standing: false,
-    displaySize: 236,
-    // A little above the baker's origin, so the walls sit on the base pad.
-    origin: { x: 0.5, y: 0.64 },
-    height: 124,
-    // The tank on top rises about 136 pixels above the position at zoom 1,
-    // twice the hit radius, so clicks on it are tested against the sprite.
+    // The army compound (#316) is drawn larger than the 3×3 footprint: its
+    // sandbag ring and outbuildings stand on the army yard around it.
+    displaySize: 339,
+    // A little above the baker's origin (0.593), so the bunker sits on the
+    // footprint's centre.
+    origin: { x: 0.5, y: 0.599 },
+    // The bar sits above the bunker's radar, about 95 pixels above the position
+    // at zoom 1.
+    height: 95,
+    // Clicks anywhere on the drawn compound are tested against the sprite.
     silhouette: true,
   },
 };
@@ -197,13 +215,35 @@ export const TERRAIN_SHEET = {
   displaySize: 84,
   origin: { x: 0.5, y: 0.619 },
   frames: {
+    rocks: [0, 1, 2, 3],
     largeCrystals: [4, 5],
     smallCrystals: [6, 7],
   },
   depletedOffset: 4,
 } as const;
 
+/**
+ * The strike drone (#159), baked from a model built in code
+ * (tools/sprite-baker/procedural.js). Not an entity: drawn while in flight.
+ */
+export const DRONE_SHEET = {
+  urls: { 0: strikeDrone0, 1: strikeDrone1 } as Record<PlayerId, string>,
+  texture: (owner: PlayerId) => `drone-3d-${owner}`,
+  frame: 64,
+  displaySize: 58,
+  origin: { x: 0.5, y: 0.569 },
+} as const;
+
 export function preloadSheets(scene: Phaser.Scene): void {
+  for (const owner of [0, 1] as const)
+    scene.load.spritesheet(
+      DRONE_SHEET.texture(owner),
+      DRONE_SHEET.urls[owner],
+      {
+        frameWidth: DRONE_SHEET.frame,
+        frameHeight: DRONE_SHEET.frame,
+      },
+    );
   for (const [kind, sheet] of Object.entries(SHEETS))
     for (const owner of [0, 1] as const)
       scene.load.spritesheet(

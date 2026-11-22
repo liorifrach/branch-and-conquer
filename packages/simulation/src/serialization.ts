@@ -1,14 +1,23 @@
 import {
+  DEFAULT_DIFFICULTY,
   ELEVATION_VALLEY,
   ELEVATION_PLAIN,
   ELEVATION_HIGH_GROUND,
+  TERRAIN_SPARSE_FOREST,
+  TERRAIN_MUD,
   TILE,
+  isDifficulty,
   type GameState,
 } from "@bac/shared";
+import { trenchSiteCheck } from "./systems/trenches";
 import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, TRENCH_LIMIT } from "@bac/content";
+import { restoreTunnels } from "./tunnels/snapshots";
 import { restoreResearch } from "./research";
+import { restoreCableCar } from "./systems/cable-car";
+import { restoreBaseBlasts } from "./systems/base-blast";
+import { restoreDrones } from "./systems/drones";
 import { restoreSurvival } from "./systems/survival";
 import { restoreSupplyDrop } from "./systems/supply-drops";
 import { restoreWrecks } from "./systems/crashes";
@@ -66,9 +75,48 @@ export function restore(snapshot: string): GameState {
     !Number.isSafeInteger(state.tick)
   )
     throw new Error("Unsupported or invalid snapshot");
+  // Version 1 snapshots made before opponent difficulty existed default to Normal.
+  // A present value must be a valid difficulty; anything else is corrupt.
+  if (!Object.hasOwn(state, "difficulty"))
+    state.difficulty = DEFAULT_DIFFICULTY;
+  else if (!isDifficulty(state.difficulty))
+    throw new Error("Invalid opponent difficulty in snapshot");
+  // The earlier 40×28 terrain prototype used 4 for slow forest and 5 for mud.
+  if (
+    state.map.id === undefined &&
+    state.map.width === 40 &&
+    state.map.height === 28
+  )
+    state.map.terrain = state.map.terrain.map((tile) =>
+      tile === 4 ? TERRAIN_SPARSE_FOREST : tile === 5 ? TERRAIN_MUD : tile,
+    );
   // Version 1 snapshots made before mine placement have no mine list.
   if (!Object.hasOwn(state, "mines")) state.mines = [];
   if (!Array.isArray(state.mines)) throw new Error("Invalid mine list");
+  if (!Object.hasOwn(state, "trenches")) state.trenches = [];
+  if (!Array.isArray(state.trenches)) throw new Error("Invalid trench list");
+  const trenchCounts = [0, 0];
+  const trenchTiles = new Set<number>();
+  for (const trench of state.trenches) {
+    if (
+      !trench ||
+      typeof trench !== "object" ||
+      (trench.owner !== 0 && trench.owner !== 1) ||
+      !Number.isSafeInteger(trench.tileX) ||
+      !Number.isSafeInteger(trench.tileY) ||
+      trench.tileX < 0 ||
+      trench.tileY < 0 ||
+      trench.tileX >= state.map.width ||
+      trench.tileY >= state.map.height
+    )
+      throw new Error("Invalid trench list");
+    const key = trench.tileY * state.map.width + trench.tileX;
+    if (trenchTiles.has(key)) throw new Error("Invalid trench list");
+    trenchTiles.add(key);
+    trenchCounts[trench.owner]!++;
+    if (trenchCounts[trench.owner]! > TRENCH_LIMIT)
+      throw new Error("Invalid trench list");
+  }
   if (!Object.hasOwn(state, "airstrikes")) state.airstrikes = [];
   if (!Array.isArray(state.airstrikes))
     throw new Error("Invalid pending airstrikes");
@@ -125,8 +173,10 @@ export function restore(snapshot: string): GameState {
   state.mines = state.mines.filter(
     (mine) => !inVantageBuildRadius(state, mine.tileX, mine.tileY),
   );
+  restoreCableCar(state);
+  const passengers = state.cableCar?.journey?.passengers ?? [];
   // Version 1 snapshots made before building placement lack construction state.
-  for (const entity of state.entities) {
+  for (const entity of [...state.entities, ...passengers]) {
     if (
       !entity ||
       typeof entity !== "object" ||
@@ -174,8 +224,19 @@ export function restore(snapshot: string): GameState {
       entity.nextHealTick < 0
     )
       throw new Error("Unsupported or invalid snapshot");
+    if (!Object.hasOwn(entity, "clearProgress")) entity.clearProgress = 0;
+    else if (
+      !Number.isSafeInteger(entity.clearProgress) ||
+      entity.clearProgress < 0
+    )
+      throw new Error("Unsupported or invalid snapshot");
+  }
+  for (const trench of state.trenches) {
+    if (!trenchSiteCheck(state, trench.tileX, trench.tileY).ok)
+      throw new Error("Invalid trench site");
   }
   restoreProductionIds(state);
+  restoreTunnels(state);
   for (const player of state.players) player.nextBuildTick ??= 0;
   // Version 1 snapshots made before fog of war have no exploration: start
   // from what each player's entities can see now.
@@ -196,6 +257,8 @@ export function restore(snapshot: string): GameState {
   )
     throw new Error("Invalid explored tiles");
   restoreResearch(state);
+  restoreBaseBlasts(state);
+  restoreDrones(state);
   restoreSurvival(state);
   restoreSupplyDrop(state);
   // After the entities are checked, since a wreck's id may not be a living

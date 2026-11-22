@@ -29,6 +29,7 @@ import {
   submitCommand,
   tileElevation,
 } from "@bac/simulation";
+import { resolveWrecks } from "../../simulation/src/systems/crashes";
 import { exploreAll } from "./explore";
 
 /** Rockets with splash, the crash and its falling wreck (#328). */
@@ -176,6 +177,19 @@ describe("crash and falling wreck", () => {
     expect(outside.health).toBe(outside.maxHealth);
     expect(flyer.health).toBe(flyer.maxHealth);
     expect(s.events.filter((e) => e.type === "wreck-impact")).toHaveLength(1);
+  });
+
+  it("does not hurt an underground traveller beneath it, as for the Base Blast", () => {
+    const { s } = shotDown();
+    const surface = place(s, "soldier", 0, 20, 12);
+    const underground = place(s, "soldier", 0, 20, 12);
+    // Tunnel transit is maintained elsewhere; here only the wreck's rule runs.
+    underground.tunnel = { id: 1, entry: 0, progress: 0 };
+    const landTick = s.wrecks[0]!.landTick;
+    s.tick = landTick;
+    resolveWrecks(s);
+    expect(surface.maxHealth - surface.health).toBe(CRASH.damage);
+    expect(underground.health).toBe(underground.maxHealth);
   });
 
   it("removes what the wreck destroys on the tick it lands", () => {

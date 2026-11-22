@@ -1,4 +1,6 @@
 import type { PlayerId, Point } from "./world";
+import type { TunnelTransit } from "./tunnels";
+import type { CableCarStation } from "./state";
 
 export type EntityKind =
   | "headquarters"
@@ -12,19 +14,26 @@ export type EntityKind =
   | "heavy-harvester"
   | "turret"
   | "sniper-tower"
+  | "tunnel-entrance"
   | "medic"
+  | "bulldozer"
+  | "rpg-soldier"
   | "grenadier"
   | "port"
   | "gunboat";
 
 /** Stationary kinds that occupy tiles and block movement. */
-export type BuildingKind = "headquarters" | "turret" | "sniper-tower" | "port";
+export type BuildingKind =
+  "headquarters" | "turret" | "sniper-tower" | "port" | "tunnel-entrance";
 
 /** Mobile kinds produced at a headquarters or a port (see `producer`). */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;
 
 /** Buildings players can place on the battlefield. */
-export type ConstructibleKind = Exclude<BuildingKind, "headquarters">;
+export type ConstructibleKind = Exclude<
+  BuildingKind,
+  "headquarters" | "tunnel-entrance"
+>;
 
 /** The layer an entity occupies. Ground is the default. */
 export type Layer = "ground" | "air";
@@ -39,7 +48,7 @@ export type Domain = "ground" | "water";
 export type ProducerKind = "headquarters" | "port";
 
 /** How a weapon's shots interact with armor (see `DAMAGE_PERCENT`). */
-export type WeaponClass = "rifle" | "cannon";
+export type WeaponClass = "rifle" | "cannon" | "explosive";
 
 /** How a piece's armor reduces or amplifies incoming shots. */
 export type ArmorClass = "light" | "heavy" | "structure";
@@ -49,7 +58,8 @@ export interface UnitDefinition {
   description: string;
   category: "unit" | "building";
   /** `defense` fires at enemies in range and never moves. */
-  behavior: "combat" | "harvest" | "stationary" | "defense" | "intercept";
+  behavior:
+    "combat" | "harvest" | "stationary" | "defense" | "clear" | "intercept";
   health: number;
   cost: number;
   buildTicks: number;
@@ -130,12 +140,19 @@ export interface QueuedOrder {
 
 export type Order =
   | { type: "idle" }
+  | { type: "enter-tunnel"; entranceId: number }
   | { type: "move" | "attack-move"; destination: Point }
   | { type: "patrol"; origin: Point; destination: Point; returning: boolean }
   | { type: "attack"; targetId: number }
   | { type: "escort"; targetId: number }
+  | {
+      type: "board-cable-car";
+      station: CableCarStation;
+      destination: Point;
+    }
   | { type: "return-cargo"; depositId: number | null }
-  | { type: "harvest"; depositId: number | null };
+  | { type: "harvest"; depositId: number | null }
+  | { type: "clear"; tileX: number; tileY: number };
 
 export interface Production {
   id: number;
@@ -145,6 +162,8 @@ export interface Production {
 }
 
 export interface Entity extends Point {
+  /** Absent on the surface; serializable underground position and destination. */
+  tunnel?: TunnelTransit;
   id: number;
   owner: PlayerId;
   kind: EntityKind;
@@ -174,4 +193,6 @@ export interface Entity extends Point {
   nextRepairTick: number;
   /** First tick at which a healer's pulse may heal this unit again. */
   nextHealTick: number;
+  /** Ticks accumulated toward clearing the current obstacle tile. */
+  clearProgress: number;
 }

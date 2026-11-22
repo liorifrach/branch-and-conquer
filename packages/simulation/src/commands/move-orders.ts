@@ -74,7 +74,7 @@ export function applyMoveOrders(
     const destination: Point = targeted ? command.destination : spread;
     const { tileX, tileY } = tileOf(destination);
     const domain = domainOf(unit.kind);
-    if (isAirborne(unit) || canStand(state, domain, tileX, tileY)) {
+    if (isAirborne(unit) || canStand(state, domain, tileX, tileY, unit)) {
       applyDestination(unit, destination);
       return;
     }
@@ -94,7 +94,7 @@ export function applyMoveOrders(
       else blocked.set(structure, [unit]);
       return;
     }
-    const goal = nearestWalkable(state, destination, domain);
+    const goal = nearestWalkable(state, destination, unit);
     if (goal) applyDestination(unit, goal);
   });
 

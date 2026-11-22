@@ -1,3 +1,4 @@
+import type { TargetRule } from "./targets";
 import { TILE, type EntityKind, type UnitDefinition } from "@bac/shared";
 import { ARMOR_CLASSES, DAMAGE_PERCENT, WEAPON_CLASSES } from "./damage";
 import { HARVEST_AMOUNT } from "./rules";
@@ -66,9 +67,14 @@ export function validateDefinitions(
       definition.health <= 0 ||
       definition.radius <= 0 ||
       !["unit", "building"].includes(definition.category) ||
-      !["combat", "harvest", "stationary", "defense", "intercept"].includes(
-        definition.behavior,
-      )
+      ![
+        "combat",
+        "harvest",
+        "stationary",
+        "defense",
+        "clear",
+        "intercept",
+      ].includes(definition.behavior)
     )
       throw new Error(`Invalid ${kind} definition`);
     if (
@@ -162,6 +168,24 @@ export function validateDefinitions(
       );
     validateCargo(kind, definition);
     validateClasses(kind, definition);
+  }
+}
+
+/** Target rules need a weapon, a reason, and automatic targets the unit may also be ordered to attack. */
+export function validateTargetRules(
+  definitions: Record<EntityKind, UnitDefinition>,
+  rules: Partial<Record<EntityKind, TargetRule>>,
+): void {
+  for (const [kind, rule] of Object.entries(rules)) {
+    if (!rule) continue;
+    if (!(kind in definitions) || definitions[kind as EntityKind].damage <= 0)
+      throw new Error(`Invalid ${kind} target rule: the kind has no weapon`);
+    if (
+      !rule.reason ||
+      !rule.ordered.length ||
+      rule.automatic.some((target) => !rule.ordered.includes(target))
+    )
+      throw new Error(`Invalid ${kind} target rule`);
   }
 }
 

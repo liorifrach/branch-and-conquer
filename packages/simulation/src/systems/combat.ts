@@ -9,7 +9,10 @@ import { canTarget, isAirborne, layerOf } from "../targeting";
 import { move, moveIntoArea } from "./movement";
 import { advancePatrol } from "./patrol";
 import { canObserve } from "../observation";
+import { sameBattlefield } from "../layers";
+import { protectedTunnel } from "../tunnels/protection";
 import { releaseHealPulse, treatWounded } from "./healing";
+import { autoTargetable, orderTargetCheck } from "../target-rules";
 import { explode } from "./splash";
 import { effectiveAttackDamage, effectiveAttackRange } from "../topography";
 import { spotted } from "./siege";
@@ -36,6 +39,8 @@ export function nearestEnemy(
       (e) =>
         e.owner !== entity.owner &&
         e.health > 0 &&
+        sameBattlefield(entity, e) &&
+        !protectedTunnel(state, e) &&
         canTarget(entity, e) &&
         inRange(entity, e, effectiveAttackRange(state, entity, e, range)) &&
         canObserve(state, entity.owner, e) &&
@@ -48,7 +53,8 @@ export function nearestEnemy(
         // ground target that is in range. An explicit attack order still chases.
         (!isAirborne(e) ||
           isAirborne(entity) ||
-          inRange(entity, e, effectiveAttackRange(state, entity, e, weapon))),
+          inRange(entity, e, effectiveAttackRange(state, entity, e, weapon))) &&
+        autoTargetable(entity.kind, e.kind),
     )
     .sort(
       (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
@@ -107,7 +113,8 @@ export function fireShot(
 
 /**
  * The other enemies a splash weapon hits around `target`: on the target's
- * layer, that the weapon can hit, within the splash radius of the target's
+ * layer, that the weapon can hit and that are not protected tunnel
+ * entrances, within the splash radius of the target's
  * centre, nearest first (ties by id, so the choice is deterministic).
  */
 export function splashTargets(
@@ -125,13 +132,19 @@ export function splashTargets(
         e.health > 0 &&
         layerOf(e.kind) === layer &&
         canTarget(attacker, e) &&
+        // An enemy tunnel entrance stays protected until the whole connection
+        // is built; the filter runs before the cap, so it takes no victim slot.
+        !protectedTunnel(state, e) &&
         distance(e, target) <= splash.tileRadius * TILE,
     )
     .sort((a, b) => distance(a, target) - distance(b, target) || a.id - b.id)
     .slice(0, splash.maxTargets);
 }
 
-/** Splash damage: a share of a direct shot, scaled by each victim's armor. */
+/**
+ * Splash damage: a share of a direct shot against that victim, so armor,
+ * shields and the height between shooter and victim apply as for a direct hit.
+ */
 function splashShot(
   state: GameState,
   attacker: Entity,
@@ -140,7 +153,12 @@ function splashShot(
   observer?: DamageObserver,
 ): void {
   for (const victim of splashTargets(state, attacker, target, splash)) {
-    const direct = shotDamage(state, attacker, victim);
+    const direct = effectiveAttackDamage(
+      state,
+      attacker,
+      victim,
+      shotDamage(state, attacker, victim),
+    );
     applyDamage(
       victim,
       Math.max(1, Math.floor((direct * splash.percent + 50) / 100)),
@@ -260,11 +278,14 @@ export function updateCombatUnit(
         entity.order.type === "attack" &&
         e.id === entity.order.targetId &&
         e.owner !== entity.owner &&
+        sameBattlefield(entity, e) &&
+        !protectedTunnel(state, e) &&
         e.health > 0 &&
         canTarget(entity, e) &&
         // A target that moves onto unexplored ground is lost, so an order by
         // id cannot follow an enemy the owner can no longer see.
-        canObserve(state, entity.owner, e),
+        canObserve(state, entity.owner, e) &&
+        orderTargetCheck(entity.kind, e.kind).ok,
     );
     if (!target) setOrder(entity, { type: "idle" });
   } else if (entity.order.type !== "move")
@@ -282,7 +303,9 @@ export function updateCombatUnit(
       entity.order.type === "move" ||
       entity.order.type === "attack-move"
     ) {
-      const result = move(state, entity, entity.order.destination);
+      const result = move(state, entity, entity.order.destination, {
+        settleInCrowd: true,
+      });
       if (result === "arrived" || result === "unreachable")
         advanceMoveOrder(entity);
     }
