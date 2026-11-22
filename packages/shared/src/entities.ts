@@ -41,7 +41,7 @@ export type Domain = "ground" | "water";
 export type ProducerKind = "headquarters" | "port";
 
 /** How a weapon's shots interact with armor (see `DAMAGE_PERCENT`). */
-export type WeaponClass = "rifle" | "cannon";
+export type WeaponClass = "rifle" | "cannon" | "explosive";
 
 /** How a piece's armor reduces or amplifies incoming shots. */
 export type ArmorClass = "light" | "heavy" | "structure";

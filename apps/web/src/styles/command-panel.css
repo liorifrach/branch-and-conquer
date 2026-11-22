@@ -169,7 +169,9 @@
 }
 #place-mine,
 #airstrike,
+#strike-drone,
 #research-sentinel-weapons,
+#base-blast,
 .build-button,
 #cancel-build,
 #repair,
@@ -177,6 +179,48 @@
 #clear-obstacle,
 #sell {
   grid-column: 1 / -1;
+}
+.order-actions #strike-drone {
+  position: relative;
+  flex-wrap: wrap;
+  overflow: hidden;
+}
+.drone-stock {
+  margin-left: auto;
+  padding-left: 8px;
+  white-space: nowrap;
+  color: #cfe7f2;
+}
+.drone-next {
+  flex-basis: 100%;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #b9c8bd;
+  text-align: left;
+}
+.drone-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: #ffffff14;
+}
+#drone-progress-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: #f2c230;
+  transition: width 0.25s linear;
+}
+#drone-progress-fill.full {
+  background: #8fd19a;
+}
+@media (prefers-reduced-motion: reduce) {
+  #drone-progress-fill {
+    transition: none;
+  }
 }
 .order-actions #sell {
   flex-wrap: wrap;
@@ -528,6 +572,17 @@
   line-height: 1.35;
   margin: 0.25rem 0;
   font-variant-numeric: tabular-nums;
+}
+
+/* The emergency Base Blast: red, and brighter once armed for confirmation. */
+.order-actions #base-blast {
+  border-color: #8a3a2e;
+  background: linear-gradient(#4a2a24, #35201b);
+}
+.order-actions #base-blast.armed {
+  border-color: #ff7a5c;
+  background: linear-gradient(#a8382a, #7d2a20);
+  color: #fff4ee;
 }
 
 /* The first time, the Build Port button stands out until it is pressed. */
