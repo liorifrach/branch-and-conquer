@@ -1,12 +1,18 @@
 import type Phaser from "phaser";
 import type { GameState } from "@bac/shared";
 import { entityTexture } from "../art";
-import { DEFINITIONS, domainOf } from "@bac/content";
+import { DEFINITIONS, OBSTACLE_CLEAR_TICKS, domainOf } from "@bac/content";
 import { altitudeOf, PRESENTATION } from "../art/presentation";
 import { droneFlightPose, drawDroneShadow } from "./drone-flight";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
-import { isBuilding } from "@bac/simulation";
+import {
+  entityElevation,
+  isBuilding,
+  maxEffectiveRange,
+  constructionTotal,
+  protectedTunnel,
+} from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
 import { DamageEffects } from "./damage";
 import { activeRifleHits, drawRifleHit, recoil } from "./rifle-hit";
@@ -103,6 +109,10 @@ export class EntityRenderer {
         this.shieldBreakTick.delete(id);
       }
     for (const entity of state.entities) {
+      if (entity.tunnel) {
+        this.sprites.get(entity.id)?.setVisible(false);
+        continue;
+      }
       // Pre-rendered 3D sprites use one frame per direction instead of rotating.
       const sheet = entitySheet(entity.kind);
       let sprite = this.sprites.get(entity.id);
@@ -118,6 +128,7 @@ export class EntityRenderer {
         this.sprites.set(entity.id, sprite);
       }
       const previous = previousPositions.get(entity.id) ?? entity;
+      sprite.setVisible(true);
       const x = (previous.x + (entity.x - previous.x) * interpolation) * scale,
         y = (previous.y + (entity.y - previous.y) * interpolation) * scale;
       const size = sheet?.displaySize ?? PRESENTATION[entity.kind].displaySize;
@@ -174,8 +185,35 @@ export class EntityRenderer {
       drawHealAura(ground, state, entity, x, y, interpolation);
       drawHealerBadge(g, entity, x, y - (sheet ? sheet.height : 20));
       drawBarrel(g, entity, x, y, state.tick);
-      drawConstruction(g, entity, x, y);
+      drawConstruction(
+        g,
+        entity,
+        x,
+        y,
+        entity.construction > 0 ? constructionTotal(state, entity) : undefined,
+      );
+      if (protectedTunnel(state, entity)) {
+        g.lineStyle(2, 0x87c9ef, 0.9);
+        g.strokeEllipse(x, y, 52, 38);
+      }
       drawRepair(g, entity, x, y);
+      if (entity.order.type === "clear" && entity.clearProgress > 0) {
+        const progress = Math.min(
+          1,
+          entity.clearProgress / OBSTACLE_CLEAR_TICKS,
+        );
+        const barW = 36;
+        g.fillStyle(0x141b19, 0.85);
+        g.fillRect(x - barW / 2 - 1, y - 34, barW + 2, 6);
+        g.fillStyle(0xf0b842, 0.95);
+        g.fillRect(x - barW / 2, y - 33, Math.round(barW * progress), 4);
+        // Subtle dust pulse at the front blade while pushing rock.
+        const bladeX = x + Math.cos(entity.facing) * 20;
+        const bladeY = y + Math.sin(entity.facing) * 20;
+        const pulse = (state.tick % 8) / 8;
+        g.fillStyle(0xc8ba9c, 0.45 * (1 - pulse));
+        g.fillCircle(bladeX, bladeY, 4 + pulse * 6);
+      }
       this.damage.draw(sprite, entity, x, y, state.tick + interpolation);
       const selected = selectedIds.includes(entity.id);
       const radius = PRESENTATION[entity.kind].selectionRadius;
@@ -242,6 +280,15 @@ export class EntityRenderer {
           // Join the ground ring to the raised body.
           g.lineStyle(1, 0xbad787, 0.5);
           g.lineBetween(x, ringY, x, y - lift);
+        }
+        const baseRange = DEFINITIONS[entity.kind].range;
+        if (baseRange > 0 && entityElevation(state, entity) > 0) {
+          ground.lineStyle(1, 0xd8ec9c, 0.34);
+          ground.strokeCircle(
+            x,
+            y,
+            maxEffectiveRange(state, entity, baseRange) * scale,
+          );
         }
         if (
           entity.order.type === "move" ||

@@ -17,6 +17,8 @@ export const MODELS = {
     "e96fe8a4e62d7762744023ee3e50e482ede43706e0bb7163ef2d730be5db7c89",
   soldier: "d1395255f7cfa8f766369e37e724fa44e2895a46a719d17f720c9c78b014a901",
   harvester: "45851ac7cb29e01f68b6d70b1bb14767ba6ea0920c2eae6b4a19fcea57d1f805",
+  // Not drawn since #316 (the headquarters is built in compound.js); kept
+  // with its attribution in models/README.md.
   headquarters:
     "d1bb55a3c13c1d10d67449e5562d8dcadffcf48cd661961f3850b6910fb6ddc7",
   "crystal-big":
@@ -78,12 +80,16 @@ const SOLDIER_WEAPONS = [
  *   `colors`: fixed colors for named materials, the same for both teams.
  * - `ring`, `shadow`: radii in pixels of the team ring and the ground shadow.
  * Frame fields:
- * - `model`: file in models/ without the extension (see modelFile).
+ * - `model`: file in models/ without the extension (see modelFile); or
+ *   `build`: a model built in code (BUILDS in bake.js) instead.
  * - `fit`: "height" scales the model to `size` units tall and keeps its own
  *   origin; "footprint" scales its longest side to `size` and centers it.
  * - `facing`: screen angle the model's front points at; `forward`: extra yaw
  *   if the model's front is not +Z; `yaw`: a fixed yaw instead of `facing`.
  * - `pose`: animation clip and moment (0..1); `hide`: node names not drawn.
+ * - `replace`: one or more `{ node, with, offset }`: draws the prop `with`
+ *   from props.js in place of the model's part `node` (hidden), on the same
+ *   bone, shifted by `offset` ([x, y, z] in that node's units).
  * - `drill`: mounts the mining drill from drill.js on the model's front (+Z).
  * - `recolor`: "green", "depleted", "armored" or "stone", applied to the rendered
  *   pixels.
@@ -150,6 +156,29 @@ export const SHEETS = {
       hide: ["AK", ...SOLDIER_WEAPONS.filter((name) => name !== "Pistol")],
     }),
   },
+  // The Sentinel's model and pose with an RPG-7 resting on the right
+  // shoulder instead of the rifle and a team-colored bandana instead of the
+  // helmet (both built in props.js).
+  "rpg-soldier": {
+    frame: 96,
+    half: 0.72,
+    lookAt: 0.5,
+    teams: true,
+    paint: "Character_Main",
+    ring: 17,
+    shadow: 19,
+    frames: directions({
+      model: "soldier",
+      fit: "height",
+      size: 1,
+      pose: { clip: "Idle_Shoot", time: 0 },
+      hide: ["AK", ...SOLDIER_WEAPONS],
+      replace: [
+        { node: "RocketLauncher", with: "rpg7", offset: [-3.1, 1.9, 0.8] },
+        { node: "Head", with: "bandana" },
+      ],
+    }),
+  },
   harvester: {
     frame: 80,
     half: 0.72,
@@ -159,6 +188,18 @@ export const SHEETS = {
     ring: 20,
     shadow: 22,
     frames: directions({ model: "harvester", fit: "footprint", size: 0.95 }),
+  },
+  // The strike drone (#159), built in code (procedural.js). No ring or
+  // shadow: the game draws its shadow on the ground below its flight height.
+  drone: {
+    frame: 64,
+    half: 0.62,
+    lookAt: 0.15,
+    teams: true,
+    paint: "Drone_Paint",
+    ring: 0,
+    shadow: 0,
+    frames: directions({ procedural: "drone", fit: "footprint", size: 1 }),
   },
   // The Harvester's model as the Harvester 3000 Pro Max (#251): larger, with
   // darker armor plating, a stronger team tint and a big drill on the front.
@@ -190,14 +231,19 @@ export const SHEETS = {
     frames: directions({ model: "tank", fit: "footprint", size: 1.05 }),
   },
   headquarters: {
-    frame: 256,
-    half: 0.9,
-    lookAt: 0.55,
+    frame: 368,
+    half: 1.3,
+    lookAt: 0.42,
     teams: true,
-    paint: "Blue",
+    paint: "TeamPaint",
     ring: 0,
-    shadow: 72,
-    frames: [{ model: "headquarters", fit: "footprint", size: 1.1, yaw: 0.6 }],
+    shadow: 0,
+    // The fortified army compound from compound.js (#316). It is drawn larger
+    // than the 3×3 footprint: the sandbag ring and outbuildings stand on the
+    // army yard the game draws around it.
+    frames: [
+      { build: "army-headquarters", fit: "footprint", size: 1.45, yaw: 0 },
+    ],
   },
   // A ship is drawn with its bow towards the heading; its foam ring stands in
   // for the contact shadow, so there is no ring or shadow of the baker's own.

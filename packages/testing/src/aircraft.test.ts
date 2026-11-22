@@ -839,6 +839,8 @@ describe("snapshots and replay", () => {
  * for lack of a path) gets caught at the merge instead of in play.
  */
 const COMMAND_FOR_FLYERS: Record<GameCommand["type"], string> = {
+  "enter-tunnel": "n/a: surface Sentinels and Medics only",
+  "build-tunnel": "n/a: shared structures",
   move: "every-order test",
   "attack-move": "every-order test",
   patrol: "every-order test",
@@ -848,10 +850,15 @@ const COMMAND_FOR_FLYERS: Record<GameCommand["type"], string> = {
   produce: "production tests",
   cancel: "n/a: production queue",
   "set-rally": "rally tests",
+  "clear-obstacle": "n/a: Bulldozer only",
   "place-mine": "n/a: Sentinel only",
   airstrike: "n/a: headquarters ability",
+  "base-blast":
+    "n/a: headquarters ability; it hits every unit in its zone, a flyer too",
+  "launch-drone": "n/a: headquarters ability",
   harvest: "n/a: Harvester only",
   "return-cargo": "n/a: Harvester only",
+  "board-cable-car": "n/a: Infantry only",
   sell: "n/a: structures and idle units, no layer rule",
   build: "n/a: structures",
   "cancel-build": "n/a: structures",
@@ -859,6 +866,8 @@ const COMMAND_FOR_FLYERS: Record<GameCommand["type"], string> = {
   research: "n/a: headquarters",
 };
 const ORDER_FOR_FLYERS: Record<Order["type"], string> = {
+  "enter-tunnel": "n/a: surface Sentinels and Medics only",
+  clear: "n/a: Bulldozer only",
   idle: "every-order test",
   move: "every-order test",
   "attack-move": "every-order test",
@@ -867,6 +876,7 @@ const ORDER_FOR_FLYERS: Record<Order["type"], string> = {
   escort: "every-order test",
   harvest: "n/a: Harvester only",
   "return-cargo": "n/a: Harvester only",
+  "board-cable-car": "n/a: Infantry only",
 };
 
 describe("every order, given to an Aircraft", () => {

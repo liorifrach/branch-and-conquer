@@ -1,4 +1,6 @@
 import { TILE, type Battlefield, type BattlefieldId } from "@bac/shared";
+import { createBattlefield } from "./verdant-divide";
+import { TERRAIN_BRIDGE } from "./terrain";
 import { FOOTPRINT } from "../buildings";
 import { BATTLEFIELDS, DEFAULT_BATTLEFIELD } from "./index";
 
@@ -38,6 +40,12 @@ const LAYOUTS: Record<BattlefieldId, SupplyLayout> = {
   // way round for (22,22).
   "copper-spring": {
     centre: { tileX: 17, tileY: 5 },
+    band: { minTileX: 11, maxTileX: 28 },
+    headquartersDistance: 10,
+  },
+  // The first crate alternates between two open banks beyond the frozen lake.
+  "alpine-spring": {
+    centre: { tileX: 21, tileY: 5 },
     band: { minTileX: 11, maxTileX: 28 },
     headquartersDistance: 10,
   },
@@ -146,6 +154,26 @@ export const SUPPLY_SITES: Readonly<
     }),
   ) as Record<BattlefieldId, SupplySites>,
 );
+
+/** Pre-topography saves keep the crate schedule recorded on their original map. */
+export const LEGACY_VERDANT_SUPPLY_REGION = freeze(
+  supplyRegion(createBattlefield(false, false)),
+);
+
+const flatChannelRegion = freeze(supplyRegion(createBattlefield(false, true)));
+const preChannelHillRegion = freeze(
+  supplyRegion(createBattlefield(true, false)),
+);
+
+/** The permanent crossing at (22,16) distinguishes snapshots from before the canals joined the river. */
+export function verdantSupplyRegion(map: Battlefield) {
+  const hasChannels = map.terrain[16 * map.width + 22] === TERRAIN_BRIDGE;
+  if (!map.vantagePoints?.length)
+    return hasChannels ? flatChannelRegion : LEGACY_VERDANT_SUPPLY_REGION;
+  return hasChannels
+    ? SUPPLY_SITES["verdant-divide"].region
+    : preChannelHillRegion;
+}
 
 /** Verdant Divide's values, kept by name for the existing tests and docs. */
 export const VERDANT_DIVIDE_HEADQUARTERS_TILES =

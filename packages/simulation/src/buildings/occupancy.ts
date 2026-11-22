@@ -21,7 +21,7 @@ export function isUnit(entity: Entity): boolean {
  * it.
  */
 export function isGroundUnit(entity: Entity): boolean {
-  return isUnit(entity) && !isAirborne(entity);
+  return isUnit(entity) && !entity.tunnel && !isAirborne(entity);
 }
 
 /** The tile containing an entity or a world point. */
@@ -50,6 +50,7 @@ export function footprintCovers(
  * splash damage) use this so multi-tile buildings are hit on every tile.
  */
 export function occupiesTile(entity: Entity, x: number, y: number): boolean {
+  if (entity.tunnel) return false;
   if (isBuilding(entity)) return footprintCovers(entity, x, y);
   const tile = tileOf(entity);
   return tile.tileX === x && tile.tileY === y;

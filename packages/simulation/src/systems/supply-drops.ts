@@ -39,7 +39,11 @@ function ringPresence(
   const limit = SUPPLY_DROP.radius * SUPPLY_DROP.radius;
   const present: [boolean, boolean] = [false, false];
   for (const entity of state.entities) {
-    if (entity.health <= 0 || DEFINITIONS[entity.kind].behavior !== "combat")
+    if (
+      entity.health <= 0 ||
+      entity.tunnel ||
+      DEFINITIONS[entity.kind].behavior !== "combat"
+    )
       continue;
     const dx = entity.x - centre.x,
       dy = entity.y - centre.y;
@@ -71,11 +75,7 @@ export function resolveSupplyDrops(state: GameState): void {
   }
   if (!drop && announces(tick)) {
     const landTick = tick + SUPPLY_DROP.noticeTicks;
-    const site = supplyDropSite(
-      state.seed,
-      dropIndex(landTick),
-      state.map.id ?? DEFAULT_BATTLEFIELD,
-    );
+    const site = supplyDropSite(state.seed, dropIndex(landTick), state.map);
     state.supplyDrop = drop = {
       tileX: site.tileX,
       tileY: site.tileY,
@@ -171,11 +171,7 @@ export function restoreSupplyDrop(state: GameState): void {
     // The site is a hash of the seed, so it must be a seed `createGame` sets.
     const seed: unknown = state.seed;
     if (!whole(seed) || seed > 0xffffffff) return false;
-    const site = supplyDropSite(
-      seed,
-      dropIndex(landTick),
-      battlefield as keyof typeof SUPPLY_SITES,
-    );
+    const site = supplyDropSite(seed, dropIndex(landTick), state.map);
     return site.tileX === tileX && site.tileY === tileY;
   };
   if (

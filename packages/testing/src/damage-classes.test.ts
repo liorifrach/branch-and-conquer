@@ -58,13 +58,17 @@ const EXPECTED_CLASSES: Record<
   soldier: { weapon: "rifle", armor: "light" },
   "shielded-sentinel": { weapon: "rifle", armor: "light" },
   medic: { weapon: "rifle", armor: "light" },
+  "rpg-soldier": { weapon: "cannon", armor: "light" },
+  grenadier: { weapon: "explosive", armor: "light" },
   harvester: { weapon: null, armor: "light" },
+  bulldozer: { weapon: null, armor: "heavy" },
   "heavy-harvester": { weapon: null, armor: "heavy" },
   tank: { weapon: "cannon", armor: "heavy" },
   artillery: { weapon: "cannon", armor: "light" },
   aircraft: { weapon: "rifle", armor: "light" },
   turret: { weapon: "rifle", armor: "structure" },
   "sniper-tower": { weapon: "cannon", armor: "structure" },
+  "tunnel-entrance": { weapon: null, armor: "structure" },
   headquarters: { weapon: null, armor: "structure" },
   port: { weapon: null, armor: "structure" },
   gunboat: { weapon: "cannon", armor: "light" },
@@ -73,6 +77,7 @@ const EXPECTED_CLASSES: Record<
 const EXPECTED_PERCENT: Record<WeaponClass, Record<ArmorClass, number>> = {
   rifle: { light: 100, heavy: 50, structure: 100 },
   cannon: { light: 100, heavy: 125, structure: 100 },
+  explosive: { light: 100, heavy: 50, structure: 100 },
 };
 
 /** Only both headquarters remain, far out of every fixture's reach. */
@@ -191,12 +196,16 @@ describe("armor and damage types: content", () => {
   it("defines one frozen integer percentage table with the approved values", () => {
     expect(DAMAGE_PERCENT).toEqual(EXPECTED_PERCENT);
     expect(Object.isFrozen(DAMAGE_PERCENT)).toBe(true);
-    for (const weapon of ["rifle", "cannon"] as const)
+    for (const weapon of ["rifle", "cannon", "explosive"] as const)
       expect(Object.isFrozen(DAMAGE_PERCENT[weapon])).toBe(true);
   });
 
   it("names every class for players", () => {
-    expect(WEAPON_LABELS).toEqual({ rifle: "Rifle", cannon: "Cannon" });
+    expect(WEAPON_LABELS).toEqual({
+      rifle: "Rifle",
+      cannon: "Cannon",
+      explosive: "Explosive",
+    });
     expect(ARMOR_LABELS).toEqual({
       light: "Light",
       heavy: "Heavy",
@@ -221,6 +230,7 @@ describe("armor and damage types: content", () => {
       Object.fromEntries(KINDS.map((k) => [k, stats(DEFINITIONS[k])])),
     ).toEqual({
       headquarters: [2400, 0, 0, 0, 0, 0, 0, 0, 1350],
+      "tunnel-entrance": [350, 0, 0, 0, 0, 0, 40, 0, 400],
       soldier: [110, 0, 13, 3000, 15, 90, 100, 85, 185],
       artillery: [240, 0, 100, 32000, 160, 2500, 360, 55, 430],
       aircraft: [90, 0, 10, 2500, 12, 220, 220, 170, 200],
@@ -232,6 +242,9 @@ describe("armor and damage types: content", () => {
       turret: [400, 0, 12, 4000, 10, 270, 240, 0, 450],
       "sniper-tower": [300, 0, 60, 7000, 80, 300, 300, 0, 450],
       medic: [130, 0, 5, 4000, 20, 120, 120, 85, 185],
+      bulldozer: [200, 0, 0, 0, 0, 120, 100, 75, 295],
+      "rpg-soldier": [130, 0, 120, 3700, 60, 150, 120, 75, 185],
+      grenadier: [140, 0, 15, 3000, 20, 150, 120, 80, 185],
       port: [500, 0, 0, 0, 0, 300, 300, 0, 600],
       gunboat: [260, 0, 40, 4000, 30, 250, 300, 60, 420],
     });
