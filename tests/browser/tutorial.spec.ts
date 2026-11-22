@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { TWO_RESTART_BUDGET } from "./keyboard-match";
 import type { Point } from "../../packages/shared/src";
 import {
   TUTORIAL_CREDITS,
@@ -380,12 +381,15 @@ test("always teaches on the default battlefield; a fresh skirmish uses the chose
 test("keeps tutorial-origin results out of personal bests; a fresh skirmish records", async ({
   page,
 }) => {
+  // Four outcomes and repeated renderer restarts need the existing restart budget.
+  test.setTimeout(TWO_RESTART_BUDGET);
   await page.goto("/");
   await page.evaluate(() => localStorage.removeItem("bac-records"));
   const records = () =>
     page.evaluate(() => localStorage.getItem("bac-records"));
   const count = async () => JSON.parse((await records()) ?? "[]").length;
   const note = page.locator("#result-bests-practice");
+  const eyebrow = page.locator("#result-eyebrow");
   /** Staged victory: Red's headquarters falls, and the match ends. */
   const win = async () => {
     await page.evaluate(async () => {
@@ -413,6 +417,7 @@ test("keeps tutorial-origin results out of personal bests; a fresh skirmish reco
   await page.getByRole("button", { name: /^Start skirmish/ }).click();
   await win();
   await expect(note).toBeHidden();
+  await expect(eyebrow).toHaveText("SKIRMISH COMPLETE");
   expect(await count()).toBe(1);
   const ordinary = await records();
 
@@ -437,6 +442,7 @@ test("keeps tutorial-origin results out of personal bests; a fresh skirmish reco
   });
   await win();
   await expect(note).toBeVisible();
+  await expect(eyebrow).toHaveText("PRACTICE MATCH COMPLETE");
   expect(await records()).toBe(ordinary);
 
   // Play again restarts the tutorial; a victory after finishing it and
@@ -449,6 +455,7 @@ test("keeps tutorial-origin results out of personal bests; a fresh skirmish reco
     .click();
   await win();
   await expect(note).toBeVisible();
+  await expect(eyebrow).toHaveText("PRACTICE MATCH COMPLETE");
   expect(await records()).toBe(ordinary);
 
   // A fresh skirmish from the last card records normally again.
@@ -460,5 +467,6 @@ test("keeps tutorial-origin results out of personal bests; a fresh skirmish reco
     .click();
   await win();
   await expect(note).toBeHidden();
+  await expect(eyebrow).toHaveText("SKIRMISH COMPLETE");
   expect(await count()).toBe(2);
 });

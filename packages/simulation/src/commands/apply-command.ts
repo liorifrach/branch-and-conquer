@@ -1,11 +1,14 @@
+import { orderTargetCheck } from "../target-rules";
 import { type Entity, type GameCommand, type GameState } from "@bac/shared";
 import {
   canAttack,
   DEFINITIONS,
   POPULATION_LIMIT,
+  producerKindOf,
   QUEUE_LIMIT,
 } from "@bac/content";
-import { escortTarget, headquarters } from "../entities";
+import { escortTarget } from "../entities";
+import { producerOf, queuedUnits } from "./producers";
 import { setOrder } from "../orders";
 import { applyMoveOrders } from "./move-orders";
 import { applyPatrol } from "./patrol";
@@ -39,16 +42,22 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     command.type === "cancel" ||
     command.type === "reorder-production"
   ) {
-    const hq = headquarters(state, command.playerId);
-    if (!hq || hq.id !== command.headquartersId) return;
+    // Production belongs to a headquarters or a port.
+    const hq = producerOf(state, command.playerId, command.headquartersId);
+    if (!hq) return;
+
     if (command.type === "reorder-production") {
+      // Reordering currently applies only to headquarters production.
+      if (hq.kind !== "headquarters") return;
+
       const index = hq.queue.findIndex(
         (item) => item.id === command.productionId,
       );
       const adjacent = hq.queue.findIndex(
         (item) => item.id === command.adjacentId,
       );
-      // Recheck when applied: an earlier command may have changed this queue.
+
+      // Recheck adjacency at execution time to reject stale commands.
       if (
         index < 1 ||
         adjacent < 1 ||
@@ -58,6 +67,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
         )
       )
         return;
+
       [hq.queue[index], hq.queue[adjacent]] = [
         hq.queue[adjacent]!,
         hq.queue[index]!,
@@ -75,13 +85,14 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       return;
     }
     const def = DEFINITIONS[command.kind];
+    if (producerKindOf(command.kind) !== hq.kind) return;
     const population = state.entities.filter(
       (e) => e.owner === command.playerId && isUnit(e),
     ).length;
     if (
       state.players[command.playerId].credits < def.cost ||
       hq.queue.length >= QUEUE_LIMIT ||
-      population + hq.queue.length >= POPULATION_LIMIT
+      population + queuedUnits(state, command.playerId) >= POPULATION_LIMIT
     )
       return;
     state.players[command.playerId].credits -= def.cost;
@@ -114,7 +125,14 @@ export function applyCommand(state: GameState, command: GameCommand): void {
         break;
       case "attack": {
         const target = state.entities.find((e) => e.id === command.targetId);
-        if (canAttack(entity.kind) && (!target || canTarget(entity, target)))
+        // The layer rule (#131) and a restricted weapon's target rule both
+        // have to allow the target.
+        if (
+          canAttack(entity.kind) &&
+          (!target ||
+            (canTarget(entity, target) &&
+              orderTargetCheck(entity.kind, target.kind).ok))
+        )
           setOrder(entity, { type: "attack", targetId: command.targetId });
         break;
       }

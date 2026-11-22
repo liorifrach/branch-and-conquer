@@ -1,12 +1,11 @@
 import type { BattleScene } from "../game/BattleScene";
-import { headquarters } from "@bac/simulation";
 import { UNIT_KINDS } from "@bac/content";
 import { view, issue } from "../game/session";
 import { toggleAirstrike } from "../input/airstrike";
 import { guardStaleFocus } from "../input/focused-control";
 import { toggleAttackMove } from "../input/attack-move";
 import { togglePatrol } from "../input/patrol";
-import { produceUnit } from "../input/production";
+import { activeProducer, produceUnit } from "../input/production";
 import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
 import { bindBuildButtons } from "./build-buttons";
@@ -22,6 +21,7 @@ import { bindControlHint } from "./control-hint";
 import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
+import { bindEventFeed } from "./event-feed-panel";
 import { bindRestartConfirmation } from "./restart-confirmation";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
@@ -33,6 +33,7 @@ export function bindControls(battle: BattleScene): void {
   bindControlHint();
   bindMainMenu(battle);
   bindIdleHarvestersButton(() => battle.camera);
+  bindEventFeed(() => battle.camera);
   bindResultInspection();
   bindPersonalBests();
   $("restart").addEventListener("click", () => {
@@ -76,27 +77,40 @@ export function bindControls(battle: BattleScene): void {
     const button = (event.target as Element).closest<HTMLButtonElement>(
       "button[data-production-id]",
     );
-    const hq = headquarters(view.state, 0);
-    if (!button || button.disabled || !hq) return;
+    // The visible queue belongs to the active producer (HQ or Port).
+    const producer = activeProducer();
+    if (!button || button.disabled || !producer) return;
+
     const productionId = Number(button.dataset.productionId);
+
     if (
       button.classList.contains("queue-up") ||
       button.classList.contains("queue-down")
     ) {
+      // Reordering is currently supported only for HQ production.
+      if (producer.kind !== "headquarters") return;
+
       const adjacentId = Number(button.dataset.adjacentId);
+
       if (
         Number.isSafeInteger(productionId) &&
         Number.isSafeInteger(adjacentId) &&
         adjacentId > 0
-      )
+      ) {
         issue({
           type: "reorder-production",
-          headquartersId: hq.id,
+          headquartersId: producer.id,
           productionId,
           adjacentId,
           direction: button.classList.contains("queue-up") ? "up" : "down",
         });
-    } else if (button.classList.contains("queue-cancel"))
-      issue({ type: "cancel", headquartersId: hq.id, productionId });
+      }
+    } else if (button.classList.contains("queue-cancel")) {
+      issue({
+        type: "cancel",
+        headquartersId: producer.id,
+        productionId,
+      });
+    }
   });
 }

@@ -254,6 +254,23 @@ export class BattlefieldInput {
     this.marker = null;
     this.lastUnitClick = null;
   }
+  /** The observed enemy directly under the pointer, never an unseen one. */
+  hoveredEnemy(): ReturnType<typeof pickAt> {
+    const pointer = this.pointerClient;
+    const canvas = this.scene.game.canvas;
+    if (!pointer || document.elementFromPoint(pointer.x, pointer.y) !== canvas)
+      return undefined;
+    const active = this.scene.input.activePointer;
+    const world = this.scene.cameras.main.getWorldPoint(active.x, active.y);
+    const target = this.pickObservedAt(this.roundWorld(world));
+    return target?.owner === 1 && target.health > 0 ? target : undefined;
+  }
+  /** Share the same observed, pixel-accurate picking for hover and clicks. */
+  private pickObservedAt(point: Point): ReturnType<typeof pickAt> {
+    return pickAt(observed().entities, point, (entity) =>
+      onSilhouette(entity.kind, this.spriteFor(entity.id), point),
+    );
+  }
   /** Recalculate after camera changes even when the mouse has not moved. */
   updatePlacement(): void {
     if (!placingBuilding()) return;
@@ -338,9 +355,7 @@ export class BattlefieldInput {
     }
     this.box = null;
     // Unexplored ground hides enemies, so a click there cannot pick one.
-    const target = pickAt(observed().entities, destination, (e) =>
-      onSilhouette(e.kind, this.spriteFor(e.id), destination),
-    );
+    const target = this.pickObservedAt(destination);
     if (start.button === 0 && !view.attackMode) {
       if (target?.owner === 0) {
         const now = performance.now();
@@ -416,14 +431,26 @@ export class BattlefieldInput {
         entityIds: plan.attackers.map((e) => e.id),
         targetId: target.id,
       });
+      // Units whose weapon reaches the target's layer but whose target rule
+      // refuses it (an RPG soldier and enemy infantry) walk with the rest: an
+      // attack-move to the target lets them engage only what they may fire at.
+      if (plan.followers.length)
+        issue({
+          type: "attack-move",
+          entityIds: plan.followers.map((e) => e.id),
+          destination: { x: target.x, y: target.y },
+        });
     } else if (!p.event.shiftKey && plan.type === "refuse") {
       // Nothing selected can hit that enemy, so issue no order at all. A
       // Shift-click is a queued waypoint, not an attack, so it is not refused.
-      view.message = soldiers.every(
-        (e) => DEFINITIONS[e.kind].behavior === "intercept",
-      )
-        ? "Choose an enemy Tank or infantry unit for the drone."
-        : "Selected units cannot hit that target.";
+      view.message =
+        plan.reason ??
+        (soldiers.every((e) => DEFINITIONS[e.kind].behavior === "intercept")
+          ? "Choose an enemy Tank or infantry unit for the drone."
+          : "Selected units cannot hit that target.");
+      // Leave attack move like any other click on the battlefield, so the
+      // status line shows the reason instead of the attack-move prompt.
+      view.attackMode = false;
       return;
     } else {
       const deposit = observed().map.deposits.find(
