@@ -25,6 +25,10 @@ import { canTarget } from "../targeting";
 import { startRepair } from "../buildings/repair";
 import { startResearch } from "../research";
 import { sellEntities } from "./sell";
+import { buildTunnel } from "../tunnels/construction";
+import { orderTunnelEntry } from "../tunnels/transit";
+import { sameBattlefield } from "../layers";
+import { protectedTunnel } from "../tunnels/protection";
 import { applyReturnCargo } from "./return-cargo";
 import { productionPrice } from "../production-price";
 import {
@@ -33,6 +37,15 @@ import {
 } from "../systems/cable-car";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
+  if (command.type === "build-tunnel")
+    return buildTunnel(state, command.playerId, command.start, command.end);
+  if (command.type === "enter-tunnel")
+    return orderTunnelEntry(
+      state,
+      command.playerId,
+      command.entityIds,
+      command.entranceId,
+    );
   if (command.type === "place-mine")
     return placeMine(state, command.playerId, command.sentinelId);
   if (command.type === "airstrike") return scheduleAirstrike(state, command);
@@ -96,7 +109,8 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   const entities = [...new Set(command.entityIds)]
     .map((id) => state.entities.find((e) => e.id === id))
     .filter(
-      (e): e is Entity => !!e && e.owner === command.playerId && isUnit(e),
+      (e): e is Entity =>
+        !!e && !e.tunnel && e.owner === command.playerId && isUnit(e),
     );
   if (command.type === "move" || command.type === "attack-move")
     return applyMoveOrders(state, command, entities);
@@ -114,7 +128,9 @@ export function applyCommand(state: GameState, command: GameCommand): void {
         if (
           canAttack(entity.kind) &&
           (!target ||
-            (canTarget(entity, target) &&
+            (sameBattlefield(entity, target) &&
+              !protectedTunnel(state, target) &&
+              canTarget(entity, target) &&
               orderTargetCheck(entity.kind, target.kind).ok))
         )
           setOrder(entity, { type: "attack", targetId: command.targetId });

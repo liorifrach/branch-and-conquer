@@ -64,6 +64,7 @@ export * from "./base-blast";
 export * from "./drones";
 export * from "./buildings";
 export * from "./healing";
+export * from "./tunnels";
 export * from "./targets";
 export * from "./splash";
 export * from "./upgrades";

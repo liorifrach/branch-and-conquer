@@ -10,6 +10,8 @@ import {
   entityElevation,
   isBuilding,
   maxEffectiveRange,
+  constructionTotal,
+  protectedTunnel,
 } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
 import { DamageEffects } from "./damage";
@@ -107,6 +109,10 @@ export class EntityRenderer {
         this.shieldBreakTick.delete(id);
       }
     for (const entity of state.entities) {
+      if (entity.tunnel) {
+        this.sprites.get(entity.id)?.setVisible(false);
+        continue;
+      }
       // Pre-rendered 3D sprites use one frame per direction instead of rotating.
       const sheet = entitySheet(entity.kind);
       let sprite = this.sprites.get(entity.id);
@@ -122,6 +128,7 @@ export class EntityRenderer {
         this.sprites.set(entity.id, sprite);
       }
       const previous = previousPositions.get(entity.id) ?? entity;
+      sprite.setVisible(true);
       const x = (previous.x + (entity.x - previous.x) * interpolation) * scale,
         y = (previous.y + (entity.y - previous.y) * interpolation) * scale;
       const size = sheet?.displaySize ?? PRESENTATION[entity.kind].displaySize;
@@ -178,7 +185,17 @@ export class EntityRenderer {
       drawHealAura(ground, state, entity, x, y, interpolation);
       drawHealerBadge(g, entity, x, y - (sheet ? sheet.height : 20));
       drawBarrel(g, entity, x, y, state.tick);
-      drawConstruction(g, entity, x, y);
+      drawConstruction(
+        g,
+        entity,
+        x,
+        y,
+        entity.construction > 0 ? constructionTotal(state, entity) : undefined,
+      );
+      if (protectedTunnel(state, entity)) {
+        g.lineStyle(2, 0x87c9ef, 0.9);
+        g.strokeEllipse(x, y, 52, 38);
+      }
       drawRepair(g, entity, x, y);
       if (entity.order.type === "clear" && entity.clearProgress > 0) {
         const progress = Math.min(

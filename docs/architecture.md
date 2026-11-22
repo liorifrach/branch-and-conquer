@@ -172,6 +172,12 @@ The renderer draws a flyer's body at `altitude` pixels above its simulation posi
 
 To add another flyer, give its definition `layer: "air"` and the `targets` it can hit, and give its presentation an `altitude`. To add an anti-air weapon, list `air` in its `targets`. A weapon that should not hit aircraft lists only `ground`.
 
+## Shared tunnels
+
+`GameState.tunnels` holds the paid route and entrance IDs; optional `Entity.tunnel` holds integer underground progress and the original entrance. `tunnels/construction.ts` owns atomic pair pricing, validation and refunds. `tunnels/transit.ts` owns approach, slowed movement, same-connection combat, automatic exits and collapse recovery. Entrances are buildings but are excluded from ordinary individually constructible kinds.
+
+`layers.ts` separates each connection from the surface and from other connections. Targeting, healing, collision, production exits, formation reservations, placement and area effects must preserve that separation; underground units still count toward population. The browser previews the same quote as validation, then draws route markers and a shared-access panel. The opponent can submit the same legal entry command. See [the tunnel decision](decisions/005-shared-tunnel-combat.md) for complete lifecycle, compatibility and validation rules.
+
 ## Alpine Spring
 
 Alpine Spring is a selectable winter skirmish. Its map identity and opposite
