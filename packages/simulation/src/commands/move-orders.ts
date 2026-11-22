@@ -16,6 +16,26 @@ import { canStand, nearestWalkable } from "../pathfinding";
 
 type MoveCommand = Extract<GameCommand, { type: "move" | "attack-move" }>;
 
+/**
+ * The units in slot order: rows by y, then each row by x, with the id as the
+ * tie-break. Unit `i` takes the slot in column `i % columns` and row
+ * `i / columns`, so the grid keeps the group's own layout and the units'
+ * paths do not cross on the way (#304). The selection order does not matter.
+ */
+function inSlotOrder(units: Entity[], columns: number): Entity[] {
+  const byRow = [...units].sort(
+    (a, b) => a.y - b.y || a.x - b.x || a.id - b.id,
+  );
+  const ordered: Entity[] = [];
+  for (let start = 0; start < byRow.length; start += columns)
+    ordered.push(
+      ...byRow
+        .slice(start, start + columns)
+        .sort((a, b) => a.x - b.x || a.y - b.y || a.id - b.id),
+    );
+  return ordered;
+}
+
 export function applyMoveOrders(
   state: GameState,
   command: MoveCommand,
@@ -35,7 +55,7 @@ export function applyMoveOrders(
     else setOrder(unit, next);
   };
 
-  moving.forEach((unit, index) => {
+  inSlotOrder(moving, columns).forEach((unit, index) => {
     // The formation offset of this unit around the clicked point.
     const spread: Point = {
       x: Math.max(
