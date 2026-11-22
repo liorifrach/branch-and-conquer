@@ -8,6 +8,14 @@ import { muzzle } from "./buildings";
 import { drawArtilleryShot } from "./artillery-shot";
 import { shooterLiftOf, targetLiftOf } from "./shot-height";
 import { drawDroneImpact } from "./drone-impact";
+import {
+  drawBlast,
+  drawRocketShot as drawSalvoShot,
+  ROCKET_BLAST_TICKS,
+  ROCKET_FLIGHT_TICKS,
+  SPLASH_BLAST_TICKS,
+  WRECK_BLAST_TICKS,
+} from "./rockets";
 import { drawRocketShot, ROCKET_LAUNCH_HEIGHT } from "./rocket-shot";
 import { drawGrenadeShot } from "./grenade-shot";
 import { SPLASH } from "@bac/content";
@@ -65,6 +73,32 @@ export class EffectsRenderer {
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "artillery";
       const heavy =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "heavy";
+      if (event.type === "splash-hit") {
+        // A victim's blast goes off when the rockets arrive, not on the
+        // damage tick, so it matches the drawn impact.
+        drawBlast(
+          g,
+          x,
+          y,
+          age - ROCKET_FLIGHT_TICKS,
+          SPLASH_BLAST_TICKS,
+          0.6,
+          event.to.x + event.to.y,
+          reduced,
+        );
+      }
+      if (event.type === "wreck-impact") {
+        drawBlast(
+          g,
+          x,
+          y,
+          age,
+          WRECK_BLAST_TICKS,
+          2.1,
+          event.to.x + event.to.y,
+          reduced,
+        );
+      }
       if (event.type === "strike-drone-impact" && age < 20) {
         // A drone blast: a hot core and a ring spreading over the 3 x 3 area.
         const fade = (20 - age) / 20;
@@ -93,6 +127,8 @@ export class EffectsRenderer {
       }
       const rocket =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "rocket";
+      const salvo =
+        shooter !== undefined && PRESENTATION[shooter]?.tracer === "salvo";
       const grenade =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "grenade";
       if (event.type === "drone-impact" || event.type === "drone-splash-hit") {
@@ -126,6 +162,18 @@ export class EffectsRenderer {
             { x: fromX, y: fromY - ROCKET_LAUNCH_HEIGHT },
             { x, y },
             age - 1 + interpolation,
+            reduced,
+          );
+        } else if (salvo) {
+          drawSalvoShot(g, { x: fromX, y: fromY }, { x, y }, age, reduced);
+          drawBlast(
+            g,
+            x,
+            y,
+            age - ROCKET_FLIGHT_TICKS,
+            ROCKET_BLAST_TICKS,
+            1,
+            event.entityId + event.tick,
             reduced,
           );
         } else if (grenade) {
@@ -273,17 +321,18 @@ export class EffectsRenderer {
         !view.paused &&
         (event.type === "shot" ||
           event.type === "destroyed" ||
+          event.type === "wreck-impact" ||
           event.type === "produced" ||
           event.type === "strike-drone-impact" ||
           event.type === "intercept")
       )
         sound(
-          event.type === "strike-drone-impact"
+          event.type === "strike-drone-impact" || event.type === "wreck-impact"
             ? "destroyed"
             : event.type === "intercept"
               ? "shot"
               : event.type === "shot" &&
-                  (heavy || artillery || rocket || grenade)
+                  (heavy || artillery || rocket || salvo || grenade)
                 ? "heavy-shot"
                 : event.type,
         );

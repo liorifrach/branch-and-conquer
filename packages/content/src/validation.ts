@@ -107,6 +107,28 @@ export function validateDefinitions(
         (definition.damage > 0 && definition.targets.length === 0))
     )
       throw new Error(`Invalid ${kind}.targets`);
+    // Optional rules of the Attack Helicopter (#328): each value a positive
+    // integer, a splash share at most 100%, and only on a weapon.
+    const positive = (value: unknown) =>
+      typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+    const { splash, crash } = definition;
+    if (
+      splash !== undefined &&
+      (definition.damage <= 0 ||
+        !positive(splash.percent) ||
+        splash.percent > 100 ||
+        !positive(splash.tileRadius) ||
+        !positive(splash.maxTargets))
+    )
+      throw new Error(`Invalid ${kind}.splash`);
+    if (
+      crash !== undefined &&
+      (definition.category !== "unit" ||
+        !positive(crash.ticks) ||
+        !positive(crash.damage) ||
+        !positive(crash.tileRadius))
+    )
+      throw new Error(`Invalid ${kind}.crash`);
     if (
       definition.evadesAirstrikes !== undefined &&
       typeof definition.evadesAirstrikes !== "boolean"
