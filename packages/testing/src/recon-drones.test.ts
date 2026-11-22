@@ -270,6 +270,45 @@ describe("temporary sight", () => {
   });
 });
 
+describe("spotting for Artillery", () => {
+  it("a recon drone spots a hidden target for its side's Artillery, for both sides", () => {
+    for (const owner of [0, 1] as const) {
+      const state = battlefield();
+      const enemy = owner === 0 ? 1 : 0;
+      const row = owner === 0 ? 37 : 10;
+      const step1 = owner === 0 ? 1 : -1;
+      const hqX = owner === 0 ? 8 : 63;
+      // Artillery four tiles out from its base, a Tank twelve tiles further,
+      // on ground nobody has explored.
+      const gun = place(state, "artillery", owner, hqX + 4 * step1, row);
+      const tank = place(state, "tank", enemy, hqX + 16 * step1, row);
+      const route: RouteTile[] = [
+        { tileX: hqX + 14 * step1, tileY: row },
+        { tileX: hqX + 18 * step1, tileY: row },
+      ];
+      submitCommand(state, launch(state, route, owner));
+      let ordered = false;
+      for (let i = 0; i < 300 && (i === 0 || state.recons.length); i++) {
+        step(state);
+        state.explored[owner].fill(0);
+        if (!ordered && canObserve(state, owner, tank)) {
+          // Only the drone sees it: the attack order is legal now.
+          ordered = submitCommand(state, {
+            type: "attack",
+            tick: state.tick,
+            playerId: owner,
+            entityIds: [gun.id],
+            targetId: tank.id,
+          }).ok;
+        }
+      }
+      expect(ordered).toBe(true);
+      // The gun fired at the recon-only contact during the pass.
+      expect(tank.health).toBeLessThan(tank.maxHealth);
+    }
+  });
+});
+
 describe("shooting a recon drone down", () => {
   /** Red guards on both sides of the route, already able to see it. */
   function guarded(kind: UnitKind | "turret", count: number): GameState {

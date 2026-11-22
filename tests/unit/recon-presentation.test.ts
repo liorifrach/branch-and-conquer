@@ -147,9 +147,10 @@ describe("recon contacts on the minimap", () => {
         () => undefined,
       );
       minimap.render(observe(state, 0), now);
-      const lastShroud = calls.findLastIndex(
-        (c) => c.op === "fillRect" && c.style === SHROUD_COLOR,
-      );
+      let lastShroud = -1;
+      calls.forEach((c, i) => {
+        if (c.op === "fillRect" && c.style === SHROUD_COLOR) lastShroud = i;
+      });
       const scale = 4 / 1000;
       return calls.some(
         (c, i) =>
