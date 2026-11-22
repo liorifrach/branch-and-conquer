@@ -11,6 +11,7 @@ import {
 import { DEFINITIONS, domainOf, isHarvester } from "@bac/content";
 import {
   distance,
+  dronesReady,
   headquarters,
   isExplored,
   observe,
@@ -18,11 +19,14 @@ import {
   vantageOwner,
   walkable,
 } from "@bac/simulation";
+import { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
 import { DIFFICULTY_PROFILES } from "./profiles";
 import { planHeadquartersProduction } from "./production";
 import { findHomeThreat, planHardCombatOrders } from "./raids";
 import { assessEnemyTurtle } from "./siege";
 import { planBuildingRepairs, planTurretBuild } from "./turrets";
+
+export { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
 import { supplyDropCommands } from "./supply-drops";
 import { navyPlan } from "./navy";
 import {
@@ -146,6 +150,25 @@ function findEarlyApproach(
   return (
     force && scoutedApproach(seen, playerId, scout, force, enemyBase, enemies)
   );
+}
+
+/**
+ * A strike drone (#159) at every difficulty, through the same command and
+ * stock as the player, aimed only from what this player observes
+ * (drone-target.ts).
+ */
+function droneCommands(
+  seen: GameState,
+  playerId: PlayerId,
+  hq: Entity,
+  base: { playerId: PlayerId; tick: number },
+): GameCommand[] {
+  if (seen.tick < FIRST_DRONE_TICK || dronesReady(seen, playerId) <= 0)
+    return [];
+  const target = droneTarget(seen, playerId);
+  return target
+    ? [{ ...base, type: "launch-drone", headquartersId: hq.id, ...target }]
+    : [];
 }
 
 /**
@@ -276,6 +299,7 @@ function normalCommands(
       entityIds: [scout.id],
       destination: target,
     });
+  result.push(...droneCommands(seen, playerId, hq, base));
   if (!threat) result.push(...supplyDropCommands(seen, playerId, fighters));
   for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
     const deposit = seen.map.deposits
@@ -456,6 +480,7 @@ export class SkirmishOpponent implements OpponentStrategy {
         });
       }
     }
+    result.push(...droneCommands(seen, playerId, hq, base));
     return result;
   }
 }

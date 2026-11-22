@@ -26,7 +26,7 @@ export function describeOrder(entity: Entity, state?: GameState): string {
   if (entity.order.type === "harvest") {
     const capacity = cargoCapacity(entity.kind);
     return entity.cargo >= capacity
-      ? "Returning resources"
+      ? `Returning resources · ${entity.cargo}/${capacity} carried`
       : `Harvesting · ${entity.cargo}/${capacity} carried`;
   }
   if (entity.order.type === "return-cargo")
