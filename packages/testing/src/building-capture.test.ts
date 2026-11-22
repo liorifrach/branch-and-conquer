@@ -12,12 +12,14 @@ import {
   headquarters,
   productionRefund,
   restore,
+  sellCheck,
   serialize,
   spawnEntity,
   step,
   territoryOwner,
   tileOf,
   updateTerritory,
+  vantageOwner,
 } from "@bac/simulation";
 import {
   battlefield,
@@ -257,3 +259,89 @@ describe("capture is deterministic", () => {
     expect(captured.map((e) => e.owner)).toEqual([1, 1]);
   });
 });
+
+describe("what a capture changes for the rest of the game", () => {
+  /** Captures a blue `kind` and removes the capturing tanks. */
+  function captured(kind: "turret" | "port", at = 0) {
+    const state = battlefield();
+    const tile = farTile(state, at);
+    const building = buildingOn(state, kind, 0, tile);
+    stageFlip(state, tile, 1);
+    updateTerritory(state);
+    state.entities = state.entities.filter((e) => e.kind !== "tank");
+    return { state, tile, building };
+  }
+
+  it("the new owner may sell it and the old owner may not", () => {
+    const { state, building } = captured("turret");
+    expect(sellCheck(state, 1, building.id).ok).toBe(true);
+    expect(sellCheck(state, 0, building.id).ok).toBe(false);
+  });
+
+  it("a captured turret shoots its old owner's units and spares the new owner's", () => {
+    const { state, tile, building } = captured("turret");
+    const own = spawnEntity(state, "soldier", 1, tileCenter(tile.x, tile.y + 2));
+    const enemy = spawnEntity(
+      state,
+      "soldier",
+      0,
+      tileCenter(tile.x + 2, tile.y),
+    );
+    for (let t = 0; t < 60; t++) step(state);
+    expect(enemy.health).toBeLessThan(enemy.maxHealth);
+    expect(own.health).toBe(own.maxHealth);
+    expect(building.owner).toBe(1);
+  });
+
+  it("a captured building explores for its new owner", () => {
+    const { state, tile } = captured("turret");
+    const sight = tile.x + 3;
+    const i = tile.y * state.map.width + sight;
+    expect(state.explored[1][i]).toBe(0);
+    step(state);
+    expect(state.explored[1][i]).toBe(1);
+  });
+
+  it("a captured port takes the new owner's orders and not the old owner's", () => {
+    const { state, building } = captured("port");
+    const command = (playerId: 0 | 1) => ({
+      type: "produce" as const,
+      playerId,
+      tick: state.tick,
+      headquartersId: building.id,
+      kind: "gunboat" as const,
+    });
+    state.commands.push(command(0));
+    step(state);
+    expect(building.queue).toHaveLength(0);
+    state.commands.push(command(1));
+    step(state);
+    expect(building.queue).toHaveLength(1);
+    expect(state.players[1].credits).toBeLessThan(
+      createGameCredits(),
+    );
+  });
+
+  it("a captured building near a Vantage Point decides who controls it", () => {
+    const state = battlefield();
+    const vp = state.map.vantagePoints![0]!;
+    const tile = { x: vp.tileX, y: vp.tileY };
+    buildingOn(state, "turret", 0, tile);
+    expect(vantageOwner(state, vp)).toBe(0);
+    stageFlip(state, tile, 1);
+    updateTerritory(state);
+    state.entities = state.entities.filter((e) => e.kind !== "tank");
+    expect(vantageOwner(state, vp)).toBe(1);
+  });
+
+  it("capturing a side's last non-headquarters building does not end the match", () => {
+    const { state } = captured("turret");
+    step(state);
+    expect(state.outcome).toBe("playing");
+  });
+});
+
+/** The credits a fresh match starts each player with. */
+function createGameCredits(): number {
+  return battlefield().players[1].credits;
+}
