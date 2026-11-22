@@ -6,8 +6,8 @@ import meadowDetailUrl from "./meadow-detail.jpg";
 import type { TerrainStyle } from "../settings";
 import { TILE_PIXELS } from "../rendering/metrics";
 import { TEAM_COLORS } from "./entity-textures";
+import { BATTLEFIELDS, DEFAULT_BATTLEFIELD } from "@bac/content";
 import { preloadAlpine } from "./alpine-surface";
-import { BATTLEFIELDS } from "@bac/content";
 import {
   drawCopperSurface,
   preloadCopperSurface,
@@ -757,10 +757,13 @@ export function drawSurface(
   }
   biomeUnderlays(c, map);
   topographyRelief(c, map);
-  roadNetwork(c, random, map);
+  const battlefieldId = map.id ?? DEFAULT_BATTLEFIELD;
+  if (battlefieldId === "verdant-divide") roadNetwork(c, random, map);
   waterAndBridges(c, random, map);
-  armyYard(c, 8.5 * TILE_PIXELS, 37.5 * TILE_PIXELS, 0);
-  armyYard(c, 63.5 * TILE_PIXELS, 10.5 * TILE_PIXELS, 1);
+  for (const team of [0, 1] as const) {
+    const [x, y] = BATTLEFIELDS[battlefieldId].headquarters[team];
+    armyYard(c, (x + 0.5) * TILE_PIXELS, (y + 0.5) * TILE_PIXELS, team);
+  }
 }
 
 function hash2(ix: number, iy: number, seed: number): number {

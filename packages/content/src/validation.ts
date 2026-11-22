@@ -129,6 +129,22 @@ export function validateDefinitions(
         !positive(crash.tileRadius))
     )
       throw new Error(`Invalid ${kind}.crash`);
+    const air = definition.airDamagePercent;
+    if (
+      air !== undefined &&
+      (!positive(air) ||
+        air > 100 ||
+        definition.damage <= 0 ||
+        !(definition.targets ?? layers).includes("air"))
+    )
+      throw new Error(`Invalid ${kind}.airDamagePercent`);
+    if (
+      definition.prioritizesAirThreats !== undefined &&
+      (typeof definition.prioritizesAirThreats !== "boolean" ||
+        definition.damage <= 0 ||
+        !(definition.targets ?? layers).includes("air"))
+    )
+      throw new Error(`Invalid ${kind}.prioritizesAirThreats`);
     if (
       definition.evadesAirstrikes !== undefined &&
       typeof definition.evadesAirstrikes !== "boolean"
