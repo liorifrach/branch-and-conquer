@@ -16,7 +16,9 @@ function updateHarvester(state: GameState, entity: Entity): void {
     entity.order.type === "move" ||
     entity.order.type === "attack-move"
   ) {
-    const result = move(state, entity, entity.order.destination);
+    const result = move(state, entity, entity.order.destination, {
+      settleInCrowd: true,
+    });
     if (result === "arrived" || result === "unreachable")
       advanceMoveOrder(entity);
   }
