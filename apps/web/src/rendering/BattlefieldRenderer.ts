@@ -9,6 +9,7 @@ import { EffectsRenderer } from "./EffectsRenderer";
 import { DeliveryEffects } from "./DeliveryEffects";
 import { SmokeTracker, drawSmoke } from "./smoke";
 import { RallyRenderer } from "./RallyRenderer";
+import { drawAmbushes } from "./ambush";
 import { drawMines } from "./mines";
 import { drawSupplyDrop } from "./supply-drop";
 import { drawAirstrikes } from "./airstrikes";
@@ -137,6 +138,7 @@ export class BattlefieldRenderer {
     drawTunnels(g, state, view.selected);
     drawTunnelPreview(g, state);
     drawSupplyDrop(g, state);
+    drawAmbushes(g, state, view.selected);
     const placing = placingBuilding();
     if (placing) drawPlacementPreview(g, state, placing, hoveredTile());
     if (targetingClearObstacle()) {

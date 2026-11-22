@@ -130,7 +130,14 @@ export function observe(
   const seen = (point: Point) => pointExplored(state, player, point);
   const car = state.cableCar;
   const journey = car?.journey;
-  const entities = state.entities.filter((e) => canObserve(state, player, e));
+  const entities = state.entities
+    .filter((e) => canObserve(state, player, e))
+    .map((entity) => {
+      if (entity.owner === player || !entity.ambush) return entity;
+      const visible = { ...entity };
+      delete visible.ambush;
+      return visible;
+    });
   return {
     ...state,
     map: {
@@ -158,6 +165,7 @@ export function observe(
     commands: state.commands.filter((c) => c.playerId === player),
     events: state.events.flatMap((e) => {
       if (e.owner === player) return [e];
+      if (e.type === "ambush-triggered") return [];
       if (e.tunnelId !== undefined) {
         const source = state.entities.find((unit) => unit.id === e.entityId);
         return source?.tunnel?.id === e.tunnelId &&

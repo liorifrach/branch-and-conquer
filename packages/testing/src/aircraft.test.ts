@@ -839,6 +839,8 @@ describe("snapshots and replay", () => {
  * for lack of a path) gets caught at the merge instead of in play.
  */
 const COMMAND_FOR_FLYERS: Record<GameCommand["type"], string> = {
+  "set-ambush": "ambush tests: armed mobile combat units, including flyers",
+  "cancel-ambush": "ambush tests: release armed units",
   "enter-tunnel": "n/a: surface Sentinels and Medics only",
   "build-tunnel": "n/a: shared structures",
   move: "every-order test",

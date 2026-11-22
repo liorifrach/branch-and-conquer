@@ -8,6 +8,7 @@ export function setOrder(
   order: Order,
   clearWaypoints = true,
 ): void {
+  delete entity.ambush;
   entity.order = order;
   entity.path = [];
   entity.pathGoal = "";

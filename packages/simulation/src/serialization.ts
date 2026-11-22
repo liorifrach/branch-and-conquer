@@ -17,6 +17,7 @@ import { restoreResearch } from "./research";
 import { restoreCableCar } from "./systems/cable-car";
 import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
+import { restoreAmbushes } from "./systems/ambush";
 import { restoreSurvival } from "./systems/survival";
 import { restoreSupplyDrop } from "./systems/supply-drops";
 import { inVantageBuildRadius } from "./topography";
@@ -231,6 +232,7 @@ export function restore(snapshot: string): GameState {
   restoreDrones(state);
   restoreSurvival(state);
   restoreSupplyDrop(state);
+  restoreAmbushes(state);
   return state;
 }
 

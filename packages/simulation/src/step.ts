@@ -2,6 +2,7 @@ import type { DamageObserver } from "./entities";
 import type { GameState } from "@bac/shared";
 import { applyCommand } from "./commands/apply-command";
 import { isProducer } from "./commands/producers";
+import { resolveAmbushes } from "./systems/ambush";
 import { production } from "./systems/production";
 import { updateUnit } from "./systems/units";
 import { resolveOutcome } from "./systems/outcome";
@@ -32,6 +33,7 @@ export function step(state: GameState, observer?: DamageObserver): void {
   // Drones fly before units act: a rifle that fires at a drone this tick has
   // spent its shot on it.
   resolveDrones(state, observer);
+  resolveAmbushes(state);
   for (const entity of state.entities)
     if (
       entity.kind !== "headquarters" &&

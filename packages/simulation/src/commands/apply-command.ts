@@ -1,3 +1,4 @@
+import { applyAmbush } from "../systems/ambush";
 import { orderTargetCheck } from "../target-rules";
 import { type Entity, type GameCommand, type GameState } from "@bac/shared";
 import {
@@ -36,6 +37,8 @@ import {
 } from "../systems/cable-car";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
+  if (command.type === "set-ambush" || command.type === "cancel-ambush")
+    return applyAmbush(state, command);
   if (command.type === "build-tunnel")
     return buildTunnel(state, command.playerId, command.start, command.end);
   if (command.type === "enter-tunnel")

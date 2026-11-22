@@ -11,6 +11,8 @@ const SIEGE_LABELS = {
  * order also says why it is or is not firing.
  */
 export function describeOrder(entity: Entity, state?: GameState): string {
+  if (entity.owner === 0 && entity.ambush)
+    return "Ambush armed · holding position and fire";
   if (entity.tunnel)
     return "Underground · moves at 80% speed · fights en route · exits automatically";
   if (entity.order.type === "enter-tunnel")

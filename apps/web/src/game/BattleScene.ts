@@ -7,6 +7,7 @@ import { DEFAULT_BATTLEFIELD } from "@bac/content";
 import { BattlefieldRenderer } from "../rendering/BattlefieldRenderer";
 import { BattlefieldInput } from "../input/BattlefieldInput";
 import { BattlefieldCamera } from "../camera/BattlefieldCamera";
+import { cancelAmbushTargeting } from "../input/ambush";
 import * as selection from "../input/selection";
 import { clearControlGroups } from "../input/control-groups";
 import { jumpToHeadquarters } from "../input/view-return";
@@ -69,6 +70,7 @@ export class BattleScene extends Phaser.Scene {
     return selection.selectedUnits();
   }
   stopSelected(): void {
+    cancelAmbushTargeting();
     selection.stopSelected();
   }
   selectArmy(): void {

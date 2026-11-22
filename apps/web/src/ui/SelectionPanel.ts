@@ -1,3 +1,5 @@
+import { updateAmbushPanel } from "./ambush-panel";
+import { targetingAmbush } from "../input/ambush";
 import { pieceAbilityStat } from "./piece-stats";
 import type Phaser from "phaser";
 import type { Entity } from "@bac/shared";
@@ -52,6 +54,9 @@ export class SelectionPanel {
         view.state.map.terrain[tileY * view.state.map.width + tileX] ?? 0,
       );
     }
+    const ambushing = selected.filter(
+      (entity) => entity.owner === 0 && entity.ambush,
+    ).length;
     const patrolling = selected.filter(
       ({ order }) => order.type === "patrol",
     ).length;
@@ -59,9 +64,11 @@ export class SelectionPanel {
       ? selected.length > 1
         ? selected.every((e) => e.tunnel)
           ? "Underground squad · fights en route and exits automatically"
-          : patrolling > 0
-            ? `${patrolling} of ${selected.length} units patrolling.`
-            : "Move together. Right click an enemy to engage."
+          : ambushing > 0
+            ? `${ambushing} of ${selected.length} holding ambush · waiting for zone contact.`
+            : patrolling > 0
+              ? `${patrolling} of ${selected.length} units patrolling.`
+              : "Move together. Right click an enemy to engage."
         : firstTerrain
           ? `${describeOrder(first, view.state)} · ${firstTerrain}`
           : describeOrder(first, view.state)
@@ -188,6 +195,7 @@ export class SelectionPanel {
     updateSellButton(selected);
     updateReturnCargoButton(selected);
     updateClearObstacleButton(selected);
+    updateAmbushPanel(selected);
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
     $<HTMLButtonElement>("attack-move").disabled =
@@ -216,7 +224,11 @@ export class SelectionPanel {
     patrol.classList.toggle("active", view.patrolMode);
     $("game").classList.toggle(
       "attack-cursor",
-      view.attackMode || view.patrolMode || targeting || !!placement,
+      view.attackMode ||
+        view.patrolMode ||
+        targetingAmbush() ||
+        targeting ||
+        !!placement,
     );
   }
 }

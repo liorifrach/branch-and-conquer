@@ -70,3 +70,4 @@ export * from "./upgrades";
 export * from "./damage";
 export * from "./survival";
 export * from "./supply-drops";
+export * from "./ambush";

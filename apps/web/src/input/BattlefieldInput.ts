@@ -33,6 +33,12 @@ import { selectArmy, selectedUnits, stopSelected } from "./selection";
 import { issueGroundOrder } from "./ground-order";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
+import {
+  cancelAmbushTargeting,
+  handleAmbushClick,
+  targetingAmbush,
+  updateAmbushHover,
+} from "./ambush";
 import { handlePatrolClick } from "./patrol";
 import { jumpToHeadquarters, returnToPreviousView } from "./view-return";
 import {
@@ -156,6 +162,7 @@ export class BattlefieldInput {
     });
     this.scene.input.keyboard!.on("keydown-X", (event: KeyboardEvent) => {
       if (event.repeat || !this.firstDelivery(event)) return;
+      cancelAmbushTargeting();
       stopSelected();
     });
     this.scene.input.keyboard!.on("keydown-H", (event: KeyboardEvent) => {
@@ -176,6 +183,11 @@ export class BattlefieldInput {
       // A repeated delivery must not clear a group selected just afterwards.
       if (!this.firstDelivery(event) || view.state.outcome !== "playing")
         return;
+      if (targetingAmbush()) {
+        cancelAmbushTargeting();
+        view.message = "Ambush targeting cancelled.";
+        return;
+      }
       if (targetingAirstrike()) {
         cancelAirstrike();
         view.message = "Airstrike cancelled.";
@@ -282,6 +294,7 @@ export class BattlefieldInput {
     else recallControlGroup(slot);
   }
   reset(): void {
+    cancelAmbushTargeting();
     cancelTunnelPlacement();
     cancelAirstrike();
     cancelDrone();
@@ -313,13 +326,14 @@ export class BattlefieldInput {
   updatePlacement(): void {
     const placing = Boolean(placingBuilding());
     const clearing = targetingClearObstacle();
-    if (!placing && !clearing && !placingTunnel()) return;
+    if (!placing && !clearing && !placingTunnel() && !targetingAmbush()) return;
     const pointer = this.pointerClient;
     const canvas = this.scene.game.canvas;
     if (
       !pointer ||
       document.elementFromPoint(pointer.x, pointer.y) !== canvas
     ) {
+      updateAmbushHover(undefined);
       updateTunnelHover(undefined);
       if (placing) updatePlacementHover(undefined);
       if (clearing) updateClearHover(undefined);
@@ -346,6 +360,7 @@ export class BattlefieldInput {
     const world = this.roundWorld(matrix.applyInverse(x, y));
     if (placing) updatePlacementHover(world);
     if (clearing) updateClearHover(world);
+    updateAmbushHover(world);
     updateTunnelHover(world);
   }
   private roundWorld(world: Point): Point {
@@ -377,6 +392,7 @@ export class BattlefieldInput {
       handleAirstrikeClick(start.button, Boolean(this.box), destination) ||
       handleDroneClick(start.button, Boolean(this.box), destination) ||
       handleClearClick(start.button, Boolean(this.box), destination) ||
+      handleAmbushClick(start.button, Boolean(this.box), destination) ||
       handlePatrolClick(start.button, Boolean(this.box), destination)
     ) {
       this.box = null;

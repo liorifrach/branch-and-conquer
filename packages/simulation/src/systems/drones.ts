@@ -176,6 +176,7 @@ function interceptor(state: GameState, entity: Entity): boolean {
   const definition = DEFINITIONS[entity.kind];
   return (
     entity.health > 0 &&
+    !entity.ambush &&
     !entity.tunnel &&
     entity.construction === 0 &&
     (definition.behavior === "combat" || definition.behavior === "defense") &&

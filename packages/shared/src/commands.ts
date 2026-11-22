@@ -9,6 +9,8 @@ export interface CommandBase {
 }
 
 export type GameCommand =
+  | (CommandBase & { type: "set-ambush"; entityIds: number[]; center: Point })
+  | (CommandBase & { type: "cancel-ambush"; entityIds: number[] })
   | (CommandBase & { type: "build-tunnel"; start: TunnelTile; end: TunnelTile })
   | (CommandBase & {
       type: "enter-tunnel";

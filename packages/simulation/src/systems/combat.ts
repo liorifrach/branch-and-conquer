@@ -112,6 +112,7 @@ export function updateCombatUnit(
   entity: Entity,
   observer?: DamageObserver,
 ): void {
+  if (entity.ambush) return;
   const def = DEFINITIONS[entity.kind];
   let target: Entity | undefined;
   if (entity.order.type === "escort") {

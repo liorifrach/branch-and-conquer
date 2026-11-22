@@ -1,3 +1,4 @@
+import { ambushCheck } from "../systems/ambush";
 import { orderTargetCheck } from "../target-rules";
 import {
   TILE,
@@ -55,6 +56,8 @@ export function validateCommand(
   const fields: Record<string, string[]> = {
     "build-tunnel": ["start", "end"],
     "enter-tunnel": ["entityIds", "entranceId"],
+    "set-ambush": ["entityIds", "center"],
+    "cancel-ambush": ["entityIds"],
     produce: ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
     airstrike: ["headquartersId", "tileX", "tileY"],
@@ -104,6 +107,14 @@ export function validateCommand(
     return { ok: false, reason: "Invalid player or command tick." };
   if (state.commands.length >= 512)
     return { ok: false, reason: "Command queue is full." };
+  if (c.type === "set-ambush" || c.type === "cancel-ambush")
+    return ambushCheck(
+      state,
+      c.playerId,
+      c.entityIds,
+      c.type === "set-ambush" ? c.center : undefined,
+      c.type === "cancel-ambush",
+    );
   if (c.type === "build-tunnel")
     return tunnelQuote(state, c.playerId, c.start, c.end);
   if (c.type === "enter-tunnel")

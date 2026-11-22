@@ -82,6 +82,14 @@ launch a scheduled assault if enough fighters remain.
 Observed heavy armor can increase the target Tank count. Strategy decisions
 depend only on the current match state, so saved games need no separate AI state.
 
+## Squad ambush
+
+`set-ambush` arms selected living, armed mobile combat units on the surface. The fixed two-tile circular zone must have an explored, in-bounds integer center. Participants hold position and ordinary fire, including strike-drone interception. After command processing and the drone phase, `simulation/src/systems/ambush.ts` evaluates every group before unit combat. A living enemy entity inside the circle releases the whole group when the owner can observe it and at least one watcher can legally target it, including battlefield/layer, protected-tunnel, restricted-weapon and Artillery-spotting rules. The inclusive circle uses squared integer distance. Each released unit resumes ordinary acquisition, range, cooldown and damage rules. A distant participant may be released before it can shoot.
+
+Each participant stores optional `ambush: { id, center }` metadata while its ordinary order is idle. Groups use a private owner-local `PlayerState.nextAmbushId` sequence. Re-arming part of a group gives those participants a new identity. Death removes watchers, and `setOrder` clears armed metadata for replacement movement, combat or transport orders. `cancel-ambush` releases the selected armed units while preserving other selected units' orders. Delayed commands revalidate the entire selected set before mutation. The browser offers Set ambush, Cancel ambush, Escape/right-click targeting cancellation and normal Stop/replacement orders. Zone markers are shown for selected own squads, with armed counts and one-shot release feedback. Both players can submit the same commands. Automated ambush planning is a future AI extension.
+
+The owner's observation retains armed metadata and its group sequence. Enemy metadata and release events are filtered even on explored terrain, and group allocation uses its owner's private sequence. Legacy snapshots have no armed metadata or initialized sequence. Restore validates owner-local identity bounds, consistent centers, eligible idle participants and pending command shape, including during saved continuation. Commands and state remain serializable on the same engine/content version.
+
 ## Buildings
 
 Buildings are entities whose definition has `category: "building"`. They occupy a square footprint of tiles, block movement, can be attacked and destroyed, and do not count toward the population limit. Airstrikes damage every building except the headquarters on any tile of its footprint (`occupiesTile`); mines only trigger on units. The headquarters is the map-placed building; players place others with the `build` command.
