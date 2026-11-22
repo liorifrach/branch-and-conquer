@@ -53,7 +53,7 @@ export function issue(command: PlayerCommand): boolean {
   else {
     recordCommand(input);
     view.message = "Order acknowledged.";
-    sound("order");
+    sound(command.type === "produce" ? "purchase" : "order");
   }
   return result.ok;
 }

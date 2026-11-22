@@ -12,6 +12,7 @@ import { clearControlGroups } from "../input/control-groups";
 import { jumpToHeadquarters } from "../input/view-return";
 import { usesArrowKeys } from "../input/focused-control";
 import { sound } from "../audio";
+import { musicMode, updateMusic } from "../music";
 import { MatchLoop, type StepResult } from "./MatchLoop";
 import { view } from "./session";
 import { matchSeed } from "./match-seed";
@@ -162,6 +163,7 @@ export class BattleScene extends Phaser.Scene {
     view.paused = false;
     view.attackMode = false;
     view.patrolMode = false;
+    updateMusic("stopped");
     this.loop.reset(this.mode === "tutorial" ? new Tutorial(view.state) : null);
     resetDiagnostics();
     this.controls.reset();
@@ -169,6 +171,15 @@ export class BattleScene extends Phaser.Scene {
     this.cameraController.reset();
   }
   update(_time: number, delta: number): void {
+    updateMusic(
+      musicMode({
+        started: view.started,
+        paused: view.paused,
+        outcome: view.state.outcome,
+        settingsOpen:
+          document.querySelector<HTMLDialogElement>("#settings-dialog")?.open,
+      }),
+    );
     this.cameraController?.remember();
     if (
       !this.battlefieldRenderer ||
