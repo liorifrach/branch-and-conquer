@@ -452,7 +452,9 @@ test("native Base Blast spares a controlled underground encounter while hitting 
     };
   }, engineUrl);
   await page.getByRole("button", { name: /^Resume/ }).click();
+  await expect(page.locator("#paused-banner")).toBeHidden();
   await clickEntity(page, 1);
+  await expect(page.locator("#selection-title")).toHaveText("Headquarters");
   const button = page.locator("#base-blast");
   await expect(button).toBeEnabled();
   await expect(button).toHaveAttribute(
