@@ -6,9 +6,15 @@ export { sellCheck, sellRefund, sellSummary } from "./commands/sell";
 export type { SellSummary } from "./commands/sell";
 export { productionRefund } from "./systems/production";
 export { step } from "./step";
+export { autoTargetable, orderTargetCheck } from "./target-rules";
 export { survivedAllWaves } from "./systems/survival";
 export { canTarget, isAirborne, layerOf } from "./targeting";
 export { airstrikeAvailability } from "./systems/airstrikes";
+export {
+  droneAvailability,
+  droneBlastCanHit,
+  dronesReady,
+} from "./systems/drones";
 export {
   resolveSupplyDrops,
   restoreSupplyDrop,
@@ -21,6 +27,11 @@ export type {
 } from "./systems/supply-drops";
 export { supplyDropSite } from "./supply-drop-site";
 export { MAX_WAYPOINTS } from "./orders";
+export {
+  baseBlastAvailability,
+  baseBlastProgress,
+  chargingBaseBlasts,
+} from "./systems/base-blast";
 export { serialize, restore, hashState } from "./serialization";
 export { isExplored, revealVision, seesTile } from "./systems/vision";
 export { siegeStatus, spotted } from "./systems/siege";
@@ -40,10 +51,12 @@ export { shotDamage } from "./damage";
 export {
   canStand,
   findPath,
+  findPathToNearest,
   navigable,
   nearestWalkable,
   walkable,
 } from "./pathfinding";
+export { isClearableTile } from "./systems/clearing";
 export {
   blockedByStructure,
   footprintCovers,
@@ -84,4 +97,9 @@ export {
 } from "./topography";
 
 export type { DamageObserver } from "./entities";
-export { HARVESTER_UNSTICK_TICKS, passesThrough } from "./systems/movement";
+export {
+  CROWD_ARRIVAL_DISTANCE,
+  HARVESTER_UNSTICK_TICKS,
+  move,
+  passesThrough,
+} from "./systems/movement";

@@ -1,3 +1,4 @@
+import { orderTargetCheck } from "../target-rules";
 import {
   TILE,
   type CommandResult,
@@ -19,6 +20,8 @@ import { isProducer, queuedUnits } from "./producers";
 import { availableCredits } from "./available-credits";
 import { validateMine } from "../systems/mines";
 import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
+import { baseBlastAvailability } from "../systems/base-blast";
+import { droneAvailability, droneTargetExplored } from "../systems/drones";
 import { escortTarget } from "../entities";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
@@ -30,6 +33,7 @@ import { researchCheck } from "../research";
 import { validateSell } from "./sell";
 import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
+import { validateClearObstacle } from "../systems/clearing";
 
 export function validateCommand(
   state: GameState,
@@ -44,7 +48,9 @@ export function validateCommand(
     produce: ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
     airstrike: ["headquartersId", "tileX", "tileY"],
+    "launch-drone": ["headquartersId", "tileX", "tileY"],
     research: ["headquartersId", "upgrade"],
+    "base-blast": ["headquartersId"],
     cancel: ["headquartersId", "productionId"],
     build: ["buildingKind", "tileX", "tileY"],
     "cancel-build": ["buildingId"],
@@ -56,6 +62,7 @@ export function validateCommand(
     attack: ["entityIds", "targetId"],
     escort: ["entityIds", "targetId"],
     harvest: ["entityIds", "depositId"],
+    "clear-obstacle": ["entityIds", "tileX", "tileY"],
     "return-cargo": ["harvesterId"],
     stop: ["entityIds"],
     sell: ["entityIds"],
@@ -91,8 +98,25 @@ export function validateCommand(
       return { ok: false, reason: "Choose a tile inside the battlefield." };
     return airstrikeAvailability(state, c.playerId, c.headquartersId);
   }
+  if (c.type === "launch-drone") {
+    if (!validStrikeTile(state, c.tileX, c.tileY))
+      return { ok: false, reason: "Choose a tile inside the battlefield." };
+    // validStrikeTile has confirmed both are integers on the battlefield.
+    if (
+      !droneTargetExplored(
+        state,
+        c.playerId,
+        c.tileX as number,
+        c.tileY as number,
+      )
+    )
+      return { ok: false, reason: "Choose ground you have explored." };
+    return droneAvailability(state, c.playerId, c.headquartersId);
+  }
   if (c.type === "research")
     return researchCheck(state, c.playerId, c.headquartersId, c.upgrade);
+  if (c.type === "base-blast")
+    return baseBlastAvailability(state, c.playerId, c.headquartersId);
   if (c.type === "set-rally") return validateRally(state, c);
   if (c.type === "build")
     return placementCheck(state, c.playerId, c.buildingKind, c.tileX, c.tileY);
@@ -106,6 +130,14 @@ export function validateCommand(
     const result = validateReturnCargo(state, c.playerId, c.harvesterId);
     return result.ok ? { ok: true } : result;
   }
+  if (c.type === "clear-obstacle")
+    return validateClearObstacle(
+      state,
+      c.playerId,
+      c.entityIds,
+      c.tileX,
+      c.tileY,
+    );
   if (c.type === "produce" || c.type === "cancel") {
     // The command field is `headquartersId`, but a port trains units too.
     const hq = state.entities.find((e) => e.id === c.headquartersId);
@@ -235,6 +267,11 @@ export function validateCommand(
       };
     if (units.some((e) => !canTarget(e!, target)))
       return { ok: false, reason: "Selected units cannot hit that target." };
+    // Restricted weapons (TARGET_RULES) refuse illegal targets with a reason.
+    for (const unit of units) {
+      const check = orderTargetCheck(unit!.kind, target.kind);
+      if (!check.ok) return check;
+    }
   }
   if (
     c.type === "harvest" &&

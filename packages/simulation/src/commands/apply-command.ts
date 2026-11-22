@@ -1,3 +1,4 @@
+import { orderTargetCheck } from "../target-rules";
 import { type Entity, type GameCommand, type GameState } from "@bac/shared";
 import {
   canAttack,
@@ -16,6 +17,8 @@ import { productionRefund } from "../systems/production";
 import { placeMine } from "../systems/mines";
 
 import { scheduleAirstrike } from "../systems/airstrikes";
+import { startBaseBlast } from "../systems/base-blast";
+import { launchDrone } from "../systems/drones";
 import { cancelBuilding, placeBuilding } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
 import { canTarget } from "../targeting";
@@ -28,7 +31,9 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "place-mine")
     return placeMine(state, command.playerId, command.sentinelId);
   if (command.type === "airstrike") return scheduleAirstrike(state, command);
+  if (command.type === "launch-drone") return launchDrone(state, command);
   if (command.type === "research") return startResearch(state, command);
+  if (command.type === "base-blast") return startBaseBlast(state, command);
   if (command.type === "set-rally") return applyRally(state, command);
   if (command.type === "build") return placeBuilding(state, command);
   if (command.type === "cancel-build") return cancelBuilding(state, command);
@@ -91,7 +96,14 @@ export function applyCommand(state: GameState, command: GameCommand): void {
         break;
       case "attack": {
         const target = state.entities.find((e) => e.id === command.targetId);
-        if (canAttack(entity.kind) && (!target || canTarget(entity, target)))
+        // The layer rule (#131) and a restricted weapon's target rule both
+        // have to allow the target.
+        if (
+          canAttack(entity.kind) &&
+          (!target ||
+            (canTarget(entity, target) &&
+              orderTargetCheck(entity.kind, target.kind).ok))
+        )
           setOrder(entity, { type: "attack", targetId: command.targetId });
         break;
       }
@@ -101,6 +113,14 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       case "harvest":
         if (DEFINITIONS[entity.kind].behavior === "harvest")
           setOrder(entity, { type: "harvest", depositId: command.depositId });
+        break;
+      case "clear-obstacle":
+        if (DEFINITIONS[entity.kind].behavior === "clear")
+          setOrder(entity, {
+            type: "clear",
+            tileX: command.tileX,
+            tileY: command.tileY,
+          });
         break;
     }
   }
