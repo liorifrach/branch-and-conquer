@@ -24,7 +24,7 @@ export const CONFIRM_DELAY_MS = 500;
 let armedFor: number | undefined;
 let armedAt = 0;
 
-const RULE = `${BASE_BLAST_DAMAGE} damage to every unit within ${BASE_BLAST_RADIUS / TILE} tiles, yours too, after ${BASE_BLAST_CHARGE_TICKS / TICKS_PER_SECOND} seconds. The headquarters loses a quarter of its health.`;
+const RULE = `${BASE_BLAST_DAMAGE} damage to every unit above ground within ${BASE_BLAST_RADIUS / TILE} tiles, yours too, after ${BASE_BLAST_CHARGE_TICKS / TICKS_PER_SECOND} seconds. The headquarters loses a quarter of its health.`;
 
 const BASE_BLAST_ART = `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="22" fill="none" stroke="#ff6a45" stroke-width="2" stroke-dasharray="5 3" opacity="0.75"/><circle cx="32" cy="32" r="14" fill="none" stroke="#ff9d52" stroke-width="2.2" opacity="0.9"/><path d="M32 7l4 13 12-7-7 12 13 4-13 4 7 12-12-7-4 13-4-13-12 7 7-12-13-4 13-4-7-12 12 7z" fill="#ff5e3a" stroke="#ffd28a" stroke-width="1.3" stroke-linejoin="round"/><circle cx="32" cy="32" r="6" fill="#fff2b8"/></svg>`;
 

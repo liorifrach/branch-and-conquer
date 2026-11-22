@@ -23,7 +23,7 @@ Each package separates its responsibilities into focused modules. Simulation com
 
 | Function                                 | Contract                                                               |
 | ---------------------------------------- | ---------------------------------------------------------------------- |
-| `createGame(seed)`                       | Creates a fresh match state.                                           |
+| `createGame(seed, mapId)`                | Creates a match on the chosen map. The map defaults to Verdant Divide. |
 | `submitCommand(state, input)`            | Validates and queues a command; returns success or a rejection reason. |
 | `step(state)`                            | Mutates the authoritative state by one tick while the match is active. |
 | `serialize(state)` / `restore(snapshot)` | Round-trip trusted engine-generated state.                             |
@@ -105,9 +105,9 @@ Placement is limited to `BUILD_RADIUS_TILES` of the owner's headquarters and kee
 
 ## Navigation
 
-The skirmish menu chooses between Verdant Divide (72×48) and Copper Spring (40×28). Copper Spring uses open tiles for its raised shelves and ramps. Rock blocks the steep faces and water blocks the center. Elevation is visual and follows the map’s existing movement and combat rules.
+The skirmish menu chooses among Verdant Divide (72×48), Copper Spring (40×28) and Alpine Spring (40×28). Copper Spring uses open tiles for its raised shelves and ramps. Rock blocks the steep faces and water blocks the center. Elevation is visual and follows the map’s existing movement and combat rules.
 
-Both battlefields use deterministic A\* shortest paths (`pathfinding.ts`) with eight directions: a straight step costs 10 and a diagonal 14, with an octile estimate, and ties break by estimated cost, then distance to goal, then tile index. A diagonal step needs both tiles beside it walkable (and unoccupied when rerouting around units), so paths never cut a rock, building or unit corner and reach exactly the tiles straight steps reach. Speed is the same in every direction. Rock ridges, water, forests, and building footprints block movement; bridges are passable for movement but block construction. Building footprints are marked once per search, and the search reuses its arrays between calls. Mobile units use circular occupancy, deterministic sidesteps, and periodic rerouting around occupied tiles. Group orders spread destinations. `passesThrough` (`systems/movement.ts`) is the one exception to unit collision: a Harvester always passes its own side's Harvesters, and passes its own side's other units only while its `blockedTicks` is at `HARVESTER_UNSTICK_TICKS` (10) or more. `blockedTicks` counts ticks whose forward step was refused, including ticks the unit sidestepped or backed off instead. A successful forward step leaves it unchanged, except that a Harvester holding the permission resets it to 0 once that step leaves it clear of all its own other units, so the next group of them blocks it again. It also resets on a new order or a replan (new destination tile, empty path, or 20 blocked ticks). Buildings, enemy units and all other movers always block, and building placement, production exits and rally slots ignore the rule. A unit that already overlaps another, such as a Sentinel a stopped Harvester is still passing, may always step away from it but never deeper, so neither is ever stuck.
+All battlefields use deterministic A\* shortest paths (`pathfinding.ts`) with eight directions: a straight step costs 10 and a diagonal 14, with an octile estimate, and ties break by estimated cost, then distance to goal, then tile index. A diagonal step needs both tiles beside it walkable (and unoccupied when rerouting around units), so paths never cut a rock, building or unit corner and reach exactly the tiles straight steps reach. Speed is the same in every direction. Rock ridges, water, forests, and building footprints block movement; bridges are passable for movement but block construction. Building footprints are marked once per search, and the search reuses its arrays between calls. Mobile units use circular occupancy, deterministic sidesteps, and periodic rerouting around occupied tiles. Group orders spread destinations. `passesThrough` (`systems/movement.ts`) is the one exception to unit collision: a Harvester always passes its own side's Harvesters, and passes its own side's other units only while its `blockedTicks` is at `HARVESTER_UNSTICK_TICKS` (10) or more. `blockedTicks` counts ticks whose forward step was refused, including ticks the unit sidestepped or backed off instead. A successful forward step leaves it unchanged, except that a Harvester holding the permission resets it to 0 once that step leaves it clear of all its own other units, so the next group of them blocks it again. It also resets on a new order or a replan (new destination tile, empty path, or 20 blocked ticks). Buildings, enemy units and all other movers always block, and building placement, production exits and rally slots ignore the rule. A unit that already overlaps another, such as a Sentinel a stopped Harvester is still passing, may always step away from it but never deeper, so neither is ever stuck.
 
 When another unit already stands on a move or attack-move order's destination, the unit ends that order after 20 blocked ticks beside an idle unit within three tiles of the destination, instead of stepping back and forth; it then acts like any idle unit and fires at enemies within weapon range. Both checks use the same blocker rule as the step itself, so a unit it may pass through never counts as standing on the destination or as the idle blocker. A free destination is never given up this way, and units following an entity (an escort following its Harvester) never settle. In large crowds, a free destination enclosed by idle units or a unit more than three tiles out can still keep its order.
 
@@ -155,7 +155,9 @@ Which weapon hits which layer, for every kind in the game:
 | `aircraft`                                                | air    | ground only     |
 | `anti-tank-drone`                                         | air    | no weapon       |
 
-Marking Artillery and the Sniper Tower ground-only is a deliberate change to released behavior: before layers existed they could shoot the Anti-Tank Drone, and now they cannot, as they cannot shoot the Aircraft. The Sentinel family, Tank, Medic and Turret still can. The Drone's own counterplay is unchanged otherwise (it needs an explicit click on an enemy Tank, and an airstrike still hits it).
+Marking Artillery and the Sniper Tower ground-only is a deliberate change to released behavior: before layers existed they could shoot the Anti-Tank Drone, and now they cannot, as they cannot shoot the Aircraft. Since the Attack Helicopter (#328) the infantry (the Sentinel family and the Medic) are ground-only too, so only the Tank and the Turret can shoot a flyer, the Drone included.
+
+The Attack Helicopter keeps the internal kind `aircraft`, so commands and snapshots are unchanged. Two optional definition fields carry its new rules. `splash` makes every shot also hit up to `maxTargets` enemies on the target's layer within `tileRadius` tiles, nearest first, for `percent` of a direct shot against each (`fireShot` in `systems/combat.ts`). `crash` turns its destruction into a `FallingWreck` in `GameState.wrecks`, created by `resolveOutcome` with a `landTick`; `resolveWrecks` (`systems/crashes.ts`) runs before the outcome, so on that tick the wreck deals flat damage to every ground entity of either side in its radius and what it destroys is removed on the same tick. Keeping the fall in the state, not only in the renderer, means the damage lands when the player sees the wreck land, a snapshot taken during the fall continues identically, and `observe` hides an enemy wreck on unexplored ground like an airstrike. The Drone's own counterplay is unchanged otherwise (it needs an explicit click on an enemy Tank, and an airstrike still hits it).
 
 The default for an omitted `targets` is both layers, so a new armed kind would silently hit aircraft. `packages/testing/src/targeting-matrix.test.ts` therefore writes this table out for every kind, typed over `EntityKind`: adding a kind fails the typecheck until its row exists, and the test fails if any definition's layer or weapon stops matching its row. Healing is not a weapon and does not use layers: a Medic heals any wounded friendly unit in its circle, flyers included.
 
@@ -171,6 +173,33 @@ Declaring `layer` and `targets` in content adds no entity state, so a snapshot t
 The renderer draws a flyer's body at `altitude` pixels above its simulation position (see `PRESENTATION` in `art/presentation.ts`), with a ground shadow at the position. Clicks, box selection and shot effects use the drawn body; the simulation position stays on the ground.
 
 To add another flyer, give its definition `layer: "air"` and the `targets` it can hit, and give its presentation an `altitude`. To add an anti-air weapon, list `air` in its `targets`. A weapon that should not hit aircraft lists only `ground`.
+
+## Shared tunnels
+
+`GameState.tunnels` holds the paid route and entrance IDs; optional `Entity.tunnel` holds integer underground progress and the original entrance. `tunnels/construction.ts` owns atomic pair pricing, validation and refunds. `tunnels/transit.ts` owns approach, slowed movement, same-connection combat, automatic exits and collapse recovery. Entrances are buildings but are excluded from ordinary individually constructible kinds.
+
+`layers.ts` separates each connection from the surface and from other connections. Targeting, healing, collision, production exits, formation reservations, placement and area effects must preserve that separation; underground units still count toward population. The browser previews the same quote as validation, then draws route markers and a shared-access panel. The opponent can submit the same legal entry command. See [the tunnel decision](decisions/005-shared-tunnel-combat.md) for complete lifecycle, compatibility and validation rules.
+
+## Alpine Spring
+
+Alpine Spring is a selectable winter skirmish. Its map identity and opposite
+station positions are part of the snapshot. Switching maps resets the
+battlefield and camera. Restart keeps the current map. Each map has its own
+personal bests. Verdant Divide and Copper Spring retain their pre-Alpine record
+keys. Alpine supply drops use the same deterministic schedule and choose
+mirrored open tiles on either side of the lake.
+
+Open ground is terrain value 0, rock is 1 and the lake is 2. Ground units
+travel through either pass around the lake. The Alpine renderer gives the
+lake a continuous shoreline and draws the cabin along a cable above it.
+
+Both teams can order infantry to board at an explored station. The cable car
+carries up to four infantry of one team at a time. The journey takes five
+simulation seconds, and passengers count toward population while in transit.
+Infantry reroute to another boarding tile if construction blocks their
+assigned spot. Arrival waits until the passengers can exit onto separate
+walkable tiles. The rider list is visible only to its owner during play.
+The cabin and passenger state survive snapshot restoration.
 
 ## Browser graphics support
 

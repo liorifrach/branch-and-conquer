@@ -20,6 +20,8 @@ import {
   HEALERS,
   isBuildingKind,
   isConstructibleKind,
+  TUNNEL_TILE_COST,
+  TUNNEL_BUILD_TICKS_PER_TILE,
   WEAPON_LABELS,
 } from "@bac/content";
 import { canTarget } from "@bac/simulation";
@@ -64,7 +66,7 @@ const ROLES: Partial<Record<EntityKind, string>> = {
   "shielded-sentinel":
     "A durable Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
   aircraft:
-    "A fast raider that flies over rocks, buildings and ground units. It hits ground targets only, so use it to strike Harvesters and slip away. Any piece whose Targets row reads Ground and air can shoot it down; mines and airstrikes miss it.",
+    "A heavy gunship that flies over rocks, buildings and ground units and fires rocket salvos that also hit the enemies next to its target. It hits ground targets only and hunts Tanks well. Infantry rifles cannot reach it: only Tanks and Turrets can shoot it down (each card's Targets row shows this), and mines and airstrikes miss it. When it is shot down it spins to the ground, and the falling wreck damages everything beneath it, yours included.",
   artillery:
     "A mobile siege gun that can hit the enemy base from friendly territory. Right-click an enemy to prioritize it during the long reload cycle.",
   medic:
@@ -231,7 +233,18 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   // How far it reveals the battlefield through the fog of war.
   details.push({ label: "Sight", value: tiles(def.vision) });
   if (def.cost > 0) headline.push({ label: "Cost", value: `◆ ${def.cost}` });
-  if (def.buildTicks > 0)
+  if (kind === "tunnel-entrance") {
+    headline.push({
+      label: "Cost",
+      value: `${TUNNEL_TILE_COST} credits / underground block`,
+    });
+    details.push({
+      label: "Build time",
+      value: `${seconds(TUNNEL_BUILD_TICKS_PER_TILE)} / underground block`,
+    });
+    note =
+      "Both entrances share the route's construction time and remain protected from enemy attacks until both finish. Either side's Sentinels and Medics can then enter.";
+  } else if (def.buildTicks > 0)
     details.push({ label: "Build time", value: seconds(def.buildTicks) });
   if (isBuildingKind(kind))
     details.push({ label: "Footprint", value: footprint(FOOTPRINT[kind]) });

@@ -1,4 +1,8 @@
-import { BATTLEFIELDS, DEFAULT_BATTLEFIELD } from "@bac/content";
+import {
+  BATTLEFIELDS,
+  DEFAULT_BATTLEFIELD,
+  isBattlefieldId,
+} from "@bac/content";
 import { isDifficulty, type BattlefieldId, type Difficulty } from "@bac/shared";
 import type { BattleScene } from "../game/BattleScene";
 import { view } from "../game/session";
@@ -49,7 +53,7 @@ export function bindMainMenu(battle: BattleScene): void {
   const menu = $("start-screen");
   const battlefield = $<HTMLSelectElement>("battlefield-choice");
   const chosenBattlefield = (): BattlefieldId =>
-    battlefield.value === "copper-spring"
+    isBattlefieldId(battlefield.value)
       ? battlefield.value
       : DEFAULT_BATTLEFIELD;
   // Keep native keyboard navigation out of the battlefield controls.

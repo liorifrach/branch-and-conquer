@@ -65,9 +65,11 @@ const EXPECTED_CLASSES: Record<
   "heavy-harvester": { weapon: null, armor: "heavy" },
   tank: { weapon: "cannon", armor: "heavy" },
   artillery: { weapon: "cannon", armor: "light" },
-  aircraft: { weapon: "rifle", armor: "light" },
+  // Rockets since the Attack Helicopter (#328): a tank hunter.
+  aircraft: { weapon: "cannon", armor: "light" },
   turret: { weapon: "rifle", armor: "structure" },
   "sniper-tower": { weapon: "cannon", armor: "structure" },
+  "tunnel-entrance": { weapon: null, armor: "structure" },
   headquarters: { weapon: null, armor: "structure" },
   port: { weapon: null, armor: "structure" },
   gunboat: { weapon: "cannon", armor: "light" },
@@ -229,9 +231,11 @@ describe("armor and damage types: content", () => {
       Object.fromEntries(KINDS.map((k) => [k, stats(DEFINITIONS[k])])),
     ).toEqual({
       headquarters: [2400, 0, 0, 0, 0, 0, 0, 0, 1350],
+      "tunnel-entrance": [350, 0, 0, 0, 0, 0, 40, 0, 400],
       soldier: [110, 0, 13, 3000, 15, 90, 100, 85, 185],
       artillery: [240, 0, 100, 32000, 160, 2500, 360, 55, 430],
-      aircraft: [90, 0, 10, 2500, 12, 220, 220, 170, 200],
+      // Retuned as the Attack Helicopter (#328).
+      aircraft: [350, 0, 50, 3200, 30, 550, 400, 150, 250],
       "anti-tank-drone": [90, 0, 0, 180, 1, 500, 150, 240, 180],
       tank: [450, 0, 60, 3500, 45, 300, 300, 55, 300],
       "shielded-sentinel": [110, 100, 13, 3000, 15, 150, 150, 70, 185],

@@ -229,6 +229,7 @@
   font-weight: 600;
 }
 .order-actions #place-mine,
+.order-actions #dig-trench,
 .order-actions #cancel-build,
 .order-actions #repair,
 .order-actions #return-cargo,
