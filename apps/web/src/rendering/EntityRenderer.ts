@@ -9,6 +9,7 @@ import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
 import {
   entityElevation,
   isBuilding,
+  isEntrenched,
   maxEffectiveRange,
   constructionTotal,
   protectedTunnel,
@@ -139,12 +140,14 @@ export class EntityRenderer {
       sprite.setVisible(true);
       const x = (previous.x + (entity.x - previous.x) * interpolation) * scale,
         y = (previous.y + (entity.y - previous.y) * interpolation) * scale;
+      const entrenched = isEntrenched(state, entity);
+      const renderY = entrenched ? y + 7 : y;
       const size = sheet?.displaySize ?? PRESENTATION[entity.kind].displaySize;
       // A flyer's body is lifted off its ground position and drawn above
       // everything on the ground, including the overlay layer's shadows.
       const lift = altitudeOf(entity.kind);
       sprite
-        .setPosition(x, y - lift)
+        .setPosition(x, renderY - lift)
         .setDisplaySize(size, size)
         .setDepth(
           lift > 0
@@ -160,10 +163,10 @@ export class EntityRenderer {
           const angle = hit.angle;
           sprite.setPosition(
             x + Math.cos(angle) * shift,
-            y - lift + Math.sin(angle) * shift,
+            renderY - lift + Math.sin(angle) * shift,
           );
         }
-        drawRifleHit(g, x, y - lift, hit, reduced);
+        drawRifleHit(g, x, renderY - lift, hit, reduced);
         hits.delete(entity.id);
       }
       if (entity.kind === "soldier") {
@@ -187,14 +190,26 @@ export class EntityRenderer {
           .setRotation(flight.bank);
       } else if (sheet) sprite.setFrame(sheetFrame(entity.kind, entity.facing));
       else if (!isBuilding(entity)) orient(sprite, entity.kind, entity.facing);
+      if (typeof sprite.setCrop === "function") {
+        if (entrenched && sprite.frame) {
+          sprite.setCrop(
+            0,
+            0,
+            sprite.frame.width,
+            Math.round(sprite.frame.height * 0.58),
+          );
+        } else {
+          sprite.setCrop();
+        }
+      }
       // Sites under construction are drawn faded until they become active.
       sprite.setAlpha(entity.construction > 0 ? 0.55 : 1);
       if (entity.kind === "aircraft")
         this.rotors.draw(entity, sprite, time, reduced);
       if (entity.kind === "port") drawPortPier(ground, state, entity, x, y);
       drawHealAura(ground, state, entity, x, y, interpolation);
-      drawHealerBadge(g, entity, x, y - (sheet ? sheet.height : 20));
-      drawBarrel(g, entity, x, y, state.tick);
+      drawHealerBadge(g, entity, x, renderY - (sheet ? sheet.height : 20));
+      drawBarrel(g, entity, x, renderY, state.tick);
       drawConstruction(
         g,
         entity,
@@ -229,7 +244,7 @@ export class EntityRenderer {
       const selected = selectedIds.includes(entity.id);
       const radius = PRESENTATION[entity.kind].selectionRadius;
       // A baked sprite is anchored at its position; flat sprites are centered on it.
-      const ringY = sheet ? y : y + radius * 0.35;
+      const ringY = sheet ? renderY : renderY + radius * 0.35;
       if (lift > 0) {
         // The ground shadow shows where the flyer really is.
         g.fillStyle(0x06100e, 0.5);

@@ -864,6 +864,7 @@ const COMMAND_FOR_FLYERS: Record<GameCommand["type"], string> = {
   "set-rally": "rally tests",
   "clear-obstacle": "n/a: Bulldozer only",
   "place-mine": "n/a: Sentinel only",
+  "dig-trench": "n/a: Sentinel only",
   airstrike: "n/a: headquarters ability",
   "base-blast":
     "n/a: headquarters ability; it hits every unit in its zone, a flyer too",
