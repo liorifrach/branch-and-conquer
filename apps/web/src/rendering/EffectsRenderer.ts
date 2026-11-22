@@ -53,6 +53,7 @@ export class EffectsRenderer {
     for (const e of state.entities) this.kinds.set(e.id, e.kind);
     const flyers = state.entities.some((e) => altitudeOf(e.kind) > 0);
     for (const event of state.events) {
+      if (event.tunnelId !== undefined) continue;
       const age = state.tick - event.tick;
       const x = event.to.x * scale,
         y =

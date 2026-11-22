@@ -9,6 +9,8 @@ import { canTarget, isAirborne } from "../targeting";
 import { move, moveIntoArea } from "./movement";
 import { advancePatrol } from "./patrol";
 import { canObserve } from "../observation";
+import { sameBattlefield } from "../layers";
+import { protectedTunnel } from "../tunnels/protection";
 import { releaseHealPulse, treatWounded } from "./healing";
 import { autoTargetable, orderTargetCheck } from "../target-rules";
 import { explode } from "./splash";
@@ -37,6 +39,8 @@ export function nearestEnemy(
       (e) =>
         e.owner !== entity.owner &&
         e.health > 0 &&
+        sameBattlefield(entity, e) &&
+        !protectedTunnel(state, e) &&
         canTarget(entity, e) &&
         inRange(entity, e, effectiveAttackRange(state, entity, e, range)) &&
         canObserve(state, entity.owner, e) &&
@@ -128,6 +132,8 @@ export function updateCombatUnit(
         entity.order.type === "attack" &&
         e.id === entity.order.targetId &&
         e.owner !== entity.owner &&
+        sameBattlefield(entity, e) &&
+        !protectedTunnel(state, e) &&
         e.health > 0 &&
         canTarget(entity, e) &&
         // A target that moves onto unexplored ground is lost, so an order by

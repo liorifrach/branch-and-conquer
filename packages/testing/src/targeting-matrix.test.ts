@@ -17,6 +17,7 @@ import {
  * weapon lists no layers.
  */
 const MATRIX: Record<EntityKind, { layer: Layer; hits: readonly Layer[] }> = {
+  "tunnel-entrance": { layer: "ground", hits: [] },
   headquarters: { layer: "ground", hits: [] },
   harvester: { layer: "ground", hits: [] },
   bulldozer: { layer: "ground", hits: [] },

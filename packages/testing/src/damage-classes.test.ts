@@ -69,6 +69,7 @@ const EXPECTED_CLASSES: Record<
   aircraft: { weapon: "rifle", armor: "light" },
   turret: { weapon: "rifle", armor: "structure" },
   "sniper-tower": { weapon: "cannon", armor: "structure" },
+  "tunnel-entrance": { weapon: null, armor: "structure" },
   headquarters: { weapon: null, armor: "structure" },
   port: { weapon: null, armor: "structure" },
   gunboat: { weapon: "cannon", armor: "light" },
@@ -230,6 +231,7 @@ describe("armor and damage types: content", () => {
       Object.fromEntries(KINDS.map((k) => [k, stats(DEFINITIONS[k])])),
     ).toEqual({
       headquarters: [2400, 0, 0, 0, 0, 0, 0, 0, 1350],
+      "tunnel-entrance": [350, 0, 0, 0, 0, 0, 40, 0, 400],
       soldier: [110, 0, 13, 3000, 15, 90, 100, 85, 185],
       artillery: [240, 0, 100, 32000, 160, 2500, 360, 55, 430],
       aircraft: [90, 0, 10, 2500, 12, 220, 220, 170, 200],

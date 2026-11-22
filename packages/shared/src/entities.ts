@@ -1,4 +1,6 @@
 import type { PlayerId, Point } from "./world";
+import type { TunnelTransit } from "./tunnels";
+import type { CableCarStation } from "./state";
 
 export type EntityKind =
   | "headquarters"
@@ -12,6 +14,7 @@ export type EntityKind =
   | "heavy-harvester"
   | "turret"
   | "sniper-tower"
+  | "tunnel-entrance"
   | "medic"
   | "bulldozer"
   | "rpg-soldier"
@@ -21,13 +24,17 @@ export type EntityKind =
   | "machine-gunner";
 
 /** Stationary kinds that occupy tiles and block movement. */
-export type BuildingKind = "headquarters" | "turret" | "sniper-tower" | "port";
+export type BuildingKind =
+  "headquarters" | "turret" | "sniper-tower" | "port" | "tunnel-entrance";
 
 /** Mobile kinds produced at a headquarters or a port (see `producer`). */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;
 
 /** Buildings players can place on the battlefield. */
-export type ConstructibleKind = Exclude<BuildingKind, "headquarters">;
+export type ConstructibleKind = Exclude<
+  BuildingKind,
+  "headquarters" | "tunnel-entrance"
+>;
 
 /** The layer an entity occupies. Ground is the default. */
 export type Layer = "ground" | "air";
@@ -112,10 +119,16 @@ export interface QueuedOrder {
 
 export type Order =
   | { type: "idle" }
+  | { type: "enter-tunnel"; entranceId: number }
   | { type: "move" | "attack-move"; destination: Point }
   | { type: "patrol"; origin: Point; destination: Point; returning: boolean }
   | { type: "attack"; targetId: number }
   | { type: "escort"; targetId: number }
+  | {
+      type: "board-cable-car";
+      station: CableCarStation;
+      destination: Point;
+    }
   | { type: "return-cargo"; depositId: number | null }
   | { type: "harvest"; depositId: number | null }
   | { type: "clear"; tileX: number; tileY: number };
@@ -128,6 +141,8 @@ export interface Production {
 }
 
 export interface Entity extends Point {
+  /** Absent on the surface; serializable underground position and destination. */
+  tunnel?: TunnelTransit;
   id: number;
   owner: PlayerId;
   kind: EntityKind;
