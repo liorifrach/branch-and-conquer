@@ -14,6 +14,7 @@ export function setOrder(
     entity.movement.pathGoal = "";
     entity.movement.blockedTicks = 0;
   }
+  entity.clearProgress = 0;
   if (clearWaypoints) entity.waypoints = [];
 }
 

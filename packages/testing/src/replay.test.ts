@@ -6,6 +6,7 @@ import {
   serialize,
   submitCommand,
 } from "@bac/simulation";
+import { TILE } from "@bac/shared";
 import { tileCenter } from "@bac/content";
 import { advance } from "./index";
 describe("replay scenarios", () => {
@@ -71,4 +72,49 @@ describe("replay scenarios", () => {
     advance(restored, 80);
     expect(restored).toEqual(current);
   });
+
+  describe.each(["current", "legacy"] as const)(
+    "%s movement routes",
+    (format) => {
+      it.each([
+        ["null member", () => null],
+        ["array member", () => []],
+        ["missing x", () => ({ y: 500 })],
+        ["non-number y", () => ({ x: 500, y: "500" })],
+        ["fractional x", () => ({ x: 500.5, y: 500 })],
+        ["negative y", () => ({ x: 500, y: -1 })],
+        ["x beyond the map", (width: number) => ({ x: width * TILE, y: 500 })],
+        [
+          "y beyond the map",
+          (_: number, height: number) => ({ x: 500, y: height * TILE }),
+        ],
+      ] as const)("rejects a %s", (_, badPoint) => {
+        const state = createGame();
+        const soldier = state.entities.find(
+          (entity) => entity.kind === "soldier",
+        )!;
+        const { movement, ...piece } = soldier;
+        const path = [
+          tileCenter(11, 36),
+          badPoint(state.map.width, state.map.height),
+        ];
+        const route = { ...movement!, path };
+        const corrupted =
+          format === "legacy"
+            ? { ...piece, ...route }
+            : { ...piece, movement: route };
+
+        expect(() =>
+          restore(
+            JSON.stringify({
+              ...state,
+              entities: state.entities.map((entity) =>
+                entity === soldier ? corrupted : entity,
+              ),
+            }),
+          ),
+        ).toThrow("Invalid movement state");
+      });
+    },
+  );
 });

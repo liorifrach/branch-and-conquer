@@ -19,7 +19,7 @@ export const grenadierDefinition: UnitDefinition = {
   vision: 5000,
   shield: 0,
   armor: "light",
-  weapon: { class: "rifle", damage: 15, range: 3000, cooldown: 20 },
+  weapon: { class: "explosive", damage: 15, range: 3000, cooldown: 20 },
   // Grenades are lobbed at the ground: they never hit a flying unit, as the
   // target or in the blast (#131).
   targets: ["ground"],

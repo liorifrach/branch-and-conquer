@@ -359,7 +359,7 @@ describe("buildings in the world", () => {
     expect(findPath(s, from, to)).toHaveLength(2);
   });
 
-  it("clears planned routes that cross a new building", () => {
+  it("clears a valid restored route that crosses a new building", () => {
     const s = emptyGame();
     const unit = spawnEntity(s, "soldier", 0, tileCenter(14, 33));
     submitCommand(s, {
@@ -373,11 +373,19 @@ describe("buildings in the world", () => {
     expect(unit.movement!.path.some((p) => Math.floor(p.y / TILE) === 37)).toBe(
       true,
     );
-    build(s, 14, 37);
-    step(s);
-    advance(s, 400);
-    expect(Math.floor(unit.y / TILE)).toBe(39);
-    expect(turrets(s, 0)).toHaveLength(1);
+    const restored = restore(serialize(s));
+    const restoredUnit = restored.entities.find(
+      (entity) => entity.id === unit.id,
+    )!;
+    expect(restoredUnit.movement).toEqual(unit.movement);
+    for (const match of [s, restored]) {
+      expect(build(match, 14, 37).ok).toBe(true);
+      step(match);
+      advance(match, 400);
+      expect(turrets(match, 0)).toHaveLength(1);
+    }
+    expect(Math.floor(restoredUnit.y / TILE)).toBe(39);
+    expect(restored).toEqual(s);
   });
 
   it("is not a unit: no orders, no population, does not trigger mines", () => {
