@@ -15,6 +15,7 @@ import {
 } from "./pixels.js";
 import { SHEETS, TEAMS, modelFile } from "./sheets.js";
 import { buildArmyHeadquarters } from "./compound.js";
+import { PROCEDURAL } from "./procedural.js";
 import { PROPS } from "./props.js";
 import { addDrill } from "./drill.js";
 
@@ -26,9 +27,13 @@ const PITCH = (55 * Math.PI) / 180;
 const BUILDS = { "army-headquarters": buildArmyHeadquarters };
 
 async function loadModel(frame) {
+  // A model built in code (compound.js or procedural.js) has no file and no
+  // animations.
   const gltf = frame.build
     ? { scene: BUILDS[frame.build](), animations: [] }
-    : await new GLTFLoader().loadAsync(`/models/${modelFile(frame.model)}`);
+    : frame.procedural
+      ? { scene: PROCEDURAL[frame.procedural](), animations: [] }
+      : await new GLTFLoader().loadAsync(`/models/${modelFile(frame.model)}`);
   let model = gltf.scene;
   if (frame.mesh) {
     const mesh = model.getObjectByName(frame.mesh);
@@ -205,7 +210,7 @@ window.bake = async (name) => {
       const key =
         frame.model === "anti-tank-drone" && frame.pose
           ? `${frame.model}/${frame.pose.clip}/${frame.pose.time}`
-          : (frame.build ?? frame.mesh ?? frame.model);
+          : (frame.build ?? frame.mesh ?? frame.model ?? frame.procedural);
       if (!loaded.has(key)) loaded.set(key, await loadModel(frame));
       const { pivot, materials, setPose } = loaded.get(key);
       if (frame.pose) setPose(frame.pose);
