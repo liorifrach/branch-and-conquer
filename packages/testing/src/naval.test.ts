@@ -263,6 +263,14 @@ describe("Naval Warfare", () => {
     wrongRoster.entities.find((entity) => entity.kind === "soldier")!.kind =
       "tank";
     expect(() => restore(serialize(wrongRoster))).toThrow();
+    const wrongQueue = save();
+    wrongQueue.entities[0]!.queue.push({
+      id: wrongQueue.nextProductionId++,
+      kind: "gunboat",
+      total: 300,
+      remaining: 300,
+    });
+    expect(() => restore(serialize(wrongQueue))).toThrow();
     const wrongSurvival = save();
     wrongSurvival.survival = { credited: [], units: [] };
     expect(() => restore(serialize(wrongSurvival))).toThrow();

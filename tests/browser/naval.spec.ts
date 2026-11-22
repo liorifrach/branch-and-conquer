@@ -27,6 +27,8 @@ test("Naval Warfare native economy, ship controls, actual finish and mode lifecy
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
+  const difficulty = info.project.name === "large-desktop" ? "hard" : "normal";
+  await page.locator(`#difficulty-${difficulty}`).click();
   const naval = page.locator("#start-naval");
   await expect(naval).toBeEnabled();
   await expect(naval).toBeInViewport();
@@ -47,6 +49,10 @@ test("Naval Warfare native economy, ship controls, actual finish and mode lifecy
   await expect(page.locator("#produce-harvester")).toBeVisible();
   const hqAt = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hqAt.x, hqAt.y);
+  await page.keyboard.press("t");
+  await expect(page.locator("#message")).toContainText(
+    "unavailable in Naval Warfare",
+  );
   await page.locator("#build-port").click();
   const bank = await tilePoint(page, 18, 20);
   await page.mouse.move(bank.x, bank.y);
@@ -110,12 +116,27 @@ test("Naval Warfare native economy, ship controls, actual finish and mode lifecy
     "NAVAL WARFARE COMPLETE",
   );
   await expect(page.locator("#result-bests")).toBeHidden();
-  await page.screenshot({ path: info.outputPath("naval-result.png") });
+  await page.screenshot({
+    path: info.outputPath("naval-result.png"),
+    animations: "disabled",
+  });
   await page.getByRole("button", { name: "Play again" }).click();
   const restarted = await page.evaluate(() => window.__BAC__!.snapshot().state);
   expect(restarted.mode).toBe("naval");
   expect(restarted.map.id).toBe("tidal-reach");
   expect(restarted.players[0].produced).toBe(0);
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await expect(page.locator("#restart-match")).toHaveText(
+    "Restart Naval Warfare",
+  );
+  await page.locator("#restart-match").click();
+  await page.locator("#restart-match").press("Enter");
+  const pausedRestart = await page.evaluate(
+    () => window.__BAC__!.snapshot().state,
+  );
+  expect(pausedRestart.mode).toBe("naval");
+  expect(pausedRestart.difficulty).toBe(difficulty);
+  expect(pausedRestart.map.id).toBe("tidal-reach");
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.locator("#pause-menu").click();
   await page.getByRole("button", { name: "Start skirmish" }).click();
