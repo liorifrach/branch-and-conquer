@@ -1,15 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { restartFromPause } from "./match-controls";
 import type { view as gameView } from "../../apps/web/src/game/session";
-import {
-  LOOP_STEPS,
-  STEP_SECONDS,
-  frequency,
-  notesAt,
-  themeVoices,
-} from "../../apps/web/src/music";
-import { warNotesAt } from "../../apps/web/src/soundscape/war-score";
-
 // These checks prove which sounds are created, on which volume channel, and
 // when; they cannot judge how the mix sounds. That needs a listening check.
 
@@ -80,19 +71,7 @@ const levels = (page: Page): Promise<Record<string, number> | undefined> =>
     );
   });
 
-const MUSIC_HZ = new Set(
-  [...Array(LOOP_STEPS).keys()].flatMap((step) =>
-    notesAt(step).map((note) => Math.round(frequency(note.midi))),
-  ),
-);
 const PURCHASE = [1568, 2093];
-const PERCUSSION_HZ = new Set(
-  [...Array(LOOP_STEPS).keys()].flatMap((step) =>
-    warNotesAt(step)
-      .filter((n) => n.voice.wave !== "noise")
-      .map((n) => Math.round(n.voice.hz)),
-  ),
-);
 const PRODUCED = 620;
 const ORDER = 440;
 // Keep music silent when checking isolated interface cues.
@@ -122,15 +101,12 @@ test("music follows the match, sliders set their own channel, and purchases ring
       mode: "playing",
       running: true,
     });
-  await expect
-    .poll(async () => (await tones(page)).some((hz) => MUSIC_HZ.has(hz)))
-    .toBe(true);
-  // Effects keep their full level; music starts at its quieter default.
+  // The recording and all channels default to full source level.
   await expect
     .poll(() => levels(page))
-    .toEqual({ master: 80, music: 60, combat: 100, interface: 100 });
+    .toEqual({ master: 100, music: 100, combat: 100, interface: 100 });
 
-  // Pausing fades the music out; the Settings dialog keeps it audible.
+  // Pause stops the recording; Settings keeps it audible for volume preview.
   await page.getByRole("button", { name: /^Pause/ }).click();
   await expect
     .poll(() => music(page))
@@ -167,7 +143,7 @@ test("music follows the match, sliders set their own channel, and purchases ring
   await page.keyboard.press("Home");
   await expect(slider(page, "Music")).toHaveValue("0");
 
-  // A muted music channel stops scheduling notes.
+  // A muted music channel stops its loop source.
   await setSlider(page, "Music", 0);
   await expect.poll(async () => (await music(page)).running).toBe(false);
   await page.keyboard.press("Escape");
@@ -284,60 +260,60 @@ test("music follows the match, sliders set their own channel, and purchases ring
   expect(errors).toEqual([]);
 });
 
-test("restarting a match runs one music loop from the beginning", async ({
+test("restarting rewinds one cached native recording loop", async ({
   page,
 }) => {
-  test.setTimeout(45_000);
+  test.setTimeout(60000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await recordTones(page);
+  await page.addInitScript(() => {
+    const starts: { offset: number; loop: boolean; duration: number }[] = [];
+    Object.assign(window, { recordingStarts: starts });
+    const create = AudioContext.prototype.createBufferSource;
+    AudioContext.prototype.createBufferSource = function () {
+      const node = create.call(this),
+        start = node.start.bind(node);
+      node.start = (when = 0, offset = 0, duration?) => {
+        if (node.buffer && node.buffer.duration > 10)
+          starts.push({
+            offset,
+            loop: node.loop,
+            duration: node.buffer.duration,
+          });
+        if (duration === undefined) start(when, offset);
+        else start(when, offset, duration);
+      };
+      return node;
+    };
+  });
   await page.goto("/");
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await expect.poll(async () => (await music(page)).running).toBe(true);
-  let before = 0;
   for (let restart = 0; restart < 3; restart++) {
     await page.getByRole("button", { name: /^Pause/ }).click();
-    // Paused music schedules nothing, so everything after this mark belongs
-    // to the restarted match.
     await expect.poll(async () => (await music(page)).running).toBe(false);
-    before = (await tones(page)).length;
     await restartFromPause(page);
     await expect.poll(async () => (await music(page)).running).toBe(true);
   }
-  await page.waitForTimeout(2500);
-  const recorded: Tone[] = await page.evaluate(
-    () => (window as unknown as Recorder).tones,
+  await page.waitForTimeout(1000);
+  const starts = await page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          recordingStarts: {
+            offset: number;
+            loop: boolean;
+            duration: number;
+          }[];
+        }
+      ).recordingStarts,
   );
-  const [startBeep, ...arrangement] = recorded.slice(before);
-  // The Start click's order beep comes first, then only music.
-  expect(startBeep!.hz).toBe(ORDER);
-  // War drums share the scheduler; count the pitched theme separately so
-  // this still detects a duplicated music loop after repeated restarts.
+  expect(starts).toHaveLength(4);
   expect(
-    arrangement.every((t) => MUSIC_HZ.has(t.hz) || PERCUSSION_HZ.has(t.hz)),
+    starts.every(
+      (start) => start.offset === 0 && start.loop && start.duration > 10,
+    ),
   ).toBe(true);
-  expect(arrangement.some((t) => t.hz === 101)).toBe(true);
-  const notes = arrangement.filter((t) => MUSIC_HZ.has(t.hz));
-  const first = Math.min(...notes.map((t) => t.at));
-  const span = notes.filter((t) => t.at < first + 1.5);
-  // Include the detuned string pairs and brass chord, while still rejecting
-  // a duplicate scheduler (which would roughly double this count).
-  const expected = [...Array(Math.ceil(1.5 / STEP_SECONDS)).keys()].reduce(
-    (count, step) => count + notesAt(step).flatMap(themeVoices).length,
-    0,
-  );
-  expect(span.length).toBeGreaterThan(expected * 0.6);
-  expect(span.length).toBeLessThan(expected * 1.5);
-  // Restart returns to the D-minor opening, including its layered timbres.
-  const opening = notes
-    .filter((t) => t.at === first)
-    .map((t) => t.hz)
-    .sort((a, b) => a - b);
-  expect(opening).toEqual(
-    notesAt(0)
-      .flatMap(themeVoices)
-      .map((voice) => Math.round(voice.hz))
-      .sort((a, b) => a - b),
-  );
+  expect(new Set(starts.map((start) => start.duration)).size).toBe(1);
   expect(errors).toEqual([]);
 });

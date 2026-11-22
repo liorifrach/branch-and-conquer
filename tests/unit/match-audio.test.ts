@@ -19,38 +19,30 @@ afterEach(() => {
 });
 const match = { started: true, paused: false, outcome: "playing" };
 
-test("settings preview keeps the theme but silences combat; resuming does not replay old shots", () => {
+test("settings previews the constant recording while combat tails are stopped", () => {
   vi.stubGlobal("document", { hidden: false });
   const audio = new MatchAudio();
-  audio.update(match, { tick: 0, events: [] }, 0);
-  audio.update(match, { tick: 1, events: [{ tick: 0, type: "shot" }] }, 900);
-  expect(updateMusic).toHaveBeenLastCalledWith("playing", 1);
-  audio.update(
-    { ...match, paused: true, settingsOpen: true },
-    { tick: 1, events: [] },
-    1000,
-  );
-  expect(updateMusic).toHaveBeenLastCalledWith("playing", 0);
+  audio.update(match);
+  expect(updateMusic).toHaveBeenLastCalledWith("playing");
+  audio.update({ ...match, paused: true, settingsOpen: true });
+  expect(updateMusic).toHaveBeenLastCalledWith("playing");
   expect(stopFiringSounds).toHaveBeenCalledOnce();
-  audio.update(match, { tick: 1, events: [{ tick: 0, type: "shot" }] }, 2000);
-  expect(updateMusic).toHaveBeenLastCalledWith("playing", 0);
+  audio.update({ ...match, paused: true });
+  expect(updateMusic).toHaveBeenLastCalledWith("paused");
 });
 
-test("hidden page, combat mute, result and reset release weapons", () => {
-  const document = { hidden: false };
-  vi.stubGlobal("document", document);
+test("visibility suspension pauses the recording; result and reset rewind it", () => {
+  vi.stubGlobal("document", { hidden: false });
   const audio = new MatchAudio();
-  audio.update(match, { tick: 0, events: [] }, 0);
-  document.hidden = true;
-  audio.update(match, { tick: 1, events: [{ tick: 0, type: "shot" }] }, 900);
-  expect(updateMusic).toHaveBeenLastCalledWith("playing", 0);
+  audio.update(match);
+  audio.suspend();
+  expect(updateMusic).toHaveBeenLastCalledWith("paused");
   expect(stopFiringSounds).toHaveBeenCalledOnce();
-  document.hidden = false;
   vi.mocked(audible).mockReturnValue(false);
-  audio.update(match, { tick: 1, events: [] }, 1000);
+  audio.update(match);
   expect(stopFiringSounds).toHaveBeenCalledTimes(2);
-  audio.update({ ...match, outcome: "won" }, { tick: 2, events: [] }, 1100);
-  expect(updateMusic).toHaveBeenLastCalledWith("stopped", 0);
+  audio.update({ ...match, outcome: "won" });
+  expect(updateMusic).toHaveBeenLastCalledWith("stopped");
   audio.reset();
   expect(stopFiringSounds).toHaveBeenCalledTimes(4);
   expect(updateMusic).toHaveBeenLastCalledWith("stopped");

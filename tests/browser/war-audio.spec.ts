@@ -1,53 +1,64 @@
 import { expect, test, type Page } from "@playwright/test";
 import { resolve } from "node:path";
-import { writeFile, mkdir } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import type { view as gameView } from "../../apps/web/src/game/session";
 import type * as simulationApi from "../../packages/simulation/src/index";
+import { MUSIC_TRACK } from "../../apps/web/src/soundscape/music-track";
 import { restartFromPause } from "./match-controls";
 
 const status = (page: Page) =>
   page.evaluate(async () => {
-    const path = "/src/music.ts";
-    const music = await import(/* @vite-ignore */ path);
-    const weapons = "/src/soundscape/weapon-player.ts";
-    const firing = await import(/* @vite-ignore */ weapons);
-    return {
-      running: music.musicRunning(),
-      intensity: music.musicIntensity(),
-      music: music.musicVoices(),
-      weapons: firing.firingVoices(),
-    };
+    const path = "/src/music.ts",
+      weapons = "/src/soundscape/weapon-player.ts";
+    const music = await import(/* @vite-ignore */ path),
+      firing = await import(/* @vite-ignore */ weapons);
+    return { ...music.musicStatus(), weapons: firing.firingVoices() };
   });
 
-test("observed engine combat raises the score, quiet relaxes it, and lifecycle clears voices", async ({
+test("the original recording stays constant through engine combat and quiet; lifecycle preserves position", async ({
   page,
 }, info) => {
-  test.setTimeout(60_000);
+  test.setTimeout(60000);
   const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("pageerror", (error) => errors.push(error.message));
   await page.addInitScript(() => {
-    const frequencies: number[] = [];
-    Object.assign(window, { firingFrequencies: frequencies });
-    const create = AudioContext.prototype.createOscillator;
+    Object.assign(window, {
+      firingFrequencies: [] as number[],
+      musicStarts: 0,
+    });
+    const osc = AudioContext.prototype.createOscillator;
     AudioContext.prototype.createOscillator = function () {
-      const oscillator = create.call(this);
-      const set = oscillator.frequency.setValueAtTime.bind(
-        oscillator.frequency,
-      );
-      oscillator.frequency.setValueAtTime = (hz, at) => {
-        frequencies.push(hz);
+      const node = osc.call(this),
+        set = node.frequency.setValueAtTime.bind(node.frequency);
+      node.frequency.setValueAtTime = (hz, at) => {
+        (
+          window as unknown as { firingFrequencies: number[] }
+        ).firingFrequencies.push(hz);
         return set(hz, at);
       };
-      return oscillator;
+      return node;
+    };
+    const create = AudioContext.prototype.createBufferSource;
+    AudioContext.prototype.createBufferSource = function () {
+      const node = create.call(this),
+        start = node.start.bind(node);
+      node.start = (when = 0, offset = 0, duration?) => {
+        if (node.buffer && node.buffer.duration > 10)
+          (window as unknown as { musicStarts: number }).musicStarts++;
+        if (duration === undefined) start(when, offset);
+        else start(when, offset, duration);
+      };
+      return node;
     };
   });
   await page.goto("/");
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await expect.poll(async () => (await status(page)).running).toBe(true);
-  expect((await status(page)).intensity).toBe(0);
-  // Staged proximity, real engine targeting/firing/observation and real rendering.
-  // This does not pretend to demonstrate natural opponent strategy.
+  const before = await status(page);
+  expect(before.sourceCount).toBe(1);
+  expect(before.sourceGain).toBe(1);
   const path = `/@fs/${resolve("packages/simulation/src/index.ts").replaceAll("\\", "/")}`;
+  // Staged proximity; real engine targeting, firing, observation and rendering.
   await page.evaluate(async (path) => {
     const api = (await import(/* @vite-ignore */ path)) as typeof simulationApi;
     const session = "/src/game/session.ts";
@@ -66,51 +77,55 @@ test("observed engine combat raises the score, quiet relaxes it, and lifecycle c
     });
     target.health = target.maxHealth = 10000;
   }, path);
-  await expect
-    .poll(async () => (await status(page)).intensity)
-    .toBeGreaterThan(0.8);
-  await expect
-    .poll(() =>
-      page.evaluate(() =>
-        (
-          window as unknown as { firingFrequencies: number[] }
-        ).firingFrequencies.includes(170),
-      ),
-    )
-    .toBe(true);
-  await expect
-    .poll(() =>
-      page.evaluate(() =>
-        (
-          window as unknown as { firingFrequencies: number[] }
-        ).firingFrequencies.includes(78),
-      ),
-    )
-    .toBe(true);
-  const active = await status(page);
-  expect(active.weapons).toBeLessThanOrEqual(24);
-  expect(active.music).toBeLessThanOrEqual(64);
-  await page.screenshot({ path: info.outputPath("battle-audio.png") });
+  for (const hz of [170, 78])
+    await expect
+      .poll(() =>
+        page.evaluate(
+          (hz) =>
+            (
+              window as unknown as { firingFrequencies: number[] }
+            ).firingFrequencies.includes(hz),
+          hz,
+        ),
+      )
+      .toBe(true);
+  const fighting = await status(page);
+  expect(fighting.sourceCount).toBe(1);
+  expect(fighting.sourceGain).toBe(1);
+  expect(fighting.position).toBeGreaterThan(before.position);
+  expect(fighting.weapons).toBeLessThanOrEqual(24);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { musicStarts: number }).musicStarts,
+    ),
+  ).toBe(1);
+  await page.screenshot({ path: info.outputPath("recorded-music-combat.png") });
   await page.evaluate(async () => {
-    const path = "/src/game/session.ts";
-    const { view } = (await import(/* @vite-ignore */ path)) as {
+    const session = "/src/game/session.ts";
+    const { view } = (await import(/* @vite-ignore */ session)) as {
       view: typeof gameView;
     };
     view.state.entities = view.state.entities.filter(
       (e) => e.kind === "headquarters",
     );
   });
-  await expect
-    .poll(async () => (await status(page)).intensity, { timeout: 12000 })
-    .toBe(0);
-  expect((await status(page)).running).toBe(true);
+  await page.waitForTimeout(500);
+  expect((await status(page)).sourceGain).toBe(1);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { musicStarts: number }).musicStarts,
+    ),
+  ).toBe(1);
   await page.getByRole("button", { name: /^Pause/ }).click();
-  await expect
-    .poll(() => status(page))
-    .toEqual({ running: false, intensity: 0, music: 0, weapons: 0 });
+  await expect.poll(async () => (await status(page)).running).toBe(false);
+  const paused = await status(page);
+  expect(paused.weapons).toBe(0);
+  await page.waitForTimeout(250);
+  expect((await status(page)).position).toBeCloseTo(paused.position, 2);
   await page.getByRole("button", { name: /^Resume/ }).click();
   await expect.poll(async () => (await status(page)).running).toBe(true);
-  // Deterministic visibility lifecycle dispatch, without relying on headless tab focus.
+  expect((await status(page)).position).toBeGreaterThanOrEqual(paused.position);
+  // Deterministic visibility dispatch, rather than relying on headless focus.
   await page.evaluate(() => {
     Object.defineProperty(document, "hidden", {
       value: true,
@@ -118,27 +133,35 @@ test("observed engine combat raises the score, quiet relaxes it, and lifecycle c
     });
     document.dispatchEvent(new Event("visibilitychange"));
   });
-  await expect
-    .poll(() => status(page))
-    .toEqual({ running: false, intensity: 0, music: 0, weapons: 0 });
+  await expect.poll(async () => (await status(page)).running).toBe(false);
+  const hidden = await status(page);
   await page.evaluate(() => {
     delete (document as unknown as { hidden?: boolean }).hidden;
     document.dispatchEvent(new Event("visibilitychange"));
   });
   await expect.poll(async () => (await status(page)).running).toBe(true);
+  expect((await status(page)).position).toBeGreaterThanOrEqual(hidden.position);
   await page.locator("#audio").click();
-  await expect.poll(async () => (await status(page)).music).toBe(0);
+  await expect.poll(async () => (await status(page)).running).toBe(false);
   await page.locator("#audio").click();
+  await expect.poll(async () => (await status(page)).running).toBe(true);
   await page.getByRole("button", { name: /^Pause/ }).click();
   await restartFromPause(page);
   await expect.poll(async () => (await status(page)).running).toBe(true);
-  expect((await status(page)).intensity).toBe(0);
+  expect((await status(page)).position).toBeLessThan(3);
   expect(errors).toEqual([]);
 });
 
-test("real Web Audio renders distinct bounded weapon voices and an original soundtrack preview", async ({
+test("the bundled original decodes intact and every weapon profile renders", async ({
   page,
-}, info) => {
+  request,
+}) => {
+  const asset = await request.get("/" + MUSIC_TRACK.path);
+  expect(asset.ok()).toBe(true);
+  const bytes = await asset.body();
+  expect(createHash("sha256").update(bytes).digest("hex")).toBe(
+    MUSIC_TRACK.sha256,
+  );
   await page.goto("/");
   const result = await page.evaluate(async () => {
     const synthesis = "/src/soundscape/synth.ts",
@@ -178,51 +201,32 @@ test("real Web Audio renders distinct bounded weapon voices and an original soun
         fingerprint,
       };
     }
-    const theme = "/src/music.ts",
-      score = "/src/soundscape/war-score.ts";
-    const { notesAt, themeVoices, STEP_SECONDS } = await import(
-      /* @vite-ignore */ theme
+
+    const path = "/audio/the-final-battle.ogg";
+    const context = new OfflineAudioContext(2, 1, 24000);
+    const recording = await context.decodeAudioData(
+      await (await fetch(path)).arrayBuffer(),
     );
-    const { warNotesAt } = await import(/* @vite-ignore */ score);
-    const context = new OfflineAudioContext(1, 24000 * 18, 24000);
-    const mix = context.createGain();
-    mix.gain.value = 0.8 * 0.6;
-    mix.connect(context.destination);
-    const battle = context.createGain();
-    battle.gain.value = 0;
-    battle.gain.setTargetAtTime(1, 6, 0.6);
-    battle.gain.setTargetAtTime(0, 13, 1);
-    battle.connect(mix);
-    for (let step = 0; step * STEP_SECONDS < 17; step++) {
-      const at = step * STEP_SECONDS;
-      for (const note of notesAt(step))
-        for (const voice of themeVoices(note))
-          synthesize(context, mix, voice, at);
-      for (const note of warNotesAt(step))
-        synthesize(
-          context,
-          note.layer === "battle" ? battle : mix,
-          note.voice,
-          at,
-        );
-    }
-    const samples = Array.from(
-      (await context.startRendering()).getChannelData(0),
-    );
-    return { summaries, samples };
+    let peak = 0,
+      finite = true;
+    for (let channel = 0; channel < recording.numberOfChannels; channel++)
+      for (const sample of recording.getChannelData(channel)) {
+        finite &&= Number.isFinite(sample);
+        peak = Math.max(peak, Math.abs(sample));
+      }
+    return {
+      summaries,
+      duration: recording.duration,
+      channels: recording.numberOfChannels,
+      peak,
+      finite,
+    };
   });
+  expect(result.duration).toBeGreaterThan(10);
+  expect(result.channels).toBeGreaterThan(0);
+  expect(result.finite).toBe(true);
+  expect(result.peak).toBeGreaterThan(0.01);
   expect(Object.keys(result.summaries)).toHaveLength(12);
-  let musicPeak = 0,
-    musicEnergy = 0,
-    finite = true;
-  for (const sample of result.samples) {
-    finite &&= Number.isFinite(sample);
-    musicPeak = Math.max(musicPeak, Math.abs(sample));
-    musicEnergy += sample * sample;
-  }
-  expect(finite).toBe(true);
-  expect(musicPeak).toBeLessThan(0.8);
-  expect(Math.sqrt(musicEnergy / result.samples.length)).toBeGreaterThan(0.001);
   for (const voice of Object.values(result.summaries)) {
     expect(voice.rms).toBeGreaterThan(0.0001);
     expect(voice.peak).toBeLessThan(0.5);
@@ -233,31 +237,4 @@ test("real Web Audio renders distinct bounded weapon voices and an original soun
       Object.values(result.summaries).map((v) => v.fingerprint.toFixed(5)),
     ).size,
   ).toBe(12);
-  // An audition artifact, not a claim that an automated test can judge music.
-  const wav = Buffer.alloc(44 + result.samples.length * 2);
-  wav.write("RIFF");
-  wav.writeUInt32LE(wav.length - 8, 4);
-  wav.write("WAVEfmt ", 8);
-  wav.writeUInt32LE(16, 16);
-  wav.writeUInt16LE(1, 20);
-  wav.writeUInt16LE(1, 22);
-  wav.writeUInt32LE(24000, 24);
-  wav.writeUInt32LE(48000, 28);
-  wav.writeUInt16LE(2, 32);
-  wav.writeUInt16LE(16, 34);
-  wav.write("data", 36);
-  wav.writeUInt32LE(result.samples.length * 2, 40);
-  result.samples.forEach((v, i) =>
-    wav.writeInt16LE(
-      Math.round(Math.max(-1, Math.min(1, v)) * 32767),
-      44 + i * 2,
-    ),
-  );
-  const preview = resolve("output/430-action-score.wav");
-  await mkdir(resolve("output"), { recursive: true });
-  await writeFile(preview, wav);
-  await info.attach("Action score: battle at 6s, recovery at 13s", {
-    path: preview,
-    contentType: "audio/wav",
-  });
 });

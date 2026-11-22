@@ -1,26 +1,5 @@
 import { audible, channel } from "./audio";
-import { synthesize, type SynthHandle } from "./soundscape/synth";
-import { warNotesAt } from "./soundscape/war-score";
-import {
-  LOOP_STEPS,
-  STEP_SECONDS,
-  notesAt,
-  themeVoices,
-  type MusicNote,
-} from "./soundscape/action-score";
-export {
-  LOOP_STEPS,
-  STEP_SECONDS,
-  frequency,
-  notesAt,
-  themeVoices,
-} from "./soundscape/action-score";
-export type { MusicNote } from "./soundscape/action-score";
-
-/**
- * Original action soundtrack, scheduled slightly ahead with Web Audio so the
- * ostinato, brass and drums stay together even when frames are slow.
- */
+import { MUSIC_TRACK } from "./soundscape/music-track";
 
 /** "stopped" rewinds to the start of the loop; "paused" resumes where it left off. */
 export type MusicMode = "playing" | "paused" | "stopped";
@@ -38,130 +17,112 @@ export function musicMode(match: {
   return "playing";
 }
 
-/** How far ahead notes are scheduled, and how often the scheduler runs. */
-const LOOKAHEAD_SECONDS = 0.2;
-const SCHEDULE_MS = 50;
-const FADE_SECONDS = 0.08;
-
 let mode: MusicMode = "stopped";
-let step = 0;
-let nextNoteTime = 0;
-let timer: ReturnType<typeof setInterval> | undefined;
-/** Fades the music in and out on pause without touching the volume settings. */
-let fader: GainNode | undefined;
-let battle: GainNode | undefined;
-let intensity = 0;
-const voices = new Set<SynthHandle>();
+let recording: AudioBuffer | undefined;
+let loading: Promise<void> | undefined;
+let source: AudioBufferSourceNode | undefined;
+let offset = 0;
+let startedAt = 0;
+let loadError: string | undefined;
 
-function track(
-  context: AudioContext,
-  output: AudioNode,
-  voice: Parameters<typeof synthesize>[2],
-  at: number,
-): void {
-  if (voices.size >= 64) return;
-  const handle = synthesize(context, output, voice, at, () =>
-    voices.delete(handle),
+function shouldPlay(): boolean {
+  return (
+    mode === "playing" &&
+    audible("music") &&
+    !(typeof document !== "undefined" && document.hidden)
   );
-  voices.add(handle);
 }
 
-function play(context: AudioContext, note: MusicNote, at: number): void {
-  for (const voice of themeVoices(note)) track(context, fader!, voice, at);
+function position(): number {
+  if (!recording) return 0;
+  const elapsed = source
+    ? Math.max(0, source.context.currentTime - startedAt)
+    : 0;
+  return (offset + elapsed) % recording.duration;
 }
 
-function schedule(): void {
-  const output = channel("music");
-  if (!output || !fader || !battle) return;
-  const { context } = output;
-  // Hidden tabs throttle timers; skip instead of piling up late notes.
-  if (typeof document !== "undefined" && document.hidden) {
-    halt();
+function halt(rewind: boolean): void {
+  offset = rewind ? 0 : position();
+  const old = source;
+  source = undefined;
+  if (!old) return;
+  old.onended = null;
+  old.stop();
+  old.disconnect();
+}
+
+function start(output: NonNullable<ReturnType<typeof channel>>): void {
+  if (source || !recording || !shouldPlay()) return;
+  const node = output.context.createBufferSource();
+  node.buffer = recording;
+  node.loop = true;
+  // Original decoded samples at unity gain: only the player's channel/master
+  // controls scale the recording. No fades, normalization or combat modulation.
+  node.connect(output.input);
+  node.onended = () => {
+    node.disconnect();
+    if (source === node) source = undefined;
+  };
+  source = node;
+  startedAt = output.context.currentTime;
+  node.start(0, offset);
+}
+
+function load(output: NonNullable<ReturnType<typeof channel>>): void {
+  if (loading || loadError) return;
+  loading = fetch(`${import.meta.env.BASE_URL}${MUSIC_TRACK.path}`)
+    .then((response) => {
+      if (!response.ok) throw new Error(`Music HTTP ${response.status}`);
+      return response.arrayBuffer();
+    })
+    .then((bytes) => output.context.decodeAudioData(bytes))
+    .then((buffer) => {
+      if (!Number.isFinite(buffer.duration) || buffer.duration <= 0)
+        throw new Error("Empty music recording");
+      recording = buffer;
+      // A late download/decode cannot start music after pause/menu/result.
+      start(output);
+    })
+    .catch((error) => {
+      loadError = error instanceof Error ? error.message : String(error);
+    })
+    .finally(() => {
+      loading = undefined;
+    });
+}
+
+/** Runs one cached recording; pausing preserves its position, stopping rewinds. */
+export function updateMusic(next: MusicMode): void {
+  if (next === "stopped") {
+    mode = next;
+    halt(true);
+    loadError = undefined;
     return;
   }
-  if (nextNoteTime < context.currentTime)
-    nextNoteTime = context.currentTime + 0.05;
-  while (nextNoteTime < context.currentTime + LOOKAHEAD_SECONDS) {
-    for (const note of notesAt(step)) play(context, note, nextNoteTime);
-    for (const note of warNotesAt(step))
-      track(
-        context,
-        note.layer === "battle" ? battle : fader,
-        note.voice,
-        nextNoteTime,
-      );
-    step = (step + 1) % LOOP_STEPS;
-    nextNoteTime += STEP_SECONDS;
+  if (mode !== next && next === "playing") loadError = undefined;
+  mode = next;
+  if (!shouldPlay()) {
+    halt(false);
+    return;
   }
-}
-
-function start(): void {
   const output = channel("music");
   if (!output) return;
-  // A fresh fader per run: notes scheduled ahead by an earlier run stay on
-  // the old, fading fader instead of overlapping the new loop.
-  fader = output.context.createGain();
-  fader.connect(output.input);
-  battle = output.context.createGain();
-  battle.gain.value = intensity;
-  battle.connect(fader);
-  nextNoteTime = 0;
-  schedule();
-  timer = setInterval(schedule, SCHEDULE_MS);
+  if (recording) start(output);
+  else load(output);
 }
 
-function halt(): void {
-  clearInterval(timer);
-  timer = undefined;
-  const old = fader;
-  const oldBattle = battle;
-  fader = undefined;
-  battle = undefined;
-  for (const voice of voices) voice.stop();
-  voices.clear();
-  if (!old) return;
-  // Fade out the notes that were already scheduled ahead, then detach.
-  old.gain.setTargetAtTime(0, old.context.currentTime, FADE_SECONDS / 3);
-  setTimeout(
-    () => {
-      oldBattle?.disconnect();
-      old.disconnect();
-    },
-    (LOOKAHEAD_SECONDS + FADE_SECONDS) * 1000 + 100,
-  );
+export const currentMusicMode = (): MusicMode => mode;
+export const musicRunning = (): boolean => source !== undefined;
+/** Read-only diagnostics, including the actual player-controlled playback position. */
+export function musicStatus() {
+  return {
+    mode,
+    running: !!source,
+    loading: !!loading,
+    position: position(),
+    duration: recording?.duration ?? 0,
+    sourceCount: source ? 1 : 0,
+    sourceGain: 1,
+    error: loadError,
+  };
 }
-
-/**
- * Call every frame with the desired mode. Music only runs while it can be
- * heard, so muting or a 0% music volume costs nothing.
- */
-export function updateMusic(next: MusicMode, combatIntensity = 0): void {
-  if (next === "stopped") step = 0;
-  intensity =
-    next === "playing" && Number.isFinite(combatIntensity)
-      ? Math.max(0, Math.min(1, combatIntensity))
-      : 0;
-  const running =
-    next === "playing" &&
-    audible("music") &&
-    !(typeof document !== "undefined" && document.hidden);
-  if (running && !timer) start();
-  else if (!running && timer) halt();
-  if (battle)
-    battle.gain.setTargetAtTime(intensity, battle.context.currentTime, 0.12);
-  mode = next;
-}
-
-/** The current mode, for diagnostics and tests. */
-export function currentMusicMode(): MusicMode {
-  return mode;
-}
-
-/** Whether notes are being scheduled right now; false when muted or not playing. */
-export function musicRunning(): boolean {
-  return timer !== undefined;
-}
-
-/** Presentation diagnostics; does not reveal authoritative combat. */
-export const musicIntensity = (): number => intensity;
-export const musicVoices = (): number => voices.size;

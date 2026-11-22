@@ -14,7 +14,7 @@ import { usesArrowKeys } from "../input/focused-control";
 import { sound } from "../audio";
 import { MatchAudio } from "../soundscape/match-audio";
 import { MatchLoop, type StepResult } from "./MatchLoop";
-import { observed, view } from "./session";
+import { view } from "./session";
 import { matchSeed } from "./match-seed";
 import { GAME_SPEED_FACTORS, settings } from "../settings";
 import { preloadSurface } from "../art/battlefield-surface";
@@ -44,7 +44,7 @@ export class BattleScene extends Phaser.Scene {
   }
   create(): void {
     const visibility = () => {
-      if (document.hidden) this.audio.reset();
+      if (document.hidden) this.audio.suspend();
     };
     document.addEventListener("visibilitychange", visibility);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -180,17 +180,13 @@ export class BattleScene extends Phaser.Scene {
     this.cameraController.reset();
   }
   update(_time: number, delta: number): void {
-    this.audio.update(
-      {
-        started: view.started,
-        paused: view.paused,
-        outcome: view.state.outcome,
-        settingsOpen:
-          document.querySelector<HTMLDialogElement>("#settings-dialog")?.open,
-      },
-      observed(),
-      performance.now(),
-    );
+    this.audio.update({
+      started: view.started,
+      paused: view.paused,
+      outcome: view.state.outcome,
+      settingsOpen:
+        document.querySelector<HTMLDialogElement>("#settings-dialog")?.open,
+    });
     this.cameraController?.remember();
     if (
       !this.battlefieldRenderer ||

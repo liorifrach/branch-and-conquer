@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { MUSIC_TRACK } from "../../apps/web/src/soundscape/music-track";
 import { restartFromPause } from "./match-controls";
 
 test("the production build plays, explains unavailable actions, and exports issue diagnostics", async ({
@@ -8,10 +10,37 @@ test("the production build plays, explains unavailable actions, and exports issu
 }) => {
   test.setTimeout(240000);
   const errors: string[] = [];
+  await page.addInitScript(() => {
+    Object.assign(window, { recordedMusicStarted: false });
+    const create = AudioContext.prototype.createBufferSource;
+    AudioContext.prototype.createBufferSource = function () {
+      const node = create.call(this),
+        start = node.start.bind(node);
+      node.start = (when = 0, offset = 0, duration?) => {
+        if (node.buffer && node.buffer.duration > 10 && node.loop)
+          (
+            window as unknown as { recordedMusicStarted: boolean }
+          ).recordedMusicStarted = true;
+        if (duration === undefined) start(when, offset);
+        else start(when, offset, duration);
+      };
+      return node;
+    };
+  });
   page.on("pageerror", (error) => errors.push(error.message));
   const response = await request.get("/build-info.json", { timeout: 60000 });
   expect(response.ok()).toBe(true);
   const build = await response.json();
+  const musicAsset = await request.get("/" + MUSIC_TRACK.path);
+  expect(musicAsset.ok()).toBe(true);
+  expect(
+    createHash("sha256")
+      .update(await musicAsset.body())
+      .digest("hex"),
+  ).toBe(MUSIC_TRACK.sha256);
+  const musicLicense = await request.get("/licenses/the-final-battle-CC0.txt");
+  expect(musicLicense.ok()).toBe(true);
+  expect(await musicLicense.text()).toContain("The Final Battle by skrjablin");
   expect(build.revision).toMatch(/^[a-f0-9]{40}$/);
   if (process.env.BAC_EXPECTED_REVISION) {
     expect(process.env.BAC_EXPECTED_REVISION).toMatch(/^[a-f0-9]{40}$/);
@@ -19,6 +48,15 @@ test("the production build plays, explains unavailable actions, and exports issu
   }
   await page.goto("/");
   await page.getByRole("button", { name: "Start skirmish" }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as unknown as { recordedMusicStarted: boolean })
+            .recordedMusicStarted,
+      ),
+    )
+    .toBe(true);
   await expect(page.locator("#game canvas")).toBeVisible();
   expect(
     await page
