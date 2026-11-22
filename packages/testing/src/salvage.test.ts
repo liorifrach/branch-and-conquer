@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { HARVEST_CAPACITY } from "@bac/content";
-import type { Entity, GameState, PlayerId } from "@bac/shared";
-import { TILE } from "@bac/shared";
+import {
+  DEFAULT_BATTLEFIELD,
+  HARVEST_CAPACITY,
+  tileCenter,
+} from "@bac/content";
+import type { Difficulty, Entity, GameState, PlayerId } from "@bac/shared";
+import { DIFFICULTIES, TILE } from "@bac/shared";
 import {
   closestDeposit,
   createGame,
@@ -11,11 +15,12 @@ import {
   observe,
   restore,
   serialize,
+  siteCheck,
   spawnEntity,
   step,
   submitCommand,
 } from "@bac/simulation";
-import { SkirmishOpponent } from "@bac/computer-ai";
+import { SkirmishOpponent, chooseTurretSite } from "@bac/computer-ai";
 
 /**
  * Only the two headquarters remain, and both players have explored the whole
@@ -23,8 +28,8 @@ import { SkirmishOpponent } from "@bac/computer-ai";
  * accident. `wreck` is open ground six tiles from the owner's headquarters,
  * towards the map's centre.
  */
-function field(owner: PlayerId) {
-  const state = createGame();
+function field(owner: PlayerId, difficulty: Difficulty = "normal") {
+  const state = createGame(2026, DEFAULT_BATTLEFIELD, "skirmish", difficulty);
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
   state.explored = [
     state.explored[0].map(() => 1),
@@ -196,32 +201,35 @@ describe("salvage piles from destroyed Harvesters (#136)", () => {
     expect(hashState(second.state)).toBe(hashState(first.state));
   });
 
-  it("is never chosen automatically, by a Harvester or by the computer opponent", () => {
-    const { state, wreck } = field(1);
-    destroy(state, harvester(state, 1, wreck, 50));
-    const pile = piles(state)[0]!;
-    // Standing on the pile, the nearest deposit is still a crystal field.
-    expect(closestDeposit(state, wreck)!.salvage).toBeUndefined();
+  it.each(DIFFICULTIES)(
+    "is never chosen automatically, by a Harvester or by the %s computer opponent",
+    (difficulty) => {
+      const { state, wreck } = field(1, difficulty);
+      destroy(state, harvester(state, 1, wreck, 50));
+      const pile = piles(state)[0]!;
+      // Standing on the pile, the nearest deposit is still a crystal field.
+      expect(closestDeposit(state, wreck)!.salvage).toBeUndefined();
 
-    // A Harvester whose field has run out looks for another field, not the pile.
-    const worker = harvester(state, 1, wreck, 0);
-    worker.order = { type: "harvest", depositId: null };
-    step(state);
-    expect(worker.order).toMatchObject({ type: "harvest" });
-    if (worker.order.type === "harvest")
-      expect(worker.order.depositId).not.toBe(pile.id);
+      // A Harvester whose field has run out looks for another field, not the pile.
+      const worker = harvester(state, 1, wreck, 0);
+      worker.order = { type: "harvest", depositId: null };
+      step(state);
+      expect(worker.order).toMatchObject({ type: "harvest" });
+      if (worker.order.type === "harvest")
+        expect(worker.order.depositId).not.toBe(pile.id);
 
-    // The opponent sends an idle Harvester to a field, not to the pile. It
-    // decides every 20 ticks.
-    worker.order = { type: "idle" };
-    while (state.tick % 20 !== 0) step(state);
-    const orders = new SkirmishOpponent()
-      .commands(state, 1)
-      .filter((c) => c.type === "harvest");
-    expect(orders.length).toBeGreaterThan(0);
-    for (const c of orders)
-      if (c.type === "harvest") expect(c.depositId).not.toBe(pile.id);
-  });
+      // The opponent sends an idle Harvester to a field, not to the pile. It
+      // decides every 20 ticks.
+      worker.order = { type: "idle" };
+      while (state.tick % 20 !== 0) step(state);
+      const orders = new SkirmishOpponent()
+        .commands(state, 1)
+        .filter((c) => c.type === "harvest");
+      expect(orders.length).toBeGreaterThan(0);
+      for (const c of orders)
+        if (c.type === "harvest") expect(c.depositId).not.toBe(pile.id);
+    },
+  );
 
   it("stays hidden from a player who has not explored it, and cannot be ordered there", () => {
     const { state, wreck } = field(0);
@@ -263,5 +271,79 @@ describe("salvage piles from destroyed Harvesters (#136)", () => {
     advance(state, 400);
     advance(restored, 400);
     expect(hashState(restored)).toBe(hashState(state));
+  });
+  it("never takes an id that a crystal field already uses", () => {
+    // Crystal fields number their ids from 1, as entities do. A Survival match
+    // starts with fewer entities than Verdant Divide has fields, so the next
+    // free entity id is a field's id.
+    const state = createGame(2026, DEFAULT_BATTLEFIELD, "survival");
+    const fields = state.map.deposits.map((d) => d.id);
+    const hq = headquarters(state, 0)!;
+    const wreck = nearestWalkable(state, { x: hq.x + 6 * TILE, y: hq.y })!;
+    const unit = harvester(state, 0, wreck, 30);
+    expect(fields).toContain(state.nextId);
+    destroy(state, unit);
+    const pile = piles(state)[0]!;
+    expect(fields).not.toContain(pile.id);
+    expect(state.map.deposits.filter((d) => d.id === pile.id)).toEqual([pile]);
+    expect(pile.id).toBeLessThan(state.nextId);
+    expect(spawnEntity(state, "soldier", 0, wreck).id).toBeGreaterThan(pile.id);
+
+    const collector = harvester(state, 0, wreck, 0);
+    expect(harvest(state, collector, pile.id).ok).toBe(true);
+    for (let i = 0; i < 300 && piles(state).length; i++) step(state);
+    expect(collector.cargo).toBe(30);
+    expect(state.map.deposits.map((d) => d.id)).toEqual(fields);
+  });
+
+  it("restores only valid piles: marked true, a positive whole amount, on the map, with an issued unique id", () => {
+    const { state, wreck } = field(0);
+    destroy(state, harvester(state, 0, wreck, 40));
+    const snapshot = serialize(state);
+    expect(piles(restore(snapshot))).toEqual(piles(state));
+
+    const fieldId = state.map.deposits.find((d) => !d.salvage)!.id;
+    const corrupt = (change: (pile: Record<string, unknown>) => void) => {
+      const copy = JSON.parse(snapshot) as GameState;
+      change(
+        copy.map.deposits.find((d) => d.salvage) as unknown as Record<
+          string,
+          unknown
+        >,
+      );
+      return () => restore(JSON.stringify(copy));
+    };
+    for (const change of [
+      (p: Record<string, unknown>) => (p.salvage = "yes"),
+      (p: Record<string, unknown>) => (p.salvage = false),
+      (p: Record<string, unknown>) => (p.amount = -5),
+      (p: Record<string, unknown>) => (p.amount = 2.5),
+      (p: Record<string, unknown>) => (p.amount = 0),
+      (p: Record<string, unknown>) => (p.amount = "40"),
+      (p: Record<string, unknown>) => (p.id = state.nextId),
+      (p: Record<string, unknown>) => (p.id = fieldId),
+      (p: Record<string, unknown>) => (p.x = -1),
+      (p: Record<string, unknown>) => (p.y = state.map.height * TILE),
+    ])
+      expect(corrupt(change)).toThrow("Invalid salvage pile");
+  });
+
+  it("does not stall the computer opponent's tower building when a pile lies on its chosen site", () => {
+    const { state } = field(1, "hard");
+    const hq = headquarters(state, 1)!;
+    const enemy = headquarters(state, 0)!;
+    const site = chooseTurretSite(state, 1, hq, enemy, [])!;
+    expect(site).toBeDefined();
+
+    destroy(state, harvester(state, 1, tileCenter(site.tileX, site.tileY), 25));
+    expect(piles(state)).toHaveLength(1);
+    expect(siteCheck(state, 1, "turret", site.tileX, site.tileY)).toEqual({
+      ok: false,
+      reason: "Crystals are in the way.",
+    });
+    const next = chooseTurretSite(state, 1, hq, enemy, [])!;
+    expect(next).toBeDefined();
+    expect(next).not.toEqual(site);
+    expect(siteCheck(state, 1, "turret", next.tileX, next.tileY).ok).toBe(true);
   });
 });

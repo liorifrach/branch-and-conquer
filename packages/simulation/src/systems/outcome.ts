@@ -28,13 +28,18 @@ export function resolveOutcome(state: GameState): void {
  * A destroyed Harvester, of any harvesting kind, leaves exactly the crystals
  * it carried as a salvage pile at the wreck (#136). An empty Harvester leaves nothing, and the
  * vehicle itself is worth nothing. The pile takes a fresh id from the entity
- * counter, so ids are never reused and stay the same in every replay.
+ * counter that no deposit uses, so ids are never reused and stay the same in
+ * every replay.
  */
 function dropSalvage(state: GameState, entity: Entity): void {
   if (DEFINITIONS[entity.kind].behavior !== "harvest" || entity.cargo <= 0)
     return;
+  // Map crystal fields number their own ids from 1, as entities do, so an id
+  // a field already uses is skipped: a harvest order names one deposit only.
+  let id = state.nextId++;
+  while (state.map.deposits.some((d) => d.id === id)) id = state.nextId++;
   state.map.deposits.push({
-    id: state.nextId++,
+    id,
     x: Math.round(entity.x),
     y: Math.round(entity.y),
     amount: entity.cargo,
