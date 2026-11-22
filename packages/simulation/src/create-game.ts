@@ -9,6 +9,8 @@ import {
 import {
   BATTLEFIELDS,
   DEFAULT_BATTLEFIELD,
+  DRONE_RENEW_TICKS,
+  DRONE_START_STOCK,
   isBattlefieldId,
   tileCenter,
 } from "@bac/content";
@@ -36,6 +38,8 @@ export function createGame(
     lost: 0,
     produced: 0,
     nextBuildTick: 0,
+    drones: DRONE_START_STOCK,
+    nextDroneTick: DRONE_RENEW_TICKS,
     upgrades: {},
   });
   const normalizedSeed = seed >>> 0;
@@ -59,7 +63,9 @@ export function createGame(
     outcome: "playing",
     mines: [],
     airstrikes: [],
+    drones: [],
     explored: unexplored(map),
+    baseBlasts: [],
     supplyDrop: null,
   };
   const survival = mode === "survival";
