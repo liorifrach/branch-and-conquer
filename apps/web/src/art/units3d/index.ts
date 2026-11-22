@@ -23,6 +23,12 @@ import gunboat0 from "./gunboat-0.png";
 import gunboat1 from "./gunboat-1.png";
 import port0 from "./port-0.png";
 import port1 from "./port-1.png";
+import shieldedSentinel0 from "./shielded-sentinel-0.png";
+import shieldedSentinel1 from "./shielded-sentinel-1.png";
+import turret0 from "./turret-0.png";
+import turret1 from "./turret-1.png";
+import sniperTower0 from "./sniper-tower-0.png";
+import sniperTower1 from "./sniper-tower-1.png";
 import terrain from "./terrain.png";
 import mossRocks from "./moss-rocks.png";
 import strikeDrone0 from "./drone-0.png";
@@ -101,6 +107,15 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     origin: { x: 0.5, y: 0.699 },
     height: 37,
   },
+  "shielded-sentinel": {
+    urls: { 0: shieldedSentinel0, 1: shieldedSentinel1 },
+    frame: 96,
+    directional: true,
+    standing: true,
+    displaySize: 80,
+    origin: { x: 0.5, y: 0.699 },
+    height: 37,
+  },
   // The Sentinel's model carrying the rocket launcher; same camera and pose.
   "rpg-soldier": {
     urls: { 0: rpgSoldier0, 1: rpgSoldier1 },
@@ -110,6 +125,26 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     displaySize: 80,
     origin: { x: 0.5, y: 0.699 },
     height: 37,
+  },
+  turret: {
+    urls: { 0: turret0, 1: turret1 },
+    frame: 112,
+    directional: true,
+    standing: false,
+    displaySize: 92,
+    origin: { x: 0.5, y: 0.619 },
+    height: 30,
+  },
+  "sniper-tower": {
+    urls: { 0: sniperTower0, 1: sniperTower1 },
+    frame: 160,
+    directional: false,
+    standing: false,
+    displaySize: 120,
+    origin: { x: 0.5, y: 0.726 },
+    height: 84,
+    // The tower rises far above the hit radius, so clicks on it use the sprite.
+    silhouette: true,
   },
   harvester: {
     urls: { 0: harvester0, 1: harvester1 },
