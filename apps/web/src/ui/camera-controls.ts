@@ -4,12 +4,16 @@ import { $ } from "./dom";
 
 type Camera = Pick<BattlefieldCamera, "zoomBy" | "fitMap" | "zoomState">;
 
+const ICON_ZOOM_IN = `<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="M10.5 10.5L14 14M7 5v4M5 7h4"/></svg>`;
+const ICON_ZOOM_OUT = `<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="M10.5 10.5L14 14M5 7h4"/></svg>`;
+const ICON_FIT_MAP = `<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/><circle cx="8" cy="8" r="1.4" fill="currentColor" stroke="none"/></svg>`;
+
 export function cameraControlsMarkup(): string {
   return `<div id="camera-controls" class="camera-controls" role="group" aria-label="Camera controls" hidden>
-    <button id="zoom-out" type="button" aria-label="Zoom out" title="Zoom out around the center of the view" aria-disabled="true">−</button>
+    <button id="zoom-out" type="button" aria-label="Zoom out" title="Zoom out around the center of the view" aria-disabled="true">${ICON_ZOOM_OUT}</button>
     <output id="zoom-level" aria-label="Zoom level" aria-live="polite" aria-atomic="true">100%</output>
-    <button id="zoom-in" type="button" aria-label="Zoom in" title="Zoom in around the center of the view" aria-disabled="true">+</button>
-    <button id="fit-map" class="fit-map" type="button" title="Show the entire battlefield">Fit map</button>
+    <button id="zoom-in" type="button" aria-label="Zoom in" title="Zoom in around the center of the view" aria-disabled="true">${ICON_ZOOM_IN}</button>
+    <button id="fit-map" class="fit-map" type="button" aria-label="Fit map" title="Show the entire battlefield">${ICON_FIT_MAP}</button>
   </div>`;
 }
 
