@@ -38,6 +38,14 @@ Underground troops neither explore nor spot surface targets, capture supply crat
 
 The headless rule fixtures use an explicitly flat Copper Spring map so map artwork changes do not redefine their boundaries. A separate integration regression and the native browser scenarios use the current 72×48 Verdant Divide, with both viewport sizes covering protected construction, transit, mixed selection, automatic exit and controlled encounters. The added browser cases use the instructor-authorized doubled finite ceilings; assertions and deterministic tick workloads are retained.
 
+## Base Blast and crowded destinations
+
+Base Blast (#219/#306) keeps its four-second charge, 6.5-tile radius, 200 damage, headquarters health payment, once-per-match history and existing system order. It damages friendly and enemy surface and airborne units, while underground travellers are in a separate space. Entrances are buildings and remain exempt, both during construction and after completion. The warning, button description and Field manual say that the blast hits units above ground.
+
+Unit movement and tunnel maintenance resolve before Base Blast, as on current main. A unit that enters on the detonation tick is underground and spared. One that exits into the zone that tick is hit; one whose exit remains blocked is spared until it surfaces. Collapse recovery returning a survivor to the surface before detonation makes it a normal target. These boundaries use the authoritative state on that tick, with no grace period or browser timer. Mid-charge snapshots continue both systems together; legacy snapshots independently gain empty tunnel and blast lists.
+
+At both opponent difficulties, the current Base Blast reaction delay, retreat, regrouping and siege trigger remain. Underground troops receive no surface retreat/regroup commands and do not count as besiegers for spending a blast. Surface troops approaching an entrance remain eligible for ordinary emergency orders. The crowded-destination repair (#183/#229) retains its movement/attack-move-only settling rule and shared collision checks. Tunnel approach uses an area goal and must reach an entrance rather than treating a crowd as arrival; underground occupants remain absent from surface blockers.
+
 ## Compatibility and validation
 
 Same-engine snapshots retain routes, build duration, progress, cooldowns, pending commands and collapse recovery. Legacy version-1 snapshots without tunnels gain an empty list. Older tunnel snapshots without `buildTicks` retain their original 200-tick duration so partial refunds and progress stay correct. Trusted restore checks tunnel structure/references and construction totals; it is not an untrusted-upload API. These changed rules/content do not promise cross-build replay hashes or outcomes.

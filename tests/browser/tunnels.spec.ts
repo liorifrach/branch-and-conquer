@@ -388,3 +388,125 @@ test("controlled opposing squads fight underground after native entry and a Tank
   ).toBe(false);
   expect(errors).toEqual([]);
 });
+
+test("native Base Blast spares a controlled underground encounter while hitting surface and airborne troops", async ({
+  page,
+}, info) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const t = await build(page);
+  // Explicit fixture: legal entry commands, a stalled underground encounter,
+  // and friendly surface/air controls in the same blast zone. This does not
+  // represent earned production or opponent balance.
+  const ids = await page.evaluate(async (engine) => {
+    const sessionPath = "/src/game/session.ts";
+    const { view } = (await import(
+      /* @vite-ignore */ sessionPath
+    )) as typeof import("../../apps/web/src/game/session");
+    const sim = (await import(
+      /* @vite-ignore */ engine
+    )) as typeof import("../../packages/simulation/src/index");
+    const s = view.state;
+    s.entities = s.entities.filter(
+      (e) => e.kind === "headquarters" || e.kind === "tunnel-entrance",
+    );
+    const blue = sim.spawnEntity(s, "soldier", 0, { x: 8500, y: 34500 });
+    const red = sim.spawnEntity(s, "soldier", 1, { x: 14500, y: 34500 });
+    sim.revealVision(s);
+    for (const [unit, entry] of [
+      [blue, 0],
+      [red, 1],
+    ] as const) {
+      unit.nextAttack = Number.MAX_SAFE_INTEGER;
+      const result = sim.submitCommand(s, {
+        type: "enter-tunnel",
+        playerId: unit.owner,
+        tick: s.tick,
+        entityIds: [unit.id],
+        entranceId: s.tunnels[0]!.entrances[entry],
+      });
+      if (!result.ok) throw new Error(result.reason);
+    }
+    window.__BAC__!.advance(1);
+    if (!blue.tunnel || !red.tunnel)
+      throw new Error(
+        "The fixture must enter through the real command boundary.",
+      );
+    red.tunnel.progress = 1000;
+    red.x = blue.x + 1000;
+    red.y = blue.y;
+    const tank = sim.spawnEntity(s, "tank", 0, { x: blue.x + 2000, y: blue.y });
+    const flyer = sim.spawnEntity(s, "aircraft", 0, {
+      x: blue.x + 2000,
+      y: blue.y + 1000,
+    });
+    tank.nextAttack = flyer.nextAttack = Number.MAX_SAFE_INTEGER;
+    view.selected = [];
+    return {
+      blue: blue.id,
+      red: red.id,
+      tank: tank.id,
+      flyer: flyer.id,
+      tankHealth: tank.health,
+    };
+  }, engineUrl);
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  await clickEntity(page, 1);
+  const button = page.locator("#base-blast");
+  await expect(button).toBeEnabled();
+  await expect(button).toHaveAttribute(
+    "aria-description",
+    /every unit above ground/,
+  );
+  await button.click();
+  await expect(button).toContainText("Confirm Base Blast");
+  // The real confirmation guard deliberately refuses a double click for 500 ms.
+  await page.waitForTimeout(600);
+  await button.click();
+  await expect
+    .poll(async () => (await snapshot(page)).state.baseBlasts.length)
+    .toBe(1);
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await expect(page.locator("#base-blast-alert")).toContainText(
+    "units above ground",
+  );
+  await expect(page.locator("#tunnel-panel")).toContainText("2 inside");
+  await page.screenshot({
+    path: info.outputPath("base-blast-underground-charging.png"),
+  });
+  const charging = (await snapshot(page)).state;
+  const remaining = charging.baseBlasts[0]!.startTick + 80 - charging.tick;
+  expect(remaining).toBeGreaterThan(0);
+  if (remaining > 1)
+    await page.evaluate(
+      (ticks) => window.__BAC__!.advance(ticks),
+      remaining - 1,
+    );
+  let s = (await snapshot(page)).state;
+  expect(s.entities.find((e) => e.id === ids.tank)!.health).toBe(
+    ids.tankHealth,
+  );
+  expect(s.entities.some((e) => e.id === ids.flyer)).toBe(true);
+  await page.evaluate(() => window.__BAC__!.advance(1));
+  s = (await snapshot(page)).state;
+  for (const id of [ids.blue, ids.red]) {
+    const unit = s.entities.find((e) => e.id === id)!;
+    expect(unit.tunnel?.id).toBe(t.id);
+    expect(unit.health).toBe(unit.maxHealth);
+  }
+  expect(s.entities.find((e) => e.id === ids.tank)!.health).toBe(
+    ids.tankHealth - 200,
+  );
+  expect(s.entities.some((e) => e.id === ids.flyer)).toBe(false);
+  expect(
+    t.entrances.map((id) => s.entities.find((e) => e.id === id)!.health),
+  ).toEqual([350, 350]);
+  expect(s.events.some((e) => e.type === "base-blast")).toBe(true);
+  await expect(page.locator("#base-blast-alert")).toBeEmpty();
+  await page.evaluate(() => window.__BAC__!.advance(10));
+  await page.screenshot({
+    path: info.outputPath("base-blast-underground-spared.png"),
+  });
+  expect(errors).toEqual([]);
+});
