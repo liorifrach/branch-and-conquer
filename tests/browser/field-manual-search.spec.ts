@@ -7,6 +7,29 @@ const terms = (page: Page) => page.locator("#manual-controls dt:visible");
 const descriptions = (page: Page) =>
   page.locator("#manual-controls dd:visible");
 
+/**
+ * For a query whose words can fairly appear in other entries too (#439):
+ * the expected entry is among the results, and the search still filters,
+ * so unrelated controls stay hidden. Asserting the exact list instead
+ * broke whenever a new entry mentioned an existing action.
+ */
+async function expectAmongResults(page: Page, term: string) {
+  await expect
+    .poll(async () =>
+      (await terms(page).allTextContents()).map((text) => text.trim()),
+    )
+    .toContain(term);
+  await expect(terms(page).filter({ hasText: /^WASD \/ arrows$/ })).toHaveCount(
+    0,
+  );
+}
+
+/** The visible description that belongs to the entry named `term`. */
+const descriptionOf = (page: Page, term: string) =>
+  terms(page)
+    .filter({ hasText: term })
+    .locator("xpath=following-sibling::dd[1]");
+
 async function openFromMenu(page: Page) {
   await page.goto("/");
   await page.locator("#menu-help").click();
@@ -57,8 +80,9 @@ test("the sidebar action names lead to the attack-move and rally gestures", asyn
   page,
 }) => {
   await openFromMenu(page);
+  // "Click / drag minimap" also explains attack-move targeting (#387).
   await search(page).fill("attack move");
-  await expect(terms(page)).toHaveText(["E, then click"]);
+  await expectAmongResults(page, "E, then click");
   await search(page).fill("set the rally point");
   await expect(terms(page)).toHaveText(["Headquarters + right click"]);
 });
@@ -77,12 +101,12 @@ test("search includes movement bindings, live spotting and Airstrike values", as
   await expect(terms(page)).toHaveText(["Right click minimap"]);
   await search(page).fill("currently sees them");
   await expect(terms(page)).toHaveText(["Artillery"]);
+  // The shared tunnel entry also mentions airstrikes.
   await search(page).fill("airstrike");
-  await expect(terms(page)).toHaveText(["Headquarters → Airstrike"]);
-  await expect(descriptions(page)).toContainText(
-    `spend ${AIRSTRIKE_COST} credits`,
-  );
-  await expect(descriptions(page)).toContainText(
+  await expectAmongResults(page, "Headquarters → Airstrike");
+  const airstrike = descriptionOf(page, "Headquarters → Airstrike");
+  await expect(airstrike).toContainText(`spend ${AIRSTRIKE_COST} credits`);
+  await expect(airstrike).toContainText(
     `Each hit deals ${AIRSTRIKE_DAMAGE} damage`,
   );
 });
