@@ -29,8 +29,10 @@ export function describeOrder(entity: Entity, state?: GameState): string {
       ? `Returning resources · ${entity.cargo}/${capacity} carried`
       : `Harvesting · ${entity.cargo}/${capacity} carried`;
   }
-  if (entity.order.type === "return-cargo")
-    return `Returning to headquarters · ${entity.cargo} carried`;
+  if (entity.order.type === "return-cargo") {
+    const capacity = cargoCapacity(entity.kind);
+    return `Returning to headquarters · ${entity.cargo}/${capacity} carried`;
+  }
   if (entity.order.type === "clear") {
     if (entity.clearProgress > 0) {
       const done = Math.min(
