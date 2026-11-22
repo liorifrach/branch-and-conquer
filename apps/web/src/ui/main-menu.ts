@@ -6,6 +6,7 @@ import { $ } from "./dom";
 import { bindFullscreen, fullscreenButton } from "./fullscreen";
 import { openPausingDialog } from "./settings-dialog";
 import { bindAlmanac } from "./almanac";
+import { startScreenBrand } from "./brand-logo";
 
 /** The title screen shown on load and when returning from a match. */
 export function mainMenu(): string {
@@ -18,7 +19,7 @@ export function mainMenu(): string {
   return `<div id="start-screen" class="screen-overlay">
     <section class="start-card start-card-wide" aria-labelledby="start-title">
       <header class="start-header">
-        <span class="eyebrow">BRANCH & CONQUER</span>
+        ${startScreenBrand()}
         <div class="start-heading-row">
           <h2 id="start-title">Take the field.</h2>
           <p class="start-intro">A small base. A growing army. One enemy headquarters standing in your way.</p>
