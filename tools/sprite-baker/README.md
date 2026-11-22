@@ -26,7 +26,7 @@ The tool starts a local Vite server for this folder, opens `index.html` in headl
 | `heavy-harvester` | `heavy-harvester-0.png`, `heavy-harvester-1.png` | 16 directions, 96 px                                           |
 | `drone`           | `drone-0.png`, `drone-1.png`                     | 16 directions, 64 px; a model built in code (`procedural.js`)  |
 | `recon`           | `recon-0.png`, `recon-1.png`                     | 16 directions, 72 px; a model built in code (`procedural.js`)  |
-| `headquarters`    | `headquarters-0.png`, `headquarters-1.png`       | 1 frame, 256 px                                                |
+| `headquarters`    | `headquarters-0.png`, `headquarters-1.png`       | 1 frame, 368 px, built in code (`compound.js`)                 |
 | `gunboat`         | `gunboat-0.png`, `gunboat-1.png`                 | 16 directions, 96 px                                           |
 | `port`            | `port-0.png`, `port-1.png`                       | 1 frame, 256 px                                                |
 | `moss-rocks`      | `moss-rocks.png`                                 | 6 weathered rock models, 256 px                                |
