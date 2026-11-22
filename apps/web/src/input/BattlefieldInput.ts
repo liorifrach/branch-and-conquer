@@ -28,7 +28,7 @@ import { issueGroundOrder } from "./ground-order";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
 import { handlePatrolClick } from "./patrol";
-import { jumpToHeadquarters, returnToPreviousView } from "./view-return";
+import { goToHeadquarters, returnToPreviousView } from "./view-return";
 import {
   KeyPressGuard,
   selectArmyShortcutAllowed,
@@ -156,7 +156,7 @@ export class BattlefieldInput {
       // save a new bookmark. (As a Key, H already hides held-key repeats;
       // the repeat check keeps that if it stops being one.)
       if (event.repeat || !this.firstDelivery(event)) return;
-      jumpToHeadquarters(this.camera);
+      goToHeadquarters(this.camera);
     });
     this.scene.input.keyboard!.on("keydown-B", (event: KeyboardEvent) => {
       // Leave Ctrl/Cmd/Alt + B to the browser, as control groups do.
