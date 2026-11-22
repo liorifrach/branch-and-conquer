@@ -4,6 +4,7 @@ import { view } from "../game/session";
 import { targetingAirstrike } from "./airstrike";
 import { placingBuilding } from "./building";
 import { selectHeadquarters } from "./selection";
+import { placingTunnel } from "./tunnels";
 
 /** Shown when a jump to headquarters leaves a view the player can return to. */
 export const RETURN_HINT = "Press B to return to your previous view.";
@@ -14,7 +15,13 @@ export const RETURN_HINT = "Press B to return to your previous view.";
  * line anyway), and the camera still moves.
  */
 function say(message: string): void {
-  if (placingBuilding() || targetingAirstrike() || view.attackMode) return;
+  if (
+    placingBuilding() ||
+    placingTunnel() ||
+    targetingAirstrike() ||
+    view.attackMode
+  )
+    return;
   view.message = message;
 }
 
