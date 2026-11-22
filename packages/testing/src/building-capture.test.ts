@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameState } from "@bac/shared";
+import { exploreAll } from "./explore";
 import {
   DEFINITIONS,
   REPAIR_TICKS,
@@ -16,6 +17,7 @@ import {
   serialize,
   spawnEntity,
   step,
+  submitCommand,
   territoryOwner,
   tileOf,
   updateTerritory,
@@ -338,6 +340,45 @@ describe("what a capture changes for the rest of the game", () => {
     updateTerritory(state);
     state.entities = state.entities.filter((e) => e.kind !== "tank");
     expect(vantageOwner(state, vp)).toBe(1);
+  });
+
+  it("a captured turret fires at the previous owner's strike drones", () => {
+    const flight = (capture: boolean) => {
+      const state = battlefield();
+      exploreAll(state);
+      const hq = headquarters(state, 0)!;
+      const target = tileCenter(30, 37);
+      // An open tile under the flight, as near its middle as possible.
+      const along = (share: number) => ({
+        x: Math.floor((hq.x + (target.x - hq.x) * share) / 1000),
+        y: Math.floor((hq.y + (target.y - hq.y) * share) / 1000),
+      });
+      const tile = [0.5, 0.4, 0.6, 0.3, 0.7]
+        .map(along)
+        .find((p) => state.map.terrain[p.y * state.map.width + p.x] === 0)!;
+      const turret = buildingOn(state, "turret", 0, tile);
+      if (capture) {
+        stageFlip(state, tile, 1);
+        updateTerritory(state);
+        state.entities = state.entities.filter((e) => e.kind !== "tank");
+        expect(turret.owner).toBe(1);
+      }
+      submitCommand(state, {
+        type: "launch-drone",
+        tick: state.tick,
+        playerId: 0,
+        headquartersId: hq.id,
+        tileX: 30,
+        tileY: 37,
+      });
+      for (let t = 0; t < 400 && (t === 0 || state.drones.length); t++)
+        step(state);
+      return state.events.some(
+        (e) => e.type === "intercept" && e.entityId === turret.id,
+      );
+    };
+    expect(flight(false)).toBe(false);
+    expect(flight(true)).toBe(true);
   });
 
   it("capturing a side's last non-headquarters building does not end the match", () => {
