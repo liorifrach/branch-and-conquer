@@ -20,7 +20,7 @@ export function selectArmy(): void {
         e.owner === 0 &&
         !e.tunnel &&
         isUnit(e) &&
-        DEFINITIONS[e.kind].damage > 0,
+        DEFINITIONS[e.kind].behavior === "combat",
     )
     .map((e) => e.id);
 }

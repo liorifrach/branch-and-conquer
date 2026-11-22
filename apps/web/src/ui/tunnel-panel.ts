@@ -6,7 +6,7 @@ import {
 } from "@bac/content";
 import { TILE, TICKS_PER_SECOND } from "@bac/shared";
 import { tunnelOpen, tunnelReadiness, tunnelQuote } from "@bac/simulation";
-import { view } from "../game/session";
+import { observed, view } from "../game/session";
 import {
   placingTunnel,
   toggleTunnelPlacement,
@@ -23,6 +23,7 @@ export function bindTunnelControls(): void {
 }
 
 export function updateTunnelPanel(): void {
+  const state = observed();
   const button = $<HTMLButtonElement>("build-tunnel");
   button.hidden =
     view.selected.length !== 1 ||
@@ -41,8 +42,7 @@ export function updateTunnelPanel(): void {
     ? "Choose two entrances. Only Sentinels and Medics may enter; the enemy can use your tunnel too."
     : ready.reason;
   const panel = $("tunnel-panel");
-  panel.hidden =
-    !view.started || (!view.state.tunnels.length && !placingTunnel());
+  panel.hidden = !view.started || (!state.tunnels.length && !placingTunnel());
   if (panel.hidden) return;
   const { start, hover } = tunnelPlacement();
   const quote =
@@ -50,7 +50,7 @@ export function updateTunnelPanel(): void {
   let markup = `<h2>Shared tunnels</h2><p>Sentinel / Medic only · ${TUNNEL_SPEED_PERCENT}% speed · enemies may enter</p>`;
   if (placingTunnel())
     markup += `<p id="tunnel-quote">${quote?.ok && "cost" in quote ? `${quote.tiles} blocks × ${TUNNEL_TILE_COST} = ${quote.cost} credits · ${quote.buildTicks / TICKS_PER_SECOND}s build` : "Choose two legal entrances to see the total price."}</p>`;
-  for (const t of view.state.tunnels) {
+  for (const t of state.tunnels) {
     const first = t.route[0]!,
       last = t.route.at(-1)!;
     const estimatedSeconds = (["soldier", "medic"] as const).map((kind) =>
@@ -72,10 +72,10 @@ export function updateTunnelPanel(): void {
       estimatedSeconds[0] === estimatedSeconds[1]
         ? `${estimatedSeconds[0]}s`
         : `${estimatedSeconds[0]}s Sentinel / ${estimatedSeconds[1]}s Medic`;
-    const units = view.state.entities.filter(
+    const units = state.entities.filter(
       (e) => e.tunnel?.id === t.id && e.health > 0,
     );
-    const fighting = view.state.events.some(
+    const fighting = state.events.some(
       (e) =>
         e.tunnelId === t.id &&
         e.type === "shot" &&

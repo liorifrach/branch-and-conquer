@@ -30,6 +30,14 @@ Selected underground entities retain their selection and route markers but do no
 
 The opponent may use either player's connection when its approach, slowed transit and onward walk improve an assault route by at least one tile of equivalent walking distance. It uses the same validated entry command. It does not build tunnels in this version.
 
+## Composition with the current battlefield
+
+Both entrances must be on explored ground. The first still uses the headquarters radius, without a vantage-point exemption; the second is exempt only from that radius. Like a remote Port, a quote cannot disclose an enemy's hidden mine or unseen unit. Discovering either entrance reveals the shared pair and its route, including the paired exit, to that player. Entrance vision is four tiles for its owner. Enemy underground troops are visible only within a friendly traveller's vision along the same connection; surface exploration does not reveal them. The tunnel panel reads the same observation as the battlefield and opponent.
+
+Underground troops neither explore nor spot surface targets, capture supply crates or vantage points, intercept strike drones, nor take surface splash damage. Surface aircraft and ships do not block their ground exits, and exits obey the surface elevation boundary. Enemy grenades and strike drones respect unfinished entrance protection just like weapons and airstrikes. Ordinary surface rules, including aircraft targeting, patrols, terrain movement, Port production and both opponent difficulties, remain in effect. The Normal and Hard opponents can use advantageous known tunnels during their existing assault plans without replacing those plans or interrupting troops already travelling underground.
+
+The headless rule fixtures use an explicitly flat Copper Spring map so map artwork changes do not redefine their boundaries. A separate integration regression and the native browser scenarios use the current 72×48 Verdant Divide, with both viewport sizes covering protected construction, transit, mixed selection, automatic exit and controlled encounters. The added browser cases use the instructor-authorized doubled finite ceilings; assertions and deterministic tick workloads are retained.
+
 ## Compatibility and validation
 
 Same-engine snapshots retain routes, build duration, progress, cooldowns, pending commands and collapse recovery. Legacy version-1 snapshots without tunnels gain an empty list. Older tunnel snapshots without `buildTicks` retain their original 200-tick duration so partial refunds and progress stay correct. Trusted restore checks tunnel structure/references and construction totals; it is not an untrusted-upload API. These changed rules/content do not promise cross-build replay hashes or outcomes.

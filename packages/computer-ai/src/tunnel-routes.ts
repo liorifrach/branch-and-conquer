@@ -87,7 +87,7 @@ export function tunnelAssault(
       ...base,
       type: "attack-move",
       entityIds: ground,
-      destination: { ...destination },
+      destination: { x: destination.x, y: destination.y },
     });
   return result;
 }

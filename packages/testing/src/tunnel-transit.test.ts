@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SkirmishOpponent } from "@bac/computer-ai";
 import {
   AIRSTRIKE_COST,
+  AIRSTRIKE_DAMAGE,
   airstrikeDuration,
   DEFINITIONS,
   UPGRADES,
@@ -76,7 +77,7 @@ describe("tunnel travel and encounters", () => {
     });
     expect(result).toEqual({
       ok: false,
-      reason: "That target is underground.",
+      reason: "Choose an enemy target.",
     });
     expect(hashState(g.s)).toBe(before);
     const health = target.unit.health;
@@ -320,7 +321,7 @@ describe("tunnel travel and encounters", () => {
       }).ok,
     ).toBe(true);
     advance(g.s, airstrikeDuration(g.s.map.width) + 5);
-    expect(control.health).toBe(control.maxHealth - 35);
+    expect(control.health).toBe(control.maxHealth - AIRSTRIKE_DAMAGE);
     expect(a.unit.health).toBe(a.unit.maxHealth);
     expect(a.unit.tunnel).toBeDefined();
     expect(g.s.airstrikes).toHaveLength(0);

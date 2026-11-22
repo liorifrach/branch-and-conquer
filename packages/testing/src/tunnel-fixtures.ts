@@ -3,8 +3,19 @@ import { tileCenter } from "@bac/content";
 import { createGame, spawnEntity, step, submitCommand } from "@bac/simulation";
 import { advance } from "./index";
 
+/** Small, flat rule fixture; native browser scenarios use the current battlefield. */
+export function createTunnelTestGame() {
+  const s = createGame(2026, "copper-spring");
+  s.map.terrain.fill(0);
+  s.map.elevation!.fill(0);
+  s.map.vantagePoints = [];
+  s.map.deposits = [];
+  s.explored.forEach((tiles) => tiles.fill(1));
+  return s;
+}
+
 export function tunnelGame(owner: PlayerId = 0, ready = true, blocks = 5) {
-  const s = createGame();
+  const s = createTunnelTestGame();
   s.entities = s.entities.filter((e) => e.kind === "headquarters");
   s.players[owner].credits = 2000;
   const start =

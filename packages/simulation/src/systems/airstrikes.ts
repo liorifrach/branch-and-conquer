@@ -10,6 +10,7 @@ import {
   airstrikeDrops,
   airstrikeDuration,
   AIRSTRIKE_DAMAGE,
+  DEFINITIONS,
   tileCenter,
 } from "@bac/content";
 import { availableCredits } from "../commands/available-credits";
@@ -101,6 +102,7 @@ export function resolveAirstrikes(
       for (const target of state.entities) {
         if (
           target.kind !== "headquarters" &&
+          !DEFINITIONS[target.kind].evadesAirstrikes &&
           target.health > 0 &&
           !(target.owner !== strike.owner && protectedTunnel(state, target)) &&
           occupiesTile(target, drop.tileX, strike.tileY)

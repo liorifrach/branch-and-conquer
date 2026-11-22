@@ -20,9 +20,12 @@ import { distance } from "../geometry";
 import { battleDistance, tunnelEligible } from "../layers";
 import { setOrder } from "../orders";
 import { findPath, walkable } from "../pathfinding";
-import { move } from "../systems/movement";
+import { moveIntoArea } from "../systems/movement";
 import { releaseHealPulse, treatWounded } from "../systems/healing";
 import { tunnelForEntrance } from "./construction";
+import { isGroundUnit } from "../buildings/occupancy";
+import { canTraverseElevation } from "../topography";
+import { canObserve } from "../observation";
 
 export function tunnelOpen(
   state: Readonly<GameState>,
@@ -60,7 +63,12 @@ export function validateTunnelEntry(
     (e) => e.id === entranceId && e.kind === "tunnel-entrance",
   );
   const t = entrance && tunnelForEntrance(state, entrance.id);
-  if (!entrance || !t || !tunnelOpen(state, t))
+  if (
+    !entrance ||
+    !canObserve(state, owner, entrance) ||
+    !t ||
+    !tunnelOpen(state, t)
+  )
     return {
       ok: false,
       reason: "Both tunnel entrances must be finished and intact.",
@@ -115,14 +123,15 @@ function exitAt(
     [0, -1],
   ] as const) {
     if (!walkable(state, tx + dx, ty + dy)) continue;
+    if (!canTraverseElevation(state, tx, ty, tx + dx, ty + dy)) continue;
     const point = tileCenter(tx + dx, ty + dy);
     if (
       state.entities.some(
         (other) =>
           other.id !== e.id &&
           other.health > 0 &&
-          !other.tunnel &&
-          DEFINITIONS[other.kind].category === "unit" &&
+          isGroundUnit(other) &&
+          DEFINITIONS[other.kind].domain !== "water" &&
           distance(point, other) <
             DEFINITIONS[e.kind].radius + DEFINITIONS[other.kind].radius,
       )
@@ -178,7 +187,12 @@ export function updateTunnelUnit(
     }
     treatWounded(state, e);
     if (distance(e, entrance) > 1400) {
-      move(state, e, entrance);
+      moveIntoArea(
+        state,
+        e,
+        `tunnel:${entrance.id}`,
+        (point) => distance(point, entrance) <= 1400,
+      );
       return;
     }
     const entry = t.entrances[0] === entrance.id ? 0 : 1;

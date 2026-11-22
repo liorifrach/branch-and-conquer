@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFINITIONS, tileCenter, tunnelCost, tunnelRoute } from "@bac/content";
 import {
-  createGame,
   hashState,
   spawnEntity,
   step,
@@ -9,7 +8,7 @@ import {
   tunnelQuote,
 } from "@bac/simulation";
 import { advance } from "./index";
-import { entrant, tunnelGame } from "./tunnel-fixtures";
+import { createTunnelTestGame, entrant, tunnelGame } from "./tunnel-fixtures";
 
 describe("shared tunnel construction", () => {
   it("quotes the actual cardinal route, counts underground blocks only, and grows with distance", () => {
@@ -58,7 +57,7 @@ describe("shared tunnel construction", () => {
   );
 
   it("reserves a queued tunnel's entire quote against same-tick production and construction", () => {
-    const s = createGame();
+    const s = createTunnelTestGame();
     s.players[0].credits = 150;
     const command = {
       type: "build-tunnel" as const,
@@ -88,7 +87,7 @@ describe("shared tunnel construction", () => {
   });
 
   it("rechecks queued endpoint occupancy before spending or spawning either entrance", () => {
-    const s = createGame();
+    const s = createTunnelTestGame();
     const command = {
       type: "build-tunnel" as const,
       playerId: 0 as const,
@@ -106,7 +105,7 @@ describe("shared tunnel construction", () => {
   });
 
   it("rechecks a queued endpoint for a newly placed mine", () => {
-    const s = createGame();
+    const s = createTunnelTestGame();
     expect(
       submitCommand(s, {
         type: "build-tunnel",
@@ -116,7 +115,7 @@ describe("shared tunnel construction", () => {
         end: { tileX: 15, tileY: 16 },
       }).ok,
     ).toBe(true);
-    s.mines.push({ owner: 1, tileX: 15, tileY: 16 });
+    s.mines.push({ owner: 0, tileX: 15, tileY: 16 });
     step(s);
     expect(s.tunnels).toHaveLength(0);
     expect(s.players[0].credits).toBe(360);
@@ -129,7 +128,7 @@ describe("shared tunnel construction", () => {
     { tileX: -1, tileY: 16 },
     { tileX: 40, tileY: 16 },
   ])("rejects malformed endpoint %j without changing state", (end) => {
-    const s = createGame(),
+    const s = createTunnelTestGame(),
       before = hashState(s);
     expect(
       submitCommand(s, {
@@ -144,7 +143,8 @@ describe("shared tunnel construction", () => {
   });
 
   it("respects surface ground, headquarters clearance and start build radius; underground terrain is allowed", () => {
-    const s = createGame();
+    const s = createTunnelTestGame();
+    s.map.terrain[11 * s.map.width + 17] = 1;
     s.entities = s.entities.filter((e) => e.kind === "headquarters");
     s.players[0].credits = 2000;
     expect(
@@ -162,7 +162,7 @@ describe("shared tunnel construction", () => {
   });
 
   it("does not permit a pair to jointly cut a narrow surface passage", () => {
-    const s = createGame();
+    const s = createTunnelTestGame();
     s.entities = s.entities.filter((e) => e.kind === "headquarters");
     s.players[0].credits = 2000;
     for (let y = 0; y < s.map.height; y++)

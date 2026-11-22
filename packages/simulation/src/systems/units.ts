@@ -1,11 +1,13 @@
 import type { DamageObserver } from "../entities";
 import type { Entity, GameState } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { setOrder } from "../orders";
+import { advanceMoveOrder } from "../orders";
 import { harvesting } from "./harvesting";
 import { move } from "./movement";
 import { updateCombatUnit } from "./combat";
+import { updateInterceptor } from "./interceptor";
 import { updateDefense } from "./defense";
+import { updateBulldozer } from "./clearing";
 function updateHarvester(state: GameState, entity: Entity): void {
   if (entity.order.type === "harvest" || entity.order.type === "return-cargo")
     harvesting(state, entity);
@@ -13,9 +15,15 @@ function updateHarvester(state: GameState, entity: Entity): void {
     entity.order.type === "move" ||
     entity.order.type === "attack-move"
   ) {
-    if (move(state, entity, entity.order.destination))
-      setOrder(entity, { type: "idle" });
+    const result = move(state, entity, entity.order.destination);
+    if (result === "arrived" || result === "unreachable")
+      advanceMoveOrder(entity);
   }
+}
+
+/** A building that does not fight (a port) only counts down its construction. */
+function updateStationary(_state: GameState, entity: Entity): void {
+  if (entity.construction > 0) entity.construction--;
 }
 
 type UnitSystem = (
@@ -29,8 +37,10 @@ const behaviors: Record<
 > = {
   combat: updateCombatUnit,
   harvest: updateHarvester,
-  stationary: () => {},
+  stationary: updateStationary,
   defense: updateDefense,
+  clear: updateBulldozer,
+  intercept: updateInterceptor,
 };
 export function updateUnit(
   state: GameState,

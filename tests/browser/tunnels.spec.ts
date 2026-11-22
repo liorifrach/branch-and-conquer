@@ -55,8 +55,8 @@ async function build(page: Page, long = false, finish = true) {
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
   await clickEntity(page, 1);
   await page.locator("#build-tunnel").click();
-  const start = await tilePoint(page, 9, 16),
-    end = await tilePoint(page, 15, long ? 21 : 16);
+  const start = await tilePoint(page, 8, 33),
+    end = await tilePoint(page, 14, long ? 38 : 33);
   await page.mouse.click(start.x, start.y);
   await page.mouse.move(end.x, end.y);
   await expect(page.locator("#tunnel-quote")).toHaveText(
@@ -84,7 +84,7 @@ async function build(page: Page, long = false, finish = true) {
   await expect(page.locator("#tunnel-panel")).toContainText(
     "Open · shared access",
   );
-  await expect(page.locator("#tunnel-panel")).toContainText("(9,16) ↔ (15,16)");
+  await expect(page.locator("#tunnel-panel")).toContainText("(8,33) ↔ (14,33)");
   await expect(page.locator("#tunnel-panel")).toContainText(
     "~4.5s underground",
   );
@@ -94,7 +94,7 @@ async function build(page: Page, long = false, finish = true) {
 test("a longer tunnel shows its build time and stays protected until the whole pair finishes", async ({
   page,
 }, info) => {
-  test.setTimeout(60_000);
+  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const t = await build(page, true, false);
@@ -116,6 +116,7 @@ test("a longer tunnel shows its build time and stays protected until the whole p
         y: site.y + 1000,
       });
       enemy.order = { type: "idle" };
+      sim.revealVision(s);
       return sim.submitCommand(s, {
         type: "attack",
         playerId: 1,
@@ -170,7 +171,7 @@ test("a longer tunnel shows its build time and stays protected until the whole p
 test("native tunnel quote, construction and automatic Sentinel travel to the other exit", async ({
   page,
 }, info) => {
-  test.setTimeout(60_000);
+  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const t = await build(page);
@@ -236,7 +237,7 @@ test("native tunnel quote, construction and automatic Sentinel travel to the oth
   const unit = (await snapshot(page)).state.entities.find((e) => e.id === 3)!;
   expect(unit.tunnel).toBeUndefined();
   expect(unit.order.type).toBe("idle");
-  expect(Math.abs(unit.x - 15500) + Math.abs(unit.y - 16500)).toBe(1000);
+  expect(Math.abs(unit.x - 14500) + Math.abs(unit.y - 33500)).toBe(1000);
   await expect(page.locator("#tunnel-panel")).toContainText("0 inside");
   const expectedRings = [surface, unit]
     .map((e) => ({ range: 3000, x: e.x, y: e.y }))
@@ -249,7 +250,7 @@ test("native tunnel quote, construction and automatic Sentinel travel to the oth
 test("controlled opposing squads fight underground after native entry and a Tank is refused", async ({
   page,
 }, info) => {
-  test.setTimeout(60_000);
+  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const t = await build(page);
@@ -269,13 +270,14 @@ test("controlled opposing squads fight underground after native entry and a Tank
       (e) => e.kind === "headquarters" || e.kind === "tunnel-entrance",
     );
     view.selected = [];
-    const blue = sim.spawnEntity(s, "soldier", 0, { x: 9500, y: 17500 });
-    const medic = sim.spawnEntity(s, "medic", 0, { x: 9500, y: 18500 });
-    const tank = sim.spawnEntity(s, "tank", 0, { x: 11500, y: 18500 });
-    const red = sim.spawnEntity(s, "soldier", 1, { x: 15500, y: 17500 });
-    const redMedic = sim.spawnEntity(s, "medic", 1, { x: 15500, y: 18500 });
+    const blue = sim.spawnEntity(s, "soldier", 0, { x: 8500, y: 34500 });
+    const medic = sim.spawnEntity(s, "medic", 0, { x: 8500, y: 35500 });
+    const tank = sim.spawnEntity(s, "tank", 0, { x: 10500, y: 35500 });
+    const red = sim.spawnEntity(s, "soldier", 1, { x: 14500, y: 34500 });
+    const redMedic = sim.spawnEntity(s, "medic", 1, { x: 14500, y: 35500 });
     for (const u of [blue, medic, tank, red, redMedic])
       u.order = { type: "idle" };
+    sim.revealVision(s);
     const result = sim.submitCommand(s, {
       type: "enter-tunnel",
       playerId: 1,

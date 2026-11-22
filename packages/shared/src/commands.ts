@@ -23,13 +23,27 @@ export type GameCommand =
       tileY: number;
     })
   | (CommandBase & {
+      type: "launch-drone";
+      headquartersId: number;
+      tileX: number;
+      tileY: number;
+    })
+  | (CommandBase & {
       type: "move" | "attack-move";
       entityIds: number[];
       destination: Point;
+      queued?: boolean;
     })
+  | (CommandBase & { type: "patrol"; entityIds: number[]; destination: Point })
   | (CommandBase & { type: "attack"; entityIds: number[]; targetId: number })
   | (CommandBase & { type: "escort"; entityIds: number[]; targetId: number })
   | (CommandBase & { type: "harvest"; entityIds: number[]; depositId: number })
+  | (CommandBase & {
+      type: "clear-obstacle";
+      entityIds: number[];
+      tileX: number;
+      tileY: number;
+    })
   | (CommandBase & { type: "return-cargo"; harvesterId: number })
   | (CommandBase & { type: "stop"; entityIds: number[] })
   | (CommandBase & { type: "sell"; entityIds: number[] })

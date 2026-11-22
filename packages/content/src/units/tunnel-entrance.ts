@@ -14,6 +14,7 @@ export const tunnelEntranceDefinition: UnitDefinition = {
   radius: 400,
   damage: 0,
   range: 0,
+  vision: 4000,
   cooldown: 0,
   shield: 0,
   armor: "structure",

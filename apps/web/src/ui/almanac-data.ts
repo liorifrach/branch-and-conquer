@@ -1,3 +1,4 @@
+import { pieceStats } from "./piece-stats";
 import {
   TICKS_PER_SECOND,
   TILE,
@@ -7,12 +8,13 @@ import {
 } from "@bac/shared";
 import {
   ARMOR_LABELS,
-  BUILD_RADIUS_TILES,
+  DRONE_INFANTRY_IMPACT,
+  buildRadius,
   DAMAGE_PERCENT,
   DEFINITIONS,
   FOOTPRINT,
+  cargoCapacity,
   HARVEST_AMOUNT,
-  HARVEST_CAPACITY,
   HARVEST_TICKS,
   HEADQUARTERS_CLEARANCE_TILES,
   HEALERS,
@@ -22,6 +24,7 @@ import {
   TUNNEL_BUILD_TICKS_PER_TILE,
   WEAPON_LABELS,
 } from "@bac/content";
+import { canTarget } from "@bac/simulation";
 import { weaponNote } from "./damage-class-text";
 
 /**
@@ -58,14 +61,26 @@ const ROLES: Partial<Record<EntityKind, string>> = {
   soldier:
     "Your core fighter. Cheap and quick to build: mass them to attack, hold ground or escort Harvesters.",
   tank: "Your heavy hitter. Costs over three times as much as a Sentinel and takes three times as long to build, but takes much more damage and lands far heavier shots: lead an assault with it, or break a turret.",
+  "anti-tank-drone":
+    "Flies over terrain. Right-click an enemy Tank for a single-target hit, or an enemy Sentinel, Shielded Sentinel or Medic to hit a cluster of infantry. The drone is consumed on contact.",
   "shielded-sentinel":
     "A durable Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
+  aircraft:
+    "A fast raider that flies over rocks, buildings and ground units. It hits ground targets only, so use it to strike Harvesters and slip away. Any piece whose Targets row reads Ground and air can shoot it down; mines and airstrikes miss it.",
   artillery:
     "A mobile siege gun that can hit the enemy base from friendly territory. Right-click an enemy to prioritize it during the long reload cycle.",
   medic:
     "Keeps your squad alive. It shoots from behind the Sentinels, and every shot heals the most wounded troops in its circle. Between fights it keeps treating the wounded, so your army is back to full strength before the next battle.",
+  "rpg-soldier":
+    "Hunts vehicles. Its rockets hit only Tanks, Artillery and Harvesters by themselves, and buildings when you order it, but it never fires at infantry, so keep Sentinels around it. It outranges a Tank yet reloads slowly: a Tank that charges it, or infantry, still wins.",
+  grenadier:
+    "Breaks up crowds. Each grenade bursts on its target and hurts every enemy in the blast, units and buildings alike, but never your own troops. It throws as far as a Sentinel shoots, while Tanks, Medics, Turrets, Sniper Towers and Artillery outrange it, and it reloads slowly, so send it at clustered infantry and keep it away from Tanks and defenses.",
   harvester:
     "Your income. Gathers crystals and delivers them automatically, so each extra Harvester raises your credits per minute. It cannot fight, so protect it.",
+  bulldozer:
+    "Heavy engineering vehicle. Right-click a rock obstacle (or press C) to clear it into open ground, opening shorter attack lanes and new space for buildings. Unarmed, so escort it near the front.",
+  "heavy-harvester":
+    "The Harvester 3000 Pro Max, a Heavy Harvester. It carries three loads per trip, so it makes fewer of the slow trips to a far crystal field, and its heavy armor shrugs off rifle fire. It is slower and much more expensive, and it fills up no faster than a Harvester, so close to your base a regular Harvester earns as much for far less.",
   headquarters:
     "Your base. Produces every unit and receives crystal deliveries. If it falls, the match is lost.",
   turret:
@@ -109,38 +124,75 @@ export function armorNote(
         `${WEAPON_LABELS[weapon].toLowerCase()}s deal ${DAMAGE_PERCENT[weapon][armor]}%`,
     );
   if (!changed.length) return undefined;
-  const text = `${changed.join(" and ")} of their damage against ${ARMOR_LABELS[armor].toLowerCase()} armor.`;
+  // "a and b", or "a, b and c" once three weapon classes differ (#393).
+  const list =
+    changed.length > 1
+      ? `${changed.slice(0, -1).join(", ")} and ${changed.at(-1)}`
+      : changed[0]!;
+  const text = `${list} of their damage against ${ARMOR_LABELS[armor].toLowerCase()} armor.`;
   return text[0]!.toUpperCase() + text.slice(1);
+}
+
+const ALL_KINDS = Object.keys(DEFINITIONS) as EntityKind[];
+/** One flying and one ground kind, used to ask `canTarget` about each layer. */
+const AIR_KIND = ALL_KINDS.find((kind) => DEFINITIONS[kind].layer === "air");
+const GROUND_KIND = ALL_KINDS.find(
+  (kind) => (DEFINITIONS[kind].layer ?? "ground") === "ground",
+);
+
+/**
+ * Which layers a piece's weapon reaches, e.g. "Ground and air" or "Ground
+ * only", asked through the simulation's own `canTarget` so the Almanac never
+ * disagrees with combat (#390). Undefined when the game has no flying kind,
+ * since the distinction would then mean nothing.
+ */
+export function targetsLabel(kind: EntityKind): string | undefined {
+  if (!AIR_KIND || !GROUND_KIND) return undefined;
+  const ground = canTarget({ kind }, { kind: GROUND_KIND });
+  const air = canTarget({ kind }, { kind: AIR_KIND });
+  if (ground && air) return "Ground and air";
+  if (ground) return "Ground only";
+  if (air) return "Air only";
+  return undefined;
 }
 
 /** Damage per second for kinds that can fire; undefined otherwise. */
 export function damagePerSecond(kind: EntityKind): number | undefined {
   const def = DEFINITIONS[kind];
-  if (def.damage <= 0 || def.cooldown <= 0) return undefined;
+  if (def.behavior === "intercept" || def.damage <= 0 || def.cooldown <= 0)
+    return undefined;
   return (def.damage * TICKS_PER_SECOND) / def.cooldown;
 }
 
 export function almanacEntry(kind: EntityKind): AlmanacEntry {
   const def = DEFINITIONS[kind];
   const isUnit = def.category === "unit";
-  const headline: AlmanacStat[] = [
-    { label: "Health", value: String(def.health) },
-  ];
+  const headline: AlmanacStat[] = pieceStats(kind);
   if (def.shield > 0)
     headline.push({ label: "Shield", value: String(def.shield) });
   const details: AlmanacStat[] = [];
   let note: string | undefined;
   const dps = damagePerSecond(kind);
 
-  if (dps !== undefined) {
+  if (def.behavior === "intercept") {
+    headline.push({
+      label: "Infantry impact",
+      value: `${DRONE_INFANTRY_IMPACT.directFraction * 100}% max health`,
+    });
+    details.push({
+      label: "Infantry splash",
+      value: `${DRONE_INFANTRY_IMPACT.splashFraction * 100}% max health each, up to ${DRONE_INFANTRY_IMPACT.maxNeighbors} additional enemies`,
+    });
+    note =
+      "An infantry impact can hit nearby observed enemy infantry on the same tile or any adjoining tile, including diagonals. Shields absorb damage first.";
+  } else if (dps !== undefined) {
     headline.push(
       { label: "Damage / s", value: oneDecimal(dps) },
       { label: "Range", value: tiles(def.range) },
     );
-    details.push(
-      { label: "Damage per shot", value: String(def.damage) },
-      { label: "Time between shots", value: seconds(def.cooldown) },
-    );
+    const targets = targetsLabel(kind);
+    if (targets) headline.push({ label: "Targets", value: targets });
+    details.push({ label: "Time between shots", value: seconds(def.cooldown) });
     if (def.weapon)
       details.push({ label: "Weapon", value: WEAPON_LABELS[def.weapon] });
     const heal = HEALERS[kind];
@@ -157,7 +209,7 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   } else if (def.behavior === "harvest") {
     // Economic units show what they earn, not zero combat figures.
     headline.push(
-      { label: "Load", value: String(HARVEST_CAPACITY) },
+      { label: "Load", value: String(cargoCapacity(kind)) },
       {
         label: "Gather rate",
         value: `${oneDecimal((HARVEST_AMOUNT * TICKS_PER_SECOND) / HARVEST_TICKS)}/s`,
@@ -165,7 +217,7 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
     );
     details.push({
       label: "Fills a load in",
-      value: seconds((HARVEST_CAPACITY / HARVEST_AMOUNT) * HARVEST_TICKS),
+      value: seconds((cargoCapacity(kind) / HARVEST_AMOUNT) * HARVEST_TICKS),
     });
     note =
       "Gather rate counts only time spent at a deposit. Travel and delivery to your headquarters take extra, so income is lower the farther the crystals are.";
@@ -178,6 +230,8 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       value: `${oneDecimal((def.speed * TICKS_PER_SECOND) / TILE)} tiles / s`,
     });
   }
+  // How far it reveals the battlefield through the fog of war.
+  details.push({ label: "Sight", value: tiles(def.vision) });
   if (def.cost > 0) headline.push({ label: "Cost", value: `◆ ${def.cost}` });
   if (kind === "tunnel-entrance") {
     headline.push({
@@ -195,11 +249,12 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   if (isBuildingKind(kind))
     details.push({ label: "Footprint", value: footprint(FOOTPRINT[kind]) });
   if (isConstructibleKind(kind)) {
-    details.push({
-      label: "Build radius",
-      value: `${BUILD_RADIUS_TILES} tiles`,
-    });
-    note = `Build it on open ground within ${BUILD_RADIUS_TILES} tiles of your headquarters, keeping ${HEADQUARTERS_CLEARANCE_TILES} tiles clear around the headquarters so units can leave it.`;
+    const radius = buildRadius(kind);
+    details.push({ label: "Build radius", value: `${radius} tiles` });
+    note =
+      kind === "port"
+        ? `Build it on open ground that touches water, a river bank within ${radius} tiles of your headquarters and on ground you have explored. It trains ships, which sail only on water and under bridges, and only on the water joined to the Port: a ship cannot leave its lake or canal, and the placement hint says how many water tiles its ships can reach.`
+        : `Build it on open ground within ${radius} tiles of your headquarters, keeping ${HEADQUARTERS_CLEARANCE_TILES} tiles clear around the headquarters so units can leave it.`;
   }
 
   // Counter information sits with the class rows it explains: damage per shot

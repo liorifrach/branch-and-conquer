@@ -151,12 +151,12 @@ export function outlined(figure, color) {
   return image;
 }
 
-/** Copies `part` into `image` with its left edge at `left`. */
-export function paste(image, part, left) {
+/** Copies `part` into `image` at the given upper-left pixel. */
+export function paste(image, part, left, top = 0) {
   for (let y = 0; y < part.height; y++)
     image.data.set(
       part.data.subarray(y * part.width * 4, (y + 1) * part.width * 4),
-      (y * image.width + left) * 4,
+      ((top + y) * image.width + left) * 4,
     );
 }
 
@@ -199,6 +199,14 @@ const RECOLOR = {
   depleted(r, g, b) {
     const [gr, gg, gb] = RECOLOR.green(r, g, b);
     return [(gr * 0x6f) / 255, (gg * 0x7a) / 255, (gb * 0x6a) / 255];
+  },
+  /**
+   * Armor plating for the Heavy Harvester: the same hues, darker and less
+   * saturated, so the team tint still shows on a heavier-looking hull.
+   */
+  armored(r, g, b) {
+    const [h, s, l] = toHsl(r, g, b);
+    return fromHsl(h, s * 0.72, l * 0.66);
   },
   /** Grey-green stone, like the rocks drawn by hand before. */
   stone(r, g, b) {

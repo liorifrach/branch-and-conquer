@@ -265,18 +265,25 @@ describe("length-based protected tunnel construction", () => {
       (e) => e.kind === "headquarters" && e.owner === 1,
     )!;
     Object.assign(hq, tileCenter(12, 18));
-    const guard = spawnEntity(s, "soldier", 1, tileCenter(12, 17));
+    hq.rally = tileCenter(12, 18);
+    const guard = spawnEntity(s, "soldier", 1, tileCenter(12, 15));
     guard.order = { type: "idle" };
     const threat = spawnEntity(s, "soldier", 0, tileCenter(13, 18));
     threat.order = { type: "idle" };
     s.tick = 20;
-    const attack = new SkirmishOpponent()
+    const defense = new SkirmishOpponent()
       .commands(s, 1)
-      .find((c) => c.type === "attack");
-    expect(attack).toMatchObject({ type: "attack", targetId: threat.id });
-    expect(submitCommand(s, attack).ok).toBe(true);
+      .find((c) => c.type === "move" && c.entityIds.includes(guard.id));
+    expect(defense).toMatchObject({ type: "move", destination: hq.rally });
+    expect(submitCommand(s, defense).ok).toBe(true);
+    expect(threat.health).toBeGreaterThan(0);
     expect(
-      t.entrances.includes(attack?.type === "attack" ? attack.targetId : -1),
-    ).toBe(false);
+      t.entrances.every((id) =>
+        protectedTunnel(
+          s,
+          s.entities.find((e) => e.id === id)!,
+        ),
+      ),
+    ).toBe(true);
   });
 });
