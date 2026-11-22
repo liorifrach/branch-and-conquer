@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { GameState } from "@bac/shared";
 import {
   DEFINITIONS,
   REPAIR_TICKS,
@@ -7,9 +8,13 @@ import {
   tileCenter,
 } from "@bac/content";
 import {
+  hashState,
   headquarters,
   productionRefund,
+  restore,
+  serialize,
   spawnEntity,
+  step,
   territoryOwner,
   tileOf,
   updateTerritory,
@@ -204,5 +209,51 @@ describe("work in progress on a captured building", () => {
     stageFlip(state, tile, 1);
     updateTerritory(state);
     expect(state.players[0].credits).toBe(blue);
+  });
+});
+
+describe("capture is deterministic", () => {
+  it("a snapshot taken just before and just after a capture continues identically", () => {
+    const state = battlefield();
+    const tile = farTile(state);
+    const turret = buildingOn(state, "turret", 0, tile);
+    stageFlip(state, tile, 1);
+    const before = restore(serialize(state));
+    step(state);
+    expect(turret.owner).toBe(1);
+    const after = restore(serialize(state));
+    step(before);
+    expect(hashState(before)).toBe(hashState(state));
+    for (let t = 0; t < 100; t++) {
+      step(state);
+      step(before);
+      step(after);
+    }
+    expect(hashState(before)).toBe(hashState(state));
+    expect(hashState(after)).toBe(hashState(state));
+  });
+
+  it("capturing several buildings in one update ignores entity order", () => {
+    const build = () => {
+      const state = battlefield();
+      const [a, b] = [farTile(state, 0), farTile(state, 4)];
+      buildingOn(state, "turret", 0, a);
+      buildingOn(state, "port", 0, b);
+      stageFlip(state, a, 1);
+      stageFlip(state, b, 1);
+      return state;
+    };
+    const forward = build(),
+      reversed = build();
+    reversed.entities.reverse();
+    updateTerritory(forward);
+    updateTerritory(reversed);
+    const owners = (state: GameState) =>
+      state.entities.map((e) => [e.id, e.owner]).sort((x, y) => x[0]! - y[0]!);
+    expect(owners(reversed)).toEqual(owners(forward));
+    const captured = forward.entities.filter((e) =>
+      ["turret", "port"].includes(e.kind),
+    );
+    expect(captured.map((e) => e.owner)).toEqual([1, 1]);
   });
 });
