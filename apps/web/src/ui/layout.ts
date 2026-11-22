@@ -31,6 +31,7 @@ export function mountLayout(root: HTMLElement): void {
   <header class="topbar">
     <a class="brand" href="/" aria-label="Branch and Conquer home"><span class="brand-mark" aria-hidden="true">B<span>↗</span></span><span>BRANCH <i>&</i> CONQUER<small>REAL-TIME STRATEGY</small></span></a>
     <div class="operation"><span class="live-dot"></span> <span id="operation-mode">SKIRMISH</span> <span class="divider">/</span> <span id="operation-map"></span></div>
+    <span id="control-hint" class="topbar-hint" hidden></span>
     <div class="resources"><span class="credit-icon" aria-hidden="true">◆</span><strong id="credits">360</strong><span class="credit-label">CREDITS</span><span id="crystal-income" title="Crystal credits delivered in the last 60 seconds of game time">+0/min</span></div>
     <div class="population-status" aria-label="Unit population"><span class="population-label">UNITS</span><span id="population">4 / 60</span></div>
     <div class="match-clock"><span>TIME</span><span id="match-time" aria-label="Elapsed match time">00:00</span>${gameSpeedBadge()}</div>${survivalHud()}
@@ -39,7 +40,7 @@ export function mountLayout(root: HTMLElement): void {
   <main class="command-layout">
     <section class="battlefield" aria-label="Battlefield">
       <div id="game" aria-label="Real-time strategy battlefield"></div>
-      <div class="map-heading"><span class="live-dot"></span><span><span id="map-name"></span><small id="map-details"></small><span id="control-hint" hidden></span></span></div>
+      <div class="map-heading"><span class="live-dot"></span><span><span id="map-name"></span><small id="map-details"></small><section class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><h2>Break their command</h2><p>☐ Destroy the red headquarters<br>☐ Protect your harvesters</p></div></section></span></div>
       <div class="battlefield-actions">
         ${eventFeedSection()}
         <button id="return-to-results" class="small-button" type="button" title="Return to results (Escape)" hidden>Return to results</button>
@@ -52,13 +53,17 @@ export function mountLayout(root: HTMLElement): void {
     <aside class="sidebar" aria-label="Command panel">
       <div class="sidebar-header"><span class="eyebrow">BLUE COMMAND</span></div>
       <section class="selection-panel">
-        <div class="selection-title"><h1 id="selection-title">Your forces</h1><span id="selection-count">00</span></div>
-        <div class="portrait-wrap"><canvas id="portrait" hidden></canvas><span id="portrait-placeholder">⌖</span><span id="selection-terrain" class="terrain-badge" hidden></span><span class="portrait-team">BLUE DIVISION</span></div>
-        <p id="selection-description">Select a unit on the battlefield, or return to your headquarters.</p>
-        <div class="selection-health"><span id="health-label">NO SELECTION</span><span id="health-value">—</span></div>
-        <div class="health-track"><span id="health-fill"></span></div>
-        <div id="selection-shield" class="selection-health selection-shield" hidden><span id="shield-label">NO SHIELD</span><span id="shield-value">—</span></div>
-        <div id="shield-track" class="health-track shield-track" hidden><span id="shield-fill"></span></div>
+        <div class="selection-hero">
+          <div class="portrait-wrap"><canvas id="portrait" hidden></canvas><span id="portrait-placeholder">⌖</span><span id="selection-terrain" class="terrain-badge" hidden></span><span class="portrait-team">BLUE</span></div>
+          <div class="selection-info">
+            <div class="selection-title"><h1 id="selection-title">Your forces</h1><span id="selection-count">00</span></div>
+            <div class="selection-health"><span id="health-label">NO SELECTION</span><span id="health-value">—</span></div>
+            <div class="health-track"><span id="health-fill"></span></div>
+            <div id="selection-shield" class="selection-health selection-shield" hidden><span id="shield-label">NO SHIELD</span><span id="shield-value">—</span></div>
+            <div id="shield-track" class="health-track shield-track" hidden><span id="shield-fill"></span></div>
+            <p id="selection-description">Select a unit on the battlefield, or return to your headquarters.</p>
+          </div>
+        </div>
         ${damageStat()}
         ${classesStat()}
         <p id="selection-ability" class="selection-ability" hidden></p>
@@ -70,7 +75,6 @@ export function mountLayout(root: HTMLElement): void {
         <div class="queue-heading"><span>PRODUCTION QUEUE</span><span id="queue-count">0 / 5</span></div>
         <div id="queue" class="queue"><p class="empty-queue">Queue a unit to reinforce your base.</p></div>
       </section>
-      <section class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><h2>Break their command.</h2><p>Destroy the red headquarters.<br>Protect your harvesters.</p></div></section>
       <button id="select-army" class="army-button">Select combat units <kbd>${SELECT_ARMY_SHORTCUT}</kbd><span id="army-count">03</span></button>
       <div class="minimap-panel"><span id="base-blast-alert" role="status" aria-atomic="true"></span><span id="supply-alert" role="status" aria-atomic="true" aria-live="polite" data-state="" data-phase=""></span><span id="attack-alert" role="status" aria-atomic="true"></span><div class="camera-guide">WASD <span>Pan</span> · SCROLL <span>Zoom</span></div><div class="minimap-dock"><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the battlefield; unexplored ground is dark. Click or drag to move the camera."></canvas>${cameraControlsMarkup()}</div></div>
     </aside>

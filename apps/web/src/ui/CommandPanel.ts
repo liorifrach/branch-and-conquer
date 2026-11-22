@@ -12,7 +12,7 @@ import { updateEventFeed } from "./event-feed-panel";
 export class CommandPanel {
   private readonly match = new MatchPanel();
   private readonly selection: SelectionPanel;
-  private readonly production = new ProductionPanel();
+  private readonly production: ProductionPanel;
   private readonly controlGroups = new ControlGroupPanel();
   private readonly cameraControls: CameraControls;
   constructor(
@@ -20,6 +20,7 @@ export class CommandPanel {
     camera: () => BattlefieldCamera | undefined,
   ) {
     this.selection = new SelectionPanel(scene);
+    this.production = new ProductionPanel(scene);
     this.cameraControls = new CameraControls(camera);
   }
   update(): void {

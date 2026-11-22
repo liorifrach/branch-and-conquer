@@ -1,7 +1,9 @@
+import type Phaser from "phaser";
 import { pieceStatsText } from "./piece-stats";
 import { type Production, type GameState, type Entity } from "@bac/shared";
 import { productionRefund, validateCommand } from "@bac/simulation";
 import { DEFINITIONS, UNIT_KINDS, QUEUE_LIMIT } from "@bac/content";
+import { drawPortrait } from "../art/portraits";
 import { view } from "../game/session";
 import { $ } from "./dom";
 import { updateProductionDetail } from "./production-detail";
@@ -11,9 +13,12 @@ function createQueueRow(id: number) {
   const element = document.createElement("div");
   element.className = "queue-item";
   element.innerHTML =
-    '<span></span><strong></strong><small></small><button type="button" class="queue-cancel"></button><div aria-hidden="true"></div>';
-  const [number, name, status, cancel, progress] = [...element.children] as [
+    '<span></span><canvas class="queue-thumb" aria-hidden="true"></canvas><strong></strong><small></small><button type="button" class="queue-cancel"></button><div aria-hidden="true"></div>';
+  const [number, thumb, name, status, cancel, progress] = [
+    ...element.children,
+  ] as [
     HTMLElement,
+    HTMLCanvasElement,
     HTMLElement,
     HTMLElement,
     HTMLButtonElement,
@@ -22,11 +27,12 @@ function createQueueRow(id: number) {
   cancel.dataset.productionId = String(id);
   cancel.title =
     "The refund is based on progress when the cancellation is processed.";
-  return { element, number, name, status, cancel, progress };
+  return { element, number, thumb, name, status, cancel, progress };
 }
 
 export class ProductionPanel {
   private readonly rows = new Map<number, ReturnType<typeof createQueueRow>>();
+  constructor(private readonly scene: Phaser.Scene) {}
 
   /**
    * `hq` is the building that trains units now: the headquarters, or the
@@ -60,6 +66,7 @@ export class ProductionPanel {
             : validation.reason;
       const button = $<HTMLButtonElement>(`produce-${kind}`);
       button.disabled = !!reason;
+      button.classList.toggle("no-credits", reason === "Not enough credits.");
       const description = DEFINITIONS[kind].description;
       const stats = pieceStatsText(kind);
       button.title = reason || `Produce ${DEFINITIONS[kind].name} · ${stats}`;
@@ -104,6 +111,7 @@ export class ProductionPanel {
       let row = this.rows.get(item.id);
       if (!row) {
         row = createQueueRow(item.id);
+        drawPortrait(this.scene, item.kind, 0, row.thumb);
         this.rows.set(item.id, row);
       }
       // Preserve queue order without moving unchanged DOM rows every frame.
@@ -111,15 +119,16 @@ export class ProductionPanel {
         queue.insertBefore(row.element, queue.children[index] ?? null);
       const name = DEFINITIONS[item.kind].name;
       const refund = productionRefund(item);
-      row.number.textContent = String(index + 1).padStart(2, "0");
-      row.name.textContent = name;
-      row.status.textContent = statuses[index]!;
-      row.cancel.textContent = `Cancel · Refund ${refund}`;
-      row.cancel.setAttribute(
-        "aria-label",
-        `Cancel ${name} · Refund ${refund} credits`,
-      );
-      row.cancel.disabled = disabled;
+      const refundLabel = `Cancel ${name} · Refund ${refund} credits`;
+      if (row.number.textContent !== String(index + 1).padStart(2, "0"))
+        row.number.textContent = String(index + 1).padStart(2, "0");
+      if (row.name.textContent !== name) row.name.textContent = name;
+      if (row.status.textContent !== statuses[index]!)
+        row.status.textContent = statuses[index]!;
+      if (row.cancel.textContent !== "✕") row.cancel.textContent = "✕";
+      if (row.cancel.getAttribute("aria-label") !== refundLabel)
+        row.cancel.setAttribute("aria-label", refundLabel);
+      if (row.cancel.disabled !== disabled) row.cancel.disabled = disabled;
       row.progress.style.width = `${(1 - item.remaining / item.total) * 100}%`;
     });
   }
