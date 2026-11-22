@@ -13,7 +13,9 @@ import { trenchSiteCheck } from "./systems/trenches";
 import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
 import { DEFINITIONS, TRENCH_LIMIT } from "@bac/content";
+import { restoreTunnels } from "./tunnels/snapshots";
 import { restoreResearch } from "./research";
+import { restoreCableCar } from "./systems/cable-car";
 import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
 import { restoreSurvival } from "./systems/survival";
@@ -170,8 +172,10 @@ export function restore(snapshot: string): GameState {
   state.mines = state.mines.filter(
     (mine) => !inVantageBuildRadius(state, mine.tileX, mine.tileY),
   );
+  restoreCableCar(state);
+  const passengers = state.cableCar?.journey?.passengers ?? [];
   // Version 1 snapshots made before building placement lack construction state.
-  for (const entity of state.entities) {
+  for (const entity of [...state.entities, ...passengers]) {
     if (
       !entity ||
       typeof entity !== "object" ||
@@ -231,6 +235,7 @@ export function restore(snapshot: string): GameState {
       throw new Error("Invalid trench site");
   }
   restoreProductionIds(state);
+  restoreTunnels(state);
   for (const player of state.players) player.nextBuildTick ??= 0;
   // Version 1 snapshots made before fog of war have no exploration: start
   // from what each player's entities can see now.

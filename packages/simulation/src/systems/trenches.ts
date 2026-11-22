@@ -170,7 +170,11 @@ function evaluateTrench(
   if (
     queued &&
     state.commands.some(
-      (c) => c.type === "dig-trench" && c.tileX === x && c.tileY === y,
+      (c) =>
+        c.playerId === owner &&
+        c.type === "dig-trench" &&
+        c.tileX === x &&
+        c.tileY === y,
     )
   )
     return { ok: false, reason: "A trench is already queued there." } as const;

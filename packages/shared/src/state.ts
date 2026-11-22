@@ -1,6 +1,7 @@
 import type { PlayerId, Point, Battlefield } from "./world";
 import type { Entity, EntityKind } from "./entities";
 import type { GameCommand } from "./commands";
+import type { TunnelConnection } from "./tunnels";
 
 /** How a match is played; a skirmish is the default. */
 export type GameMode = "skirmish" | "survival";
@@ -27,6 +28,8 @@ export interface PlayerState {
 }
 
 export type BattleEvent = {
+  /** Present for underground events; never drawn as surface gunfire. */
+  tunnelId?: number;
   tick: number;
   /** Captured on the damage tick. Older snapshots have position-only shots. */
   hit?: {
@@ -87,6 +90,19 @@ export interface AirstrikeFlight {
   startTick: number;
 }
 
+export type CableCarStation = 0 | 1;
+
+export interface CableCarState {
+  station: CableCarStation;
+  boardingSince?: number;
+  journey?: {
+    destination: CableCarStation;
+    startedAt: number;
+    arrivesAt: number;
+    passengers: Entity[];
+  };
+}
+
 /** A strike drone in flight from its headquarters to a target tile. */
 export interface DroneFlight {
   /** Unique within the match, taken from the entity id sequence. */
@@ -135,6 +151,8 @@ export interface SupplyDrop {
 }
 
 export interface GameState {
+  tunnels: TunnelConnection[];
+  cableCar?: CableCarState;
   airstrikes: AirstrikeFlight[];
   baseBlasts: BaseBlast[];
   drones: DroneFlight[];

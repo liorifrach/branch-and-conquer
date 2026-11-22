@@ -25,6 +25,7 @@ import { bindControlHint } from "./control-hint";
 import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
+import { bindTunnelControls } from "./tunnel-panel";
 import { bindEventFeed } from "./event-feed-panel";
 import { bindRestartConfirmation } from "./restart-confirmation";
 export function bindControls(battle: BattleScene): void {
@@ -71,6 +72,7 @@ export function bindControls(battle: BattleScene): void {
   $("strike-drone").addEventListener("click", toggleDrone);
   bindResearchButton();
   bindBuildButtons();
+  bindTunnelControls();
   bindSellButton();
   bindReturnCargoButton();
   bindBaseBlastButton();

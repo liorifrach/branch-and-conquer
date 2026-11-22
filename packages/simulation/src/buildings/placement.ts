@@ -100,9 +100,10 @@ export function inBuildArea(
 export function siteCheck(
   state: Readonly<GameState>,
   owner: PlayerId,
-  kind: ConstructibleKind,
+  kind: Exclude<BuildingKind, "headquarters">,
   tileX: number,
   tileY: number,
+  { withinBuildRadius = true }: { withinBuildRadius?: boolean } = {},
 ): CommandResult {
   const { width, height, terrain } = state.map;
   const hq = headquarters(state, owner);
@@ -113,11 +114,14 @@ export function siteCheck(
       return { ok: false, reason: "Choose a tile inside the battlefield." };
   }
   const home = tileOf(hq);
+  if (kind === "tunnel-entrance" && !isExplored(state, owner, tileX, tileY))
+    return { ok: false, reason: "Explore that ground first." };
   const withinHq =
     Math.hypot(tileX - home.tileX, tileY - home.tileY) <= buildRadius(kind);
   const siteElevation = tileElevation(state, tileX, tileY);
   const withinVantage =
     kind !== "port" &&
+    kind !== "tunnel-entrance" &&
     controlledVantagePoints(state, owner).some(
       (vp) =>
         Math.hypot(tileX - vp.tileX, tileY - vp.tileY) <=
@@ -125,7 +129,7 @@ export function siteCheck(
         (tileElevation(state, vp.tileX, vp.tileY) === siteElevation ||
           terrain[tileY * width + tileX] === TERRAIN_RAMP),
     );
-  if (!withinHq && !withinVantage)
+  if (withinBuildRadius && !withinHq && !withinVantage)
     return { ok: false, reason: "Too far from your headquarters." };
   if (kind === "port") {
     // A port needs a river bank, which can be far from home: the player must
@@ -177,7 +181,7 @@ export function siteCheck(
     // another player's mine and an unseen unit never refuse a site, or a
     // refused preview would reveal them. Inside the build area the player
     // sees everything, so nothing changes there.
-    const remote = kind === "port";
+    const remote = kind === "port" || kind === "tunnel-entrance";
     if (
       state.mines.some(
         (m) => m.tileX === x && m.tileY === y && (!remote || m.owner === owner),
@@ -330,7 +334,11 @@ export function buildReadiness(
     };
   if (
     includeQueued &&
-    state.commands.some((c) => c.type === "build" && c.playerId === owner)
+    state.commands.some(
+      (c) =>
+        (c.type === "build" || c.type === "build-tunnel") &&
+        c.playerId === owner,
+    )
   )
     return { ok: false, reason: "Construction is already ordered." };
   const credits = includeQueued

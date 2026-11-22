@@ -285,4 +285,84 @@ describe("trench digging", () => {
     // Verify world coordinate helper consistency.
     expect(Math.floor(tileCenter(13, 12).x / TILE)).toBe(13);
   });
+
+  it("ignores opponent future-tick trench reservations while keeping own duplicate reservation rejection", () => {
+    for (const owner of [0, 1] as const) {
+      const opponent = owner === 0 ? 1 : 0;
+      const setup = () => {
+        const state = createGame(77);
+        state.players[0].credits = TRENCH_COST * 3;
+        state.players[1].credits = TRENCH_COST * 3;
+        const friendly = spawnEntity(
+          state,
+          "soldier",
+          owner,
+          tileCenter(12, 13),
+        );
+        const enemy = spawnEntity(
+          state,
+          "soldier",
+          opponent,
+          tileCenter(14, 13),
+        );
+        return { state, friendly, enemy };
+      };
+
+      const withoutEnemyOrder = setup();
+      const withEnemyOrder = setup();
+      const targetTile = { tileX: 13, tileY: 13 };
+
+      const enemyQueued = submitCommand(withEnemyOrder.state, {
+        type: "dig-trench",
+        playerId: opponent,
+        tick: withEnemyOrder.state.tick + 1,
+        sentinelId: withEnemyOrder.enemy.id,
+        ...targetTile,
+      });
+      expect(enemyQueued).toEqual({ ok: true });
+
+      expect(observe(withEnemyOrder.state, owner).commands).toEqual(
+        observe(withoutEnemyOrder.state, owner).commands,
+      );
+
+      const expected = validateTrench(
+        withoutEnemyOrder.state,
+        owner,
+        withoutEnemyOrder.friendly.id,
+        targetTile.tileX,
+        targetTile.tileY,
+      );
+      expect(expected).toEqual({ ok: true });
+      expect(
+        validateTrench(
+          withEnemyOrder.state,
+          owner,
+          withEnemyOrder.friendly.id,
+          targetTile.tileX,
+          targetTile.tileY,
+        ),
+      ).toEqual(expected);
+
+      const accepted = submitCommand(withEnemyOrder.state, {
+        type: "dig-trench",
+        playerId: owner,
+        tick: withEnemyOrder.state.tick,
+        sentinelId: withEnemyOrder.friendly.id,
+        ...targetTile,
+      });
+      expect(accepted).toEqual({ ok: true });
+
+      const ownDuplicate = submitCommand(withEnemyOrder.state, {
+        type: "dig-trench",
+        playerId: owner,
+        tick: withEnemyOrder.state.tick + 1,
+        sentinelId: withEnemyOrder.friendly.id,
+        ...targetTile,
+      });
+      expect(ownDuplicate).toEqual({
+        ok: false,
+        reason: "A trench is already queued there.",
+      });
+    }
+  });
 });
