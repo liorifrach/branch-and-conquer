@@ -155,7 +155,9 @@ Which weapon hits which layer, for every kind in the game:
 | `aircraft`                                                | air    | ground only     |
 | `anti-tank-drone`                                         | air    | no weapon       |
 
-Marking Artillery and the Sniper Tower ground-only is a deliberate change to released behavior: before layers existed they could shoot the Anti-Tank Drone, and now they cannot, as they cannot shoot the Aircraft. The Sentinel family, Tank, Medic and Turret still can. The Drone's own counterplay is unchanged otherwise (it needs an explicit click on an enemy Tank, and an airstrike still hits it).
+Marking Artillery and the Sniper Tower ground-only is a deliberate change to released behavior: before layers existed they could shoot the Anti-Tank Drone, and now they cannot, as they cannot shoot the Aircraft. Since the Attack Helicopter (#328) the infantry (the Sentinel family and the Medic) are ground-only too, so only the Tank and the Turret can shoot a flyer, the Drone included.
+
+The Attack Helicopter keeps the internal kind `aircraft`, so commands and snapshots are unchanged. Two optional definition fields carry its new rules. `splash` makes every shot also hit up to `maxTargets` enemies on the target's layer within `tileRadius` tiles, nearest first, for `percent` of a direct shot against each (`fireShot` in `systems/combat.ts`). `crash` turns its destruction into a `FallingWreck` in `GameState.wrecks`, created by `resolveOutcome` with a `landTick`; `resolveWrecks` (`systems/crashes.ts`) runs before the outcome, so on that tick the wreck deals flat damage to every ground entity of either side in its radius and what it destroys is removed on the same tick. Keeping the fall in the state, not only in the renderer, means the damage lands when the player sees the wreck land, a snapshot taken during the fall continues identically, and `observe` hides an enemy wreck on unexplored ground like an airstrike. The Drone's own counterplay is unchanged otherwise (it needs an explicit click on an enemy Tank, and an airstrike still hits it).
 
 The default for an omitted `targets` is both layers, so a new armed kind would silently hit aircraft. `packages/testing/src/targeting-matrix.test.ts` therefore writes this table out for every kind, typed over `EntityKind`: adding a kind fails the typecheck until its row exists, and the test fails if any definition's layer or weapon stops matching its row. Healing is not a weapon and does not use layers: a Medic heals any wounded friendly unit in its circle, flyers included.
 
@@ -171,6 +173,12 @@ Declaring `layer` and `targets` in content adds no entity state, so a snapshot t
 The renderer draws a flyer's body at `altitude` pixels above its simulation position (see `PRESENTATION` in `art/presentation.ts`), with a ground shadow at the position. Clicks, box selection and shot effects use the drawn body; the simulation position stays on the ground.
 
 To add another flyer, give its definition `layer: "air"` and the `targets` it can hit, and give its presentation an `altitude`. To add an anti-air weapon, list `air` in its `targets`. A weapon that should not hit aircraft lists only `ground`.
+
+## Shared tunnels
+
+`GameState.tunnels` holds the paid route and entrance IDs; optional `Entity.tunnel` holds integer underground progress and the original entrance. `tunnels/construction.ts` owns atomic pair pricing, validation and refunds. `tunnels/transit.ts` owns approach, slowed movement, same-connection combat, automatic exits and collapse recovery. Entrances are buildings but are excluded from ordinary individually constructible kinds.
+
+`layers.ts` separates each connection from the surface and from other connections. Targeting, healing, collision, production exits, formation reservations, placement and area effects must preserve that separation; underground units still count toward population. The browser previews the same quote as validation, then draws route markers and a shared-access panel. The opponent can submit the same legal entry command. See [the tunnel decision](decisions/005-shared-tunnel-combat.md) for complete lifecycle, compatibility and validation rules.
 
 ## Alpine Spring
 

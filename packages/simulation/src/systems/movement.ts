@@ -180,16 +180,16 @@ function navigate(
       crowded || (goal.kind === "area" && !point)
         ? occupiedTiles(state, entity)
         : undefined;
-    let path = point ? findPath(state, entity, point, occupied, domain) : [];
+    let path = point ? findPath(state, entity, point, occupied, entity) : [];
     if (point && occupied && !path.length)
-      path = findPath(state, entity, point, undefined, domain);
+      path = findPath(state, entity, point, undefined, entity);
     if (goal.kind === "area") {
       const end = path.at(-1);
       if (!end || !goal.accepts(end)) {
         const traffic = occupied ?? occupiedTiles(state, entity);
-        path = findPathTo(state, entity, goal.accepts, traffic, domain);
+        path = findPathTo(state, entity, goal.accepts, traffic, entity);
         if (!path.length)
-          path = findPathTo(state, entity, goal.accepts, undefined, domain);
+          path = findPathTo(state, entity, goal.accepts, undefined, entity);
       }
     }
     entity.path = path;
@@ -208,6 +208,7 @@ function navigate(
       domain,
       Math.floor(goal.destination.x / TILE),
       Math.floor(goal.destination.y / TILE),
+      entity,
     ) &&
     (domain === "water" ||
       canTraverseElevation(
@@ -247,7 +248,7 @@ function navigate(
   const standable = (x: number, y: number): boolean => {
     const nextTileX = Math.floor(x / TILE);
     const nextTileY = Math.floor(y / TILE);
-    if (!canStand(state, domain, nextTileX, nextTileY)) return false;
+    if (!canStand(state, domain, nextTileX, nextTileY, entity)) return false;
     return (
       domain !== "ground" ||
       canTraverseElevation(state, curTileX, curTileY, nextTileX, nextTileY)

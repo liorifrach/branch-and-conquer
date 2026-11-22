@@ -2,11 +2,13 @@ import {
   TERRAIN_RAMP,
   TILE,
   type Domain,
+  type Entity,
   type GameState,
   type Point,
 } from "@bac/shared";
-import { FOOTPRINT, terrainPassable, tileCenter } from "@bac/content";
-import { blockedByStructure, isBuilding, tileOf } from "./buildings/occupancy";
+import { FOOTPRINT, domainOf, terrainPassable, tileCenter } from "@bac/content";
+import { structureAt, isBuilding, tileOf } from "./buildings/occupancy";
+import { canEnterTrench, hasTrench } from "./systems/trenches";
 import { canTraverseElevation } from "./topography";
 
 /** Terrain codes (see `content/src/maps/terrain.ts`). */
@@ -24,9 +26,22 @@ function enterable(tile: number | undefined, domain: Domain): boolean {
     : tile === TERRAIN_RAMP || (tile !== undefined && terrainPassable(tile));
 }
 
+function resolveTarget(
+  target: Domain | Pick<Entity, "kind" | "owner"> = "ground",
+): { domain: Domain; mover?: Pick<Entity, "kind" | "owner"> } {
+  return typeof target === "string"
+    ? { domain: target }
+    : { domain: domainOf(target.kind), mover: target };
+}
+
 /** Whether a ground unit can stand on tile (x, y). */
-export function walkable(state: GameState, x: number, y: number): boolean {
-  return canStand(state, "ground", x, y);
+export function walkable(
+  state: GameState,
+  x: number,
+  y: number,
+  mover?: Pick<Entity, "kind" | "owner">,
+): boolean {
+  return canStand(state, "ground", x, y, mover);
 }
 
 /** Whether a ship can sail on tile (x, y): water, or water under a bridge. */
@@ -40,11 +55,15 @@ export function canStand(
   domain: Domain,
   x: number,
   y: number,
+  mover?: Pick<Entity, "kind" | "owner">,
 ): boolean {
   const { width, height, terrain } = state.map;
   if (x < 0 || y < 0 || x >= width || y >= height) return false;
   if (!enterable(terrain[y * width + x], domain)) return false;
-  return !blockedByStructure(state, x, y);
+  if (structureAt(state, x, y)) return false;
+  if (domain !== "water" && hasTrench(state, x, y))
+    return mover !== undefined && canEnterTrench(state, mover, x, y);
+  return true;
 }
 
 /**
@@ -65,9 +84,10 @@ export function mirroredFor(from: object): boolean {
 export function nearestWalkable(
   state: GameState,
   point: Point,
-  domain: Domain = "ground",
+  target: Domain | Pick<Entity, "kind" | "owner"> = "ground",
   mirrored = false,
 ): Point | null {
+  const { domain, mover } = resolveTarget(target);
   const flip = mirrored ? -1 : 1;
   const x = Math.max(
     0,
@@ -90,7 +110,10 @@ export function nearestWalkable(
         const dx = flip * sx,
           dy = flip * sy;
         const distSq = dx * dx + dy * dy;
-        if (distSq < bestDistSq && canStand(state, domain, x + dx, y + dy)) {
+        if (
+          distSq < bestDistSq &&
+          canStand(state, domain, x + dx, y + dy, mover)
+        ) {
           bestDistSq = distSq;
           best = tileCenter(x + dx, y + dy);
         }
@@ -227,17 +250,24 @@ export function findPath(
   from: Point,
   destination: Point,
   occupied = new Set<number>(),
-  domain: Domain = "ground",
+  target: Domain | Pick<Entity, "kind" | "owner"> = "ground",
 ): Point[] {
-  const goal = nearestWalkable(state, destination, domain, mirroredFor(from));
+  const { domain, mover } = resolveTarget(target);
+  const goal = nearestWalkable(state, destination, target, mirroredFor(from));
   if (!goal) return [];
   const { width } = state.map;
   const endX = Math.floor(goal.x / TILE),
     endY = Math.floor(goal.y / TILE);
   const end = endY * width + endX;
-  return searchPath(state, from, (tile) => tile === end, occupied, domain, [
-    end,
-  ]);
+  return searchPath(
+    state,
+    from,
+    (tile) => tile === end,
+    occupied,
+    domain,
+    [end],
+    mover,
+  );
 }
 
 /**
@@ -253,6 +283,7 @@ export function findPathToNearest(
   goals: readonly number[],
   occupied = new Set<number>(),
   domain: Domain = "ground",
+  mover?: Pick<Entity, "kind" | "owner">,
 ): Point[] {
   if (!goals.length) return [];
   const targets = new Set(goals);
@@ -263,6 +294,7 @@ export function findPathToNearest(
     occupied,
     domain,
     goals,
+    mover,
   );
 }
 
@@ -272,8 +304,9 @@ export function findPathTo(
   from: Point,
   accepts: (point: Point) => boolean,
   occupied = new Set<number>(),
-  domain: Domain = "ground",
+  target: Domain | Pick<Entity, "kind" | "owner"> = "ground",
 ): Point[] {
+  const { domain, mover } = resolveTarget(target);
   const { width } = state.map;
   return searchPath(
     state,
@@ -281,6 +314,8 @@ export function findPathTo(
     (index) => accepts(tileCenter(index % width, Math.floor(index / width))),
     occupied,
     domain,
+    undefined,
+    mover,
   );
 }
 
@@ -291,6 +326,7 @@ function searchPath(
   occupied: ReadonlySet<number>,
   domain: Domain,
   goals: readonly number[] = [],
+  mover?: Pick<Entity, "kind" | "owner">,
 ): Point[] {
   const { width, height, terrain } = state.map;
   const start = Math.floor(from.y / TILE) * width + Math.floor(from.x / TILE);
@@ -323,6 +359,13 @@ function searchPath(
         bx++
       )
         blocked[by * width + bx] = 1;
+  }
+  for (const trench of state.trenches) {
+    if (
+      domain !== "water" &&
+      (!mover || !canEnterTrench(state, mover, trench.tileX, trench.tileY))
+    )
+      blocked[trench.tileY * width + trench.tileX] = 1;
   }
   const passable = (x: number, y: number): boolean => {
     if (x < 0 || y < 0 || x >= width || y >= height) return false;

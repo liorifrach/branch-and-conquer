@@ -1,4 +1,5 @@
 import type { EntityKind } from "@bac/shared";
+import { drawTunnelEntrance } from "./units/tunnel-entrance";
 import { drawShieldedSentinel } from "./units/shielded-sentinel";
 import { drawSoldier } from "./units/soldier";
 import { drawAircraft } from "./units/aircraft";
@@ -33,9 +34,11 @@ interface EntityPresentation {
   /**
    * `heavy` shots draw a thicker tracer and play a lower sound; `grenade`
    * shots are lobbed and burst into a ring the size of the kind's blast;
-   * `rocket` shots are drawn as a missile with a smoke trail.
+   * `rocket` shots are drawn as a missile with a smoke trail, flying from the
+   * soldier's launcher; `salvo` shots are the Attack Helicopter's pair of
+   * pod rockets, which burst on impact.
    */
-  tracer?: "light" | "heavy" | "artillery" | "rocket" | "grenade";
+  tracer?: "light" | "heavy" | "artillery" | "rocket" | "salvo" | "grenade";
   /** Below one third of its health it is drawn scorched, burning and smoking. */
   damageMarks?: boolean;
   /**
@@ -59,6 +62,14 @@ export function altitudeOf(kind: EntityKind): number {
 }
 
 export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
+  "tunnel-entrance": {
+    draw: drawTunnelEntrance,
+    textureSize: 64,
+    displaySize: 48,
+    selectionRadius: 22,
+    hitRadius: 600,
+    symbol: "↔",
+  },
   soldier: {
     draw: drawSoldier,
     textureSize: 64,
@@ -96,12 +107,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
   },
   aircraft: {
     draw: drawAircraft,
-    textureSize: 64,
-    displaySize: 56,
-    selectionRadius: 20,
-    hitRadius: 500,
+    textureSize: 96,
+    displaySize: 84,
+    selectionRadius: 26,
+    hitRadius: 600,
     symbol: "△",
-    altitude: 34,
+    altitude: 38,
+    tracer: "salvo",
+    damageMarks: true,
   },
   artillery: {
     draw: drawArtillery,

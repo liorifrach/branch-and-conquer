@@ -5,6 +5,7 @@ import {
   DRONE_MAX_STOCK,
   DRONE_START_STOCK,
   MINE_COST,
+  TRENCH_COST,
 } from "@bac/content";
 import { controlGroupBar } from "./ControlGroupPanel";
 import { buildButtons } from "./build-buttons";
@@ -23,6 +24,7 @@ import { classesStat } from "./selection-classes";
 import { SELECT_ARMY_SHORTCUT } from "../input/action-shortcuts";
 import { cameraControlsMarkup } from "./camera-controls";
 import { idleHarvestersButton } from "./idle-harvesters-button";
+import { tunnelMarkup } from "./tunnel-panel";
 import { eventFeedSection } from "./event-feed-panel";
 import { survivalHud } from "./survival";
 import { tutorialCard } from "./tutorial-card";
@@ -55,6 +57,7 @@ export function mountLayout(root: HTMLElement): void {
       <section class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><h2>Break their command.</h2><p>Destroy red HQ · Protect harvesters.</p></div></section>
       <button id="select-army" class="army-button">Select combat units <kbd>${SELECT_ARMY_SHORTCUT}</kbd><span id="army-count">03</span></button>
       <section class="selection-panel">
+        <section id="tunnel-panel" aria-label="Tunnel routes and underground troops" hidden></section>
         <div class="selection-overview">
           <div class="portrait-wrap"><canvas id="portrait" hidden></canvas><span id="portrait-placeholder">⌖</span><span id="selection-terrain" class="terrain-badge" hidden></span><span class="portrait-team">BLUE</span></div>
           <div class="selection-meta">
@@ -69,9 +72,10 @@ export function mountLayout(root: HTMLElement): void {
         ${damageStat()}
         ${classesStat()}
         <p id="selection-ability" class="selection-ability" hidden></p>
-        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button><button id="airstrike" aria-pressed="false" hidden><span>Airstrike</span><span>◆ ${AIRSTRIKE_COST}</span></button><button id="strike-drone" aria-pressed="false" hidden><span>Strike drone</span><span id="drone-stock" class="drone-stock">${DRONE_START_STOCK} / ${DRONE_MAX_STOCK} ready</span><small id="drone-next" class="drone-next"></small><span class="drone-progress" aria-hidden="true"><span id="drone-progress-fill"></span></span></button>${researchButton()}${baseBlastButton()}${buildButtons()}${returnCargoButton()}${clearObstacleButton()}${sellButton()}</div>
+        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button><button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="airstrike" aria-pressed="false" hidden><span>Airstrike</span><span>◆ ${AIRSTRIKE_COST}</span></button><button id="strike-drone" aria-pressed="false" hidden><span>Strike drone</span><span id="drone-stock" class="drone-stock">${DRONE_START_STOCK} / ${DRONE_MAX_STOCK} ready</span><small id="drone-next" class="drone-next"></small><span class="drone-progress" aria-hidden="true"><span id="drone-progress-fill"></span></span></button>${researchButton()}${baseBlastButton()}${buildButtons()}${returnCargoButton()}${clearObstacleButton()}${sellButton()}</div>
       </section>
       <section class="production-panel">
+        ${tunnelMarkup()}
         <div class="section-heading"><h2 id="production-title">Base production</h2><span id="population">4 / 60</span></div>
         ${productionButtons()}
         <div class="queue-heading"><span>PRODUCTION QUEUE</span><span id="queue-count">0 / 5</span></div>
