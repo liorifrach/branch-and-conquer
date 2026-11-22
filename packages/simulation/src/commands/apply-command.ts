@@ -17,6 +17,7 @@ import { productionRefund } from "../systems/production";
 import { placeMine } from "../systems/mines";
 
 import { scheduleAirstrike } from "../systems/airstrikes";
+import { launchDrone } from "../systems/drones";
 import { cancelBuilding, placeBuilding } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
 import { canTarget } from "../targeting";
@@ -29,6 +30,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "place-mine")
     return placeMine(state, command.playerId, command.sentinelId);
   if (command.type === "airstrike") return scheduleAirstrike(state, command);
+  if (command.type === "launch-drone") return launchDrone(state, command);
   if (command.type === "research") return startResearch(state, command);
   if (command.type === "set-rally") return applyRally(state, command);
   if (command.type === "build") return placeBuilding(state, command);
@@ -109,6 +111,14 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       case "harvest":
         if (DEFINITIONS[entity.kind].behavior === "harvest")
           setOrder(entity, { type: "harvest", depositId: command.depositId });
+        break;
+      case "clear-obstacle":
+        if (DEFINITIONS[entity.kind].behavior === "clear")
+          setOrder(entity, {
+            type: "clear",
+            tileX: command.tileX,
+            tileY: command.tileY,
+          });
         break;
     }
   }
