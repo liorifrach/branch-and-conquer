@@ -76,6 +76,12 @@ export interface CrystalMine {
   tileY: number;
 }
 
+export interface Trench {
+  owner: PlayerId;
+  tileX: number;
+  tileY: number;
+}
+
 export interface AirstrikeFlight {
   owner: PlayerId;
   headquartersId: number;
@@ -151,6 +157,7 @@ export interface GameState {
   baseBlasts: BaseBlast[];
   drones: DroneFlight[];
   mines: CrystalMine[];
+  trenches: Trench[];
   /**
    * Each player's explored tiles, row-major like `map.terrain`: 1 once any of
    * the player's entities has seen the tile. Exploration is permanent.

@@ -3,6 +3,7 @@ import {
   AIRSTRIKE_COST,
   DEFINITIONS,
   MINE_COST,
+  TRENCH_COST,
   UPGRADES,
   isHarvester,
   repairCost,
@@ -21,6 +22,7 @@ export function availableCredits(state: GameState, owner: PlayerId): number {
     if (command.type === "build-tunnel")
       credits -= tunnelCost(tunnelRoute(command.start, command.end));
     if (command.type === "place-mine") credits -= MINE_COST;
+    if (command.type === "dig-trench") credits -= TRENCH_COST;
     if (command.type === "airstrike") credits -= AIRSTRIKE_COST;
     if (command.type === "research") credits -= UPGRADES[command.upgrade].cost;
     if (command.type === "produce") {
