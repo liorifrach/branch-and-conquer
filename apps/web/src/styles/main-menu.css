@@ -184,3 +184,38 @@
   outline: 2px solid #c9dfaa;
   outline-offset: 2px;
 }
+
+.battlefield-seed-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #c4cebb;
+  font-size: 12px;
+}
+
+.battlefield-seed-row[hidden] {
+  display: none;
+}
+
+.battlefield-seed-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.battlefield-seed-controls input {
+  width: 108px;
+  color: #d5e3c4;
+  background: #1f2b23;
+  border: 1px solid #a7bc8155;
+  border-radius: 3px;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.battlefield-seed-controls input:focus-visible {
+  outline: 2px solid #c9dfaa;
+  outline-offset: 1px;
+}

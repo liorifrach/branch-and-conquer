@@ -12,7 +12,7 @@ import {
 import { trenchSiteCheck } from "./systems/trenches";
 import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
-import { DEFINITIONS, TRENCH_LIMIT } from "@bac/content";
+import { DEFINITIONS, isBattlefieldId, TRENCH_LIMIT } from "@bac/content";
 import { restoreTunnels } from "./tunnels/snapshots";
 import { restoreResearch } from "./research";
 import { restoreCableCar } from "./systems/cable-car";
@@ -72,9 +72,29 @@ export function restore(snapshot: string): GameState {
     state.version !== 1 ||
     !Array.isArray(state.entities) ||
     !Array.isArray(state.commands) ||
-    !Number.isSafeInteger(state.tick)
+    !Number.isSafeInteger(state.tick) ||
+    !state.map ||
+    typeof state.map !== "object" ||
+    !Number.isSafeInteger(state.map.width) ||
+    state.map.width <= 0 ||
+    !Number.isSafeInteger(state.map.height) ||
+    state.map.height <= 0 ||
+    !Array.isArray(state.map.terrain) ||
+    state.map.terrain.length !== state.map.width * state.map.height ||
+    !state.map.terrain.every(
+      (tile) => Number.isSafeInteger(tile) && tile >= 0 && tile <= TERRAIN_MUD,
+    ) ||
+    !Array.isArray(state.map.deposits)
   )
     throw new Error("Unsupported or invalid snapshot");
+  if (Object.hasOwn(state.map, "id") && !isBattlefieldId(state.map.id))
+    throw new Error("Invalid battlefield in snapshot");
+  if (
+    Object.hasOwn(state.map, "generatorVersion") &&
+    (!Number.isSafeInteger(state.map.generatorVersion) ||
+      (state.map.generatorVersion as number) < 1)
+  )
+    throw new Error("Invalid map generator version in snapshot");
   // Version 1 snapshots made before opponent difficulty existed default to Normal.
   // A present value must be a valid difficulty; anything else is corrupt.
   if (!Object.hasOwn(state, "difficulty"))

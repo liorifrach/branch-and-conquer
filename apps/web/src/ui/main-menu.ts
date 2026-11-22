@@ -3,8 +3,18 @@ import {
   DEFAULT_BATTLEFIELD,
   isBattlefieldId,
 } from "@bac/content";
-import { isDifficulty, type BattlefieldId, type Difficulty } from "@bac/shared";
+import {
+  isDifficulty,
+  type BattlefieldId,
+  type Difficulty,
+  type GameMode,
+} from "@bac/shared";
 import type { BattleScene } from "../game/BattleScene";
+import {
+  generateRandomMapSeed,
+  mapSeedFromUrl,
+  parseMapSeed,
+} from "../game/map-seed";
 import { view } from "../game/session";
 import { $ } from "./dom";
 import { bindFullscreen, fullscreenButton } from "./fullscreen";
@@ -35,6 +45,7 @@ export function mainMenu(): string {
           <div class="start-setup">
             <div class="menu-difficulty" role="group" aria-label="Difficulty"><span>Difficulty</span><div class="setting-choices"><button id="difficulty-normal" type="button" class="difficulty-choice" data-difficulty="normal" aria-pressed="true">Normal</button><button id="difficulty-hard" type="button" class="difficulty-choice" data-difficulty="hard" aria-pressed="false">Hard</button></div></div>
             <label class="battlefield-choice" for="battlefield-choice">Battlefield<select id="battlefield-choice">${options}</select></label>
+            <div id="battlefield-seed-row" class="battlefield-seed-row" hidden><label for="battlefield-seed">Map seed</label><div class="battlefield-seed-controls"><input id="battlefield-seed" type="text" inputmode="numeric" maxlength="10" autocomplete="off" /><button id="randomize-seed" type="button" class="text-button" title="Generate a new random map seed">New seed</button></div></div>
           </div>
         </div>
         <nav class="menu-actions" aria-label="Main menu">
@@ -52,12 +63,39 @@ export function mainMenu(): string {
 export function bindMainMenu(battle: BattleScene): void {
   const menu = $("start-screen");
   const battlefield = $<HTMLSelectElement>("battlefield-choice");
+  const seedRow = $("battlefield-seed-row");
+  const seedInput = $<HTMLInputElement>("battlefield-seed");
+  const randomizeSeed = $<HTMLButtonElement>("randomize-seed");
   const chosenBattlefield = (): BattlefieldId =>
     isBattlefieldId(battlefield.value)
       ? battlefield.value
       : DEFAULT_BATTLEFIELD;
+  const syncSeedRow = () => {
+    const isRandom = battlefield.value === "random";
+    seedRow.hidden = !isRandom;
+    if (isRandom && parseMapSeed(seedInput.value) === null) {
+      seedInput.value = String(mapSeedFromUrl() ?? generateRandomMapSeed());
+    }
+  };
+  const launch = (mode: GameMode) => {
+    menu.hidden = true;
+    const selected = chosenBattlefield();
+    if (selected === "random") {
+      const seed = parseMapSeed(seedInput.value) ?? generateRandomMapSeed();
+      seedInput.value = String(seed);
+      battle.start("random", mode, seed);
+    } else {
+      battle.start(selected, mode);
+    }
+  };
   // Keep native keyboard navigation out of the battlefield controls.
   battlefield.addEventListener("keydown", (event) => event.stopPropagation());
+  seedInput.addEventListener("keydown", (event) => event.stopPropagation());
+  battlefield.addEventListener("change", syncSeedRow);
+  randomizeSeed.addEventListener("click", () => {
+    seedInput.value = String(generateRandomMapSeed());
+  });
+  syncSeedRow();
   bindFullscreen();
   const difficultyButtons = document.querySelectorAll<HTMLButtonElement>(
     "button[data-difficulty]",
@@ -79,14 +117,8 @@ export function bindMainMenu(battle: BattleScene): void {
       if (isDifficulty(choice)) selectDifficulty(choice);
     });
   renderDifficulty(view.state.difficulty);
-  $("start").addEventListener("click", () => {
-    menu.hidden = true;
-    battle.start(chosenBattlefield(), "skirmish");
-  });
-  $("start-survival").addEventListener("click", () => {
-    menu.hidden = true;
-    battle.start(chosenBattlefield(), "survival");
-  });
+  $("start").addEventListener("click", () => launch("skirmish"));
+  $("start-survival").addEventListener("click", () => launch("survival"));
   void battle.ready.then(() => {
     $<HTMLButtonElement>("start-tutorial").disabled = false;
   });
@@ -110,6 +142,8 @@ export function bindMainMenu(battle: BattleScene): void {
 export function returnToMenu(battle: BattleScene): void {
   $("result-screen").hidden = true;
   battle.returnToMenu();
+  const battlefield = $<HTMLSelectElement>("battlefield-choice");
+  $("battlefield-seed-row").hidden = battlefield.value !== "random";
   for (const button of document.querySelectorAll<HTMLButtonElement>(
     "button[data-difficulty]",
   ))
