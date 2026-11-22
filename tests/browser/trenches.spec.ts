@@ -59,6 +59,10 @@ test("Sentinel digs a trench within 2 tiles, deducts credits, blocks movement, a
     )
     .toBe(2);
 
+  await page.screenshot({
+    path: test.info().outputPath("occupied-trenches.png"),
+  });
+
   // Field manual documents Dig trench, cover bonus, and blocking behavior.
   await page.getByRole("button", { name: "How to play" }).click();
   await expect(page.locator("#help-dialog")).toContainText("Dig trench");

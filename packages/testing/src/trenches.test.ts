@@ -3,6 +3,8 @@ import { TILE } from "@bac/shared";
 import { TRENCH_COST, TRENCH_LIMIT, tileCenter } from "@bac/content";
 import {
   createGame,
+  observe,
+  validateTrench,
   findPath,
   hasTrench,
   isEntrenched,
@@ -17,6 +19,95 @@ import {
 } from "@bac/simulation";
 
 describe("trench digging", () => {
+  it.each([0, 1] as const)(
+    "keeps hidden mines private when player %i digs",
+    (owner) => {
+      const plain = createGame(42);
+      plain.entities = plain.entities.filter((e) => e.kind === "headquarters");
+      const unit = spawnEntity(plain, "soldier", owner, tileCenter(12, 13));
+      const mined = restore(serialize(plain));
+      const mine = {
+        owner: (owner === 0 ? 1 : 0) as 0 | 1,
+        tileX: 13,
+        tileY: 13,
+      };
+      mined.mines.push(mine);
+      expect(observe(mined, owner)).toEqual(observe(plain, owner));
+      for (const state of [plain, mined]) {
+        expect(validateTrench(state, owner, unit.id, 13, 13)).toEqual({
+          ok: true,
+        });
+        expect(
+          validateTrench(observe(state, owner), owner, unit.id, 13, 13),
+        ).toEqual({ ok: true });
+        const credits = state.players[owner].credits;
+        expect(
+          submitCommand(state, {
+            type: "dig-trench",
+            playerId: owner,
+            tick: state.tick,
+            sentinelId: unit.id,
+            tileX: 13,
+            tileY: 13,
+          }),
+        ).toEqual({ ok: true });
+        step(state);
+        expect(state.players[owner].credits).toBe(credits - TRENCH_COST);
+        expect(state.trenches).toEqual([{ owner, tileX: 13, tileY: 13 }]);
+      }
+      expect(mined.mines).toEqual([mine]);
+      expect(observe(mined, owner)).toEqual(observe(plain, owner));
+      const friendly = createGame();
+      friendly.entities = [];
+      const digger = spawnEntity(
+        friendly,
+        "soldier",
+        owner,
+        tileCenter(12, 13),
+      );
+      friendly.mines.push({ ...mine, owner });
+      expect(validateTrench(friendly, owner, digger.id, 13, 13).ok).toBe(false);
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "validates static trench sites for owner %i",
+    (owner) => {
+      for (const terrain of [1, 2, 3, 4, 5, 6, 7]) {
+        const state = createGame();
+        state.map.terrain[13 * state.map.width + 13] = terrain;
+        state.trenches = [{ owner, tileX: 13, tileY: 13 }];
+        expect(() => restore(serialize(state))).toThrow("Invalid trench site");
+      }
+      for (const buildingOwner of [0, 1] as const) {
+        const state = createGame();
+        const building = state.entities.find(
+          (e) => e.kind === "headquarters" && e.owner === buildingOwner,
+        )!;
+        state.trenches = [{ owner, ...tileOf(building) }];
+        expect(() => restore(serialize(state))).toThrow("Invalid trench site");
+      }
+      const state = createGame();
+      state.entities = state.entities.filter((e) => e.kind === "headquarters");
+      spawnEntity(state, "medic", owner, tileCenter(13, 13));
+      state.trenches = [{ owner, tileX: 13, tileY: 13 }];
+      state.mines.push({ owner, tileX: 13, tileY: 13 });
+      state.players[owner].credits = 0;
+      const resumed = restore(serialize(state));
+      expect(resumed).toEqual(state);
+      step(state);
+      step(resumed);
+      expect(resumed).toEqual(state);
+      for (const invalid of [null, {}, "invalid"]) {
+        const saved = JSON.parse(serialize(state));
+        saved.trenches = invalid;
+        expect(() => restore(JSON.stringify(saved))).toThrow(
+          "Invalid trench list",
+        );
+      }
+    },
+  );
+
   it("spends credits, lets friendly infantry enter for 35% cover, and blocks enemies and vehicles", () => {
     const state = createGame(42);
     const blue = spawnEntity(state, "soldier", 0, tileCenter(12, 13));

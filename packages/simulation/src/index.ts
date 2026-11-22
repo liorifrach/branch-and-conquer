@@ -19,6 +19,11 @@ export {
   validateTrench,
 } from "./systems/trenches";
 export {
+  droneAvailability,
+  droneBlastCanHit,
+  dronesReady,
+} from "./systems/drones";
+export {
   resolveSupplyDrops,
   restoreSupplyDrop,
   supplyDropContest,
@@ -49,10 +54,12 @@ export { shotDamage } from "./damage";
 export {
   canStand,
   findPath,
+  findPathToNearest,
   navigable,
   nearestWalkable,
   walkable,
 } from "./pathfinding";
+export { isClearableTile } from "./systems/clearing";
 export {
   blockedByStructure,
   footprintCovers,

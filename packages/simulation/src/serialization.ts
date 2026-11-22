@@ -9,10 +9,12 @@ import {
   isDifficulty,
   type GameState,
 } from "@bac/shared";
+import { trenchSiteCheck } from "./systems/trenches";
 import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
 import { DEFINITIONS, TRENCH_LIMIT } from "@bac/content";
 import { restoreResearch } from "./research";
+import { restoreDrones } from "./systems/drones";
 import { restoreSurvival } from "./systems/survival";
 import { restoreSupplyDrop } from "./systems/supply-drops";
 import { inVantageBuildRadius } from "./topography";
@@ -216,6 +218,16 @@ export function restore(snapshot: string): GameState {
       entity.nextHealTick < 0
     )
       throw new Error("Unsupported or invalid snapshot");
+    if (!Object.hasOwn(entity, "clearProgress")) entity.clearProgress = 0;
+    else if (
+      !Number.isSafeInteger(entity.clearProgress) ||
+      entity.clearProgress < 0
+    )
+      throw new Error("Unsupported or invalid snapshot");
+  }
+  for (const trench of state.trenches) {
+    if (!trenchSiteCheck(state, trench.tileX, trench.tileY).ok)
+      throw new Error("Invalid trench site");
   }
   restoreProductionIds(state);
   for (const player of state.players) player.nextBuildTick ??= 0;
@@ -238,6 +250,7 @@ export function restore(snapshot: string): GameState {
   )
     throw new Error("Invalid explored tiles");
   restoreResearch(state);
+  restoreDrones(state);
   restoreSurvival(state);
   restoreSupplyDrop(state);
   return state;

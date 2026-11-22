@@ -16,7 +16,7 @@ import {
 } from "@bac/content";
 import { availableCredits } from "../commands/available-credits";
 import {
-  blockedByStructure,
+  structureAt,
   footprintCovers,
   isBuilding,
   isUnit,
@@ -67,6 +67,27 @@ export function isEntrenched(
   if (!isInfantry(entity.kind)) return false;
   const { tileX, tileY } = tileOf(entity);
   return canEnterTrench(state, entity, tileX, tileY);
+}
+
+/** Stable ground and footprint requirements shared by digging and snapshot restore. */
+export function trenchSiteCheck(
+  state: Readonly<GameState>,
+  x: number,
+  y: number,
+): CommandResult {
+  if (state.map.terrain[y * state.map.width + x] !== 0)
+    return { ok: false, reason: "Terrain blocks digging there." };
+  for (const entity of state.entities) {
+    if (
+      isBuilding(entity) &&
+      entity.kind === "headquarters" &&
+      footprintCovers(entity, x, y, HEADQUARTERS_CLEARANCE_TILES)
+    )
+      return { ok: false, reason: "Keep the headquarters exits clear." };
+  }
+  if (structureAt(state, x, y))
+    return { ok: false, reason: "A building is in the way." };
+  return { ok: true };
 }
 
 function findSentinel(
@@ -128,7 +149,7 @@ function evaluateTrench(
     } as const;
   const x = tileX as number;
   const y = tileY as number;
-  const { width, height, terrain } = state.map;
+  const { width, height } = state.map;
   if (x < 0 || y < 0 || x >= width || y >= height)
     return {
       ok: false,
@@ -142,8 +163,8 @@ function evaluateTrench(
       ok: false,
       reason: "Too far from the selected Sentinel.",
     } as const;
-  if (terrain[y * width + x] !== 0)
-    return { ok: false, reason: "Terrain blocks digging there." } as const;
+  const site = trenchSiteCheck(state, x, y);
+  if (!site.ok) return site;
   if (hasTrench(state, x, y))
     return { ok: false, reason: "This tile already has a trench." } as const;
   if (
@@ -153,20 +174,9 @@ function evaluateTrench(
     )
   )
     return { ok: false, reason: "A trench is already queued there." } as const;
-  for (const entity of state.entities) {
-    if (
-      isBuilding(entity) &&
-      entity.kind === "headquarters" &&
-      footprintCovers(entity, x, y, HEADQUARTERS_CLEARANCE_TILES)
-    )
-      return {
-        ok: false,
-        reason: "Keep the headquarters exits clear.",
-      } as const;
-  }
-  if (blockedByStructure(state, x, y))
-    return { ok: false, reason: "A building is in the way." } as const;
-  if (state.mines.some((m) => m.tileX === x && m.tileY === y))
+  if (
+    state.mines.some((m) => m.owner === owner && m.tileX === x && m.tileY === y)
+  )
     return { ok: false, reason: "Mine occupies this tile." } as const;
   if (
     state.map.deposits.some(

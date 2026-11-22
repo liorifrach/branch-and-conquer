@@ -14,8 +14,10 @@ import {
   validateCommand,
 } from "@bac/simulation";
 import { updateBuildButtons } from "./build-buttons";
+import { updateDroneButton } from "./drone-button";
 import { updateSellButton } from "./sell-button";
 import { updateReturnCargoButton } from "./return-cargo-button";
+import { updateClearObstacleButton } from "./clear-obstacle-button";
 import { placingBuilding } from "../input/building";
 import { targetingAirstrike } from "../input/airstrike";
 import { targetingTrench } from "../input/trench";
@@ -200,9 +202,11 @@ export class SelectionPanel {
         : ready.reason;
       airstrike.setAttribute("aria-description", airstrike.title);
     }
+    updateDroneButton(selected);
     updateBuildButtons(selected);
     updateSellButton(selected);
     updateReturnCargoButton(selected);
+    updateClearObstacleButton(selected);
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
     $<HTMLButtonElement>("attack-move").disabled =
