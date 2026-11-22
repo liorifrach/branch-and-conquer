@@ -272,7 +272,7 @@ export class EffectsRenderer {
         event.tick >= this.nextSoundTick &&
         view.started &&
         !view.paused &&
-        view.state.outcome === "playing" &&
+        state.outcome === "playing" &&
         !document.hidden &&
         !("tunnelId" in event && event.tunnelId !== undefined) &&
         (event.type === "shot" ||
