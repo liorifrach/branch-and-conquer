@@ -222,4 +222,333 @@ export function buildDrone() {
   return drone;
 }
 
-export const PROCEDURAL = { drone: buildDrone };
+/**
+ * The Aircraft (#412): a small ground-attack jet. A team-painted fuselage
+ * with a tinted bubble canopy, swept main wings with dark leading edges and
+ * underwing gun pods, twin canted tail fins, side intakes and a glowing
+ * engine nozzle, plus navigation lights. Front is +Z; about 1 unit long.
+ */
+export function buildAircraft() {
+  const paint = material("Aircraft_Paint", 0x4a7d9a, { roughness: 0.4 });
+  const grey = material("Aircraft_Grey", 0x8d979b, { roughness: 0.5 });
+  const dark = material("Aircraft_Dark", 0x2c3336, { roughness: 0.6 });
+  const metal = material("Aircraft_Metal", 0xb6bec2, {
+    roughness: 0.3,
+    metalness: 0.85,
+  });
+  const glass = material("Aircraft_Glass", 0x1b3b4d, {
+    roughness: 0.05,
+    metalness: 0.6,
+  });
+  const glow = material("Aircraft_Glow", 0xffb347, {
+    emissive: 0xff7a1a,
+    emissiveIntensity: 1.3,
+  });
+  const red = material("Aircraft_Red", 0xff4a2a, {
+    emissive: 0xff2a10,
+    emissiveIntensity: 1.2,
+  });
+  const green = material("Aircraft_Green", 0x3dff7a, {
+    emissive: 0x18e05a,
+    emissiveIntensity: 1.2,
+  });
+
+  const jet = new THREE.Group();
+  const add = (mesh, x = 0, y = 0, z = 0) => {
+    mesh.position.set(x, y, z);
+    jet.add(mesh);
+    return mesh;
+  };
+  const along = (geometry) => {
+    geometry.rotateX(Math.PI / 2);
+    return geometry;
+  };
+  const height = 0.16;
+
+  // Fuselage: a tapered body, a pointed nose cone and a grey belly.
+  add(
+    new THREE.Mesh(
+      along(new THREE.CylinderGeometry(0.07, 0.085, 0.62, 28)),
+      paint,
+    ),
+    0,
+    height,
+    -0.02,
+  );
+  add(
+    new THREE.Mesh(along(new THREE.ConeGeometry(0.07, 0.2, 28)), grey),
+    0,
+    height,
+    0.39,
+  );
+  const belly = add(
+    new THREE.Mesh(
+      along(new THREE.CylinderGeometry(0.06, 0.07, 0.5, 20)),
+      grey,
+    ),
+    0,
+    height - 0.03,
+    -0.02,
+  );
+  belly.scale.set(1.1, 0.6, 1);
+  // Bubble canopy with a dark frame.
+  const canopy = add(
+    new THREE.Mesh(new THREE.SphereGeometry(0.06, 28, 16), glass),
+    0,
+    height + 0.06,
+    0.17,
+  );
+  canopy.scale.set(0.9, 0.75, 2.1);
+  add(
+    new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.03, 0.2), dark),
+    0,
+    height + 0.105,
+    0.17,
+  );
+
+  // Swept main wings, dark leading edges, gun pods and wingtip lights.
+  for (const side of [-1, 1]) {
+    const wing = plate(
+      [
+        [0, 0.12],
+        [side * 0.46, -0.08],
+        [side * 0.46, -0.17],
+        [0, -0.12],
+      ],
+      0.028,
+      paint,
+    );
+    add(wing, 0, height - 0.01, 0);
+    // Along the leading edge, from the wing root (0, 0.12) to the tip
+    // (side * 0.46, -0.08).
+    const edge = new THREE.Mesh(
+      new THREE.BoxGeometry(0.014, 0.034, Math.hypot(0.46, 0.2)),
+      dark,
+    );
+    edge.rotation.y = Math.atan2(side * 0.46, -0.2);
+    add(edge, side * 0.23, height + 0.005, 0.02);
+    const pod = add(
+      new THREE.Mesh(
+        along(new THREE.CylinderGeometry(0.018, 0.018, 0.2, 14)),
+        dark,
+      ),
+      side * 0.25,
+      height - 0.04,
+      0.02,
+    );
+    add(
+      new THREE.Mesh(
+        along(new THREE.CylinderGeometry(0.008, 0.008, 0.08, 10)),
+        metal,
+      ),
+      side * 0.25,
+      height - 0.04,
+      0.14,
+    );
+    add(
+      new THREE.Mesh(
+        new THREE.SphereGeometry(0.015, 12, 8),
+        side < 0 ? red : green,
+      ),
+      side * 0.46,
+      height,
+      -0.12,
+    );
+    // Side intakes beside the cockpit.
+    add(
+      new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.14), dark),
+      side * 0.085,
+      height - 0.005,
+      0.06,
+    );
+    // Tailplanes and twin canted fins.
+    add(
+      plate(
+        [
+          [0, -0.24],
+          [side * 0.19, -0.33],
+          [side * 0.19, -0.37],
+          [0, -0.34],
+        ],
+        0.02,
+        paint,
+      ),
+      0,
+      height,
+      0,
+    );
+    // A canted vertical fin: a thin swept slab leaning outward.
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.13, 0.13), grey);
+    fin.geometry.translate(0, 0.065, 0);
+    fin.rotation.set(-0.35, 0, -side * 0.3);
+    add(fin, side * 0.055, height + 0.03, -0.27);
+  }
+  // Engine nozzle with a hot glow.
+  add(
+    new THREE.Mesh(
+      along(new THREE.CylinderGeometry(0.06, 0.05, 0.06, 24)),
+      metal,
+    ),
+    0,
+    height,
+    -0.36,
+  );
+  const flame = add(
+    new THREE.Mesh(new THREE.CircleGeometry(0.045, 24), glow),
+    0,
+    height,
+    -0.392,
+  );
+  flame.rotation.y = Math.PI;
+  return jet;
+}
+
+/**
+ * The Bulldozer (#412): a tracked dozer with a wide curved front blade on
+ * push arms, a team-painted body and cab with dark windows and a roll cage,
+ * an exhaust stack, hazard stripes on the blade and a ripper at the back.
+ * Front is +Z; about 1 unit long including the blade.
+ */
+export function buildBulldozer() {
+  const paint = material("Dozer_Paint", 0x4a7d9a, { roughness: 0.5 });
+  const yellow = material("Dozer_Yellow", 0xe8b21f, { roughness: 0.45 });
+  const dark = material("Dozer_Dark", 0x262b2d, { roughness: 0.7 });
+  const track = material("Dozer_Track", 0x3a3f41, { roughness: 0.85 });
+  const metal = material("Dozer_Metal", 0xa9b1b5, {
+    roughness: 0.35,
+    metalness: 0.8,
+  });
+  const glass = material("Dozer_Glass", 0x1c2f38, {
+    roughness: 0.08,
+    metalness: 0.5,
+  });
+
+  const dozer = new THREE.Group();
+  const add = (mesh, x = 0, y = 0, z = 0) => {
+    mesh.position.set(x, y, z);
+    dozer.add(mesh);
+    return mesh;
+  };
+
+  // Tracks with road wheels and sprockets.
+  for (const side of [-1, 1]) {
+    add(
+      new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.12, 0.6), track),
+      side * 0.2,
+      0.06,
+      -0.05,
+    );
+    for (const z of [-0.29, -0.15, -0.01, 0.13, 0.22]) {
+      const wheel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.045, 0.045, 0.14, 16),
+        metal,
+      );
+      wheel.rotation.z = Math.PI / 2;
+      add(wheel, side * 0.2, 0.05, z);
+    }
+    for (let z = -0.33; z <= 0.24; z += 0.045)
+      add(
+        new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.012, 0.02), dark),
+        side * 0.2,
+        0.125,
+        z,
+      );
+  }
+  // Body, engine hood and grille.
+  add(
+    new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.5), paint),
+    0,
+    0.17,
+    -0.05,
+  );
+  add(
+    new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.24), paint),
+    0,
+    0.26,
+    0.07,
+  );
+  for (let x = -0.08; x <= 0.08; x += 0.04)
+    add(
+      new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.05, 0.01), dark),
+      x,
+      0.25,
+      0.195,
+    );
+  // Exhaust stack.
+  add(
+    new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.16, 12), dark),
+    0.08,
+    0.36,
+    0.12,
+  );
+  // Cab with windows and a roll cage.
+  add(
+    new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.17, 0.2), paint),
+    0,
+    0.31,
+    -0.17,
+  );
+  for (const [w, d, x, z] of [
+    [0.22, 0.01, 0, -0.065],
+    [0.22, 0.01, 0, -0.275],
+    [0.01, 0.16, -0.131, -0.17],
+    [0.01, 0.16, 0.131, -0.17],
+  ])
+    add(new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, d), glass), x, 0.33, z);
+  add(
+    new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.025, 0.22), dark),
+    0,
+    0.405,
+    -0.17,
+  );
+  // Push arms and the curved blade with hazard stripes.
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Mesh(
+      new THREE.BoxGeometry(0.035, 0.035, 0.24),
+      yellow,
+    );
+    arm.rotation.x = 0.25;
+    add(arm, side * 0.2, 0.12, 0.27);
+  }
+  const blade = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.4, 0.4, 0.62, 32, 1, true, -0.35, 0.7),
+    yellow,
+  );
+  blade.material.side = THREE.DoubleSide;
+  blade.rotation.z = Math.PI / 2;
+  blade.scale.set(1, 1, 1);
+  add(blade, 0, 0.13, 0.02);
+  for (let x = -0.24; x <= 0.24; x += 0.12)
+    add(
+      new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.012), dark),
+      x,
+      0.2,
+      0.4,
+    );
+  add(
+    new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.018, 0.04), metal),
+    0,
+    0.01,
+    0.395,
+  );
+  // Ripper at the back.
+  add(
+    new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.04, 0.05), dark),
+    0,
+    0.14,
+    -0.33,
+  );
+  add(
+    new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.14, 0.03), metal),
+    0,
+    0.08,
+    -0.36,
+  );
+  return dozer;
+}
+
+export const PROCEDURAL = {
+  drone: buildDrone,
+  aircraft: buildAircraft,
+  bulldozer: buildBulldozer,
+};

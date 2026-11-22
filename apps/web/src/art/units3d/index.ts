@@ -13,6 +13,10 @@ import soldier0 from "./soldier-0.png";
 import soldier1 from "./soldier-1.png";
 import drone0 from "./anti-tank-drone-0.png";
 import drone1 from "./anti-tank-drone-1.png";
+import aircraft0 from "./aircraft-0.png";
+import aircraft1 from "./aircraft-1.png";
+import bulldozer0 from "./bulldozer-0.png";
+import bulldozer1 from "./bulldozer-1.png";
 import tank0 from "./tank-0.png";
 import tank1 from "./tank-1.png";
 import medic0 from "./medic-0.png";
@@ -96,6 +100,28 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     height: 32,
     // The hull and turret rise about 35 pixels above the position at zoom 1,
     // beyond the 700-unit hit radius, so clicks on them use the sprite.
+    silhouette: true,
+  },
+  // A jet built in code (#412); the renderer lifts it to its altitude and
+  // draws its shadow on the ground.
+  aircraft: {
+    urls: { 0: aircraft0, 1: aircraft1 },
+    frame: 80,
+    directional: true,
+    standing: false,
+    displaySize: 70,
+    origin: { x: 0.5, y: 0.569 },
+    height: 24,
+  },
+  // A tracked dozer with a front blade, built in code (#412).
+  bulldozer: {
+    urls: { 0: bulldozer0, 1: bulldozer1 },
+    frame: 96,
+    directional: true,
+    standing: false,
+    displaySize: 84,
+    origin: { x: 0.5, y: 0.6 },
+    height: 30,
     silhouette: true,
   },
   medic: {
