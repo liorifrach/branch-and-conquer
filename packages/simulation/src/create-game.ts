@@ -64,6 +64,13 @@ export function createGame(
     drones: [],
     explored: unexplored(map),
     baseBlasts: [],
+    visible: unexplored(map),
+    rememberedBuildings: [[], []],
+    // The map is public, so every crystal field starts known.
+    rememberedDeposits: [
+      map.deposits.map(({ id, amount }) => ({ id, amount })),
+      map.deposits.map(({ id, amount }) => ({ id, amount })),
+    ],
     supplyDrop: null,
   };
   const survival = mode === "survival";

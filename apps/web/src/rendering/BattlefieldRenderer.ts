@@ -18,6 +18,7 @@ import { DroneSprites } from "./drones";
 import { TerrainRenderer } from "./TerrainRenderer";
 import { AlpineTransit } from "./AlpineTransit";
 import { ShroudRenderer } from "./ShroudRenderer";
+import { RememberedBuildings } from "./RememberedBuildings";
 import { SceneryRenderer, drawnScenery, scenerySmoke } from "./scenery";
 import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
@@ -52,6 +53,7 @@ export class BattlefieldRenderer {
   private readonly rally = new RallyRenderer();
   private readonly drones: DroneSprites;
   private readonly scenery: SceneryRenderer;
+  readonly remembered: RememberedBuildings;
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
     this.terrainStyle = settings().terrainStyle;
@@ -68,7 +70,16 @@ export class BattlefieldRenderer {
       this.terrainStyle,
     );
     this.alpine = new AlpineTransit(scene, view.state.map);
-    this.shroud = new ShroudRenderer(scene);
+    // The fog's blurred copy shows the ground and what stands on it for good.
+    this.shroud = new ShroudRenderer(scene, () => ({
+      ground: this.ground,
+      standing: [
+        ...this.terrain.images(),
+        ...this.alpine.standingImages(),
+        ...this.scenery.allImages(),
+      ],
+    }));
+    this.remembered = new RememberedBuildings(scene);
     this.overlays = scene.add.graphics().setDepth(10000);
     this.groundMarks = scene.add.graphics().setDepth(-0.5);
     this.scenery = new SceneryRenderer(scene);
@@ -88,7 +99,8 @@ export class BattlefieldRenderer {
     interpolation: number,
     feedback: Pick<BattlefieldInput, "box" | "marker" | "hoveredEnemy">,
   ): void {
-    // Only what the player has explored is drawn; see `observed`.
+    // Only what the player sees now is drawn, besides the public terrain and
+    // remembered buildings; see `observed` (#358).
     const state = observed(),
       g = this.overlays;
     const reduced = window.matchMedia(
@@ -106,7 +118,16 @@ export class BattlefieldRenderer {
     drawSmoke(
       g,
       this.groundMarks,
-      [...this.smoke.active(), ...scenerySmoke(drawnScenery(), state.tick)],
+      [
+        ...this.smoke.active(),
+        // The scenery's ambient smoke only where it can be seen.
+        ...scenerySmoke(
+          drawnScenery().filter(
+            (p) => state.visible[0][p.tileY * state.map.width + p.tileX] === 1,
+          ),
+          state.tick,
+        ),
+      ],
       state.tick,
       reduced,
     );
@@ -122,6 +143,7 @@ export class BattlefieldRenderer {
     this.terrain.render(state);
     this.alpine.render(state, interpolation, reduced);
     this.shroud.render(state);
+    this.remembered.render(state);
     for (const deposit of state.map.deposits) {
       const x = deposit.x * scale,
         y = deposit.y * scale;
@@ -248,12 +270,14 @@ export class BattlefieldRenderer {
     );
     this.terrain.reset(view.state.map, view.state.seed, this.terrainStyle);
     this.terrain.render(observed());
+    // The fog's blurred copy is redrawn in the new style on the next frame.
+    this.shroud.reset();
   }
 
   reset(): void {
     this.entities.reset();
     this.drones.reset();
-    this.shroud.reset();
+    this.remembered.reset();
     this.health.reset();
     this.effects.reset();
     this.deliveries.reset();

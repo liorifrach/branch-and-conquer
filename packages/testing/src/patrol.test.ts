@@ -5,11 +5,14 @@ import {
   hashState,
   restore,
   serialize,
-  step,
   submitCommand,
 } from "@bac/simulation";
 import { TILE, type GameState, type PlayerId } from "@bac/shared";
-import { advance } from "./index";
+import {
+  advanceSeeingExplored,
+  seeExplored,
+  stepSeeingExplored,
+} from "./explore";
 
 function fixture(owner: PlayerId) {
   const state = createGame();
@@ -38,7 +41,7 @@ it.each([0, 1] as const)(
     const selected = soldiers.slice(0, 2);
     const ids = [...selected, harvester].map(({ id }) => id);
     expect(patrol(state, owner, ids)).toEqual({ ok: true });
-    step(state);
+    stepSeeingExplored(state);
     expect(harvester.order.type).toBe("harvest");
     expect(selected.map(({ order }) => order)).toEqual(
       [4, 6].map((y) => ({
@@ -51,13 +54,13 @@ it.each([0, 1] as const)(
     const resumed = restore(serialize(state));
     const replay = fixture(owner).state;
     expect(patrol(replay, owner, ids).ok).toBe(true);
-    step(replay);
+    stepSeeingExplored(replay);
     const reversals = selected.map(() => 0);
     for (let tick = 0; tick < 300; tick++) {
       const previous = selected.map(({ order }) => order);
-      step(state);
-      step(resumed);
-      step(replay);
+      stepSeeingExplored(state);
+      stepSeeingExplored(resumed);
+      stepSeeingExplored(replay);
       selected.forEach(({ order }, index) => {
         if (order !== previous[index]) reversals[index]!++;
       });
@@ -76,13 +79,14 @@ it("fires during the patrol, resumes the route, and accepts replacement orders",
   )!;
   Object.assign(enemy, tileCenter(16, 4));
   state.explored[0][4 * state.map.width + 16] = 1;
+  seeExplored(state);
   enemy.health = 1;
   expect(patrol(state, 0, [unit.id]).ok).toBe(true);
   const origin = { x: unit.x, y: unit.y };
-  step(state);
+  stepSeeingExplored(state);
   expect(enemy.health).toBeLessThanOrEqual(0);
   expect(unit).toMatchObject(origin);
-  advance(state, 10);
+  advanceSeeingExplored(state, 10);
   expect(unit.order).toMatchObject({ type: "patrol", returning: false });
   expect(unit.x).toBeGreaterThan(origin.x);
   expect(
@@ -94,10 +98,10 @@ it("fires during the patrol, resumes the route, and accepts replacement orders",
       destination: tileCenter(18, 4),
     }).ok,
   ).toBe(true);
-  step(state);
+  stepSeeingExplored(state);
   expect(unit.order.type).toBe("move");
   expect(patrol(state, 0, [unit.id]).ok).toBe(true);
-  step(state);
+  stepSeeingExplored(state);
   expect(
     submitCommand(state, {
       type: "stop",
@@ -106,7 +110,7 @@ it("fires during the patrol, resumes the route, and accepts replacement orders",
       entityIds: [unit.id],
     }).ok,
   ).toBe(true);
-  step(state);
+  stepSeeingExplored(state);
   expect(unit.order.type).toBe("idle");
 });
 
@@ -123,9 +127,9 @@ it("rejects illegal orders and ends a patrol if an endpoint becomes blocked", ()
   expect(patrol(state, 1, [id]).ok).toBe(false);
   state.map.terrain[index] = 0;
   expect(patrol(state, 0, [id]).ok).toBe(true);
-  step(state);
+  stepSeeingExplored(state);
   state.map.terrain[index] = 1;
-  step(state);
+  stepSeeingExplored(state);
   expect(soldiers[0]!.order.type).toBe("idle");
 });
 
@@ -144,10 +148,10 @@ it("crosses the tile boundary on both legs even when its endpoints are close", (
     }).ok,
   ).toBe(true);
 
-  step(state);
+  stepSeeingExplored(state);
   expect(unit.x).toBeGreaterThanOrEqual(boundary);
   expect(unit.order).toMatchObject({ type: "patrol", returning: true });
-  step(state);
+  stepSeeingExplored(state);
   expect(unit.x).toBeLessThan(boundary);
   expect(unit.order).toMatchObject({ type: "patrol", returning: false });
 });
@@ -156,7 +160,7 @@ it("rejects a patrol on the current tile and preserves the existing route", () =
   const { state, soldiers } = fixture(0);
   const unit = soldiers[0]!;
   expect(patrol(state, 0, [unit.id]).ok).toBe(true);
-  step(state);
+  stepSeeingExplored(state);
   const previous = unit.order;
   expect(
     submitCommand(state, {
@@ -167,7 +171,7 @@ it("rejects a patrol on the current tile and preserves the existing route", () =
       destination: { x: unit.x, y: unit.y },
     }),
   ).toEqual({ ok: false, reason: "Choose a different tile to patrol." });
-  step(state);
+  stepSeeingExplored(state);
   expect(unit.order).toBe(previous);
 });
 
@@ -190,7 +194,7 @@ it("holds units already at the destination when the group patrols", () => {
   }
   expect(patrol(state, 0, [holding.id, traveling.id]).ok).toBe(true);
 
-  advance(state, 10);
+  advanceSeeingExplored(state, 10);
   expect(holding).toMatchObject({
     ...destination,
     order: { type: "idle" },

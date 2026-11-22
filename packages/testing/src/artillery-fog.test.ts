@@ -4,6 +4,7 @@ import {
   createGame,
   hashState,
   restore,
+  revealVision,
   serialize,
   shotDamage,
   siegeStatus,
@@ -22,7 +23,13 @@ const shell = (state: GameState, from: Entity, to: Entity) =>
 
 /**
  * A Blue (or mirrored Red) Artillery 17 tiles from an enemy Tank, on a map
- * both sides have explored: the Tank is observable, but nobody sees it now.
+ * both sides have explored. Only the first tick has full sight (see
+ * `exploreAll`); from then on nobody sees the Tank until a spotter does.
+ *
+ * Under live sight (#358) an enemy nobody sees is not observed at all, so
+ * an attack order on it is dropped rather than held: the Artillery fires
+ * only while one of its owner's units or buildings sees the target, and
+ * an idle gun only picks a target someone sees.
  */
 function siege(owner: PlayerId) {
   const at = (x: number, y: number) =>
@@ -42,20 +49,30 @@ function siege(owner: PlayerId) {
     });
   // A Sentinel four tiles from the Tank: outside the Tank's reach, so it is
   // not shot, but inside its own five-tile sight.
-  const spot = () => spawnEntity(state, "soldier", owner, at(21, 13));
-  return { state, at, artillery, tank, attack, spot };
+  const spot = () => {
+    const spotter = spawnEntity(state, "soldier", owner, at(21, 13));
+    // Its sight, as the tick that brought it would give it.
+    revealVision(state);
+    return spotter;
+  };
+  /** Moves a unit in place, as a test fixture, with its sight. */
+  const place = (unit: Entity, x: number, y: number) => {
+    Object.assign(unit, at(x, y));
+    revealVision(state);
+  };
+  return { state, at, artillery, tank, attack, spot, place };
 }
 
 describe("Artillery under fog of war: no spotter, no fire", () => {
   it.each([0, 1] as const)(
-    "holds fire on an explored target nobody sees now (owner %i)",
+    "never fires on an explored target nobody sees, and drops the order (owner %i)",
     (owner) => {
       const { state, artillery, tank, attack } = siege(owner);
       expect(attack().ok).toBe(true);
       advance(state, gun.cooldown * 2);
       expect(tank.health).toBe(tank.maxHealth);
-      expect(artillery.order).toEqual({ type: "attack", targetId: tank.id });
-      expect(siegeStatus(state, artillery)).toBe("needs-spotter");
+      expect(artillery.order).toEqual({ type: "idle" });
+      expect(siegeStatus(state, artillery)).toBeUndefined();
     },
   );
 
@@ -82,18 +99,20 @@ describe("Artillery under fog of war: no spotter, no fire", () => {
   });
 
   it("stops firing as soon as the spotter stops seeing the target", () => {
-    const { state, at, artillery, tank, attack, spot } = siege(0);
+    const { state, artillery, tank, attack, spot, place } = siege(0);
     attack();
     const spotter = spot();
     step(state);
     expect(tank.health).toBe(tank.maxHealth - shell(state, artillery, tank));
     expect(siegeStatus(state, artillery)).toBe("firing");
-    Object.assign(spotter, at(9, 20));
+    place(spotter, 9, 20);
     advance(state, gun.cooldown * 2);
     expect(tank.health).toBe(tank.maxHealth - shell(state, artillery, tank));
-    expect(siegeStatus(state, artillery)).toBe("needs-spotter");
-    // A spotter returns, and the gun fires again on the same order.
-    Object.assign(spotter, at(21, 13));
+    // Nobody sees the Tank: the order is dropped, not held (#358).
+    expect(artillery.order).toEqual({ type: "idle" });
+    expect(siegeStatus(state, artillery)).toBeUndefined();
+    // A spotter returns, and the idle gun picks the spotted Tank again.
+    place(spotter, 21, 13);
     step(state);
     expect(tank.health).toBe(
       tank.maxHealth - 2 * shell(state, artillery, tank),
@@ -110,19 +129,19 @@ describe("Artillery under fog of war: no spotter, no fire", () => {
   });
 
   it("is spotted for only by sight: another Artillery's range does not count", () => {
-    const { state, at, tank, attack } = siege(0);
+    const { state, at, tank, attack, place } = siege(0);
     attack();
     // A second gun 10 tiles from the Tank: in range, but beyond its sight.
     const second = spawnEntity(state, "artillery", 0, at(15, 13));
     advance(state, gun.cooldown);
     expect(tank.health).toBe(tank.maxHealth);
     // Four tiles away, its own short sight spots the Tank for both guns.
-    Object.assign(second, at(21, 13));
+    place(second, 21, 13);
     step(state);
     expect(tank.health).toBeLessThan(tank.maxHealth);
   });
 
-  it("continues identically from a snapshot taken while it holds fire", () => {
+  it("continues identically from a snapshot taken while nobody sees the target", () => {
     const { state, at, attack } = siege(0);
     attack();
     advance(state, 30);

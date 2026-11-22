@@ -28,7 +28,7 @@ const tileOnScreen = (page: Page, tileX: number, tileY: number) =>
     { tileX, tileY },
   );
 
-test("craters and wrecks appear only on explored ground, under units, and cannot be selected", async ({
+test("craters and wrecks are always drawn as ground, under units, and cannot be selected", async ({
   page,
 }, info) => {
   test.setTimeout(KEYBOARD_TEST_BUDGET);
@@ -36,16 +36,9 @@ test("craters and wrecks appear only on explored ground, under units, and cannot
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
 
-  // At the start none of the scenery has been explored.
+  // The terrain is public (#358): all eight pieces are drawn from the start,
+  // out of sight only through the fog's blurred copy of the ground.
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
-  expect(await drawn(page)).toEqual([]);
-
-  // Explored: all eight pieces are drawn.
-  await page.evaluate(async () => {
-    const session = "/src/game/session.ts";
-    const { view } = await import(/* @vite-ignore */ session);
-    view.state.explored[0] = view.state.explored[0].map(() => 1);
-  });
   await expect.poll(async () => (await drawn(page)).length).toBe(8);
 
   // Normal view near the eastern route: move the camera with the minimap.

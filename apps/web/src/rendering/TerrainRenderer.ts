@@ -109,6 +109,25 @@ export class TerrainRenderer {
     this.build(map, seed, style);
   }
 
+  /**
+   * Every bridge deck, rock, tree, Alpine cliff and decoration, and crystal
+   * image still standing, for the fog's blurred copy (#358).
+   */
+  images(): Phaser.GameObjects.Image[] {
+    const alpine = [
+      ...[...(this.alpine?.cliffs.values() ?? [])].flat(),
+      ...(this.alpine?.decorations ?? []),
+    ].filter((o): o is Phaser.GameObjects.Image => o.type === "Image");
+    return [
+      ...this.bridges,
+      ...this.rocks.values(),
+      ...alpine,
+      ...[...this.crystals.values()].flatMap((list) =>
+        list.map((c) => c.image),
+      ),
+    ];
+  }
+
   private build(map: Battlefield, seed: number, style: TerrainStyle): void {
     ensureTreeTextures(this.scene);
     // Seeded so a match always looks the same; it never affects the simulation.

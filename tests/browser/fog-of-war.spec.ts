@@ -54,36 +54,39 @@ async function screenOf(page: Page, world: Point): Promise<Point> {
 }
 
 /**
- * Whether the shroud's clouds are drawn at a screen point: their blue-grey,
- * which neither grass (green), rock (warm grey) nor water (strong blue) has.
+ * How opaque the fog is drawn over a tile, 0 (clear) to 255 (solid): the
+ * fog texture at the tile's centre (#358). Out of sight it shows the blurred,
+ * dimmed terrain; in sight nothing.
  */
-async function shroudAt(page: Page, point: Point): Promise<boolean> {
-  const png = await page.screenshot({
-    clip: {
-      x: Math.round(point.x),
-      y: Math.round(point.y),
-      width: 1,
-      height: 1,
-    },
-  });
+async function fogAt(page: Page, tileX: number, tileY: number) {
   return page.evaluate(
-    async (data) => {
-      const image = await createImageBitmap(
-        new Blob([new Uint8Array(data)], { type: "image/png" }),
-      );
-      const context = new OffscreenCanvas(1, 1).getContext("2d")!;
-      context.drawImage(image, 0, 0);
-      const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
-      return (
-        b! > r! + 8 && b! >= g! && b! - g! < 25 && b! - r! < 40 && g! < 175
-      );
+    async ([x, y]) => {
+      const scene = "/src/game/create-renderer.ts";
+      const { battle } = await import(/* @vite-ignore */ scene);
+      const texture = (
+        battle as unknown as {
+          textures: {
+            get(key: string): { getContext(): CanvasRenderingContext2D };
+          };
+        }
+      ).textures.get("shroud-fog");
+      return texture.getContext().getImageData(x! * 10 + 5, y! * 10 + 5, 1, 1)
+        .data[3]!;
     },
-    [...png],
+    [tileX, tileY] as const,
   );
 }
 
-/** Whether the minimap draws a tile as unexplored. */
-async function minimapShroud(page: Page, tileX: number, tileY: number) {
+/** Whether the battlefield is fogged at a tile (out of sight). */
+const fogged = async (page: Page, tileX: number, tileY: number) =>
+  (await fogAt(page, tileX, tileY)) > 200;
+
+/**
+ * A tile's colour on the minimap. Ground out of sight is washed with a
+ * translucent blue-grey, so the same tile reads darker out of sight than in
+ * it; tests compare a tile with itself across a change of sight.
+ */
+async function minimapPixel(page: Page, tileX: number, tileY: number) {
   return page.evaluate(
     ([x, y]) => {
       const canvas = document.querySelector<HTMLCanvasElement>("#minimap")!;
@@ -91,12 +94,7 @@ async function minimapShroud(page: Page, tileX: number, tileY: number) {
       const [r, g, b] = canvas
         .getContext("2d")!
         .getImageData((x! + 0.5) * perTile, (y! + 0.5) * perTile, 1, 1).data;
-      // The minimap's shroud is the clouds' darkest shade, #3e4652.
-      return (
-        Math.abs(r! - 0x3e) < 6 &&
-        Math.abs(g! - 0x46) < 6 &&
-        Math.abs(b! - 0x52) < 6
-      );
+      return r! + g! + b!;
     },
     [tileX, tileY] as const,
   );
@@ -107,7 +105,7 @@ const tileCentre = (x: number, y: number): Point => ({
   y: y * TILE + TILE / 2,
 });
 
-test("the enemy base starts under the shroud and cannot be targeted", async ({
+test("the enemy base starts under the fog and cannot be targeted", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -129,9 +127,10 @@ test("the enemy base starts under the shroud and cannot be targeted", async ({
     (id) => window.__BAC__!.screenPoint(id),
     ENEMY_HQ,
   ))!;
-  // The battlefield and the minimap both show unexplored ground there.
-  expect(await shroudAt(page, at), "the field is shrouded").toBe(true);
-  expect(await minimapShroud(page, hqTile.x, hqTile.y)).toBe(true);
+  // The battlefield shows only the fog's blurred terrain there.
+  expect(await fogged(page, hqTile.x, hqTile.y), "the field is fogged").toBe(
+    true,
+  );
   // A right-click on the hidden headquarters is an order to that ground,
   // not an attack on something the player cannot see.
   await page.mouse.click(at.x, at.y, { button: "right" });
@@ -173,7 +172,7 @@ async function resume(page: Page) {
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
 }
 
-test("scouting reveals ground on the field and the minimap, and it stays revealed", async ({
+test("scouting clears the fog on the field and the minimap only while the units are there (#358)", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -187,30 +186,32 @@ test("scouting reveals ground on the field and the minimap, and it stays reveale
   await page.getByRole("button", { name: "Select combat units" }).click();
   await expect.poll(async () => (await snapshot(page)).selected.length).toBe(3);
   await focus(page, ahead);
-  expect(await shroudAt(page, await screenOf(page, ahead))).toBe(true);
-  expect(await minimapShroud(page, 20, 14)).toBe(true);
+  expect(await fogged(page, 20, 14)).toBe(true);
+  const unseen = await minimapPixel(page, 20, 14);
 
   // Native orders; synthetic time while paused covers the walk.
   await orderTo(page, ahead);
   await page.evaluate(() => window.__BAC__!.advance(400));
   expect((await snapshot(page)).state.explored[0][index]).toBe(1);
   await resume(page);
-  await expect
-    .poll(async () => shroudAt(page, await screenOf(page, ahead)))
-    .toBe(false);
-  await expect.poll(() => minimapShroud(page, 20, 14)).toBe(false);
+  await expect.poll(() => fogAt(page, 20, 14)).toBe(0);
+  await expect.poll(() => minimapPixel(page, 20, 14)).toBeGreaterThan(unseen);
 
-  // Back home, the ground they saw stays revealed.
+  // Back home, the ground they saw is explored for good but out of sight
+  // again: the fog returns on the field and the minimap.
   await orderTo(page, tileCentre(8, 13));
   await page.evaluate(() => window.__BAC__!.advance(400));
   await resume(page);
   await focus(page, ahead);
-  const home = (await snapshot(page)).state.entities.filter(
+  const { state: after } = await snapshot(page);
+  const home = after.entities.filter(
     (e) => e.owner === 0 && e.kind === "soldier",
   );
   for (const e of home) expect(Math.abs(e.x - ahead.x)).toBeGreaterThan(8000);
-  expect(await shroudAt(page, await screenOf(page, ahead))).toBe(false);
-  expect(await minimapShroud(page, 20, 14)).toBe(false);
+  expect(after.explored[0][index]).toBe(1);
+  expect(after.visible[0][index]).toBe(0);
+  await expect.poll(() => fogged(page, 20, 14)).toBe(true);
+  await expect.poll(() => minimapPixel(page, 20, 14)).toBe(unseen);
   expect(errors).toEqual([]);
 });
 
@@ -219,28 +220,36 @@ test("scouting reveals ground on the field and the minimap, and it stays reveale
 const FIELD = { id: 3, tileX: 32, tileY: 24 };
 
 /**
- * Staged exploration, not gameplay: marks blue's explored tiles around the
- * crystal field, all within three tiles of it, and either leaves the field's
- * own tile unexplored (a shroud edge right at the field) or explores it too.
+ * Staged sight, not gameplay: explores the crystal field's tile and every
+ * tile within three of it, and keeps explored ground in sight from now on
+ * (the development hook), as if a scout stood beside the field.
  */
-async function exploreAroundField(page: Page, includeField: boolean) {
+async function watchField(page: Page) {
   await page.evaluate(
-    async ([fx, fy, include]) => {
+    async ([fx, fy]) => {
       const session = "/src/game/session.ts";
       const { view } = (await import(/* @vite-ignore */ session)) as {
-        view: { state: { explored: number[][]; map: { width: number } } };
+        view: {
+          state: {
+            explored: number[][];
+            visible: number[][];
+            map: { width: number };
+          };
+        };
       };
       const { width } = view.state.map;
       for (let y = fy! - 3; y <= fy! + 3; y++)
-        for (let x = fx! - 3; x <= fx! + 3; x++)
-          if (include || x !== fx || y !== fy)
-            view.state.explored[0]![y * width + x] = 1;
+        for (let x = fx! - 3; x <= fx! + 3; x++) {
+          view.state.explored[0]![y * width + x] = 1;
+          view.state.visible[0]![y * width + x] = 1;
+        }
+      window.__BAC__!.keepExploredInSight();
       // Let two frames render the change before anything is measured.
       await new Promise((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(resolve)),
       );
     },
-    [FIELD.tileX, FIELD.tileY, includeField] as const,
+    [FIELD.tileX, FIELD.tileY] as const,
   );
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
 }
@@ -249,14 +258,16 @@ async function exploreAroundField(page: Page, includeField: boolean) {
 async function fieldCrystals(page: Page): Promise<number> {
   const centre = await screenOf(page, tileCentre(FIELD.tileX, FIELD.tileY)),
     edge = await screenOf(page, tileCentre(FIELD.tileX + 1, FIELD.tileY));
-  // Three tiles wide and high around the field: its tile and every neighbour.
+  // Three tiles wide around the field, from a tile and a half above it down
+  // to just above its amount bar (35 screen pixels below it at zoom 1),
+  // which is drawn for every field the map shows (#358).
   const tile = edge.x - centre.x;
   const png = await page.screenshot({
     clip: {
       x: Math.round(centre.x - 1.5 * tile),
       y: Math.round(centre.y - 1.5 * tile),
       width: Math.round(3 * tile),
-      height: Math.round(3 * tile),
+      height: Math.round(2.3 * tile),
     },
   });
   return page.evaluate(
@@ -327,7 +338,7 @@ async function rightClickField(
   return orderOf(page, harvesterId);
 }
 
-test("a crystal field at the shroud edge stays wholly hidden until discovered", async ({
+test("a crystal field out of sight is drawn only through the fog, and can still be harvested (#358)", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -336,39 +347,31 @@ test("a crystal field at the shroud edge stays wholly hidden until discovered", 
   const { state } = await snapshot(page);
   const deposit = state.map.deposits.find((d) => d.id === FIELD.id)!;
   expect(deposit).toMatchObject(tileCentre(FIELD.tileX, FIELD.tileY));
-  expect(state.explored[0][FIELD.tileY * state.map.width + FIELD.tileX]).toBe(
-    0,
-  );
+  expect(state.visible[0][FIELD.tileY * state.map.width + FIELD.tileX]).toBe(0);
 
-  // Every neighbouring tile explored, the field's own tile not. Its crystals
-  // reach onto those neighbours, and none of them may show there.
-  await exploreAroundField(page, false);
+  // Out of sight the map's crystal fields are public, but drawn only in the
+  // fog's blurred, dimmed copy: no bright crystal shows.
   await focus(page, tileCentre(FIELD.tileX, FIELD.tileY));
-  expect(await fieldCrystals(page), "no crystal peeks out").toBeLessThan(10);
-  expect(await minimapShroud(page, FIELD.tileX, FIELD.tileY)).toBe(true);
-  // A Harvester's right-click there is a move, not a harvest order.
+  expect(await fogged(page, FIELD.tileX, FIELD.tileY)).toBe(true);
+  expect(await fieldCrystals(page), "no crystal is sharp").toBeLessThan(10);
+  // A Harvester's right-click there sends it to harvest the field it knows.
   const harvester = await selectHarvester(page);
-  expect((await rightClickField(page, harvester, "move")).type).toBe("move");
-  // Stop it at once, so it is not standing on the field by the next click.
+  expect(await rightClickField(page, harvester, "harvest")).toMatchObject({
+    type: "harvest",
+    depositId: FIELD.id,
+  });
   await page.keyboard.press("x");
   await expect
     .poll(async () => (await orderOf(page, harvester)).type)
     .toBe("idle");
 
-  // Discovered: the whole field appears on the battlefield and the minimap,
-  // and the same right-click now sends the Harvester to harvest it.
-  await exploreAroundField(page, true);
+  // In sight, the field's crystals are drawn clearly.
+  await watchField(page);
   await focus(page, tileCentre(FIELD.tileX, FIELD.tileY));
+  await expect.poll(() => fogAt(page, FIELD.tileX, FIELD.tileY)).toBe(0);
   await expect
     .poll(() => fieldCrystals(page), { message: "the field is drawn" })
     .toBeGreaterThan(300);
-  await expect
-    .poll(() => minimapShroud(page, FIELD.tileX, FIELD.tileY))
-    .toBe(false);
-  expect(await rightClickField(page, harvester, "harvest")).toMatchObject({
-    type: "harvest",
-    depositId: FIELD.id,
-  });
   expect(errors).toEqual([]);
 });
 
@@ -386,7 +389,8 @@ test("the whole battlefield is revealed once the match ends", async ({
     x: Math.floor(enemyHq.x / TILE),
     y: Math.floor(enemyHq.y / TILE),
   };
-  expect(await minimapShroud(page, hqTile.x, hqTile.y)).toBe(true);
+  expect(await fogged(page, hqTile.x, hqTile.y)).toBe(true);
+  const unseen = await minimapPixel(page, hqTile.x, hqTile.y);
   // Staged outcome: Blue's headquarters is set to zero health, so the next
   // tick decides the match as its destruction in combat would.
   await page.evaluate(async () => {
@@ -409,15 +413,17 @@ test("the whole battlefield is revealed once the match ends", async ({
     ENEMY_HQ,
   ))!;
   expect(at).not.toBeNull();
-  await expect.poll(() => shroudAt(page, at)).toBe(false);
-  await expect.poll(() => minimapShroud(page, hqTile.x, hqTile.y)).toBe(false);
+  await expect.poll(() => fogAt(page, hqTile.x, hqTile.y)).toBe(0);
+  await expect
+    .poll(() => minimapPixel(page, hqTile.x, hqTile.y))
+    .toBeGreaterThan(unseen);
   expect(errors).toEqual([]);
 });
 
-test("both battlefields draw the same clouds over unexplored ground", async ({
+test("every battlefield draws the fog out of sight and none over its home base", async ({
   page,
 }) => {
-  for (const id of ["verdant-divide", "copper-spring"]) {
+  for (const id of ["verdant-divide", "copper-spring", "alpine-spring"]) {
     await page.goto("/");
     await page
       .getByRole("combobox", { name: "Battlefield", exact: true })
@@ -433,15 +439,10 @@ test("both battlefields draw the same clouds over unexplored ground", async ({
       )!;
       return { x: Math.floor(hq.x / TILE), y: Math.floor(hq.y / TILE) };
     };
-    // The enemy base lies deep under clouds, on the field and the minimap.
-    const enemy = at(1);
-    await focus(page, tileCentre(enemy.x, enemy.y));
-    expect(
-      await shroudAt(page, await screenOf(page, tileCentre(enemy.x, enemy.y))),
-    ).toBe(true);
-    expect(await minimapShroud(page, enemy.x, enemy.y)).toBe(true);
-    // The home base is explored and clear.
-    const home = at(0);
-    expect(await minimapShroud(page, home.x, home.y)).toBe(false);
+    // The enemy base lies deep in the fog; the home base is in sight.
+    const enemy = at(1),
+      home = at(0);
+    await expect.poll(() => fogged(page, enemy.x, enemy.y)).toBe(true);
+    expect(await fogAt(page, home.x, home.y)).toBe(0);
   }
 });

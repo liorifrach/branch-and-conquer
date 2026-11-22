@@ -741,7 +741,10 @@ test("neutral, contested and held crates read without colour on the status line,
   expect(changedMinimap(contested, held)).toBeGreaterThan(MINIMAP_PIXELS);
   await page.screenshot({ path: info.outputPath("supply-blue.png") });
 
-  // Red takes over: the count restarts, then Red is paid.
+  // Red takes over: the count restarts, then Red is paid. Blue keeps the
+  // crate in sight once its Sentinel is gone (staged), since a hold is shown
+  // only while Blue sees the crate (#358).
+  await page.evaluate(() => window.__BAC__!.keepExploredInSight());
   await removeEntity(page, blue);
   await stageSentinel(page, 1, drop, 0);
   await page.evaluate(() => window.__BAC__!.advance(1));

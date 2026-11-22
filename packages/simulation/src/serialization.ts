@@ -12,6 +12,7 @@ import {
 import { trenchSiteCheck } from "./systems/trenches";
 import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
+import { depositMemory } from "./systems/sight-memory";
 import { DEFINITIONS, TRENCH_LIMIT } from "@bac/content";
 import { restoreTunnels } from "./tunnels/snapshots";
 import { restoreResearch } from "./research";
@@ -63,6 +64,40 @@ function restoreProductionIds(state: GameState): void {
     if (legacy || !validProductionId(id) || id >= state.nextProductionId)
       throw invalid();
   }
+}
+
+const safeInteger = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value);
+
+/** Remembered buildings and crystal amounts are well-formed (#358). */
+function validMemory(state: GameState): boolean {
+  const pairs = (value: unknown) =>
+    Array.isArray(value) &&
+    value.length === 2 &&
+    value.every((list) => Array.isArray(list));
+  if (!pairs(state.rememberedBuildings) || !pairs(state.rememberedDeposits))
+    return false;
+  return (
+    state.rememberedBuildings.every((list, viewer) =>
+      list.every(
+        (b) =>
+          !!b &&
+          safeInteger(b.id) &&
+          safeInteger(b.x) &&
+          safeInteger(b.y) &&
+          (b.owner === 0 || b.owner === 1) &&
+          b.owner !== viewer &&
+          Object.hasOwn(DEFINITIONS, b.kind) &&
+          DEFINITIONS[b.kind].category === "building",
+      ),
+    ) &&
+    state.rememberedDeposits.every((list) =>
+      list.every(
+        (d) =>
+          !!d && safeInteger(d.id) && safeInteger(d.amount) && d.amount >= 0,
+      ),
+    )
+  );
 }
 
 export function restore(snapshot: string): GameState {
@@ -237,24 +272,34 @@ export function restore(snapshot: string): GameState {
   restoreProductionIds(state);
   restoreTunnels(state);
   for (const player of state.players) player.nextBuildTick ??= 0;
+  // Snapshots made before live sight (#358) have no sight or memory. Sight
+  // is rebuilt from where each player's entities stand, as the tick that
+  // made the snapshot left it, and memory starts from what they see now.
+  // Crystal amounts start from the current ones, as a new match's do.
+  const legacySight = !Object.hasOwn(state, "visible");
+  if (legacySight) state.visible = unexplored(state.map);
+  if (!Object.hasOwn(state, "rememberedBuildings"))
+    state.rememberedBuildings = [[], []];
+  if (!Object.hasOwn(state, "rememberedDeposits"))
+    state.rememberedDeposits = [depositMemory(state), depositMemory(state)];
   // Version 1 snapshots made before fog of war have no exploration: start
   // from what each player's entities can see now.
-  if (!Object.hasOwn(state, "explored")) {
-    state.explored = unexplored(state.map);
-    revealVision(state);
-  }
+  const legacyFog = !Object.hasOwn(state, "explored");
+  if (legacyFog) state.explored = unexplored(state.map);
   const tiles = state.map.width * state.map.height;
-  if (
-    !Array.isArray(state.explored) ||
-    state.explored.length !== 2 ||
-    !state.explored.every(
+  const validTiles = (lists: unknown) =>
+    Array.isArray(lists) &&
+    lists.length === 2 &&
+    lists.every(
       (list) =>
         Array.isArray(list) &&
         list.length === tiles &&
         list.every((t) => t === 0 || t === 1),
-    )
-  )
-    throw new Error("Invalid explored tiles");
+    );
+  if (!validTiles(state.explored)) throw new Error("Invalid explored tiles");
+  if (!validTiles(state.visible)) throw new Error("Invalid visible tiles");
+  if (!validMemory(state)) throw new Error("Invalid sight memory");
+  if (legacyFog || legacySight) revealVision(state);
   restoreResearch(state);
   restoreBaseBlasts(state);
   restoreDrones(state);

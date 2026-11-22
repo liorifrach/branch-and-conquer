@@ -1,4 +1,4 @@
-import { TICKS_PER_SECOND } from "@bac/shared";
+import { TICKS_PER_SECOND, type GameState } from "@bac/shared";
 import {
   observe,
   step,
@@ -20,6 +20,13 @@ import { eventFeed } from "./event-feed";
 import { supplyDropOutcomes } from "./supply-drop-outcome";
 import { view } from "./session";
 import { recordCommand } from "../diagnostics";
+
+/**
+ * Run on the state right after each tick's step, before anything reads it.
+ * Empty in play: development builds fill it for staged browser scenarios
+ * only (see `debug/observations.ts`).
+ */
+export const afterStepHooks: ((state: GameState) => void)[] = [];
 
 /** Largest synthetic advance in one call: ten minutes of game time. */
 export const MAX_STEP_TICKS = 10 * 60 * TICKS_PER_SECOND;
@@ -72,6 +79,7 @@ export class MatchLoop {
     const drop = view.state.supplyDrop;
     const tick = view.state.tick;
     step(view.state, this.damageObserver);
+    for (const hook of afterStepHooks) hook(view.state);
     if (
       view.state.events.some(
         (event) =>

@@ -3,9 +3,11 @@ import {
   type Battlefield,
   type Entity,
   type GameState,
+  type Point,
 } from "@bac/shared";
 import type { PlayerId } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, DRONE_VISION } from "@bac/content";
+import { rememberSight } from "./sight-memory";
 
 /** A fresh, fully unexplored tile list for each player. */
 export function unexplored(map: Battlefield): [number[], number[]] {
@@ -38,27 +40,61 @@ export function seesTile(
   return dx * dx + dy * dy <= vision * vision;
 }
 
+/** Whether `player` sees the tile on this tick; tiles off the map never are. */
+export function isVisible(
+  state: Readonly<GameState>,
+  player: PlayerId,
+  tileX: number,
+  tileY: number,
+): boolean {
+  const { width, height } = state.map;
+  if (tileX < 0 || tileY < 0 || tileX >= width || tileY >= height) return false;
+  return state.visible[player][tileY * width + tileX] === 1;
+}
+
 /**
- * Marks every tile whose centre lies within a living entity's vision as
- * explored by its owner. Integer arithmetic over a fixed entity order keeps
- * it deterministic; exploration is never undone.
+ * Recomputes each player's sight for this tick and marks it explored: every
+ * tile whose centre lies within the vision of a living entity, or of a strike
+ * drone still in flight, is visible to its owner, and explored from then on.
+ * Then updates what each player remembers of enemy buildings and crystal
+ * fields (`rememberSight`). Integer arithmetic over a fixed entity and drone
+ * order keeps it deterministic; exploration is never undone, while sight is
+ * rebuilt from nothing each tick (#358).
  */
 export function revealVision(state: GameState): void {
+  state.visible[0].fill(0);
+  state.visible[1].fill(0);
+  // Units underground in a tunnel see nothing above it.
+  for (const entity of state.entities)
+    if (entity.health > 0 && !entity.tunnel)
+      see(state, entity.owner, entity, DEFINITIONS[entity.kind].vision);
+  for (const drone of state.drones)
+    see(state, drone.owner, drone, DRONE_VISION);
+  rememberSight(state);
+}
+
+/** Marks every tile whose centre lies within `vision` of `from` as seen. */
+function see(
+  state: GameState,
+  owner: PlayerId,
+  from: Readonly<Point>,
+  vision: number,
+): void {
   const { width, height } = state.map;
-  for (const entity of state.entities) {
-    if (entity.health <= 0 || entity.tunnel) continue;
-    const explored = state.explored[entity.owner];
-    const vision = DEFINITIONS[entity.kind].vision,
-      reach = vision * vision;
-    const left = Math.max(0, Math.floor((entity.x - vision) / TILE)),
-      right = Math.min(width - 1, Math.floor((entity.x + vision) / TILE)),
-      top = Math.max(0, Math.floor((entity.y - vision) / TILE)),
-      bottom = Math.min(height - 1, Math.floor((entity.y + vision) / TILE));
-    for (let y = top; y <= bottom; y++) {
-      const dy = y * TILE + TILE / 2 - entity.y;
-      for (let x = left; x <= right; x++) {
-        const dx = x * TILE + TILE / 2 - entity.x;
-        if (dx * dx + dy * dy <= reach) explored[y * width + x] = 1;
+  const explored = state.explored[owner],
+    visible = state.visible[owner];
+  const reach = vision * vision;
+  const left = Math.max(0, Math.floor((from.x - vision) / TILE)),
+    right = Math.min(width - 1, Math.floor((from.x + vision) / TILE)),
+    top = Math.max(0, Math.floor((from.y - vision) / TILE)),
+    bottom = Math.min(height - 1, Math.floor((from.y + vision) / TILE));
+  for (let y = top; y <= bottom; y++) {
+    const dy = y * TILE + TILE / 2 - from.y;
+    for (let x = left; x <= right; x++) {
+      const dx = x * TILE + TILE / 2 - from.x;
+      if (dx * dx + dy * dy <= reach) {
+        explored[y * width + x] = 1;
+        visible[y * width + x] = 1;
       }
     }
   }

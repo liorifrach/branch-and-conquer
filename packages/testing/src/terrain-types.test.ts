@@ -89,6 +89,7 @@ describe("new terrain types (lakes, forests, mud)", () => {
       vantagePoints: undefined,
     });
     state.explored = [Array(40 * 28).fill(0), Array(40 * 28).fill(0)];
+    state.visible = [Array(40 * 28).fill(0), Array(40 * 28).fill(0)];
     state.map.terrain[0] = 4;
     state.map.terrain[1] = 5;
     expect(restore(serialize(state)).map.terrain.slice(0, 2)).toEqual([

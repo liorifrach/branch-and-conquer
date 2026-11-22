@@ -16,7 +16,7 @@ import { chargingBaseBlasts, vantageOwner } from "@bac/simulation";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { TEAM_COLORS } from "../art/entity-textures";
 import { TILE_PIXELS } from "../rendering/metrics";
-import { SHROUD_COLOR } from "../rendering/ShroudRenderer";
+import { REMEMBERED_ALPHA, SHROUD_COLOR } from "../rendering/ShroudRenderer";
 import { drawMinimapTeamMarker } from "../rendering/team-markers";
 import { settings } from "../settings";
 
@@ -24,8 +24,9 @@ import { settings } from "../settings";
 const TILE_SIZE = 4;
 
 /**
- * Overview of the battlefield as the player knows it: terrain, crystals and
- * both armies on explored ground, unexplored ground dark, and the current
+ * Overview of the battlefield as the player knows it: the terrain and crystal
+ * fields everywhere, both armies where the player sees now, ground out of
+ * sight washed blue-grey (#358), and the current
  * camera view. Clicking or dragging moves the camera; it never
  * issues orders or changes the selection.
  */
@@ -182,14 +183,17 @@ export class Minimap {
     const teamMarkers = settings().teamMarkers;
     const sameMarkers = teamMarkers === this.lastTeamMarkers;
     // The observed state is a fresh object each frame, so compare stable
-    // parts: the terrain array, the tick and how much has been explored
-    // (exploration can change without a tick, as staged in tests).
-    let discovered = 0;
-    for (const tile of state.explored[0]) discovered += tile;
+    // parts: the terrain array, the tick and a fingerprint of what is in
+    // sight (sight can change without a tick, as staged in tests).
+    let sight = 0;
+    const visible = state.visible[0];
+    for (let i = 0; i < visible.length; i++)
+      // i + 1, so that the first tile changes the fingerprint too.
+      if (visible[i] === 1) sight = (Math.imul(sight, 31) + i + 1) | 0;
     let obstacles = 0;
     for (let i = 0; i < state.map.terrain.length; i++)
       if (state.map.terrain[i] !== 0) obstacles++;
-    const key = `${state.tick}|${discovered}|${obstacles}|${view}`;
+    const key = `${state.tick}|${sight}|${obstacles}|${view}`;
     const sameMap =
       this.terrainMap?.terrain === state.map.terrain &&
       obstacles === this.terrainObstacles;
@@ -272,13 +276,26 @@ export class Minimap {
       } else c.fillRect(x - 1.5, y - 1.5, 3, 3);
     }
 
-    // Unexplored ground: the minimap follows the same shroud as the field.
+    // Ground out of sight: the minimap follows the same fog as the field,
+    // a translucent wash, so the terrain still shows through.
     c.fillStyle = SHROUD_COLOR;
-    const explored = state.explored[0];
     for (let y = 0; y < map.height; y++)
       for (let x = 0; x < map.width; x++)
-        if (explored[y * map.width + x] !== 1)
+        if (visible[y * map.width + x] !== 1)
           c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+
+    // Enemy buildings remembered where last seen, faded as on the field.
+    c.globalAlpha = REMEMBERED_ALPHA;
+    for (const building of state.rememberedBuildings[0] ?? []) {
+      const x = building.x * toMini,
+        y = building.y * toMini;
+      if (teamMarkers) drawMinimapTeamMarker(c, building.owner, x, y, 5);
+      else {
+        c.fillStyle = TEAM_COLORS[building.owner];
+        c.fillRect(x - 5, y - 5, 10, 10);
+      }
+    }
+    c.globalAlpha = 1;
 
     const camera = this.camera();
     if (camera) {

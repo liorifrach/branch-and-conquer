@@ -427,7 +427,7 @@ export class BattlefieldInput {
       return;
     }
     this.box = null;
-    // Unexplored ground hides enemies, so a click there cannot pick one.
+    // Enemies out of sight are not observed, so a click there cannot pick one.
     const target = this.pickObservedAt(destination);
     if (start.button === 0 && !view.attackMode) {
       if (target?.owner === 0) {

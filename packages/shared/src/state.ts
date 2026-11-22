@@ -150,6 +150,23 @@ export interface SupplyDrop {
   progress: number;
 }
 
+/**
+ * An enemy building as a player last saw it (#358): where it stood and what
+ * it was, never its current health, production or construction. It stays
+ * until the player sees one of its tiles again.
+ */
+export interface RememberedBuilding extends Point {
+  id: number;
+  kind: EntityKind;
+  owner: PlayerId;
+}
+
+/** A crystal field's amount as a player last saw it (#358). */
+export interface RememberedDeposit {
+  id: number;
+  amount: number;
+}
+
 export interface GameState {
   tunnels: TunnelConnection[];
   cableCar?: CableCarState;
@@ -163,6 +180,16 @@ export interface GameState {
    * the player's entities has seen the tile. Exploration is permanent.
    */
   explored: [number[], number[]];
+  /**
+   * Each player's tiles in sight on this tick, row-major like `map.terrain`
+   * (#358): 1 where a tile's centre lies within the vision of one of the
+   * player's living entities. Enemies are observed only here.
+   */
+  visible: [number[], number[]];
+  /** Each player's memory of enemy buildings seen, and not since disproved. */
+  rememberedBuildings: [RememberedBuilding[], RememberedBuilding[]];
+  /** Each player's memory of every crystal field's amount, by deposit id. */
+  rememberedDeposits: [RememberedDeposit[], RememberedDeposit[]];
   supplyDrop: SupplyDrop | null;
   version: 1;
   seed: number;

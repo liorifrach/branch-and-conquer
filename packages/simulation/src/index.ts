@@ -46,13 +46,19 @@ export {
   chargingBaseBlasts,
 } from "./systems/base-blast";
 export { serialize, restore, hashState } from "./serialization";
-export { isExplored, revealVision, seesTile } from "./systems/vision";
+export {
+  isExplored,
+  isVisible,
+  revealVision,
+  seesTile,
+} from "./systems/vision";
 export { siegeStatus, spotted } from "./systems/siege";
 export {
   canObserve,
   HIDDEN_SOURCE,
   observe,
   pointExplored,
+  pointVisible,
 } from "./observation";
 export {
   researchCheck,

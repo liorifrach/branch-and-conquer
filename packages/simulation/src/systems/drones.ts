@@ -25,7 +25,7 @@ import { applyDamage } from "../entities";
 import { occupiesTile } from "../buildings/occupancy";
 import { weaponDamage } from "../research";
 import { validStrikeTile } from "./airstrikes";
-import { isExplored } from "./vision";
+import { isExplored, isVisible } from "./vision";
 import { protectedTunnel } from "../tunnels/protection";
 
 /**
@@ -246,9 +246,10 @@ export function resolveDrones(
     for (const entity of state.entities) {
       if (drone.health <= 0) break;
       if (entity.owner === drone.owner || !interceptor(state, entity)) continue;
-      // Like any shot, only at what the shooter's side can observe.
+      // Like any shot, only at what the shooter's side can observe: a drone
+      // over ground it sees now (#358).
       if (
-        !isExplored(
+        !isVisible(
           state,
           entity.owner,
           Math.floor(drone.x / TILE),

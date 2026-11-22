@@ -18,13 +18,15 @@ import {
   restore,
   serialize,
   spawnEntity,
-  step,
   submitCommand,
   walkable,
 } from "@bac/simulation";
 import { TILE, type GameState, type PlayerId } from "@bac/shared";
-import { advance } from "./index";
-import { exploreAll } from "./explore";
+import {
+  advanceSeeingExplored,
+  exploreAll,
+  stepSeeingExplored,
+} from "./explore";
 
 const TURRET = DEFINITIONS.turret;
 // Blue headquarters stands on tile (8, 37); (13, 37) is open ground in range.
@@ -71,7 +73,7 @@ describe("building placement", () => {
       ok: false,
       reason: "Construction is already ordered.",
     });
-    step(s);
+    stepSeeingExplored(s);
     const [turret] = turrets(s, 0);
     expect(turret).toMatchObject({ x: 13500, y: 37500 });
     // Construction counts down from the placement tick: active 240 ticks later.
@@ -121,15 +123,15 @@ describe("building placement", () => {
     const s = createGame();
     s.players[0].credits = 10_000;
     build(s);
-    step(s);
+    stepSeeingExplored(s);
     expect(build(s, 13, 39)).toEqual({
       ok: false,
       reason: `Next building in ${BUILD_COOLDOWN_TICKS / 20} s.`,
     });
     expect(build(s, 58, 10, 1).ok).toBe(true);
-    advance(s, BUILD_COOLDOWN_TICKS - 2);
+    advanceSeeingExplored(s, BUILD_COOLDOWN_TICKS - 2);
     expect(build(s, 13, 39).ok).toBe(false);
-    step(s);
+    stepSeeingExplored(s);
     expect(build(s, 13, 39).ok).toBe(true);
   });
 
@@ -137,7 +139,7 @@ describe("building placement", () => {
     const s = createGame();
     expect(build(s)).toEqual({ ok: true });
     spawnEntity(s, "soldier", 0, tileCenter(SITE.x, SITE.y));
-    step(s);
+    stepSeeingExplored(s);
     expect(turrets(s)).toEqual([]);
     expect(s.players[0].credits).toBe(360);
     expect(s.players[0].nextBuildTick).toBe(0);
@@ -193,7 +195,7 @@ describe("placement integrity", () => {
       s.players[owner].credits = 10_000;
       expect(walkable(s, pocket[0], pocket[1])).toBe(true);
       expect(build(s, first[0], first[1], owner)).toEqual({ ok: true });
-      step(s);
+      stepSeeingExplored(s);
       s.players[owner].nextBuildTick = 0;
       expect(build(s, second[0], second[1], owner)).toEqual({
         ok: false,
@@ -228,7 +230,7 @@ describe("placement integrity", () => {
     expect(
       order({ type: "produce", headquartersId: 1, kind: "soldier" }),
     ).toEqual({ ok: false, reason: "Not enough credits." });
-    step(s);
+    stepSeeingExplored(s);
     expect(s.players[0].credits).toBe(0);
     expect(turrets(s, 0)).toHaveLength(1);
     expect(s.mines).toHaveLength(1);
@@ -243,7 +245,7 @@ describe("placement integrity", () => {
       reason: "Keep the headquarters exits clear.",
     });
     expect(build(s, 58, 10, 1)).toEqual({ ok: true });
-    step(s);
+    stepSeeingExplored(s);
     const [red] = turrets(s, 1);
     expect(red).toMatchObject({ owner: 1, x: 58500, y: 10500 });
     expect(s.players[1].credits).toBe(0);
@@ -256,18 +258,18 @@ describe("construction", () => {
   it("does not fire until built, then fires without moving", () => {
     const s = emptyGame();
     build(s);
-    step(s);
+    stepSeeingExplored(s);
     const turret = turrets(s, 0)[0]!;
     const enemy = spawnEntity(s, "soldier", 1, tileCenter(16, 37));
     enemy.health = 10_000;
     const position = { x: turret.x, y: turret.y };
-    advance(s, TURRET.buildTicks - 2);
+    advanceSeeingExplored(s, TURRET.buildTicks - 2);
     expect(turret.construction).toBe(1);
     expect(enemy.health).toBe(10_000);
-    advance(s, 2);
+    advanceSeeingExplored(s, 2);
     expect(turret.construction).toBe(0);
     expect(enemy.health).toBe(10_000 - TURRET.damage);
-    advance(s, TURRET.cooldown);
+    advanceSeeingExplored(s, TURRET.cooldown);
     expect(enemy.health).toBe(10_000 - 2 * TURRET.damage);
     expect({ x: turret.x, y: turret.y }).toEqual(position);
     expect(
@@ -278,18 +280,18 @@ describe("construction", () => {
   it("ignores enemies outside its range", () => {
     const s = emptyGame();
     build(s);
-    step(s);
+    stepSeeingExplored(s);
     const enemy = spawnEntity(s, "soldier", 1, tileCenter(19, 37));
-    advance(s, TURRET.buildTicks + 40);
+    advanceSeeingExplored(s, TURRET.buildTicks + 40);
     expect(enemy.health).toBe(DEFINITIONS.soldier.health);
   });
 
   it("refunds the unbuilt part on cancel and keeps the cooldown", () => {
     const s = createGame();
     build(s);
-    step(s);
+    stepSeeingExplored(s);
     const turret = turrets(s, 0)[0]!;
-    advance(s, TURRET.buildTicks / 4 - 1);
+    advanceSeeingExplored(s, TURRET.buildTicks / 4 - 1);
     const remaining = turret.construction;
     const before = s.players[0].credits;
     expect(
@@ -308,7 +310,7 @@ describe("construction", () => {
         buildingId: turret.id,
       }),
     ).toEqual({ ok: true });
-    step(s);
+    stepSeeingExplored(s);
     expect(turrets(s)).toEqual([]);
     expect(s.players[0].credits).toBe(
       before + Math.floor((TURRET.cost * remaining) / TURRET.buildTicks),
@@ -320,7 +322,7 @@ describe("construction", () => {
   it("cannot cancel a finished building or the headquarters", () => {
     const s = createGame();
     build(s);
-    step(s);
+    stepSeeingExplored(s);
     const turret = turrets(s, 0)[0]!;
     turret.construction = 0;
     for (const buildingId of [turret.id, 1])
@@ -342,7 +344,7 @@ describe("buildings in the world", () => {
       to = tileCenter(14, 37);
     expect(findPath(s, from, to)).toHaveLength(2);
     build(s);
-    step(s);
+    stepSeeingExplored(s);
     const detour = findPath(s, from, to);
     expect(detour.length).toBeGreaterThan(2);
     expect(
@@ -354,7 +356,7 @@ describe("buildings in the world", () => {
     ).toBe(false);
     const turret = turrets(s, 0)[0]!;
     turret.health = 0;
-    step(s);
+    stepSeeingExplored(s);
     expect(walkable(s, SITE.x, SITE.y)).toBe(true);
     expect(findPath(s, from, to)).toHaveLength(2);
   });
@@ -369,11 +371,11 @@ describe("buildings in the world", () => {
       entityIds: [unit.id],
       destination: tileCenter(14, 39),
     });
-    step(s);
+    stepSeeingExplored(s);
     expect(unit.path.some((p) => Math.floor(p.y / TILE) === 37)).toBe(true);
     build(s, 14, 37);
-    step(s);
-    advance(s, 400);
+    stepSeeingExplored(s);
+    advanceSeeingExplored(s, 400);
     expect(Math.floor(unit.y / TILE)).toBe(39);
     expect(turrets(s, 0)).toHaveLength(1);
   });
@@ -383,7 +385,7 @@ describe("buildings in the world", () => {
     s.players[0].credits = 10_000;
     s.players[1].credits = 10_000;
     build(s);
-    step(s);
+    stepSeeingExplored(s);
     const turret = turrets(s, 0)[0]!;
     expect(
       submitCommand(s, {
@@ -395,7 +397,7 @@ describe("buildings in the world", () => {
       }),
     ).toEqual({ ok: false, reason: "Orders require your own units." });
     s.mines.push({ owner: 1, tileX: SITE.x, tileY: SITE.y });
-    advance(s, 400);
+    advanceSeeingExplored(s, 400);
     expect(turret.health).toBe(TURRET.health);
     // The enemy mine stays armed: buildings do not trigger it.
     expect(s.mines).toHaveLength(1);
@@ -424,7 +426,7 @@ describe("buildings in the world", () => {
   it("takes airstrike damage, even under construction; the headquarters does not", () => {
     const s = emptyGame();
     build(s);
-    step(s);
+    stepSeeingExplored(s);
     const turret = turrets(s, 0)[0]!;
     const hq = s.entities.find((e) => e.id === 1)!;
     expect(turret.construction).toBeGreaterThan(0);
@@ -437,7 +439,7 @@ describe("buildings in the world", () => {
         tileY: SITE.y,
         startTick: s.tick,
       });
-    advance(s, 400);
+    advanceSeeingExplored(s, 400);
     expect(turret.health).toBe(TURRET.health - AIRSTRIKE_DAMAGE);
     expect(hq.health).toBe(DEFINITIONS.headquarters.health);
   });
@@ -476,7 +478,7 @@ describe("buildings in the world", () => {
         entityIds: ids,
         targetId: turret.id,
       });
-      advance(s, 1500);
+      advanceSeeingExplored(s, 1500);
       return {
         destroyed: !s.entities.includes(turret),
         lost: count - s.entities.filter((e) => ids.includes(e.id)).length,
@@ -492,7 +494,7 @@ describe("buildings in the world", () => {
   it("is a target: enemies can destroy it", () => {
     const s = emptyGame();
     build(s);
-    step(s);
+    stepSeeingExplored(s);
     const turret = turrets(s, 0)[0]!;
     const attackers = [12, 13, 14].map((y) =>
       spawnEntity(s, "soldier", 1, tileCenter(13, y)),
@@ -505,7 +507,7 @@ describe("buildings in the world", () => {
       entityIds: attackers.map((a) => a.id),
       targetId: turret.id,
     });
-    advance(s, 1200);
+    advanceSeeingExplored(s, 1200);
     expect(s.entities.includes(turret)).toBe(false);
     expect(s.players[0].lost).toBe(1);
   });
@@ -516,7 +518,7 @@ describe("repair", () => {
   function damagedTurret(health: number) {
     const s = emptyGame();
     build(s);
-    step(s);
+    stepSeeingExplored(s);
     const turret = turrets(s, 0)[0]!;
     turret.construction = 0;
     turret.health = health;
@@ -535,7 +537,7 @@ describe("repair", () => {
     for (const missing of [TURRET.health / 2, TURRET.health / 4]) {
       const { s, turret } = damagedTurret(TURRET.health - missing);
       expect(repair(s, turret.id)).toEqual({ ok: true });
-      step(s);
+      stepSeeingExplored(s);
       expect(s.players[0].credits).toBe(1_000 - repairCost("turret", missing));
     }
   });
@@ -547,7 +549,7 @@ describe("repair", () => {
       expect(repair(s, turret.id)).toEqual({ ok: true });
       const healthAt: number[] = [];
       for (let i = 0; i < REPAIR_TICKS; i++) {
-        step(s);
+        stepSeeingExplored(s);
         healthAt.push(turret.health);
       }
       // Never complete early, never overshoot, finish on the last tick.
@@ -585,7 +587,7 @@ describe("repair", () => {
     const paid = repairCost("turret", 1);
     let damage = 0;
     for (let i = 0; i < REPAIR_TICKS; i++) {
-      step(s);
+      stepSeeingExplored(s);
       turret.health -= 1;
       damage++;
     }
@@ -598,7 +600,7 @@ describe("repair", () => {
     const { s, turret } = damagedTurret(TURRET.health - 100);
     repair(s, turret.id);
     for (let i = 0; i < REPAIR_TICKS; i++) {
-      step(s);
+      stepSeeingExplored(s);
       expect(turret.health).toBeLessThanOrEqual(TURRET.health);
     }
     expect(turret.health).toBe(TURRET.health);
@@ -607,11 +609,11 @@ describe("repair", () => {
   it("continues identically from a snapshot taken during a repair", () => {
     const { s, turret } = damagedTurret(TURRET.health - 201);
     repair(s, turret.id);
-    advance(s, 73);
+    advanceSeeingExplored(s, 73);
     expect(turret.repair).not.toBeNull();
     const copy = restore(serialize(s));
-    advance(s, REPAIR_TICKS);
-    advance(copy, REPAIR_TICKS);
+    advanceSeeingExplored(s, REPAIR_TICKS);
+    advanceSeeingExplored(copy, REPAIR_TICKS);
     expect(hashState(copy)).toBe(hashState(s));
     expect(copy.entities.find((e) => e.id === turret.id)!.health).toBe(
       TURRET.health,
@@ -621,18 +623,18 @@ describe("repair", () => {
   it("enforces a per-building cooldown after a repair starts", () => {
     const { s, turret } = damagedTurret(300);
     repair(s, turret.id);
-    step(s);
+    stepSeeingExplored(s);
     expect(repair(s, turret.id)).toEqual({
       ok: false,
       reason: "Already being repaired.",
     });
-    advance(s, REPAIR_TICKS + 5);
+    advanceSeeingExplored(s, REPAIR_TICKS + 5);
     turret.health = 300;
     expect(repair(s, turret.id).ok).toBe(false);
     expect(repair(s, turret.id)).toMatchObject({
       reason: expect.stringMatching(/^Repair available in \d+ s\.$/),
     });
-    advance(s, REPAIR_COOLDOWN_TICKS);
+    advanceSeeingExplored(s, REPAIR_COOLDOWN_TICKS);
     expect(repair(s, turret.id)).toEqual({ ok: true });
   });
 
@@ -688,7 +690,7 @@ describe("repair", () => {
     const enemy = spawnEntity(s, "soldier", 1, tileCenter(16, 37));
     enemy.health = 100_000;
     repair(s, turret.id);
-    advance(s, 40);
+    advanceSeeingExplored(s, 40);
     expect(enemy.health).toBeLessThan(100_000);
     expect(turret.repair).not.toBeNull();
   });
@@ -698,10 +700,10 @@ describe("building state", () => {
   it("continues identically from a snapshot mid-construction", () => {
     const s = createGame();
     build(s);
-    advance(s, 120, [1]);
+    advanceSeeingExplored(s, 120, [1]);
     const copy = restore(serialize(s));
-    advance(s, 500, [1]);
-    advance(copy, 500, [1]);
+    advanceSeeingExplored(s, 500, [1]);
+    advanceSeeingExplored(copy, 500, [1]);
     expect(hashState(copy)).toBe(hashState(s));
     expect(turrets(copy, 0)).toHaveLength(1);
   });

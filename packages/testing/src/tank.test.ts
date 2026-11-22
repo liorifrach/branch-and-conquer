@@ -5,7 +5,6 @@ import {
   hashState,
   headquarters,
   spawnEntity,
-  step,
   submitCommand,
 } from "@bac/simulation";
 import {
@@ -20,8 +19,11 @@ import { TILE } from "@bac/shared";
 import type { GameState } from "@bac/shared";
 import { restore, serialize } from "@bac/simulation";
 import { SkirmishOpponent } from "@bac/computer-ai";
-import { advance } from "./index";
-import { exploreAll } from "./explore";
+import {
+  advanceSeeingExplored,
+  exploreAll,
+  stepSeeingExplored,
+} from "./explore";
 
 const tank = DEFINITIONS.tank,
   sentinel = DEFINITIONS.soldier;
@@ -48,7 +50,8 @@ function fight(state: GameState, ids: number[], limit = 2000): number {
   const start = state.tick;
   const alive = (owner: number) =>
     state.entities.some((e) => ids.includes(e.id) && e.owner === owner);
-  while (alive(0) && alive(1) && state.tick - start < limit) step(state);
+  while (alive(0) && alive(1) && state.tick - start < limit)
+    stepSeeingExplored(state);
   return state.tick - start;
 }
 
@@ -70,13 +73,13 @@ describe("tank", () => {
     const state = createGame();
     expect(state.players[0].credits).toBe(360);
     expect(produce(state)).toEqual({ ok: true });
-    step(state);
+    stepSeeingExplored(state);
     expect(state.players[0].credits).toBe(360 - tank.cost);
     expect(produce(state)).toEqual({
       ok: false,
       reason: "Not enough credits.",
     });
-    advance(state, tank.buildTicks / 3 - 1);
+    advanceSeeingExplored(state, tank.buildTicks / 3 - 1);
     const hq = headquarters(state, 0)!;
     const remaining = hq.queue[0]!.remaining;
     const credits = state.players[0].credits;
@@ -88,7 +91,7 @@ describe("tank", () => {
         headquartersId: hq.id,
       }).ok,
     ).toBe(true);
-    step(state);
+    stepSeeingExplored(state);
     expect(state.players[0].credits).toBe(
       credits + Math.floor((tank.cost * remaining) / tank.buildTicks),
     );
@@ -107,9 +110,9 @@ describe("tank", () => {
     });
     expect(produce(state)).toEqual({ ok: true });
     const tanks = () => state.entities.filter((e) => e.kind === "tank");
-    advance(state, tank.buildTicks - 1);
+    advanceSeeingExplored(state, tank.buildTicks - 1);
     expect(tanks()).toHaveLength(0);
-    step(state);
+    stepSeeingExplored(state);
     const [made] = tanks();
     expect(made).toBeDefined();
     expect(made!.owner).toBe(0);
@@ -128,10 +131,12 @@ describe("tank", () => {
     const attacker = spawnEntity(state, "tank", 0, tileCenter(10, 10));
     const target = spawnEntity(state, "harvester", 1, tileCenter(13, 10));
     target.order = { type: "idle" };
-    while (target.health === target.maxHealth && state.tick < 100) step(state);
+    while (target.health === target.maxHealth && state.tick < 100)
+      stepSeeingExplored(state);
     expect(target.maxHealth - target.health).toBe(tank.damage);
     const first = state.tick;
-    while (target.health > target.maxHealth - 2 * tank.damage) step(state);
+    while (target.health > target.maxHealth - 2 * tank.damage)
+      stepSeeingExplored(state);
     expect(target.health).toBe(target.maxHealth - 2 * tank.damage);
     expect(state.tick - first).toBe(tank.cooldown);
     expect(attacker.health).toBe(tank.health);
@@ -205,12 +210,12 @@ describe("tank", () => {
     const state = createGame();
     let builtAt = -1;
     while (state.outcome === "playing" && state.tick < 6000 && builtAt < 0) {
-      advance(state, 20, [1]);
+      advanceSeeingExplored(state, 20, [1]);
       if (state.entities.some((e) => e.kind === "tank" && e.owner === 1))
         builtAt = state.tick;
     }
     expect(builtAt).toBeGreaterThan(0);
-    advance(state, 2400, [1]);
+    advanceSeeingExplored(state, 2400, [1]);
     expect(
       state.entities.some(
         (e) => e.kind === "tank" && e.owner === 1 && e.order.type !== "idle",
@@ -234,7 +239,7 @@ describe("tank", () => {
     const tileX = Math.floor(own.x / TILE),
       tileY = Math.floor(own.y / TILE);
     state.mines.push({ owner: 1, tileX, tileY });
-    step(state);
+    stepSeeingExplored(state);
     expect(state.mines).toEqual([]);
     expect(own.health).toBe(tank.health - MINE_DAMAGE);
   });
@@ -261,7 +266,7 @@ describe("tank", () => {
       for (let i = 0; i < 2000 && distances.length < 6; i++) {
         const cargo = harvester.cargo,
           gathered = state.players[0].gathered;
-        step(state);
+        stepSeeingExplored(state);
         const loaded =
           cargo < HARVEST_CAPACITY && harvester.cargo === HARVEST_CAPACITY;
         if (loaded || gathered < state.players[0].gathered) {
@@ -287,11 +292,11 @@ describe("tank", () => {
     const state = createGame();
     state.players[0].credits = 1000;
     produce(state, "tank", 0);
-    advance(state, 150, [1]);
+    advanceSeeingExplored(state, 150, [1]);
     expect(headquarters(state, 0)!.queue[0]?.kind).toBe("tank");
     const resumed = restore(serialize(state));
-    advance(state, 1500, [1]);
-    advance(resumed, 1500, [1]);
+    advanceSeeingExplored(state, 1500, [1]);
+    advanceSeeingExplored(resumed, 1500, [1]);
     expect(state.entities.some((e) => e.kind === "tank" && e.owner === 0)).toBe(
       true,
     );
@@ -325,7 +330,7 @@ describe("tank", () => {
         state.entities.some((e) => e.kind === "tank" && e.owner === 1)
       )
         firstTank = state.tick;
-      step(state);
+      stepSeeingExplored(state);
     }
     expect(firstTank).toBeGreaterThan(0);
     expect(firstTank).toBeLessThanOrEqual(1200);
@@ -337,7 +342,7 @@ describe("tank", () => {
     const run = () => {
       const state = createGame();
       produce(state, "tank", 0);
-      advance(state, 1500, [1]);
+      advanceSeeingExplored(state, 1500, [1]);
       return hashState(state);
     };
     expect(run()).toBe(run());

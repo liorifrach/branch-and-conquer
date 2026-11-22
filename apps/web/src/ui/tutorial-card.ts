@@ -63,11 +63,11 @@ export const TUTORIAL_TEXT: Record<TutorialStep, StepText> = {
     running: `Construction under way, sped up for the tutorial. The ${BUILDING} works once it is finished.`,
   },
   scout: {
-    label: "Scout the dark",
-    title: "Scout the dark",
-    why: "Dark ground is unexplored. You only see enemies where you have been.",
-    how: "<b>Drag a box</b> around your fighters, then <b>right-click the dark ground</b>.",
-    running: "Scouting… new ground lights up as your units arrive.",
+    label: "Scout the fog",
+    title: "Scout the fog",
+    why: "Blurred ground is out of your units' sight. You only see enemies where your units are now.",
+    how: "<b>Drag a box</b> around your fighters, then <b>right-click the blurred ground</b>.",
+    running: "Scouting… the ground clears around your units as they go.",
   },
   attack: {
     label: "Attack an enemy",

@@ -11,6 +11,9 @@ export function createTunnelTestGame() {
   s.map.vantagePoints = [];
   s.map.deposits = [];
   s.explored.forEach((tiles) => tiles.fill(1));
+  // In sight too until the first tick works out real sight (#358), like
+  // exploreAll: these scenarios are about tunnels, not scouting.
+  s.visible.forEach((tiles) => tiles.fill(1));
   return s;
 }
 

@@ -152,7 +152,7 @@ test("a research line appears on the exact tick, and clicking it jumps the camer
   expect(errors).toEqual([]);
 });
 
-test("a kill in the shroud is not listed, the same kind of kill on explored ground is", async ({
+test("a kill out of sight is not listed, the same kind of kill in sight is", async ({
   page,
 }) => {
   test.setTimeout(180000);
@@ -187,8 +187,9 @@ test("a kill in the shroud is not listed, the same kind of kill on explored grou
   expect(await kills()).toEqual([]);
   await expect(killButtons).toHaveCount(0);
 
-  // Control: with the ground explored, the same pipeline lists the kill, and
-  // exploring later did not make the earlier hidden kill appear.
+  // Control: with the ground explored and in sight (staged), the same
+  // pipeline lists the kill, and seeing the ground later did not make the
+  // earlier hidden kill appear.
   await exploreBattlefield(page);
   await advance(page, 1);
   expect(await kills()).toEqual([]);
