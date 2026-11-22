@@ -12,10 +12,14 @@ export const FIRST_PRESSURE = 1000;
 export const FIRST_PRESSURE_OFFSETS = [-80, 0, 80] as const;
 
 /**
- * The same pure 32-bit integer hash supply-drop sites use, so the choice is
- * stable across platforms. It reads no mutable state: `randomState` stays an
- * untouched field and snapshots need no new data.
+ * Dedicated salt for this draw: supply-drop sites hash their crate pairs from
+ * zero, so their second and third site use `mix(seed, 0)`. Using our own salt
+ * keeps the pressure choice independent of where crates land. The result is
+ * still stable across platforms and reads no mutable state: `randomState`
+ * stays an untouched field and snapshots need no new data.
  */
+const FIRST_PRESSURE_SALT = 0x4650_5253;
+
 function mix(seed: number, pair: number): number {
   let h = (seed ^ Math.imul(pair + 1, 0x9e3779b9)) >>> 0;
   h ^= h >>> 16;
@@ -34,7 +38,8 @@ function mix(seed: number, pair: number): number {
  * and neither owner's actions can advance the other's choice.
  */
 export function firstPressureOffset(seed: number, owner: PlayerId): number {
-  const index = mix(seed >>> 0, 0) % FIRST_PRESSURE_OFFSETS.length;
+  const index =
+    mix(seed >>> 0, FIRST_PRESSURE_SALT) % FIRST_PRESSURE_OFFSETS.length;
   const variant =
     owner === 0 ? index : FIRST_PRESSURE_OFFSETS.length - 1 - index;
   return FIRST_PRESSURE_OFFSETS[variant]!;
