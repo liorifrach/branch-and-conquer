@@ -46,6 +46,12 @@ Unit movement and tunnel maintenance resolve before Base Blast, as on current ma
 
 At both opponent difficulties, the current Base Blast reaction delay, retreat, regrouping and siege trigger remain. Underground troops receive no surface retreat/regroup commands and do not count as besiegers for spending a blast. Surface troops approaching an entrance remain eligible for ordinary emergency orders. The crowded-destination repair (#183/#229) retains its movement/attack-move-only settling rule and shared collision checks. Tunnel approach uses an area goal and must reach an entrance rather than treating a crowd as arrival; underground occupants remain absent from surface blockers.
 
+## Alpine transport and compact HUD
+
+The Alpine Spring cable car and tunnels remain separate transport systems. Only surface infantry can board the cabin; an underground Sentinel or Medic cannot receive a boarding order, including a previously accepted command executing after entry. The shared `canRideCableCar` predicate also excludes underground passengers during execution and snapshot restoration. Cabin passengers remain outside `entities` as on main; underground travellers remain inside it. Each system retains its own population accounting, observations, route and arrival rules. Simultaneous journeys continue identically after a snapshot. Tunnel maintenance and cable car resolution both precede Base Blast, retaining each system's existing ordering relative to surface effects.
+
+The compact HUD from #121 retains its objective, army control and selection overview. The tunnel panel remains above that overview inside the scrollable selection panel. Main's production smoke tests retain their functional state-boundary assertions and explicit separate performance diagnostics.
+
 ## Compatibility and validation
 
 Same-engine snapshots retain routes, build duration, progress, cooldowns, pending commands and collapse recovery. Legacy version-1 snapshots without tunnels gain an empty list. Older tunnel snapshots without `buildTicks` retain their original 200-tick duration so partial refunds and progress stay correct. Trusted restore checks tunnel structure/references and construction totals; it is not an untrusted-upload API. These changed rules/content do not promise cross-build replay hashes or outcomes.

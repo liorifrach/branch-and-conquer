@@ -41,6 +41,7 @@ import {
   shortcutAction,
 } from "./action-shortcuts";
 import { produceFromShortcut } from "./production";
+import { handleCableCarClick } from "./cable-car";
 import {
   assignControlGroup,
   controlGroupSlot,
@@ -519,7 +520,12 @@ export class BattlefieldInput {
       // status line shows the reason instead of the attack-move prompt.
       view.attackMode = false;
       return;
-    } else {
+    } else if (
+      start.button !== 2 ||
+      view.attackMode ||
+      p.event.shiftKey ||
+      !handleCableCarClick(destination, units)
+    ) {
       const deposit = observed().map.deposits.find(
         (d) => distance(d, destination) < 1600 && d.amount > 0,
       );

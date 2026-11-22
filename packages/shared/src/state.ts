@@ -84,6 +84,19 @@ export interface AirstrikeFlight {
   startTick: number;
 }
 
+export type CableCarStation = 0 | 1;
+
+export interface CableCarState {
+  station: CableCarStation;
+  boardingSince?: number;
+  journey?: {
+    destination: CableCarStation;
+    startedAt: number;
+    arrivesAt: number;
+    passengers: Entity[];
+  };
+}
+
 /** A strike drone in flight from its headquarters to a target tile. */
 export interface DroneFlight {
   /** Unique within the match, taken from the entity id sequence. */
@@ -133,6 +146,7 @@ export interface SupplyDrop {
 
 export interface GameState {
   tunnels: TunnelConnection[];
+  cableCar?: CableCarState;
   airstrikes: AirstrikeFlight[];
   baseBlasts: BaseBlast[];
   drones: DroneFlight[];

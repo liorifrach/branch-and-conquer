@@ -1,7 +1,7 @@
 import type { PlayerId, Point } from "./world";
 import type { ConstructibleKind, UnitKind } from "./entities";
 import type { TunnelTile } from "./tunnels";
-import type { UpgradeKind } from "./state";
+import type { CableCarStation, UpgradeKind } from "./state";
 
 export interface CommandBase {
   playerId: PlayerId;
@@ -47,6 +47,11 @@ export type GameCommand =
     })
   | (CommandBase & { type: "return-cargo"; harvesterId: number })
   | (CommandBase & { type: "stop"; entityIds: number[] })
+  | (CommandBase & {
+      type: "board-cable-car";
+      station: CableCarStation;
+      entityIds: number[];
+    })
   | (CommandBase & { type: "sell"; entityIds: number[] })
   | (CommandBase & { type: "produce"; headquartersId: number; kind: UnitKind })
   | (CommandBase & {

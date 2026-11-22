@@ -62,6 +62,7 @@ export function describeOrder(entity: Entity, state?: GameState): string {
       ? "Patrolling · returning"
       : "Patrolling · outbound";
   if (entity.order.type === "move") return "Moving to destination";
+  if (entity.order.type === "board-cable-car") return "Boarding the cable car";
   if (DEFINITIONS[entity.kind].behavior === "intercept")
     return "Awaiting orders · Right-click an enemy Tank or infantry unit";
   return DEFINITIONS[entity.kind].damage > 0

@@ -13,6 +13,7 @@ import { resolveRepairs } from "./buildings/repair";
 import { maintainTunnels, updateTunnelUnit } from "./tunnels/transit";
 import { resolveSupplyDrops } from "./systems/supply-drops";
 import { revealVision } from "./systems/vision";
+import { resolveCableCar } from "./systems/cable-car";
 import {
   creditSurvivalWaves,
   protectSurvivalHeadquarters,
@@ -45,6 +46,7 @@ export function step(state: GameState, observer?: DamageObserver): void {
   resolveMines(state, observer);
   resolveAirstrikes(state, observer);
   if (state.tunnels.length) maintainTunnels(state);
+  resolveCableCar(state);
   resolveSupplyDrops(state);
   revealVision(state);
   resolveBaseBlasts(state, observer);
