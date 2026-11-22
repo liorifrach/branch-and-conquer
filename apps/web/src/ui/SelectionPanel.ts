@@ -13,6 +13,7 @@ import {
 } from "@bac/simulation";
 import { updateBuildButtons } from "./build-buttons";
 import { updateDroneButton } from "./drone-button";
+import { updateReconButton } from "./recon-button";
 import { updateSellButton } from "./sell-button";
 import { updateReturnCargoButton } from "./return-cargo-button";
 import { updateClearObstacleButton } from "./clear-obstacle-button";
@@ -179,6 +180,7 @@ export class SelectionPanel {
       airstrike.setAttribute("aria-description", airstrike.title);
     }
     updateDroneButton(selected);
+    updateReconButton(selected);
     updateBuildButtons(selected);
     updateSellButton(selected);
     updateReturnCargoButton(selected);

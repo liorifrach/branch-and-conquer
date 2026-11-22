@@ -13,6 +13,8 @@ import { drawMines } from "./mines";
 import { drawSupplyDrop } from "./supply-drop";
 import { drawAirstrikes } from "./airstrikes";
 import { DroneSprites } from "./drones";
+import { drawRecons } from "./recons";
+import { planningRecon } from "../input/recon";
 import { TerrainRenderer } from "./TerrainRenderer";
 import { ShroudRenderer } from "./ShroudRenderer";
 import { SceneryRenderer, drawnScenery, scenerySmoke } from "./scenery";
@@ -145,7 +147,11 @@ export class BattlefieldRenderer {
       rangeRings(
         state.entities.filter((e) => view.selected.includes(e.id)),
         {
-          hidden: !!placing || targetingAirstrike() || targetingDrone(),
+          hidden:
+            !!placing ||
+            targetingAirstrike() ||
+            targetingDrone() ||
+            planningRecon(),
           position: (e) => {
             const previous = previousPositions.get(e.id) ?? e;
             return {
@@ -159,7 +165,11 @@ export class BattlefieldRenderer {
     drawEnemyHoverRing(
       g,
       enemyHoverRangeRing(feedback.hoveredEnemy(), {
-        hidden: !!placing || targetingAirstrike() || targetingDrone(),
+        hidden:
+          !!placing ||
+          targetingAirstrike() ||
+          targetingDrone() ||
+          planningRecon(),
         position: (e) => {
           const previous = previousPositions.get(e.id) ?? e;
           return {
@@ -208,6 +218,7 @@ export class BattlefieldRenderer {
     this.deliveries.render(state, g, interpolation);
     drawAirstrikes(g, state, interpolation);
     this.drones.render(g, state, interpolation);
+    drawRecons(g, state);
   }
   private rebuildTerrain(): void {
     this.ground.destroy();
