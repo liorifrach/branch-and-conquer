@@ -104,6 +104,7 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | Sell (units or buildings near base)    | Refund half the price, scaled by health and shield |
 | Headquarters → Airstrike → left click  | Call a three-missile flyover (150 credits)         |
 | Headquarters → Sentinel Weapons        | Research +3 Sentinel damage (150 credits, 30 s)    |
+| Headquarters → Base Blast (twice)      | Once per match: 200 damage in 6.5 tiles, after 4 s |
 | Headquarters selected + right click    | Set the rally point for new combat units           |
 | Patrol, then click                     | Patrol between the starting tile and destination   |
 | E, then click / X                      | Attack move / stop                                 |
@@ -112,17 +113,24 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | Shift + 1–9 / 1–9                      | Save / select a control group                      |
 | WASD or arrows / mouse wheel           | Pan / zoom                                         |
 | Click or drag the minimap              | Move the camera                                    |
+| E or Patrol, then click the minimap    | Attack-move or patrol to that point                |
 | H / Escape                             | Focus headquarters / clear selection               |
 | B                                      | Return to the view left by H or Headquarters       |
 | Space                                  | Pause; restart is available in the pause panel     |
 
 Turrets and Sniper Towers can be placed on open ground within 8 tiles of your headquarters. A Turret takes 12 seconds to build and a Sniper Tower 15; each stays inactive until finished, and a player can place one building every 20 seconds, so defenses need to be planned ahead. A Sniper Tower reaches 7 tiles, much farther than a Turret, but fires one heavy shot every 4 seconds; the ring on its platform shows the reload, and a group that rushes it in between can destroy it. Units path around buildings, and enemies can destroy them with weapons or airstrikes. Damaged buildings can be repaired: the price is proportional to the damage, health returns over 10 seconds, and each building can be repaired again 30 seconds after a repair starts.
 
-An Aircraft flies in a straight line over rocks, buildings, and ground units, so it can raid Harvesters and escape over terrain nothing else can cross. It attacks ground units and buildings only, so it cannot shoot another aircraft. Sentinels, Tanks, Medics, and Turrets can shoot it down; a Sniper Tower and the Artillery cannot. Mines and airstrikes do not affect it. Its shadow shows where it is on the ground; click the aircraft itself to select it.
+An Aircraft flies in a straight line over rocks, buildings, and ground units, so it can raid Harvesters and escape over terrain nothing else can cross. It attacks ground units and buildings only, so it cannot shoot another aircraft. Sentinels, Shielded Sentinels, Tanks, Medics, and Turrets can shoot it down; a Sniper Tower, the Artillery, RPG Soldiers, Grenadiers, and Gunboats cannot. Each Almanac card's Targets row shows this. Mines and airstrikes do not affect it. Its shadow shows where it is on the ground; click the aircraft itself to select it.
 
 The plane drops on the selected tile and each horizontal neighbor. Each missile deals 80 damage to friendly and enemy units and buildings on its tile at impact; headquarters are not damaged. Escape or right click cancels targeting before purchase.
 
 The in-game **Field manual** has the full controls. Current play targets desktop keyboard and mouse in a modern browser with WebGL graphics available. The Canvas battlefield renderer is not supported. If graphics cannot start, the game shows browser/acceleration guidance and a Retry action.
+
+## Shared tunnels
+
+Select headquarters and choose **Build shared tunnel**, then click two entrance tiles. The horizontal-then-vertical route costs **20 credits per underground block**, excluding entrances; the preview shows the price and build time before purchase. Construction takes **2 seconds per underground block** (five blocks take 10 seconds), and both entrances are protected from enemy weapons and airstrikes until the whole connection is finished. The first entrance stays near your headquarters. Both players can use the completed connection, although only its builder pays. Only ordinary Sentinels and Medics enter: select them and right-click either entrance. They move at **80% speed**, fight and heal inside their own tunnel, then continue and exit automatically. Route rings and the Shared tunnels panel show troops underground. Occupied exits wait; losing either entrance collapses the tunnel and returns survivors to their original side. Use attack mode to attack an enemy entrance. Canceling an unfinished entrance refunds the unbuilt fraction of the paid pair.
+
+See [the tunnel design](docs/decisions/005-shared-tunnel-combat.md) for placement, combat and snapshot rules.
 
 ## License and assets
 
