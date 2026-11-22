@@ -7,6 +7,7 @@ import { move } from "./movement";
 import { updateCombatUnit } from "./combat";
 import { updateInterceptor } from "./interceptor";
 import { updateDefense } from "./defense";
+import { updateBulldozer } from "./clearing";
 function updateHarvester(state: GameState, entity: Entity): void {
   if (entity.order.type === "harvest" || entity.order.type === "return-cargo")
     harvesting(state, entity);
@@ -14,7 +15,9 @@ function updateHarvester(state: GameState, entity: Entity): void {
     entity.order.type === "move" ||
     entity.order.type === "attack-move"
   ) {
-    const result = move(state, entity, entity.order.destination);
+    const result = move(state, entity, entity.order.destination, {
+      settleInCrowd: true,
+    });
     if (result === "arrived" || result === "unreachable")
       advanceMoveOrder(entity);
   }
@@ -38,6 +41,7 @@ const behaviors: Record<
   harvest: updateHarvester,
   stationary: updateStationary,
   defense: updateDefense,
+  clear: updateBulldozer,
   intercept: updateInterceptor,
 };
 export function updateUnit(
