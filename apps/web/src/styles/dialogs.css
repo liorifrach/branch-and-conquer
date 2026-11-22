@@ -1,6 +1,6 @@
 .screen-overlay {
   position: fixed;
-  inset: 76px 0 35px;
+  inset: 52px 0 35px;
   background: #08110b8c;
   backdrop-filter: blur(5px);
   display: flex;
