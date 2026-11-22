@@ -79,6 +79,7 @@ export function helpDialog(): string {
       <dt>X</dt><dd>Stop selected units</dd>
       <dt>Shift + 1–9</dt><dd>Save selection as a control group (nothing selected clears it)</dd>
       <dt>1–9</dt><dd>Select a control group</dd>
+      <dt>1–9 twice quickly</dt><dd>Select a control group and centre the camera on it (B goes back); double-clicking its button in the group bar does the same</dd>
       <dt>WASD / arrows</dt><dd>Pan the camera</dd>
       <dt>Click / drag minimap</dt><dd>Move the camera across the battlefield. While Attack move or Patrol is armed, a click sets its destination instead</dd>
       <dt>Right click minimap</dt><dd>Order selected units (or set rally point) without moving the camera</dd>

@@ -34,7 +34,11 @@ import { issueGroundOrder } from "./ground-order";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
 import { handlePatrolClick } from "./patrol";
-import { jumpToHeadquarters, returnToPreviousView } from "./view-return";
+import {
+  jumpToGroup,
+  jumpToHeadquarters,
+  returnToPreviousView,
+} from "./view-return";
 import {
   KeyPressGuard,
   selectArmyShortcutAllowed,
@@ -45,6 +49,7 @@ import { handleCableCarClick } from "./cable-car";
 import {
   assignControlGroup,
   controlGroupSlot,
+  forgetGroupPress,
   recallControlGroup,
 } from "./control-groups";
 import {
@@ -80,6 +85,12 @@ export class BattlefieldInput {
    * until its next frame, so one physical press can arrive more than once.
    */
   private readonly keyGuard = new KeyPressGuard();
+  /**
+   * Separate from `keyGuard`, which other keys' handlers already use: Phaser
+   * can deliver an earlier key's event again, and a second delivery of it
+   * must not start a group's double press over (#438).
+   */
+  private readonly groupPressGuard = new KeyPressGuard();
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly camera: BattlefieldCamera,
@@ -283,14 +294,23 @@ export class BattlefieldInput {
   /** Shift+1–9 saves the selection as a group; 1–9 selects that group. */
   private controlGroupKey(event: KeyboardEvent): void {
     const slot = controlGroupSlot(event);
+    // Any other key between two presses of a group starts the pair over (#438).
+    if (slot === null) {
+      if (!event.repeat && this.groupPressGuard.firstDelivery(event))
+        forgetGroupPress();
+      return;
+    }
     // Leave Ctrl/Cmd/Alt + number to the browser, which uses them for tabs.
-    if (slot === null || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     if ((event.target as HTMLElement)?.closest?.("dialog,input,textarea"))
       return;
     event.preventDefault();
     if (event.repeat || !this.firstDelivery(event)) return;
     if (event.shiftKey) assignControlGroup(slot);
-    else recallControlGroup(slot);
+    else {
+      const focus = recallControlGroup(slot, event.timeStamp);
+      if (focus) jumpToGroup(this.camera, focus);
+    }
   }
   reset(): void {
     cancelTunnelPlacement();
