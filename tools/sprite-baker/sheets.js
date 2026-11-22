@@ -207,18 +207,6 @@ export const SHEETS = {
     shadow: 0,
     frames: directions({ procedural: "drone", fit: "footprint", size: 1 }),
   },
-  // The Aircraft (#412): a ground-attack jet built in code. No ring or
-  // shadow: the game lifts it and draws its shadow on the ground below.
-  aircraft: {
-    frame: 80,
-    half: 0.62,
-    lookAt: 0.15,
-    teams: true,
-    paint: "Aircraft_Paint",
-    ring: 0,
-    shadow: 0,
-    frames: directions({ procedural: "aircraft", fit: "footprint", size: 1 }),
-  },
   // The Bulldozer (#412): a tracked dozer with a front blade, built in code.
   bulldozer: {
     frame: 96,

@@ -11,7 +11,7 @@ pnpm bake:sprites            # writes the sheets
 pnpm bake:sprites --check    # writes nothing; compares with the committed sheets
 ```
 
-The source models in `models/` are committed. The strike drone, the Aircraft and the Bulldozer have no model file: `procedural.js` builds them from three.js shapes, so they have no outside source or license. Their origin, license, and SHA-256 are in `models/README.md`, and the tool stops if a file's checksum is different.
+The source models in `models/` are committed. The strike drone and the Bulldozer have no model file: `procedural.js` builds them from three.js shapes, so they have no outside source or license. Their origin, license, and SHA-256 are in `models/README.md`, and the tool stops if a file's checksum is different.
 
 The tool starts a local Vite server for this folder, opens `index.html` in headless Chromium, and writes one PNG per sheet into `apps/web/src/art/units3d/`:
 
@@ -72,7 +72,6 @@ For each row of a directional sheet, column `i` shows the unit facing the screen
 - **Shielded Sentinel.** The Sentinel's model and standing pose with the rifle, plus a wooden heater shield (`shield.glb`) added with `attach`: a second model scaled to a given height and placed beside the fitted figure. It turns with the figure in each direction.
 - **Turret.** A gun on a round base, baked in 16 directions so the gun follows the target. `Orange` carries the team color and the rest is tinted slightly toward it. The game no longer draws the flat barrel over it.
 - **Sniper tower.** A wooden guard tower in one frame. Its roof, `Celing` (the model's spelling), carries the team color. The game still draws the rifle at the platform, turning toward the target.
-- **Aircraft.** A ground-attack jet built in `procedural.js`: swept wings with dark leading edges, gun pods, twin canted fins and a glowing nozzle. `Aircraft_Paint` carries the team color. No ring or shadow; the game lifts it and draws the shadow.
 - **Bulldozer.** A tracked dozer built in `procedural.js` with a yellow front blade, cab and ripper. `Dozer_Paint` carries the team color.
 - **Headquarters.** The main container's material, `Blue`, is painted in the team color.
 - **Harvester.** The rover has one textured material and no separate part for a team color, so the whole model is tinted toward the team color and stands on a team ring.
