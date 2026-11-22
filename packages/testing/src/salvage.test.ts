@@ -162,6 +162,45 @@ describe("salvage piles from destroyed Harvesters (#136)", () => {
       destroy(state, collector);
       expect(piles(state).map((p) => p.amount)).toEqual([15, 20]);
     });
+
+    it(`a ${team} Harvester destroyed by a falling helicopter wreck leaves its cargo, and the helicopter leaves none`, () => {
+      const { state, wreck } = field(owner);
+      const loaded = harvester(state, owner, wreck, 70);
+      loaded.health = 40;
+      // An enemy Attack Helicopter shot down right above it (#328).
+      const heli = spawnEntity(state, "aircraft", owner === 0 ? 1 : 0, {
+        x: wreck.x,
+        y: wreck.y,
+      });
+      heli.order = { type: "idle" };
+      destroy(state, heli);
+      expect(state.wrecks.map((w) => w.id)).toEqual([heli.id]);
+      expect(piles(state)).toEqual([]);
+
+      // A snapshot taken while the wreck falls continues to the same pile.
+      const restored = restore(serialize(state));
+      const landTick = state.wrecks[0]!.landTick;
+      advance(state, landTick - state.tick + 1);
+      advance(restored, landTick - restored.tick + 1);
+      expect(state.entities).not.toContain(loaded);
+      expect(state.wrecks).toEqual([]);
+      expect(
+        piles(state).map((p) => ({
+          x: p.x,
+          y: p.y,
+          amount: p.amount,
+          salvage: p.salvage,
+        })),
+      ).toEqual([
+        {
+          x: Math.round(wreck.x),
+          y: Math.round(wreck.y),
+          amount: 70,
+          salvage: true,
+        },
+      ]);
+      expect(hashState(restored)).toBe(hashState(state));
+    });
   }
 
   it("a destroyed Heavy Harvester leaves its larger load, which an ordinary Harvester can collect in part", () => {
