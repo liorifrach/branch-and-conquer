@@ -4,6 +4,7 @@ import { isUnit } from "@bac/simulation";
 import { view } from "../game/session";
 import { targetingClearObstacle } from "../input/clearing";
 import { settings, updateSettings } from "../settings";
+import { targetingDrone } from "../input/drone";
 import { $ } from "./dom";
 
 export function bindControlHint(): void {
@@ -19,6 +20,8 @@ function nextAction(
   placement: ConstructibleKind | undefined,
 ): string {
   if (airstrike) return "Click the center of the airstrike. Esc cancels.";
+  if (targetingDrone())
+    return "Click explored ground to target the strike drone. Esc cancels.";
   if (placement === "port")
     return "Click open ground on a river bank to build the Port. Esc cancels.";
   if (placement)
