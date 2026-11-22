@@ -6,6 +6,7 @@ import {
   RECON_SIGHT,
   RECON_SPEED,
   tileCenter,
+  tunnelPoint,
 } from "@bac/content";
 import type {
   Entity,
@@ -36,6 +37,7 @@ import {
   reconCommands,
 } from "../../computer-ai/src/recon-route";
 import { advance } from "./index";
+import { tunnelGame } from "./tunnel-fixtures";
 
 // Recon drones (#370): a headquarters ability that flies one pass along two
 // to four waypoints for a limited time. While it flies, enemies within its
@@ -268,6 +270,51 @@ describe("temporary sight", () => {
     ] = 1;
     expect(observe(state, 1).recons).toHaveLength(1);
     expect(observe(state, 0).recons).toHaveLength(1);
+  });
+});
+
+describe("recon sight and tunnels", () => {
+  it("never shows a unit inside a tunnel, while it shows one standing beside it", () => {
+    const game = tunnelGame(1);
+    const state = game.s;
+    // Red has a soldier halfway along its tunnel and one on the surface
+    // right above that point; blue has explored nothing.
+    const inside = spawnEntity(state, "soldier", 1, tileCenter(27, 11));
+    inside.order = { type: "idle" };
+    inside.tunnel = { id: game.t.id, entry: 0, progress: 0.5 };
+    Object.assign(inside, tunnelPoint(game.t.route, 0.5));
+    inside.nextAttack = Number.MAX_SAFE_INTEGER;
+    const above = place(state, "soldier", 1, 27, 12);
+    above.nextAttack = Number.MAX_SAFE_INTEGER;
+    state.explored[0].fill(0);
+    state.players[0].credits = 1000;
+    submitCommand(
+      state,
+      launch(state, [
+        { tileX: 27, tileY: 11 },
+        { tileX: 23, tileY: 11 },
+      ]),
+    );
+    let sawAbove = false;
+    /** Keeps the soldier halfway along the tunnel: this is about sight. */
+    const hold = () => {
+      inside.tunnel = { id: game.t.id, entry: 0, progress: 0.5 };
+      Object.assign(inside, tunnelPoint(game.t.route, 0.5));
+    };
+    for (let i = 0; i < 400 && (i === 0 || state.recons.length); i++) {
+      hold();
+      step(state);
+      hold();
+      state.explored[0].fill(0);
+      // The drone may pass right over the tunnel: what is under it stays
+      // hidden, to the screen and to attack orders alike.
+      expect(canObserve(state, 0, inside)).toBe(false);
+      expect(observe(state, 0).entities.some((e) => e.id === inside.id)).toBe(
+        false,
+      );
+      sawAbove ||= canObserve(state, 0, above);
+    }
+    expect(sawAbove).toBe(true);
   });
 });
 

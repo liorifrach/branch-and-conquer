@@ -16,6 +16,12 @@ import {
   updateClearHover,
 } from "./clearing";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
+import {
+  cancelTunnelPlacement,
+  handleTunnelPlacementClick,
+  placingTunnel,
+  updateTunnelHover,
+} from "./tunnels";
 import { view, issue, observed } from "../game/session";
 import { onSilhouette } from "../art/units3d";
 import { altitudeOf } from "../art/presentation";
@@ -35,6 +41,7 @@ import {
   shortcutAction,
 } from "./action-shortcuts";
 import { produceFromShortcut } from "./production";
+import { handleCableCarClick } from "./cable-car";
 import {
   assignControlGroup,
   controlGroupSlot,
@@ -196,6 +203,11 @@ export class BattlefieldInput {
         view.message = "Airstrike cancelled.";
         return;
       }
+      if (placingTunnel()) {
+        cancelTunnelPlacement();
+        view.message = "Tunnel construction cancelled.";
+        return;
+      }
       if (targetingDrone()) {
         cancelDrone();
         view.message = "Strike drone cancelled.";
@@ -297,6 +309,7 @@ export class BattlefieldInput {
     else recallControlGroup(slot);
   }
   reset(): void {
+    cancelTunnelPlacement();
     cancelAirstrike();
     cancelDrone();
     cancelRecon();
@@ -328,13 +341,14 @@ export class BattlefieldInput {
   updatePlacement(): void {
     const placing = Boolean(placingBuilding());
     const clearing = targetingClearObstacle();
-    if (!placing && !clearing) return;
+    if (!placing && !clearing && !placingTunnel()) return;
     const pointer = this.pointerClient;
     const canvas = this.scene.game.canvas;
     if (
       !pointer ||
       document.elementFromPoint(pointer.x, pointer.y) !== canvas
     ) {
+      updateTunnelHover(undefined);
       if (placing) updatePlacementHover(undefined);
       if (clearing) updateClearHover(undefined);
       return;
@@ -360,6 +374,7 @@ export class BattlefieldInput {
     const world = this.roundWorld(matrix.applyInverse(x, y));
     if (placing) updatePlacementHover(world);
     if (clearing) updateClearHover(world);
+    updateTunnelHover(world);
   }
   private roundWorld(world: Point): Point {
     return { x: Math.round(world.x / scale), y: Math.round(world.y / scale) };
@@ -381,6 +396,11 @@ export class BattlefieldInput {
     const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
     const destination = this.roundWorld(world);
     if (
+      handleTunnelPlacementClick(
+        start.button,
+        Boolean(this.box),
+        destination,
+      ) ||
       handlePlacementClick(start.button, Boolean(this.box), destination) ||
       handleAirstrikeClick(start.button, Boolean(this.box), destination) ||
       handleDroneClick(start.button, Boolean(this.box), destination) ||
@@ -400,7 +420,7 @@ export class BattlefieldInput {
         y <= box.y + box.height;
       const ids = view.state.entities
         .filter((e) => {
-          if (e.owner !== 0 || !isUnit(e)) return false;
+          if (e.owner !== 0 || e.tunnel || !isUnit(e)) return false;
           // A flyer is selected by its drawn body, not its ground shadow.
           if (contains(e.x * scale, e.y * scale - altitudeOf(e.kind)))
             return true;
@@ -431,6 +451,7 @@ export class BattlefieldInput {
             .filter(
               (e) =>
                 e.owner === 0 &&
+                !e.tunnel &&
                 e.kind === target.kind &&
                 e.x * scale >= camView.x &&
                 e.x * scale <= camView.right &&
@@ -479,6 +500,18 @@ export class BattlefieldInput {
     if (
       start.button === 2 &&
       !view.attackMode &&
+      target?.kind === "tunnel-entrance"
+    ) {
+      issue({
+        type: "enter-tunnel",
+        entityIds: units.map((e) => e.id),
+        entranceId: target.id,
+      });
+      return;
+    }
+    if (
+      start.button === 2 &&
+      !view.attackMode &&
       !p.event.shiftKey &&
       target?.owner === 0 &&
       isHarvester(target.kind) &&
@@ -516,7 +549,12 @@ export class BattlefieldInput {
       // status line shows the reason instead of the attack-move prompt.
       view.attackMode = false;
       return;
-    } else {
+    } else if (
+      start.button !== 2 ||
+      view.attackMode ||
+      p.event.shiftKey ||
+      !handleCableCarClick(destination, units)
+    ) {
       const deposit = observed().map.deposits.find(
         (d) => distance(d, destination) < 1600 && d.amount > 0,
       );
