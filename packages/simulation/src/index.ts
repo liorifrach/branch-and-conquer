@@ -6,9 +6,15 @@ export { sellCheck, sellRefund, sellSummary } from "./commands/sell";
 export type { SellSummary } from "./commands/sell";
 export { productionRefund } from "./systems/production";
 export { step } from "./step";
+export { autoTargetable, orderTargetCheck } from "./target-rules";
 export { survivedAllWaves } from "./systems/survival";
 export { canTarget, isAirborne, layerOf } from "./targeting";
 export { airstrikeAvailability } from "./systems/airstrikes";
+export {
+  droneAvailability,
+  droneBlastCanHit,
+  dronesReady,
+} from "./systems/drones";
 export {
   resolveSupplyDrops,
   restoreSupplyDrop,
@@ -45,6 +51,7 @@ export {
   nearestWalkable,
   walkable,
 } from "./pathfinding";
+export { isClearableTile } from "./systems/clearing";
 export {
   blockedByStructure,
   footprintCovers,

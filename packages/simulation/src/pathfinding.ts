@@ -5,13 +5,12 @@ import {
   type GameState,
   type Point,
 } from "@bac/shared";
-import { FOOTPRINT, tileCenter } from "@bac/content";
+import { FOOTPRINT, terrainPassable, tileCenter } from "@bac/content";
 import { blockedByStructure, isBuilding, tileOf } from "./buildings/occupancy";
 import { canTraverseElevation } from "./topography";
 
 /** Terrain codes (see `content/src/maps/terrain.ts`). */
-const OPEN = 0,
-  WATER = 2,
+const WATER = 2,
   BRIDGE = 3;
 
 /**
@@ -22,7 +21,7 @@ const OPEN = 0,
 function enterable(tile: number | undefined, domain: Domain): boolean {
   return domain === "water"
     ? tile === WATER || tile === BRIDGE
-    : tile === OPEN || tile === BRIDGE || tile === TERRAIN_RAMP;
+    : tile === TERRAIN_RAMP || (tile !== undefined && terrainPassable(tile));
 }
 
 /** Whether a ground unit can stand on tile (x, y). */
