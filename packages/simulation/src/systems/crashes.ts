@@ -8,6 +8,7 @@ import {
 import { DEFINITIONS } from "@bac/content";
 import { applyDamage } from "../entities";
 import { distance } from "../geometry";
+import { protectedTunnel } from "../tunnels/protection";
 import { layerOf } from "../targeting";
 
 /**
@@ -53,6 +54,9 @@ export function resolveWrecks(
         // An underground traveller (tunnels) is not beneath the wreck, as for
         // the Base Blast.
         !entity.tunnel &&
+        // The wreck's own side keeps the friendly fire, but an enemy entrance
+        // stays protected until its connection is built (as for airstrikes).
+        !(entity.owner !== wreck.owner && protectedTunnel(state, entity)) &&
         layerOf(entity.kind) === "ground" &&
         distance(entity, wreck) <= crash.tileRadius * TILE
       )

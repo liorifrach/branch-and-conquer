@@ -110,7 +110,8 @@ export function fireShot(
 
 /**
  * The other enemies a splash weapon hits around `target`: on the target's
- * layer, that the weapon can hit, within the splash radius of the target's
+ * layer, that the weapon can hit and that are not protected tunnel
+ * entrances, within the splash radius of the target's
  * centre, nearest first (ties by id, so the choice is deterministic).
  */
 export function splashTargets(
@@ -128,13 +129,19 @@ export function splashTargets(
         e.health > 0 &&
         layerOf(e.kind) === layer &&
         canTarget(attacker, e) &&
+        // An enemy tunnel entrance stays protected until the whole connection
+        // is built; the filter runs before the cap, so it takes no victim slot.
+        !protectedTunnel(state, e) &&
         distance(e, target) <= splash.tileRadius * TILE,
     )
     .sort((a, b) => distance(a, target) - distance(b, target) || a.id - b.id)
     .slice(0, splash.maxTargets);
 }
 
-/** Splash damage: a share of a direct shot, scaled by each victim's armor. */
+/**
+ * Splash damage: a share of a direct shot against that victim, so armor,
+ * shields and the height between shooter and victim apply as for a direct hit.
+ */
 function splashShot(
   state: GameState,
   attacker: Entity,
@@ -143,7 +150,12 @@ function splashShot(
   observer?: DamageObserver,
 ): void {
   for (const victim of splashTargets(state, attacker, target, splash)) {
-    const direct = shotDamage(state, attacker, victim);
+    const direct = effectiveAttackDamage(
+      state,
+      attacker,
+      victim,
+      shotDamage(state, attacker, victim),
+    );
     applyDamage(
       victim,
       Math.max(1, Math.floor((direct * splash.percent + 50) / 100)),
