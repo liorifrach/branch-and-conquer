@@ -1,11 +1,24 @@
 import type { BattlefieldId } from "@bac/shared";
 import { ALPINE_HEADQUARTERS, createAlpineSpring } from "./alpine-spring";
+import { createTidalReach } from "./tidal-reach";
 import { createCopperSpring } from "./copper-spring";
 import { createBattlefield } from "./verdant-divide";
 
 export const DEFAULT_BATTLEFIELD: BattlefieldId = "verdant-divide";
 
 export const BATTLEFIELDS = {
+  "tidal-reach": {
+    name: "Tidal Reach",
+    create: createTidalReach,
+    headquarters: [
+      [15, 24],
+      [56, 23],
+    ],
+    rally: [
+      [17, 24],
+      [54, 23],
+    ],
+  },
   "verdant-divide": {
     name: "Verdant Divide",
     create: createBattlefield,

@@ -3,7 +3,7 @@ import { isDifficulty, type Difficulty } from "@bac/shared";
 import { createGame } from "@bac/simulation";
 import type { GameMode } from "@bac/shared";
 import { createTutorialGame, Tutorial } from "@bac/computer-ai";
-import { DEFAULT_BATTLEFIELD } from "@bac/content";
+import { DEFAULT_BATTLEFIELD, NAVAL_BATTLEFIELD } from "@bac/content";
 import { BattlefieldRenderer } from "../rendering/BattlefieldRenderer";
 import { BattlefieldInput } from "../input/BattlefieldInput";
 import { BattlefieldCamera } from "../camera/BattlefieldCamera";
@@ -119,6 +119,9 @@ export class BattleScene extends Phaser.Scene {
    * leaving it out keeps the current mode, so Play again repeats it.
    */
   start(battlefield?: BattlefieldId, mode?: GameMode): void {
+    if (mode === "naval") battlefield ??= NAVAL_BATTLEFIELD;
+    else if (mode && view.state.mode === "naval")
+      battlefield ??= DEFAULT_BATTLEFIELD;
     if (
       (mode && mode !== this.mode) ||
       (battlefield &&
@@ -132,7 +135,9 @@ export class BattleScene extends Phaser.Scene {
     view.message =
       this.mode === "survival"
         ? "Survival: build up your defenses. The first wave arrives in one minute."
-        : "Harvest. Reinforce. Destroy the enemy headquarters.";
+        : this.mode === "naval"
+          ? "Naval Warfare · Select HQ to build a coastal Port. Select the finished Port to train Gunboats. Destroy red headquarters."
+          : "Harvest. Reinforce. Destroy the enemy headquarters.";
     sound("order");
   }
   restart(): void {
@@ -142,7 +147,7 @@ export class BattleScene extends Phaser.Scene {
   /** Discards the current match and waits on the main menu. */
   returnToMenu(): void {
     this.mode = "skirmish";
-    this.reset();
+    this.reset(view.state.mode === "naval" ? DEFAULT_BATTLEFIELD : undefined);
     view.started = false;
     view.message = "Ready to take the field.";
   }

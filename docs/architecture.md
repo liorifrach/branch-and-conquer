@@ -103,6 +103,16 @@ To add a building: add its kind to `EntityKind` and `BuildingKind` in `shared/sr
 
 Placement is limited to `BUILD_RADIUS_TILES` of the owner's headquarters and keeps `HEADQUARTERS_CLEARANCE_TILES` around any headquarters free for production exits. A player may place one building every `BUILD_COOLDOWN_TICKS`; construction takes the building's `buildTicks`, and the building is inactive until it completes. Both values are stored in the game state, so snapshots and replays preserve them. Damaged buildings other than the headquarters can be repaired; repair and its cooldown are also stored on the entity.
 
+## Naval Warfare
+
+Naval Warfare (`mode: "naval"`) has its own menu entry and the fixed Tidal Reach battlefield (72×48). The half-turn symmetric home islands each contain two crystal deposits and multiple legal coastal Port sites. A central island separates two connected sailing lanes. Destroying the enemy headquarters wins through the ordinary combat/outcome rules. Headquarters are within Gunboat range from the sea.
+
+`content/src/naval.ts` defines the first roster. Headquarters produce Harvesters and Sentinels, and Ports produce Gunboats. Construction supports Ports. Production validation, execution, construction readiness, and tunnel readiness enforce those rules as well as the interface. Existing ship costs, spawning, combat, repairs, fog, and HQ abilities retain their existing contracts. Land supply crates are disabled in this mode because the home islands are separated. Naval results have their own heading and stay outside skirmish personal bests.
+
+`NavalOpponent` builds a home economy, searches the island's bank for a legal Port, gathers a fleet, and replenishes losses. Normal uses two Harvesters and three-ship departures. Hard uses three Harvesters, four-ship departures and a larger fleet target. Both reuse the existing placement and ship-order helpers, observe their own fog, and submit ordinary validated commands. Port loss restarts the same construction plan using regular income.
+
+Snapshots retain the mode and map. Restore rejects a mismatched pair, forbidden entities/queues/orders, tunnels or a supply crate in a naval save. Legacy absent-mode snapshots still mean Skirmish. Restart repeats the selected mode and map, and returning to the menu resets its preview to the default battlefield. Submarines, sonar, sea mines and player-built bridges remain later coordinated extensions of #366.
+
 ## Navigation
 
 The skirmish menu chooses among Verdant Divide (72×48), Copper Spring (40×28) and Alpine Spring (40×28). Copper Spring uses open tiles for its raised shelves and ramps. Rock blocks the steep faces and water blocks the center. Elevation is visual and follows the map’s existing movement and combat rules.

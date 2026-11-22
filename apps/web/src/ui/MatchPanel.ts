@@ -21,10 +21,16 @@ export class MatchPanel {
       this.map = state.map;
       const name =
         BATTLEFIELDS[state.map.id ?? DEFAULT_BATTLEFIELD].name.toUpperCase();
+      $("objective-title").textContent =
+        state.mode === "naval" ? "Command the sea." : "Break their command.";
+      $("objective-detail").textContent =
+        state.mode === "naval"
+          ? "Build Ports · Train Gunboats · Destroy red HQ."
+          : "Destroy red HQ · Protect harvesters.";
       $("operation-map").textContent = name;
       $("map-name").textContent = name;
       $("map-details").textContent =
-        `${state.map.width} × ${state.map.height} · FOG OF WAR`;
+        `${state.map.width} × ${state.map.height} · ${state.mode === "naval" ? "NAVAL WARFARE" : "FOG OF WAR"}`;
     }
     updateIdleHarvestersButton(units);
     $("credits").textContent = state.players[0].credits.toLocaleString();

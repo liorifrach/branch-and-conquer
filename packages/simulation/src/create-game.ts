@@ -8,6 +8,7 @@ import {
 } from "@bac/shared";
 import {
   BATTLEFIELDS,
+  NAVAL_BATTLEFIELD,
   DEFAULT_BATTLEFIELD,
   DRONE_RENEW_TICKS,
   DRONE_START_STOCK,
@@ -23,12 +24,17 @@ import { revealVision, unexplored } from "./systems/vision";
  */
 export function createGame(
   seed = 2026,
-  battlefield: BattlefieldId = DEFAULT_BATTLEFIELD,
+  battlefield?: BattlefieldId,
   mode: GameMode = "skirmish",
   difficulty: Difficulty = DEFAULT_DIFFICULTY,
 ): GameState {
   if (!isDifficulty(difficulty))
     throw new RangeError("Unsupported opponent difficulty");
+  if (!["skirmish", "survival", "naval"].includes(mode))
+    throw new RangeError("Unsupported game mode");
+  battlefield ??= mode === "naval" ? NAVAL_BATTLEFIELD : DEFAULT_BATTLEFIELD;
+  if ((mode === "naval") !== (battlefield === NAVAL_BATTLEFIELD))
+    throw new RangeError("Tidal Reach requires Naval Warfare");
   const player = () => ({
     credits: 360,
     gathered: 0,
@@ -65,6 +71,7 @@ export function createGame(
     baseBlasts: [],
     supplyDrop: null,
   };
+  if (mode === "naval") state.mode = "naval";
   const survival = mode === "survival";
   if (survival) {
     state.mode = "survival";

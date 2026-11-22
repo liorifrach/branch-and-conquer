@@ -54,7 +54,7 @@ export interface VantagePoint extends Point {
 }
 
 export type BattlefieldId =
-  "verdant-divide" | "copper-spring" | "alpine-spring";
+  "verdant-divide" | "copper-spring" | "alpine-spring" | "tidal-reach";
 
 export interface Battlefield {
   /** Older Verdant Divide snapshots have no map identifier. */
