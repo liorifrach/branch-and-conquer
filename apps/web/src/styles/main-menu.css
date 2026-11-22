@@ -221,7 +221,9 @@
     margin-top: 8px;
   }
 }
-@media (max-height: 730px) {
+/* Starts above responsive.css's 730 px step: between 731 and 740 px the first
+   step alone still overflowed by a few pixels. */
+@media (max-height: 740px) {
   #start-screen .start-card {
     padding: 18px 32px;
   }
