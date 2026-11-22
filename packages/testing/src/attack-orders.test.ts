@@ -35,10 +35,14 @@ describe("a click on an enemy", () => {
   it("sends only the units that can hit an enemy aircraft, so a mixed selection still attacks", () => {
     const s = battlefield();
     const flak = unit(s, "flak-truck", 0, 8, 12);
+    const tank = unit(s, "tank", 0, 8, 14);
     const sentinel = unit(s, "soldier", 0, 8, 11);
     const plane = unit(s, "aircraft", 0, 8, 13);
     const enemyPlane = unit(s, "aircraft", 1, 20, 12);
-    expect(planEnemyClick([flak, sentinel, plane], enemyPlane, 0)).toEqual({
+    // General ground units (Tank, Sentinel) and Aircraft cannot hit a flyer (#429).
+    expect(
+      planEnemyClick([flak, tank, sentinel, plane], enemyPlane, 0),
+    ).toEqual({
       type: "attack",
       attackers: [flak],
       followers: [],

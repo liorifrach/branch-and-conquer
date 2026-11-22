@@ -34,7 +34,7 @@ export function desiredFlakCount(
 ): number {
   if (observedAirCount <= 0) return 0;
   const maxShare = Math.max(2, Math.floor((fightersCount + 2) / 2));
-  return Math.min(4, Math.max(1, observedAirCount), maxShare);
+  return Math.min(4, Math.max(2, observedAirCount * 2), maxShare);
 }
 
 /** Nearest observed enemy air unit threatening HQ or any friendly Harvester. */

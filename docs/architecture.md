@@ -147,15 +147,18 @@ Rules every flyer inherits, each covered in `packages/testing/src/aircraft.test.
 
 Which weapon hits which layer, for every kind in the game:
 
-| Kind                                                      | Layer  | Its weapon hits |
-| --------------------------------------------------------- | ------ | --------------- |
-| `headquarters`, `harvester`                               | ground | no weapon       |
-| `soldier`, `shielded-sentinel`, `tank`, `medic`, `turret` | ground | ground and air  |
-| `sniper-tower`, `artillery`                               | ground | ground only     |
-| `aircraft`                                                | air    | ground only     |
-| `anti-tank-drone`                                         | air    | no weapon       |
+| Kind                                                                                                                | Layer  | Its weapon hits |
+| ------------------------------------------------------------------------------------------------------------------- | ------ | --------------- |
+| `headquarters`, `harvester`, `heavy-harvester`, `bulldozer`, `port`                                                 | ground | no weapon       |
+| `turret`                                                                                                            | ground | ground and air  |
+| `flak-truck`                                                                                                        | ground | air only        |
+| `soldier`, `shielded-sentinel`, `tank`, `medic`, `sniper-tower`, `artillery`, `rpg-soldier`, `grenadier`, `gunboat` | ground | ground only     |
+| `aircraft`                                                                                                          | air    | ground only     |
+| `anti-tank-drone`                                                                                                   | air    | no weapon       |
 
-Marking Artillery and the Sniper Tower ground-only is a deliberate change to released behavior: before layers existed they could shoot the Anti-Tank Drone, and now they cannot, as they cannot shoot the Aircraft. The Sentinel family, Tank, Medic and Turret still can. The Drone's own counterplay is unchanged otherwise (it needs an explicit click on an enemy Tank, and an airstrike still hits it).
+Marking Artillery and the Sniper Tower ground-only was a deliberate change to released behavior: before layers existed they could shoot the Anti-Tank Drone, and now they cannot, as they cannot shoot the Aircraft. Since the Attack Helicopter (#328) and the mobile anti-air rebalance (#429), general ground units (`soldier`, `shielded-sentinel`, `tank`, `medic`) are ground-only too, so only the Turret (`ground` and `air`) and the dedicated mobile Flak Truck (`air` only) shoot flyers, the Anti-Tank Drone included.
+
+The Attack Helicopter keeps the internal kind `aircraft`, so commands and snapshots are unchanged. Two optional definition fields carry its new rules. `splash` makes every shot also hit up to `maxTargets` enemies on the target's layer within `tileRadius` tiles, nearest first, for `percent` of a direct shot against each (`fireShot` in `systems/combat.ts`). `crash` turns its destruction into a `FallingWreck` in `GameState.wrecks`, created by `resolveOutcome` with a `landTick`; `resolveWrecks` (`systems/crashes.ts`) runs before the outcome, so on that tick the wreck deals flat damage to every ground entity of either side in its radius and what it destroys is removed on the same tick. Keeping the fall in the state, not only in the renderer, means the damage lands when the player sees the wreck land, a snapshot taken during the fall continues identically, and `observe` hides an enemy wreck on unexplored ground like an airstrike. The Drone's own counterplay is unchanged otherwise (it needs an explicit click on an enemy Tank, and an airstrike still hits it).
 
 The default for an omitted `targets` is both layers, so a new armed kind would silently hit aircraft. `packages/testing/src/targeting-matrix.test.ts` therefore writes this table out for every kind, typed over `EntityKind`: adding a kind fails the typecheck until its row exists, and the test fails if any definition's layer or weapon stops matching its row. Healing is not a weapon and does not use layers: a Medic heals any wounded friendly unit in its circle, flyers included.
 

@@ -66,9 +66,9 @@ const ROLES: Partial<Record<EntityKind, string>> = {
   "shielded-sentinel":
     "A durable ground Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
   aircraft:
-    "A fast raider that flies over rocks, buildings and ground units. It hits ground targets only, so use it to strike unescorted armies and Harvesters and slip away. Any piece whose Targets row reads Air only or Ground and air can shoot it down; mines and airstrikes miss it.",
+    "A heavy gunship that flies over rocks, buildings and ground units and fires rocket salvos that also hit the enemies next to its target. It hits ground targets only and hunts unescorted Tanks and Harvesters well. General ground units cannot shoot it down: only pieces whose Targets row reads Air only or Ground and air (Flak Trucks and Turrets) can answer it, and mines and airstrikes miss it. When it is shot down it spins to the ground, and the falling wreck damages everything beneath it, yours included.",
   "flak-truck":
-    "Your mobile anti-air escort. Fast enough to travel with ground armies and long-ranged enough to shut down Aircraft, Anti-Tank Drones and Strike Drones. It hits air targets only and has light armor, so ground units and RPG Soldiers can eliminate it to open your force to air raids.",
+    "Your mobile anti-air escort. Fast enough to travel with ground armies and long-ranged enough to shut down Attack Helicopters, Anti-Tank Drones and Strike Drones. It hits air targets only and has light armor, so ground units and RPG Soldiers can eliminate it to open your force to air raids.",
   artillery:
     "A mobile siege gun that can hit the enemy base from friendly territory. Right-click an enemy to prioritize it during the long reload cycle.",
   medic:

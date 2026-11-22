@@ -35,9 +35,11 @@ interface EntityPresentation {
   /**
    * `heavy` shots draw a thicker tracer and play a lower sound; `grenade`
    * shots are lobbed and burst into a ring the size of the kind's blast;
-   * `rocket` shots are drawn as a missile with a smoke trail.
+   * `rocket` shots are drawn as a missile with a smoke trail, flying from the
+   * soldier's launcher; `salvo` shots are the Attack Helicopter's pair of
+   * pod rockets, which burst on impact.
    */
-  tracer?: "light" | "heavy" | "artillery" | "rocket" | "grenade";
+  tracer?: "light" | "heavy" | "artillery" | "rocket" | "salvo" | "grenade";
   /** Below one third of its health it is drawn scorched, burning and smoking. */
   damageMarks?: boolean;
   /**
@@ -106,12 +108,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
   },
   aircraft: {
     draw: drawAircraft,
-    textureSize: 64,
-    displaySize: 56,
-    selectionRadius: 20,
-    hitRadius: 500,
+    textureSize: 96,
+    displaySize: 84,
+    selectionRadius: 26,
+    hitRadius: 600,
     symbol: "△",
-    altitude: 34,
+    altitude: 38,
+    tracer: "salvo",
+    damageMarks: true,
   },
   artillery: {
     draw: drawArtillery,

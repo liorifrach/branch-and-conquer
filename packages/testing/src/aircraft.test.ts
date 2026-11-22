@@ -68,12 +68,16 @@ const attack = (s: GameState, entity: Entity, target: Entity) =>
 const AIRCRAFT = DEFINITIONS.aircraft;
 
 describe("aircraft definition", () => {
-  it("is a fragile, fast, dearer raider that flies and hits only the ground", () => {
+  it("is a fast, tough, expensive gunship that flies and hits only the ground", () => {
+    expect(AIRCRAFT.name).toBe("Attack Helicopter");
     expect(AIRCRAFT.layer).toBe("air");
     expect(AIRCRAFT.targets).toEqual(["ground"]);
     expect(AIRCRAFT.speed).toBeGreaterThan(DEFINITIONS.soldier.speed);
-    expect(AIRCRAFT.health).toBeLessThan(DEFINITIONS.soldier.health);
-    expect(AIRCRAFT.cost).toBeGreaterThan(DEFINITIONS.soldier.cost);
+    expect(AIRCRAFT.health).toBeGreaterThan(DEFINITIONS.soldier.health);
+    expect(AIRCRAFT.cost).toBeGreaterThan(DEFINITIONS.tank.cost);
+    expect(AIRCRAFT.weapon).toBe("cannon");
+    expect(AIRCRAFT.splash).toBeDefined();
+    expect(AIRCRAFT.crash).toBeDefined();
   });
 });
 
@@ -349,6 +353,7 @@ describe("targeting rules", () => {
     expect(canTarget({ kind: "flak-truck" }, ground)).toBe(false);
     expect(canTarget({ kind: "turret" }, air)).toBe(true);
     expect(canTarget({ kind: "turret" }, ground)).toBe(true);
+    // General ground units and siege weapons cannot reach flyers (#328, #429).
     for (const kind of [
       "soldier",
       "shielded-sentinel",
@@ -429,8 +434,10 @@ describe("targeting rules", () => {
     expect(result.ok).toBe(false);
     expect(hashState(s)).toBe(before);
     const sentinel = idle(spawnEntity(s, "soldier", 0, tileCenter(10, 12)));
+    const tank = idle(spawnEntity(s, "tank", 0, tileCenter(10, 14)));
     const flak = idle(spawnEntity(s, "flak-truck", 0, tileCenter(10, 13)));
     expect(attack(s, sentinel, b).ok).toBe(false);
+    expect(attack(s, tank, b).ok).toBe(false);
     expect(attack(s, flak, b).ok).toBe(true);
     expect(attack(s, a, sentinel).ok).toBe(false);
     const enemySentinel = idle(
@@ -661,7 +668,7 @@ describe("the opponent's response to an aircraft", () => {
 describe("queued aircraft", () => {
   it("settle on distinct rally slots instead of stacking on one point", () => {
     const s = createGame();
-    s.players[0].credits = 2000;
+    s.players[0].credits = 3 * AIRCRAFT.cost;
     for (let i = 0; i < 3; i++)
       expect(
         submitCommand(s, {
@@ -672,7 +679,7 @@ describe("queued aircraft", () => {
           kind: "aircraft",
         }).ok,
       ).toBe(true);
-    advance(s, 900);
+    advance(s, 3 * AIRCRAFT.buildTicks + 300);
     const planes = s.entities.filter(
       (e) => e.kind === "aircraft" && e.owner === 0,
     );
@@ -871,6 +878,7 @@ const COMMAND_FOR_FLYERS: Record<GameCommand["type"], string> = {
   "set-rally": "rally tests",
   "clear-obstacle": "n/a: Bulldozer only",
   "place-mine": "n/a: Sentinel only",
+  "dig-trench": "n/a: Sentinel only",
   airstrike: "n/a: headquarters ability",
   "base-blast":
     "n/a: headquarters ability; it hits every unit in its zone, a flyer too",

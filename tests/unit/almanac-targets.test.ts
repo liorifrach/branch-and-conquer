@@ -37,6 +37,9 @@ describe("Almanac Targets row", () => {
     },
   );
 
+  // Mobile anti-air rebalance (#429) & Attack Helicopter (#328): general
+  // ground units cannot reach flyers, leaving Turret ("Ground and air") and
+  // Flak Truck ("Air only") as the anti-air pieces.
   it("names the units that can and cannot shoot down an Aircraft", () => {
     expect(targetsRow("turret")).toBe("Ground and air");
     expect(targetsRow("flak-truck")).toBe("Air only");

@@ -17,6 +17,6 @@ export const shieldedSentinelDefinition: UnitDefinition = {
   shield: 100,
   armor: "light",
   weapon: "rifle",
-  // Ground-only frontline infantry (#429); escort with Flak Trucks against air.
+  // Ground-only frontline infantry (#328, #429); escort with Flak Trucks against air.
   targets: ["ground"],
 };

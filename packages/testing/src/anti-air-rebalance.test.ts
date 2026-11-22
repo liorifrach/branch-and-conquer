@@ -204,7 +204,7 @@ describe("land/air targeting rebalance (#429)", () => {
       idle(spawnEntity(state, defenderKind, 0, tileCenter(20, 16)));
       const plane = idle(spawnEntity(state, "aircraft", 1, tileCenter(23, 16)));
       plane.nextAttack = 1_000_000;
-      for (let t = 0; t < 300; t++) {
+      for (let t = 0; t < 400; t++) {
         step(state);
         if (!state.entities.some((e) => e.id === plane.id)) return t;
       }
@@ -213,7 +213,7 @@ describe("land/air targeting rebalance (#429)", () => {
 
     const turretTtk = timeToKill("turret");
     const flakTtk = timeToKill("flak-truck");
-    expect(turretTtk).toBeLessThan(200);
+    expect(turretTtk).toBeLessThan(350);
     expect(flakTtk).toBeLessThan(turretTtk);
   });
 });
@@ -224,16 +224,13 @@ describe("equal-budget raid, escort, disengage, and escort-removal trials (#429)
     (defender) => {
       const raider = other(defender);
 
-      // 1. Unescorted ground force (2 Tanks = 600 cr) vs. 2 Aircraft (440 cr):
+      // 1. Unescorted ground force (2 Tanks = 600 cr) vs. 1 Attack Helicopter (550 cr):
       // ground units cannot shoot back and lose completely.
       const unescorted = emptyField();
-      const unescortedTanks = [
-        idle(spawnEntity(unescorted, "tank", defender, tileCenter(20, 15))),
-        idle(spawnEntity(unescorted, "tank", defender, tileCenter(20, 17))),
-      ];
+      idle(spawnEntity(unescorted, "tank", defender, tileCenter(20, 15)));
+      idle(spawnEntity(unescorted, "tank", defender, tileCenter(20, 17)));
       const planes1 = [
-        idle(spawnEntity(unescorted, "aircraft", raider, tileCenter(27, 15))),
-        idle(spawnEntity(unescorted, "aircraft", raider, tileCenter(27, 17))),
+        idle(spawnEntity(unescorted, "aircraft", raider, tileCenter(27, 16))),
       ];
       submitCommand(unescorted, {
         type: "attack-move",
@@ -252,20 +249,20 @@ describe("equal-budget raid, escort, disengage, and escort-removal trials (#429)
         unescorted.entities.filter(
           (e) => e.owner === raider && e.kind === "aircraft",
         ),
-      ).toHaveLength(unescortedTanks.length);
+      ).toHaveLength(1);
 
       // 2. Equal-budget escorted force (1 Tank + 2 Flak Trucks = 620 cr) vs.
-      // 3 Aircraft (660 cr) committing into the AA umbrella: the escort shuts
-      // down the raid and the Tank survives.
+      // 1 Attack Helicopter (550 cr) committing into the AA umbrella: the escort
+      // shuts down the raid and the Tank survives.
       const escorted = emptyField();
       const escortedTank = idle(
         spawnEntity(escorted, "tank", defender, tileCenter(20, 16)),
       );
       idle(spawnEntity(escorted, "flak-truck", defender, tileCenter(20, 14)));
       idle(spawnEntity(escorted, "flak-truck", defender, tileCenter(20, 18)));
-      const planes2 = [14, 16, 18].map((y) =>
-        idle(spawnEntity(escorted, "aircraft", raider, tileCenter(28, y))),
-      );
+      const planes2 = [
+        idle(spawnEntity(escorted, "aircraft", raider, tileCenter(28, 16))),
+      ];
       submitCommand(escorted, {
         type: "attack-move",
         playerId: raider,
