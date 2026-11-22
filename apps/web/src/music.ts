@@ -1,4 +1,6 @@
 import { audible, channel } from "./audio";
+import { synthesize, type SynthHandle } from "./soundscape/synth";
+import { warNotesAt } from "./soundscape/war-score";
 
 /**
  * Generated background music: a looping eight-bar minor progression with a
@@ -89,37 +91,59 @@ let nextNoteTime = 0;
 let timer: ReturnType<typeof setInterval> | undefined;
 /** Fades the music in and out on pause without touching the volume settings. */
 let fader: GainNode | undefined;
+let battle: GainNode | undefined;
+let intensity = 0;
+const voices = new Set<SynthHandle>();
+
+function track(
+  context: AudioContext,
+  output: AudioNode,
+  voice: Parameters<typeof synthesize>[2],
+  at: number,
+): void {
+  if (voices.size >= 64) return;
+  const handle = synthesize(context, output, voice, at, () =>
+    voices.delete(handle),
+  );
+  voices.add(handle);
+}
 
 function play(context: AudioContext, note: MusicNote, at: number): void {
   const voice = VOICES[note.voice];
-  const end = at + note.steps * STEP_SECONDS * 0.95;
-  const oscillator = context.createOscillator(),
-    gain = context.createGain();
-  oscillator.type = voice.waveform;
-  oscillator.frequency.setValueAtTime(frequency(note.midi), at);
-  // Short attack, then a natural decay.
-  gain.gain.setValueAtTime(0.0001, at);
-  gain.gain.exponentialRampToValueAtTime(voice.level, at + 0.012);
-  gain.gain.exponentialRampToValueAtTime(0.0001, end);
-  oscillator.connect(gain);
-  gain.connect(fader!);
-  oscillator.start(at);
-  oscillator.stop(end);
+  track(
+    context,
+    fader!,
+    {
+      wave: voice.waveform,
+      hz: frequency(note.midi),
+      endHz: frequency(note.midi),
+      duration: note.steps * STEP_SECONDS * 0.95,
+      level: voice.level,
+    },
+    at,
+  );
 }
 
 function schedule(): void {
   const output = channel("music");
-  if (!output || !fader) return;
+  if (!output || !fader || !battle) return;
   const { context } = output;
   // Hidden tabs throttle timers; skip instead of piling up late notes.
   if (typeof document !== "undefined" && document.hidden) {
-    nextNoteTime = 0;
+    halt();
     return;
   }
   if (nextNoteTime < context.currentTime)
     nextNoteTime = context.currentTime + 0.05;
   while (nextNoteTime < context.currentTime + LOOKAHEAD_SECONDS) {
     for (const note of notesAt(step)) play(context, note, nextNoteTime);
+    for (const note of warNotesAt(step))
+      track(
+        context,
+        note.layer === "battle" ? battle : fader,
+        note.voice,
+        nextNoteTime,
+      );
     step = (step + 1) % LOOP_STEPS;
     nextNoteTime += STEP_SECONDS;
   }
@@ -132,6 +156,9 @@ function start(): void {
   // the old, fading fader instead of overlapping the new loop.
   fader = output.context.createGain();
   fader.connect(output.input);
+  battle = output.context.createGain();
+  battle.gain.value = intensity;
+  battle.connect(fader);
   nextNoteTime = 0;
   schedule();
   timer = setInterval(schedule, SCHEDULE_MS);
@@ -141,12 +168,19 @@ function halt(): void {
   clearInterval(timer);
   timer = undefined;
   const old = fader;
+  const oldBattle = battle;
   fader = undefined;
+  battle = undefined;
+  for (const voice of voices) voice.stop();
+  voices.clear();
   if (!old) return;
   // Fade out the notes that were already scheduled ahead, then detach.
   old.gain.setTargetAtTime(0, old.context.currentTime, FADE_SECONDS / 3);
   setTimeout(
-    () => old.disconnect(),
+    () => {
+      oldBattle?.disconnect();
+      old.disconnect();
+    },
     (LOOKAHEAD_SECONDS + FADE_SECONDS) * 1000 + 100,
   );
 }
@@ -155,11 +189,20 @@ function halt(): void {
  * Call every frame with the desired mode. Music only runs while it can be
  * heard, so muting or a 0% music volume costs nothing.
  */
-export function updateMusic(next: MusicMode): void {
+export function updateMusic(next: MusicMode, combatIntensity = 0): void {
   if (next === "stopped") step = 0;
-  const running = next === "playing" && audible("music");
+  intensity =
+    next === "playing" && Number.isFinite(combatIntensity)
+      ? Math.max(0, Math.min(1, combatIntensity))
+      : 0;
+  const running =
+    next === "playing" &&
+    audible("music") &&
+    !(typeof document !== "undefined" && document.hidden);
   if (running && !timer) start();
   else if (!running && timer) halt();
+  if (battle)
+    battle.gain.setTargetAtTime(intensity, battle.context.currentTime, 0.12);
   mode = next;
 }
 
@@ -172,3 +215,7 @@ export function currentMusicMode(): MusicMode {
 export function musicRunning(): boolean {
   return timer !== undefined;
 }
+
+/** Presentation diagnostics; does not reveal authoritative combat. */
+export const musicIntensity = (): number => intensity;
+export const musicVoices = (): number => voices.size;

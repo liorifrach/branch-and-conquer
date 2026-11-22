@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { restartFromPause } from "./match-controls";
 import type { view as gameView } from "../../apps/web/src/game/session";
 import {
   LOOP_STEPS,
@@ -291,17 +292,25 @@ test("restarting a match runs one music loop from the beginning", async ({
     // to the restarted match.
     await expect.poll(async () => (await music(page)).running).toBe(false);
     before = (await tones(page)).length;
-    await page.getByRole("button", { name: "Restart skirmish" }).click();
+    await restartFromPause(page);
     await expect.poll(async () => (await music(page)).running).toBe(true);
   }
   await page.waitForTimeout(2500);
   const recorded: Tone[] = await page.evaluate(
     () => (window as unknown as Recorder).tones,
   );
-  const [startBeep, ...notes] = recorded.slice(before);
+  const [startBeep, ...arrangement] = recorded.slice(before);
   // The Start click's order beep comes first, then only music.
   expect(startBeep!.hz).toBe(ORDER);
-  expect(notes.every((t) => MUSIC_HZ.has(t.hz))).toBe(true);
+  // War drums share the scheduler; count the original theme separately so
+  // this still detects a duplicated music loop after repeated restarts.
+  expect(
+    arrangement.every(
+      (t) => MUSIC_HZ.has(t.hz) || [90, 145, 210].includes(t.hz),
+    ),
+  ).toBe(true);
+  expect(arrangement.some((t) => t.hz === 90)).toBe(true);
+  const notes = arrangement.filter((t) => MUSIC_HZ.has(t.hz));
   const first = Math.min(...notes.map((t) => t.at));
   const span = notes.filter((t) => t.at < first + 1.5);
   // One loop schedules an arpeggio note every step plus bass every fourth;

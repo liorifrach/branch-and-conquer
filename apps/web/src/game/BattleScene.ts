@@ -12,9 +12,9 @@ import { clearControlGroups } from "../input/control-groups";
 import { jumpToHeadquarters } from "../input/view-return";
 import { usesArrowKeys } from "../input/focused-control";
 import { sound } from "../audio";
-import { musicMode, updateMusic } from "../music";
+import { MatchAudio } from "../soundscape/match-audio";
 import { MatchLoop, type StepResult } from "./MatchLoop";
-import { view } from "./session";
+import { observed, view } from "./session";
 import { matchSeed } from "./match-seed";
 import { GAME_SPEED_FACTORS, settings } from "../settings";
 import { preloadSurface } from "../art/battlefield-surface";
@@ -31,6 +31,7 @@ export class BattleScene extends Phaser.Scene {
   private controls!: BattlefieldInput;
   private cameraController!: BattlefieldCamera;
   private readonly loop = new MatchLoop();
+  private readonly audio = new MatchAudio();
   /** Which kind of match `restart` starts again. */
   /** The current match type; Play again repeats it. */
   private mode: GameMode | "tutorial" = "skirmish";
@@ -42,6 +43,14 @@ export class BattleScene extends Phaser.Scene {
     preloadSurface(this);
   }
   create(): void {
+    const visibility = () => {
+      if (document.hidden) this.audio.reset();
+    };
+    document.addEventListener("visibilitychange", visibility);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      document.removeEventListener("visibilitychange", visibility);
+      this.audio.reset();
+    });
     this.battlefieldRenderer = new BattlefieldRenderer(this);
     this.cameraController = new BattlefieldCamera(this);
     this.cameraController.reset();
@@ -163,7 +172,7 @@ export class BattleScene extends Phaser.Scene {
     view.paused = false;
     view.attackMode = false;
     view.patrolMode = false;
-    updateMusic("stopped");
+    this.audio.reset();
     this.loop.reset(this.mode === "tutorial" ? new Tutorial(view.state) : null);
     resetDiagnostics();
     this.controls.reset();
@@ -171,14 +180,16 @@ export class BattleScene extends Phaser.Scene {
     this.cameraController.reset();
   }
   update(_time: number, delta: number): void {
-    updateMusic(
-      musicMode({
+    this.audio.update(
+      {
         started: view.started,
         paused: view.paused,
         outcome: view.state.outcome,
         settingsOpen:
           document.querySelector<HTMLDialogElement>("#settings-dialog")?.open,
-      }),
+      },
+      observed(),
+      performance.now(),
     );
     this.cameraController?.remember();
     if (

@@ -63,6 +63,7 @@ test("settings saved before category volumes keep their values and gain the defa
     showControlHints: false,
   };
   expect(parseSettings(saved)).toEqual({
+    ...DEFAULT_SETTINGS,
     ...saved,
     musicVolume: DEFAULT_SETTINGS.musicVolume,
     combatVolume: DEFAULT_SETTINGS.combatVolume,

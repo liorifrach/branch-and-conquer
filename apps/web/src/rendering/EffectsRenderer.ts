@@ -3,6 +3,8 @@ import type { EntityKind, GameState } from "@bac/shared";
 import { altitudeOf, PRESENTATION } from "../art/presentation";
 import { view } from "../game/session";
 import { sound } from "../audio";
+import { observedShooter } from "../soundscape/weapon-profiles";
+import { playFiringSound } from "../soundscape/weapon-player";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { muzzle } from "./buildings";
 import { drawArtilleryShot } from "./artillery-shot";
@@ -270,22 +272,22 @@ export class EffectsRenderer {
         event.tick >= this.nextSoundTick &&
         view.started &&
         !view.paused &&
+        view.state.outcome === "playing" &&
+        !document.hidden &&
+        !("tunnelId" in event && event.tunnelId !== undefined) &&
         (event.type === "shot" ||
           event.type === "destroyed" ||
           event.type === "produced" ||
           event.type === "strike-drone-impact" ||
           event.type === "intercept")
-      )
-        sound(
-          event.type === "strike-drone-impact"
-            ? "destroyed"
-            : event.type === "intercept"
-              ? "shot"
-              : event.type === "shot" &&
-                  (heavy || artillery || rocket || grenade)
-                ? "heavy-shot"
-                : event.type,
-        );
+      ) {
+        if (event.type === "shot" || event.type === "intercept")
+          playFiringSound(observedShooter(event, this.kinds));
+        else
+          sound(
+            event.type === "strike-drone-impact" ? "destroyed" : event.type,
+          );
+      }
     }
     // step() has finished every tick before state.tick when rendering begins.
     this.nextSoundTick = state.tick;
