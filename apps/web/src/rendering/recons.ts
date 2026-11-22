@@ -26,7 +26,35 @@ const OUT_OF_RANGE = 0xff6b5a;
 const DARK = 0x14180f;
 
 /** Distance a recon drone can fly before its endurance runs out. */
-const MAX_FLIGHT = RECON_SPEED * RECON_ENDURANCE_TICKS;
+export const MAX_FLIGHT = RECON_SPEED * RECON_ENDURANCE_TICKS;
+
+/** Distance a flying recon drone can still cover before its endurance ends. */
+export function remainingFlight(
+  recon: Pick<ReconFlight, "endTick">,
+  tick: number,
+): number {
+  return RECON_SPEED * Math.max(0, recon.endTick - tick);
+}
+
+/**
+ * The share of each leg of `points` within `budget` world units of flight:
+ * 1 for a leg fully in range, 0 past the range, a fraction where it ends.
+ */
+export function legsInRange(
+  points: readonly Point[],
+  budget: number,
+): number[] {
+  const shares: number[] = [];
+  let flown = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!,
+      b = points[i]!;
+    const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    shares.push(Math.max(0, Math.min(1, (budget - flown) / length)));
+    flown += length;
+  }
+  return shares;
+}
 
 const screen = (p: Point) => ({ x: p.x * scale, y: p.y * scale });
 
@@ -41,13 +69,18 @@ let k = 1;
  * drone's flying range and dashed red past it, so the player sees where the
  * pass would end before launching.
  */
-function drawRoute(g: Graphics, points: Point[], color: number, alpha = 1) {
-  let flown = 0;
+function drawRoute(
+  g: Graphics,
+  points: Point[],
+  color: number,
+  alpha = 1,
+  budget = MAX_FLIGHT,
+) {
+  const shares = legsInRange(points, budget);
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1]!,
       b = points[i]!;
-    const length = Math.hypot(b.x - a.x, b.y - a.y);
-    const reach = Math.max(0, Math.min(1, (MAX_FLIGHT - flown) / length));
+    const reach = shares[i - 1]!;
     const mid = { x: a.x + (b.x - a.x) * reach, y: a.y + (b.y - a.y) * reach };
     const [sa, sm, sb] = [screen(a), screen(mid), screen(b)];
     if (reach > 0) {
@@ -73,7 +106,6 @@ function drawRoute(g: Graphics, points: Point[], color: number, alpha = 1) {
         );
       }
     }
-    flown += length;
   }
 }
 
@@ -149,7 +181,14 @@ export class ReconSprites {
       const rest = recon.route
         .slice(recon.leg)
         .map((w) => tileCenter(w.tileX, w.tileY));
-      drawRoute(g, [at, ...rest], color, 0.7);
+      // Solid only as far as the drone can still fly before it runs out.
+      drawRoute(
+        g,
+        [at, ...rest],
+        color,
+        0.7,
+        remainingFlight(recon, state.tick + interpolation),
+      );
       const x = at.x * scale,
         y = at.y * scale;
       if (recon.owner === 0) {

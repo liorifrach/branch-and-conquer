@@ -9,7 +9,7 @@ export const RECON_COST = 150;
 /** Waypoints in a route: at least two, at most four. */
 export const RECON_MIN_WAYPOINTS = 2;
 export const RECON_MAX_WAYPOINTS = 4;
-/** Distance flown per tick, in world units (nine tiles a second). */
+/** Distance flown per tick, in world units (3.6 tiles a second at 20 ticks a second). */
 export const RECON_SPEED = 180;
 /**
  * Ticks a recon drone stays in the air (15 s, about 54 tiles at full speed).

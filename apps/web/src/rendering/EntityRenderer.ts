@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
-import { TILE, type Entity, type GameState } from "@bac/shared";
+import type { GameState } from "@bac/shared";
+import { isReconContact, spriteDepth } from "./recon-contacts";
 import { entityTexture } from "../art";
 import { DEFINITIONS, OBSTACLE_CLEAR_TICKS, domainOf } from "@bac/content";
 import { altitudeOf, PRESENTATION } from "../art/presentation";
@@ -23,26 +24,6 @@ import { orient } from "./orientation";
 import { drawPortPier } from "./port";
 
 const SHIELD_BREAK_TICKS = 10;
-/** Flyers sort above the overlay layer (depth 10000), so nothing hides them. */
-const AIR_DEPTH = 20000;
-/**
- * Ships sail just below the bridge decks (depth 0, see TerrainRenderer) and
- * above the ground texture, so a ship under a bridge is hidden by its deck.
- */
-const SHIP_DEPTH = -0.25;
-/**
- * An enemy seen only by a recon drone (#370) stands on unexplored ground,
- * under the fog clouds (depth 9000); it is drawn above them while seen.
- */
-const CONTACT_DEPTH = 9100;
-
-function contact(state: GameState, entity: Entity): boolean {
-  if (entity.owner === 0 || !state.explored[0]?.length) return false;
-  const tileX = Math.floor(entity.x / TILE),
-    tileY = Math.floor(entity.y / TILE);
-  return state.explored[0][tileY * state.map.width + tileX] !== 1;
-}
-
 function drawShieldOctagon(
   g: Phaser.GameObjects.Graphics,
   x: number,
@@ -144,13 +125,11 @@ export class EntityRenderer {
         .setPosition(x, y - lift)
         .setDisplaySize(size, size)
         .setDepth(
-          lift > 0
-            ? AIR_DEPTH + y
-            : domainOf(entity.kind) === "water"
-              ? SHIP_DEPTH + y * 1e-6
-              : contact(state, entity)
-                ? CONTACT_DEPTH + y
-                : y,
+          spriteDepth(y, {
+            lift,
+            water: domainOf(entity.kind) === "water",
+            contact: isReconContact(state, entity),
+          }),
         );
       const hit = hits.get(entity.id);
       if (hit) {
