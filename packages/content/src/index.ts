@@ -59,6 +59,7 @@ export {
 } from "@bac/shared";
 export * from "./rules";
 export * from "./airstrikes";
+export * from "./drones";
 export * from "./buildings";
 export * from "./healing";
 export * from "./targets";

@@ -8,6 +8,7 @@ import { updateCombatUnit } from "./combat";
 import { updateInterceptor } from "./interceptor";
 import { updateDefense } from "./defense";
 import { approachCableCar } from "./cable-car";
+import { updateBulldozer } from "./clearing";
 function updateHarvester(state: GameState, entity: Entity): void {
   if (entity.order.type === "harvest" || entity.order.type === "return-cargo")
     harvesting(state, entity);
@@ -39,6 +40,7 @@ const behaviors: Record<
   harvest: updateHarvester,
   stationary: updateStationary,
   defense: updateDefense,
+  clear: updateBulldozer,
   intercept: updateInterceptor,
 };
 export function updateUnit(

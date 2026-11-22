@@ -7,6 +7,7 @@ import {
 } from "@bac/shared";
 import { describe, expect, it } from "vitest";
 import {
+  canObserve,
   countCableCarPassengers,
   createGame,
   observe,
@@ -16,6 +17,7 @@ import {
   step,
   submitCommand,
 } from "@bac/simulation";
+import { applyCommand } from "../../simulation/src/commands/apply-command";
 import { advance } from "./index";
 
 const stations = [tileCenter(10, 7), tileCenter(28, 8)] as const;
@@ -50,6 +52,93 @@ function board(
     entityIds: ids,
   });
 }
+
+describe("Alpine Spring boarding knowledge", () => {
+  it.each([0, 1] as const)(
+    "assigns the same slot for player %i before seeing an enemy reservation",
+    (owner) => {
+      const state = cableCarFixture();
+      const dock = dockFor(owner);
+      const rider = spawnEntity(state, "soldier", owner, {
+        x: dock.x,
+        y: dock.y - 2 * TILE,
+      });
+      const enemy = spawnEntity(
+        state,
+        "soldier",
+        owner === 0 ? 1 : 0,
+        tileCenter(40, 20),
+      );
+      const preferred = { x: dock.x, y: dock.y - TILE };
+      const explored = state.explored[owner];
+      explored.fill(0);
+      explored[
+        Math.floor(dock.y / TILE) * state.map.width + Math.floor(dock.x / TILE)
+      ] = 1;
+      expect(canObserve(state, owner, enemy)).toBe(false);
+      const paired = restore(serialize(state));
+      const pairedEnemy = paired.entities.find(({ id }) => id === enemy.id)!;
+      pairedEnemy.order = {
+        type: "board-cable-car",
+        station: owner,
+        destination: preferred,
+      };
+      expect(paired.entities.map(({ id }) => id)).toEqual(
+        state.entities.map(({ id }) => id),
+      );
+      expect(observe(paired, owner)).toEqual(observe(state, owner));
+      for (const match of [state, paired]) {
+        expect(board(match, owner, owner, rider.id)).toEqual({ ok: true });
+        applyCommand(match, match.commands.shift()!);
+      }
+      const pairedRider = paired.entities.find(({ id }) => id === rider.id)!;
+      expect(rider.order).toMatchObject({
+        type: "board-cable-car",
+        destination: preferred,
+      });
+      expect(pairedRider.order).toEqual(rider.order);
+      expect(paired.explored[owner]).toEqual(state.explored[owner]);
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "does not plan around a hidden occupant but avoids it after player %i sees it",
+    (owner) => {
+      const state = cableCarFixture();
+      const dock = dockFor(owner);
+      const rider = spawnEntity(state, "soldier", owner, {
+        x: dock.x,
+        y: dock.y - 2 * TILE,
+      });
+      const preferred = { x: dock.x, y: dock.y - TILE };
+      const enemy = spawnEntity(
+        state,
+        "soldier",
+        owner === 0 ? 1 : 0,
+        preferred,
+      );
+      const explored = state.explored[owner];
+      const column = Math.floor(dock.x / TILE);
+      const row = Math.floor(dock.y / TILE);
+      explored.fill(0);
+      explored[row * state.map.width + column] = 1;
+      expect(canObserve(state, owner, enemy)).toBe(false);
+      expect(board(state, owner, owner, rider.id)).toEqual({ ok: true });
+      applyCommand(state, state.commands.shift()!);
+      expect(rider.order).toMatchObject({
+        type: "board-cable-car",
+        destination: preferred,
+      });
+
+      explored[(row - 1) * state.map.width + column] = 1;
+      expect(canObserve(state, owner, enemy)).toBe(true);
+      expect(board(state, owner, owner, rider.id)).toEqual({ ok: true });
+      applyCommand(state, state.commands.shift()!);
+      expect(rider.order.type).toBe("board-cable-car");
+      expect(rider.order).not.toMatchObject({ destination: preferred });
+    },
+  );
+});
 
 describe("Alpine Spring cable car", () => {
   it.each(["grenadier", "rpg-soldier"] as const)(

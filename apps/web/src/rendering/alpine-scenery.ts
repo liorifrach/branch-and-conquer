@@ -8,9 +8,10 @@ export function alpineScenery(
   scene: Phaser.Scene,
   map: Battlefield,
   random: () => number,
-): Phaser.GameObjects.GameObject[] {
-  const groundShade = scene.add.graphics().setDepth(-0.82);
-  const scenery: Phaser.GameObjects.GameObject[] = [groundShade];
+) {
+  const edgeShade = scene.add.graphics().setDepth(-0.82);
+  const decorations: Phaser.GameObjects.GameObject[] = [edgeShade];
+  const cliffs = new Map<number, Phaser.GameObjects.GameObject[]>();
   const terrain = (x: number, y: number) =>
     x < 0 || y < 0 || x >= map.width || y >= map.height
       ? undefined
@@ -22,6 +23,8 @@ export function alpineScenery(
     y: number,
     size: number,
     origin: number,
+    groundShade: Phaser.GameObjects.Graphics,
+    scenery: Phaser.GameObjects.GameObject[],
   ) => {
     const drawX = Math.max(
       size * 0.42,
@@ -63,6 +66,9 @@ export function alpineScenery(
         terrain(x, y + 1) === 1;
       const perimeter = Math.min(x, y, map.width - 1 - x, map.height - 1 - y);
       if (type === 1) {
+        const shade = scene.add.graphics().setDepth(-0.82);
+        const scenery: Phaser.GameObjects.GameObject[] = [shade];
+        cliffs.set(y * map.width + x, scenery);
         const mass =
           terrain(x - 1, y) === 1 &&
           terrain(x + 1, y) === 1 &&
@@ -74,6 +80,8 @@ export function alpineScenery(
           (y + 0.52 + random() * 0.1) * tile,
           mass ? 98 + random() * 42 : 62 + random() * 32,
           0.63,
+          shade,
+          scenery,
         );
         if (!mass && nearbyCliff && random() < 0.36)
           place(
@@ -83,6 +91,8 @@ export function alpineScenery(
             (y + 0.78) * tile,
             48 + random() * 30,
             0.74,
+            shade,
+            scenery,
           );
       } else if (
         type === 0 &&
@@ -96,9 +106,11 @@ export function alpineScenery(
           (y + 0.3 + random() * 0.52) * tile,
           52 + random() * 38,
           0.74,
+          edgeShade,
+          decorations,
         );
       }
     }
   }
-  return scenery;
+  return { cliffs, decorations };
 }

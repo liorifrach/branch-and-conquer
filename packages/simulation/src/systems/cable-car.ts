@@ -12,7 +12,7 @@ import {
 } from "@bac/shared";
 import { isGroundUnit, tileOf } from "../buildings/occupancy";
 import { distance } from "../geometry";
-import { pointExplored } from "../observation";
+import { canObserve, pointExplored } from "../observation";
 import { setOrder } from "../orders";
 import { findPath, walkable } from "../pathfinding";
 import { ARRIVAL_DISTANCE, move } from "./movement";
@@ -101,6 +101,14 @@ function positionFree(state: GameState, point: Point, unit: Entity): boolean {
   );
 }
 
+/** Planning uses the same entity visibility as the issuing player's view. */
+function boardingState(state: GameState, player: PlayerId): GameState {
+  return {
+    ...state,
+    entities: state.entities.filter((unit) => canObserve(state, player, unit)),
+  };
+}
+
 function reservedBoardingSlots(
   state: GameState,
   station: CableCarStation,
@@ -143,9 +151,10 @@ export function applyCableCarBoarding(
 ): void {
   const stations = state.map.cableCar?.stations;
   if (!stations) return;
+  const known = boardingState(state, command.playerId);
   const ids = new Set(command.entityIds);
-  const slots = platformSlots(state, stations[command.station]);
-  const units = state.entities
+  const slots = platformSlots(known, stations[command.station]);
+  const units = known.entities
     .filter(
       (unit) =>
         ids.has(unit.id) &&
@@ -153,9 +162,9 @@ export function applyCableCarBoarding(
         canRideCableCar(unit),
     )
     .sort((a, b) => a.id - b.id);
-  const reserved = reservedBoardingSlots(state, command.station, ids);
+  const reserved = reservedBoardingSlots(known, command.station, ids);
   for (const unit of units)
-    reserveBoardingSlot(state, unit, command.station, slots, reserved);
+    reserveBoardingSlot(known, unit, command.station, slots, reserved);
 }
 
 function slotIsWalkable(state: GameState, point: Point): boolean {
@@ -167,15 +176,21 @@ export function approachCableCar(state: GameState, unit: Entity): void {
   const order = unit.order;
   const stations = state.map.cableCar?.stations;
   if (order.type !== "board-cable-car" || !stations) return;
-  const destination = slotIsWalkable(state, order.destination)
+  if (slotIsWalkable(state, order.destination)) {
+    move(state, unit, order.destination);
+    return;
+  }
+  const known = boardingState(state, unit.owner);
+  const destination = slotIsWalkable(known, order.destination)
     ? order.destination
     : reserveBoardingSlot(
-        state,
+        known,
         unit,
         order.station,
-        platformSlots(state, stations[order.station]),
-        reservedBoardingSlots(state, order.station, new Set([unit.id])),
+        platformSlots(known, stations[order.station]),
+        reservedBoardingSlots(known, order.station, new Set([unit.id])),
       );
+  // Movement and unloading still use the full state for physical collisions.
   if (destination) move(state, unit, destination);
 }
 

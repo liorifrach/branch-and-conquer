@@ -3,6 +3,7 @@ import type { Battlefield } from "@bac/shared";
 import { drawAlpineSurface } from "./alpine-surface";
 import { settings, type TerrainStyle } from "../settings";
 import { drawSurface } from "./battlefield-surface";
+import { drawTerrainFeatures } from "./terrain-features";
 import { TILE_PIXELS } from "../rendering/metrics";
 /**
  * The ground texture: grass, the service road and the base pads. Rocks and
@@ -35,6 +36,7 @@ export function createGround(
   };
   if (map.id === "alpine-spring") drawAlpineSurface(scene, c, random, map);
   else drawSurface(scene, c, random, map, style);
+  drawTerrainFeatures(c, map, random);
   scene.textures.addCanvas("battlefield", canvas);
   return scene.add
     .image(0, 0, "battlefield")
