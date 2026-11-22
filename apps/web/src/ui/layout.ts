@@ -1,9 +1,15 @@
 import { helpDialog } from "./help-dialog";
-import { AIRSTRIKE_COST, MINE_COST } from "@bac/content";
+import {
+  AIRSTRIKE_COST,
+  DRONE_MAX_STOCK,
+  DRONE_START_STOCK,
+  MINE_COST,
+} from "@bac/content";
 import { controlGroupBar } from "./ControlGroupPanel";
 import { buildButtons } from "./build-buttons";
 import { sellButton } from "./sell-button";
 import { returnCargoButton } from "./return-cargo-button";
+import { clearObstacleButton } from "./clear-obstacle-button";
 import { mainMenu } from "./main-menu";
 import { resultScreen } from "./result-screen";
 import { fullscreenButton } from "./fullscreen";
@@ -26,7 +32,7 @@ export function mountLayout(root: HTMLElement): void {
     <div class="operation"><span class="live-dot"></span> <span id="operation-mode">SKIRMISH</span> <span class="divider">/</span> <span id="operation-map"></span></div>
     <div class="resources"><span class="credit-icon" aria-hidden="true">◆</span><strong id="credits">360</strong><span class="credit-label">CREDITS</span><span id="crystal-income" title="Crystal credits delivered in the last 60 seconds of game time">+0/min</span></div>
     <div class="match-clock"><span>TIME</span><span id="match-time" aria-label="Elapsed match time">00:00</span>${gameSpeedBadge()}</div>${survivalHud()}
-    <div class="top-actions">${idleHarvestersButton()}<button id="help" class="icon-button" title="How to play" aria-label="How to play">?</button><button id="audio" class="icon-button" aria-pressed="true" aria-label="Toggle sound" title="Toggle sound">♪</button><button id="pause" class="small-button">Pause <kbd>SPACE</kbd></button></div>
+    <div class="top-actions">${idleHarvestersButton()}<button id="terrain-style" class="small-button" type="button" aria-pressed="false" title="Classic terrain (click for Realistic)">Terrain: Classic</button><button id="help" class="icon-button" title="How to play" aria-label="How to play">?</button><button id="audio" class="icon-button" aria-pressed="true" aria-label="Toggle sound" title="Toggle sound">♪</button><button id="pause" class="small-button">Pause <kbd>SPACE</kbd></button></div>
   </header>
   <main class="command-layout">
     <section class="battlefield" aria-label="Battlefield">
@@ -55,7 +61,7 @@ export function mountLayout(root: HTMLElement): void {
         ${damageStat()}
         ${classesStat()}
         <p id="selection-ability" class="selection-ability" hidden></p>
-        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button><button id="airstrike" aria-pressed="false" hidden><span>Airstrike</span><span>◆ ${AIRSTRIKE_COST}</span></button>${researchButton()}${buildButtons()}${returnCargoButton()}${sellButton()}</div>
+        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button><button id="airstrike" aria-pressed="false" hidden><span>Airstrike</span><span>◆ ${AIRSTRIKE_COST}</span></button><button id="strike-drone" aria-pressed="false" hidden><span>Strike drone</span><span id="drone-stock" class="drone-stock">${DRONE_START_STOCK} / ${DRONE_MAX_STOCK} ready</span><small id="drone-next" class="drone-next"></small><span class="drone-progress" aria-hidden="true"><span id="drone-progress-fill"></span></span></button>${researchButton()}${buildButtons()}${returnCargoButton()}${clearObstacleButton()}${sellButton()}</div>
       </section>
       <section class="production-panel">
         <div class="section-heading"><h2 id="production-title">Base production</h2><span id="population">4 / 60</span></div>

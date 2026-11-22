@@ -10,6 +10,7 @@ import { move, moveIntoArea } from "./movement";
 import { advancePatrol } from "./patrol";
 import { canObserve } from "../observation";
 import { releaseHealPulse, treatWounded } from "./healing";
+import { autoTargetable, orderTargetCheck } from "../target-rules";
 import { explode } from "./splash";
 import { effectiveAttackDamage, effectiveAttackRange } from "../topography";
 import { spotted } from "./siege";
@@ -48,7 +49,8 @@ export function nearestEnemy(
         // ground target that is in range. An explicit attack order still chases.
         (!isAirborne(e) ||
           isAirborne(entity) ||
-          inRange(entity, e, effectiveAttackRange(state, entity, e, weapon))),
+          inRange(entity, e, effectiveAttackRange(state, entity, e, weapon))) &&
+        autoTargetable(entity.kind, e.kind),
     )
     .sort(
       (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
@@ -184,7 +186,8 @@ export function updateCombatUnit(
         canTarget(entity, e) &&
         // A target that moves onto unexplored ground is lost, so an order by
         // id cannot follow an enemy the owner can no longer see.
-        canObserve(state, entity.owner, e),
+        canObserve(state, entity.owner, e) &&
+        orderTargetCheck(entity.kind, e.kind).ok,
     );
     if (!target) setOrder(entity, { type: "idle" });
   } else if (entity.order.type !== "move")

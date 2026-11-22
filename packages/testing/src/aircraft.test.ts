@@ -860,8 +860,10 @@ const COMMAND_FOR_FLYERS: Record<GameCommand["type"], string> = {
   produce: "production tests",
   cancel: "n/a: production queue",
   "set-rally": "rally tests",
+  "clear-obstacle": "n/a: Bulldozer only",
   "place-mine": "n/a: Sentinel only",
   airstrike: "n/a: headquarters ability",
+  "launch-drone": "n/a: headquarters ability",
   harvest: "n/a: Harvester only",
   "return-cargo": "n/a: Harvester only",
   sell: "n/a: structures and idle units, no layer rule",
@@ -871,6 +873,7 @@ const COMMAND_FOR_FLYERS: Record<GameCommand["type"], string> = {
   research: "n/a: headquarters",
 };
 const ORDER_FOR_FLYERS: Record<Order["type"], string> = {
+  clear: "n/a: Bulldozer only",
   idle: "every-order test",
   move: "every-order test",
   "attack-move": "every-order test",
