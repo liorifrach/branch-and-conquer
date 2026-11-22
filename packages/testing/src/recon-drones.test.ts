@@ -18,6 +18,7 @@ import type {
 import {
   canObserve,
   createGame,
+  siegeStatus,
   hashState,
   headquarters,
   observe,
@@ -309,6 +310,125 @@ describe("spotting for Artillery", () => {
   });
 });
 
+describe("spotting ends with the recon drone's sight", () => {
+  /**
+   * An Artillery of `owner` four tiles from its base and an enemy Tank
+   * twelve tiles further, on unexplored ground, with a recon drone on
+   * `route` (offsets in tiles from the base along the row). The gun is
+   * ordered at the Tank as soon as the drone shows it.
+   */
+  function siege(owner: PlayerId, route: number[]) {
+    const state = battlefield();
+    const enemy = owner === 0 ? 1 : 0;
+    const row = owner === 0 ? 37 : 10;
+    const dir = owner === 0 ? 1 : -1;
+    const hqX = owner === 0 ? 8 : 63;
+    const gun = place(state, "artillery", owner, hqX + 4 * dir, row);
+    const tank = place(state, "tank", enemy, hqX + 16 * dir, row);
+    // Sturdy enough to outlast every shot of the scenario.
+    tank.health = tank.maxHealth = 20000;
+    submitCommand(
+      state,
+      launch(
+        state,
+        route.map((offset) => ({ tileX: hqX + offset * dir, tileY: row })),
+        owner,
+      ),
+    );
+    let ordered = false;
+    /** One tick: order the gun once the Tank is seen, then its status. */
+    const tick = () => {
+      step(state);
+      if (!ordered && canObserve(state, owner, tank))
+        ordered = submitCommand(state, {
+          type: "attack",
+          tick: state.tick,
+          playerId: owner,
+          entityIds: [gun.id],
+          targetId: tank.id,
+        }).ok;
+      return siegeStatus(state, gun);
+    };
+    return { state, gun, tank, tick, place: (x: number) => hqX + x * dir, row };
+  }
+
+  it("stops when the drone flies out of sight, though still in the air", () => {
+    for (const owner of [0, 1] as const) {
+      // Past the Tank and on for fourteen more tiles.
+      const { state, tank, tick } = siege(owner, [14, 30]);
+      let fired = false,
+        outOfSight = false;
+      for (let i = 0; i < 300 && (i === 0 || state.recons.length); i++) {
+        const status = tick();
+        const recon = state.recons[0];
+        if (status === "firing") fired = true;
+        if (
+          fired &&
+          recon &&
+          Math.hypot(recon.x - tank.x, recon.y - tank.y) > RECON_SIGHT + 1000
+        ) {
+          // Still flying but no longer seeing it: the gun stops.
+          expect(status).not.toBe("firing");
+          const health = tank.health;
+          for (let k = 0; k < 40 && state.recons.length; k++) tick();
+          expect(tank.health).toBe(health);
+          outOfSight = true;
+          break;
+        }
+      }
+      expect(fired).toBe(true);
+      expect(outOfSight).toBe(true);
+    }
+  });
+
+  it("stops when the pass ends at the Tank, and when the drone is shot down", () => {
+    for (const owner of [0, 1] as const) {
+      // The route ends right over the Tank: the drone is removed there.
+      const ended = siege(owner, [14, 16]);
+      let fired = false;
+      for (let i = 0; i < 300 && (i === 0 || ended.state.recons.length); i++)
+        if (ended.tick() === "firing") fired = true;
+      expect(fired).toBe(true);
+      expect(ended.state.recons).toEqual([]);
+      const health = ended.tank.health;
+      for (let k = 0; k < 60; k++) expect(ended.tick()).not.toBe("firing");
+      expect(ended.tank.health).toBe(health);
+
+      // Enemy Turrets beside the Tank, able to see the drone, shoot it down.
+      const downed = siege(owner, [14, 18]);
+      const enemy = owner === 0 ? 1 : 0;
+      for (const dy of [-1, 1])
+        place(downed.state, "turret", enemy, downed.place(15), downed.row + dy);
+      downed.state.explored[enemy].fill(1);
+      for (let i = 0; i < 300 && (i === 0 || downed.state.recons.length); i++)
+        downed.tick();
+      expect(downed.state.events.some((e) => e.type === "recon-down")).toBe(
+        true,
+      );
+      const left = downed.tank.health;
+      for (let k = 0; k < 60; k++) expect(downed.tick()).not.toBe("firing");
+      expect(downed.tank.health).toBe(left);
+    }
+  });
+
+  it("works alongside another spotter, which keeps the gun firing after the drone", () => {
+    for (const owner of [0, 1] as const) {
+      const { state, tank, tick, place: at, row } = siege(owner, [14, 16]);
+      // A Sentinel of the same side also sees the Tank, sturdy enough to
+      // outlast the Tank's fire for the whole scenario.
+      const sentinel = place(state, "soldier", owner, at(15), row + 1);
+      sentinel.health = sentinel.maxHealth = 20000;
+      for (let i = 0; i < 300 && (i === 0 || state.recons.length); i++) tick();
+      expect(state.recons).toEqual([]);
+      // The drone is gone; the Sentinel still spots, and the gun keeps hitting.
+      const health = tank.health;
+      expect(tick()).toBe("firing");
+      for (let k = 0; k < 80 && tank.health === health; k++) tick();
+      expect(tank.health).toBeLessThan(health);
+    }
+  });
+});
+
 describe("shooting a recon drone down", () => {
   /** Red guards on both sides of the route, already able to see it. */
   function guarded(kind: UnitKind | "turret", count: number): GameState {
@@ -481,5 +601,7 @@ describe("the opponent's recon rule", () => {
       }
       expect(launches).toBeGreaterThan(0);
     },
+    // A whole computer match per difficulty: well past the 10 s default.
+    60000,
   );
 });
