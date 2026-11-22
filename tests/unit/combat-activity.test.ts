@@ -2,6 +2,22 @@ import { expect, test } from "vitest";
 import { CombatActivity } from "../../apps/web/src/soundscape/combat-activity";
 import { createGame, observe } from "../../packages/simulation/src/index";
 
+test.each([
+  "shot",
+  "intercept",
+  "airstrike-impact",
+  "strike-drone-impact",
+  "drone-impact",
+  "base-blast",
+])(
+  "observed %s raises combat intensity, including attacks without a firing event",
+  (type) => {
+    const activity = new CombatActivity();
+    activity.update([], 0, true, 0);
+    expect(activity.update([{ tick: 0, type }], 1, true, 900)).toBe(1);
+  },
+);
+
 test("combat rises, retained events do not renew it, and quiet returns to the same theme", () => {
   const activity = new CombatActivity();
   expect(activity.update([], 0, true, 0)).toBe(0);

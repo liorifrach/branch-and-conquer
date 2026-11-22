@@ -13,6 +13,7 @@ const COMBAT_EVENTS = new Set([
   "intercept",
   "airstrike-impact",
   "strike-drone-impact",
+  "drone-impact",
   "base-blast",
 ]);
 
