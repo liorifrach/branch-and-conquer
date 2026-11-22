@@ -5,7 +5,7 @@ import { restartFromPause } from "./match-controls";
 test("the production build plays, explains unavailable actions, and exports issue diagnostics", async ({
   page,
   request,
-}, info) => {
+}) => {
   test.setTimeout(240000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -35,8 +35,19 @@ test("the production build plays, explains unavailable actions, and exports issu
     "soldier-0",
   );
   await expect(page.locator("#portrait")).toBeVisible();
+  const productionTotal = () =>
+    page.evaluate(() =>
+      ["population", "queue-count"].reduce(
+        (sum, id) =>
+          sum + Number.parseInt(document.getElementById(id)!.textContent!, 10),
+        0,
+      ),
+    );
+  const beforeProduction = await productionTotal();
   await page.locator("#produce-shielded-sentinel").click();
   await page.locator("#produce-shielded-sentinel").click();
+  // Queued plus completed units is stable even when a job finishes during input.
+  await expect.poll(productionTotal).toBe(beforeProduction + 2);
   // Freeze the live economy before observing feedback and exporting its exact state.
   // Harvesters may legitimately deliver credits before or between these native clicks.
   await page.getByRole("button", { name: /^Pause/ }).click();
