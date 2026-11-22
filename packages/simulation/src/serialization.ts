@@ -13,6 +13,7 @@ import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
 import { DEFINITIONS } from "@bac/content";
 import { restoreResearch } from "./research";
+import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
 import { restoreScan } from "./scan";
 import { restoreSurvival } from "./systems/survival";
@@ -222,12 +223,13 @@ export function restore(snapshot: string): GameState {
   )
     throw new Error("Invalid explored tiles");
   restoreResearch(state);
+  restoreBaseBlasts(state);
   restoreDrones(state);
-  // Runs after the other player migrations so it can put every migrated
-  // field back in createGame order before hashState serializes the state.
-  restoreScan(state);
   restoreSurvival(state);
   restoreSupplyDrop(state);
+  // Runs after the other migrations so it can put every migrated player field
+  // back in createGame order before hashState serializes the state.
+  restoreScan(state);
   return state;
 }
 
