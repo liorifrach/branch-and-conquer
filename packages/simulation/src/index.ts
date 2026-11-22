@@ -35,6 +35,11 @@ export type {
 } from "./systems/supply-drops";
 export { supplyDropSite } from "./supply-drop-site";
 export { MAX_WAYPOINTS } from "./orders";
+export {
+  baseBlastAvailability,
+  baseBlastProgress,
+  chargingBaseBlasts,
+} from "./systems/base-blast";
 export { serialize, restore, hashState } from "./serialization";
 export { isExplored, revealVision, seesTile } from "./systems/vision";
 export { siegeStatus, spotted } from "./systems/siege";
@@ -100,4 +105,9 @@ export {
 } from "./topography";
 
 export type { DamageObserver } from "./entities";
-export { HARVESTER_UNSTICK_TICKS, passesThrough } from "./systems/movement";
+export {
+  CROWD_ARRIVAL_DISTANCE,
+  HARVESTER_UNSTICK_TICKS,
+  move,
+  passesThrough,
+} from "./systems/movement";

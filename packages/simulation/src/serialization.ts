@@ -14,6 +14,7 @@ import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
 import { DEFINITIONS, TRENCH_LIMIT } from "@bac/content";
 import { restoreResearch } from "./research";
+import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
 import { restoreSurvival } from "./systems/survival";
 import { restoreSupplyDrop } from "./systems/supply-drops";
@@ -250,6 +251,7 @@ export function restore(snapshot: string): GameState {
   )
     throw new Error("Invalid explored tiles");
   restoreResearch(state);
+  restoreBaseBlasts(state);
   restoreDrones(state);
   restoreSurvival(state);
   restoreSupplyDrop(state);

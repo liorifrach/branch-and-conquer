@@ -13,6 +13,7 @@ import { drawMines } from "./mines";
 import { drawTrenchPreview, drawTrenches } from "./trenches";
 import { drawSupplyDrop } from "./supply-drop";
 import { drawAirstrikes } from "./airstrikes";
+import { drawBaseBlasts } from "./base-blast";
 import { DroneSprites } from "./drones";
 import { TerrainRenderer } from "./TerrainRenderer";
 import { ShroudRenderer } from "./ShroudRenderer";
@@ -217,6 +218,13 @@ export class BattlefieldRenderer {
     this.effects.render(state, g, interpolation);
     this.deliveries.render(state, g, interpolation);
     drawAirstrikes(g, state, interpolation);
+    drawBaseBlasts(
+      g,
+      this.groundMarks,
+      state,
+      state.tick + interpolation,
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    );
     this.drones.render(g, state, interpolation);
   }
   private rebuildTerrain(): void {
