@@ -126,3 +126,4 @@ export {
   move,
   passesThrough,
 } from "./systems/movement";
+export { FLYER_SPACING } from "./systems/flight";
