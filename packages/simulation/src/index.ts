@@ -16,6 +16,14 @@ export { survivedAllWaves } from "./systems/survival";
 export { canTarget, isAirborne, layerOf } from "./targeting";
 export { airstrikeAvailability } from "./systems/airstrikes";
 export {
+  canEnterTrench,
+  hasTrench,
+  isEntrenched,
+  isInfantry,
+  trenchReadiness,
+  validateTrench,
+} from "./systems/trenches";
+export {
   droneAvailability,
   droneBlastCanHit,
   dronesReady,
