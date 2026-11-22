@@ -13,7 +13,7 @@ import { drawMines } from "./mines";
 import { drawSupplyDrop } from "./supply-drop";
 import { drawAirstrikes } from "./airstrikes";
 import { DroneSprites } from "./drones";
-import { drawRecons } from "./recons";
+import { ReconSprites } from "./recons";
 import { planningRecon } from "../input/recon";
 import { TerrainRenderer } from "./TerrainRenderer";
 import { ShroudRenderer } from "./ShroudRenderer";
@@ -47,6 +47,7 @@ export class BattlefieldRenderer {
   private readonly smoke = new SmokeTracker();
   private readonly rally = new RallyRenderer();
   private readonly drones: DroneSprites;
+  private readonly recons: ReconSprites;
   private readonly scenery: SceneryRenderer;
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
@@ -71,6 +72,7 @@ export class BattlefieldRenderer {
     this.deliveries = new DeliveryEffects(scene);
     this.health = new HealthOverlay(scene);
     this.drones = new DroneSprites(scene);
+    this.recons = new ReconSprites(scene);
     const stop = onSettingsChange((next) => {
       if (next.terrainStyle === this.terrainStyle) return;
       this.terrainStyle = next.terrainStyle;
@@ -218,7 +220,7 @@ export class BattlefieldRenderer {
     this.deliveries.render(state, g, interpolation);
     drawAirstrikes(g, state, interpolation);
     this.drones.render(g, state, interpolation);
-    drawRecons(g, state);
+    this.recons.render(g, state, interpolation);
   }
   private rebuildTerrain(): void {
     this.ground.destroy();
@@ -236,6 +238,7 @@ export class BattlefieldRenderer {
   reset(): void {
     this.entities.reset();
     this.drones.reset();
+    this.recons.reset();
     this.shroud.reset();
     this.health.reset();
     this.effects.reset();

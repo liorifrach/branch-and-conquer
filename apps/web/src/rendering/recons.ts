@@ -1,5 +1,10 @@
 import type Phaser from "phaser";
-import { TILE, type GameState, type Point } from "@bac/shared";
+import {
+  TILE,
+  type GameState,
+  type Point,
+  type ReconFlight,
+} from "@bac/shared";
 import {
   RECON_ENDURANCE_TICKS,
   RECON_SIGHT,
@@ -7,6 +12,7 @@ import {
   tileCenter,
 } from "@bac/content";
 import { reconOrigin, reconWaypoints } from "../input/recon";
+import { RECON_SHEET, directionFrame } from "../art/units3d";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { pointerWorld } from "./pointer-world";
 
@@ -83,70 +89,104 @@ function drawWaypoint(g: Graphics, p: Point, color: number, index: number) {
     g.fillCircle(s.x + (i - index / 2) * 3 * k, s.y, 1.2 * k);
 }
 
-/** A small quadcopter: body, four rotors and a lens, over a ground shadow. */
-function drawDrone(g: Graphics, p: Point, color: number) {
-  const s = screen(p);
-  g.fillStyle(DARK, 0.35);
-  g.fillEllipse(s.x, s.y, 16 * k, 6 * k);
-  const y = s.y - ALTITUDE * k;
-  g.lineStyle(2 * k, DARK, 0.9);
-  g.lineBetween(s.x - 8 * k, y - 5 * k, s.x + 8 * k, y + 5 * k);
-  g.lineBetween(s.x - 8 * k, y + 5 * k, s.x + 8 * k, y - 5 * k);
-  for (const [dx, dy] of [
-    [-8, -5],
-    [8, -5],
-    [-8, 5],
-    [8, 5],
-  ] as const) {
-    g.fillStyle(DARK, 0.8);
-    g.fillCircle(s.x + dx * k, y + dy * k, 4 * k);
-    g.lineStyle(1 * k, color, 0.9);
-    g.strokeCircle(s.x + dx * k, y + dy * k, 4 * k);
-  }
-  g.fillStyle(color, 1);
-  g.fillCircle(s.x, y, 4 * k);
-  g.fillStyle(DARK, 1);
-  g.fillCircle(s.x, y + k, 1.6 * k);
+/** Where a recon drone is between ticks, and the way it is heading. */
+function position(recon: ReconFlight, progress: number) {
+  const waypoint = recon.route[Math.min(recon.leg, recon.route.length - 1)]!;
+  const target = tileCenter(waypoint.tileX, waypoint.tileY);
+  const dx = target.x - recon.x,
+    dy = target.y - recon.y;
+  const length = Math.hypot(dx, dy) || 1;
+  const step = Math.min(length, RECON_SPEED * progress);
+  return {
+    x: recon.x + (dx / length) * step,
+    y: recon.y + (dy / length) * step,
+    heading: Math.atan2(dy, dx),
+  };
+}
+
+/** The route preview while the player plans a recon pass. */
+function drawPlan(g: Graphics): void {
+  const origin = reconOrigin();
+  if (!origin) return;
+  const placed = reconWaypoints().map((w) => tileCenter(w.tileX, w.tileY));
+  const camera = g.scene?.cameras?.main;
+  const input = g.scene?.input;
+  const hover =
+    input && camera && input.isOver
+      ? pointerWorld(camera, input.activePointer.x, input.activePointer.y)
+      : undefined;
+  const points: Point[] = [origin, ...placed];
+  if (hover)
+    points.push(
+      tileCenter(Math.floor(hover.x / TILE), Math.floor(hover.y / TILE)),
+    );
+  drawRoute(g, points, TEAM[0]);
+  placed.forEach((p, i) => drawWaypoint(g, p, TEAM[0], i));
 }
 
 /**
  * Recon drones (#370): the route preview while planning, then every recon
- * drone the player can see, with its remaining route. The player's own drone
- * also shows the ring of its live sight.
+ * drone the player can see, with its remaining route. The drone itself is
+ * the baked 3D quadcopter, facing its flight above a ground shadow; the
+ * player's own drone also shows the ring of its live sight.
  */
-export function drawRecons(g: Graphics, state: GameState): void {
-  const zoom = g.scene?.cameras?.main?.zoom ?? 1;
-  k = Math.min(3, Math.max(1, 1 / zoom));
-  const origin = reconOrigin();
-  if (origin) {
-    const placed = reconWaypoints().map((w) => tileCenter(w.tileX, w.tileY));
-    const camera = g.scene?.cameras?.main;
-    const input = g.scene?.input;
-    const hover =
-      input && camera && input.isOver
-        ? pointerWorld(camera, input.activePointer.x, input.activePointer.y)
-        : undefined;
-    const points: Point[] = [origin, ...placed];
-    if (hover)
-      points.push(
-        tileCenter(Math.floor(hover.x / TILE), Math.floor(hover.y / TILE)),
-      );
-    drawRoute(g, points, TEAM[0]);
-    placed.forEach((p, i) => drawWaypoint(g, p, TEAM[0], i));
-  }
-  for (const recon of state.recons) {
-    const color = TEAM[recon.owner];
-    const rest = recon.route
-      .slice(recon.leg)
-      .map((w) => tileCenter(w.tileX, w.tileY));
-    drawRoute(g, [recon, ...rest], color, 0.7);
-    if (recon.owner === 0) {
-      const s = screen(recon);
-      g.lineStyle(1.5 * k, color, 0.55);
-      g.strokeCircle(s.x, s.y, RECON_SIGHT * scale);
-      g.fillStyle(color, 0.06);
-      g.fillCircle(s.x, s.y, RECON_SIGHT * scale);
+export class ReconSprites {
+  private readonly images = new Map<number, Phaser.GameObjects.Image>();
+  constructor(private readonly scene: Phaser.Scene) {}
+
+  render(g: Graphics, state: GameState, interpolation: number): void {
+    const zoom = g.scene?.cameras?.main?.zoom ?? 1;
+    k = Math.min(3, Math.max(1, 1 / zoom));
+    drawPlan(g);
+    const reduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const flying = new Set<number>();
+    for (const recon of state.recons) {
+      flying.add(recon.id);
+      const color = TEAM[recon.owner];
+      const at = position(recon, interpolation);
+      const rest = recon.route
+        .slice(recon.leg)
+        .map((w) => tileCenter(w.tileX, w.tileY));
+      drawRoute(g, [at, ...rest], color, 0.7);
+      const x = at.x * scale,
+        y = at.y * scale;
+      if (recon.owner === 0) {
+        g.lineStyle(1.5 * k, color, 0.55);
+        g.strokeCircle(x, y, RECON_SIGHT * scale);
+        g.fillStyle(color, 0.06);
+        g.fillCircle(x, y, RECON_SIGHT * scale);
+      }
+      g.fillStyle(DARK, 0.3);
+      g.fillEllipse(x + 3, y + 2, 30, 11);
+      // A small hover bob, so it reads as airborne; still under reduced motion.
+      const bob = reduced
+        ? 0
+        : Math.sin((state.tick + interpolation) * 0.3 + recon.id) * 2;
+      let image = this.images.get(recon.id);
+      if (!image) {
+        image = this.scene.add
+          .image(x, y, RECON_SHEET.texture(recon.owner), 0)
+          .setOrigin(RECON_SHEET.origin.x, RECON_SHEET.origin.y)
+          .setDepth(10001);
+        this.images.set(recon.id, image);
+      }
+      const size = RECON_SHEET.displaySize * Math.min(1.8, k);
+      image
+        .setDisplaySize(size, size)
+        .setPosition(x, y - ALTITUDE + bob)
+        .setFrame(directionFrame(at.heading));
     }
-    drawDrone(g, recon, color);
+    for (const [id, image] of this.images)
+      if (!flying.has(id)) {
+        image.destroy();
+        this.images.delete(id);
+      }
+  }
+
+  reset(): void {
+    for (const image of this.images.values()) image.destroy();
+    this.images.clear();
   }
 }
