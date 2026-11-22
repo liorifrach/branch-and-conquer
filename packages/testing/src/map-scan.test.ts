@@ -15,7 +15,13 @@ import {
   submitCommand,
   tileOf,
 } from "@bac/simulation";
-import { SCAN_COST, SCAN_TICKS, tileCenter } from "@bac/content";
+import {
+  DRONE_RENEW_TICKS,
+  DRONE_START_STOCK,
+  SCAN_COST,
+  SCAN_TICKS,
+  tileCenter,
+} from "@bac/content";
 import type { GameState, PlayerId } from "@bac/shared";
 import { advance } from "./index";
 import { exploreAll } from "./explore";
@@ -261,6 +267,50 @@ describe("map scan: snapshots, replay and Artillery", () => {
     const restored = restore(serialize(state));
     expect(restored.players.map((player) => player.scanUntil)).toEqual([0, 0]);
     expect(hashState(restored)).toBe(expected);
+  });
+
+  it("restores a legacy snapshot to the current field order and hash", () => {
+    const current = createGame(2026);
+    const legacy = createGame(2026);
+    for (const player of legacy.players) {
+      Reflect.deleteProperty(player, "drones");
+      Reflect.deleteProperty(player, "nextDroneTick");
+      Reflect.deleteProperty(player, "scanUntil");
+    }
+    const restored = restore(serialize(legacy));
+    expect(restored.players.map((player) => player.drones)).toEqual([
+      DRONE_START_STOCK,
+      DRONE_START_STOCK,
+    ]);
+    expect(restored.players.map((player) => player.nextDroneTick)).toEqual([
+      DRONE_RENEW_TICKS,
+      DRONE_RENEW_TICKS,
+    ]);
+    expect(restored.players.map((player) => player.scanUntil)).toEqual([0, 0]);
+    expect(Object.keys(restored.players[0])).toEqual(
+      Object.keys(current.players[0]),
+    );
+    expect(hashState(restored)).toBe(hashState(current));
+  });
+
+  it("restores a current scan-and-drone snapshot to the same hash", () => {
+    const state = exploreAll(createGame(73));
+    state.players[0].credits = SCAN_COST;
+    expect(scan(state).ok).toBe(true);
+    step(state);
+    expect(
+      submitCommand(state, {
+        type: "launch-drone",
+        playerId: 0,
+        tick: state.tick,
+        headquartersId: headquarters(state, 0)!.id,
+        tileX: 20,
+        tileY: 14,
+      }).ok,
+    ).toBe(true);
+    step(state);
+    expect(state.drones).toHaveLength(1);
+    expect(hashState(restore(serialize(state)))).toBe(hashState(state));
   });
 
   it("never counts as an Artillery spotter", () => {
