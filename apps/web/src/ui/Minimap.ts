@@ -249,6 +249,11 @@ export class Minimap {
         continue;
       }
       c.fillStyle = TEAM_COLORS[entity.owner];
+      if (entity.tunnel) {
+        c.strokeStyle = TEAM_COLORS[entity.owner];
+        c.strokeRect(x - 2, y - 2, 4, 4);
+        continue;
+      }
       if (building) {
         c.fillRect(x - 5, y - 5, 10, 10);
         c.strokeStyle = "#0b1410";

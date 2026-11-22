@@ -1,6 +1,7 @@
 import type { Entity, GameState, PlayerId, Point } from "@bac/shared";
 import { isBuilding, tileOf, footprintCovers } from "./buildings/occupancy";
-import { FOOTPRINT } from "@bac/content";
+import { DEFINITIONS, FOOTPRINT } from "@bac/content";
+import { battleDistance } from "./layers";
 import { isExplored } from "./systems/vision";
 import { inBuildArea } from "./buildings/placement";
 
@@ -40,6 +41,20 @@ export function canObserve(
   entity: Entity,
 ): boolean {
   if (entity.owner === player) return true;
+  if (entity.tunnel)
+    return state.entities.some(
+      (own) =>
+        own.owner === player &&
+        own.health > 0 &&
+        !!own.tunnel &&
+        battleDistance(own, entity) <= DEFINITIONS[own.kind].vision,
+    );
+  if (entity.kind === "tunnel-entrance") {
+    const connection = state.tunnels.find((t) =>
+      t.entrances.includes(entity.id),
+    );
+    if (connection && knownTunnel(state, player, connection)) return true;
+  }
   if (!isBuilding(entity)) return pointExplored(state, player, entity);
   const { tileX, tileY } = tileOf(entity),
     half = FOOTPRINT[entity.kind];
@@ -48,6 +63,19 @@ export function canObserve(
       if (footprintCovers(entity, x, y) && isExplored(state, player, x, y))
         return true;
   return false;
+}
+
+/** Discovering either entrance reveals the shared connection and its paired exit. */
+function knownTunnel(
+  state: Readonly<GameState>,
+  player: PlayerId,
+  t: GameState["tunnels"][number],
+): boolean {
+  return (
+    t.owner === player ||
+    pointExplored(state, player, t.route[0]!) ||
+    pointExplored(state, player, t.route.at(-1)!)
+  );
 }
 
 /**
@@ -123,12 +151,20 @@ export function observe(
         }
       : {}),
     entities,
+    tunnels: state.tunnels.filter((t) => knownTunnel(state, player, t)),
     mines: state.mines.filter(
       (m) => m.owner === player || inBuildArea(state, player, m.tileX, m.tileY),
     ),
     commands: state.commands.filter((c) => c.playerId === player),
     events: state.events.flatMap((e) => {
       if (e.owner === player) return [e];
+      if (e.tunnelId !== undefined) {
+        const source = state.entities.find((unit) => unit.id === e.entityId);
+        return source?.tunnel?.id === e.tunnelId &&
+          canObserve(state, player, source)
+          ? [e]
+          : [];
+      }
       const from = seen(e.from),
         to = seen(e.to);
       if (from && to) return [e];

@@ -40,7 +40,11 @@ function ringPresence(
   const limit = SUPPLY_DROP.radius * SUPPLY_DROP.radius;
   const present: [boolean, boolean] = [false, false];
   for (const entity of state.entities) {
-    if (entity.health <= 0 || DEFINITIONS[entity.kind].behavior !== "combat")
+    if (
+      entity.health <= 0 ||
+      entity.tunnel ||
+      DEFINITIONS[entity.kind].behavior !== "combat"
+    )
       continue;
     const dx = entity.x - centre.x,
       dy = entity.y - centre.y;
