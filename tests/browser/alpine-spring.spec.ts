@@ -134,6 +134,9 @@ test("boards Alpine Spring infantry from the real battlefield and unloads across
       path: testInfo.outputPath(file),
       style: "#paused-banner { visibility: hidden; }",
     });
+  await page.screenshot({
+    path: testInfo.outputPath("alpine-boarding-raw.png"),
+  });
   await captureBattlefield("alpine-boarding.png");
 
   const travel = await page.evaluate(
@@ -161,5 +164,8 @@ test("boards Alpine Spring infantry from the real battlefield and unloads across
   );
   expect(travel).toMatchObject({ terrain: 0, order: "idle" });
   expect(travel?.landingDistance).toBeLessThan(2 * TILE);
+  await page.screenshot({
+    path: testInfo.outputPath("alpine-landing-raw.png"),
+  });
   await captureBattlefield("alpine-landing.png");
 });

@@ -59,6 +59,7 @@ export function canObserve(
  *   inside that player's own build area. No new mine may be laid there, so
  *   this only shows mines from older snapshots, which building placement
  *   would otherwise detect.
+ * - Another player's Base Blast is kept only while its headquarters is seen.
  * - Only the player's own pending commands, credits, research and exploration
  *   are kept.
  * - The supply crate is a public objective: its tile, landing tick and so its
@@ -101,13 +102,13 @@ export function observe(
   const seen = (point: Point) => pointExplored(state, player, point);
   const car = state.cableCar;
   const journey = car?.journey;
+  const entities = state.entities.filter((e) => canObserve(state, player, e));
   return {
     ...state,
     map: {
       ...state.map,
       deposits: state.map.deposits.filter(seen),
     },
-    entities: state.entities.filter((e) => canObserve(state, player, e)),
     ...(car && journey
       ? {
           cableCar: {
@@ -121,6 +122,7 @@ export function observe(
           },
         }
       : {}),
+    entities,
     mines: state.mines.filter(
       (m) => m.owner === player || inBuildArea(state, player, m.tileX, m.tileY),
     ),
@@ -137,6 +139,11 @@ export function observe(
       if (to) return [{ ...bare, from: e.to, entityId: HIDDEN_SOURCE }];
       return [];
     }),
+    // A Base Blast is seen with its headquarters.
+    baseBlasts: state.baseBlasts.filter(
+      (b) =>
+        b.owner === player || entities.some((e) => e.id === b.headquartersId),
+    ),
     airstrikes: state.airstrikes.filter(
       (a) => a.owner === player || isExplored(state, player, a.tileX, a.tileY),
     ),
