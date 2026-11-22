@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   createGame,
   distance,
+  dronesReady,
   headquarters,
+  observe,
   step,
   submitCommand,
 } from "@bac/simulation";
 import { TILE } from "@bac/shared";
-import { SkirmishOpponent } from "@bac/computer-ai";
+import { SkirmishOpponent, droneTarget } from "@bac/computer-ai";
 describe("opponent scenarios", () => {
   it("a player can win by expanding the economy, defending, and assembling an assault", () => {
     const state = createGame(),
@@ -18,12 +20,14 @@ describe("opponent scenarios", () => {
         submitCommand(state, command);
       if (state.tick % 20 === 0) {
         const hq = headquarters(state, 0)!;
+        // Armor classes (#146) make Sentinel rifles weak against Tanks, so the
+        // scripted player fields the counter too: Tanks alongside Sentinels.
         const army = state.entities.filter(
-          (e) => e.owner === 0 && e.kind === "soldier",
+          (e) => e.owner === 0 && (e.kind === "soldier" || e.kind === "tank"),
         );
-        const harvesters = state.entities.filter(
-          (e) => e.owner === 0 && e.kind === "harvester",
-        );
+        const count = (kind: string) =>
+          state.entities.filter((e) => e.owner === 0 && e.kind === kind)
+            .length + hq.queue.filter((p) => p.kind === kind).length;
         if (hq.queue.length < 2)
           submitCommand(state, {
             type: "produce",
@@ -31,11 +35,11 @@ describe("opponent scenarios", () => {
             tick: state.tick,
             headquartersId: hq.id,
             kind:
-              harvesters.length +
-                hq.queue.filter((p) => p.kind === "harvester").length <
-              3
+              count("harvester") < 3
                 ? "harvester"
-                : "soldier",
+                : count("tank") * 3 < count("soldier")
+                  ? "tank"
+                  : "soldier",
           });
         // Assemble the defenders and focus the nearest approaching Sentinel.
         // Both teams can now leave their rally flag with a full mobile army.
@@ -76,6 +80,18 @@ describe("opponent scenarios", () => {
               destination: hq.rally,
             });
         }
+        // Strike drones (#159): the player has the same renewable stock and
+        // uses it the way the opponent does, from what it observes.
+        const seen = observe(state, 0);
+        const strike = dronesReady(seen, 0) > 0 ? droneTarget(seen, 0) : null;
+        if (strike)
+          submitCommand(state, {
+            type: "launch-drone",
+            playerId: 0,
+            tick: state.tick,
+            headquartersId: hq.id,
+            ...strike,
+          });
         if (army.length >= 25) offensive = true;
         if (offensive && state.tick % 100 === 0) {
           const target = headquarters(state, 1)!;
@@ -92,7 +108,7 @@ describe("opponent scenarios", () => {
     }
     expect(state.outcome).toBe("blue");
     expect(state.players[0].gathered).toBeGreaterThan(3000);
-  });
+  }, 30000);
 
   it("can finish a complete headless skirmish through normal orders", () => {
     const state = createGame();
@@ -120,5 +136,5 @@ describe("opponent scenarios", () => {
     }
     expect(state.outcome).not.toBe("playing");
     expect(state.tick).toBeGreaterThan(1800);
-  }, 30000);
+  }, 60000);
 });

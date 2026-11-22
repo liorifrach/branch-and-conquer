@@ -1,18 +1,24 @@
 /**
- * Player preferences remembered between visits. They only affect
- * presentation, never the simulation.
+ * Player preferences remembered between visits. They never change simulation
+ * outcomes: game speed only changes how fast real time feeds the fixed ticks.
  */
 export type PanSpeed = "slow" | "normal" | "fast";
+export type GameSpeed = "slow" | "normal" | "fast";
+export type TerrainStyle = "classic" | "realistic";
 
 export interface Settings {
   sound: boolean;
   /** Master volume from 0 to 100. */
   volume: number;
   panSpeed: PanSpeed;
+  gameSpeed: GameSpeed;
   showControlHints: boolean;
+  teamMarkers: boolean;
+  terrainStyle: TerrainStyle;
 }
 
 export const PAN_SPEEDS: readonly PanSpeed[] = ["slow", "normal", "fast"];
+export const TERRAIN_STYLES: readonly TerrainStyle[] = ["classic", "realistic"];
 
 /** Camera pan in world pixels per millisecond at zoom 1. */
 export const PAN_SPEED_FACTORS: Record<PanSpeed, number> = {
@@ -21,11 +27,26 @@ export const PAN_SPEED_FACTORS: Record<PanSpeed, number> = {
   fast: 0.85,
 };
 
+export const GAME_SPEEDS: readonly GameSpeed[] = ["slow", "normal", "fast"];
+
+/**
+ * Game time per real time. Each tick stays the same length of game time;
+ * a faster speed runs more ticks per real second.
+ */
+export const GAME_SPEED_FACTORS: Record<GameSpeed, number> = {
+  slow: 0.5,
+  normal: 1,
+  fast: 1.5,
+};
+
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   sound: true,
   volume: 80,
   panSpeed: "normal",
+  gameSpeed: "normal",
   showControlHints: true,
+  teamMarkers: false,
+  terrainStyle: "classic",
 };
 
 export const SETTINGS_KEY = "bac-settings";
@@ -52,11 +73,28 @@ export function parseSettings(
   const panSpeed = PAN_SPEEDS.includes(value.panSpeed as PanSpeed)
     ? (value.panSpeed as PanSpeed)
     : DEFAULT_SETTINGS.panSpeed;
+  const gameSpeed = GAME_SPEEDS.includes(value.gameSpeed as GameSpeed)
+    ? (value.gameSpeed as GameSpeed)
+    : DEFAULT_SETTINGS.gameSpeed;
   const showControlHints =
     typeof value.showControlHints === "boolean"
       ? value.showControlHints
       : DEFAULT_SETTINGS.showControlHints;
-  return { sound, volume, panSpeed, showControlHints };
+  const teamMarkers = value.teamMarkers === true;
+  const terrainStyle = TERRAIN_STYLES.includes(
+    value.terrainStyle as TerrainStyle,
+  )
+    ? (value.terrainStyle as TerrainStyle)
+    : DEFAULT_SETTINGS.terrainStyle;
+  return {
+    sound,
+    volume,
+    panSpeed,
+    gameSpeed,
+    showControlHints,
+    teamMarkers,
+    terrainStyle,
+  };
 }
 
 type Store = Pick<Storage, "getItem" | "setItem">;

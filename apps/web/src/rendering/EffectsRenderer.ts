@@ -1,11 +1,16 @@
 import type Phaser from "phaser";
 import type { EntityKind, GameState } from "@bac/shared";
-import { PRESENTATION } from "../art/presentation";
+import { altitudeOf, PRESENTATION } from "../art/presentation";
 import { view } from "../game/session";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { muzzle } from "./buildings";
 import { drawArtilleryShot } from "./artillery-shot";
+import { shooterLiftOf, targetLiftOf } from "./shot-height";
+import { drawDroneImpact } from "./drone-impact";
+import { drawRocketShot, ROCKET_LAUNCH_HEIGHT } from "./rocket-shot";
+import { drawGrenadeShot } from "./grenade-shot";
+import { SPLASH } from "@bac/content";
 
 const SHOT_LIFETIME = 8;
 const IMPACT_LIFETIME = 12;
@@ -28,7 +33,15 @@ export class EffectsRenderer {
    */
   private readonly kinds = new Map<number, EntityKind>();
 
-  render(state: GameState, g: Phaser.GameObjects.Graphics): void {
+  /**
+   * `interpolation` is how far the view is between the previous tick and this
+   * one (0..1), as for unit positions, so a moving effect does not jump.
+   */
+  render(
+    state: GameState,
+    g: Phaser.GameObjects.Graphics,
+    interpolation = 1,
+  ): void {
     const reduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
@@ -36,16 +49,54 @@ export class EffectsRenderer {
     // Tower and the Tank), so a balance change to damage does not change how a
     // unit's shots look or sound.
     for (const e of state.entities) this.kinds.set(e.id, e.kind);
+    const flyers = state.entities.some((e) => altitudeOf(e.kind) > 0);
     for (const event of state.events) {
       const age = state.tick - event.tick;
       const x = event.to.x * scale,
-        y = event.to.y * scale;
+        y =
+          event.to.y * scale -
+          targetLiftOf(event, this.kinds, state.entities, flyers);
       const shooter =
         event.type === "shot" ? this.kinds.get(event.entityId) : undefined;
+      const shooterLift = shooterLiftOf(event, this.kinds);
+      const rifle = event.hit && !PRESENTATION[event.hit.shooterKind].tracer;
       const artillery =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "artillery";
       const heavy =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "heavy";
+      if (event.type === "strike-drone-impact" && age < 20) {
+        // A drone blast: a hot core and a ring spreading over the 3 x 3 area.
+        const fade = (20 - age) / 20;
+        g.fillStyle(0xffd28a, 0.8 * fade);
+        g.fillCircle(x, y, reduced ? 22 : 12 + age * 1.6);
+        g.lineStyle(3, 0xff8f4a, fade);
+        g.strokeCircle(x, y, reduced ? 50 : 20 + age * 3);
+      }
+      if (event.type === "intercept" && age < SHOT_LIFETIME) {
+        // Rifle fire up at a drone: a short bright line to its flight height.
+        const fade = (SHOT_LIFETIME - age) / SHOT_LIFETIME;
+        g.lineStyle(1.6, 0xfff0bd, fade);
+        g.lineBetween(
+          event.from.x * scale,
+          event.from.y * scale - 8,
+          x,
+          y - 26,
+        );
+        g.fillStyle(0xffe5aa, fade);
+        g.fillCircle(x, y - 26, 2.5);
+      }
+      if (event.type === "drone-down" && age < 14) {
+        // Shot down: a small dark puff where it fell.
+        g.fillStyle(0x4b4f4c, (14 - age) / 18);
+        g.fillCircle(x, y - 26, reduced ? 9 : 5 + age * 0.6);
+      }
+      const rocket =
+        shooter !== undefined && PRESENTATION[shooter]?.tracer === "rocket";
+      const grenade =
+        shooter !== undefined && PRESENTATION[shooter]?.tracer === "grenade";
+      if (event.type === "drone-impact" || event.type === "drone-splash-hit") {
+        drawDroneImpact(g, event.type, x, y, age, reduced);
+      }
       if (event.type === "airstrike-impact" && age < 12) {
         g.fillStyle(0xffcf72, (12 - age) / 16);
         g.fillCircle(x, y, reduced ? 13 : 8 + age);
@@ -55,14 +106,37 @@ export class EffectsRenderer {
           ? muzzle(
               shooter,
               event.from.x * scale,
-              event.from.y * scale,
+              event.from.y * scale - shooterLift,
               Math.atan2(event.to.y - event.from.y, event.to.x - event.from.x),
             )
-          : null) ?? { x: event.from.x * scale, y: event.from.y * scale };
+          : null) ?? {
+          x: event.from.x * scale,
+          y: event.from.y * scale - shooterLift,
+        };
         const fromX = start.x,
           fromY = start.y;
         if (artillery) {
           drawArtilleryShot(g, { x: fromX, y: fromY }, { x, y }, age, reduced);
+        } else if (rocket) {
+          // The missile leaves the launcher on the soldier's shoulder. A shot
+          // is first drawn one tick after it fires, so the flight starts there.
+          drawRocketShot(
+            g,
+            { x: fromX, y: fromY - ROCKET_LAUNCH_HEIGHT },
+            { x, y },
+            age - 1 + interpolation,
+            reduced,
+          );
+        } else if (grenade) {
+          drawGrenadeShot(
+            g,
+            { x: fromX, y: fromY },
+            { x, y },
+            age,
+            (SPLASH[shooter]?.radius ?? 0) * scale,
+            event.owner,
+            reduced,
+          );
         } else if (heavy && age < SHOT_LIFETIME) {
           // A slow, heavy shot: a thick team-tinted trail with a bright core
           // that lingers, and a larger hit, so it reads apart from rifle fire.
@@ -78,7 +152,18 @@ export class EffectsRenderer {
           const progress = clamp(age / SHOT_LIFETIME, 0, 1),
             alpha = 1 - progress,
             beamColor = event.owner === 0 ? 0xe3f6cf : 0xffc89e;
-          if (reduced) {
+          if (rifle) {
+            // Hitscan rifles reach the target on the damage tick. The fading trail is a follow-through.
+            if (age < 3) {
+              const fade = 1 - age / 3;
+              g.lineStyle(1.6, beamColor, fade);
+              g.lineBetween(fromX, fromY, x, y - 10);
+              if (!reduced) {
+                g.fillStyle(0xffe5aa, fade);
+                g.fillCircle(fromX, fromY, 4);
+              }
+            }
+          } else if (reduced) {
             g.lineStyle(2, beamColor, alpha);
             g.lineBetween(fromX, fromY, x, y);
             g.fillStyle(0xfff3c4, alpha);
@@ -103,6 +188,9 @@ export class EffectsRenderer {
         }
         if (
           !artillery &&
+          !rocket &&
+          !grenade &&
+          !rifle &&
           !reduced &&
           age >= SHOT_LIFETIME &&
           age < SHOT_LIFETIME + IMPACT_LIFETIME
@@ -134,6 +222,29 @@ export class EffectsRenderer {
         g.fillRect(x - 3, y - 1 - (reduced ? 0 : age), 6, 2);
         g.fillRect(x - 1, y - 3 - (reduced ? 0 : age), 2, 6);
       }
+      if (event.type === "obstacle-cleared" && age < 18) {
+        const progress = age / 18;
+        const alpha = 1 - progress;
+        const radius = reduced ? 16 : 10 + progress * 24;
+        g.fillStyle(0xb7a789, alpha * 0.45);
+        g.fillCircle(x, y, radius);
+        g.lineStyle(2, 0xd4c29a, alpha * 0.75);
+        g.strokeCircle(x, y, radius * 0.85);
+        if (!reduced) {
+          for (let i = 0; i < 6; i++) {
+            const angle =
+              (event.entityId * 1.3 + i * (Math.PI / 3)) % (Math.PI * 2);
+            const dist = 6 + progress * 26;
+            g.fillStyle(i % 2 === 0 ? 0x8e8677 : 0xc5b79c, alpha * 0.9);
+            g.fillRect(
+              x + Math.cos(angle) * dist - 2,
+              y + Math.sin(angle) * dist - 2,
+              4,
+              4,
+            );
+          }
+        }
+      }
       if (event.type === "destroyed" && age < DESTRUCTION_LIFETIME) {
         const progress = age / DESTRUCTION_LIFETIME,
           alpha = 1 - progress;
@@ -161,12 +272,19 @@ export class EffectsRenderer {
         !view.paused &&
         (event.type === "shot" ||
           event.type === "destroyed" ||
-          event.type === "produced")
+          event.type === "produced" ||
+          event.type === "strike-drone-impact" ||
+          event.type === "intercept")
       )
         sound(
-          event.type === "shot" && (heavy || artillery)
-            ? "heavy-shot"
-            : event.type,
+          event.type === "strike-drone-impact"
+            ? "destroyed"
+            : event.type === "intercept"
+              ? "shot"
+              : event.type === "shot" &&
+                  (heavy || artillery || rocket || grenade)
+                ? "heavy-shot"
+                : event.type,
         );
     }
     // step() has finished every tick before state.tick when rendering begins.

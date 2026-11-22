@@ -1,8 +1,41 @@
-import type { EntityKind, UnitDefinition } from "@bac/shared";
+import type { TargetRule } from "./targets";
+import { TILE, type EntityKind, type UnitDefinition } from "@bac/shared";
+import { ARMOR_CLASSES, DAMAGE_PERCENT, WEAPON_CLASSES } from "./damage";
+import { HARVEST_AMOUNT } from "./rules";
+import type { SplashProfile } from "./splash";
+
+/** A blast needs a positive whole radius and a weapon to fire it. */
+export function validateSplash(
+  definitions: Record<EntityKind, UnitDefinition>,
+  splash: Partial<Record<EntityKind, SplashProfile>>,
+): void {
+  for (const [kind, profile] of Object.entries(splash)) {
+    const radius = profile?.radius;
+    if (typeof radius !== "number" || !Number.isInteger(radius) || radius <= 0)
+      throw new Error(`Invalid ${kind} splash: expected a positive integer`);
+    if (!(kind in definitions) || definitions[kind as EntityKind].damage <= 0)
+      throw new Error(`Invalid ${kind} splash: the kind has no weapon`);
+  }
+}
+
+/** The farthest a point can be from the centre of the tile it stands on. */
+const HALF_TILE_DIAGONAL = Math.ceil((TILE * Math.SQRT2) / 2);
 
 export function validateDefinitions(
   definitions: Record<EntityKind, UnitDefinition>,
+  table: typeof DAMAGE_PERCENT = DAMAGE_PERCENT,
 ): void {
+  // A target is observed when the tile it stands on is explored, and a
+  // weapon reaches a target's edge. A unit can stand anywhere on its tile, up
+  // to half a tile's diagonal from the tile's centre, so sight of at least
+  // range + the largest unit radius + that half diagonal always covers it.
+  const largestUnit = Math.max(
+    0,
+    ...Object.values(definitions)
+      .filter((d) => d.category === "unit")
+      .map((d) => d.radius),
+  );
+  validateDamageTable(table);
   for (const [kind, definition] of Object.entries(definitions)) {
     for (const key of [
       "health",
@@ -13,6 +46,7 @@ export function validateDefinitions(
       "damage",
       "range",
       "cooldown",
+      "vision",
       "shield",
     ] as const) {
       const value = definition[key];
@@ -33,9 +67,14 @@ export function validateDefinitions(
       definition.health <= 0 ||
       definition.radius <= 0 ||
       !["unit", "building"].includes(definition.category) ||
-      !["combat", "harvest", "stationary", "defense"].includes(
-        definition.behavior,
-      )
+      ![
+        "combat",
+        "harvest",
+        "stationary",
+        "defense",
+        "clear",
+        "intercept",
+      ].includes(definition.behavior)
     )
       throw new Error(`Invalid ${kind} definition`);
     if (
@@ -55,5 +94,108 @@ export function validateDefinitions(
       (definition.cooldown < 1 || definition.range < 1)
     )
       throw new Error(`Invalid ${kind} weapon`);
+    const layers = ["ground", "air"];
+    if (definition.layer !== undefined && !layers.includes(definition.layer))
+      throw new Error(`Invalid ${kind}.layer`);
+    if (definition.layer === "air" && definition.category !== "unit")
+      throw new Error(`Invalid ${kind} layer: only units can fly`);
+    if (
+      definition.targets !== undefined &&
+      (!Array.isArray(definition.targets) ||
+        new Set(definition.targets).size !== definition.targets.length ||
+        definition.targets.some((layer) => !layers.includes(layer)) ||
+        (definition.damage > 0 && definition.targets.length === 0))
+    )
+      throw new Error(`Invalid ${kind}.targets`);
+    if (
+      definition.evadesAirstrikes !== undefined &&
+      typeof definition.evadesAirstrikes !== "boolean"
+    )
+      throw new Error(`Invalid ${kind}.evadesAirstrikes`);
+    if (definition.vision < 1)
+      throw new Error(`Invalid ${kind}.vision: expected a positive sight`);
+    const sight = definition.range + largestUnit + HALF_TILE_DIAGONAL;
+    if (
+      definition.needsSpotter !== undefined &&
+      (typeof definition.needsSpotter !== "boolean" || definition.damage <= 0)
+    )
+      throw new Error(`Invalid ${kind}.needsSpotter`);
+    if (
+      definition.damage > 0 &&
+      !definition.needsSpotter &&
+      definition.vision < sight
+    )
+      throw new Error(
+        `Invalid ${kind}.vision: must see any unit its weapon can reach`,
+      );
+    validateCargo(kind, definition);
+    validateClasses(kind, definition);
   }
+}
+
+/** Target rules need a weapon, a reason, and automatic targets the unit may also be ordered to attack. */
+export function validateTargetRules(
+  definitions: Record<EntityKind, UnitDefinition>,
+  rules: Partial<Record<EntityKind, TargetRule>>,
+): void {
+  for (const [kind, rule] of Object.entries(rules)) {
+    if (!rule) continue;
+    if (!(kind in definitions) || definitions[kind as EntityKind].damage <= 0)
+      throw new Error(`Invalid ${kind} target rule: the kind has no weapon`);
+    if (
+      !rule.reason ||
+      !rule.ordered.length ||
+      rule.automatic.some((target) => !rule.ordered.includes(target))
+    )
+      throw new Error(`Invalid ${kind} target rule`);
+  }
+}
+
+/** Every weapon and armor pair needs a positive integer percentage. */
+function validateDamageTable(table: typeof DAMAGE_PERCENT): void {
+  for (const weapon of WEAPON_CLASSES)
+    for (const armor of ARMOR_CLASSES) {
+      const percent: unknown = table[weapon]?.[armor];
+      if (
+        typeof percent !== "number" ||
+        !Number.isSafeInteger(percent) ||
+        percent <= 0
+      )
+        throw new Error(
+          `Invalid damage percent for ${weapon} against ${armor}: expected a positive integer`,
+        );
+    }
+}
+
+/** A known armor class, and a known weapon class exactly when armed. */
+function validateClasses(kind: string, definition: UnitDefinition): void {
+  if (!(ARMOR_CLASSES as readonly unknown[]).includes(definition.armor))
+    throw new Error(`Invalid ${kind}.armor: expected a known armor class`);
+  const weapon: unknown = definition.weapon;
+  if (definition.damage > 0) {
+    if (!(WEAPON_CLASSES as readonly unknown[]).includes(weapon))
+      throw new Error(`Invalid ${kind}.weapon: expected a known weapon class`);
+  } else if (weapon !== null)
+    throw new Error(`Invalid ${kind}.weapon: an unarmed piece has no weapon`);
+}
+
+/**
+ * Only a harvesting unit carries cargo, in whole loads of HARVEST_AMOUNT, so
+ * a full Harvester always holds exactly its capacity.
+ */
+function validateCargo(kind: string, definition: UnitDefinition): void {
+  const capacity = definition.cargoCapacity;
+  if (capacity === undefined) return;
+  if (definition.behavior !== "harvest")
+    throw new Error(
+      `Invalid ${kind}.cargoCapacity: only harvesters carry cargo`,
+    );
+  if (
+    !Number.isSafeInteger(capacity) ||
+    capacity <= 0 ||
+    capacity % HARVEST_AMOUNT !== 0
+  )
+    throw new Error(
+      `Invalid ${kind}.cargoCapacity: expected a positive multiple of ${HARVEST_AMOUNT}`,
+    );
 }

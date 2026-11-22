@@ -1,16 +1,28 @@
+import { orderTargetCheck } from "../target-rules";
 import { type Entity, type GameCommand, type GameState } from "@bac/shared";
-import { DEFINITIONS, POPULATION_LIMIT, QUEUE_LIMIT } from "@bac/content";
-import { escortTarget, headquarters } from "../entities";
+import {
+  canAttack,
+  DEFINITIONS,
+  POPULATION_LIMIT,
+  producerKindOf,
+  QUEUE_LIMIT,
+} from "@bac/content";
+import { escortTarget } from "../entities";
+import { producerOf, queuedUnits } from "./producers";
 import { setOrder } from "../orders";
 import { applyMoveOrders } from "./move-orders";
+import { applyPatrol } from "./patrol";
 import { applyRally } from "./rally";
 import { productionRefund } from "../systems/production";
 import { placeMine } from "../systems/mines";
 
 import { scheduleAirstrike } from "../systems/airstrikes";
+import { launchDrone } from "../systems/drones";
 import { cancelBuilding, placeBuilding } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
+import { canTarget } from "../targeting";
 import { startRepair } from "../buildings/repair";
+import { startResearch } from "../research";
 import { sellEntities } from "./sell";
 import { applyReturnCargo } from "./return-cargo";
 
@@ -18,6 +30,8 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "place-mine")
     return placeMine(state, command.playerId, command.sentinelId);
   if (command.type === "airstrike") return scheduleAirstrike(state, command);
+  if (command.type === "launch-drone") return launchDrone(state, command);
+  if (command.type === "research") return startResearch(state, command);
   if (command.type === "set-rally") return applyRally(state, command);
   if (command.type === "build") return placeBuilding(state, command);
   if (command.type === "cancel-build") return cancelBuilding(state, command);
@@ -26,8 +40,9 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "return-cargo")
     return applyReturnCargo(state, command.playerId, command.harvesterId);
   if (command.type === "produce" || command.type === "cancel") {
-    const hq = headquarters(state, command.playerId);
-    if (!hq || hq.id !== command.headquartersId) return;
+    // A headquarters or a port (the field keeps its old name for saved games).
+    const hq = producerOf(state, command.playerId, command.headquartersId);
+    if (!hq) return;
     if (command.type === "cancel") {
       const index =
         command.productionId === undefined
@@ -39,13 +54,14 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       return;
     }
     const def = DEFINITIONS[command.kind];
+    if (producerKindOf(command.kind) !== hq.kind) return;
     const population = state.entities.filter(
       (e) => e.owner === command.playerId && isUnit(e),
     ).length;
     if (
       state.players[command.playerId].credits < def.cost ||
       hq.queue.length >= QUEUE_LIMIT ||
-      population + hq.queue.length >= POPULATION_LIMIT
+      population + queuedUnits(state, command.playerId) >= POPULATION_LIMIT
     )
       return;
     state.players[command.playerId].credits -= def.cost;
@@ -69,21 +85,40 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     );
   if (command.type === "move" || command.type === "attack-move")
     return applyMoveOrders(state, command, entities);
+  if (command.type === "patrol")
+    return applyPatrol(state, entities, command.destination);
   for (const entity of entities) {
     switch (command.type) {
       case "stop":
         setOrder(entity, { type: "idle" });
         break;
-      case "attack":
-        if (DEFINITIONS[entity.kind].damage > 0)
+      case "attack": {
+        const target = state.entities.find((e) => e.id === command.targetId);
+        // The layer rule (#131) and a restricted weapon's target rule both
+        // have to allow the target.
+        if (
+          canAttack(entity.kind) &&
+          (!target ||
+            (canTarget(entity, target) &&
+              orderTargetCheck(entity.kind, target.kind).ok))
+        )
           setOrder(entity, { type: "attack", targetId: command.targetId });
         break;
+      }
       case "escort":
         setOrder(entity, { type: "escort", targetId: command.targetId });
         break;
       case "harvest":
         if (DEFINITIONS[entity.kind].behavior === "harvest")
           setOrder(entity, { type: "harvest", depositId: command.depositId });
+        break;
+      case "clear-obstacle":
+        if (DEFINITIONS[entity.kind].behavior === "clear")
+          setOrder(entity, {
+            type: "clear",
+            tileX: command.tileX,
+            tileY: command.tileY,
+          });
         break;
     }
   }

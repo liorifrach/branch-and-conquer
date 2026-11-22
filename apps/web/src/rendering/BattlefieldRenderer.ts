@@ -1,49 +1,104 @@
 import type Phaser from "phaser";
-import type { Point } from "@bac/shared";
 import type { BattlefieldInput } from "../input/BattlefieldInput";
-import { view } from "../game/session";
+import { observed, view } from "../game/session";
 import { createEntityTextures, createGround } from "../art";
+import type { PreviousPosition } from "./sentinel-stride";
+import { HealthOverlay } from "./HealthOverlay";
 import { EntityRenderer } from "./EntityRenderer";
 import { EffectsRenderer } from "./EffectsRenderer";
+import { DeliveryEffects } from "./DeliveryEffects";
+import { SmokeTracker, drawSmoke } from "./smoke";
 import { RallyRenderer } from "./RallyRenderer";
 import { drawMines } from "./mines";
+import { drawSupplyDrop } from "./supply-drop";
 import { drawAirstrikes } from "./airstrikes";
+import { DroneSprites } from "./drones";
 import { TerrainRenderer } from "./TerrainRenderer";
+import { ShroudRenderer } from "./ShroudRenderer";
+import { SceneryRenderer, drawnScenery, scenerySmoke } from "./scenery";
 import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
-import { WORLD_TO_SCREEN as scale } from "./metrics";
+import { hoveredClearTile, targetingClearObstacle } from "../input/clearing";
+import { isClearableTile } from "@bac/simulation";
+import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
+import { targetingAirstrike } from "../input/airstrike";
+import { targetingDrone } from "../input/drone";
+import { onSettingsChange, settings, type TerrainStyle } from "../settings";
+import {
+  drawEnemyHoverRing,
+  drawRangeRings,
+  enemyHoverRangeRing,
+  rangeRings,
+} from "./range-rings";
 export class BattlefieldRenderer {
   private ground: Phaser.GameObjects.Image;
+  private terrainStyle: TerrainStyle;
   private readonly overlays: Phaser.GameObjects.Graphics;
   /** Drawn on the ground, under units and terrain objects (heal auras). */
   private readonly groundMarks: Phaser.GameObjects.Graphics;
-  private readonly entities: EntityRenderer;
+  readonly entities: EntityRenderer;
+  private readonly health: HealthOverlay;
   private readonly terrain: TerrainRenderer;
+  private readonly shroud: ShroudRenderer;
   private readonly effects = new EffectsRenderer();
+  private readonly deliveries: DeliveryEffects;
+  private readonly smoke = new SmokeTracker();
   private readonly rally = new RallyRenderer();
+  private readonly drones: DroneSprites;
+  private readonly scenery: SceneryRenderer;
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
-    createGround(scene, view.state.map, view.state.seed);
-    this.ground = scene.add
-      .image(0, 0, "battlefield")
-      .setOrigin(0)
-      .setDepth(-1);
-    this.terrain = new TerrainRenderer(scene, view.state.map, view.state.seed);
+    this.terrainStyle = settings().terrainStyle;
+    this.ground = createGround(
+      scene,
+      view.state.map,
+      view.state.seed,
+      this.terrainStyle,
+    );
+    this.terrain = new TerrainRenderer(
+      scene,
+      view.state.map,
+      view.state.seed,
+      this.terrainStyle,
+    );
+    this.shroud = new ShroudRenderer(scene);
     this.overlays = scene.add.graphics().setDepth(10000);
     this.groundMarks = scene.add.graphics().setDepth(-0.5);
+    this.scenery = new SceneryRenderer(scene);
     this.entities = new EntityRenderer(scene);
+    this.deliveries = new DeliveryEffects(scene);
+    this.health = new HealthOverlay(scene);
+    this.drones = new DroneSprites(scene);
+    const stop = onSettingsChange((next) => {
+      if (next.terrainStyle === this.terrainStyle) return;
+      this.terrainStyle = next.terrainStyle;
+      this.rebuildTerrain();
+    });
+    scene.events.once("shutdown", stop);
   }
   render(
-    previousPositions: ReadonlyMap<number, Point>,
+    previousPositions: ReadonlyMap<number, PreviousPosition>,
     interpolation: number,
-    feedback: Pick<BattlefieldInput, "box" | "marker">,
+    feedback: Pick<BattlefieldInput, "box" | "marker" | "hoveredEnemy">,
   ): void {
-    const state = view.state,
+    // Only what the player has explored is drawn; see `observed`.
+    const state = observed(),
       g = this.overlays;
     g.clear();
     this.groundMarks.clear();
+    // Scenery is part of the ground, under every mark and unit (#315).
+    this.scenery.render(state);
     view.selected = view.selected.filter((id) =>
       state.entities.some((e) => e.id === id),
+    );
+    // Smoke goes first, so team, selection and target markers stay on top.
+    this.smoke.update(state);
+    drawSmoke(
+      g,
+      this.groundMarks,
+      [...this.smoke.active(), ...scenerySmoke(drawnScenery(), state.tick)],
+      state.tick,
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     );
     this.entities.render(
       state,
@@ -52,8 +107,10 @@ export class BattlefieldRenderer {
       interpolation,
       g,
       this.groundMarks,
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     );
     this.terrain.render(state);
+    this.shroud.render(state);
     for (const deposit of state.map.deposits) {
       const x = deposit.x * scale,
         y = deposit.y * scale;
@@ -68,8 +125,50 @@ export class BattlefieldRenderer {
       );
     }
     drawMines(g, state.mines);
+    drawSupplyDrop(g, state);
     const placing = placingBuilding();
     if (placing) drawPlacementPreview(g, state, placing, hoveredTile());
+    if (targetingClearObstacle()) {
+      const hover = hoveredClearTile();
+      if (hover) {
+        const valid = isClearableTile(state, hover.tileX, hover.tileY);
+        const px = hover.tileX * TILE_PIXELS;
+        const py = hover.tileY * TILE_PIXELS;
+        g.fillStyle(valid ? 0x82e09b : 0xf0786c, 0.25);
+        g.fillRect(px, py, TILE_PIXELS, TILE_PIXELS);
+        g.lineStyle(2, valid ? 0x9cf0b2 : 0xf78c80, 0.9);
+        g.strokeRect(px + 1, py + 1, TILE_PIXELS - 2, TILE_PIXELS - 2);
+      }
+    }
+    drawRangeRings(
+      g,
+      rangeRings(
+        state.entities.filter((e) => view.selected.includes(e.id)),
+        {
+          hidden: !!placing || targetingAirstrike() || targetingDrone(),
+          position: (e) => {
+            const previous = previousPositions.get(e.id) ?? e;
+            return {
+              x: previous.x + (e.x - previous.x) * interpolation,
+              y: previous.y + (e.y - previous.y) * interpolation,
+            };
+          },
+        },
+      ),
+    );
+    drawEnemyHoverRing(
+      g,
+      enemyHoverRangeRing(feedback.hoveredEnemy(), {
+        hidden: !!placing || targetingAirstrike() || targetingDrone(),
+        position: (e) => {
+          const previous = previousPositions.get(e.id) ?? e;
+          return {
+            x: previous.x + (e.x - previous.x) * interpolation,
+            y: previous.y + (e.y - previous.y) * interpolation,
+          };
+        },
+      }),
+    );
     this.rally.render(g);
     if (feedback.box) {
       g.fillStyle(0xbad787, 0.12);
@@ -104,19 +203,35 @@ export class BattlefieldRenderer {
         feedback.marker.y + 4,
       );
     }
-    this.effects.render(state, g);
+    this.health.render(state, previousPositions, interpolation, g);
+    this.effects.render(state, g, interpolation);
+    this.deliveries.render(state, g, interpolation);
     drawAirstrikes(g, state, interpolation);
+    this.drones.render(g, state, interpolation);
   }
-  reset(): void {
-    this.entities.reset();
-    this.effects.reset();
+  private rebuildTerrain(): void {
     this.ground.destroy();
     this.scene.textures.remove("battlefield");
-    createGround(this.scene, view.state.map, view.state.seed);
-    this.ground = this.scene.add
-      .image(0, 0, "battlefield")
-      .setOrigin(0)
-      .setDepth(-1);
-    this.terrain.reset(view.state.map, view.state.seed);
+    this.ground = createGround(
+      this.scene,
+      view.state.map,
+      view.state.seed,
+      this.terrainStyle,
+    );
+    this.terrain.reset(view.state.map, view.state.seed, this.terrainStyle);
+    this.terrain.render(observed());
+  }
+
+  reset(): void {
+    this.entities.reset();
+    this.drones.reset();
+    this.shroud.reset();
+    this.health.reset();
+    this.effects.reset();
+    this.deliveries.reset();
+    this.smoke.reset();
+    this.scenery.reset();
+    this.terrainStyle = settings().terrainStyle;
+    this.rebuildTerrain();
   }
 }

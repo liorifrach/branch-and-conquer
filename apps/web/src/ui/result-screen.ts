@@ -1,15 +1,20 @@
 import type { GameState } from "@bac/shared";
+import { survivalResult } from "./survival";
 import { view } from "../game/session";
 import { $ } from "./dom";
 import { matchSummary, SUMMARY_ROWS } from "./match-summary";
+import { personalBestsBlock, showPersonalBests } from "./personal-bests";
 
-/** The end-of-match card: outcome, match time and a You vs Red comparison. */
+/**
+ * The end-of-match card: outcome, match time, a You vs Red comparison and the
+ * personal bests remembered in this browser.
+ */
 export function resultScreen(): string {
   const rows = SUMMARY_ROWS.map(
     ({ key, label }) =>
       `<tr><th scope="row">${label}</th><td id="result-you-${key}">0</td><td id="result-red-${key}">0</td></tr>`,
   ).join("");
-  return `<div id="result-screen" class="screen-overlay" hidden><section class="start-card"><span class="eyebrow">SKIRMISH COMPLETE</span><h2 id="result-title">Victory.</h2><p id="result-description"></p><p class="result-time">Match time <strong id="result-time">00:00</strong></p><table class="result-summary"><caption>Match summary</caption><thead><tr><td></td><th scope="col">You (Blue)</th><th scope="col">Red</th></tr></thead><tbody>${rows}</tbody></table><button id="restart" class="primary-button">Play again <span>↗</span></button><button id="inspect-battlefield" class="secondary-button result-menu" type="button">Inspect battlefield</button><button id="result-menu" class="secondary-button result-menu">Main menu</button></section></div>`;
+  return `<div id="result-screen" class="screen-overlay" hidden><section class="start-card"><span id="result-eyebrow" class="eyebrow">SKIRMISH COMPLETE</span><h2 id="result-title">Victory.</h2><p id="result-description"></p><p class="result-time">Match time <strong id="result-time">00:00</strong></p><table class="result-summary"><caption>Match summary</caption><thead><tr><td></td><th scope="col">You (Blue)</th><th scope="col">Red</th></tr></thead><tbody>${rows}</tbody></table>${personalBestsBlock()}<button id="restart" class="primary-button">Play again <span>↗</span></button><button id="inspect-battlefield" class="secondary-button result-menu" type="button">Inspect battlefield</button><button id="result-menu" class="secondary-button result-menu">Main menu</button></section></div>`;
 }
 
 export function bindResultInspection(): void {
@@ -61,10 +66,21 @@ export function showResult(state: GameState): void {
       : state.outcome === "draw"
         ? "Both headquarters were destroyed."
         : "Your headquarters was destroyed. Regroup and try another approach.";
+  const survival = survivalResult(state);
+  if (survival) $("result-description").textContent = survival;
+  // One heading per mode; a tutorial-origin match is practice (#297).
+  $("result-eyebrow").textContent = survival
+    ? "SURVIVAL COMPLETE"
+    : view.practice
+      ? "PRACTICE MATCH COMPLETE"
+      : "SKIRMISH COMPLETE";
+  // Personal bests compare skirmishes only; survival is not recorded (#140).
+  $("result-bests").hidden = !!survival;
   const summary = matchSummary(state);
   $("result-time").textContent = summary.time;
   for (const row of summary.rows) {
     $(`result-you-${row.key}`).textContent = row.you.toLocaleString();
     $(`result-red-${row.key}`).textContent = row.red.toLocaleString();
   }
+  showPersonalBests(state);
 }

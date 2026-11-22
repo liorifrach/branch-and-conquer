@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFINITIONS, UNIT_KINDS, tileCenter } from "@bac/content";
+import { DEFINITIONS, UNIT_KINDS, domainOf, tileCenter } from "@bac/content";
 import {
   createGame,
   distance,
@@ -28,16 +28,28 @@ const CLICK = tileCenter(16, 8);
 /** How close to its own destination a unit in a crowd may settle. */
 const CROWD_REACH = 3 * TILE;
 /** Every unit kind that walks on the ground, including kinds added later. */
-const MOBILE_KINDS = UNIT_KINDS.filter((kind) =>
-  ["combat", "harvest"].includes(DEFINITIONS[kind].behavior),
+const MOBILE_KINDS = UNIT_KINDS.filter(
+  (kind) =>
+    ["combat", "harvest"].includes(DEFINITIONS[kind].behavior) &&
+    domainOf(kind) === "ground",
 );
 
 type Travel = "move" | "attack-move";
 
-/** A match with only the two headquarters, so no starting unit interferes. */
+/**
+ * A match with only the two headquarters, so no starting unit interferes.
+ * The scenarios use tiles 4 to 30 on both axes. They are made open, level
+ * ground, so the tests pin crowd behavior and not one battlefield's art.
+ */
 function emptyMatch(): GameState {
   const state = createGame();
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
+  const { map } = state;
+  for (let y = 4; y <= 30; y++)
+    for (let x = 4; x <= 30; x++) {
+      map.terrain[y * map.width + x] = 0;
+      if (map.elevation) map.elevation[y * map.width + x] = 0;
+    }
   // Idle Artillery reach the enemy headquarters from almost anywhere on the
   // map. Keep it standing so the match cannot end during a scenario.
   for (const hq of state.entities) hq.health = hq.maxHealth = 1_000_000;
@@ -88,7 +100,10 @@ function send(
   return destinations;
 }
 
-/** Every unit has ended its order, stands still, and is near its destination. */
+/**
+ * Every unit has ended its order, stands still without turning, and is near
+ * its destination.
+ */
 function expectSettled(
   state: GameState,
   units: Entity[],
@@ -97,9 +112,9 @@ function expectSettled(
   expect(
     units.filter((unit) => unit.order.type !== "idle").map((unit) => unit.id),
   ).toEqual([]);
-  const before = units.map((unit) => [unit.x, unit.y]);
+  const before = units.map((unit) => [unit.x, unit.y, unit.facing]);
   advance(state, 40);
-  expect(units.map((unit) => [unit.x, unit.y])).toEqual(before);
+  expect(units.map((unit) => [unit.x, unit.y, unit.facing])).toEqual(before);
   for (const unit of units)
     expect(distance(unit, destinations.get(unit.id)!)).toBeLessThanOrEqual(
       CROWD_REACH,
@@ -111,10 +126,17 @@ function secondWave(
   kind: UnitKind,
   size: number,
   type: Travel = "move",
+  owner: PlayerId = 0,
 ): { state: GameState; units: Entity[]; destinations: Map<number, Point> } {
   const state = emptyMatch();
-  const first = spawnRows(state, kind, size, 16);
-  const second = spawnRows(state, kind, size, 18 + 2 * Math.ceil(size / 11));
+  const first = spawnRows(state, kind, size, 16, owner);
+  const second = spawnRows(
+    state,
+    kind,
+    size,
+    18 + 2 * Math.ceil(size / 11),
+    owner,
+  );
   const destinations = send(state, first, type);
   advance(state, 800);
   for (const [id, point] of send(state, second, type))
