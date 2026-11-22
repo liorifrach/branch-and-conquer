@@ -63,6 +63,7 @@ export type BattleEvent = {
         | "drone-splash-hit"
         | "heal"
         | "heal-pulse"
+        | "base-blast"
         | "clear-unreachable"
         | "obstacle-cleared";
     }
@@ -106,6 +107,17 @@ export function isDifficulty(value: unknown): value is Difficulty {
 }
 
 /**
+ * A player's once-per-match Base Blast. It stays in the state after it
+ * detonates, so a player who used it can't start another.
+ */
+export interface BaseBlast {
+  owner: PlayerId;
+  headquartersId: number;
+  /** Tick of the command that started the charge. */
+  startTick: number;
+}
+
+/**
  * An announced or landed supply crate. `holder` is the side that alone has
  * combat units within the capture radius, and `progress` counts its
  * consecutive holding ticks.
@@ -146,6 +158,7 @@ export interface ReconFlight {
 
 export interface GameState {
   airstrikes: AirstrikeFlight[];
+  baseBlasts: BaseBlast[];
   drones: DroneFlight[];
   recons: ReconFlight[];
   mines: CrystalMine[];

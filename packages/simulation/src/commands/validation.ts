@@ -20,6 +20,7 @@ import { isProducer, queuedUnits } from "./producers";
 import { availableCredits } from "./available-credits";
 import { validateMine } from "../systems/mines";
 import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
+import { baseBlastAvailability } from "../systems/base-blast";
 import { droneAvailability, droneTargetExplored } from "../systems/drones";
 import { reconAvailability, validRoute } from "../systems/recon";
 import { escortTarget } from "../entities";
@@ -51,6 +52,7 @@ export function validateCommand(
     "launch-drone": ["headquartersId", "tileX", "tileY"],
     "launch-recon": ["headquartersId", "route"],
     research: ["headquartersId", "upgrade"],
+    "base-blast": ["headquartersId"],
     cancel: ["headquartersId", "productionId"],
     build: ["buildingKind", "tileX", "tileY"],
     "cancel-build": ["buildingId"],
@@ -123,6 +125,8 @@ export function validateCommand(
   }
   if (c.type === "research")
     return researchCheck(state, c.playerId, c.headquartersId, c.upgrade);
+  if (c.type === "base-blast")
+    return baseBlastAvailability(state, c.playerId, c.headquartersId);
   if (c.type === "set-rally") return validateRally(state, c);
   if (c.type === "build")
     return placementCheck(state, c.playerId, c.buildingKind, c.tileX, c.tileY);

@@ -2,6 +2,9 @@ import { TICKS_PER_SECOND, TILE } from "@bac/shared";
 import {
   AIRSTRIKE_COST,
   AIRSTRIKE_DAMAGE,
+  BASE_BLAST_CHARGE_TICKS,
+  BASE_BLAST_DAMAGE,
+  BASE_BLAST_RADIUS,
   DEFINITIONS,
   DRONE_CENTER_DAMAGE,
   DRONE_EDGE_DAMAGE,
@@ -56,6 +59,7 @@ export function helpDialog(): string {
       <dt>Building → Repair</dt><dd>Select a damaged building to repair it. The price is proportional to the damage (a full repair costs half the building's price); health returns over 10 seconds while it keeps fighting, and the same building can be repaired again 30 seconds after a repair starts. Headquarters cannot be repaired.</dd>
       <dt>Sell</dt><dd>Sell selected units and buildings within 8 tiles of your headquarters for half their price, scaled by remaining health and shield. Crystals a Harvester carries are lost. The headquarters, sites under construction and buildings being repaired cannot be sold.</dd>
       <dt>Headquarters → Airstrike</dt><dd>Click the center of a row of three tiles to spend ${AIRSTRIKE_COST} credits. A plane flies across the map and drops missiles in sequence. Each hit deals ${AIRSTRIKE_DAMAGE} damage to friendly and enemy units and buildings on that tile (headquarters are not damaged; Aircraft fly clear of the missiles). Right click or Escape cancels targeting.</dd>
+      <dt>Headquarters → Base Blast</dt><dd>Once per match, for a base under siege: click twice to confirm. A red zone of ${BASE_BLAST_RADIUS / TILE} tiles around your headquarters charges for ${BASE_BLAST_CHARGE_TICKS / TICKS_PER_SECOND} seconds, then every unit in it, yours too, takes ${BASE_BLAST_DAMAGE} damage. Buildings are not hurt. The headquarters loses a quarter of its health, and the enemy can retreat while it charges. The computer fires its own when you besiege its base: pull back from its red zone.</dd>
       <dt>Headquarters → Strike drone</dt><dd>Click a tile you have explored to launch a drone from your headquarters. You start with ${DRONE_START_STOCK}, earn ${DRONE_RENEW_TICKS === 60 * TICKS_PER_SECOND ? "one a minute" : `one every ${DRONE_RENEW_TICKS / TICKS_PER_SECOND / 60} minutes`} and hold up to ${DRONE_MAX_STOCK}; they cost no credits. It flies there in a few seconds and explodes: ${DRONE_CENTER_DAMAGE} damage on the target tile and ${DRONE_EDGE_DAMAGE} on the eight around it, to friendly and enemy units and buildings alike (headquarters and Aircraft are not damaged). Both sides see the target marker while it flies, and rifles (Sentinels, Medics, Turrets) in range can shoot it down. Right click or Escape cancels targeting.</dd>
       <dt>Headquarters → Recon drone</dt><dd>Spend ${RECON_COST} credits, then click 2–4 waypoints and press Enter (the fourth launches at once; Backspace removes the last, right click or Escape cancels). The drone flies the route once, for up to ${RECON_ENDURANCE_TICKS / TICKS_PER_SECOND} seconds, and shows enemies near it through the fog while it flies. It explores nothing: they disappear again once it moves on. Rifles that can aim at the air (Sentinels, Medics, Turrets) shoot it down; one recon drone per side flies at a time.</dd>
       <dt>Headquarters → Sentinel Weapons</dt><dd>Spend 150 credits once to research it in 30 seconds alongside production. When it finishes, your Sentinels and Shielded Sentinels deal 16 damage per shot instead of 13. Select one of your units to see its damage.</dd>
