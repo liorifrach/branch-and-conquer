@@ -25,6 +25,7 @@ import { canTarget } from "../targeting";
 import { startRepair } from "../buildings/repair";
 import { startResearch } from "../research";
 import { sellEntities } from "./sell";
+import { startUnitUpgrades } from "./unit-upgrade";
 import { applyReturnCargo } from "./return-cargo";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
@@ -39,6 +40,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "cancel-build") return cancelBuilding(state, command);
   if (command.type === "repair") return startRepair(state, command);
   if (command.type === "sell") return sellEntities(state, command);
+  if (command.type === "upgrade-unit") return startUnitUpgrades(state, command);
   if (command.type === "return-cargo")
     return applyReturnCargo(state, command.playerId, command.harvesterId);
   if (command.type === "produce" || command.type === "cancel") {

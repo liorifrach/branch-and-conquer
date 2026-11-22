@@ -861,6 +861,7 @@ const COMMAND_FOR_FLYERS: Record<GameCommand["type"], string> = {
   "cancel-build": "n/a: structures",
   repair: "n/a: structures",
   research: "n/a: headquarters",
+  "upgrade-unit": "n/a: Tank and Artillery only",
 };
 const ORDER_FOR_FLYERS: Record<Order["type"], string> = {
   clear: "n/a: Bulldozer only",

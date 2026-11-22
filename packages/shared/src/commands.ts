@@ -1,5 +1,5 @@
 import type { PlayerId, Point } from "./world";
-import type { ConstructibleKind, UnitKind } from "./entities";
+import type { ConstructibleKind, UnitKind, UnitUpgradeKind } from "./entities";
 import type { UpgradeKind } from "./state";
 
 export interface CommandBase {
@@ -41,6 +41,11 @@ export type GameCommand =
   | (CommandBase & { type: "return-cargo"; harvesterId: number })
   | (CommandBase & { type: "stop"; entityIds: number[] })
   | (CommandBase & { type: "sell"; entityIds: number[] })
+  | (CommandBase & {
+      type: "upgrade-unit";
+      upgrade: UnitUpgradeKind;
+      entityIds: number[];
+    })
   | (CommandBase & { type: "produce"; headquartersId: number; kind: UnitKind })
   | (CommandBase & {
       type: "cancel";

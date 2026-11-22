@@ -3,6 +3,7 @@ import {
   AIRSTRIKE_COST,
   DEFINITIONS,
   MINE_COST,
+  UNIT_UPGRADES,
   UPGRADES,
   repairCost,
 } from "@bac/content";
@@ -14,6 +15,8 @@ export function availableCredits(state: GameState, owner: PlayerId): number {
     if (command.type === "place-mine") credits -= MINE_COST;
     if (command.type === "airstrike") credits -= AIRSTRIKE_COST;
     if (command.type === "research") credits -= UPGRADES[command.upgrade].cost;
+    if (command.type === "upgrade-unit")
+      credits -= UNIT_UPGRADES[command.upgrade].cost * command.entityIds.length;
     if (command.type === "produce") credits -= DEFINITIONS[command.kind].cost;
     if (command.type === "build")
       credits -= DEFINITIONS[command.buildingKind].cost;

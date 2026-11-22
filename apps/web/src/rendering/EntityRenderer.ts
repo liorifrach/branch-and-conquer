@@ -21,6 +21,7 @@ import { drawBattlefieldTeamMarker } from "./team-markers";
 import { settings } from "../settings";
 import { orient } from "./orientation";
 import { drawPortPier } from "./port";
+import { drawUpgradeLook, upgradeLook, UPGRADED_TINT } from "./upgrade-look";
 
 const SHIELD_BREAK_TICKS = 10;
 /** Flyers sort above the overlay layer (depth 10000), so nothing hides them. */
@@ -59,6 +60,8 @@ function drawShieldOctagon(
 export class EntityRenderer {
   private sprites = new Map<number, Phaser.GameObjects.Image>();
   private previousShields = new Map<number, number>();
+  /** Sprites currently wearing the upgraded tint, so it is set only on change. */
+  private upgradeTinted = new Set<number>();
   private shieldBreakTick = new Map<number, number>();
   private readonly damage: DamageEffects;
   private readonly motion = globalThis.matchMedia?.(
@@ -104,6 +107,7 @@ export class EntityRenderer {
         this.cargo.remove(id);
         this.sprites.delete(id);
         this.previousShields.delete(id);
+        this.upgradeTinted.delete(id);
         this.shieldBreakTick.delete(id);
       }
     for (const entity of state.entities) {
@@ -177,6 +181,30 @@ export class EntityRenderer {
       if (entity.kind === "port") drawPortPier(ground, state, entity, x, y);
       drawHealAura(ground, state, entity, x, y, interpolation);
       drawHealerBadge(g, entity, x, y - (sheet ? sheet.height : 20));
+      // A bought damage upgrade: gold-tinted body, a progress bar while it
+      // installs, and a ring and badge once it is in effect.
+      const look = upgradeLook(state, entity);
+      const tinted = look.phase === "upgraded";
+      if (tinted !== this.upgradeTinted.has(entity.id)) {
+        if (tinted) {
+          sprite.setTint(UPGRADED_TINT);
+          this.upgradeTinted.add(entity.id);
+        } else {
+          sprite.clearTint();
+          this.upgradeTinted.delete(entity.id);
+        }
+      }
+      drawUpgradeLook(
+        g,
+        ground,
+        look,
+        state.tick,
+        x,
+        y,
+        y - (sheet ? sheet.height : 20),
+        PRESENTATION[entity.kind].selectionRadius,
+        reduced,
+      );
       drawBarrel(g, entity, x, y, state.tick);
       drawConstruction(g, entity, x, y);
       drawRepair(g, entity, x, y);

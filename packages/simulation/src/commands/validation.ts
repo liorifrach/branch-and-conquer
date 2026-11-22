@@ -31,6 +31,7 @@ import { repairCheck } from "../buildings/repair";
 import { canObserve } from "../observation";
 import { researchCheck } from "../research";
 import { validateSell } from "./sell";
+import { validateUnitUpgrade } from "./unit-upgrade";
 import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
 import { validateClearObstacle } from "../systems/clearing";
@@ -66,6 +67,7 @@ export function validateCommand(
     "return-cargo": ["harvesterId"],
     stop: ["entityIds"],
     sell: ["entityIds"],
+    "upgrade-unit": ["upgrade", "entityIds"],
   };
   const requiredFields: Record<string, string[]> = {
     move: ["entityIds", "destination"],
@@ -126,6 +128,8 @@ export function validateCommand(
   if (c.type === "place-mine")
     return validateMine(state, c.playerId, c.sentinelId);
   if (c.type === "sell") return validateSell(state, c.playerId, c.entityIds);
+  if (c.type === "upgrade-unit")
+    return validateUnitUpgrade(state, c.playerId, c.upgrade, c.entityIds);
   if (c.type === "return-cargo") {
     const result = validateReturnCargo(state, c.playerId, c.harvesterId);
     return result.ok ? { ok: true } : result;

@@ -14,6 +14,7 @@ import {
 import { updateBuildButtons } from "./build-buttons";
 import { updateDroneButton } from "./drone-button";
 import { updateSellButton } from "./sell-button";
+import { updateUnitUpgradeButtons } from "./unit-upgrade-button";
 import { updateBaseBlastButton } from "./base-blast-button";
 import { updateReturnCargoButton } from "./return-cargo-button";
 import { updateClearObstacleButton } from "./clear-obstacle-button";
@@ -183,6 +184,7 @@ export class SelectionPanel {
     updateDroneButton(selected);
     updateBuildButtons(selected);
     updateSellButton(selected);
+    updateUnitUpgradeButtons(selected);
     updateReturnCargoButton(selected);
     updateClearObstacleButton(selected);
     $("portrait").hidden = !first;
