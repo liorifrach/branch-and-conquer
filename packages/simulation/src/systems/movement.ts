@@ -1,5 +1,10 @@
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
-import { DEFINITIONS, domainOf, isHarvester } from "@bac/content";
+import {
+  DEFINITIONS,
+  domainOf,
+  isHarvester,
+  terrainSpeedPercent,
+} from "@bac/content";
 import { distance } from "../geometry";
 import { canStand, findPath, findPathTo } from "../pathfinding";
 import { isGroundUnit, isUnit } from "../buildings/occupancy";
@@ -200,10 +205,17 @@ function navigate(
   )
     target = goal.destination;
   const length = distance(entity, target);
+  const tileX = Math.floor(entity.x / TILE);
+  const tileY = Math.floor(entity.y / TILE);
+  const tile = state.map.terrain[tileY * state.map.width + tileX] ?? 0;
+  const terrainSpeed =
+    domain === "ground"
+      ? Math.max(1, Math.round((speedLimit * terrainSpeedPercent(tile)) / 100))
+      : speedLimit;
   const stepSpeed =
     domain === "water"
-      ? speedLimit
-      : elevationAdjustedSpeed(state, entity, target, speedLimit);
+      ? terrainSpeed
+      : elevationAdjustedSpeed(state, entity, target, terrainSpeed);
   const speed = Math.min(stepSpeed, length);
   const dx = Math.round(((target.x - entity.x) / Math.max(length, 1)) * speed);
   const dy = Math.round(((target.y - entity.y) / Math.max(length, 1)) * speed);

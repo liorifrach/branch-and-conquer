@@ -4,6 +4,7 @@ import {
   TICKS_PER_SECOND,
   type Entity,
   type GameState,
+  type PlayerId,
   type Point,
 } from "@bac/shared";
 import { isGroundUnit, tileOf } from "../buildings/occupancy";
@@ -158,6 +159,7 @@ function crossingQueue(
 
 export function planPassageMove(
   state: GameState,
+  owner: PlayerId,
   ordered: Entity[],
   destination: Point,
 ): boolean {
@@ -165,10 +167,17 @@ export function planPassageMove(
   if (
     !units.some((unit) => unit.kind === "soldier") ||
     !units.some((unit) => unit.kind === "tank") ||
-    units.some((unit) => unit.kind !== "soldier" && unit.kind !== "tank") ||
-    !open(state, destination)
+    units.some((unit) => unit.kind !== "soldier" && unit.kind !== "tank")
   )
     return false;
+
+  // Terrain is the same on the observed map. Filter entities once so routes
+  // and slots share the same structure and unit knowledge before movement.
+  const planning = {
+    ...state,
+    entities: state.entities.filter((unit) => canObserve(state, owner, unit)),
+  };
+  if (!open(planning, destination)) return false;
 
   const { tileX, tileY } = tileOf(destination);
   const goal = tileCenter(tileX, tileY);
@@ -178,16 +187,16 @@ export function planPassageMove(
     return {
       unit,
       start: tileCenter(tileX, tileY),
-      path: findPath(state, unit, goal),
+      path: findPath(planning, unit, goal),
     };
   };
   const first = routeOf(byId[0]!);
   const locate = ({ start, path }: MemberRoute) =>
-    findPassage(state, [start, ...path]);
+    findPassage(planning, [start, ...path]);
   const firstPassage = locate(first);
   const startsInThroat =
-    narrow(state, first.start, { x: TILE, y: 0 }) ||
-    narrow(state, first.start, { x: 0, y: TILE });
+    narrow(planning, first.start, { x: TILE, y: 0 }) ||
+    narrow(planning, first.start, { x: 0, y: TILE });
   if (!firstPassage && !startsInThroat) return false;
 
   const routes = [first, ...byId.slice(1).map(routeOf)];
@@ -209,21 +218,23 @@ export function planPassageMove(
   if (!passage || !queue) return false;
   const { entry, exit, direction } = passage;
 
-  const owner = first.unit.owner;
   const memberIds = new Set(units.map(({ id }) => id));
   const occupied = new Set(
-    state.entities
+    planning.entities
       .filter(
         (unit) =>
-          unit.health > 0 &&
-          isGroundUnit(unit) &&
-          !memberIds.has(unit.id) &&
-          canObserve(state, owner, unit),
+          unit.health > 0 && isGroundUnit(unit) && !memberIds.has(unit.id),
       )
       .map((unit) => tileKey(state, unit)),
   );
-  const regroup = slots(state, exit, passage, occupied, units.length).reverse();
-  const final = slots(state, goal, passage, occupied, units.length);
+  const regroup = slots(
+    planning,
+    exit,
+    passage,
+    occupied,
+    units.length,
+  ).reverse();
+  const final = slots(planning, goal, passage, occupied, units.length);
   if (regroup.length < units.length || final.length < units.length)
     return false;
   // Keep relative positions on the two axes when spreading out after the gap.

@@ -261,9 +261,14 @@ describe("mixed movement through a narrow passage", () => {
     }
   });
 
-  it.each([0, 1] as const)(
-    "only reserves detectable enemies for owner %i's remote final slots",
-    (owner) => {
+  it.each([
+    [0, "soldier"],
+    [1, "soldier"],
+    [0, "turret"],
+    [1, "turret"],
+  ] as const)(
+    "only plans around observable enemy occupancy for owner %i (%s)",
+    (owner, kind) => {
       const plan = (match: ReturnType<typeof scenario>) => {
         const { state, group, goal } = match;
         sendMove(state, group, goal);
@@ -273,14 +278,21 @@ describe("mixed movement through a narrow passage", () => {
       };
 
       const baseline = scenario(owner);
-      const target = plan(baseline)[0]!.order;
-      if (target.type !== "move") throw new Error("Expected a final move slot");
+      const plans = plan(baseline);
+      const order = plans[0]!.order;
+      if (order.type !== "move") throw new Error("Expected a final move slot");
+      // Place a structure on a rally tile beside the route, where it changes
+      // the chosen formation without blocking the throat or the clicked goal.
+      const rally = plans.find(
+        ({ passageMove }) => passageMove && passageMove.rally.y !== opening.y,
+      )!.passageMove!.rally;
+      const destination = kind === "turret" ? rally : order.destination;
 
       const control = scenario(owner);
       const hidden = scenario(owner);
       const enemy = owner === 0 ? 1 : 0;
       for (const match of [control, hidden])
-        spawnEntity(match.state, "soldier", enemy, target.destination);
+        spawnEntity(match.state, kind, enemy, destination);
       const blocker = hidden.state.entities.at(-1)!;
       control.state.entities.pop();
 

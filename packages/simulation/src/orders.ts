@@ -13,6 +13,7 @@ export function setOrder(
   entity.path = [];
   entity.pathGoal = "";
   entity.blockedTicks = 0;
+  entity.clearProgress = 0;
   if (clearWaypoints) entity.waypoints = [];
 }
 

@@ -29,7 +29,7 @@ export function applyMoveOrders(
   if (
     command.type === "move" &&
     !command.queued &&
-    planPassageMove(state, moving, command.destination)
+    planPassageMove(state, command.playerId, moving, command.destination)
   )
     return;
   const columns = Math.ceil(Math.sqrt(moving.length));
