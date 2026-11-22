@@ -757,6 +757,15 @@ export function drawSurface(
   }
   biomeUnderlays(c, map);
   topographyRelief(c, map);
+  if (map.id === "tidal-reach") {
+    for (const team of [0, 1] as const) {
+      const [x, y] = BATTLEFIELDS[map.id].headquarters[team];
+      armyYard(c, (x + 0.5) * TILE_PIXELS, (y + 0.5) * TILE_PIXELS, team);
+    }
+    // Painting the sea last trims the coastal yards to the actual shoreline.
+    waterAndBridges(c, random, map);
+    return;
+  }
   roadNetwork(c, random, map);
   waterAndBridges(c, random, map);
   armyYard(c, 8.5 * TILE_PIXELS, 37.5 * TILE_PIXELS, 0);
