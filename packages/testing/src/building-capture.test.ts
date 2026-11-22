@@ -1,68 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { TERRITORY, tileCenter } from "@bac/content";
-import type { Entity, EntityKind, GameState, PlayerId } from "@bac/shared";
 import {
-  createGame,
+  DEFINITIONS,
+  REPAIR_TICKS,
+  TERRITORY,
+  repairCost,
+  tileCenter,
+} from "@bac/content";
+import {
   headquarters,
+  productionRefund,
   spawnEntity,
   territoryOwner,
   tileOf,
   updateTerritory,
 } from "@bac/simulation";
+import {
+  battlefield,
+  buildingOn,
+  farTile,
+  stageFlip,
+} from "./building-capture-helpers";
 
 /**
  * Building capture (#365 phase 2): a building whose centre tile flips to the
  * enemy changes owner in the same territory update, keeping its id and
  * health. These tests drive `updateTerritory` directly with staged ground.
  */
-
-/** Only both headquarters remain, so nothing else moves the border. */
-export function battlefield(): GameState {
-  const state = createGame();
-  state.entities = state.entities.filter((e) => e.kind === "headquarters");
-  return state;
-}
-
-/** The first open tile at least 20 tiles east of the blue headquarters. */
-export function farTile(state: GameState, skip = 0) {
-  const hq = tileOf(headquarters(state, 0)!);
-  let seen = 0;
-  for (let dx = 20; dx < 30; dx++)
-    for (const dy of [0, -1, 1, -2, 2]) {
-      const x = hq.tileX + dx,
-        y = hq.tileY + dy;
-      if (state.map.terrain[y * state.map.width + x] === 0 && seen++ === skip)
-        return { x, y };
-    }
-  throw new Error("No open tile found");
-}
-
-/** A building of `kind` standing on a tile that `owner` owns. */
-export function buildingOn(
-  state: GameState,
-  kind: EntityKind,
-  owner: PlayerId,
-  tile: { x: number; y: number },
-): Entity {
-  state.territory!.owner[tile.y * state.map.width + tile.x] = owner;
-  return spawnEntity(state, kind, owner, tileCenter(tile.x, tile.y));
-}
-
-/**
- * Stages the tile so the next `updateTerritory` flips it to `challenger`:
- * enough of its tanks stand on it to outweigh any defence, and progress
- * sits one short of the threshold.
- */
-export function stageFlip(
-  state: GameState,
-  tile: { x: number; y: number },
-  challenger: PlayerId,
-): void {
-  for (let n = 0; n < 4; n++)
-    spawnEntity(state, "tank", challenger, tileCenter(tile.x, tile.y));
-  state.territory!.progress[tile.y * state.map.width + tile.x] =
-    (challenger === 1 ? -1 : 1) * (TERRITORY.enemyThreshold - 1);
-}
 
 describe("building capture", () => {
   it("captures a turret in the update that flips its centre tile", () => {
@@ -126,5 +89,120 @@ describe("building capture", () => {
     state.territory!.owner[tile.y * state.map.width + tile.x] = 1;
     updateTerritory(state);
     expect(turret.owner).toBe(0);
+  });
+});
+
+describe("a captured port", () => {
+  const queued = (id: number, remaining: number) => ({
+    id,
+    kind: "gunboat" as const,
+    total: DEFINITIONS.gunboat.buildTicks,
+    remaining,
+  });
+
+  it("cancels its queue and refunds the previous owner", () => {
+    const state = battlefield();
+    const tile = farTile(state);
+    const port = buildingOn(state, "port", 0, tile);
+    port.queue = [queued(1, 100), queued(2, DEFINITIONS.gunboat.buildTicks)];
+    const refund = port.queue.reduce((sum, i) => sum + productionRefund(i), 0);
+    expect(refund).toBeGreaterThan(0);
+    const [blue, red] = [state.players[0].credits, state.players[1].credits];
+    stageFlip(state, tile, 1);
+    updateTerritory(state);
+    expect(port.owner).toBe(1);
+    expect(port.queue).toEqual([]);
+    expect(state.players[0].credits).toBe(blue + refund);
+    expect(state.players[1].credits).toBe(red);
+  });
+
+  it("refunds a finished item still waiting for a free exit", () => {
+    const state = battlefield();
+    const tile = farTile(state);
+    const port = buildingOn(state, "port", 0, tile);
+    port.queue = [queued(1, 0)];
+    const blue = state.players[0].credits;
+    const entities = state.entities.length;
+    stageFlip(state, tile, 1);
+    const tanks = state.entities.length - entities;
+    updateTerritory(state);
+    expect(port.queue).toEqual([]);
+    expect(state.entities.length).toBe(entities + tanks);
+    expect(state.players[0].credits).toBe(blue + productionRefund(queued(1, 0)));
+  });
+
+  it("resets its rally for the new owner", () => {
+    const state = battlefield();
+    const tile = farTile(state);
+    const port = buildingOn(state, "port", 0, tile);
+    const fresh = spawnEntity(state, "port", 1, tileCenter(1, 1));
+    port.rally = { x: 5, y: 5 };
+    stageFlip(state, tile, 1);
+    updateTerritory(state);
+    expect(port.rally).toEqual(fresh.rally);
+  });
+
+  it("leaves the ships it built with their owner", () => {
+    const state = battlefield();
+    const tile = farTile(state);
+    buildingOn(state, "port", 0, tile);
+    const ship = spawnEntity(state, "gunboat", 0, tileCenter(tile.x, tile.y));
+    stageFlip(state, tile, 1);
+    updateTerritory(state);
+    expect(ship.owner).toBe(0);
+  });
+});
+
+describe("work in progress on a captured building", () => {
+  it("cancels construction and refunds the previous owner", () => {
+    const state = battlefield();
+    const tile = farTile(state);
+    const site = buildingOn(state, "turret", 0, tile);
+    const def = DEFINITIONS.turret;
+    site.construction = Math.floor(def.buildTicks / 2);
+    const refund = Math.floor((def.cost * site.construction) / def.buildTicks);
+    expect(refund).toBeGreaterThan(0);
+    const [blue, red] = [state.players[0].credits, state.players[1].credits];
+    stageFlip(state, tile, 1);
+    updateTerritory(state);
+    expect(state.entities).not.toContain(site);
+    expect(state.players[0].credits).toBe(blue + refund);
+    expect(state.players[1].credits).toBe(red);
+  });
+
+  it("cancels a repair and refunds the share not yet restored", () => {
+    const state = battlefield();
+    const tile = farTile(state);
+    const turret = buildingOn(state, "turret", 0, tile);
+    turret.health = turret.maxHealth - 100;
+    turret.repair = { remaining: REPAIR_TICKS / 4, amount: 100 };
+    turret.nextRepairTick = state.tick + 500;
+    const refund = Math.floor(
+      (repairCost("turret", 100) * (REPAIR_TICKS / 4)) / REPAIR_TICKS,
+    );
+    expect(refund).toBeGreaterThan(0);
+    const [blue, red, health] = [
+      state.players[0].credits,
+      state.players[1].credits,
+      turret.health,
+    ];
+    stageFlip(state, tile, 1);
+    updateTerritory(state);
+    expect(turret.owner).toBe(1);
+    expect(turret.repair).toBeNull();
+    expect(turret.nextRepairTick).toBe(0);
+    expect(turret.health).toBe(health);
+    expect(state.players[0].credits).toBe(blue + refund);
+    expect(state.players[1].credits).toBe(red);
+  });
+
+  it("refunds nothing when no repair is running", () => {
+    const state = battlefield();
+    const tile = farTile(state);
+    buildingOn(state, "turret", 0, tile);
+    const blue = state.players[0].credits;
+    stageFlip(state, tile, 1);
+    updateTerritory(state);
+    expect(state.players[0].credits).toBe(blue);
   });
 });
