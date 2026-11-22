@@ -19,6 +19,8 @@ export const MODELS = {
     "e96fe8a4e62d7762744023ee3e50e482ede43706e0bb7163ef2d730be5db7c89",
   soldier: "d1395255f7cfa8f766369e37e724fa44e2895a46a719d17f720c9c78b014a901",
   harvester: "45851ac7cb29e01f68b6d70b1bb14767ba6ea0920c2eae6b4a19fcea57d1f805",
+  // Not drawn since #316 (the headquarters is built in compound.js); kept
+  // with its attribution in models/README.md.
   headquarters:
     "d1bb55a3c13c1d10d67449e5562d8dcadffcf48cd661961f3850b6910fb6ddc7",
   "crystal-big":
@@ -81,7 +83,8 @@ const SOLDIER_WEAPONS = [
  *   `colors`: fixed colors for named materials, the same for both teams.
  * - `ring`, `shadow`: radii in pixels of the team ring and the ground shadow.
  * Frame fields:
- * - `model`: file in models/ without the extension (see modelFile).
+ * - `model`: file in models/ without the extension (see modelFile); or
+ *   `build`: a model built in code (BUILDS in bake.js) instead.
  * - `fit`: "height" scales the model to `size` units tall and keeps its own
  *   origin; "footprint" scales its longest side to `size` and centers it.
  * - `facing`: screen angle the model's front points at; `forward`: extra yaw
@@ -250,14 +253,19 @@ export const SHEETS = {
     }),
   },
   headquarters: {
-    frame: 256,
-    half: 0.9,
-    lookAt: 0.55,
+    frame: 368,
+    half: 1.3,
+    lookAt: 0.42,
     teams: true,
-    paint: "Blue",
+    paint: "TeamPaint",
     ring: 0,
-    shadow: 72,
-    frames: [{ model: "headquarters", fit: "footprint", size: 1.1, yaw: 0.6 }],
+    shadow: 0,
+    // The fortified army compound from compound.js (#316). It is drawn larger
+    // than the 3×3 footprint: the sandbag ring and outbuildings stand on the
+    // army yard the game draws around it.
+    frames: [
+      { build: "army-headquarters", fit: "footprint", size: 1.45, yaw: 0 },
+    ],
   },
   // A ship is drawn with its bow towards the heading; its foam ring stands in
   // for the contact shadow, so there is no ring or shadow of the baker's own.

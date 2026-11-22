@@ -6,6 +6,11 @@ export { sellCheck, sellRefund, sellSummary } from "./commands/sell";
 export type { SellSummary } from "./commands/sell";
 export { productionRefund } from "./systems/production";
 export { step } from "./step";
+export {
+  CABLE_CAR_CAPACITY,
+  canRideCableCar,
+  countCableCarPassengers,
+} from "./systems/cable-car";
 export { autoTargetable, orderTargetCheck } from "./target-rules";
 export { survivedAllWaves } from "./systems/survival";
 export { canTarget, isAirborne, layerOf } from "./targeting";
@@ -97,4 +102,19 @@ export {
 } from "./topography";
 
 export type { DamageObserver } from "./entities";
-export { HARVESTER_UNSTICK_TICKS, passesThrough } from "./systems/movement";
+export { sameBattlefield, battleDistance, tunnelEligible } from "./layers";
+export {
+  tunnelQuote,
+  tunnelReadiness,
+  tunnelForEntrance,
+  tunnelRefund,
+} from "./tunnels/construction";
+export { validateTunnelEntry, tunnelOpen } from "./tunnels/transit";
+export { protectedTunnel } from "./tunnels/protection";
+export { constructionTotal } from "./buildings/construction";
+export {
+  CROWD_ARRIVAL_DISTANCE,
+  HARVESTER_UNSTICK_TICKS,
+  move,
+  passesThrough,
+} from "./systems/movement";

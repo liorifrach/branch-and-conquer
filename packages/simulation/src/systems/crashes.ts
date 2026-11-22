@@ -50,6 +50,9 @@ export function resolveWrecks(
     for (const entity of state.entities)
       if (
         entity.health > 0 &&
+        // An underground traveller (tunnels) is not beneath the wreck, as for
+        // the Base Blast.
+        !entity.tunnel &&
         layerOf(entity.kind) === "ground" &&
         distance(entity, wreck) <= crash.tileRadius * TILE
       )

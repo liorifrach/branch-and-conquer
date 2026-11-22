@@ -60,6 +60,7 @@ export function createGame(
     mines: [],
     airstrikes: [],
     wrecks: [],
+    tunnels: [],
     drones: [],
     explored: unexplored(map),
     baseBlasts: [],
@@ -73,6 +74,7 @@ export function createGame(
   }
   for (const owner of [0, 1] as const) {
     const [x, y] = layout.headquarters[owner];
+    const facing = owner === 0 ? 1 : -1;
     const base = spawnEntity(state, "headquarters", owner, tileCenter(x, y));
     const [rallyX, rallyY] = layout.rally[owner];
     base.rally = tileCenter(rallyX, rallyY);
@@ -81,14 +83,14 @@ export function createGame(
       state,
       "harvester",
       owner,
-      tileCenter(x + (owner === 0 ? 2 : -2), owner === 0 ? y - 2 : y + 2),
+      tileCenter(x + facing * 2, y - facing * 2),
     );
     for (let i = 0; i < 3; i++)
       spawnEntity(
         state,
         "soldier",
         owner,
-        tileCenter(x + (owner === 0 ? 3 : -3), y - 1 + i),
+        tileCenter(x + facing * 3, y - 1 + i),
       );
   }
   revealVision(state);
