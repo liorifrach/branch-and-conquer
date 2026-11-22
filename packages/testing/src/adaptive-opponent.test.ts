@@ -59,7 +59,12 @@ describe.each(cases)("$layout, player $owner", ({ layout, owner }) => {
         x: home.x + (owner === 0 ? 4 : -4) * TILE,
         y: home.y + i * TILE,
       });
-    state.tick = 1000;
+    // The default seed gives owner 1 the latest seeded first pressure
+    // (1000 + 80 = 1080), and the early-flank branch only runs on ticks
+    // divisible by 200. Tick 1000 is therefore inactive for that owner;
+    // 1200 is the first active tick before the regular 1800-tick wave
+    // (issue #344).
+    state.tick = 1200;
     const assault = () =>
       ai
         .commands(state, owner)
