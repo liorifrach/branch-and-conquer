@@ -856,6 +856,7 @@ const COMMAND_FOR_FLYERS: Record<GameCommand["type"], string> = {
   "launch-drone": "n/a: headquarters ability",
   harvest: "n/a: Harvester only",
   "return-cargo": "n/a: Harvester only",
+  "board-cable-car": "n/a: Infantry only",
   sell: "n/a: structures and idle units, no layer rule",
   build: "n/a: structures",
   "cancel-build": "n/a: structures",
@@ -872,6 +873,7 @@ const ORDER_FOR_FLYERS: Record<Order["type"], string> = {
   escort: "every-order test",
   harvest: "n/a: Harvester only",
   "return-cargo": "n/a: Harvester only",
+  "board-cable-car": "n/a: Infantry only",
 };
 
 describe("every order, given to an Aircraft", () => {

@@ -13,6 +13,7 @@ import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
 import { DEFINITIONS } from "@bac/content";
 import { restoreResearch } from "./research";
+import { restoreCableCar } from "./systems/cable-car";
 import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
 import { restoreSurvival } from "./systems/survival";
@@ -145,8 +146,10 @@ export function restore(snapshot: string): GameState {
   state.mines = state.mines.filter(
     (mine) => !inVantageBuildRadius(state, mine.tileX, mine.tileY),
   );
+  restoreCableCar(state);
+  const passengers = state.cableCar?.journey?.passengers ?? [];
   // Version 1 snapshots made before building placement lack construction state.
-  for (const entity of state.entities) {
+  for (const entity of [...state.entities, ...passengers]) {
     if (
       !entity ||
       typeof entity !== "object" ||

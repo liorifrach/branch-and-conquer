@@ -72,6 +72,7 @@ export function createGame(
   }
   for (const owner of [0, 1] as const) {
     const [x, y] = layout.headquarters[owner];
+    const facing = owner === 0 ? 1 : -1;
     const base = spawnEntity(state, "headquarters", owner, tileCenter(x, y));
     const [rallyX, rallyY] = layout.rally[owner];
     base.rally = tileCenter(rallyX, rallyY);
@@ -80,17 +81,16 @@ export function createGame(
       state,
       "harvester",
       owner,
-      tileCenter(x + (owner === 0 ? 2 : -2), owner === 0 ? y - 2 : y + 2),
+      tileCenter(x + facing * 2, y - facing * 2),
     );
     // Red's column is listed in the mirrored order (half-turn symmetry,
     // #343), so each side's first Sentinel is the other's twin.
-    const forward = owner === 0 ? 1 : -1;
     for (let i = 0; i < 3; i++)
       spawnEntity(
         state,
         "soldier",
         owner,
-        tileCenter(x + forward * 3, y + forward * (i - 1)),
+        tileCenter(x + facing * 3, y + facing * (i - 1)),
       );
   }
   revealVision(state);

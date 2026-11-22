@@ -1,4 +1,5 @@
 import type { BattlefieldId } from "@bac/shared";
+import { ALPINE_HEADQUARTERS, createAlpineSpring } from "./alpine-spring";
 import { createCopperSpring } from "./copper-spring";
 import { createBattlefield } from "./verdant-divide";
 
@@ -29,4 +30,17 @@ export const BATTLEFIELDS = {
       [30, 15],
     ],
   },
-} as const;
+  "alpine-spring": {
+    name: "Alpine Spring",
+    create: createAlpineSpring,
+    headquarters: ALPINE_HEADQUARTERS,
+    rally: [
+      [10, 20],
+      [29, 7],
+    ],
+  },
+} as const satisfies Record<BattlefieldId, unknown>;
+
+export function isBattlefieldId(value: string): value is BattlefieldId {
+  return Object.hasOwn(BATTLEFIELDS, value);
+}

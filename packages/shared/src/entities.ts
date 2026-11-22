@@ -1,4 +1,5 @@
 import type { PlayerId, Point } from "./world";
+import type { CableCarStation } from "./state";
 
 export type EntityKind =
   | "headquarters"
@@ -109,6 +110,11 @@ export type Order =
   | { type: "patrol"; origin: Point; destination: Point; returning: boolean }
   | { type: "attack"; targetId: number }
   | { type: "escort"; targetId: number }
+  | {
+      type: "board-cable-car";
+      station: CableCarStation;
+      destination: Point;
+    }
   | { type: "return-cargo"; depositId: number | null }
   | { type: "harvest"; depositId: number | null }
   | { type: "clear"; tileX: number; tileY: number };
