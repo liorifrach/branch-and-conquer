@@ -365,4 +365,155 @@ describe("trench digging", () => {
       });
     }
   });
+
+  it("excludes underground tunnel units from digging, surface occupancy, and surface trench cover", () => {
+    const tunnelState = {
+      id: 1,
+      entry: 0 as const,
+      progress: 50,
+    };
+
+    for (const owner of [0, 1] as const) {
+      const opponent = owner === 0 ? 1 : 0;
+      const setup = () => {
+        const state = createGame(88);
+        state.players[owner].credits = TRENCH_COST * 2;
+        const friendly = spawnEntity(
+          state,
+          "soldier",
+          owner,
+          tileCenter(12, 13),
+        );
+        return { state, friendly };
+      };
+
+      // 1) Hidden underground traveller under an otherwise legal dig site does
+      //    not leak into observe() or block public dig acceptance.
+      const withoutTraveller = setup();
+      const withTraveller = setup();
+      const traveller = spawnEntity(
+        withTraveller.state,
+        "soldier",
+        opponent,
+        tileCenter(13, 13),
+      );
+      traveller.tunnel = { ...tunnelState };
+
+      expect({ ...observe(withTraveller.state, owner), nextId: 0 }).toEqual({
+        ...observe(withoutTraveller.state, owner),
+        nextId: 0,
+      });
+      expect(
+        validateTrench(
+          withTraveller.state,
+          owner,
+          withTraveller.friendly.id,
+          13,
+          13,
+        ),
+      ).toEqual(
+        validateTrench(
+          withoutTraveller.state,
+          owner,
+          withoutTraveller.friendly.id,
+          13,
+          13,
+        ),
+      );
+      expect(
+        submitCommand(withTraveller.state, {
+          type: "dig-trench",
+          playerId: owner,
+          tick: withTraveller.state.tick,
+          sentinelId: withTraveller.friendly.id,
+          tileX: 13,
+          tileY: 13,
+        }),
+      ).toEqual({ ok: true });
+      step(withTraveller.state);
+      expect(hasTrench(withTraveller.state, 13, 13)).toBe(true);
+      expect(traveller.tunnel).toBeDefined();
+
+      // 2) Direct underground digging is rejected, and a queued surface dig
+      //    fails cleanly without spending credits if the unit enters a tunnel.
+      const directUnderground = setup();
+      directUnderground.friendly.tunnel = { ...tunnelState };
+      expect(
+        submitCommand(directUnderground.state, {
+          type: "dig-trench",
+          playerId: owner,
+          tick: directUnderground.state.tick,
+          sentinelId: directUnderground.friendly.id,
+          tileX: 13,
+          tileY: 13,
+        }),
+      ).toEqual({ ok: false, reason: "Select one of your Sentinels." });
+
+      const queuedThenEntered = setup();
+      const creditsBefore = queuedThenEntered.state.players[owner].credits;
+      expect(
+        submitCommand(queuedThenEntered.state, {
+          type: "dig-trench",
+          playerId: owner,
+          tick: queuedThenEntered.state.tick,
+          sentinelId: queuedThenEntered.friendly.id,
+          tileX: 13,
+          tileY: 13,
+        }),
+      ).toEqual({ ok: true });
+      queuedThenEntered.friendly.tunnel = { ...tunnelState };
+      step(queuedThenEntered.state);
+      expect(hasTrench(queuedThenEntered.state, 13, 13)).toBe(false);
+      expect(queuedThenEntered.state.players[owner].credits).toBe(
+        creditsBefore,
+      );
+
+      // 3) Same-tunnel underground combat ignores surface trenches overhead,
+      //    while an ordinary surface defender still receives cover reduction.
+      const openTunnelFight = createGame(89);
+      const uAttacker = spawnEntity(
+        openTunnelFight,
+        "soldier",
+        opponent,
+        tileCenter(12, 13),
+      );
+      const uDefender = spawnEntity(
+        openTunnelFight,
+        "soldier",
+        owner,
+        tileCenter(13, 13),
+      );
+      uAttacker.tunnel = { ...tunnelState };
+      uDefender.tunnel = { ...tunnelState };
+      const plainUndergroundDamage = shotDamage(
+        openTunnelFight,
+        uAttacker,
+        uDefender,
+      );
+
+      openTunnelFight.trenches.push({ owner, tileX: 13, tileY: 13 });
+      expect(isEntrenched(openTunnelFight, uDefender)).toBe(false);
+      expect(shotDamage(openTunnelFight, uAttacker, uDefender)).toBe(
+        plainUndergroundDamage,
+      );
+
+      // Surface defender standing in its own trench still gets 35% reduction.
+      const sAttacker = spawnEntity(
+        openTunnelFight,
+        "soldier",
+        opponent,
+        tileCenter(12, 14),
+      );
+      const sDefender = spawnEntity(
+        openTunnelFight,
+        "soldier",
+        owner,
+        tileCenter(13, 13),
+      );
+      expect(isEntrenched(openTunnelFight, sDefender)).toBe(true);
+      expect(shotDamage(openTunnelFight, sAttacker, sDefender)).toBeLessThan(
+        plainUndergroundDamage,
+      );
+    }
+  });
 });

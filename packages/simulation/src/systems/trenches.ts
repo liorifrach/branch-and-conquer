@@ -59,12 +59,12 @@ export function canEnterTrench(
   );
 }
 
-/** True when an infantry unit is standing inside one of its own team's trenches. */
+/** True when an infantry unit is standing on the surface inside one of its own team's trenches. */
 export function isEntrenched(
   state: Readonly<GameState>,
-  entity: Pick<Entity, "kind" | "owner" | "x" | "y">,
+  entity: Pick<Entity, "kind" | "owner" | "x" | "y" | "tunnel">,
 ): boolean {
-  if (!isInfantry(entity.kind)) return false;
+  if (!isInfantry(entity.kind) || entity.tunnel) return false;
   const { tileX, tileY } = tileOf(entity);
   return canEnterTrench(state, entity, tileX, tileY);
 }
@@ -100,7 +100,8 @@ function findSentinel(
       e.id === sentinelId &&
       e.owner === owner &&
       (e.kind === "soldier" || e.kind === "shielded-sentinel") &&
-      e.health > 0,
+      e.health > 0 &&
+      !e.tunnel,
   );
 }
 
@@ -193,7 +194,8 @@ function evaluateTrench(
     return { ok: false, reason: "Crystals are in the way." } as const;
   if (
     state.entities.some((e) => {
-      if (!isUnit(e) || e.health <= 0 || e.id === sentinel.id) return false;
+      if (!isUnit(e) || e.health <= 0 || e.tunnel || e.id === sentinel.id)
+        return false;
       const t = tileOf(e);
       return t.tileX === x && t.tileY === y;
     })

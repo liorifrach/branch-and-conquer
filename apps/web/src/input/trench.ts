@@ -29,7 +29,8 @@ function selectedSentinel(): Entity | undefined {
       e.id === view.selected[0] &&
       e.owner === 0 &&
       (e.kind === "soldier" || e.kind === "shielded-sentinel") &&
-      e.health > 0,
+      e.health > 0 &&
+      !e.tunnel,
   );
 }
 
@@ -39,8 +40,10 @@ export function targetingTrench(): number | undefined {
     diggingSentinel !== undefined &&
     (selectedSentinel()?.id !== diggingSentinel ||
       view.state.outcome !== "playing")
-  )
+  ) {
     diggingSentinel = undefined;
+    trenchHover = undefined;
+  }
   return diggingSentinel;
 }
 
