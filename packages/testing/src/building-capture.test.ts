@@ -70,8 +70,9 @@ describe("building capture", () => {
     const { tileX, tileY } = tileOf(hq);
     for (let n = 0; n < 6; n++)
       spawnEntity(state, "tank", 1, tileCenter(tileX, tileY));
-    state.territory!.progress[tileY * state.map.width + tileX] =
-      -(TERRITORY.enemyThreshold - 1);
+    state.territory!.progress[tileY * state.map.width + tileX] = -(
+      TERRITORY.enemyThreshold - 1
+    );
     updateTerritory(state);
     expect(hq.owner).toBe(0);
     expect(territoryOwner(state, tileX, tileY)).toBe(0);
@@ -135,7 +136,9 @@ describe("a captured port", () => {
     updateTerritory(state);
     expect(port.queue).toEqual([]);
     expect(state.entities.length).toBe(entities + tanks);
-    expect(state.players[0].credits).toBe(blue + productionRefund(queued(1, 0)));
+    expect(state.players[0].credits).toBe(
+      blue + productionRefund(queued(1, 0)),
+    );
   });
 
   it("resets its rally for the new owner", () => {
@@ -280,7 +283,12 @@ describe("what a capture changes for the rest of the game", () => {
 
   it("a captured turret shoots its old owner's units and spares the new owner's", () => {
     const { state, tile, building } = captured("turret");
-    const own = spawnEntity(state, "soldier", 1, tileCenter(tile.x, tile.y + 2));
+    const own = spawnEntity(
+      state,
+      "soldier",
+      1,
+      tileCenter(tile.x, tile.y + 2),
+    );
     const enemy = spawnEntity(
       state,
       "soldier",
@@ -317,9 +325,7 @@ describe("what a capture changes for the rest of the game", () => {
     state.commands.push(command(1));
     step(state);
     expect(building.queue).toHaveLength(1);
-    expect(state.players[1].credits).toBeLessThan(
-      createGameCredits(),
-    );
+    expect(state.players[1].credits).toBeLessThan(createGameCredits());
   });
 
   it("a captured building near a Vantage Point decides who controls it", () => {

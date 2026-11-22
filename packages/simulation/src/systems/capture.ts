@@ -9,9 +9,7 @@ import { territoryOwner } from "./territory";
 /** Buildings that change owner with their ground. The headquarters never does. */
 export function isCapturable(entity: Entity): boolean {
   return (
-    isBuilding(entity) &&
-    entity.kind !== "headquarters" &&
-    entity.health > 0
+    isBuilding(entity) && entity.kind !== "headquarters" && entity.health > 0
   );
 }
 

@@ -1,11 +1,11 @@
 import type Phaser from "phaser";
-import type { GameState } from "@bac/shared";
-import { entityTexture } from "../art";
+import type { GameState, PlayerId } from "@bac/shared";
 import { DEFINITIONS, OBSTACLE_CLEAR_TICKS, domainOf } from "@bac/content";
 import { altitudeOf, PRESENTATION } from "../art/presentation";
 import { droneFlightPose, drawDroneShadow } from "./drone-flight";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
-import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
+import { entitySheet, sheetFrame } from "../art/units3d";
+import { spriteTexture } from "./sprite-texture";
 import {
   entityElevation,
   isBuilding,
@@ -58,6 +58,7 @@ function drawShieldOctagon(
 
 export class EntityRenderer {
   private sprites = new Map<number, Phaser.GameObjects.Image>();
+  private spriteOwners = new Map<number, PlayerId>();
   private previousShields = new Map<number, number>();
   private shieldBreakTick = new Map<number, number>();
   private readonly damage: DamageEffects;
@@ -103,6 +104,7 @@ export class EntityRenderer {
         sprite.destroy();
         this.cargo.remove(id);
         this.sprites.delete(id);
+        this.spriteOwners.delete(id);
         this.previousShields.delete(id);
         this.shieldBreakTick.delete(id);
       }
@@ -114,12 +116,15 @@ export class EntityRenderer {
         sprite = this.scene.add.image(
           0,
           0,
-          sheet
-            ? sheetTexture(entity.kind, entity.owner)
-            : entityTexture(entity.kind, entity.owner),
+          spriteTexture(entity.kind, entity.owner),
         );
         if (sheet) sprite.setOrigin(sheet.origin.x, sheet.origin.y);
         this.sprites.set(entity.id, sprite);
+        this.spriteOwners.set(entity.id, entity.owner);
+      } else if (this.spriteOwners.get(entity.id) !== entity.owner) {
+        // A captured building keeps its sprite but takes its new owner's colour.
+        sprite.setTexture(spriteTexture(entity.kind, entity.owner));
+        this.spriteOwners.set(entity.id, entity.owner);
       }
       const previous = previousPositions.get(entity.id) ?? entity;
       const x = (previous.x + (entity.x - previous.x) * interpolation) * scale,
