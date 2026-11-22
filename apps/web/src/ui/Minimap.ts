@@ -216,6 +216,16 @@ export class Minimap {
     const toMini = TILE_SIZE / TILE;
     c.drawImage(this.terrain!, 0, 0);
 
+    for (const trench of state.trenches) {
+      c.fillStyle = "#4b3826";
+      c.fillRect(
+        trench.tileX * TILE_SIZE,
+        trench.tileY * TILE_SIZE,
+        TILE_SIZE,
+        TILE_SIZE,
+      );
+    }
+
     for (const deposit of map.deposits) {
       if (deposit.salvage) {
         // A salvage pile: an amber square, unlike a field's round green dot.

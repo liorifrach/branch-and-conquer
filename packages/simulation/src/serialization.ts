@@ -9,9 +9,10 @@ import {
   isDifficulty,
   type GameState,
 } from "@bac/shared";
+import { trenchSiteCheck } from "./systems/trenches";
 import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, TRENCH_LIMIT } from "@bac/content";
 import { restoreTunnels } from "./tunnels/snapshots";
 import { restoreResearch } from "./research";
 import { restoreCableCar } from "./systems/cable-car";
@@ -125,6 +126,30 @@ export function restore(snapshot: string): GameState {
   // Version 1 snapshots made before mine placement have no mine list.
   if (!Object.hasOwn(state, "mines")) state.mines = [];
   if (!Array.isArray(state.mines)) throw new Error("Invalid mine list");
+  if (!Object.hasOwn(state, "trenches")) state.trenches = [];
+  if (!Array.isArray(state.trenches)) throw new Error("Invalid trench list");
+  const trenchCounts = [0, 0];
+  const trenchTiles = new Set<number>();
+  for (const trench of state.trenches) {
+    if (
+      !trench ||
+      typeof trench !== "object" ||
+      (trench.owner !== 0 && trench.owner !== 1) ||
+      !Number.isSafeInteger(trench.tileX) ||
+      !Number.isSafeInteger(trench.tileY) ||
+      trench.tileX < 0 ||
+      trench.tileY < 0 ||
+      trench.tileX >= state.map.width ||
+      trench.tileY >= state.map.height
+    )
+      throw new Error("Invalid trench list");
+    const key = trench.tileY * state.map.width + trench.tileX;
+    if (trenchTiles.has(key)) throw new Error("Invalid trench list");
+    trenchTiles.add(key);
+    trenchCounts[trench.owner]!++;
+    if (trenchCounts[trench.owner]! > TRENCH_LIMIT)
+      throw new Error("Invalid trench list");
+  }
   if (!Object.hasOwn(state, "airstrikes")) state.airstrikes = [];
   if (!Array.isArray(state.airstrikes))
     throw new Error("Invalid pending airstrikes");
@@ -239,6 +264,10 @@ export function restore(snapshot: string): GameState {
       entity.clearProgress < 0
     )
       throw new Error("Unsupported or invalid snapshot");
+  }
+  for (const trench of state.trenches) {
+    if (!trenchSiteCheck(state, trench.tileX, trench.tileY).ok)
+      throw new Error("Invalid trench site");
   }
   restoreProductionIds(state);
   restoreTunnels(state);
