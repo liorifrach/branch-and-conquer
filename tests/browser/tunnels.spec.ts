@@ -111,9 +111,11 @@ test("a longer tunnel shows its build time and stays protected until the whole p
       )) as typeof import("../../packages/simulation/src/index");
       const s = view.state;
       const site = s.entities.find((e) => e.id === entranceId)!;
+      // Keep this idle attacker clear of the ordinary starting defenders, so
+      // it survives to measure the pair's exact completion-tick vulnerability.
       const enemy = sim.spawnEntity(s, "soldier", 1, {
-        x: site.x + 1000,
-        y: site.y + 1000,
+        x: site.x - 2000,
+        y: site.y - 1000,
       });
       enemy.order = { type: "idle" };
       sim.revealVision(s);
