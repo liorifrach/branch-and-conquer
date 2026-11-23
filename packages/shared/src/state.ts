@@ -7,7 +7,7 @@ import type { TunnelConnection } from "./tunnels";
 export type GameMode = "skirmish" | "survival";
 
 /** One-time research a player can buy at its headquarters. */
-export type UpgradeKind = "sentinel-weapons";
+export type UpgradeKind = "sentinel-weapons" | "production-efficiency";
 
 export interface PlayerState {
   credits: number;

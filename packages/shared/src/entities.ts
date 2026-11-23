@@ -159,6 +159,8 @@ export interface Production {
   kind: UnitKind;
   remaining: number;
   total: number;
+  /** Duration is fixed on first production tick. Absent in older snapshots. */
+  started?: boolean;
 }
 
 export interface Entity extends Point {

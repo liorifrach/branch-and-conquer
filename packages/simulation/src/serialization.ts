@@ -42,6 +42,12 @@ function restoreProductionIds(state: GameState): void {
     if (!Array.isArray(entity.queue)) throw invalid();
     for (const item of entity.queue) {
       if (!item || typeof item !== "object") throw invalid();
+      if (
+        Object.hasOwn(item, "started") &&
+        (typeof item.started !== "boolean" ||
+          (!item.started && item.remaining !== item.total))
+      )
+        throw new Error("Invalid production start state in snapshot");
       if (legacy) {
         if (Object.hasOwn(item, "id")) throw invalid();
         item.id = state.nextProductionId++;
