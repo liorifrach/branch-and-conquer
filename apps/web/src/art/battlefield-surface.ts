@@ -779,7 +779,7 @@ export function drawSurface(
   const height = map.height * TILE_PIXELS;
   const battlefieldId = map.id ?? DEFAULT_BATTLEFIELD;
   // Verdant Divide uses our full 3D PBR backdrop baked directly by tools/render-studio/
-  // (exact Vertical Slice v5 2K PBR grass, roads, granite cliffs, 3D PBR river, and concrete HQ aprons).
+  // (2K PBR grass, roads, granite cliffs, depth-aware river, 3D PBR bridges, organic mud, and HQ aprons).
   if (battlefieldId === "verdant-divide" && scene.textures.exists(MEADOW)) {
     c.drawImage(
       scene.textures.get(MEADOW).getSourceImage() as HTMLImageElement,
@@ -788,8 +788,6 @@ export function drawSurface(
       width,
       height,
     );
-    // Draw bridge decks on top of the 3D PBR river channel (also drawn over ships by TerrainRenderer)
-    drawBridgeDecks(c, map);
     return;
   }
 

@@ -1434,7 +1434,11 @@ export function buildGraniteFormation(
  * fractured granite host rock bed. Supports active (luminous faceted spires)
  * and depleted (cracked dark mineral stubs) states at unified 42° PBR quality.
  */
-export function buildPbrCrystalCluster(seed, rockMat, { depleted = false } = {}) {
+export function buildPbrCrystalCluster(
+  seed,
+  rockMat,
+  { depleted = false } = {},
+) {
   const rng = makeRng(seed);
   const group = new THREE.Group();
 
@@ -1475,8 +1479,12 @@ export function buildPbrCrystalCluster(seed, rockMat, { depleted = false } = {})
     const dist = isCenter ? 0.04 : 0.16 + rng() * 0.24;
     const baseR = isCenter ? 0.19 : 0.11 + rng() * 0.07;
     const spireH = depleted
-      ? (isCenter ? 0.34 : 0.18 + rng() * 0.16)
-      : (isCenter ? 0.96 : 0.52 + rng() * 0.42);
+      ? isCenter
+        ? 0.34
+        : 0.18 + rng() * 0.16
+      : isCenter
+        ? 0.96
+        : 0.52 + rng() * 0.42;
 
     const spire = new THREE.Group();
     const shaft = new THREE.Mesh(

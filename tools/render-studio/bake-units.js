@@ -79,7 +79,11 @@ async function bakeGrid({
     0.1,
     60,
   );
-  camera.position.set(0, lookY + Math.sin(pitch) * dist, Math.cos(pitch) * dist);
+  camera.position.set(
+    0,
+    lookY + Math.sin(pitch) * dist,
+    Math.cos(pitch) * dist,
+  );
   camera.lookAt(0, lookY, 0);
   camera.updateMatrixWorld(true);
 

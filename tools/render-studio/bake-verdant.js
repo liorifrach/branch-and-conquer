@@ -72,7 +72,10 @@ function distToSeg(x, z, p0, p1) {
   const dx = p1[0] - p0[0];
   const dz = p1[1] - p0[1];
   const len2 = dx * dx + dz * dz || 1;
-  const t = Math.max(0, Math.min(1, ((x - p0[0]) * dx + (z - p0[1]) * dz) / len2));
+  const t = Math.max(
+    0,
+    Math.min(1, ((x - p0[0]) * dx + (z - p0[1]) * dz) / len2),
+  );
   return Math.hypot(x - (p0[0] + t * dx), z - (p0[1] + t * dz));
 }
 
@@ -109,11 +112,266 @@ function roadInfo(x, z) {
     distToQuad(x, z, [8.5, 39.2], [6.8, 42.5], [6.5, 45.0]),
     distToQuad(x, z, [63.5, 8.8], [65.2, 5.5], [65.5, 3.0]),
   );
-  // Normalize to road half-width scale
-  const dMain = main / 1.15;
-  const dFlank = Math.min(north, south) / 0.9;
-  const dSpur = spurs / 0.68;
+  // Normalize to road half-width scale with organic width variation (wider at junctions, narrower on trails)
+  const wVar = 0.86 + fbm(x * 0.28, z * 0.28, 313, 2) * 0.32;
+  const dMain = main / (1.18 * wVar);
+  const dFlank = Math.min(north, south) / (0.88 * wVar);
+  const dSpur = spurs / (0.66 * wVar);
   return Math.min(dMain, dFlank, dSpur);
+}
+
+/**
+ * Finds connected rectangular bridge components (terrain === 3) and builds
+ * genuine 3D PBR military concrete-and-steel bridges with support piers,
+ * armored side parapets, hazard end posts, weathered roadway tire wear, and
+ * sloped embankment abutments connecting cleanly into the riverbanks.
+ */
+function buildPbrBridges(loader, map, W, H, heightAt) {
+  const group = new THREE.Group();
+  const tileAt = (x, y) =>
+    x < 0 || y < 0 || x >= W || y >= H ? -1 : map.terrain[y * W + x];
+
+  const load = (file, isColor, rx = 2, ry = 2) => {
+    const t = loader.load(`/assets/concrete_floor_worn_001/${file}`);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(rx, ry);
+    t.anisotropy = 8;
+    if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const deckMat = new THREE.MeshStandardMaterial({
+    color: 0x93978e,
+    map: load("albedo.jpg", true, 2.5, 2.5),
+    normalMap: load("normal.jpg", false, 2.5, 2.5),
+    normalScale: new THREE.Vector2(0.9, 0.9),
+    roughnessMap: load("roughness.jpg", false, 2.5, 2.5),
+    roughness: 0.86,
+    metalness: 0.1,
+  });
+  const pierMat = new THREE.MeshStandardMaterial({
+    color: 0x5c605a,
+    roughness: 0.92,
+    metalness: 0.12,
+  });
+  const railMat = new THREE.MeshStandardMaterial({
+    color: 0x454c52,
+    roughness: 0.56,
+    metalness: 0.55,
+  });
+  const stripeMat = new THREE.MeshStandardMaterial({
+    color: 0xcab97e,
+    roughness: 0.72,
+    metalness: 0.08,
+  });
+  const darkMetal = new THREE.MeshStandardMaterial({
+    color: 0x2a2f33,
+    roughness: 0.5,
+    metalness: 0.68,
+  });
+
+  const seen = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const start = y * W + x;
+      if (seen[start] || tileAt(x, y) !== 3) continue;
+      let minX = x,
+        maxX = x,
+        minY = y,
+        maxY = y;
+      const q = [start];
+      seen[start] = 1;
+      for (let i = 0; i < q.length; i++) {
+        const cur = q[i];
+        const cx = cur % W;
+        const cy = Math.floor(cur / W);
+        minX = Math.min(minX, cx);
+        maxX = Math.max(maxX, cx);
+        minY = Math.min(minY, cy);
+        maxY = Math.max(maxY, cy);
+        for (const [dx, dy] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ]) {
+          const nx = cx + dx;
+          const ny = cy + dy;
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+          const ni = ny * W + nx;
+          if (!seen[ni] && tileAt(nx, ny) === 3) {
+            seen[ni] = 1;
+            q.push(ni);
+          }
+        }
+      }
+
+      const spanW = maxX - minX + 1;
+      const spanH = maxY - minY + 1;
+      // Determine bridge travel direction (which axis meets land vs water)
+      const midX = Math.floor((minX + maxX) / 2);
+      const midY = Math.floor((minY + maxY) / 2);
+      const landW =
+        tileAt(minX - 1, midY) !== 2 && tileAt(minX - 1, midY) !== 3;
+      const landE =
+        tileAt(maxX + 1, midY) !== 2 && tileAt(maxX + 1, midY) !== 3;
+      const landN =
+        tileAt(midX, minY - 1) !== 2 && tileAt(midX, minY - 1) !== 3;
+      const landS =
+        tileAt(midX, maxY + 1) !== 2 && tileAt(midX, maxY + 1) !== 3;
+      const horiz =
+        landW || landE
+          ? !(landN || landS) || spanW > spanH
+          : !(landN || landS) && spanW > spanH;
+      const cx = (minX + maxX + 1) / 2;
+      const cz = (minY + maxY + 1) / 2;
+      const deckY = 0.16;
+
+      // 1. Thick armored reinforced-concrete bridge deck (casts 3D shadow onto water!)
+      const deckLen = horiz ? spanW + 0.45 : spanW - 0.08;
+      const deckDep = horiz ? spanH - 0.08 : spanH + 0.45;
+      const deck = new THREE.Mesh(
+        new THREE.BoxGeometry(deckLen, 0.24, deckDep),
+        deckMat,
+      );
+      deck.position.set(cx, deckY, cz);
+      deck.castShadow = true;
+      deck.receiveShadow = true;
+      group.add(deck);
+
+      // 2. Heavy steel underside I-beam girders & concrete support piers into riverbed
+      const beamCount = horiz ? Math.max(2, spanH) : Math.max(2, spanW);
+      for (let b = 0; b < beamCount; b++) {
+        const frac = (b + 0.5) / beamCount - 0.5;
+        const beam = new THREE.Mesh(
+          new THREE.BoxGeometry(
+            horiz ? deckLen - 0.15 : 0.16,
+            0.22,
+            horiz ? 0.16 : deckDep - 0.15,
+          ),
+          darkMetal,
+        );
+        beam.position.set(
+          cx + (horiz ? 0 : frac * (spanW - 0.5)),
+          deckY - 0.2,
+          cz + (horiz ? frac * (spanH - 0.5) : 0),
+        );
+        beam.castShadow = true;
+        group.add(beam);
+      }
+
+      // River support piers (at banks + mid-span for wide bridges)
+      const spanTiles = horiz ? spanW : spanH;
+      const pierPositions =
+        spanTiles >= 4
+          ? [-spanTiles * 0.42, 0, spanTiles * 0.42]
+          : [-spanTiles * 0.42, spanTiles * 0.42];
+      for (const pOff of pierPositions) {
+        const pier = new THREE.Mesh(
+          new THREE.BoxGeometry(
+            horiz ? 0.42 : spanW - 0.22,
+            1.45,
+            horiz ? spanH - 0.22 : 0.42,
+          ),
+          pierMat,
+        );
+        pier.position.set(
+          cx + (horiz ? pOff : 0),
+          deckY - 0.82,
+          cz + (horiz ? 0 : pOff),
+        );
+        pier.castShadow = true;
+        pier.receiveShadow = true;
+        group.add(pier);
+      }
+
+      // 3. Sloped concrete/gravel embankment abutments meeting the riverbanks cleanly
+      for (const side of [-1, 1]) {
+        const abut = new THREE.Mesh(
+          new THREE.BoxGeometry(
+            horiz ? 0.72 : spanW + 0.18,
+            0.28,
+            horiz ? spanH + 0.18 : 0.72,
+          ),
+          pierMat,
+        );
+        const ax = cx + (horiz ? side * (spanW / 2 + 0.22) : 0);
+        const az = cz + (horiz ? 0 : side * (spanH / 2 + 0.22));
+        const gy = heightAt(ax, az);
+        abut.position.set(ax, Math.min(deckY - 0.04, gy + 0.04), az);
+        abut.rotation.z = horiz ? -side * 0.18 : 0;
+        abut.rotation.x = horiz ? 0 : side * 0.18;
+        abut.castShadow = true;
+        abut.receiveShadow = true;
+        group.add(abut);
+      }
+
+      // 4. Armored concrete-and-steel side parapets, bolted posts & tactical yellow lane dashes
+      for (const side of [-1, 1]) {
+        const curb = new THREE.Mesh(
+          new THREE.BoxGeometry(
+            horiz ? deckLen : 0.22,
+            0.26,
+            horiz ? 0.22 : deckDep,
+          ),
+          railMat,
+        );
+        curb.position.set(
+          cx + (horiz ? 0 : side * (spanW / 2 - 0.11)),
+          deckY + 0.18,
+          cz + (horiz ? side * (spanH / 2 - 0.11) : 0),
+        );
+        curb.castShadow = true;
+        curb.receiveShadow = true;
+        group.add(curb);
+
+        // Top steel handrail + vertical truss posts
+        const rail = new THREE.Mesh(
+          new THREE.BoxGeometry(
+            horiz ? deckLen : 0.08,
+            0.09,
+            horiz ? 0.08 : deckDep,
+          ),
+          darkMetal,
+        );
+        rail.position.set(curb.position.x, deckY + 0.36, curb.position.z);
+        rail.castShadow = true;
+        group.add(rail);
+
+        const postCount = Math.max(3, Math.round(spanTiles * 1.4));
+        for (let p = 0; p <= postCount; p++) {
+          const t = p / postCount - 0.5;
+          const post = new THREE.Mesh(
+            new THREE.BoxGeometry(0.14, 0.34, 0.14),
+            p === 0 || p === postCount ? stripeMat : darkMetal,
+          );
+          post.position.set(
+            cx + (horiz ? t * (deckLen - 0.18) : side * (spanW / 2 - 0.11)),
+            deckY + 0.24,
+            cz + (horiz ? side * (spanH / 2 - 0.11) : t * (deckDep - 0.18)),
+          );
+          post.castShadow = true;
+          group.add(post);
+        }
+      }
+
+      // Roadway centerline dashes & expansion seams
+      const dashes = Math.max(2, Math.floor(spanTiles * 1.5));
+      for (let d = 0; d < dashes; d++) {
+        const t = (d + 0.5) / dashes - 0.5;
+        const dash = new THREE.Mesh(
+          new THREE.BoxGeometry(horiz ? 0.42 : 0.09, 0.02, horiz ? 0.09 : 0.42),
+          stripeMat,
+        );
+        dash.position.set(
+          cx + (horiz ? t * (spanW - 0.3) : 0),
+          deckY + 0.125,
+          cz + (horiz ? 0 : t * (spanH - 0.3)),
+        );
+        group.add(dash);
+      }
+    }
+  }
+  return group;
 }
 
 /**
@@ -171,7 +429,10 @@ function buildTightHqApron(loader, cx, cz) {
     metalness: 0.1,
   });
   for (let i = 0; i < 4; i++) {
-    const s = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 0.28), stripeMat);
+    const s = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 0.02, 0.28),
+      stripeMat,
+    );
     s.position.set(cx + 1.88, 0.105, cz - 0.55 + i * 0.45);
     s.receiveShadow = true;
     group.add(s);
@@ -194,8 +455,7 @@ function buildTightHqApron(loader, cx, cz) {
 function makeBlurredField(width, height, predicate, passes = 3) {
   let cur = new Float32Array(width * height);
   for (let y = 0; y < height; y++)
-    for (let x = 0; x < width; x++)
-      cur[y * width + x] = predicate(x, y);
+    for (let x = 0; x < width; x++) cur[y * width + x] = predicate(x, y);
 
   const next = new Float32Array(width * height);
   for (let p = 0; p < passes; p++) {
@@ -312,8 +572,18 @@ async function run() {
     x < 0 || y < 0 || x >= W || y >= H ? 0 : (map.elevation?.[y * W + x] ?? 0);
 
   // Smooth continuous fields from exact simulation map arrays
-  const highField = makeBlurredField(W, H, (x, y) => (elevAt(x, y) > 0 ? 1 : 0), 2);
-  const lowField = makeBlurredField(W, H, (x, y) => (elevAt(x, y) < 0 ? 1 : 0), 2);
+  const highField = makeBlurredField(
+    W,
+    H,
+    (x, y) => (elevAt(x, y) > 0 ? 1 : 0),
+    2,
+  );
+  const lowField = makeBlurredField(
+    W,
+    H,
+    (x, y) => (elevAt(x, y) < 0 ? 1 : 0),
+    2,
+  );
   const waterField = makeBlurredField(
     W,
     H,
@@ -336,54 +606,72 @@ async function run() {
     W,
     H,
     (x, y) => (tileAt(x, y) === 7 ? 1 : 0),
+    3,
+  );
+  const rampField = makeBlurredField(
+    W,
+    H,
+    (x, y) => (tileAt(x, y) === 5 ? 1 : 0),
     2,
   );
 
   function heightAt(x, z) {
-    let h = (fbm(x * 0.14, z * 0.14, 11, 3) - 0.5) * 0.24;
+    let h = (fbm(x * 0.14, z * 0.14, 11, 3) - 0.5) * 0.22;
 
     // Flatten around Blue & Red HQ aprons
     const hqFlat = Math.max(
-      smoothstep(4.2, 2.2, Math.hypot(x - 8.5, z - 37.5)),
-      smoothstep(4.2, 2.2, Math.hypot(x - 63.5, z - 10.5)),
+      smoothstep(4.2, 2.2, Math.hypot(x - 8.5, z - 37.9)),
+      smoothstep(4.2, 2.2, Math.hypot(x - 63.5, z - 10.9)),
     );
     h *= 1 - hqFlat;
 
-    // Elevated plateaus (+1): natural terraced granite escarpments with grassy crowns
-    // (gentler 2-tier benching eliminates artificial rounded vertical mounds)
-    const hi = highField(x, z);
+    // Anisotropic domain warp breaks circular/symmetric plateau silhouettes into natural geological ridges
+    const wx = x + (fbm(x * 0.42, z * 0.42, 29, 3) - 0.5) * 1.45;
+    const wz = z + (fbm(x * 0.42 + 19.3, z * 0.42 + 7.1, 41, 3) - 0.5) * 1.45;
+
+    // Elevated plateaus (+1): natural asymmetric stepped escarpments + carved ramp grades
+    const hi = highField(wx, wz);
+    const rampW = smoothstep(0.08, 0.55, rampField(x, z));
     if (hi > 0.02) {
-      const warp = (fbm(x * 0.62, z * 0.62, 37, 3) - 0.5) * 0.24;
-      const m = smoothstep(0.08, 0.78, hi + warp);
-      const rawSteps = m * 2.0;
+      const ridgeNoise = (fbm(x * 0.72, z * 0.72, 37, 3) - 0.5) * 0.28;
+      // Ramp tiles grade smoothly instead of stepping steeply so roads climb naturally
+      const m = smoothstep(0.06, 0.84, hi + ridgeNoise * (1 - rampW * 0.7));
+      const rawSteps = m * 2.4;
       const strata =
-        (Math.floor(rawSteps) + smoothstep(0.18, 0.82, rawSteps % 1)) / 2.0;
+        (Math.floor(rawSteps) + smoothstep(0.16, 0.84, rawSteps % 1)) / 2.4;
+      const blendedProfile =
+        m * (0.45 + rampW * 0.45) + strata * (0.55 - rampW * 0.45);
       const crag =
-        (fbm(x * 1.25, z * 1.25, 53, 2) - 0.5) * 0.18 * m * (1 - m) * 4;
-      h += m * 0.32 + strata * 1.12 + crag;
+        (fbm(x * 1.35, z * 1.35, 53, 2) - 0.5) *
+        0.16 *
+        m *
+        (1 - m) *
+        4 *
+        (1 - rampW);
+      h += blendedProfile * 1.38 + crag;
     }
 
-    // Sunken wadis (-1): recessed stepped canyon walls
-    const lo = lowField(x, z);
+    // Sunken wadis (-1): asymmetric stepped dry canyon basins
+    const lo = lowField(wx, wz);
     if (lo > 0.02) {
-      const warp = (fbm(x * 0.55, z * 0.55, 73, 3) - 0.5) * 0.18;
-      const m = smoothstep(0.14, 0.78, lo + warp);
-      h -= m * 1.1;
+      const warp = (fbm(x * 0.58, z * 0.58, 73, 3) - 0.5) * 0.22;
+      const m = smoothstep(0.12, 0.82, lo + warp);
+      h -= m * 1.05;
     }
 
-    // Smoothly carved 3D riverbeds for aquatic tiles (2 = water, 3 = bridge)
+    // Smoothly carved 3D riverbeds with gradual shallow-to-deep channel cross-section
     const wf = waterField(x, z);
-    if (wf > 0.04) {
-      const bankWarp = (fbm(x * 0.7, z * 0.7, 97, 2) - 0.5) * 0.16;
-      const depth = smoothstep(0.22, 0.78, wf + bankWarp);
-      h -= depth * 1.3;
+    if (wf > 0.03) {
+      const bankWarp = (fbm(x * 0.65, z * 0.65, 97, 2) - 0.5) * 0.22;
+      const depth = smoothstep(0.16, 0.86, wf + bankWarp);
+      h -= depth * 1.42;
     }
 
     // Flush military dirt roads (ultra-subtle tire wear only — zero trench walls!)
     const rd = roadInfo(x, z);
-    if (rd < 1.15 && wf < 0.25) {
+    if (rd < 1.15 && wf < 0.22) {
       const rut =
-        Math.exp(-Math.pow((rd - 0.36) / 0.24, 2)) * 0.012 * (1 - hqFlat);
+        Math.exp(-Math.pow((rd - 0.36) / 0.26, 2)) * 0.01 * (1 - hqFlat);
       h -= rut;
     }
     return h;
@@ -418,32 +706,51 @@ async function run() {
     roadW = Math.min(1, Math.max(0, roadW + wheelBoost - medianCut * 0.58));
 
     // Grounded dirt/gravel wear collar around both HQ aprons so pads blend organically into grass
-    const apronWear = Math.max(
-      smoothstep(3.55, 1.95, Math.hypot((x - 8.5) * 0.88, z - 37.9) + edgeNoise * 0.7),
-      smoothstep(3.55, 1.95, Math.hypot((x - 63.5) * 0.88, z - 10.9) + edgeNoise * 0.7),
-    ) * 0.68;
+    const apronWear =
+      Math.max(
+        smoothstep(
+          3.55,
+          1.95,
+          Math.hypot((x - 8.5) * 0.88, z - 37.9) + edgeNoise * 0.7,
+        ),
+        smoothstep(
+          3.55,
+          1.95,
+          Math.hypot((x - 63.5) * 0.88, z - 10.9) + edgeNoise * 0.7,
+        ),
+      ) * 0.68;
 
-    // Wet muddy riverbanks & explicit mud tiles blend into dirt/mud
-    const bankMud = smoothstep(0.08, 0.48, wf);
-    const explicitMud = smoothstep(0.18, 0.62, mudField(x, z));
+    // Wet muddy riverbanks & organic noise-warped mud flats (asymmetric boundaries, never rectangular!)
+    const mudWarpX = x + (fbm(x * 0.65, z * 0.65, 251, 2) - 0.5) * 1.25;
+    const mudWarpZ =
+      z + (fbm(x * 0.65 + 11.4, z * 0.65 + 5.7, 263, 2) - 0.5) * 1.25;
+    const bankMud = smoothstep(0.04, 0.52, wf + edgeNoise * 0.22);
+    const explicitMud = smoothstep(
+      0.16,
+      0.66,
+      mudField(mudWarpX, mudWarpZ) +
+        (fbm(x * 1.2, z * 1.2, 277, 2) - 0.5) * 0.24,
+    );
     const dirtW = Math.min(1, Math.max(roadW, apronWear, bankMud, explicitMud));
 
-    // Slope-driven fractured granite cliff faces + subtle scree apron under rock ridges
+    // Slope-driven fractured granite cliff faces (suppressed cleanly on dirt ramps!) + scree apron
     const dx = heightAt(x + 0.14, z) - heightAt(x - 0.14, z);
     const dz = heightAt(x, z + 0.14) - heightAt(x, z - 0.14);
     const slope = Math.hypot(dx, dz) / 0.28;
     const rockNoise = fbm(x * 0.9, z * 0.9, 211, 3);
+    const rampMask = smoothstep(0.12, 0.55, rampField(x, z));
     const cliffRock =
-      wf > 0.3
+      wf > 0.28
         ? 0
-        : smoothstep(0.28, 0.74, slope + (rockNoise - 0.5) * 0.24);
-    const screeRock = smoothstep(0.24, 0.76, rockField(x, z)) * 0.58;
+        : smoothstep(0.3, 0.76, slope + (rockNoise - 0.5) * 0.24) *
+          (1 - rampMask * 0.82);
+    const screeRock = smoothstep(0.24, 0.78, rockField(x, z)) * 0.52;
     const rockW = Math.min(1, Math.max(cliffRock, screeRock));
 
-    // Subtle darkening for conifer forest floors & wet mud banks (never muddy black)
-    const forestDark = smoothstep(0.12, 0.68, forestField(x, z)) * 0.58;
-    const wetDark = Math.max(bankMud * 0.42, explicitMud * 0.48);
-    const darkW = Math.min(1, Math.max(forestDark, wetDark));
+    // Forest floor darkening + wet-mud/riverbank wetness (drives low-roughness glossy puddles in shader!)
+    const forestDark = smoothstep(0.12, 0.68, forestField(x, z)) * 0.52;
+    const wetMask = Math.max(bankMud * 0.78, explicitMud * 0.96);
+    const darkW = Math.min(1, Math.max(forestDark, wetMask));
 
     splat[i * 3] = dirtW;
     splat[i * 3 + 1] = rockW;
@@ -456,19 +763,39 @@ async function run() {
   // Exact Vertical Slice v5 2K PBR maps
   const grassAlbedo = loadTex(loader, "/assets/grass_ground/albedo.jpg", true);
   const grassNormal = loadTex(loader, "/assets/grass_ground/normal.jpg", false);
-  const grassRough = loadTex(loader, "/assets/grass_ground/roughness.jpg", false);
+  const grassRough = loadTex(
+    loader,
+    "/assets/grass_ground/roughness.jpg",
+    false,
+  );
 
   const sparseAlbedo = loadTex(loader, "/assets/sparse_grass/albedo.jpg", true);
-  const sparseNormal = loadTex(loader, "/assets/sparse_grass/normal.jpg", false);
-  const sparseRough = loadTex(loader, "/assets/sparse_grass/roughness.jpg", false);
+  const sparseNormal = loadTex(
+    loader,
+    "/assets/sparse_grass/normal.jpg",
+    false,
+  );
+  const sparseRough = loadTex(
+    loader,
+    "/assets/sparse_grass/roughness.jpg",
+    false,
+  );
 
   const roadAlbedo = loadTex(loader, "/assets/brown_mud_02/albedo.jpg", true);
   const roadNormal = loadTex(loader, "/assets/brown_mud_02/normal.jpg", false);
-  const roadRough = loadTex(loader, "/assets/brown_mud_02/roughness.jpg", false);
+  const roadRough = loadTex(
+    loader,
+    "/assets/brown_mud_02/roughness.jpg",
+    false,
+  );
 
   const rockAlbedo = loadTex(loader, "/assets/dark_rock_02/albedo.jpg", true);
   const rockNormal = loadTex(loader, "/assets/dark_rock_02/normal.jpg", false);
-  const rockRough = loadTex(loader, "/assets/dark_rock_02/roughness.jpg", false);
+  const rockRough = loadTex(
+    loader,
+    "/assets/dark_rock_02/roughness.jpg",
+    false,
+  );
 
   const mat = new THREE.MeshStandardMaterial({
     map: grassAlbedo,
@@ -562,25 +889,32 @@ async function run() {
         vec3 sparseCol = sparseRaw * vec3(0.76, 0.90, 0.44);
         vec3 grassCol = mix(lushCol, sparseCol, sMask * 0.82);
 
-        // Multi-scale natural meadow tonal depth (sunlit warm patches + cool shade pockets)
-        float macroTone = 0.5 + 0.5 * sin(wp.x * 0.16 + cos(wp.y * 0.19) * 1.7);
-        float microTone = 0.5 + 0.5 * sin(wp.x * 0.72 - wp.y * 0.64 + sin(wp.y * 0.33) * 1.4);
-        grassCol *= mix(vec3(0.80, 0.90, 0.74), vec3(1.14, 1.10, 0.86), macroTone * 0.68 + microTone * 0.32);
+        // 3-layer natural meadow tonal depth (sunlit golden-olive crests, deep lush hollows, fine clover specks)
+        float macroTone = 0.5 + 0.5 * sin(wp.x * 0.15 + cos(wp.y * 0.18) * 1.8);
+        float mesoTone = 0.5 + 0.5 * sin(wp.x * 0.62 - wp.y * 0.54 + sin(wp.y * 0.31) * 1.5);
+        float microSpeck = 0.5 + 0.5 * sin(wp.x * 2.3 + wp.y * 1.9 + sin(wp.x * 1.1) * 2.0);
+        grassCol *= mix(vec3(0.78, 0.90, 0.72), vec3(1.16, 1.12, 0.84), macroTone * 0.58 + mesoTone * 0.30 + microSpeck * 0.12);
 
-        // Warm sunlit dusty military dirt road (lighter ochre-tan matching reference, not dark trench mud)
-        vec3 roadCol = sampleNoTile(uRoadAlbedo, wp, 0.46).rgb * vec3(1.42, 1.32, 1.08);
+        // Biome-aware dirt road & organic wet mud (warm dusty ochre on dry meadow, rich damp earth + glossy puddles in mud!)
+        vec3 dryRoad = sampleNoTile(uRoadAlbedo, wp, 0.46).rgb * vec3(1.42, 1.32, 1.08);
+        vec3 wetMud = sampleNoTile(uRoadAlbedo, wp, 0.52).rgb * vec3(0.68, 0.58, 0.44);
+        float puddleNoise = 0.5 + 0.5 * sin(wp.x * 1.45 + cos(wp.y * 1.65) * 1.8) * cos(wp.y * 1.25 - wp.x * 0.95);
+        float mudWetness = smoothstep(0.45, 0.88, vSplat.b) * vSplat.r;
+        float puddleMask = smoothstep(0.66, 0.86, puddleNoise) * mudWetness;
+        vec3 roadCol = mix(dryRoad, wetMud, mudWetness * 0.88);
+        roadCol = mix(roadCol, vec3(0.24, 0.32, 0.35), puddleMask * 0.58);
 
         // Triplanar fractured grey-granite cliffs with horizontal strata & subtle olive-moss shelves
         vec3 rockTri = sampleTriplanar(uRockAlbedo, vWorldPos, wn, 0.42).rgb;
-        float strataBand = 0.90 + 0.22 * sin(vWorldPos.y * 11.0 + vWorldPos.x * 0.9 + sin(vWorldPos.z * 0.8));
+        float strataBand = 0.88 + 0.24 * sin(vWorldPos.y * 12.0 + vWorldPos.x * 0.9 + sin(vWorldPos.z * 0.8));
         vec3 rockCol = rockTri * vec3(1.52, 1.50, 1.44) * strataBand;
-        float ledgeMoss = smoothstep(0.58, 0.90, wn.y) * smoothstep(0.2, 0.8, microTone);
-        rockCol = mix(rockCol, grassCol * 0.88, ledgeMoss * 0.48);
+        float ledgeMoss = smoothstep(0.56, 0.88, wn.y) * smoothstep(0.22, 0.78, mesoTone);
+        rockCol = mix(rockCol, grassCol * 0.86, ledgeMoss * 0.52);
 
         vec3 blended = mix(grassCol, roadCol, vSplat.r);
         blended = mix(blended, rockCol, vSplat.g);
-        // Forest floor & wet-mud bank darkening
-        blended *= mix(vec3(1.0), vec3(0.54, 0.58, 0.46), vSplat.b);
+        // Subtle forest floor & damp bank shade
+        blended *= mix(vec3(1.0), vec3(0.62, 0.66, 0.54), vSplat.b * (1.0 - vSplat.r * 0.6));
         diffuseColor.rgb *= blended;
         `,
       )
@@ -596,6 +930,10 @@ async function run() {
           sMaskR * 0.82
         );
         float rR = sampleNoTile(uRoadRough, vWorldPos.xz, 0.46).g;
+        // Glossy wet mud & standing-water puddles catch sunlight naturally
+        float pNoiseR = 0.5 + 0.5 * sin(vWorldPos.x * 1.45 + cos(vWorldPos.z * 1.65) * 1.8) * cos(vWorldPos.z * 1.25 - vWorldPos.x * 0.95);
+        float wetR = smoothstep(0.45, 0.88, vSplat.b) * vSplat.r;
+        rR = mix(rR, mix(0.38, 0.12, smoothstep(0.66, 0.86, pNoiseR)), wetR);
         float kR = sampleTriplanar(uRockRough, vWorldPos, normalize(vWorldNormal), 0.42).g;
         roughnessFactor *= mix(mix(gR, rR, vSplat.r), kR, vSplat.g);
         `,
@@ -637,62 +975,118 @@ async function run() {
   terrainMesh.castShadow = true;
   scene.add(terrainMesh);
 
-  // Real 3D Reflective PBR Water Surface restricted strictly to aquatic river channels
-  // (vertices outside rivers drop below y=-2.0 so dry sunken crystal wadis stay dry!)
+  // Depth-Aware PBR River Surface with translucent shallows, deep blue-teal channel,
+  // directional flow currents, and soft shoreline meniscus (zero flat painted polygon look!)
   const waterNormal = createWaterNormalMap();
   const waterGeo = new THREE.PlaneGeometry(W, H, segX / 2, segZ / 2);
   waterGeo.rotateX(-Math.PI / 2);
   waterGeo.translate(W / 2, 0, H / 2);
   const wPos = waterGeo.attributes.position;
+  const wDepth = new Float32Array(wPos.count);
+  const waterLevel = -0.44;
   for (let i = 0; i < wPos.count; i++) {
     const wx = wPos.getX(i);
     const wz = wPos.getZ(i);
-    wPos.setY(i, waterField(wx, wz) > 0.14 ? -0.46 : -2.2);
+    const isRiver = waterField(wx, wz) > 0.1;
+    wPos.setY(i, isRiver ? waterLevel : -2.2);
+    wDepth[i] = isRiver ? Math.max(0, waterLevel - heightAt(wx, wz)) : 0;
   }
+  waterGeo.setAttribute("aDepth", new THREE.BufferAttribute(wDepth, 1));
   waterGeo.computeVertexNormals();
   const waterMat = new THREE.MeshStandardMaterial({
-    color: 0x1a566b,
+    color: 0xffffff,
     normalMap: waterNormal,
-    normalScale: new THREE.Vector2(0.11, 0.11),
-    roughness: 0.34,
-    metalness: 0.16,
+    normalScale: new THREE.Vector2(0.16, 0.16),
+    roughness: 0.22,
+    metalness: 0.22,
     transparent: true,
-    opacity: 0.84,
+    opacity: 0.9,
   });
+  waterMat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        attribute float aDepth;
+        varying float vDepth;
+        varying vec3 vWaterPos;`,
+      )
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        vDepth = aDepth;
+        vWaterPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        varying float vDepth;
+        varying vec3 vWaterPos;`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        float dNorm = clamp(vDepth / 1.05, 0.0, 1.0);
+        // Shallow amber-teal banks -> deep rich military river blue-teal in mid-channel
+        vec3 shallowCol = vec3(0.18, 0.37, 0.36);
+        vec3 midCol = vec3(0.09, 0.27, 0.35);
+        vec3 deepCol = vec3(0.05, 0.16, 0.24);
+        vec3 waterCol = mix(shallowCol, midCol, smoothstep(0.0, 0.48, dNorm));
+        waterCol = mix(waterCol, deepCol, smoothstep(0.42, 1.0, dNorm));
+        // Subtle diagonal flow currents & delicate shoreline foam meniscus
+        float flow1 = sin(vWaterPos.x * 1.4 - vWaterPos.z * 0.95 + sin(vWaterPos.z * 0.45) * 2.2);
+        float flow2 = sin(vWaterPos.x * 2.8 - vWaterPos.z * 2.1 + cos(vWaterPos.x * 0.6) * 1.8);
+        float currentStreak = smoothstep(0.55, 0.96, flow1 * 0.6 + flow2 * 0.4) * (0.35 + dNorm * 0.65);
+        waterCol += vec3(0.07, 0.11, 0.12) * currentStreak;
+        float foam = smoothstep(0.22, 0.02, vDepth) * (0.45 + 0.55 * smoothstep(-0.2, 0.7, flow2));
+        waterCol = mix(waterCol, vec3(0.52, 0.64, 0.62), foam * 0.45);
+        diffuseColor.rgb = waterCol;
+        diffuseColor.a = smoothstep(0.0, 0.16, vDepth) * 0.92;`,
+      );
+  };
   const waterPlane = new THREE.Mesh(waterGeo, waterMat);
   waterPlane.receiveShadow = true;
   scene.add(waterPlane);
 
-  // Real 3D Fractured Granite Escarpment Crags embedded into cliff rims
-  // (breaks up smooth heightfield mounds into stepped geological granite ledges!)
+  // Embedded low-profile fractured granite escarpment buttresses fused into cliff slopes
+  // (buried deeper into the slope so they merge into bedrock instead of looking glued on!)
   const cliffRockMat = createGraniteRockMaterial(loader);
   let cliffSeed = 801;
   for (let ty = 1; ty < H - 1; ty++) {
     for (let tx = 1; tx < W - 1; tx++) {
       const e = elevAt(tx, ty);
       if (e <= 0) continue;
-      // Only place crags on exposed south/east/west escarpment rims (skipping ramp tiles)
       if (tileAt(tx, ty) === 5) continue;
       const southDrop = elevAt(tx, ty + 1) < e && tileAt(tx, ty + 1) !== 5;
       const eastDrop = elevAt(tx + 1, ty) < e && tileAt(tx + 1, ty) !== 5;
       const westDrop = elevAt(tx - 1, ty) < e && tileAt(tx - 1, ty) !== 5;
       if (!southDrop && !eastDrop && !westDrop) continue;
-      if ((tx * 7 + ty * 13) % 3 === 0) continue;
-      const ox = tx + 0.5 + (eastDrop ? 0.32 : westDrop ? -0.32 : 0);
-      const oz = ty + 0.5 + (southDrop ? 0.42 : 0);
-      if (roadInfo(ox, oz) < 1.25 || waterField(ox, oz) > 0.15) continue;
+      if ((tx * 7 + ty * 13) % 2 === 0) continue;
+      const ox = tx + 0.5 + (eastDrop ? 0.16 : westDrop ? -0.16 : 0);
+      const oz = ty + 0.5 + (southDrop ? 0.22 : 0);
+      if (
+        roadInfo(ox, oz) < 1.35 ||
+        waterField(ox, oz) > 0.12 ||
+        rampField(ox, oz) > 0.2
+      )
+        continue;
       const crag = buildGraniteFormation(
         cliffSeed++,
         cliffRockMat,
-        1.55 + ((tx * 17 + ty * 5) % 5) * 0.18,
-        0.95 + ((tx * 11 + ty * 19) % 4) * 0.14,
-        1.25 + ((tx * 13 + ty * 7) % 4) * 0.15,
+        1.75 + ((tx * 17 + ty * 5) % 5) * 0.16,
+        0.72 + ((tx * 11 + ty * 19) % 4) * 0.1,
+        1.35 + ((tx * 13 + ty * 7) % 4) * 0.14,
+        "medium",
       );
-      crag.position.set(ox, heightAt(ox, oz) - 0.34, oz);
+      crag.position.set(ox, heightAt(ox, oz) - 0.52, oz);
       crag.rotation.y = ((tx * 29 + ty * 43) % 628) / 100;
       scene.add(crag);
     }
   }
+
+  // Genuine 3D PBR Military Bridges with piers, parapets, abutments & real water shadows!
+  scene.add(buildPbrBridges(loader, map, W, H, heightAt));
 
   // Compact, tightly centered weathered concrete HQ aprons (Blue & Red)
   scene.add(buildTightHqApron(loader, 8.5, 37.9));
