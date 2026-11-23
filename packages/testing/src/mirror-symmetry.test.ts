@@ -281,7 +281,13 @@ describe("mirrored starts play out mirrored (#343)", () => {
       const state = createGame(2026, map);
       const ai = [new SkirmishOpponent(), new SkirmishOpponent()];
       // A crate's landing tile cannot be symmetric, so it is left out here.
-      for (let tick = 0; tick < 1500; tick++) {
+      // The armies meet on the first tick anything takes damage. From then
+      // on, a unit can react to an enemy that has or has not moved yet this
+      // tick (blue's units act first), so twins may part by a step. With
+      // straight routes (#288), copper-spring's scouts reach the enemy
+      // Harvesters at tick 469.
+      let tick = 0;
+      for (; tick < 1500; tick++) {
         state.supplyDrop = null;
         for (const playerId of [0, 1] as const)
           for (const command of ai[playerId]!.commands(state, playerId))
@@ -289,7 +295,10 @@ describe("mirrored starts play out mirrored (#343)", () => {
         step(state);
         const { blue, red } = sides(state);
         expect(red, `tick ${tick}`).toEqual(blue);
+        if (state.entities.some((e) => e.health < e.maxHealth)) break;
       }
+      // Long enough that both sides' openings and scouting are compared.
+      expect(tick).toBeGreaterThan(300);
     },
     30_000,
   );

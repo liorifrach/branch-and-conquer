@@ -5,6 +5,7 @@ import {
   findRoute,
   hashState,
   headquarters,
+  move,
   restore,
   serialize,
   spawnEntity,
@@ -265,6 +266,41 @@ describe("solid crystal deposits (#288)", () => {
     expect(tile(harvester)).not.toEqual(tile(deposit));
     expect(state.players[0].gathered).toBeGreaterThan(0);
   });
+
+  it.each([0, 1] as const)(
+    "lets a Harvester standing on a deposit enter no other blocked tile, for owner %i",
+    (owner) => {
+      // The escape above only frees the one tile it stands on: a rock right
+      // beside it stays closed even when its route points straight at it.
+      const state = emptyGame();
+      const deposit = state.map.deposits.find((d) => d.id === owner + 1)!;
+      const [x, y] = tile(deposit);
+      const side = owner === 0 ? 1 : -1;
+      state.map.terrain[y * state.map.width + x + side] = 1;
+      const destination = tileCenter(x + 3 * side, y);
+      expect(walkable(state, x + side, y)).toBe(false);
+      expect(walkable(state, ...tile(destination))).toBe(true);
+      const harvester = spawnEntity(state, "harvester", owner, {
+        x: deposit.x,
+        y: deposit.y,
+      });
+      harvester.order = { type: "idle" };
+      // A route straight through the rock. A unit replans after 20 blocked
+      // ticks; it walks freely for the first few of these 20, so it keeps
+      // this route and every step aims at the rock.
+      harvester.path = [destination];
+      harvester.pathGoal = tile(destination).join(",");
+      const visited = new Set<string>();
+      for (let t = 0; t < 20; t++) {
+        move(state, harvester, destination);
+        visited.add(tile(harvester).join(","));
+      }
+      expect(harvester.path).toEqual([destination]);
+      expect([...visited]).toEqual([`${x},${y}`]);
+      // It walked up to the rock's edge, not just stood still.
+      expect(Math.abs(harvester.x - deposit.x)).toBeGreaterThan(TILE / 4);
+    },
+  );
 
   it("leaves every deposit on every map reachable from open tiles", () => {
     for (const id of Object.keys(BATTLEFIELDS) as BattlefieldId[]) {

@@ -443,12 +443,15 @@ describe("Medic healing", () => {
     const state = emptyField();
     // Keep the four north-flank rocks from the 40x28 map where these squad
     // ratios were calibrated (without them, 4 Sentinels split fire across 3
-    // healed targets in 4 vs 3+Medic on flat open ground).
+    // healed targets in 4 vs 3+Medic on flat open ground). One tile west of
+    // where they stood there: with straight routes (#288), rocks on columns
+    // 17-18 let 4 Sentinels beat 3 and a Medic. On columns 16-17, every fight
+    // below has the same winner with tile paths and with straight routes.
     for (const [rx, ry] of [
+      [16, 11],
       [17, 11],
-      [18, 11],
+      [16, 12],
       [17, 12],
-      [18, 12],
     ] as const)
       state.map.terrain[ry * state.map.width + rx] = 1;
     const army = (kinds: Kind[], owner: PlayerId) =>

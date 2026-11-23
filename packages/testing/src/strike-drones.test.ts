@@ -680,6 +680,9 @@ describe("the opponent's drone strategy", () => {
       expect(launches[0]).toBeGreaterThan(0);
       expect(launches[1]).toBeGreaterThan(0);
     },
+    // A whole 9000-tick match, like the other full-match tests (#288: with
+    // straight routes fewer units die, so it simulates more of them).
+    30_000,
   );
 });
 

@@ -315,7 +315,7 @@ function navigate(
       entity.blockedTicks >= HARVESTER_UNSTICK_TICKS &&
       state.entities.some(
         (e) =>
-          e.kind !== "harvester" &&
+          !isHarvester(e.kind) &&
           e.owner === entity.owner &&
           overlaps(entity.x, entity.y, e),
       ) &&
@@ -396,7 +396,13 @@ function navigate(
     distance(entity, target) < ARRIVAL_DISTANCE &&
     (entity.path.length <= 1 ||
       (entity.x === target.x && entity.y === target.y) ||
-      lineIsClear(state, entity, entity.path[1]!, routeClearance(entity), entity))
+      lineIsClear(
+        state,
+        entity,
+        entity.path[1]!,
+        routeClearance(entity),
+        entity,
+      ))
   )
     entity.path.shift();
   return direct ? "moving" : "blocked";

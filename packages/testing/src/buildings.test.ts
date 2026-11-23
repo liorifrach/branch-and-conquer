@@ -472,9 +472,12 @@ describe("buildings in the world", () => {
       ] as const)
         s.map.terrain[ry * s.map.width + rx] = 1;
       const turret = spawnEntity(s, "turret", 0, tileCenter(12, 37));
+      // Column 20 rather than 19: from 19, with straight routes (#288), 5
+      // Sentinels lose one, as many as 3 do. From 20, tile paths and straight
+      // routes give the same losses.
       const ids = Array.from(
         { length: count },
-        (_, i) => spawnEntity(s, "soldier", 1, tileCenter(19, 35 + i)).id,
+        (_, i) => spawnEntity(s, "soldier", 1, tileCenter(20, 35 + i)).id,
       );
       submitCommand(s, {
         type: "attack",

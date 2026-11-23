@@ -63,10 +63,17 @@ const HOME = { 0: 1, 1: 2 } as const;
 const EXPANSION = { 0: 5, 1: 6 } as const;
 
 /**
- * Three enemy Sentinels (or one Tank) catch the first worker at 1:30 and chase
+ * Three enemy Sentinels (or one Tank) catch the first worker at 1:25 and chase
  * the nearest worker for 15 seconds, then leave, as if defenders drove them
  * off. Returns the credits gathered by 5:00 and the workers still alive.
+ *
+ * The outcome depends on where the worker is on its route when caught. The
+ * raid started at 1:30 until straight routes (#288) moved the Heavy Harvester
+ * further along by then, out of the Tank's reach one shot too early; every
+ * start from 1:24 to 1:26 holds the claims below with either kind of route.
  */
+const RAID_START = 1700;
+const RAID_END = RAID_START + 300;
 function raidedRun(
   owner: PlayerId,
   kinds: UnitKind[],
@@ -79,7 +86,7 @@ function raidedRun(
   let raiders: Entity[] = [];
   for (let t = 0; t < 6000; t++) {
     const alive = workers.filter((w) => state.entities.includes(w));
-    if (raider && t === 1800)
+    if (raider && t === RAID_START)
       raiders = (raider === "tank" ? [0] : [0, 1, 2]).map((i) =>
         // Mirrored for red, since the battlefield is point-symmetric.
         spawnEntity(state, raider, other(owner), {
@@ -87,7 +94,7 @@ function raidedRun(
           y: alive[0]!.y + side * (i * 700 - 700),
         }),
       );
-    if (raider && t >= 1800 && t < 2100 && t % 20 === 0)
+    if (raider && t >= RAID_START && t < RAID_END && t % 20 === 0)
       for (const r of raiders) {
         const prey = [...alive].sort(
           (a, b) =>
@@ -97,7 +104,7 @@ function raidedRun(
         if (prey && r.health > 0)
           r.order = { type: "attack", targetId: prey.id };
       }
-    if (raider && t === 2100)
+    if (raider && t === RAID_END)
       state.entities = state.entities.filter((e) => !raiders.includes(e));
     step(state);
   }
