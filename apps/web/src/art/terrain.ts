@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import type { Battlefield } from "@bac/shared";
+import { DEFAULT_BATTLEFIELD } from "@bac/content";
 import { drawAlpineSurface } from "./alpine-surface";
-import { settings, type TerrainStyle } from "../settings";
 import { drawSurface } from "./battlefield-surface";
 import { drawTerrainFeatures } from "./terrain-features";
 import { TILE_PIXELS } from "../rendering/metrics";
@@ -13,7 +13,6 @@ export function createGround(
   scene: Phaser.Scene,
   map: Battlefield,
   seed: number,
-  style: TerrainStyle = settings().terrainStyle,
 ): Phaser.GameObjects.Image {
   const width = map.width * TILE_PIXELS;
   const height = map.height * TILE_PIXELS;
@@ -35,8 +34,9 @@ export function createGround(
     return value / 4294967296;
   };
   if (map.id === "alpine-spring") drawAlpineSurface(scene, c, random, map);
-  else drawSurface(scene, c, random, map, style);
-  drawTerrainFeatures(c, map, random);
+  else drawSurface(scene, c, random, map);
+  if ((map.id ?? DEFAULT_BATTLEFIELD) !== "verdant-divide")
+    drawTerrainFeatures(c, map, random);
   scene.textures.addCanvas("battlefield", canvas);
   return scene.add
     .image(0, 0, "battlefield")

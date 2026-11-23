@@ -89,7 +89,7 @@ export function createFactionEmblemTexture() {
  * Shared PBR material library used by HQ, Tank, and Sentinels so all faction
  * units and buildings look engineered from the exact same alloys & paint.
  */
-export function createMilitaryMaterials(loader) {
+export function createMilitaryMaterials(loader, team = 0) {
   const wearAlbedo = loader.load("/assets/concrete_floor_worn_001/albedo.jpg");
   wearAlbedo.wrapS = wearAlbedo.wrapT = THREE.RepeatWrapping;
   wearAlbedo.repeat.set(2, 2);
@@ -106,6 +106,7 @@ export function createMilitaryMaterials(loader) {
   wearRough.repeat.set(2, 2);
 
   const panelBump = createArmorPanelBump();
+  const isRed = team === 1;
 
   return {
     concrete: new THREE.MeshStandardMaterial({
@@ -118,7 +119,7 @@ export function createMilitaryMaterials(loader) {
       metalness: 0.12,
     }),
     blueArmor: new THREE.MeshStandardMaterial({
-      color: 0x2c68ad,
+      color: isRed ? 0xb5392c : 0x2c68ad,
       bumpMap: panelBump,
       bumpScale: 0.025,
       roughnessMap: wearRough,
@@ -126,7 +127,7 @@ export function createMilitaryMaterials(loader) {
       metalness: 0.46,
     }),
     blueArmorDark: new THREE.MeshStandardMaterial({
-      color: 0x1e4a7d,
+      color: isRed ? 0x7d231a : 0x1e4a7d,
       bumpMap: panelBump,
       bumpScale: 0.02,
       roughnessMap: wearRough,

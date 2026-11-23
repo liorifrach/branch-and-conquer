@@ -847,7 +847,8 @@ export function buildPbrTank(mats) {
  * silhouette, angled helmet + glowing gold visor, layered blue chest/shoulder
  * armor, tactical backpack, and detailed long-barrelled pulse rifle).
  */
-export function buildPbrSentinel(mats) {
+export function buildPbrSentinel(mats, options = {}) {
+  const { showRing = true, stridePhase = null } = options;
   const group = new THREE.Group();
   const add = (mesh, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
     mesh.position.set(x, y, z);
@@ -878,32 +879,101 @@ export function buildPbrSentinel(mats) {
       rz,
     );
 
-  // Subtle glowing tactical selection ring on ground (matches reference)
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.42, 0.48, 28),
-    new THREE.MeshBasicMaterial({
-      color: 0x4cc4ff,
-      transparent: true,
-      opacity: 0.72,
-      side: THREE.DoubleSide,
-    }),
+  // Subtle glowing tactical selection ring on ground (only in studio preview; Phaser draws live rings)
+  if (showRing) {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.42, 0.48, 28),
+      new THREE.MeshBasicMaterial({
+        color: 0x4cc4ff,
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide,
+      }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.03;
+    group.add(ring);
+  }
+
+  const stride =
+    stridePhase === null ? 0 : Math.sin(stridePhase * Math.PI * 2) * 0.22;
+  const bob =
+    stridePhase === null
+      ? 0
+      : Math.abs(Math.cos(stridePhase * Math.PI * 2)) * 0.05;
+
+  // Organic tapered boots, shins & thighs in heroic military RTS combat stance
+  cap(
+    0.1,
+    0.15,
+    mats.rubberDark,
+    -0.17,
+    0.09,
+    0.08 + stride,
+    Math.PI / 2,
+    0,
+    0,
   );
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.03;
-  group.add(ring);
+  cap(
+    0.1,
+    0.15,
+    mats.rubberDark,
+    0.17,
+    0.09,
+    -0.08 - stride,
+    Math.PI / 2,
+    0,
+    0,
+  );
+  cap(
+    0.09,
+    0.25,
+    mats.blueArmorDark,
+    -0.17,
+    0.29 + bob * 0.5,
+    0.05 + stride * 0.7,
+    -0.12 - stride * 1.1,
+    0,
+    0,
+  );
+  cap(
+    0.09,
+    0.25,
+    mats.blueArmorDark,
+    0.17,
+    0.29 + bob * 0.5,
+    -0.07 - stride * 0.7,
+    0.14 + stride * 1.1,
+    0,
+    0,
+  );
+  cap(
+    0.1,
+    0.24,
+    mats.gunmetal,
+    -0.16,
+    0.57 + bob,
+    0.02 + stride * 0.35,
+    0.06 - stride * 0.8,
+    0,
+    0,
+  );
+  cap(
+    0.1,
+    0.24,
+    mats.gunmetal,
+    0.16,
+    0.57 + bob,
+    -0.04 - stride * 0.35,
+    -0.08 + stride * 0.8,
+    0,
+    0,
+  );
 
-  // Organic tapered boots, shins & thighs in combat firing stance
-  cap(0.085, 0.14, mats.rubberDark, -0.15, 0.08, 0.08, Math.PI / 2, 0, 0);
-  cap(0.085, 0.14, mats.rubberDark, 0.15, 0.08, -0.08, Math.PI / 2, 0, 0);
-  cap(0.075, 0.24, mats.blueArmorDark, -0.15, 0.28, 0.05, -0.12, 0, 0);
-  cap(0.075, 0.24, mats.blueArmorDark, 0.15, 0.28, -0.07, 0.14, 0, 0);
-  cap(0.085, 0.24, mats.gunmetal, -0.14, 0.56, 0.02, 0.06, 0, 0);
-  cap(0.085, 0.24, mats.gunmetal, 0.14, 0.56, -0.04, -0.08, 0, 0);
-
-  // Armored pelvis & tapered torso cuirass
+  // Armored pelvis & broader tapered torso cuirass (readable at 100% RTS zoom)
   add(
     new THREE.Mesh(
-      new THREE.CylinderGeometry(0.2, 0.17, 0.16, 12),
+      new THREE.CylinderGeometry(0.24, 0.2, 0.18, 12),
       mats.steelMid,
     ),
     0,
@@ -912,51 +982,51 @@ export function buildPbrSentinel(mats) {
   );
   add(
     new THREE.Mesh(
-      new THREE.CylinderGeometry(0.25, 0.19, 0.4, 12),
+      new THREE.CylinderGeometry(0.3, 0.23, 0.42, 12),
       mats.blueArmor,
     ),
     0,
-    0.96,
+    0.97,
     0,
   );
-  box(0.32, 0.22, 0.1, mats.steelLight, 0, 1.0, 0.15);
-  box(0.28, 0.3, 0.16, mats.steelMid, 0, 0.98, -0.2);
+  box(0.38, 0.25, 0.12, mats.steelLight, 0, 1.01, 0.17);
+  box(0.34, 0.32, 0.18, mats.steelMid, 0, 0.99, -0.22);
 
-  // Rounded armored shoulder pauldrons & capsule arms aiming pulse rifle
-  for (const sx of [-0.27, 0.27]) {
+  // Broad rounded armored shoulder pauldrons & capsule arms aiming pulse rifle
+  for (const sx of [-0.32, 0.32]) {
     add(
-      new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), mats.blueArmor),
+      new THREE.Mesh(new THREE.SphereGeometry(0.165, 12, 10), mats.blueArmor),
       sx,
-      1.1,
+      1.12,
       0.01,
     );
   }
-  cap(0.065, 0.18, mats.gunmetal, 0.25, 0.92, 0.1, -0.85, 0, 0);
-  cap(0.06, 0.18, mats.blueArmorDark, 0.2, 0.88, 0.28, -1.35, 0.35, 0);
-  cap(0.065, 0.18, mats.gunmetal, -0.24, 0.92, 0.14, -1.0, -0.35, 0);
-  cap(0.06, 0.18, mats.blueArmorDark, -0.08, 0.88, 0.32, -1.35, -0.55, 0);
+  cap(0.08, 0.19, mats.gunmetal, 0.28, 0.93, 0.11, -0.85, 0, 0);
+  cap(0.075, 0.19, mats.blueArmorDark, 0.22, 0.89, 0.29, -1.35, 0.35, 0);
+  cap(0.08, 0.19, mats.gunmetal, -0.27, 0.93, 0.15, -1.0, -0.35, 0);
+  cap(0.075, 0.19, mats.blueArmorDark, -0.09, 0.89, 0.33, -1.35, -0.55, 0);
 
-  // Sculpted sci-fi combat helmet + glowing amber-gold visor
+  // Sculpted sci-fi combat helmet + bold glowing amber-gold visor
   add(
-    new THREE.Mesh(new THREE.SphereGeometry(0.175, 14, 12), mats.blueArmor),
+    new THREE.Mesh(new THREE.SphereGeometry(0.205, 14, 12), mats.blueArmor),
     0,
-    1.3,
+    1.33,
     0.02,
   );
   add(
     new THREE.Mesh(
-      new THREE.SphereGeometry(0.14, 12, 10, -0.9, 1.8, 0.9, 1.0),
+      new THREE.SphereGeometry(0.168, 12, 10, -0.95, 1.9, 0.85, 1.05),
       mats.visorGold,
     ),
     0,
-    1.29,
-    0.08,
+    1.32,
+    0.09,
   );
-  box(0.18, 0.055, 0.22, mats.steelLight, 0, 1.44, 0.03);
+  box(0.21, 0.065, 0.24, mats.steelLight, 0, 1.49, 0.03);
 
-  // Detailed Tactical Pulse Rifle
+  // Bold Tactical Pulse Rifle (thickened barrel & receiver for RTS silhouette clarity)
   const rifle = new THREE.Group();
-  rifle.position.set(0.1, 0.9, 0.34);
+  rifle.position.set(0.12, 0.91, 0.36);
   rifle.rotation.y = -0.1;
   const addR = (m, x, y, z, rx = 0) => {
     m.position.set(x, y, z);
@@ -965,35 +1035,195 @@ export function buildPbrSentinel(mats) {
     rifle.add(m);
   };
   addR(
-    new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.11, 0.48), mats.gunmetal),
+    new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.135, 0.54), mats.gunmetal),
     0,
     0,
-    0.05,
+    0.06,
   );
   addR(
-    new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.09, 0.22), mats.steelMid),
+    new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.11, 0.24), mats.steelMid),
     0,
     -0.015,
-    -0.22,
+    -0.23,
   );
   addR(
     new THREE.Mesh(
-      new THREE.CylinderGeometry(0.02, 0.024, 0.5, 10),
+      new THREE.CylinderGeometry(0.032, 0.036, 0.56, 10),
       mats.steelLight,
     ),
     0,
     0.02,
-    0.42,
+    0.45,
     Math.PI / 2,
   );
   addR(
-    new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.08), mats.rubberDark),
+    new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.18, 0.1), mats.rubberDark),
     0,
-    -0.1,
-    0.14,
+    -0.11,
+    0.15,
     0.18,
   );
   group.add(rifle);
+
+  return group;
+}
+
+/**
+ * Industrial Armored Resource Harvester matching the reference's heavy tracked
+ * mining vehicle beside the HQ: dual heavy treads, sloped armored cab with
+ * faction trim, central ribbed mineral hopper loaded with faceted emerald
+ * crystal shards, and twin hydraulic front collector jaws (+Z front).
+ */
+export function buildPbrHarvester(mats) {
+  const group = new THREE.Group();
+  const add = (mesh, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
+    mesh.position.set(x, y, z);
+    mesh.rotation.set(rx, ry, rz);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    return mesh;
+  };
+  const box = (w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) =>
+    add(
+      new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat),
+      x,
+      y,
+      z,
+      rx,
+      ry,
+      rz,
+    );
+
+  // 1. Heavy dual mining treads + armored mudguards
+  for (const sx of [-0.66, 0.66]) {
+    box(0.38, 0.36, 1.92, mats.rubberDark, sx, 0.2, -0.02);
+    box(0.38, 0.24, 0.32, mats.rubberDark, sx, 0.26, 0.96, 0.5, 0, 0);
+    box(0.38, 0.24, 0.32, mats.rubberDark, sx, 0.26, -1.0, -0.5, 0, 0);
+    for (let wz = -0.74; wz <= 0.74; wz += 0.37) {
+      add(
+        new THREE.Mesh(
+          new THREE.CylinderGeometry(0.15, 0.15, 0.41, 12),
+          mats.steelMid,
+        ),
+        sx,
+        0.17,
+        wz,
+        0,
+        0,
+        Math.PI / 2,
+      );
+    }
+    box(0.44, 0.14, 2.18, mats.steelLight, sx, 0.44, -0.02);
+    box(0.1, 0.22, 1.66, mats.tanArmor, sx + Math.sign(sx) * 0.2, 0.36, -0.04);
+  }
+
+  // 2. Heavy armored chassis deck
+  const chassisGeo = extrudedPolygon(
+    [
+      [-0.64, -1.05],
+      [0.64, -1.05],
+      [0.72, -0.82],
+      [0.72, 0.85],
+      [0.58, 1.06],
+      [-0.58, 1.06],
+      [-0.72, 0.85],
+      [-0.72, -0.82],
+    ],
+    0.34,
+    0.04,
+  );
+  add(new THREE.Mesh(chassisGeo, mats.steelMid), 0, 0.28, -0.02);
+
+  // 3. Central Armored Ore Hopper + Emerald Crystal Load
+  box(1.18, 0.42, 1.08, mats.steelLight, 0, 0.76, -0.22);
+  box(0.96, 0.34, 0.86, mats.gunmetal, 0, 0.84, -0.22);
+  // Side hopper ribs
+  for (const rx of [-0.62, 0.62]) {
+    for (const rz of [-0.56, -0.22, 0.12]) {
+      box(0.1, 0.46, 0.12, mats.steelMid, rx, 0.76, rz);
+    }
+  }
+  const crystalMat = new THREE.MeshStandardMaterial({
+    color: 0x72e838,
+    emissive: 0x2b8c14,
+    emissiveIntensity: 0.75,
+    roughness: 0.22,
+    metalness: 0.18,
+  });
+  const shards = [
+    [-0.22, 1.02, -0.34, 0.22, 0.34, 0.2, 0.2, 0.4, -0.15],
+    [0.16, 1.05, -0.26, 0.24, 0.38, 0.22, -0.15, 0.9, 0.2],
+    [-0.04, 1.04, -0.04, 0.2, 0.32, 0.18, 0.12, 1.6, 0.1],
+    [0.26, 0.98, -0.02, 0.18, 0.26, 0.16, -0.22, 0.3, -0.2],
+    [-0.28, 0.98, -0.08, 0.16, 0.24, 0.16, 0.18, 1.1, 0.15],
+  ];
+  for (const [x, y, z, sx, sy, sz, rx, ry, rz] of shards) {
+    const g = new THREE.OctahedronGeometry(0.5, 0);
+    g.scale(sx, sy, sz);
+    add(new THREE.Mesh(g, crystalMat), x, y, z, rx, ry, rz);
+  }
+
+  // 4. Forward Armored Cab + Faction Roof + Amber Visor
+  const cabGeo = extrudedPolygon(
+    [
+      [-0.54, -0.36],
+      [0.54, -0.36],
+      [0.62, 0.12],
+      [0.48, 0.44],
+      [-0.48, 0.44],
+      [-0.62, 0.12],
+    ],
+    0.46,
+    0.04,
+  );
+  add(new THREE.Mesh(cabGeo, mats.blueArmor), 0, 0.62, 0.64);
+  box(0.86, 0.14, 0.52, mats.blueArmorDark, 0, 1.1, 0.56);
+  box(0.68, 0.14, 0.08, mats.visorGold, 0, 0.9, 1.08, -0.25, 0, 0);
+  // Roof work-light bar & comms whip
+  box(0.46, 0.08, 0.1, mats.steelLight, 0, 1.2, 0.72);
+  add(
+    new THREE.Mesh(
+      new THREE.CylinderGeometry(0.02, 0.03, 0.52, 8),
+      mats.gunmetal,
+    ),
+    0.34,
+    1.32,
+    0.42,
+  );
+
+  // 5. Front Hydraulic Mining Scoop / Collector Jaws (+Z)
+  box(1.18, 0.26, 0.22, mats.tanArmor, 0, 0.34, 1.24, 0.35, 0, 0);
+  for (const jx of [-0.46, 0.46]) {
+    box(0.18, 0.32, 0.46, mats.steelMid, jx, 0.32, 1.28);
+    box(0.12, 0.12, 0.28, mats.gunmetal, jx, 0.18, 1.48, 0.22, 0, 0);
+  }
+  add(
+    new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.14, 0.88, 12),
+      mats.gunmetal,
+    ),
+    0,
+    0.26,
+    1.36,
+    0,
+    0,
+    Math.PI / 2,
+  );
+
+  // 6. Rear Exhaust Stacks & Radiator Grille
+  box(1.06, 0.38, 0.16, mats.gunmetal, 0, 0.62, -1.04);
+  for (const ex of [-0.48, 0.48]) {
+    add(
+      new THREE.Mesh(
+        new THREE.CylinderGeometry(0.055, 0.065, 0.66, 10),
+        mats.steelMid,
+      ),
+      ex,
+      0.92,
+      -0.96,
+    );
+  }
 
   return group;
 }
@@ -1027,8 +1257,10 @@ export function createGraniteRockMaterial(loader) {
 /**
  * Sculpts a solid, angular, fractured grey-granite geological formation
  * (stepped horizontal rock strata, sharp cleaved faces, natural fissures,
- * subtle olive-moss on upward-facing ledges) matching the reference's granite
- * cliffs and outcrops.
+ * subtle olive-moss on upward-facing ledges) matching the reference's sunlit
+ * grey-granite cliffs and outcrops.
+ * Supports `tier`: "hero" (broad terraced ridge), "medium" (asymmetric crag),
+ * or "boulder" (compact angular edge stone).
  */
 export function buildGraniteFormation(
   seed,
@@ -1036,25 +1268,26 @@ export function buildGraniteFormation(
   width = 1.8,
   height = 0.95,
   depth = 1.4,
+  tier = "medium",
 ) {
   const rng = makeRng(seed);
   const group = new THREE.Group();
 
-  // Random cleavage planes to slice angular granite facets (eliminates rounded potato look!)
-  const planes = Array.from({ length: 7 }, () => {
+  // Sharp cleavage planes slice flat angular granite facets (eliminates rounded potato lumps!)
+  const planes = Array.from({ length: 9 }, () => {
     const theta = rng() * Math.PI * 2;
-    const phi = 0.25 + rng() * 1.15;
+    const phi = 0.22 + rng() * 1.18;
     return {
       nx: Math.sin(phi) * Math.cos(theta),
       ny: Math.cos(phi),
       nz: Math.sin(phi) * Math.sin(theta),
-      dist: 0.52 + rng() * 0.34,
+      dist: 0.48 + rng() * 0.32,
     };
   });
 
   const buildSlab = (sx, sy, sz, ox, oy, oz, rotY, subSeed) => {
     const srng = makeRng(subSeed);
-    const geo = new THREE.SphereGeometry(1, 32, 24);
+    const geo = new THREE.SphereGeometry(1, 28, 20);
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
 
@@ -1063,11 +1296,11 @@ export function buildGraniteFormation(
       let y = pos.getY(i);
       let z = pos.getZ(i);
 
-      // Slice against angular cleavage planes for sharp fractured granite faces
+      // Slice crisply against angular cleavage planes for flat fractured granite faces
       for (const p of planes) {
         const d = x * p.nx + y * p.ny + z * p.nz;
         if (d > p.dist) {
-          const excess = (d - p.dist) * 0.72;
+          const excess = (d - p.dist) * 0.9;
           x -= p.nx * excess;
           y -= p.ny * excess;
           z -= p.nz * excess;
@@ -1075,68 +1308,205 @@ export function buildGraniteFormation(
       }
 
       // Stepped horizontal geological strata + crisp fracture ridges
-      const strata = Math.sin(y * 9.5 + x * 2.1 + subSeed) * 0.055;
-      const ridge = Math.abs(Math.sin(x * 5.2 + z * 4.7 + subSeed)) * 0.09;
-      x *= sx * (0.94 + ridge + strata);
+      const strata = Math.sin(y * 10.5 + x * 2.3 + subSeed) * 0.06;
+      const ridge = Math.abs(Math.sin(x * 5.6 + z * 4.9 + subSeed)) * 0.095;
+      x *= sx * (0.93 + ridge + strata);
       y *= sy * (0.92 + Math.abs(strata));
-      z *= sz * (0.94 + ridge - strata * 0.5);
+      z *= sz * (0.93 + ridge - strata * 0.5);
 
-      // Flatten bottom slightly so slab seats solidly into the earth
-      if (y < -sy * 0.35) y = -sy * 0.35 + (y + sy * 0.35) * 0.25;
+      // Flatten bottom so slab seats solidly into the earth
+      if (y < -sy * 0.34) y = -sy * 0.34 + (y + sy * 0.34) * 0.2;
 
       pos.setXYZ(i, x, y, z);
 
-      // Vertex color: cool sunlit grey granite, darker crevices, subtle moss on upper ledges
+      // Sunlit cool-warm grey granite matching reference cliffs, subtle moss on upper shelves
       const upness = Math.max(0, y / Math.max(0.2, sy));
       const moss =
-        upness > 0.45 ? (upness - 0.45) * 0.55 * (0.6 + srng() * 0.4) : 0;
-      const baseLit = 1.12 + upness * 0.28 + (ridge - 0.04) * 1.1;
-      colors[i * 3] = baseLit * (1.0 - moss * 0.32);
-      colors[i * 3 + 1] = baseLit * (1.01 + moss * 0.08);
-      colors[i * 3 + 2] = baseLit * (0.95 - moss * 0.42);
+        upness > 0.48 ? (upness - 0.48) * 0.52 * (0.55 + srng() * 0.45) : 0;
+      const baseLit = 1.34 + upness * 0.34 + (ridge - 0.04) * 1.15;
+      colors[i * 3] = baseLit * (1.0 - moss * 0.28);
+      colors[i * 3 + 1] = baseLit * (1.01 + moss * 0.1);
+      colors[i * 3 + 2] = baseLit * (0.97 - moss * 0.38);
     }
 
     geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, rockMat);
     mesh.position.set(ox, oy, oz);
-    mesh.rotation.set((srng() - 0.5) * 0.14, rotY, (srng() - 0.5) * 0.14);
+    mesh.rotation.set((srng() - 0.5) * 0.12, rotY, (srng() - 0.5) * 0.12);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     group.add(mesh);
   };
 
-  // Primary terraced granite slab + 2 interlocking secondary fractured shoulders
-  buildSlab(
-    width * 0.52,
-    height * 0.55,
-    depth * 0.5,
-    0,
-    height * 0.12,
-    0,
-    rng() * Math.PI,
-    seed + 11,
+  if (tier === "boulder") {
+    buildSlab(
+      width * 0.55,
+      height * 0.58,
+      depth * 0.52,
+      0,
+      height * 0.06,
+      0,
+      rng() * Math.PI,
+      seed + 11,
+    );
+    buildSlab(
+      width * 0.28,
+      height * 0.3,
+      depth * 0.28,
+      width * 0.32 * (rng() > 0.5 ? 1 : -1),
+      -height * 0.05,
+      depth * 0.18,
+      rng() * Math.PI,
+      seed + 41,
+    );
+  } else if (tier === "hero") {
+    // Broad multi-tiered terraced granite shelf + flanking stepped crags
+    buildSlab(
+      width * 0.56,
+      height * 0.56,
+      depth * 0.52,
+      0,
+      height * 0.14,
+      0,
+      rng() * Math.PI,
+      seed + 11,
+    );
+    buildSlab(
+      width * 0.42,
+      height * 0.42,
+      depth * 0.4,
+      width * 0.38 * (rng() > 0.5 ? 1 : -1),
+      height * 0.02,
+      depth * 0.22,
+      rng() * Math.PI,
+      seed + 37,
+    );
+    buildSlab(
+      width * 0.34,
+      height * 0.36,
+      depth * 0.34,
+      -width * 0.36,
+      -height * 0.02,
+      -depth * 0.22,
+      rng() * Math.PI,
+      seed + 71,
+    );
+    buildSlab(
+      width * 0.24,
+      height * 0.24,
+      depth * 0.26,
+      width * 0.18,
+      -height * 0.08,
+      -depth * 0.34,
+      rng() * Math.PI,
+      seed + 109,
+    );
+  } else {
+    // Asymmetric 2-slab fractured granite crag
+    buildSlab(
+      width * 0.52,
+      height * 0.55,
+      depth * 0.5,
+      0,
+      height * 0.1,
+      0,
+      rng() * Math.PI,
+      seed + 11,
+    );
+    buildSlab(
+      width * 0.33,
+      height * 0.36,
+      depth * 0.35,
+      width * 0.34 * (rng() > 0.5 ? 1 : -1),
+      0,
+      depth * 0.2,
+      rng() * Math.PI,
+      seed + 37,
+    );
+  }
+
+  return group;
+}
+
+/**
+ * 3D PBR Faceted Emerald-Lime Mineral Crystal Cluster embedded in a dark
+ * fractured granite host rock bed. Supports active (luminous faceted spires)
+ * and depleted (cracked dark mineral stubs) states at unified 42° PBR quality.
+ */
+export function buildPbrCrystalCluster(seed, rockMat, { depleted = false } = {}) {
+  const rng = makeRng(seed);
+  const group = new THREE.Group();
+
+  // Grounded granite mineral host rock bed
+  const bed = buildGraniteFormation(
+    seed + 500,
+    rockMat,
+    1.18,
+    0.34,
+    1.04,
+    "boulder",
   );
-  buildSlab(
-    width * 0.34,
-    height * 0.38,
-    depth * 0.36,
-    width * 0.36 * (rng() > 0.5 ? 1 : -1),
-    height * 0.02,
-    depth * 0.22,
-    rng() * Math.PI,
-    seed + 37,
-  );
-  buildSlab(
-    width * 0.26,
-    height * 0.28,
-    depth * 0.28,
-    -width * 0.32,
-    -height * 0.04,
-    -depth * 0.24,
-    rng() * Math.PI,
-    seed + 71,
-  );
+  bed.position.y = 0.06;
+  group.add(bed);
+
+  const crystalMat = depleted
+    ? new THREE.MeshStandardMaterial({
+        color: 0x3f4c3a,
+        emissive: 0x0c1608,
+        emissiveIntensity: 0.15,
+        roughness: 0.78,
+        metalness: 0.18,
+        flatShading: true,
+      })
+    : new THREE.MeshStandardMaterial({
+        color: 0x76f034,
+        emissive: 0x2b9912,
+        emissiveIntensity: 0.68,
+        roughness: 0.18,
+        metalness: 0.22,
+        flatShading: true,
+      });
+
+  const spireCount = depleted ? 5 : 7;
+  for (let i = 0; i < spireCount; i++) {
+    const isCenter = i === 0;
+    const angle = (i / spireCount) * Math.PI * 2 + rng() * 0.45;
+    const dist = isCenter ? 0.04 : 0.16 + rng() * 0.24;
+    const baseR = isCenter ? 0.19 : 0.11 + rng() * 0.07;
+    const spireH = depleted
+      ? (isCenter ? 0.34 : 0.18 + rng() * 0.16)
+      : (isCenter ? 0.96 : 0.52 + rng() * 0.42);
+
+    const spire = new THREE.Group();
+    const shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(baseR * 0.78, baseR, spireH * 0.72, 6),
+      crystalMat,
+    );
+    shaft.position.y = spireH * 0.36;
+    shaft.castShadow = true;
+    shaft.receiveShadow = true;
+    spire.add(shaft);
+
+    if (!depleted) {
+      const tip = new THREE.Mesh(
+        new THREE.ConeGeometry(baseR * 0.78, spireH * 0.34, 6),
+        crystalMat,
+      );
+      tip.position.y = spireH * 0.72 + spireH * 0.17;
+      tip.castShadow = true;
+      tip.receiveShadow = true;
+      spire.add(tip);
+    }
+
+    spire.position.set(Math.cos(angle) * dist, 0.12, Math.sin(angle) * dist);
+    spire.rotation.set(
+      (rng() - 0.5) * (isCenter ? 0.16 : 0.46),
+      rng() * Math.PI * 2,
+      (rng() - 0.5) * (isCenter ? 0.16 : 0.46),
+    );
+    group.add(spire);
+  }
 
   return group;
 }
