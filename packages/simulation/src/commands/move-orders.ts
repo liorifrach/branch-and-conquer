@@ -13,7 +13,7 @@ import { redirectBlockedDestinations } from "../buildings/blocked-destinations";
 import { structureAt, tileOf } from "../buildings/occupancy";
 import { footprintTiles } from "../buildings/placement";
 import { queueWaypoint, setOrder } from "../orders";
-import { canStand, nearestWalkable } from "../pathfinding";
+import { canStand, mirroredFor, nearestWalkable } from "../pathfinding";
 
 /** Distance between neighboring formation slots of ground units. */
 const FORMATION_GAP = 650;
@@ -94,7 +94,7 @@ export function applyMoveOrders(
       else blocked.set(structure, [unit]);
       return;
     }
-    const goal = nearestWalkable(state, destination, unit);
+    const goal = nearestWalkable(state, destination, unit, mirroredFor(unit));
     if (goal) applyDestination(unit, goal);
   });
 

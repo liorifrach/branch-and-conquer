@@ -103,7 +103,9 @@ const STEPS = [
 
 /**
  * The unexplored tile the scout can reach in the fewest steps, if any:
- * a breadth-first search over walkable ground in a fixed direction order.
+ * a breadth-first search over walkable ground in a fixed direction order,
+ * turned half a turn for red so mirrored scouts search mirrored ground
+ * (#343).
  * Ground the scout cannot walk to (an enclosed pocket) is never chosen, so
  * scouting ends once everything reachable has been seen.
  */
@@ -126,7 +128,9 @@ function nearestUnexplored(
       y = Math.floor(current / width);
     if (!isExplored(state, playerId, x, y))
       return { x: x * TILE + TILE / 2, y: y * TILE + TILE / 2 };
-    for (const [dx, dy] of STEPS) {
+    for (const [sx, sy] of STEPS) {
+      const dx = playerId === 0 ? sx : -sx,
+        dy = playerId === 0 ? sy : -sy;
       const nx = x + dx,
         ny = y + dy,
         next = ny * width + nx;
