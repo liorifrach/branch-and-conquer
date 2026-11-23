@@ -72,6 +72,7 @@ const EXPECTED_CLASSES: Record<
   "tunnel-entrance": { weapon: null, armor: "structure" },
   headquarters: { weapon: null, armor: "structure" },
   port: { weapon: null, armor: "structure" },
+  wall: { weapon: null, armor: "structure" },
   gunboat: { weapon: "cannon", armor: "light" },
 };
 
@@ -248,6 +249,7 @@ describe("armor and damage types: content", () => {
       "rpg-soldier": [130, 0, 120, 3700, 60, 150, 120, 75, 185],
       grenadier: [140, 0, 15, 3000, 20, 150, 120, 80, 185],
       port: [500, 0, 0, 0, 0, 300, 300, 0, 600],
+      wall: [240, 0, 0, 0, 0, 60, 100, 0, 450],
       gunboat: [260, 0, 40, 4000, 30, 250, 300, 60, 420],
     });
   });

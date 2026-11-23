@@ -87,6 +87,7 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "A fixed gun that guards your base on its own. Place it where attacks arrive; it outranges a Sentinel but cannot move, so a large enough group still overwhelms it.",
   "sniper-tower":
     "A lookout that covers far more ground than a Turret. It picks off lone raiders before they get close, which suits guarding Harvesters, but its long reload leaves an opening: a group that rushes it between shots destroys it.",
+  wall: "A passive, destructible barrier occupying one tile. Adjacent segments can redirect ground units while leaving a route open. Aircraft can fly over them.",
 };
 
 const seconds = (ticks: number) => {

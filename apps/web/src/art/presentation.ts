@@ -9,6 +9,7 @@ import { drawTank } from "./units/tank";
 import { drawHeadquarters } from "./units/headquarters";
 import { drawTurret } from "./units/turret";
 import { drawSniperTower } from "./units/sniper-tower";
+import { drawWall } from "./units/wall";
 import { drawMedic } from "./units/medic";
 import { drawArtillery } from "./units/artillery";
 import { drawBulldozer } from "./units/bulldozer";
@@ -217,6 +218,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     tracer: "heavy",
     damageMarks: true,
     wreckSmoke: true,
+  },
+  wall: {
+    draw: drawWall,
+    textureSize: 64,
+    displaySize: 44,
+    selectionRadius: 20,
+    hitRadius: 500,
+    symbol: "▰",
+    damageMarks: true,
   },
   port: {
     draw: drawPort,

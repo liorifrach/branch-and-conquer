@@ -25,6 +25,7 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     return `Under construction · ${done}% · ${entity.kind === "tunnel-entrance" ? "protected from enemy attacks until both entrances finish" : "inactive until complete"}`;
   }
   if (entity.repair) return "Repairing · health restores over time";
+  if (entity.kind === "wall") return "Passive barrier · blocks ground units";
   if (DEFINITIONS[entity.kind].behavior === "defense")
     return "Guarding · fires at enemies in range";
   if (entity.kind === "headquarters")

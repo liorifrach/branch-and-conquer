@@ -14,6 +14,7 @@ export type EntityKind =
   | "heavy-harvester"
   | "turret"
   | "sniper-tower"
+  | "wall"
   | "tunnel-entrance"
   | "medic"
   | "bulldozer"
@@ -24,7 +25,12 @@ export type EntityKind =
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind =
-  "headquarters" | "turret" | "sniper-tower" | "port" | "tunnel-entrance";
+  | "headquarters"
+  | "turret"
+  | "sniper-tower"
+  | "wall"
+  | "port"
+  | "tunnel-entrance";
 
 /** Mobile kinds produced at a headquarters or a port (see `producer`). */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;
