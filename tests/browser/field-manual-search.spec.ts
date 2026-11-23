@@ -120,11 +120,13 @@ test("search finds headquarters production, army selection and weapon research",
     ["Queue a Tank", "Headquarters + T"],
     ["Queue a Harvester", "Headquarters + C"],
     ["Select all combat units", "G"],
-    ["alongside production", "Headquarters → Sentinel Weapons"],
   ] as const) {
     await search(page).fill(query);
     await expect(terms(page)).toHaveText([binding]);
   }
+  // Production Efficiency research also runs alongside production.
+  await search(page).fill("alongside production");
+  await expectAmongResults(page, "Headquarters → Sentinel Weapons");
 });
 
 test("search finds unit and gameplay entries from main", async ({ page }) => {
