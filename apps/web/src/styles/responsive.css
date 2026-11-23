@@ -120,7 +120,7 @@
     padding: 0 10px;
   }
   .sidebar-header {
-    height: 18px;
+    height: 24px;
   }
   .sidebar-header::before {
     left: -10px;

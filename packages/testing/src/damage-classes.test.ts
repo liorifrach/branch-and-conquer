@@ -412,13 +412,20 @@ describe("armor and damage types: damage of one shot", () => {
     for (const attacker of KINDS)
       for (const target of KINDS) {
         const def = DEFINITIONS[attacker];
+        // A secondary anti-air gun (#328) scales the damage against a flyer
+        // first, rounded half up, before the armor table.
+        const damage =
+          def.airDamagePercent !== undefined &&
+          DEFINITIONS[target].layer === "air"
+            ? Math.floor((def.damage * def.airDamagePercent + 50) / 100)
+            : def.damage;
         const expected =
-          def.damage === 0
+          damage === 0
             ? 0
             : Math.max(
                 1,
                 Math.floor(
-                  (def.damage *
+                  (damage *
                     EXPECTED_PERCENT[EXPECTED_CLASSES[attacker].weapon!][
                       EXPECTED_CLASSES[target].armor
                     ] +
