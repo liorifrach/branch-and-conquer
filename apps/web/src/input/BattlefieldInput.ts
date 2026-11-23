@@ -22,7 +22,7 @@ import {
   placingTunnel,
   updateTunnelHover,
 } from "./tunnels";
-import { view, issue, observed } from "../game/session";
+import { view, issue, observed, togglePause } from "../game/session";
 import { onSilhouette } from "../art/units3d";
 import { altitudeOf } from "../art/presentation";
 import { pickAt } from "./pick";
@@ -148,8 +148,7 @@ export class BattlefieldInput {
       // count the press as the page's.
       if (control) (event.target as HTMLElement).blur();
       if (event.repeat) return;
-      if (view.started && view.state.outcome === "playing")
-        view.paused = !view.paused;
+      togglePause();
     });
     this.scene.input.keyboard!.on("keydown-E", (event: KeyboardEvent) => {
       if (event.repeat || !this.firstDelivery(event)) return;
