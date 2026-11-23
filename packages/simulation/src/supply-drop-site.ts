@@ -1,5 +1,12 @@
-import type { BattlefieldId } from "@bac/shared";
-import { DEFAULT_BATTLEFIELD, SUPPLY_SITES } from "@bac/content";
+import type { Battlefield, BattlefieldId } from "@bac/shared";
+import {
+  BATTLEFIELDS,
+  DEFAULT_BATTLEFIELD,
+  LEGACY_VERDANT_SUPPLY_REGION,
+  SUPPLY_SITES,
+  supplySitesFor,
+  verdantSupplyRegion,
+} from "@bac/content";
 
 /**
  * A pure 32-bit integer hash of the match seed and a pair index (the
@@ -30,9 +37,28 @@ function mix(seed: number, pair: number): number {
 export function supplyDropSite(
   seed: number,
   k: number,
-  battlefield: BattlefieldId = DEFAULT_BATTLEFIELD,
+  battlefield: BattlefieldId | Battlefield = DEFAULT_BATTLEFIELD,
+  legacyVerdant = false,
 ): { tileX: number; tileY: number } {
-  const { width, height, centre, region } = SUPPLY_SITES[battlefield];
+  const id =
+    typeof battlefield === "string"
+      ? battlefield
+      : (battlefield.id ?? DEFAULT_BATTLEFIELD);
+  const sites =
+    id === "random"
+      ? supplySitesFor(
+          typeof battlefield === "string"
+            ? BATTLEFIELDS.random.create(seed)
+            : battlefield,
+        )
+      : SUPPLY_SITES[id];
+  const { width, height, centre, region: currentRegion } = sites;
+  let region = currentRegion;
+  if (id === DEFAULT_BATTLEFIELD) {
+    if (typeof battlefield !== "string")
+      region = verdantSupplyRegion(battlefield);
+    else if (legacyVerdant) region = LEGACY_VERDANT_SUPPLY_REGION;
+  }
   const mirror = (tile: { tileX: number; tileY: number }) => ({
     tileX: width - 1 - tile.tileX,
     tileY: height - 1 - tile.tileY,

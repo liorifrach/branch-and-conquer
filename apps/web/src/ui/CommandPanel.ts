@@ -6,8 +6,10 @@ import { MatchPanel } from "./MatchPanel";
 import { SelectionPanel } from "./SelectionPanel";
 import { ProductionPanel } from "./ProductionPanel";
 import { ControlGroupPanel } from "./ControlGroupPanel";
+import { updateTunnelPanel } from "./tunnel-panel";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { CameraControls } from "./camera-controls";
+import { updateEventFeed } from "./event-feed-panel";
 export class CommandPanel {
   private readonly match = new MatchPanel();
   private readonly selection: SelectionPanel;
@@ -31,6 +33,8 @@ export class CommandPanel {
     );
     this.production.update(state, producer);
     this.controlGroups.update();
+    updateTunnelPanel();
     this.cameraControls.update();
+    updateEventFeed();
   }
 }

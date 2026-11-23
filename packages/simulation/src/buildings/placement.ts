@@ -1,6 +1,8 @@
 import {
+  TERRAIN_RAMP,
   TICKS_PER_SECOND,
   TILE,
+  VANTAGE_BUILD_RADIUS_TILES,
   type BuildingKind,
   type CommandResult,
   type ConstructibleKind,
@@ -21,6 +23,12 @@ import { walkable } from "../pathfinding";
 import { isExplored } from "../systems/vision";
 import { canObserve } from "../observation";
 import { availableCredits } from "../commands/available-credits";
+import {
+  canTraverseElevation,
+  controlledVantagePoints,
+  isVantageTile,
+  tileElevation,
+} from "../topography";
 import {
   blockedByStructure,
   footprintCovers,
@@ -92,9 +100,10 @@ export function inBuildArea(
 export function siteCheck(
   state: Readonly<GameState>,
   owner: PlayerId,
-  kind: ConstructibleKind,
+  kind: Exclude<BuildingKind, "headquarters">,
   tileX: number,
   tileY: number,
+  { withinBuildRadius = true }: { withinBuildRadius?: boolean } = {},
 ): CommandResult {
   const { width, height, terrain } = state.map;
   const hq = headquarters(state, owner);
@@ -105,7 +114,22 @@ export function siteCheck(
       return { ok: false, reason: "Choose a tile inside the battlefield." };
   }
   const home = tileOf(hq);
-  if (Math.hypot(tileX - home.tileX, tileY - home.tileY) > buildRadius(kind))
+  if (kind === "tunnel-entrance" && !isExplored(state, owner, tileX, tileY))
+    return { ok: false, reason: "Explore that ground first." };
+  const withinHq =
+    Math.hypot(tileX - home.tileX, tileY - home.tileY) <= buildRadius(kind);
+  const siteElevation = tileElevation(state, tileX, tileY);
+  const withinVantage =
+    kind !== "port" &&
+    kind !== "tunnel-entrance" &&
+    controlledVantagePoints(state, owner).some(
+      (vp) =>
+        Math.hypot(tileX - vp.tileX, tileY - vp.tileY) <=
+          VANTAGE_BUILD_RADIUS_TILES &&
+        (tileElevation(state, vp.tileX, vp.tileY) === siteElevation ||
+          terrain[tileY * width + tileX] === TERRAIN_RAMP),
+    );
+  if (withinBuildRadius && !withinHq && !withinVantage)
     return { ok: false, reason: "Too far from your headquarters." };
   if (kind === "port") {
     // A port needs a river bank, which can be far from home: the player must
@@ -128,6 +152,8 @@ export function siteCheck(
   // them pushing against it forever.
   const rally = tileOf(hq.rally);
   for (const { x, y } of tiles) {
+    if (terrain[y * width + x] === TERRAIN_RAMP || isVantageTile(state, x, y))
+      return { ok: false, reason: "Keep ramps and vantage points clear." };
     if (terrain[y * width + x] !== 0)
       return { ok: false, reason: "Terrain blocks construction there." };
     for (const entity of state.entities) {
@@ -138,6 +164,8 @@ export function siteCheck(
       )
         return { ok: false, reason: "Keep the headquarters exits clear." };
     }
+    if (state.trenches.some((t) => t.tileX === x && t.tileY === y))
+      return { ok: false, reason: "A trench blocks construction there." };
     if (blockedByStructure(state, x, y))
       return { ok: false, reason: "Another building is in the way." };
     if (x === rally.tileX && y === rally.tileY)
@@ -153,7 +181,7 @@ export function siteCheck(
     // another player's mine and an unseen unit never refuse a site, or a
     // refused preview would reveal them. Inside the build area the player
     // sees everything, so nothing changes there.
-    const remote = kind === "port";
+    const remote = kind === "port" || kind === "tunnel-entrance";
     if (
       state.mines.some(
         (m) => m.tileX === x && m.tileY === y && (!remote || m.owner === owner),
@@ -229,7 +257,12 @@ function reachableTiles(
         ny = y + dy;
       if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
       const next = ny * width + nx;
-      if (seen[next] || !open(nx, ny)) continue;
+      if (
+        seen[next] ||
+        !open(nx, ny) ||
+        !canTraverseElevation(state as GameState, x, y, nx, ny)
+      )
+        continue;
       seen[next] = 1;
       queue.push(next);
     }
@@ -301,7 +334,11 @@ export function buildReadiness(
     };
   if (
     includeQueued &&
-    state.commands.some((c) => c.type === "build" && c.playerId === owner)
+    state.commands.some(
+      (c) =>
+        (c.type === "build" || c.type === "build-tunnel") &&
+        c.playerId === owner,
+    )
   )
     return { ok: false, reason: "Construction is already ordered." };
   const credits = includeQueued
