@@ -109,7 +109,10 @@ export function updateResearchButton(selected: Entity[]): void {
   if (observed?.state === view.state)
     for (const upgrade of complete)
       if (!observed.complete.has(upgrade))
-        view.message = `${UPGRADES[upgrade].name} research complete.`;
+        view.message =
+          upgrade === "fortification"
+            ? `Fortification complete. Headquarters gained ${UPGRADES.fortification.headquartersHealthBonus} maximum and current health once, preserving missing health.`
+            : `${UPGRADES[upgrade].name} research complete.`;
   observed = { state: view.state, complete };
   for (const upgrade of UPGRADE_KINDS) {
     const button = $<HTMLButtonElement>(`research-${upgrade}`);

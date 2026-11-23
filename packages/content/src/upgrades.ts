@@ -31,7 +31,7 @@ export const UPGRADES: Readonly<Record<UpgradeKind, UpgradeDefinition>> =
     fortification: Object.freeze({
       name: "Fortification",
       description:
-        "Headquarters gains 600 maximum and current health, preserving missing health",
+        "Headquarters gains 600 maximum and current health once, preserving missing health",
       cost: 300,
       researchTicks: 600,
       damageBonus: 0,

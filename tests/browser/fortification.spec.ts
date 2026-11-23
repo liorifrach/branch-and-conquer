@@ -44,6 +44,9 @@ test("native damaged headquarters Fortification and restart", async ({
     "Researched",
   );
   await expect(page.locator("#health-value")).toHaveText("1600 / 3000");
+  await expect(page.locator("#message")).toHaveText(
+    "Fortification complete. Headquarters gained 600 maximum and current health once, preserving missing health.",
+  );
   await page.screenshot({ path: info.outputPath("fortified-hq.png") });
   await page.locator("#restart-match").click();
   await page.locator("#restart-match").press("Enter");
