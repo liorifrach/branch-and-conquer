@@ -1,4 +1,6 @@
 import type { PlayerId, Point } from "./world";
+import type { TunnelTransit } from "./tunnels";
+import type { CableCarStation } from "./state";
 
 export type EntityKind =
   | "headquarters"
@@ -12,22 +14,41 @@ export type EntityKind =
   | "heavy-harvester"
   | "turret"
   | "sniper-tower"
-  | "medic";
+  | "tunnel-entrance"
+  | "medic"
+  | "bulldozer"
+  | "rpg-soldier"
+  | "grenadier"
+  | "port"
+  | "gunboat";
 
 /** Stationary kinds that occupy tiles and block movement. */
-export type BuildingKind = "headquarters" | "turret" | "sniper-tower";
+export type BuildingKind =
+  "headquarters" | "turret" | "sniper-tower" | "port" | "tunnel-entrance";
 
-/** Mobile kinds produced at the headquarters. */
+/** Mobile kinds produced at a headquarters or a port (see `producer`). */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;
 
 /** Buildings players can place on the battlefield. */
-export type ConstructibleKind = Exclude<BuildingKind, "headquarters">;
+export type ConstructibleKind = Exclude<
+  BuildingKind,
+  "headquarters" | "tunnel-entrance"
+>;
 
 /** The layer an entity occupies. Ground is the default. */
 export type Layer = "ground" | "air";
 
+/**
+ * Where a mobile unit can move. Ground units walk on open and bridge tiles;
+ * water units sail on water and bridge tiles (under the bridge).
+ */
+export type Domain = "ground" | "water";
+
+/** Buildings that produce units. */
+export type ProducerKind = "headquarters" | "port";
+
 /** How a weapon's shots interact with armor (see `DAMAGE_PERCENT`). */
-export type WeaponClass = "rifle" | "cannon";
+export type WeaponClass = "rifle" | "cannon" | "explosive";
 
 /** How a piece's armor reduces or amplifies incoming shots. */
 export type ArmorClass = "light" | "heavy" | "structure";
@@ -40,7 +61,8 @@ export interface UnitDefinition {
   description: string;
   category: "unit" | "building";
   /** `defense` fires at enemies in range and never moves. */
-  behavior: "combat" | "harvest" | "stationary" | "defense" | "intercept";
+  behavior:
+    "combat" | "harvest" | "stationary" | "defense" | "clear" | "intercept";
   health: number;
   cost: number;
   buildTicks: number;
@@ -58,6 +80,10 @@ export interface UnitDefinition {
   shield: number;
   /** Where the entity is: `ground` (the default) or `air`. */
   layer?: Layer;
+  /** Where it moves. Ground is the default. */
+  domain?: Domain;
+  /** The building that produces it. The headquarters is the default. */
+  producer?: ProducerKind;
   /** Layers this entity's weapon can hit. Defaults to both. */
   targets?: readonly Layer[];
   /**
@@ -71,6 +97,34 @@ export interface UnitDefinition {
    * enemies that one of its owner's units or buildings currently sees.
    */
   needsSpotter?: boolean;
+  /**
+   * Each shot also hits up to `maxTargets` other enemies on the target's
+   * layer within `tileRadius` tiles of the target, nearest first, for
+   * `percent` of the damage a direct shot would deal each of them.
+   *
+   * This is the Attack Helicopter's rocket splash: a few nearby victims for a
+   * share of the damage. It is separate from the Grenadier's blast (`SPLASH`
+   * in content), which hits every enemy in a radius for full damage. No kind
+   * uses both.
+   */
+  splash?: { percent: number; tileRadius: number; maxTargets: number };
+  /**
+   * A secondary gun for flyers: against a target in the air a shot deals
+   * this percent of its damage and never splashes (the splash belongs to the
+   * main weapon, which is for the ground). Needs `air` in `targets`.
+   */
+  airDamagePercent?: number;
+  /**
+   * Fights an enemy flyer that can shoot it, within its sight, before
+   * anything else its order asks, except a plain move. The order is kept, so
+   * it resumes once the threat is gone.
+   */
+  prioritizesAirThreats?: boolean;
+  /**
+   * When this unit is destroyed it falls for `ticks` and then deals `damage`
+   * to every ground entity, of either side, within `tileRadius` tiles.
+   */
+  crash?: { ticks: number; damage: number; tileRadius: number };
   /**
    * Crystals a harvesting unit carries per trip. Only units with the harvest
    * behavior may set it; others carry nothing. Defaults to HARVEST_CAPACITY.
@@ -89,21 +143,32 @@ export interface QueuedOrder {
 
 export type Order =
   | { type: "idle" }
+  | { type: "enter-tunnel"; entranceId: number }
   | { type: "move" | "attack-move"; destination: Point }
   | { type: "patrol"; origin: Point; destination: Point; returning: boolean }
   | { type: "attack"; targetId: number }
   | { type: "escort"; targetId: number }
+  | {
+      type: "board-cable-car";
+      station: CableCarStation;
+      destination: Point;
+    }
   | { type: "return-cargo"; depositId: number | null }
-  | { type: "harvest"; depositId: number | null };
+  | { type: "harvest"; depositId: number | null }
+  | { type: "clear"; tileX: number; tileY: number };
 
 export interface Production {
   id: number;
   kind: UnitKind;
   remaining: number;
   total: number;
+  /** Duration is fixed on first production tick. Absent in older snapshots. */
+  started?: boolean;
 }
 
 export interface Entity extends Point {
+  /** Absent on the surface; serializable underground position and destination. */
+  tunnel?: TunnelTransit;
   id: number;
   owner: PlayerId;
   kind: EntityKind;
@@ -135,4 +200,6 @@ export interface Entity extends Point {
   nextRepairTick: number;
   /** First tick at which a healer's pulse may heal this unit again. */
   nextHealTick: number;
+  /** Ticks accumulated toward clearing the current obstacle tile. */
+  clearProgress: number;
 }

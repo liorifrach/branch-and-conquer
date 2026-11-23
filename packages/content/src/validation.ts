@@ -1,6 +1,22 @@
+import type { TargetRule } from "./targets";
 import { TILE, type EntityKind, type UnitDefinition } from "@bac/shared";
 import { ARMOR_CLASSES, DAMAGE_PERCENT, WEAPON_CLASSES } from "./damage";
 import { HARVEST_AMOUNT } from "./rules";
+import type { SplashProfile } from "./splash";
+
+/** A blast needs a positive whole radius and a weapon to fire it. */
+export function validateSplash(
+  definitions: Record<EntityKind, UnitDefinition>,
+  splash: Partial<Record<EntityKind, SplashProfile>>,
+): void {
+  for (const [kind, profile] of Object.entries(splash)) {
+    const radius = profile?.radius;
+    if (typeof radius !== "number" || !Number.isInteger(radius) || radius <= 0)
+      throw new Error(`Invalid ${kind} splash: expected a positive integer`);
+    if (!(kind in definitions) || definitions[kind as EntityKind].damage <= 0)
+      throw new Error(`Invalid ${kind} splash: the kind has no weapon`);
+  }
+}
 
 /** The farthest a point can be from the centre of the tile it stands on. */
 const HALF_TILE_DIAGONAL = Math.ceil((TILE * Math.SQRT2) / 2);
@@ -51,9 +67,14 @@ export function validateDefinitions(
       definition.health <= 0 ||
       definition.radius <= 0 ||
       !["unit", "building"].includes(definition.category) ||
-      !["combat", "harvest", "stationary", "defense", "intercept"].includes(
-        definition.behavior,
-      )
+      ![
+        "combat",
+        "harvest",
+        "stationary",
+        "defense",
+        "clear",
+        "intercept",
+      ].includes(definition.behavior)
     )
       throw new Error(`Invalid ${kind} definition`);
     if (
@@ -86,6 +107,44 @@ export function validateDefinitions(
         (definition.damage > 0 && definition.targets.length === 0))
     )
       throw new Error(`Invalid ${kind}.targets`);
+    // Optional rules of the Attack Helicopter (#328): each value a positive
+    // integer, a splash share at most 100%, and only on a weapon.
+    const positive = (value: unknown) =>
+      typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+    const { splash, crash } = definition;
+    if (
+      splash !== undefined &&
+      (definition.damage <= 0 ||
+        !positive(splash.percent) ||
+        splash.percent > 100 ||
+        !positive(splash.tileRadius) ||
+        !positive(splash.maxTargets))
+    )
+      throw new Error(`Invalid ${kind}.splash`);
+    if (
+      crash !== undefined &&
+      (definition.category !== "unit" ||
+        !positive(crash.ticks) ||
+        !positive(crash.damage) ||
+        !positive(crash.tileRadius))
+    )
+      throw new Error(`Invalid ${kind}.crash`);
+    const air = definition.airDamagePercent;
+    if (
+      air !== undefined &&
+      (!positive(air) ||
+        air > 100 ||
+        definition.damage <= 0 ||
+        !(definition.targets ?? layers).includes("air"))
+    )
+      throw new Error(`Invalid ${kind}.airDamagePercent`);
+    if (
+      definition.prioritizesAirThreats !== undefined &&
+      (typeof definition.prioritizesAirThreats !== "boolean" ||
+        definition.damage <= 0 ||
+        !(definition.targets ?? layers).includes("air"))
+    )
+      throw new Error(`Invalid ${kind}.prioritizesAirThreats`);
     if (
       definition.evadesAirstrikes !== undefined &&
       typeof definition.evadesAirstrikes !== "boolean"
@@ -109,6 +168,24 @@ export function validateDefinitions(
       );
     validateCargo(kind, definition);
     validateClasses(kind, definition);
+  }
+}
+
+/** Target rules need a weapon, a reason, and automatic targets the unit may also be ordered to attack. */
+export function validateTargetRules(
+  definitions: Record<EntityKind, UnitDefinition>,
+  rules: Partial<Record<EntityKind, TargetRule>>,
+): void {
+  for (const [kind, rule] of Object.entries(rules)) {
+    if (!rule) continue;
+    if (!(kind in definitions) || definitions[kind as EntityKind].damage <= 0)
+      throw new Error(`Invalid ${kind} target rule: the kind has no weapon`);
+    if (
+      !rule.reason ||
+      !rule.ordered.length ||
+      rule.automatic.some((target) => !rule.ordered.includes(target))
+    )
+      throw new Error(`Invalid ${kind} target rule`);
   }
 }
 

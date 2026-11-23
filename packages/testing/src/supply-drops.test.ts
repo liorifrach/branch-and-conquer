@@ -238,7 +238,7 @@ describe("supply drop content", () => {
     for (let tileX = 0; tileX < map.width; tileX++)
       tiles.push({ tileX, tileY });
 
-  it("computes the 436-tile region from the map, closed under the half turn", () => {
+  it("computes the 370-tile region from the map, closed under the half turn", () => {
     expect(VERDANT_DIVIDE_HEADQUARTERS_TILES).toEqual([
       { tileX: 8, tileY: 37 },
       { tileX: 63, tileY: 10 },
@@ -247,11 +247,11 @@ describe("supply drop content", () => {
       .filter((t) => names.every((name) => rules[name]!(t.tileX, t.tileY)))
       .map(key)
       .sort();
-    expect(expected).toHaveLength(436);
-    expect(VERDANT_DIVIDE_SUPPLY_REGION).toHaveLength(436);
+    expect(expected).toHaveLength(370);
+    expect(VERDANT_DIVIDE_SUPPLY_REGION).toHaveLength(370);
     expect(VERDANT_DIVIDE_SUPPLY_REGION.map(key).sort()).toEqual(expected);
     // No duplicates, and the precomputed list is what the function gives.
-    expect(regionKeys.size).toBe(436);
+    expect(regionKeys.size).toBe(370);
     expect(supplyRegion(map).map(key).sort()).toEqual(expected);
     expect(
       supplyRegion(map, VERDANT_DIVIDE_HEADQUARTERS_TILES).map(key).sort(),
@@ -434,13 +434,14 @@ describe("supply drop sites", () => {
   });
 
   // Recorded on the 72x48 map, after drop 0 began to alternate (the
-  // earlier record from before the alternation was for the 40x28 map): the
-  // pairs of drops 1 to 6 are a fixed function of the seed.
+  // earlier record from before the alternation was for the 40x28 map) and
+  // after combining the canal crossings with the high ground:
+  // the pairs of drops 1 to 6 are a fixed function of the seed.
   it.each([
-    [1, "30,35 41,12 36,8 35,39 35,43 36,4"],
-    [2, "21,15 50,32 30,7 41,40 43,2 28,45"],
-    [2026, "49,37 22,10 38,9 33,38 42,12 29,35"],
-    [0xffffffff, "32,3 39,44 24,14 47,33 33,5 38,42"],
+    [1, "35,24 36,23 36,10 35,37 44,11 27,36"],
+    [2, "22,9 49,38 43,14 28,33 31,7 40,40"],
+    [2026, "35,28 36,19 26,36 45,11 26,34 45,13"],
+    [0xffffffff, "40,3 31,44 46,28 25,19 21,9 50,38"],
   ])("seed %i keeps its recorded pairs for drops 1 to 6", (seed, sites) => {
     expect(
       Array.from({ length: 6 }, (_, i) =>
@@ -448,6 +449,34 @@ describe("supply drop sites", () => {
       ).join(" "),
     ).toBe(sites);
   });
+
+  it.each([
+    { hills: false, channels: false, tileX: 30, tileY: 35 },
+    { hills: false, channels: true, tileX: 24, tileY: 11 },
+    { hills: true, channels: false, tileX: 28, tileY: 33 },
+  ])(
+    "continues the original crate schedule (hills=$hills, channels=$channels)",
+    ({ hills, channels, tileX, tileY }) => {
+      const state = battlefield(1);
+      state.map = createBattlefield(hills, channels);
+      const landTick = SUPPLY_DROP.firstLandTick + SUPPLY_DROP.intervalTicks;
+      state.tick = landTick;
+      state.supplyDrop = {
+        tileX,
+        tileY,
+        landTick,
+        holder: null,
+        progress: 0,
+      };
+      const resumed = restore(serialize(state));
+      expect(resumed.supplyDrop).toEqual(state.supplyDrop);
+      expect(restore(serialize(resumed)).supplyDrop).toEqual(state.supplyDrop);
+      resumed.tick = landTickOf(2) - SUPPLY_DROP.noticeTicks;
+      resumed.supplyDrop = null;
+      step(resumed);
+      expect(resumed.supplyDrop).toMatchObject(mirror({ tileX, tileY }));
+    },
+  );
 
   it("later crates come in mirrored pairs from the region", () => {
     for (const seed of SEEDS) {
@@ -507,7 +536,7 @@ describe("supply drop sites", () => {
         key(supplyDropSite(seed + 1, 1)),
       ),
     );
-    // 200 uniform draws from 436 tiles cover about 160 of them.
+    // 200 uniform draws from 370 tiles cover about 155 of them.
     expect(bySeed.size).toBeGreaterThanOrEqual(110);
     const byPair = new Set(
       Array.from({ length: 200 }, (_, p) =>
@@ -1016,8 +1045,8 @@ describe("supply drop snapshots", () => {
     ["a missing tileX", (s) => delete s.supplyDrop.tileX],
     ["a fractional tileX", (s) => (s.supplyDrop.tileX = 20.5)],
     ["a negative tileY", (s) => (s.supplyDrop.tileY = -1)],
-    ["a tileX outside the map", (s) => (s.supplyDrop.tileX = 40)],
-    ["a tileY outside the map", (s) => (s.supplyDrop.tileY = 28)],
+    ["a tileX outside the map", (s) => (s.supplyDrop.tileX = map.width)],
+    ["a tileY outside the map", (s) => (s.supplyDrop.tileY = map.height)],
     ["a string landTick", (s) => (s.supplyDrop.landTick = "600")],
     ["a null landTick", (s) => (s.supplyDrop.landTick = null)],
     ["holder 2", (s) => (s.supplyDrop.holder = 2)],
