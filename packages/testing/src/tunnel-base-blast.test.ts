@@ -3,6 +3,7 @@ import {
   BASE_BLAST_CHARGE_TICKS,
   BASE_BLAST_DAMAGE,
   BASE_BLAST_HEALTH_SHARE,
+  DEFINITIONS,
   tileCenter,
   tunnelPoint,
 } from "@bac/content";
@@ -91,7 +92,11 @@ describe("tunnels and Base Blast", () => {
       expect([a.unit.tunnel?.id, b.unit.tunnel?.id]).toEqual([g.t.id, g.t.id]);
       for (const control of controls)
         expect(control.health).toBe(control.maxHealth - BASE_BLAST_DAMAGE);
-      expect(g.s.entities.some((unit) => unit.id === flyer.id)).toBe(false);
+      // The Attack Helicopter (#328) has more health than one blast: it takes
+      // the full damage like the ground units and survives with the rest.
+      expect(flyer.health).toBe(
+        DEFINITIONS.aircraft.health - BASE_BLAST_DAMAGE,
+      );
       expect(
         g.t.entrances.map(
           (id) => g.s.entities.find((e) => e.id === id)!.health,
