@@ -17,6 +17,7 @@ import {
   isExplored,
   observe,
   other,
+  protectedTunnel,
   vantageOwner,
   walkable,
 } from "@bac/simulation";
@@ -26,6 +27,7 @@ import { planHeadquartersProduction } from "./production";
 import { findHomeThreat, planHardCombatOrders } from "./raids";
 import { assessEnemyTurtle } from "./siege";
 import { planBuildingRepairs, planTurretBuild } from "./turrets";
+import { tunnelAssault } from "./tunnel-routes";
 
 export { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
 import { supplyDropCommands } from "./supply-drops";
@@ -78,6 +80,7 @@ export {
   planTurretBuild,
 } from "./turrets";
 export { firingPosition, shipOrders } from "./navy";
+import { desiredHelicopterCount, enemyFlyers, helicopterCommands } from "./air";
 
 const FIRST_PRESSURE = 1000;
 
@@ -102,7 +105,9 @@ const STEPS = [
 
 /**
  * The unexplored tile the scout can reach in the fewest steps, if any:
- * a breadth-first search over walkable ground in a fixed direction order.
+ * a breadth-first search over walkable ground in a fixed direction order,
+ * turned half a turn for red so mirrored scouts search mirrored ground
+ * (#343).
  * Ground the scout cannot walk to (an enclosed pocket) is never chosen, so
  * scouting ends once everything reachable has been seen.
  */
@@ -125,7 +130,9 @@ function nearestUnexplored(
       y = Math.floor(current / width);
     if (!isExplored(state, playerId, x, y))
       return { x: x * TILE + TILE / 2, y: y * TILE + TILE / 2 };
-    for (const [dx, dy] of STEPS) {
+    for (const [sx, sy] of STEPS) {
+      const dx = playerId === 0 ? sx : -sx,
+        dy = playerId === 0 ? sy : -sy;
       const nx = x + dx,
         ny = y + dy,
         next = ny * width + nx;
@@ -196,6 +203,8 @@ function normalCommands(
   // Ships fight on the water, so they are not part of the ground army.
   const fighters = units.filter(
     (e) =>
+      !e.tunnel &&
+      e.order.type !== "enter-tunnel" &&
       DEFINITIONS[e.kind].behavior === "combat" &&
       domainOf(e.kind) === "ground",
   );
@@ -209,14 +218,26 @@ function normalCommands(
   // harvesters' income barely covers nonstop Sentinel production, so
   // buying Sentinels while saving would never reach a tank's cost; the
   // pause in reinforcements is the price of the tank (see tank.test.ts).
+  const helicopters = fighters.filter((e) => e.kind === "aircraft");
+  // Helicopters (#328): it wants some once its army is large, and more as
+  // soon as it sees the player's flyers, which its Sentinels cannot shoot.
+  // Against flyers a helicopter comes before a Tank; otherwise after.
+  const wantsHelicopter =
+    helicopters.length + queued("aircraft") <
+    desiredHelicopterCount(fighters.length, enemies, state.tick);
+  const flyersSeen = enemyFlyers(enemies).length > 0;
   const kind =
     harvesters.length + queued("harvester") < 2
       ? "harvester"
-      : tanks < desiredTankCount(fighters.length, enemies)
-        ? "tank"
-        : "soldier";
+      : wantsHelicopter && flyersSeen
+        ? "aircraft"
+        : tanks < desiredTankCount(fighters.length, enemies)
+          ? "tank"
+          : wantsHelicopter
+            ? "aircraft"
+            : "soldier";
   // While it saves for a port or its first ship, ground units wait (a
-  // Harvester never does).
+  // Harvester never does); a helicopter is an HQ unit, so it waits too.
   if (
     hq.queue.length < 2 &&
     (kind === "harvester" || !navy.saving) &&
@@ -235,6 +256,14 @@ function normalCommands(
   const threat = threatenedAsset(hq, harvesters, enemies);
   const defense = threat && planDefense(threat, fighters, playerId, state.tick);
   if (defense) result.push(...defense.commands);
+  const air = helicopterCommands(
+    seen,
+    playerId,
+    helicopters,
+    !!threat,
+    state.tick,
+  );
+  result.push(...air.commands);
   const scout = fighters.find((e) => e.kind === "soldier");
   const pressure =
     !threat &&
@@ -254,9 +283,11 @@ function normalCommands(
           enemies,
         )
       : undefined;
-  const attackers = defense
-    ? fighters.filter((unit) => !defense.guards.includes(unit))
-    : fighters;
+  // Guards hold their post, and helicopters on a hunt or a raid keep their
+  // orders.
+  const attackers = fighters.filter(
+    (unit) => !defense?.guards.includes(unit) && !air.busy.includes(unit),
+  );
   const idle = attackers.filter((unit) => unit.order.type === "idle");
   const normalAssault =
     state.tick >= FIRST_WAVE_TICK &&
@@ -264,12 +295,7 @@ function normalCommands(
     attackers.length >= 4;
   const destination = pressure ?? (normalAssault ? enemy : undefined);
   if (destination)
-    result.push({
-      ...base,
-      type: "attack-move",
-      entityIds: attackers.map((e) => e.id),
-      destination: { x: destination.x, y: destination.y },
-    });
+    result.push(...tunnelAssault(seen, playerId, attackers, destination));
   else if (
     !threat &&
     state.tick >= 600 &&
@@ -345,7 +371,15 @@ export class SkirmishOpponent implements OpponentStrategy {
     const difficulty = state.difficulty ?? DEFAULT_DIFFICULTY;
     const profile = DIFFICULTY_PROFILES[difficulty];
     if (state.tick % profile.decisionInterval !== 0) return [];
-    const seen = observe(state, playerId);
+    const observation = observe(state, playerId);
+    // Surface plans cannot interrupt underground travel or target its occupants.
+    const seen = {
+      ...observation,
+      entities: observation.entities.filter(
+        (e) =>
+          !e.tunnel && (e.owner === playerId || !protectedTunnel(state, e)),
+      ),
+    };
     const hq = headquarters(seen, playerId);
     if (!hq) return [];
     const result: GameCommand[] = [];
@@ -367,6 +401,7 @@ export class SkirmishOpponent implements OpponentStrategy {
     const harvesters = units.filter((e) => isHarvester(e.kind));
     const fighters = units.filter(
       (e) =>
+        e.order.type !== "enter-tunnel" &&
         DEFINITIONS[e.kind].behavior === "combat" &&
         domainOf(e.kind) === "ground",
     );
@@ -430,7 +465,18 @@ export class SkirmishOpponent implements OpponentStrategy {
       profile,
       turtle,
     );
-    result.push(...combatPlan.commands);
+    for (const command of combatPlan.commands) {
+      if (attackTick && !threat && command.type === "attack-move")
+        result.push(
+          ...tunnelAssault(
+            seen,
+            playerId,
+            fighters.filter((e) => command.entityIds.includes(e.id)),
+            command.destination,
+          ),
+        );
+      else result.push(command);
+    }
     const scout = fighters.find((e) => e.kind === "soldier");
     const scoutBusy = Boolean(scout && combatPlan.orderedIds.has(scout.id));
 
@@ -501,3 +547,4 @@ export class SkirmishOpponent implements OpponentStrategy {
 }
 export { SurvivalOpponent } from "./survival";
 export * from "./tutorial";
+export * from "./air";

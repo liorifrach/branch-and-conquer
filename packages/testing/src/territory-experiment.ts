@@ -66,7 +66,7 @@ const CONDITIONS: Record<Condition, TerritoryRules> = {
   flat: { ...TERRITORY, distanceStrength: 0 },
 };
 
-const MAPS = Object.keys(BATTLEFIELDS) as BattlefieldId[];
+const MAPS: readonly BattlefieldId[] = ["verdant-divide", "copper-spring"];
 const SAMPLE_TICKS = 200;
 const WAVE_TICKS = 600;
 

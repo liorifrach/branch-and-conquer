@@ -75,6 +75,11 @@ export interface EconomyRow {
   reconnectedTick: number | null;
 }
 
+const ECONOMY_MAPS: readonly BattlefieldId[] = [
+  "verdant-divide",
+  "copper-spring",
+];
+
 /**
  * The contested deposit: the neutral field nearest the blue headquarters, so
  * losing it is a real loss (with a farther one, a closed deposit only sends
@@ -83,6 +88,8 @@ export interface EconomyRow {
 const CONTESTED: Record<BattlefieldId, number> = {
   "verdant-divide": 7,
   "copper-spring": 4,
+  "alpine-spring": 3,
+  random: 3,
 };
 /** Each side's home deposit. */
 const HOME: Record<PlayerId, number> = { 0: 1, 1: 2 };
@@ -349,7 +356,7 @@ export function runEconomyExperiment(
   const maxTicks = options.maxTicks ?? 12000;
   const rows: EconomyRow[] = [];
   for (const scenario of ["held-ground", "cut-off"] as const)
-    for (const map of Object.keys(BATTLEFIELDS) as BattlefieldId[])
+    for (const map of ECONOMY_MAPS)
       for (const restriction of [true, false])
         rows.push(run(scenario, map, restriction, maxTicks));
   return rows;

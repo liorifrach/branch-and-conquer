@@ -70,6 +70,7 @@ export const TERRITORY: TerritoryRules = {
     turret: DEFENSE,
     "sniper-tower": DEFENSE,
     port: DEFENSE,
+    "tunnel-entrance": DEFENSE,
   },
 };
 
