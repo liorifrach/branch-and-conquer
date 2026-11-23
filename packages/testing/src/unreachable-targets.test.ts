@@ -65,6 +65,35 @@ function rockPocket(): { state: GameState; enemy: Entity } {
   return { state, enemy: spawn(state, "soldier", 1, [24, 20]) };
 }
 
+/**
+ * The rock pocket made two tiles thicker, with a one-tile gap in from the
+ * west (tiles 19 to 22 of row 20). Two of player 0's idle Sentinels stand in
+ * it, so a unit arriving behind them is close enough for an attack-move to
+ * pick the enemy but has no route around them. The enemy keeps its huge
+ * health until the test clears the gap.
+ */
+function gapFilledByIdleUnits(): {
+  state: GameState;
+  enemy: Entity;
+  blockers: Entity[];
+} {
+  const { state, enemy } = rockPocket();
+  const { width, terrain } = state.map;
+  for (let y = 15; y <= 25; y++)
+    for (let x = 19; x <= 29; x++)
+      if (Math.max(Math.abs(x - 24), Math.abs(y - 20)) >= 2)
+        terrain[y * width + x] = TERRAIN_ROCK;
+  for (let x = 19; x <= 22; x++) terrain[20 * width + x] = TERRAIN_OPEN;
+  return {
+    state,
+    enemy,
+    blockers: [
+      spawn(state, "soldier", 0, [21, 20]),
+      spawn(state, "soldier", 0, [20, 20]),
+    ],
+  };
+}
+
 function order(
   state: GameState,
   unit: Entity,
@@ -182,6 +211,41 @@ describe("a target the unit can never reach (#467)", () => {
     );
     expect(serialize(copy)).toBe(serialize(state));
   });
+
+  for (const type of ["attack", "attack-move"] as const) {
+    it(`an ${type} order keeps an enemy that only idle units stand in front of`, () => {
+      const { state, enemy, blockers } = gapFilledByIdleUnits();
+      const unit = spawn(state, "soldier", 0, [12, 20]);
+      if (type === "attack")
+        submitCommand(state, {
+          type,
+          playerId: 0,
+          tick: state.tick,
+          entityIds: [unit.id],
+          targetId: enemy.id,
+        });
+      else order(state, unit, type, tileCenter(24, 20));
+      // Units block the gap, not terrain, so the enemy is not unreachable:
+      // the unit keeps its order and pushes up behind them instead of
+      // dropping it or walking past. With no path search that ignores units
+      // as a fallback, both cases fail here.
+      let walkedPast = false;
+      for (let t = 0; t < 200; t++) {
+        step(state);
+        walkedPast ||= unit.pathGoal.includes("|past:");
+      }
+      expect(unit.order.type).toBe(type);
+      expect(walkedPast).toBe(false);
+      expect(Math.hypot(unit.x - enemy.x, unit.y - enemy.y)).toBeLessThan(5000);
+      // Once the gap clears, it destroys the enemy.
+      const gone = new Set(blockers.map((b) => b.id));
+      state.entities = state.entities.filter((e) => !gone.has(e.id));
+      enemy.health = enemy.maxHealth = 110;
+      for (let t = 0; t < 600 && state.entities.includes(enemy); t++)
+        step(state);
+      expect(state.entities).not.toContain(enemy);
+    });
+  }
 
   it("a plain move on the same route already arrived before the fix", () => {
     const { state } = lakeWithGunboat();
