@@ -39,12 +39,13 @@ export function productionHasStarted(item: Production): boolean {
 }
 
 /**
- * Credits returned for cancelling a queued unit (#89).
+ * Credits returned for cancelling a queued unit (#89), from the price the
+ * order was actually charged (harvest units can cost more, #278).
  *
- * - Still being built: the unbuilt share of its price, as before.
+ * - Still being built: the unbuilt share of that price, as before.
  * - Finished but waiting at a blocked exit: the full price. The unit is paid
  *   for and was never delivered, so the player has received nothing for it;
- *   proportional refund would make it worth 0, less than any unit still in
+ *   a proportional refund would make it worth 0, less than any unit still in
  *   production.
  *
  * The full refund only returns what was paid, so building, blocking the exit
@@ -52,9 +53,8 @@ export function productionHasStarted(item: Production): boolean {
  * the player and the computer opponent are refunded alike.
  */
 export function productionRefund(item: Production): number {
-  const cost = DEFINITIONS[item.kind].cost;
-  if (item.remaining <= 0) return cost;
-  return Math.floor((cost * item.remaining) / item.total);
+  if (item.remaining <= 0) return item.price;
+  return Math.floor((item.price * item.remaining) / item.total);
 }
 
 /**

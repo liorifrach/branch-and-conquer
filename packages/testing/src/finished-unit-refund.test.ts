@@ -64,7 +64,12 @@ function finishedAndBlocked(owner: PlayerId) {
 
 describe("refund for cancelling a queued unit (#89)", () => {
   it("returns the full price for a finished unit and the unbuilt share otherwise", () => {
-    const item = { id: 1, kind: "soldier" as const, total: 100 };
+    const item = {
+      id: 1,
+      kind: "soldier" as const,
+      total: 100,
+      price: SENTINEL,
+    };
     expect(productionRefund({ ...item, remaining: 0 })).toBe(SENTINEL);
     expect(productionRefund({ ...item, remaining: 100 })).toBe(SENTINEL);
     expect(productionRefund({ ...item, remaining: 50 })).toBe(
@@ -74,6 +79,17 @@ describe("refund for cancelling a queued unit (#89)", () => {
     expect(productionRefund({ ...item, remaining: 1 })).toBe(
       Math.floor(SENTINEL / 100),
     );
+    // The full refund is what the order was charged, not the list price:
+    // later harvest units cost more (#278).
+    expect(
+      productionRefund({
+        id: 2,
+        kind: "harvester",
+        total: 100,
+        price: 330,
+        remaining: 0,
+      }),
+    ).toBe(330);
   });
 
   it.each([0, 1] as const)(
