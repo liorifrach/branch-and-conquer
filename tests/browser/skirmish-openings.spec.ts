@@ -28,6 +28,15 @@ async function roster(page: import("@playwright/test").Page) {
   });
 }
 
+async function recordCategory(page: import("@playwright/test").Page) {
+  return page.evaluate(async () => {
+    const path = "/src/records.ts";
+    const { recordOf } = await import(/* @vite-ignore */ path);
+    return recordOf({ ...window.__BAC__!.snapshot().state, outcome: "blue" })!
+      .ruleset;
+  });
+}
+
 test("native Economy selection, symmetric deployment, restart and result replay", async ({
   page,
 }, info) => {
@@ -120,6 +129,7 @@ for (const opening of ["economy", "armored-defense"] as const) {
     await page.getByRole("button", { name: /^Pause/ }).click();
     await page.evaluate(() => window.__BAC__!.advance(30));
     const before = await page.evaluate(() => window.__BAC__!.snapshot().state);
+    const beforeCategory = await recordCategory(page);
     await page.getByRole("button", { name: "Save and leave" }).click();
     const continued = page.getByRole("button", {
       name: /Continue saved match/,
@@ -153,16 +163,12 @@ for (const opening of ["economy", "armored-defense"] as const) {
     expect(await page.evaluate(() => window.__BAC__!.snapshot().state)).toEqual(
       before,
     );
-    const category = await page.evaluate(async () => {
-      const path = "/src/records.ts";
-      const { recordOf } = await import(/* @vite-ignore */ path);
-      return recordOf({ ...window.__BAC__!.snapshot().state, outcome: "blue" })!
-        .ruleset;
-    });
-    expect(category).toContain(`:opening-${opening}-`);
+    expect(await recordCategory(page)).toBe(beforeCategory);
+    expect(beforeCategory).toContain(`:opening-${opening}-`);
     await page.locator("#restart-match").click();
     await page.locator("#restart-match").press("Enter");
     await expect.poll(async () => (await roster(page)).opening).toBe(opening);
+    expect(await recordCategory(page)).toBe(beforeCategory);
     const restarted = await roster(page);
     expect(restarted.units).toEqual(
       before.entities
