@@ -8,12 +8,13 @@ import {
   type GameState,
   type Point,
 } from "@bac/shared";
-import { DEFINITIONS, REPAIR_TICKS } from "@bac/content";
+import { DEFINITIONS, REFINERY_RADIUS_TILES, REPAIR_TICKS } from "@bac/content";
 import {
   controlledVantagePoints,
   footprintTiles,
   headquarters,
   isBuilding,
+  pointExplored,
   maxEffectiveRange,
   siteCheck,
 } from "@bac/simulation";
@@ -54,7 +55,7 @@ function drawExistingCoverage(g: Graphics, state: GameState): void {
 }
 
 /**
- * Placement preview: the build range around the headquarters, the footprint
+ * Placement preview: the build range around the relevant landmarks, the footprint
  * under the pointer (green when legal, red otherwise) and the building's
  * weapon range. Blue dashed rings show the nominal range of existing defenses.
  * Uses the simulation's own site rules.
@@ -68,15 +69,26 @@ export function drawPlacementPreview(
   const hq = headquarters(state, 0);
   if (!hq) return;
   drawExistingCoverage(g, state);
-  // Territory (#365): the border itself shows where to build, so there is
-  // no headquarters radius to draw; a held Vantage Point keeps its circle.
-  for (const vp of kind === "port" ? [] : controlledVantagePoints(state, 0)) {
-    const vx = (vp.tileX + 0.5) * TILE_PIXELS;
-    const vy = (vp.tileY + 0.5) * TILE_PIXELS;
-    g.fillStyle(VALID, 0.06);
-    g.fillCircle(vx, vy, (VANTAGE_BUILD_RADIUS_TILES + 0.5) * TILE_PIXELS);
-    g.lineStyle(1.5, VALID, 0.65);
-    g.strokeCircle(vx, vy, (VANTAGE_BUILD_RADIUS_TILES + 0.5) * TILE_PIXELS);
+  if (kind === "refinery") {
+    for (const deposit of state.map.deposits) {
+      if (deposit.amount <= 0 || !pointExplored(state, 0, deposit)) continue;
+      const radius = (REFINERY_RADIUS_TILES + 0.5) * TILE_PIXELS;
+      g.fillStyle(VALID, 0.05);
+      g.fillCircle(deposit.x * scale, deposit.y * scale, radius);
+      g.lineStyle(1.5, VALID, 0.55);
+      g.strokeCircle(deposit.x * scale, deposit.y * scale, radius);
+    }
+  } else {
+    // Territory (#365): the border itself shows where to build, so there is
+    // no headquarters radius to draw; a held Vantage Point keeps its circle.
+    for (const vp of kind === "port" ? [] : controlledVantagePoints(state, 0)) {
+      const vx = (vp.tileX + 0.5) * TILE_PIXELS;
+      const vy = (vp.tileY + 0.5) * TILE_PIXELS;
+      g.fillStyle(VALID, 0.06);
+      g.fillCircle(vx, vy, (VANTAGE_BUILD_RADIUS_TILES + 0.5) * TILE_PIXELS);
+      g.lineStyle(1.5, VALID, 0.65);
+      g.strokeCircle(vx, vy, (VANTAGE_BUILD_RADIUS_TILES + 0.5) * TILE_PIXELS);
+    }
   }
   if (!hover) return;
   const ok = siteCheck(state, 0, kind, hover.tileX, hover.tileY).ok;

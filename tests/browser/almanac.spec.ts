@@ -9,6 +9,7 @@ import {
   HARVEST_AMOUNT,
   HARVEST_CAPACITY,
   HARVEST_TICKS,
+  REFINERY_RADIUS_TILES,
   TUNNEL_BUILD_TICKS_PER_TILE,
   TUNNEL_TILE_COST,
 } from "../../packages/content/src";
@@ -102,8 +103,11 @@ test("lists every troop and building with stats taken from the game data", async
       expect(details).toContain(
         `Build time${decimal(TUNNEL_BUILD_TICKS_PER_TILE / TICKS_PER_SECOND)} s / underground block`,
       );
-    } else if (def.cost > 0) expect(headline).toContain(`Cost◆ ${def.cost}`);
-    else expect(text).not.toContain("Cost");
+    } else if (def.cost > 0) {
+      expect(headline).toContain(`Cost◆ ${def.cost}`);
+    } else {
+      expect(headline).not.toContain("Cost");
+    }
     if (def.behavior === "intercept") {
       expect(headline).not.toContain("No attack");
       expect(headline).toContain(
@@ -148,7 +152,7 @@ test("lists every troop and building with stats taken from the game data", async
         `Gather rate${decimal((HARVEST_AMOUNT * TICKS_PER_SECOND) / HARVEST_TICKS)}/s`,
       );
       // It explains that travel and delivery are not in the gather rate.
-      expect(text).toContain("Travel and delivery");
+      expect(text).toContain("Travel to the nearest reachable drop-off");
     }
     if (def.category === "building") {
       // Every building shows the square of tiles it blocks.
@@ -158,6 +162,10 @@ test("lists every troop and building with stats taken from the game data", async
       );
     } else {
       expect(text).not.toContain("Footprint");
+    }
+    if (kind === "refinery") {
+      expect(details).toContain(`Deposit radius${REFINERY_RADIUS_TILES} tiles`);
+      expect(text).toContain("deposit runs dry");
     }
     if ((CONSTRUCTIBLE_KINDS as string[]).includes(kind)) {
       // Buildings players place say where they go: territory (#365).

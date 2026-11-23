@@ -17,6 +17,7 @@ import {
   HARVEST_TICKS,
   HEADQUARTERS_CLEARANCE_TILES,
   HEALERS,
+  REFINERY_RADIUS_TILES,
   isBuildingKind,
   isConstructibleKind,
   TUNNEL_TILE_COST,
@@ -82,6 +83,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "The Harvester 3000 Pro Max, a Heavy Harvester. It carries three loads per trip, so it makes fewer of the slow trips to a far crystal field, and its heavy armor shrugs off rifle fire. It is slower and much more expensive, and it fills up no faster than a Harvester, so close to your base a regular Harvester earns as much for far less.",
   headquarters:
     "Your base. Produces every unit and receives crystal deliveries. If it falls, the match is lost.",
+  refinery:
+    "A forward drop-off for your Harvesters. Build near crystals to shorten their trips and escort them if the expansion is exposed.",
   turret:
     "A fixed gun that guards your base on its own. Place it where attacks arrive; it outranges a Sentinel but cannot move, so a large enough group still overwhelms it.",
   "sniper-tower":
@@ -219,7 +222,7 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       value: seconds((cargoCapacity(kind) / HARVEST_AMOUNT) * HARVEST_TICKS),
     });
     note =
-      "Gather rate counts only time spent at a deposit. Travel and delivery to your headquarters take extra, so income is lower the farther the crystals are.";
+      "Gather rate counts only time spent at a deposit. Travel to the nearest reachable drop-off takes extra time, so income is lower the farther the crystals are.";
   }
 
   details.push({ label: "Armor", value: ARMOR_LABELS[def.armor] });
@@ -247,13 +250,23 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
     details.push({ label: "Build time", value: seconds(def.buildTicks) });
   if (isBuildingKind(kind))
     details.push({ label: "Footprint", value: footprint(FOOTPRINT[kind]) });
+  if (kind === "refinery") {
+    details.push({
+      label: "Deposit radius",
+      value: `${REFINERY_RADIUS_TILES} tiles`,
+    });
+    note =
+      "Build on explored ground in your territory connected to your headquarters near explored, active crystals. A completed Refinery accepts crystals after the deposit runs dry. It can be repaired at its outpost or sold while on your territory.";
+  }
   if (isConstructibleKind(kind)) {
     // Territory (#365): buildings go on the player's own connected ground.
     details.push({ label: "Build on", value: "Your connected territory" });
     note =
-      kind === "port"
-        ? "Build it on open ground that touches water, a river bank in your territory connected to your headquarters and on ground you have explored. It trains ships, which sail only on water and under bridges, and only on the water joined to the Port: a ship cannot leave its lake or canal, and the placement hint says how many water tiles its ships can reach."
-        : `Build it on open ground in your territory connected to your headquarters, keeping ${HEADQUARTERS_CLEARANCE_TILES} tiles clear around the headquarters so units can leave it.`;
+      kind === "refinery"
+        ? note
+        : kind === "port"
+          ? "Build it on open ground that touches water, a river bank in your territory connected to your headquarters and on ground you have explored. It trains ships, which sail only on water and under bridges, and only on the water joined to the Port: a ship cannot leave its lake or canal, and the placement hint says how many water tiles its ships can reach."
+          : `Build it on open ground in your territory connected to your headquarters, keeping ${HEADQUARTERS_CLEARANCE_TILES} tiles clear around the headquarters so units can leave it.`;
   }
 
   // Counter information sits with the class rows it explains: damage per shot
