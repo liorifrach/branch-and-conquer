@@ -7,7 +7,7 @@ import type { TunnelConnection } from "./tunnels";
 export type GameMode = "skirmish" | "survival";
 
 /** One-time research a player can buy at its headquarters. */
-export type UpgradeKind = "sentinel-weapons";
+export type UpgradeKind = "sentinel-weapons" | "production-efficiency";
 
 export interface PlayerState {
   credits: number;
@@ -62,6 +62,8 @@ export type BattleEvent = {
         | "intercept"
         | "drone-impact"
         | "drone-splash-hit"
+        | "splash-hit"
+        | "wreck-impact"
         | "heal"
         | "heal-pulse"
         | "base-blast"
@@ -127,6 +129,22 @@ export function isDifficulty(value: unknown): value is Difficulty {
 }
 
 /**
+ * A destroyed unit with a `crash` rule, falling where it was shot down. It
+ * lands at `landTick` and then damages the ground beneath it.
+ */
+export interface FallingWreck {
+  /** The destroyed unit's id: unique, so a wreck can land only once. */
+  id: number;
+  owner: PlayerId;
+  kind: EntityKind;
+  x: number;
+  y: number;
+  facing: number;
+  startTick: number;
+  landTick: number;
+}
+
+/**
  * A player's once-per-match Base Blast. It stays in the state after it
  * detonates, so a player who used it can't start another.
  */
@@ -171,6 +189,7 @@ export interface GameState {
   tunnels: TunnelConnection[];
   cableCar?: CableCarState;
   airstrikes: AirstrikeFlight[];
+  wrecks: FallingWreck[];
   baseBlasts: BaseBlast[];
   drones: DroneFlight[];
   mines: CrystalMine[];

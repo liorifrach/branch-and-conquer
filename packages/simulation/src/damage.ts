@@ -5,6 +5,7 @@ import {
   TRENCH_COVER_PERCENT,
 } from "@bac/content";
 import { weaponDamage } from "./research";
+import { isAirborne } from "./targeting";
 import { isEntrenched } from "./systems/trenches";
 
 /**
@@ -20,8 +21,14 @@ export function shotDamage(
   attacker: Entity,
   target: Entity,
 ): number {
-  const raw = weaponDamage(state, attacker);
-  const weapon = DEFINITIONS[attacker.kind].weapon;
+  const def = DEFINITIONS[attacker.kind];
+  const full = weaponDamage(state, attacker);
+  // A secondary gun against flyers (the Attack Helicopter's chin gun).
+  const raw =
+    def.airDamagePercent !== undefined && isAirborne(target)
+      ? Math.floor((full * def.airDamagePercent + 50) / 100)
+      : full;
+  const weapon = def.weapon;
   if (raw <= 0 || weapon === null) return 0;
   const percent = DAMAGE_PERCENT[weapon][DEFINITIONS[target.kind].armor];
   const base = Math.max(1, Math.floor((raw * percent + 50) / 100));

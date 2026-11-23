@@ -42,7 +42,8 @@ function revealed(state: Readonly<GameState>): GameState {
 /**
  * Whether `player` can see `entity` now: always for their own, otherwise
  * when it stands on a tile in the player's current sight (a building on any
- * tile of its footprint). Ground explored earlier does not count (#358).
+ * tile of its footprint). With live sight (#358) ground explored earlier
+ * does not count; without it, every explored tile is in sight (`sightOf`).
  * Tunnels have their own rules: a unit underground is seen only by the
  * player's own units underground within their vision, and both entrances of
  * a tunnel the player has discovered stay known.
@@ -90,7 +91,7 @@ function knownTunnel(
  * - Enemy entities appear only within the player's current sight (#358).
  *   Enemy buildings seen before and not since are in
  *   `rememberedBuildings`, without health or anything else current.
- *   Without live sight, sight is every explored tile (`revealVision`).
+ *   Without live sight, sight is every explored tile (`sightOf`).
  * - With live sight, every crystal field is shown, the map being public,
  *   but outside current sight with the amount the player last saw
  *   (`rememberedDeposits`). Without it, only fields on explored ground are.
@@ -205,6 +206,7 @@ export function observe(
     airstrikes: state.airstrikes.filter(
       (a) => a.owner === player || isVisible(state, player, a.tileX, a.tileY),
     ),
+    wrecks: state.wrecks.filter((w) => w.owner === player || seen(w)),
     // Strike drones (#159): your own always; an enemy drone while it flies
     // over ground in sight or is aimed at a tile in sight (#358), so the
     // warning marker reaches a defender watching that ground, like an

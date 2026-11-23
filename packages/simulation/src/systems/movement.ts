@@ -281,8 +281,17 @@ function navigate(
     )
       entity.blockedTicks = 0;
   } else {
-    // Deterministic sidesteps and backoff let head-on traffic yield without physics timing.
-    const sign = entity.id % 2 === 0 ? 1 : -1;
+    // Deterministic sidesteps and backoff let head-on traffic yield without
+    // physics timing. The side tried first alternates with the unit's place
+    // among its own side's entities (in id order), so neighbours in a crowd
+    // step different ways and the crowd settles (#183). A unit and its
+    // half-turn twin hold the same place on their sides, while their ids
+    // can differ in parity, so they step the mirrored way (a half turn
+    // keeps left as left; #343).
+    let ordinal = 0;
+    for (const other of state.entities)
+      if (other.owner === entity.owner && other.id < entity.id) ordinal++;
+    const sign = ordinal % 2 === 0 ? 1 : -1;
     const offsets = [
       [-dy * sign, dx * sign],
       [dy * sign, -dx * sign],

@@ -122,6 +122,24 @@
   font-size: 18px;
   color: var(--accent);
 }
+.population-status {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  white-space: nowrap;
+}
+.population-label {
+  font-size: 9px;
+  letter-spacing: 1.4px;
+  color: #869a88;
+}
+.population-status #population {
+  font-size: 18px;
+  font-weight: 500;
+  color: #e1ecbf;
+  font-variant-numeric: tabular-nums;
+}
 .match-clock {
   display: flex;
   align-items: center;
