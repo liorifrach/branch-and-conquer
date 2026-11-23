@@ -38,10 +38,12 @@ export {
   resolveSupplyDrops,
   restoreSupplyDrop,
   supplyDropContest,
+  supplyDropKind,
   supplyDropPhase,
 } from "./systems/supply-drops";
 export type {
   SupplyDropContest,
+  SupplyDropKind,
   SupplyDropPhase,
 } from "./systems/supply-drops";
 export { supplyDropSite } from "./supply-drop-site";
