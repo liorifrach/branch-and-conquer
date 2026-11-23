@@ -72,7 +72,7 @@ test("patrol targeting disarms when every selected unit dies (#450)", async ({
   const ids = await selectedIds(page);
 
   await page.getByRole("button", { name: "Patrol", exact: true }).click();
-  expect(await patrolPressed(page)).toBe("true");
+  await expect.poll(() => patrolPressed(page)).toBe("true");
 
   await destroy(page, ids);
 
