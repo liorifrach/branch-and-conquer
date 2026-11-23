@@ -28,6 +28,8 @@ export function productionGroupOf(
   // Ships are trained at a port, so they have their own group.
   if (definition.domain === "water") return "ships";
   if (definition.behavior === "harvest" || kind in HEALERS) return "support";
+  // The RPG uses cannon damage, but its carrier is infantry, not a vehicle.
+  if (kind === "rpg-soldier") return "infantry";
   if (
     definition.layer === "air" ||
     definition.armor === "heavy" ||

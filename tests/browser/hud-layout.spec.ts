@@ -128,6 +128,10 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
   );
   await expect(page.locator("#result-title")).toHaveText("Victory.");
   await expect(result.locator(".result-summary")).toBeVisible();
+  await page.screenshot({
+    path: test.info().outputPath("result-victory.png"),
+    animations: "disabled",
+  });
 
   const restartBtn = page.locator("#restart");
   const inspectBtn = page.locator("#inspect-battlefield");
@@ -198,6 +202,10 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
   await expect(page.locator("#result-kicker")).toHaveText("COMMAND LOST");
   await expect(page.locator("#result-title")).toHaveText("Command lost.");
   await expect(result.locator(".result-summary")).toBeVisible();
+  await page.screenshot({
+    path: test.info().outputPath("result-defeat.png"),
+    animations: "disabled",
+  });
 
   // Navigate via native Tab to Main menu and activate it with Enter.
   await page.waitForTimeout(550);
