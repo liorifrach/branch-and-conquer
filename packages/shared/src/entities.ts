@@ -21,7 +21,8 @@ export type EntityKind =
   | "rpg-soldier"
   | "grenadier"
   | "port"
-  | "gunboat";
+  | "gunboat"
+  | "refinery";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind =
@@ -30,7 +31,8 @@ export type BuildingKind =
   | "sniper-tower"
   | "wall"
   | "port"
-  | "tunnel-entrance";
+  | "tunnel-entrance"
+  | "refinery";
 
 /** Mobile kinds produced at a headquarters or a port (see `producer`). */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;
@@ -156,8 +158,11 @@ export type Order =
       station: CableCarStation;
       destination: Point;
     }
-  | { type: "return-cargo"; depositId: number | null }
-  | { type: "harvest"; depositId: number | null }
+  | {
+      type: "harvest" | "return-cargo";
+      depositId: number | null;
+      delivery?: { buildingId: number; destination: Point };
+    }
   | { type: "clear"; tileX: number; tileY: number };
 
 export interface Production {

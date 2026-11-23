@@ -10,6 +10,7 @@ import { drawHeadquarters } from "./units/headquarters";
 import { drawTurret } from "./units/turret";
 import { drawSniperTower } from "./units/sniper-tower";
 import { drawWall } from "./units/wall";
+import { drawRefinery } from "./units/refinery";
 import { drawMedic } from "./units/medic";
 import { drawArtillery } from "./units/artillery";
 import { drawBulldozer } from "./units/bulldozer";
@@ -194,6 +195,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     symbol: "⌖",
     damageMarks: true,
     wreckSmoke: true,
+  },
+  refinery: {
+    draw: drawRefinery,
+    textureSize: 96,
+    displaySize: 62,
+    selectionRadius: 26,
+    hitRadius: 650,
+    symbol: "◆",
   },
   turret: {
     draw: drawTurret,
