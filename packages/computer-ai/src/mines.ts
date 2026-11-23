@@ -40,6 +40,22 @@ export interface MinePlan {
 const canLay = (e: Entity) =>
   e.kind === "soldier" || e.kind === "shielded-sentinel";
 
+/**
+ * Whether a seen enemy is within `unit`'s weapon range, where an idle unit
+ * fires on its own: such a Sentinel is fighting, so it is not sent away.
+ */
+const inCombat = (
+  seen: Readonly<GameState>,
+  playerId: PlayerId,
+  unit: Entity,
+) =>
+  seen.entities.some(
+    (e) =>
+      e.owner !== playerId &&
+      e.health > 0 &&
+      distance(e, unit) <= DEFINITIONS[unit.kind].range,
+  );
+
 type Tile = { tileX: number; tileY: number };
 
 /**
@@ -129,6 +145,12 @@ export function planMines(
   const buffer = hq.queue.length > 0 ? 0 : DEFINITIONS.soldier.cost;
   if (creditsAvailable < MINE_COST + buffer) return none;
 
+  // Only an idle Sentinel out of combat can lay a mine or be sent to a site,
+  // so without one there is nothing to plan (and no route to look up).
+  const mayLay = fighters.filter((e) => canLay(e) && !busy.has(e.id));
+  const layers = mayLay.filter((e) => !inCombat(seen, playerId, e));
+  if (!layers.some((e) => e.order.type === "idle")) return none;
+
   const sites = mineSites(seen, playerId, hq, enemy);
   const site = sites[0];
   if (!site) return none;
@@ -139,7 +161,6 @@ export function planMines(
   // or on a neighbouring tile that is also a site because another unit held
   // the first, it lays the mine.
   const own = seen.mines.filter((m) => m.owner === playerId);
-  const layers = fighters.filter((e) => canLay(e) && !busy.has(e.id));
   const onSite = layers.find((e) => {
     const at = tileOf(e);
     return (
@@ -160,7 +181,7 @@ export function planMines(
     if (!validateCommand(seen as GameState, command).ok) return none;
     return { commands: [command], creditsLeft: creditsAvailable - MINE_COST };
   }
-  const walking = layers.some(
+  const walking = mayLay.some(
     (e) =>
       e.order.type === "move" &&
       distance(e.order.destination, target) < TILE / 2,

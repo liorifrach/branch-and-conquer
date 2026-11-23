@@ -291,6 +291,83 @@ describe("the Hard opponent's mines (#91)", () => {
     expect(plan(state).commands).toEqual([]);
   });
 
+  it("never sends or lays with a Sentinel that is fighting a seen enemy", () => {
+    const { state, hq, enemy } = home();
+    const site = mineSites(observe(state, 1), 1, hq, enemy)[0]!;
+    const target = tileCenter(site.tileX, site.tileY);
+    const range = DEFINITIONS.soldier.range;
+    // Tiles on the line from the site to the headquarters, `k` tiles in.
+    const home_ = tileOf(hq);
+    const along = (k: number) => {
+      const length = Math.hypot(
+        home_.tileX - site.tileX,
+        home_.tileY - site.tileY,
+      );
+      return {
+        tileX: Math.round(
+          site.tileX + ((home_.tileX - site.tileX) * k) / length,
+        ),
+        tileY: Math.round(
+          site.tileY + ((home_.tileY - site.tileY) * k) / length,
+        ),
+      };
+    };
+    // One Sentinel stands three tiles in from the site, nearer to it than
+    // the others; a blue Sentinel one tile from the site is within its range
+    // and out of everyone else's.
+    const sentinels = state.entities.filter((e) => e.kind === "soldier");
+    const forward = sentinels[0]!;
+    const post = along(3);
+    expect(walkable(state, post.tileX, post.tileY)).toBe(true);
+    standOn(forward, post);
+    const raider = spawnEntity(
+      state,
+      "soldier",
+      0,
+      tileCenter(along(1).tileX, along(1).tileY),
+    );
+    raider.order = { type: "idle" };
+    const fighting = (unit: Entity) => distance(raider, unit) <= range;
+    expect(fighting(forward)).toBe(true);
+    const others = sentinels.filter((e) => e !== forward);
+    expect(others.some(fighting)).toBe(false);
+    const closest = [...sentinels].sort(
+      (a, b) => distance(a, target) - distance(b, target) || a.id - b.id,
+    )[0];
+    expect(closest).toBe(forward);
+
+    // The fighting Sentinel is not sent; the closest one that is free is.
+    const free = [...others].sort(
+      (a, b) => distance(a, target) - distance(b, target) || a.id - b.id,
+    )[0]!;
+    expect(plan(state).commands).toEqual([
+      {
+        playerId: 1,
+        tick: state.tick,
+        type: "move",
+        entityIds: [free.id],
+        destination: target,
+      },
+    ]);
+
+    // Standing on the site with the enemy in range, it does not lay the mine.
+    standOn(forward, site);
+    expect(fighting(forward)).toBe(true);
+    expect(plan(state).commands.some((c) => c.type === "place-mine")).toBe(
+      false,
+    );
+    // Once the enemy is gone, it lays it.
+    state.entities = state.entities.filter((e) => e !== raider);
+    expect(plan(state).commands).toEqual([
+      {
+        playerId: 1,
+        tick: state.tick,
+        type: "place-mine",
+        sentinelId: forward.id,
+      },
+    ]);
+  });
+
   it("spends only surplus: it keeps a Sentinel's price in hand while nothing is queued", () => {
     const { state } = home();
     const need = MINE_COST + DEFINITIONS.soldier.cost;

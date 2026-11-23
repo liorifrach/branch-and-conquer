@@ -500,19 +500,20 @@ export class SkirmishOpponent implements OpponentStrategy {
 
     const busy = new Set(combatPlan.orderedIds);
     if (scout && scoutTarget) busy.add(scout.id);
-    result.push(
-      ...planMines(
-        seen,
-        playerId,
-        hq,
-        enemy,
-        fighters,
-        busy,
-        profile,
-        surplus,
-        Boolean(threat),
-      ).commands,
+    const minePlan = planMines(
+      seen,
+      playerId,
+      hq,
+      enemy,
+      fighters,
+      busy,
+      profile,
+      surplus,
+      Boolean(threat),
     );
+    result.push(...minePlan.commands);
+    // Anything that spends after the mines sees what they left.
+    surplus = minePlan.creditsLeft;
 
     const spreadHarvesters =
       profile.targetHarvesters > 2 || profile.antiTurtleHarvesters > 2;

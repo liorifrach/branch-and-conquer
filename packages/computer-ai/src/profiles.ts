@@ -66,9 +66,10 @@ export interface DifficultyProfile {
   /** Mines kept on the enemy's route to headquarters (0 disables mines). */
   maxMines: number;
   /**
-   * Minimum combat units before laying a mine. Hard waits for eight: sending
-   * a Sentinel out with six left it losing more often to Normal on
-   * alpine-spring in headless matches (see #91).
+   * Minimum combat units before laying a mine. Hard waits for ten: with
+   * fewer, sending a Sentinel out cost it matches against Normal in headless
+   * trials, and with eight it no longer won the seed-2026 head-to-head in
+   * difficulty.test.ts within its 8,000-tick limit (see #443).
    */
   minFightersForMines: number;
 }
@@ -120,6 +121,6 @@ export const DIFFICULTY_PROFILES: Readonly<
     minAttackForce: 8,
     raidSquadSize: RAID_SQUAD_SIZE,
     maxMines: MAX_AI_MINES,
-    minFightersForMines: 8,
+    minFightersForMines: 10,
   },
 };
