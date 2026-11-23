@@ -9,6 +9,8 @@ import { isClearableTerrain, tileCenter } from "../../packages/content/src";
 import type { GameState } from "../../packages/shared/src";
 import { advance } from "../../packages/testing/src/index";
 import {
+  MAX_COMMAND_LEAD,
+  MAX_PENDING_COMMANDS,
   MAX_SAVE_CHARS,
   SAVE_FORMAT,
   SAVE_KEY,
@@ -64,7 +66,7 @@ interface Draft {
   };
   entities: { id: number; x: number; health: number; maxHealth: number }[];
   players: { credits: number }[];
-  commands: { tick: number }[];
+  commands: { tick: number; type?: string }[];
 }
 interface Envelope {
   rules: string;
@@ -107,6 +109,61 @@ describe("saved game round trip", () => {
     if (!loaded.ok) throw new Error(loaded.reason);
     expect(loaded.saved.mode).toBe("survival");
     expect(serialize(loaded.state)).toBe(serialize(state));
+  });
+
+  /** An order the engine accepts now but runs `lead` ticks later. */
+  function scheduleSoldier(state: GameState, lead: number) {
+    const hq = state.entities.find(
+      (e) => e.owner === 0 && e.kind === "headquarters",
+    )!;
+    return submitCommand(state, {
+      type: "produce",
+      playerId: 0,
+      tick: state.tick + lead,
+      headquartersId: hq.id,
+      kind: "soldier",
+    });
+  }
+
+  it("continues a legal order that was scheduled for a later tick", () => {
+    const original = createGame(77);
+    advance(original, 100, [1]);
+    expect(scheduleSoldier(original, 50).ok).toBe(true);
+    const creditsBefore = original.players[0]!.credits;
+    const store = memoryStore();
+    expect(saveGame(original, store)).toBe(true);
+    const loaded = loadSavedGame(store);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state.commands).toEqual(original.commands);
+    expect(hashState(loaded.state)).toBe(hashState(original));
+
+    // Past the scheduled tick the order has run in both games.
+    advance(original, 120, [1]);
+    advance(loaded.state, 120, [1]);
+    const queued = (s: GameState) =>
+      s.entities.find((e) => e.owner === 0 && e.kind === "headquarters")!.queue;
+    expect(queued(original).length).toBeGreaterThan(0);
+    expect(original.players[0]!.credits).not.toBe(creditsBefore);
+    expect(queued(loaded.state)).toEqual(queued(original));
+    expect(loaded.state.players[0]!.credits).toBe(original.players[0]!.credits);
+    expect(hashState(loaded.state)).toBe(hashState(original));
+  });
+
+  it("loads an order scheduled at the far edge of the window", () => {
+    const state = createGame(77);
+    expect(scheduleSoldier(state, MAX_COMMAND_LEAD).ok).toBe(true);
+    const store = memoryStore();
+    expect(saveGame(state, store)).toBe(true);
+    expect(loadSavedGame(store).ok).toBe(true);
+  });
+
+  it("matches the engine's window: the edge is accepted, one past it is not", () => {
+    // Keeps MAX_COMMAND_LEAD in step with validateCommand.
+    const state = createGame(77);
+    advance(state, 5, [1]);
+    expect(scheduleSoldier(state, MAX_COMMAND_LEAD).ok).toBe(true);
+    expect(scheduleSoldier(state, MAX_COMMAND_LEAD + 1).ok).toBe(false);
+    expect(scheduleSoldier(state, -1).ok).toBe(false);
   });
 
   it("keeps the opponent difficulty across a save", () => {
@@ -299,9 +356,35 @@ describe("loading refuses what it cannot trust", () => {
       }),
     ],
     [
-      "a pending command from the future",
+      "a pending command scheduled beyond the engine's window",
       tampered(state, (s) => {
-        s.commands[0]!.tick = s.tick + 50;
+        s.commands[0]!.tick = s.tick + MAX_COMMAND_LEAD + 1;
+      }),
+    ],
+    [
+      "a pending command already in the past",
+      tampered(state, (s) => {
+        s.commands[0]!.tick = s.tick - 1;
+      }),
+    ],
+    [
+      "a pending command with a fractional tick",
+      tampered(state, (s) => {
+        s.commands[0]!.tick = s.tick + 0.5;
+      }),
+    ],
+    [
+      "a pending command with no type",
+      tampered(state, (s) => {
+        delete s.commands[0]!.type;
+      }),
+    ],
+    [
+      "more pending commands than the engine allows",
+      tampered(state, (s) => {
+        s.commands = Array.from({ length: MAX_PENDING_COMMANDS + 1 }, () =>
+          structuredClone(s.commands[0]!),
+        );
       }),
     ],
     [

@@ -23,6 +23,16 @@ export const SAVE_KEY = "bac-saved-game";
 export const SAVE_FORMAT = 1;
 /** Longest accepted slot text, in characters (browser quotas are about 5M). */
 export const MAX_SAVE_CHARS = 3_000_000;
+/**
+ * The scheduling window of a pending command: the engine accepts a command
+ * from the current tick through `state.tick + 1200` and keeps it in
+ * `state.commands` until it runs (`validateCommand`, `step`), so a legal
+ * saved queue holds ticks in that window. A test submits commands at both
+ * edges through the engine so these two numbers cannot drift apart.
+ */
+export const MAX_COMMAND_LEAD = 1200;
+/** The engine refuses a 513th pending command (`validateCommand`). */
+export const MAX_PENDING_COMMANDS = 512;
 
 export type SaveStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
@@ -220,13 +230,15 @@ function checkBounds(state: GameState): string | null {
     )
       return "entity counters";
   }
+  if (state.commands.length > MAX_PENDING_COMMANDS) return "pending commands";
   for (const command of state.commands)
     if (
       !command ||
       typeof command.type !== "string" ||
       (command.playerId !== 0 && command.playerId !== 1) ||
       !isInt(command.tick) ||
-      command.tick > state.tick
+      command.tick < state.tick ||
+      command.tick > state.tick + MAX_COMMAND_LEAD
     )
       return "pending commands";
   return null;
