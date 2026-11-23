@@ -352,7 +352,7 @@
   margin: 7px 0 0;
 }
 @media (max-height: 899px) {
-  #start-screen .briefing {
+  #start-screen .start-card[aria-labelledby="start-title"] .briefing {
     display: none;
   }
   .opening-description {
@@ -366,6 +366,6 @@
 }
 
 /* Room for the roster cards while keeping short-screen actions in view. */
-#start-screen .start-card {
+#start-screen .start-card[aria-labelledby="start-title"] {
   width: min(600px, calc(100vw - 32px));
 }
