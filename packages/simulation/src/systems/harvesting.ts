@@ -1,39 +1,17 @@
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import {
-  FOOTPRINT,
+  cargoCapacity,
+  DEFINITIONS,
   HARVEST_AMOUNT,
-  HARVEST_CAPACITY,
   HARVEST_TICKS,
+  isHarvester,
 } from "@bac/content";
 import { headquarters } from "../entities";
+import { event } from "../events";
 import { setOrder } from "../orders";
 import { distance } from "../geometry";
-import { event } from "../events";
 import { moveIntoArea } from "./movement";
-import { isBuilding } from "../buildings/occupancy";
-
-/** Harvesters within this distance of the headquarters' center unload. */
-const DELIVERY_RANGE = 2600;
-
-/**
- * Whether a Harvester can unload: within DELIVERY_RANGE, or standing on a
- * tile beside the headquarters footprint, corners included. Pathing toward
- * the headquarters can end on a diagonal corner tile (about 2828 from the
- * center), which the range alone misses, so Harvesters arriving there used
- * to wait forever (#88).
- *
- * "Beside" is measured from the Harvester's center to the footprint's edge,
- * at most one tile. A Harvester pressed against a unit on the next tile
- * stays outside that reach, so cargo never jumps across an occupied gap.
- */
-function canDeliver(entity: Point, hq: Entity): boolean {
-  if (distance(entity, hq) <= DELIVERY_RANGE) return true;
-  if (!isBuilding(hq)) return false;
-  const halfWidth = (FOOTPRINT[hq.kind] + 0.5) * TILE;
-  const gapX = Math.max(0, Math.abs(entity.x - hq.x) - halfWidth);
-  const gapY = Math.max(0, Math.abs(entity.y - hq.y) - halfWidth);
-  return Math.hypot(gapX, gapY) <= TILE;
-}
+import { deliverCargo } from "./crystal-delivery";
 
 /**
  * Whether a Harvester can mine a deposit: its center within one tile of the
@@ -51,34 +29,53 @@ export function canMine(entity: Point, deposit: Point): boolean {
   );
 }
 
-function deliver(state: GameState, entity: Entity, hq: Entity): boolean {
-  if (!canDeliver(entity, hq)) {
-    moveIntoArea(state, entity, `unload:${hq.id}`, (point) =>
-      canDeliver(point, hq),
-    );
-    return false;
-  }
-  const amount = entity.cargo;
-  state.players[entity.owner].credits += amount;
-  state.players[entity.owner].gathered += amount;
-  entity.cargo = 0;
-  entity.pathGoal = "";
-  event(
-    state,
-    { type: "delivered", amount, receiverKind: hq.kind },
-    entity,
-    hq,
+/**
+ * Another Harvester of the same side that this one stands on top of, if one
+ * with a lower id does. Harvesters pass through each other, so two sent to
+ * the same field would otherwise pick the same nearest side and mine stacked
+ * on one point, drawn as one, and with every attacker's choice between them
+ * a tie (#288). The lower id keeps the spot; the other moves to a free side.
+ */
+function stackedOn(state: GameState, entity: Entity): Entity | undefined {
+  const reach = 2 * DEFINITIONS[entity.kind].radius;
+  return state.entities.find(
+    (e) =>
+      e.id < entity.id &&
+      e.owner === entity.owner &&
+      e.health > 0 &&
+      isHarvester(e.kind) &&
+      distance(e, entity) < reach,
   );
-  return true;
+}
+
+/**
+ * Whether another Harvester of the same side stands at `point`, measured by
+ * distance rather than by tile: a position exactly on a tile edge rounds to
+ * one tile for one side and to the other for its half-turn twin (#343).
+ */
+function takenBy(state: GameState, entity: Entity): (point: Point) => boolean {
+  const reach = 2 * DEFINITIONS[entity.kind].radius;
+  const others = state.entities.filter(
+    (e) =>
+      e.id !== entity.id &&
+      e.owner === entity.owner &&
+      e.health > 0 &&
+      isHarvester(e.kind),
+  );
+  return (point) => others.some((e) => distance(e, point) < reach);
 }
 
 export function harvesting(state: GameState, entity: Entity): void {
   const order = entity.order;
   if (order.type !== "harvest" && order.type !== "return-cargo") return;
-  const hq = headquarters(state, entity.owner);
-  if (!hq) return;
   if (order.type === "return-cargo") {
-    if (hq.health > 0 && entity.cargo > 0 && !deliver(state, entity, hq))
+    const hq = headquarters(state, entity.owner);
+    if (
+      hq &&
+      hq.health > 0 &&
+      entity.cargo > 0 &&
+      !deliverCargo(state, entity, order)
+    )
       return;
     setOrder(entity, { type: "harvest", depositId: order.depositId });
     return;
@@ -94,20 +91,21 @@ export function harvesting(state: GameState, entity: Entity): void {
       )[0];
     order.depositId = deposit?.id ?? null;
   }
-  if (entity.cargo >= HARVEST_CAPACITY || (!deposit && entity.cargo > 0)) {
-    deliver(state, entity, hq);
+  const capacity = cargoCapacity(entity.kind);
+  if (entity.cargo >= capacity || (!deposit && entity.cargo > 0)) {
+    deliverCargo(state, entity, order);
     return;
   }
   if (!deposit) return;
   const field = deposit;
-  if (canMine(entity, field)) {
+  if (canMine(entity, field) && !stackedOn(state, entity)) {
     entity.path = [];
     entity.harvestProgress++;
     if (entity.harvestProgress >= HARVEST_TICKS) {
       const amount = Math.min(
         HARVEST_AMOUNT,
         deposit.amount,
-        HARVEST_CAPACITY - entity.cargo,
+        capacity - entity.cargo,
       );
       entity.cargo += amount;
       deposit.amount -= amount;
@@ -116,10 +114,15 @@ export function harvesting(state: GameState, entity: Entity): void {
     }
   }
   // A mining goal in #284's movement-goal contract (#288): walk to the
-  // nearest tile it can mine from, on whichever side it approaches, like
-  // unloading does for the headquarters.
-  else
-    moveIntoArea(state, entity, `mine:${field.id}`, (point) =>
-      canMine(point, field),
+  // nearest tile it can mine from, on whichever side it approaches, that no
+  // other Harvester of its side stands on.
+  else {
+    const taken = takenBy(state, entity);
+    moveIntoArea(
+      state,
+      entity,
+      `mine:${field.id}`,
+      (point) => canMine(point, field) && !taken(point),
     );
+  }
 }

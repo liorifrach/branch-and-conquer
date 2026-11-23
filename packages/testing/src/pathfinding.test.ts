@@ -37,6 +37,8 @@ function openField(): GameState {
   state.map = {
     ...state.map,
     terrain: state.map.terrain.map(() => 0),
+    // Flat, too: the map's high ground and valleys (#131) would wall it off.
+    elevation: state.map.terrain.map(() => 0),
     deposits: [],
   };
   state.entities = state.entities.filter((e) => e.kind === "headquarters");

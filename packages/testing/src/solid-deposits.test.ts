@@ -171,12 +171,13 @@ describe("solid crystal deposits (#288)", () => {
     const deposit = state.map.deposits.find((d) => d.id === 3)!; // mid island
     const [x, y] = tile(deposit);
     // South-east of the field: it mines from the south-east, not from the
-    // tile nearest the deposit's center on the far side.
+    // tile nearest the deposit's center on the far side. On flat ground, so
+    // the route has no ramp to keep (the high ground further east, #131).
     const harvester = spawnEntity(
       state,
       "harvester",
       0,
-      tileCenter(x + 4, y + 3),
+      tileCenter(x + 2, y + 3),
     );
     harvest(state, harvester, deposit.id);
     step(state);

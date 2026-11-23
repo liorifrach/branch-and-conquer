@@ -3,8 +3,9 @@ import {
   DEFAULT_BATTLEFIELD,
   DEFINITIONS,
   SUPPLY_DROP,
-  SUPPLY_SITES,
+  isBattlefieldId,
   tileCenter,
+  validateRandomSupplySites,
 } from "@bac/content";
 import { supplyDropSite } from "../supply-drop-site";
 
@@ -39,7 +40,11 @@ function ringPresence(
   const limit = SUPPLY_DROP.radius * SUPPLY_DROP.radius;
   const present: [boolean, boolean] = [false, false];
   for (const entity of state.entities) {
-    if (entity.health <= 0 || DEFINITIONS[entity.kind].behavior !== "combat")
+    if (
+      entity.health <= 0 ||
+      entity.tunnel ||
+      DEFINITIONS[entity.kind].behavior !== "combat"
+    )
       continue;
     const dx = entity.x - centre.x,
       dy = entity.y - centre.y;
@@ -71,11 +76,7 @@ export function resolveSupplyDrops(state: GameState): void {
   }
   if (!drop && announces(tick)) {
     const landTick = tick + SUPPLY_DROP.noticeTicks;
-    const site = supplyDropSite(
-      state.seed,
-      dropIndex(landTick),
-      state.map.id ?? DEFAULT_BATTLEFIELD,
-    );
+    const site = supplyDropSite(state.seed, dropIndex(landTick), state.map);
     state.supplyDrop = drop = {
       tileX: site.tileX,
       tileY: site.tileY,
@@ -142,11 +143,17 @@ export function restoreSupplyDrop(state: GameState): void {
   // Drop sites are looked up by battlefield on every tick, so a snapshot of
   // a battlefield with no supply sites is rejected even without a crate.
   const battlefield: unknown = state.map.id ?? DEFAULT_BATTLEFIELD;
-  if (
-    typeof battlefield !== "string" ||
-    !Object.hasOwn(SUPPLY_SITES, battlefield)
-  )
+  if (!isBattlefieldId(battlefield))
     throw new Error("Invalid battlefield in snapshot");
+  if (battlefield === "random") {
+    try {
+      validateRandomSupplySites(state.map);
+    } catch {
+      throw new Error("Invalid battlefield in snapshot");
+    }
+  } else if (Object.hasOwn(state.map, "supplySites")) {
+    throw new Error("Invalid battlefield in snapshot");
+  }
   if (!Object.hasOwn(state, "supplyDrop")) {
     state.supplyDrop = null;
     return;
@@ -171,11 +178,7 @@ export function restoreSupplyDrop(state: GameState): void {
     // The site is a hash of the seed, so it must be a seed `createGame` sets.
     const seed: unknown = state.seed;
     if (!whole(seed) || seed > 0xffffffff) return false;
-    const site = supplyDropSite(
-      seed,
-      dropIndex(landTick),
-      battlefield as keyof typeof SUPPLY_SITES,
-    );
+    const site = supplyDropSite(seed, dropIndex(landTick), state.map);
     return site.tileX === tileX && site.tileY === tileY;
   };
   if (
