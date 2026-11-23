@@ -39,7 +39,9 @@ import {
   KeyPressGuard,
   selectArmyShortcutAllowed,
   shortcutAction,
+  switchUnitShortcutAllowed,
 } from "./action-shortcuts";
+import { UnitSwitcher, type SwitchDirection } from "./unit-switch";
 import { produceFromShortcut } from "./production";
 import { handleCableCarClick } from "./cable-car";
 import {
@@ -80,6 +82,7 @@ export class BattlefieldInput {
    * until its next frame, so one physical press can arrive more than once.
    */
   private readonly keyGuard = new KeyPressGuard();
+  private readonly unitSwitcher = new UnitSwitcher();
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly camera: BattlefieldCamera,
@@ -218,6 +221,7 @@ export class BattlefieldInput {
       }
       view.attackMode = false;
       view.selected = [];
+      this.unitSwitcher.reset();
     });
     this.scene.input.keyboard!.on("keydown", (event: KeyboardEvent) =>
       this.controlGroupKey(event),
@@ -271,14 +275,50 @@ export class BattlefieldInput {
     return this.keyGuard.firstDelivery(event);
   }
   /**
-   * R queues a Sentinel while the headquarters is selected; G selects combat
-   * units. Each calls the same function as its button, once per press.
+   * R/T/C queue units while the headquarters is selected; G selects combat
+   * units; V / Shift+V switches to the next / previous single combat unit.
+   * Each runs once per physical press through this single dispatch path.
    */
   private actionShortcutKey(event: KeyboardEvent): void {
     const action = shortcutAction(event);
     if (!action || !this.keyGuard.acceptsPress(event)) return;
     if (action.type === "produce") produceFromShortcut(action.kind);
-    else if (selectArmyShortcutAllowed(view)) selectArmy();
+    else if (action.type === "select-army") {
+      if (selectArmyShortcutAllowed(view)) selectArmy();
+    } else if (
+      switchUnitShortcutAllowed(view) &&
+      !this.isClickTargetingActive()
+    ) {
+      this.switchSingleUnit(action.direction);
+    }
+  }
+  private isClickTargetingActive(): boolean {
+    return Boolean(
+      placingBuilding() ||
+      placingTunnel() ||
+      targetingAirstrike() ||
+      targetingDrone() ||
+      targetingTrench() !== undefined ||
+      targetingClearObstacle(),
+    );
+  }
+  private switchSingleUnit(direction: SwitchDirection): void {
+    const area = this.camera.visibleArea();
+    const viewport = {
+      x: area.x / scale,
+      y: area.y / scale,
+      width: area.width / scale,
+      height: area.height / scale,
+    };
+    const next = this.unitSwitcher.switchUnit(
+      view.state,
+      view.selected,
+      viewport,
+      direction,
+    );
+    if (!next) return;
+    view.selected = [next.entity.id];
+    if (!next.visible) this.camera.centerOnWorld(next.entity);
   }
   /** Shift+1–9 saves the selection as a group; 1–9 selects that group. */
   private controlGroupKey(event: KeyboardEvent): void {
@@ -303,6 +343,7 @@ export class BattlefieldInput {
     this.box = null;
     this.marker = null;
     this.lastUnitClick = null;
+    this.unitSwitcher.reset();
   }
   /** The observed enemy directly under the pointer, never an unseen one. */
   hoveredEnemy(): ReturnType<typeof pickAt> {

@@ -79,6 +79,7 @@ export function helpDialog(): string {
       <dt>Headquarters + T</dt><dd>Queue a Tank (same rules as its production button)</dd>
       <dt>Headquarters + C</dt><dd>Queue a Harvester (same rules as its production button)</dd>
       <dt>G</dt><dd>Select all combat units</dd>
+      <dt>V / Shift + V</dt><dd>Switch control to the next / previous single combat unit (keeps the camera steady when on-screen; centers only if off-screen)</dd>
       <dt>Right click ground</dt><dd>Move selected units</dd>
       <dt>Shift + right click ground</dt><dd>Queue additional movement or attack-move waypoints</dd>
       <dt>Right click enemy</dt><dd>Attack with selected combat units</dd>

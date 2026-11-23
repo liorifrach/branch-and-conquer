@@ -17,8 +17,13 @@ export const PRODUCTION_SHORTCUTS: Partial<Record<UnitKind, string>> = {
 /** Letter for the Select combat units button. */
 export const SELECT_ARMY_SHORTCUT = "G";
 
+/** Letter for switching control to the next/previous single combat unit (#468). */
+export const SWITCH_UNIT_SHORTCUT = "V";
+
 export type ShortcutAction =
-  { type: "produce"; kind: UnitKind } | { type: "select-army" };
+  | { type: "produce"; kind: UnitKind }
+  | { type: "select-army" }
+  | { type: "switch-unit"; direction: "next" | "previous" };
 
 const ACTIONS = new Map<string, ShortcutAction>([
   ...Object.entries(PRODUCTION_SHORTCUTS).map(
@@ -42,7 +47,7 @@ export function isTextEntryTarget(target: EventTarget | null): boolean {
 export type ShortcutKeyEvent = Pick<
   KeyboardEvent,
   "code" | "ctrlKey" | "metaKey" | "altKey" | "target"
->;
+> & { shiftKey?: boolean };
 
 /**
  * The action a key press asks for, by physical key (independent of keyboard
@@ -50,10 +55,16 @@ export type ShortcutKeyEvent = Pick<
  * typed into a dialog or text field are not shortcuts.
  */
 export function shortcutAction(event: ShortcutKeyEvent): ShortcutAction | null {
-  const action = ACTIONS.get(event.code);
-  if (!action || event.ctrlKey || event.metaKey || event.altKey) return null;
+  if (event.ctrlKey || event.metaKey || event.altKey) return null;
   if (isTextEntryTarget(event.target)) return null;
-  return action;
+  if (event.code === `Key${SWITCH_UNIT_SHORTCUT}`) {
+    return {
+      type: "switch-unit",
+      direction: event.shiftKey ? "previous" : "next",
+    };
+  }
+  const action = ACTIONS.get(event.code);
+  return action ?? null;
 }
 
 export interface ShortcutContext {
@@ -112,6 +123,18 @@ export function selectArmyShortcutAllowed(
     context.state.outcome === "playing" &&
     !context.inspectingResult
   );
+}
+
+/**
+ * Whether single-unit switching (V / Shift+V) may run from the keyboard:
+ * active during a running match, matching Select combat units.
+ */
+export function switchUnitShortcutAllowed(
+  context: Pick<ShortcutContext, "state" | "started"> & {
+    inspectingResult: boolean;
+  },
+): boolean {
+  return selectArmyShortcutAllowed(context);
 }
 
 /**

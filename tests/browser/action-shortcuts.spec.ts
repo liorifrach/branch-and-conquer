@@ -150,3 +150,56 @@ test("H selects the headquarters like its button, so R then queues a Sentinel", 
   ]);
   expect(errors).toEqual([]);
 });
+
+test("V and Shift+V cycle single combat units, keep guards, and appear in the Field manual (#468)", async ({
+  page,
+}) => {
+  test.setTimeout(KEYBOARD_TEST_BUDGET);
+  const errors = await openGame(page);
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+  await focusBody(page);
+
+  // Press V twice to switch through two distinct single combat units.
+  await page.keyboard.press("Escape");
+  await expect.poll(() => selected(page)).toEqual([]);
+
+  await page.keyboard.press("KeyV");
+  await expect.poll(async () => (await selected(page)).length).toBe(1);
+  const [first] = await selected(page);
+
+  await page.keyboard.press("KeyV");
+  await expect.poll(async () => (await selected(page))[0]).not.toBe(first);
+  const [second] = await selected(page);
+  expect(second).toBeDefined();
+  expect(second).not.toBe(first);
+
+  // Shift+V steps back to the previous unit (undoes overshoot).
+  await page.keyboard.press("Shift+KeyV");
+  await expect.poll(() => selected(page)).toEqual([first]);
+
+  // Escape clears selection and resets the cycle.
+  await page.keyboard.press("Escape");
+  await expect.poll(() => selected(page)).toEqual([]);
+
+  // Ctrl+V belongs to the browser and must not select a unit.
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { code: "KeyV", key: "v", ctrlKey: true }),
+    ),
+  );
+  await page.waitForTimeout(100);
+  expect(await selected(page)).toEqual([]);
+
+  // Field manual documents V / Shift + V and typing V in its search does not switch units.
+  await page.locator("#help").click();
+  const search = page.locator("#manual-query");
+  await search.fill("Shift + V");
+  await expect(
+    page.locator("#manual-controls dt", { hasText: "V / Shift + V" }),
+  ).toBeVisible();
+  await page.keyboard.press("KeyV");
+  expect(await selected(page)).toEqual([]);
+
+  expect(errors).toEqual([]);
+});

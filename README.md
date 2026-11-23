@@ -111,6 +111,7 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | E, then click / X                      | Attack move / stop                                 |
 | Headquarters selected + R              | Queue a Sentinel                                   |
 | G                                      | Select all combat units                            |
+| V / Shift + V                          | Switch to the next / previous single combat unit   |
 | Shift + 1–9 / 1–9                      | Save / select a control group                      |
 | WASD or arrows / mouse wheel           | Pan / zoom                                         |
 | Click or drag the minimap              | Move the camera                                    |
