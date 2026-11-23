@@ -91,6 +91,7 @@ export {
   planTurretBuild,
 } from "./turrets";
 export { firingPosition, shipOrders } from "./navy";
+import { desiredHelicopterCount, enemyFlyers, helicopterCommands } from "./air";
 
 const FIRST_PRESSURE = 1000;
 
@@ -115,7 +116,9 @@ const STEPS = [
 
 /**
  * The unexplored tile the scout can reach in the fewest steps, if any:
- * a breadth-first search over walkable ground in a fixed direction order.
+ * a breadth-first search over walkable ground in a fixed direction order,
+ * turned half a turn for red so mirrored scouts search mirrored ground
+ * (#343).
  * Ground the scout cannot walk to (an enclosed pocket) is never chosen, so
  * scouting ends once everything reachable has been seen.
  */
@@ -138,7 +141,9 @@ function nearestUnexplored(
       y = Math.floor(current / width);
     if (!isExplored(state, playerId, x, y))
       return { x: x * TILE + TILE / 2, y: y * TILE + TILE / 2 };
-    for (const [dx, dy] of STEPS) {
+    for (const [sx, sy] of STEPS) {
+      const dx = playerId === 0 ? sx : -sx,
+        dy = playerId === 0 ? sy : -sy;
       const nx = x + dx,
         ny = y + dy,
         next = ny * width + nx;
@@ -230,8 +235,14 @@ function normalCommands(
   // harvesters' income barely covers nonstop Sentinel production, so
   // buying Sentinels while saving would never reach a tank's cost; the
   // pause in reinforcements is the price of the tank (see tank.test.ts).
-  // When enemy air units are observed, prioritize Flak Trucks so the AI
-  // defends its base and escorts its army under the same rules as the player.
+  const helicopters = fighters.filter((e) => e.kind === "aircraft");
+  // Helicopters (#328) and Flak Trucks (#429): when enemy air units are
+  // observed, prioritize Flak Trucks to defend the base and escort the army,
+  // and also build helicopters once the army is large or to contest the air.
+  const wantsHelicopter =
+    helicopters.length + queued("aircraft") <
+    desiredHelicopterCount(fighters.length, enemies, state.tick);
+  const flyersSeen = enemyFlyers(enemies).length > 0;
   const kind =
     airThreat && needFlak && harvesters.length + queued("harvester") >= 1
       ? "flak-truck"
@@ -239,11 +250,16 @@ function normalCommands(
         ? "harvester"
         : needFlak
           ? "flak-truck"
-          : tanks < desiredTankCount(fighters.length, enemies)
-            ? "tank"
-            : "soldier";
+          : wantsHelicopter && flyersSeen
+            ? "aircraft"
+            : tanks < desiredTankCount(fighters.length, enemies)
+              ? "tank"
+              : wantsHelicopter
+                ? "aircraft"
+                : "soldier";
   // While it saves for a port or its first ship, ground units wait (a
-  // Harvester or urgent anti-air Flak Truck never does).
+  // Harvester or urgent anti-air Flak Truck never does); a helicopter is an HQ
+  // unit, so it waits too.
   if (
     hq.queue.length < 2 &&
     (kind === "harvester" || kind === "flak-truck" || !navy.saving) &&
@@ -257,12 +273,27 @@ function normalCommands(
   const defense =
     threat && planDefense(threat, groundFighters, playerId, state.tick);
   if (defense) result.push(...defense.commands);
+  const air = helicopterCommands(
+    seen,
+    playerId,
+    helicopters,
+    !!threat,
+    state.tick,
+  );
+  result.push(...air.commands);
   const airDefense =
-    airThreat && planAirDefense(airThreat, fighters, playerId, state.tick);
+    airThreat &&
+    planAirDefense(
+      airThreat,
+      fighters.filter((unit) => !air.busy.includes(unit)),
+      playerId,
+      state.tick,
+    );
   if (airDefense) result.push(...airDefense.commands);
   const busyGuards = new Set<number>([
     ...(defense?.guards.map((g) => g.id) ?? []),
     ...(airDefense?.guards.map((g) => g.id) ?? []),
+    ...air.busy.map((h) => h.id),
   ]);
   const scout = fighters.find((e) => e.kind === "soldier");
   const pressure =
@@ -283,6 +314,8 @@ function normalCommands(
           enemies,
         )
       : undefined;
+  // Guards hold their post, and helicopters on a hunt or a raid keep their
+  // orders.
   const attackers = busyGuards.size
     ? fighters.filter((unit) => !busyGuards.has(unit.id))
     : fighters;
@@ -543,3 +576,4 @@ export class SkirmishOpponent implements OpponentStrategy {
 }
 export { SurvivalOpponent } from "./survival";
 export * from "./tutorial";
+export * from "./air";

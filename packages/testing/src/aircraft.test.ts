@@ -68,10 +68,11 @@ const attack = (s: GameState, entity: Entity, target: Entity) =>
 const AIRCRAFT = DEFINITIONS.aircraft;
 
 describe("aircraft definition", () => {
-  it("is a fast, tough, expensive gunship that flies and hits only the ground", () => {
+  it("is a fast, tough, expensive gunship that flies and also fights flyers with a weaker gun", () => {
     expect(AIRCRAFT.name).toBe("Attack Helicopter");
     expect(AIRCRAFT.layer).toBe("air");
-    expect(AIRCRAFT.targets).toEqual(["ground"]);
+    expect(AIRCRAFT.targets).toEqual(["ground", "air"]);
+    expect(AIRCRAFT.airDamagePercent).toBeLessThan(100);
     expect(AIRCRAFT.speed).toBeGreaterThan(DEFINITIONS.soldier.speed);
     expect(AIRCRAFT.health).toBeGreaterThan(DEFINITIONS.soldier.health);
     expect(AIRCRAFT.cost).toBeGreaterThan(DEFINITIONS.tank.cost);
@@ -365,7 +366,8 @@ describe("targeting rules", () => {
       expect(canTarget({ kind }, air), kind).toBe(false);
       expect(canTarget({ kind }, ground), kind).toBe(true);
     }
-    expect(canTarget(air, air)).toBe(false);
+    // Helicopters fight each other with the chin gun (#328 phase 2).
+    expect(canTarget(air, air)).toBe(true);
     expect(canTarget(air, ground)).toBe(true);
     expect(canTarget(air, { kind: "turret" })).toBe(true);
     expect(canTarget(air, { kind: "headquarters" })).toBe(true);
@@ -402,7 +404,7 @@ describe("targeting rules", () => {
     }
   });
 
-  it("lets an aircraft damage ground units and buildings but not another aircraft", () => {
+  it("lets an aircraft damage ground units, buildings and another aircraft", () => {
     const s = emptyGame();
     const sentinel = idle(spawnEntity(s, "soldier", 1, tileCenter(10, 12)));
     spawnEntity(s, "aircraft", 0, tileCenter(12, 12));
@@ -421,17 +423,18 @@ describe("targeting rules", () => {
     const a = spawnEntity(u, "aircraft", 0, tileCenter(12, 12));
     const b = spawnEntity(u, "aircraft", 1, tileCenter(13, 12));
     advance(u, 100);
-    expect(a.health).toBe(a.maxHealth);
-    expect(b.health).toBe(b.maxHealth);
+    expect(a.health).toBeLessThan(a.maxHealth);
+    expect(b.health).toBeLessThan(b.maxHealth);
   });
 
   it("refuses an attack order a unit's weapon cannot carry out", () => {
     const s = emptyGame();
     const a = idle(spawnEntity(s, "aircraft", 0, tileCenter(12, 12)));
     const b = idle(spawnEntity(s, "aircraft", 1, tileCenter(20, 12)));
+    const artillery = idle(spawnEntity(s, "artillery", 0, tileCenter(10, 16)));
     const before = hashState(s);
-    const result = attack(s, a, b);
-    expect(result.ok).toBe(false);
+    // The Artillery is ground-only: refused, and nothing changes.
+    expect(attack(s, artillery, b).ok).toBe(false);
     expect(hashState(s)).toBe(before);
     const sentinel = idle(spawnEntity(s, "soldier", 0, tileCenter(10, 12)));
     const tank = idle(spawnEntity(s, "tank", 0, tileCenter(10, 14)));
@@ -439,6 +442,8 @@ describe("targeting rules", () => {
     expect(attack(s, sentinel, b).ok).toBe(false);
     expect(attack(s, tank, b).ok).toBe(false);
     expect(attack(s, flak, b).ok).toBe(true);
+    // A helicopter can attack another helicopter, but not its own side.
+    expect(attack(s, a, b).ok).toBe(true);
     expect(attack(s, a, sentinel).ok).toBe(false);
     const enemySentinel = idle(
       spawnEntity(s, "soldier", 1, tileCenter(20, 13)),

@@ -61,10 +61,14 @@ export class EffectsRenderer {
     for (const event of state.events) {
       if (event.tunnelId !== undefined) continue;
       const age = state.tick - event.tick;
+      const targetLift = targetLiftOf(
+        event,
+        this.kinds,
+        state.entities,
+        flyers,
+      );
       const x = event.to.x * scale,
-        y =
-          event.to.y * scale -
-          targetLiftOf(event, this.kinds, state.entities, flyers);
+        y = event.to.y * scale - targetLift;
       const shooter =
         event.type === "shot" ? this.kinds.get(event.entityId) : undefined;
       const shooterLift = shooterLiftOf(event, this.kinds);
@@ -125,8 +129,13 @@ export class EffectsRenderer {
         g.fillStyle(0x4b4f4c, (14 - age) / 18);
         g.fillCircle(x, y - 26, reduced ? 9 : 5 + age * 0.6);
       }
+      // Rockets are for the ground; at a flyer the helicopter's chin gun
+      // fires, drawn as an ordinary light tracer.
       const rocket =
-        shooter !== undefined && PRESENTATION[shooter]?.tracer === "rocket";
+        shooter !== undefined &&
+        PRESENTATION[shooter]?.tracer === "rocket" &&
+        targetLift === 0;
+
       const salvo =
         shooter !== undefined && PRESENTATION[shooter]?.tracer === "salvo";
       const grenade =

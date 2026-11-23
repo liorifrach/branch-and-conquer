@@ -53,9 +53,10 @@ describe("Almanac Targets row", () => {
       "rpg-soldier",
       "grenadier",
       "gunboat",
-      "aircraft",
     ] as const)
       expect(targetsRow(kind), kind).toBe("Ground only");
+    // Its chin gun reaches other flyers (#328 phase 2).
+    expect(targetsRow("aircraft")).toBe("Ground and air");
   });
 
   it("leaves the row off pieces without a weapon and the drone", () => {

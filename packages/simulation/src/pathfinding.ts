@@ -66,12 +66,29 @@ export function canStand(
   return true;
 }
 
+/**
+ * Whether a search made for `from` breaks ties in the half-turn mirrored
+ * order. The battlefields are point symmetric, so the second player's unit
+ * scans, expands and breaks ties exactly like its twin on the other side
+ * would, and neither side's paths lean toward a fixed compass direction
+ * (#343). `from` is a unit for the searches units make for themselves.
+ */
+export function mirroredFor(from: object): boolean {
+  return (from as { owner?: unknown }).owner === 1;
+}
+
+/**
+ * The center of the standable tile nearest `point`. Equally near tiles are
+ * decided in row-major order, or in the reverse order when `mirrored`.
+ */
 export function nearestWalkable(
   state: GameState,
   point: Point,
   target: Domain | Pick<Entity, "kind" | "owner"> = "ground",
+  mirrored = false,
 ): Point | null {
   const { domain, mover } = resolveTarget(target);
+  const flip = mirrored ? -1 : 1;
   const x = Math.max(
     0,
     Math.min(state.map.width - 1, Math.floor(point.x / TILE)),
@@ -87,9 +104,11 @@ export function nearestWalkable(
   ) {
     let best: Point | null = null;
     let bestDistSq = Infinity;
-    for (let dy = -radius; dy <= radius; dy++) {
-      for (let dx = -radius; dx <= radius; dx++) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+    for (let sy = -radius; sy <= radius; sy++) {
+      for (let sx = -radius; sx <= radius; sx++) {
+        if (Math.max(Math.abs(sx), Math.abs(sy)) !== radius) continue;
+        const dx = flip * sx,
+          dy = flip * sy;
         const distSq = dx * dx + dy * dy;
         if (
           distSq < bestDistSq &&
@@ -149,10 +168,11 @@ function octile(ax: number, ay: number, bx: number, by: number): number {
 
 /**
  * A min-heap of open tiles ordered by estimated total cost, then by the
- * estimate to the goal, then by tile index, so ties always resolve the same
- * way and paths are deterministic.
+ * estimate to the goal, then by tile index (highest first when mirrored),
+ * so ties always resolve the same way and paths are deterministic.
  */
 class OpenTiles {
+  constructor(private readonly mirrored: boolean) {}
   private readonly f: number[] = [];
   private readonly h: number[] = [];
   private readonly tile: number[] = [];
@@ -164,7 +184,10 @@ class OpenTiles {
       this.f[i]! < this.f[j]! ||
       (this.f[i] === this.f[j] &&
         (this.h[i]! < this.h[j]! ||
-          (this.h[i] === this.h[j] && this.tile[i]! < this.tile[j]!)))
+          (this.h[i] === this.h[j] &&
+            (this.mirrored
+              ? this.tile[i]! > this.tile[j]!
+              : this.tile[i]! < this.tile[j]!))))
     );
   }
   private swap(i: number, j: number): void {
@@ -218,6 +241,9 @@ class OpenTiles {
  *
  * Building footprints are marked once per search and the search's arrays
  * are reused between calls (#137), so it allocates nothing per tile.
+ *
+ * When `from` is a unit of the second player, every tie is broken in the
+ * half-turn mirrored order (see `mirroredFor`).
  */
 export function findPath(
   state: GameState,
@@ -227,7 +253,7 @@ export function findPath(
   target: Domain | Pick<Entity, "kind" | "owner"> = "ground",
 ): Point[] {
   const { domain, mover } = resolveTarget(target);
-  const goal = nearestWalkable(state, destination, target);
+  const goal = nearestWalkable(state, destination, target, mirroredFor(from));
   if (!goal) return [];
   const { width } = state.map;
   const endX = Math.floor(goal.x / TILE),
@@ -349,7 +375,8 @@ function searchPath(
   const cost = costBuf.fill(-1, 0, total);
   const parents = parentsBuf.fill(-1, 0, total);
   const done = closedBuf.fill(0, 0, total);
-  const frontier = new OpenTiles();
+  const mirrored = mirroredFor(from);
+  const frontier = new OpenTiles(mirrored);
   cost[start] = 0;
   frontier.push(heuristic(start % width, Math.floor(start / width)), 0, start);
   while (frontier.size) {

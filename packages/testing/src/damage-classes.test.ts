@@ -72,6 +72,7 @@ const EXPECTED_CLASSES: Record<
   "sniper-tower": { weapon: "cannon", armor: "structure" },
   "tunnel-entrance": { weapon: null, armor: "structure" },
   headquarters: { weapon: null, armor: "structure" },
+  refinery: { weapon: null, armor: "structure" },
   port: { weapon: null, armor: "structure" },
   gunboat: { weapon: "cannon", armor: "light" },
 };
@@ -232,6 +233,7 @@ describe("armor and damage types: content", () => {
       Object.fromEntries(KINDS.map((k) => [k, stats(DEFINITIONS[k])])),
     ).toEqual({
       headquarters: [2400, 0, 0, 0, 0, 0, 0, 0, 1350],
+      refinery: [360, 0, 0, 0, 0, 300, 240, 0, 450],
       "tunnel-entrance": [350, 0, 0, 0, 0, 0, 40, 0, 400],
       soldier: [110, 0, 13, 3000, 15, 90, 100, 85, 185],
       artillery: [240, 0, 100, 32000, 160, 2500, 360, 55, 430],
@@ -414,13 +416,20 @@ describe("armor and damage types: damage of one shot", () => {
     for (const attacker of KINDS)
       for (const target of KINDS) {
         const def = DEFINITIONS[attacker];
+        // A secondary anti-air gun (#328) scales the damage against a flyer
+        // first, rounded half up, before the armor table.
+        const damage =
+          def.airDamagePercent !== undefined &&
+          DEFINITIONS[target].layer === "air"
+            ? Math.floor((def.damage * def.airDamagePercent + 50) / 100)
+            : def.damage;
         const expected =
-          def.damage === 0
+          damage === 0
             ? 0
             : Math.max(
                 1,
                 Math.floor(
-                  (def.damage *
+                  (damage *
                     EXPECTED_PERCENT[EXPECTED_CLASSES[attacker].weapon!][
                       EXPECTED_CLASSES[target].armor
                     ] +

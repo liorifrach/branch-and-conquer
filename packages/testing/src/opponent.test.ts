@@ -4,6 +4,7 @@ import {
   distance,
   dronesReady,
   headquarters,
+  isAirborne,
   observe,
   step,
   submitCommand,
@@ -33,10 +34,20 @@ describe("opponent scenarios", () => {
       }
       if (state.tick % 20 === 0) {
         const hq = headquarters(state, 0)!;
-        // Armor classes (#146) make Sentinel rifles weak against Tanks, so the
-        // scripted player fields the counter too: Tanks alongside Sentinels.
+        const seen = observe(state, 0);
+        // Armor classes (#146) make Sentinel rifles weak against Tanks, and
+        // the anti-air rebalance (#429) makes Sentinels and Tanks ground-only,
+        // so the scripted player fields Tanks and (when enemy flyers are
+        // observed) Flak Trucks alongside Sentinels.
         const army = state.entities.filter(
-          (e) => e.owner === 0 && (e.kind === "soldier" || e.kind === "tank"),
+          (e) =>
+            e.owner === 0 &&
+            (e.kind === "soldier" ||
+              e.kind === "tank" ||
+              e.kind === "flak-truck"),
+        );
+        const enemyAirSeen = seen.entities.some(
+          (e) => e.owner === 1 && e.health > 0 && isAirborne(e),
         );
         const count = (kind: string) =>
           state.entities.filter((e) => e.owner === 0 && e.kind === kind)
@@ -50,9 +61,11 @@ describe("opponent scenarios", () => {
             kind:
               count("harvester") < 3
                 ? "harvester"
-                : count("tank") * 3 < count("soldier")
-                  ? "tank"
-                  : "soldier",
+                : enemyAirSeen && count("flak-truck") < 2
+                  ? "flak-truck"
+                  : count("tank") * 3 < count("soldier")
+                    ? "tank"
+                    : "soldier",
           });
         // Assemble the defenders and focus the nearest approaching Sentinel.
         // Both teams can now leave their rally flag with a full mobile army.
@@ -74,9 +87,10 @@ describe("opponent scenarios", () => {
             entityIds: army
               .filter(
                 (e) =>
-                  !threat ||
-                  e.order.type !== "attack" ||
-                  e.order.targetId !== threat.id,
+                  e.kind !== "flak-truck" &&
+                  (!threat ||
+                    e.order.type !== "attack" ||
+                    e.order.targetId !== threat.id),
               )
               .map((e) => e.id),
           };
@@ -95,7 +109,6 @@ describe("opponent scenarios", () => {
         }
         // Strike drones (#159): the player has the same renewable stock and
         // uses it the way the opponent does, from what it observes.
-        const seen = observe(state, 0);
         const strike = dronesReady(seen, 0) > 0 ? droneTarget(seen, 0) : null;
         if (strike)
           submitCommand(state, {

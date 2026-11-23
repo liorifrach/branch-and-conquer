@@ -39,12 +39,13 @@ describe("a click on an enemy", () => {
     const sentinel = unit(s, "soldier", 0, 8, 11);
     const plane = unit(s, "aircraft", 0, 8, 13);
     const enemyPlane = unit(s, "aircraft", 1, 20, 12);
-    // General ground units (Tank, Sentinel) and Aircraft cannot hit a flyer (#429).
+    // General ground units (Tank, Sentinel) cannot hit a flyer (#429);
+    // a Flak Truck and an Attack Helicopter (chin gun, #328 phase 2) can.
     expect(
       planEnemyClick([flak, tank, sentinel, plane], enemyPlane, 0),
     ).toEqual({
       type: "attack",
-      attackers: [flak],
+      attackers: [flak, plane],
       followers: [],
     });
   });
@@ -53,10 +54,10 @@ describe("a click on an enemy", () => {
     const s = battlefield();
     const enemyPlane = unit(s, "aircraft", 1, 30, 12);
     const enemyTank = unit(s, "tank", 1, 30, 14);
-    // Ground-only units and Aircraft cannot hit an enemy flyer.
+    // Ground-only units (Artillery, Sentinel, Tank) cannot hit an enemy flyer.
     const artillery = unit(s, "artillery", 0, 6, 12);
     const sentinel = unit(s, "soldier", 0, 7, 12);
-    const plane = unit(s, "aircraft", 0, 8, 13);
+    const tank = unit(s, "tank", 0, 8, 13);
     const flak = unit(s, "flak-truck", 0, 9, 12);
     expect(planEnemyClick([artillery], enemyPlane, 0)).toEqual({
       type: "refuse",
@@ -66,11 +67,11 @@ describe("a click on an enemy", () => {
       type: "refuse",
       reason: "Selected units cannot attack air targets.",
     });
-    expect(planEnemyClick([plane], enemyPlane, 0)).toEqual({
+    expect(planEnemyClick([tank], enemyPlane, 0)).toEqual({
       type: "refuse",
       reason: "Selected units cannot attack air targets.",
     });
-    expect(planEnemyClick([artillery, plane], enemyPlane, 0)).toEqual({
+    expect(planEnemyClick([artillery, sentinel, tank], enemyPlane, 0)).toEqual({
       type: "refuse",
       reason: "Selected units cannot attack air targets.",
     });
