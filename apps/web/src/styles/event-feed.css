@@ -1,6 +1,8 @@
-/* A compact overlay above the Headquarters button; hidden until it has lines. */
+/* Upper-left, below the map title; only the feed intercepts battlefield input. */
 .event-feed {
+  pointer-events: auto;
   width: 230px;
+  max-width: 100%;
   padding: 6px 4px 4px;
   border: 1px solid #d0dec52a;
   background: #14251dde;
