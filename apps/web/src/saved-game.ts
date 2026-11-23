@@ -100,8 +100,9 @@ export function canSave(state: GameState, practice: boolean): boolean {
 
 /**
  * Writes the slot. The browser keeps the old value when `setItem` throws
- * (quota, private mode), so a failed save leaves the previous slot intact.
- * Returns whether the new slot is stored.
+ * (quota, private mode), and a match the loader would refuse is not written
+ * at all, so a failed save leaves the previous slot intact. Returns whether
+ * the new slot is stored.
  */
 export function saveGame(
   state: GameState,
@@ -121,6 +122,9 @@ export function saveGame(
   try {
     const text = JSON.stringify(saved);
     if (text.length > MAX_SAVE_CHARS) return false;
+    // Never store what the loader would refuse: a slot that cannot be
+    // continued must not replace one that can.
+    if (!parseSavedGame(text).ok) return false;
     store.setItem(SAVE_KEY, text);
     return true;
   } catch {
@@ -191,6 +195,11 @@ function checkBounds(state: GameState): string | null {
     (p as { x: number }).x <= width &&
     isInt((p as { y: unknown }).y) &&
     (p as { y: number }).y <= height;
+  const isPoint = (p: unknown): boolean =>
+    !!p &&
+    typeof p === "object" &&
+    isInt((p as { x: unknown }).x) &&
+    isInt((p as { y: unknown }).y);
   if (!isInt(state.seed) || state.seed > 0xffffffff) return "seed";
   if (!isInt(state.randomState)) return "random state";
   if (!isInt(state.nextId, 1)) return "entity counter";
@@ -215,7 +224,10 @@ function checkBounds(state: GameState): string | null {
       entity.health > entity.maxHealth
     )
       return "entity health";
-    if (!inside(entity) || !inside(entity.rally)) return "entity position";
+    // A rally point only has to be a point. A new entity gets a fixed default
+    // (`createEntity`, built for the 72x48 map) that lies outside the smaller
+    // battlefields, and the engine checks the ones a player sets.
+    if (!inside(entity) || !isPoint(entity.rally)) return "entity position";
     if (
       !Array.isArray(entity.path) ||
       entity.path.length > state.map.width * state.map.height ||

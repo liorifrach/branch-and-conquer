@@ -5,8 +5,17 @@ import {
   serialize,
   submitCommand,
 } from "../../packages/simulation/src";
-import { isClearableTerrain, tileCenter } from "../../packages/content/src";
-import type { GameCommand, GameState } from "../../packages/shared/src";
+import {
+  BATTLEFIELDS,
+  isClearableTerrain,
+  tileCenter,
+} from "../../packages/content/src";
+import type {
+  BattlefieldId,
+  GameCommand,
+  GameMode,
+  GameState,
+} from "../../packages/shared/src";
 import { commandShapeOk } from "../../apps/web/src/saved-command-shape";
 import { advance } from "../../packages/testing/src/index";
 import {
@@ -238,6 +247,68 @@ const SAMPLES: GameCommand[] = [
 /** Fields the engine lets a command leave out. */
 const OPTIONAL_FIELDS = new Set(["queued", "productionId"]);
 const COMMON_FIELDS = new Set(["type", "playerId", "tick"]);
+
+/**
+ * Every battlefield the game ships, in both playable modes. New entities get a
+ * fixed default rally point built for the 72x48 map, which lies outside the
+ * smaller ones, so a check written against one map can refuse every save on
+ * another. A map added later joins this table automatically.
+ */
+const BATTLEFIELD_IDS = Object.keys(BATTLEFIELDS) as BattlefieldId[];
+const PLAYABLE_MODES: GameMode[] = ["skirmish", "survival"];
+const EVERY_MAP_AND_MODE = BATTLEFIELD_IDS.flatMap((id) =>
+  PLAYABLE_MODES.map((mode) => [id, mode] as const),
+);
+
+describe("saving on every battlefield", () => {
+  it("covers the maps that ship", () => {
+    expect(BATTLEFIELD_IDS).toEqual(
+      expect.arrayContaining([
+        "verdant-divide",
+        "copper-spring",
+        "alpine-spring",
+      ]),
+    );
+  });
+
+  it.each(EVERY_MAP_AND_MODE)(
+    "%s (%s): a new game and one in progress save, load and continue identically",
+    (id, mode) => {
+      const original = createGame(7, id, mode);
+      const store = memoryStore();
+
+      // A new game: every entity still holds its default rally point.
+      expect(saveGame(original, store)).toBe(true);
+      const fresh = loadSavedGame(store);
+      if (!fresh.ok) throw new Error(`${id} ${mode}: ${fresh.reason}`);
+      expect(hashState(fresh.state)).toBe(hashState(original));
+
+      // The same match some time later.
+      advance(original, 300, [1]);
+      expect(saveGame(original, store)).toBe(true);
+      const later = loadSavedGame(store);
+      if (!later.ok) throw new Error(`${id} ${mode}: ${later.reason}`);
+      expect(hashState(later.state)).toBe(hashState(original));
+      advance(original, 200, [1]);
+      advance(later.state, 200, [1]);
+      expect(hashState(later.state)).toBe(hashState(original));
+    },
+    60_000,
+  );
+
+  it("never replaces a slot that can be continued with one that cannot", () => {
+    const store = memoryStore();
+    expect(saveGame(createGame(7), store, 1)).toBe(true);
+    const good = store.text;
+    // A match the loader refuses: health above its maximum.
+    const broken = createGame(8);
+    broken.entities[0]!.health = broken.entities[0]!.maxHealth + 1;
+    expect(parseSavedGame(tampered(createGame(8), () => {})).ok).toBe(true);
+    expect(saveGame(broken, store, 2)).toBe(false);
+    expect(store.text).toBe(good);
+    expect(loadSavedGame(store).ok).toBe(true);
+  });
+});
 
 describe("saved pending command shapes", () => {
   const state = createGame(77);

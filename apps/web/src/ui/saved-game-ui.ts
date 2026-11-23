@@ -63,7 +63,7 @@ export function bindSavedGame(battle: BattleScene, toMenu: () => void): void {
       return;
     }
     view.message =
-      "Could not save: browser storage is full or unavailable. The match continues.";
+      "Could not save: browser storage is full or unavailable, or this match cannot be restored. The match continues.";
   });
   refreshContinue();
 }
