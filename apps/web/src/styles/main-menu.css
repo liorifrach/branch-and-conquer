@@ -369,3 +369,9 @@
 #start-screen .start-card[aria-labelledby="start-title"] {
   width: min(600px, calc(100vw - 32px));
 }
+@media (max-height: 740px) {
+  .opening-details {
+    padding: 6px 8px;
+    gap: 3px;
+  }
+}
