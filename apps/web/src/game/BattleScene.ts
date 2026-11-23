@@ -15,6 +15,7 @@ import { sound } from "../audio";
 import { musicMode, updateMusic } from "../music";
 import { MatchLoop, type StepResult } from "./MatchLoop";
 import { view } from "./session";
+import { tacticalMarkers } from "./tactical-markers";
 import { matchSeed } from "./match-seed";
 import { GAME_SPEED_FACTORS, settings } from "../settings";
 import { preloadSurface } from "../art/battlefield-surface";
@@ -178,6 +179,7 @@ export class BattleScene extends Phaser.Scene {
             difficulty,
           );
     view.selected = [];
+    tacticalMarkers.reset();
     clearControlGroups();
     view.paused = false;
     view.attackMode = false;
