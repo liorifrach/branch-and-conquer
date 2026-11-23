@@ -1,7 +1,17 @@
 import type Phaser from "phaser";
 import { pieceStatsText } from "./piece-stats";
-import { type Production, type GameState, type Entity } from "@bac/shared";
-import { productionRefund, validateCommand } from "@bac/simulation";
+import {
+  TICKS_PER_SECOND,
+  type Production,
+  type GameState,
+  type Entity,
+} from "@bac/shared";
+import {
+  productionDuration,
+  productionHasStarted,
+  productionRefund,
+  validateCommand,
+} from "@bac/simulation";
 import { DEFINITIONS, UNIT_KINDS, QUEUE_LIMIT } from "@bac/content";
 import { drawPortrait } from "../art/portraits";
 import { view } from "../game/session";
@@ -67,12 +77,19 @@ export class ProductionPanel {
       const button = $<HTMLButtonElement>(`produce-${kind}`);
       button.disabled = !!reason;
       button.classList.toggle("no-credits", reason === "Not enough credits.");
+      const duration = productionDuration(state, hq, kind) / TICKS_PER_SECOND;
+      button.querySelector<HTMLElement>(".unit-time")!.textContent =
+        `${duration} sec`;
       const description = DEFINITIONS[kind].description;
       const stats = pieceStatsText(kind);
-      button.title = reason || `Produce ${DEFINITIONS[kind].name} · ${stats}`;
+      const timing = `${duration} sec training`;
+      button.title =
+        reason || `Produce ${DEFINITIONS[kind].name} · ${timing} · ${stats}`;
       button.setAttribute(
         "aria-description",
-        reason ? `${description}. ${reason}` : `${description}. ${stats}`,
+        reason
+          ? `${description}. ${reason}`
+          : `${description}. ${timing}. ${stats}`,
       );
       // The detail line speaks only for the tiles shown: ships at a port,
       // everything else at the headquarters (#347).
@@ -85,7 +102,11 @@ export class ProductionPanel {
     updateProductionDetail(reasons);
     $("queue-count").textContent = `${hq?.queue.length ?? 0} / ${QUEUE_LIMIT}`;
     this.updateQueue(
-      hq?.queue ?? [],
+      (hq?.queue ?? []).map((item) => {
+        if (productionHasStarted(item)) return item;
+        const total = productionDuration(state, hq, item.kind, item.total);
+        return { ...item, total, remaining: total };
+      }),
       view.paused || !view.started || state.outcome !== "playing",
     );
   }

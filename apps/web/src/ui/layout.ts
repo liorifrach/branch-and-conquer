@@ -11,6 +11,7 @@ import { fullscreenButton } from "./fullscreen";
 import { settingsDialog } from "./settings-dialog";
 import { almanacDialog } from "./almanac";
 import { gameSpeedBadge } from "./game-speed";
+import { enemyHqStatusMarkup } from "./enemy-hq-status";
 import { damageStat } from "./selection-damage";
 import { classesStat } from "./selection-classes";
 import { SELECT_ARMY_SHORTCUT } from "../input/action-shortcuts";
@@ -42,14 +43,14 @@ export function mountLayout(root: HTMLElement): void {
       <div class="battlefield-actions">
         ${eventFeedSection()}
         <button id="return-to-results" class="small-button" type="button" title="Return to results (Escape)" hidden>Return to results</button>
-        <button class="map-home" id="home" title="Focus headquarters (H)" disabled>⌖ <span>Headquarters</span> <kbd>H</kbd></button>
+        <button class="map-home" id="home" title="Select and focus headquarters (H)" disabled>⌖ <span>Headquarters</span> <kbd>H</kbd></button>
       </div>
       ${controlGroupBar()}
       ${tutorialCard()}
       <div id="paused-banner" class="paused-banner" hidden>MATCH PAUSED<span>Press Space to resume</span><span class="pause-actions"><button id="restart-match" class="text-button">Restart skirmish</button><button id="pause-settings" class="text-button">Settings</button><button id="pause-almanac" class="text-button">Almanac</button>${fullscreenButton("pause-fullscreen", "text-button")}<button id="pause-menu" class="text-button">Main menu</button></span><span id="restart-note" class="restart-note" role="status" aria-live="polite"></span></div>
     </section>
     <aside class="sidebar" aria-label="Command panel">
-      <div class="sidebar-header"><span class="eyebrow">BLUE COMMAND</span></div>
+      <div class="sidebar-header"><span class="eyebrow">BLUE COMMAND</span>${enemyHqStatusMarkup()}</div>
       <section class="selection-panel">
         <section id="tunnel-panel" aria-label="Tunnel routes and underground troops" hidden></section>
         <div class="selection-hero">

@@ -7,8 +7,8 @@ export const aircraftDefinition: UnitDefinition = {
   // A heavy air unit (#328): expensive and tough, it flies over rocks,
   // buildings and ground units and fires rocket salvos that also hit what
   // stands next to its target. Infantry rifles cannot reach it, so only Tanks,
-  // Turrets and dedicated anti-air answer it. It hits ground targets only and
-  // is not affected by mines or airstrikes. (Mines already skip every flyer;
+  // Turrets, other helicopters and dedicated anti-air answer it. It is not
+  // affected by mines or airstrikes. (Mines already skip every flyer;
   // the Anti-Tank Drone is still hit by an airstrike, as released, so the
   // airstrike exemption is this explicit flag and not the air layer.) The
   // internal kind stays `aircraft` so commands and snapshots are unchanged.
@@ -35,6 +35,12 @@ export const aircraftDefinition: UnitDefinition = {
   // under it, friend or foe.
   crash: { ticks: 30, damage: 60, tileRadius: 1 },
   layer: "air",
-  targets: ["ground"],
+  // Rockets for the ground; against another flyer it fires its chin gun for
+  // 60% of the damage and no splash (#328 phase 2: helicopters fight in the air).
+  targets: ["ground", "air"],
+  airDamagePercent: 60,
+  // An enemy helicopter within sight comes first: it breaks off a raid or an
+  // assault to fight it, then carries on (not during a plain move).
+  prioritizesAirThreats: true,
   evadesAirstrikes: true,
 };

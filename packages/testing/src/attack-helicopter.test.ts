@@ -1,15 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { DEFINITIONS, tileCenter, validateDefinitions } from "@bac/content";
 import {
+  ELEVATION_HIGH_GROUND,
+  ELEVATION_PLAIN,
   TICKS_PER_SECOND,
   TILE,
+  VANTAGE_RANGE_BONUS,
   type Entity,
   type EntityKind,
   type GameState,
+  type Point,
 } from "@bac/shared";
 import {
   createGame,
+  distance,
+  effectiveAttackDamage,
+  effectiveAttackRange,
+  FLYER_SPACING,
   hashState,
+  hasVantageBonus,
+  maxEffectiveRange,
   observe,
   restore,
   serialize,
@@ -17,6 +27,7 @@ import {
   spawnEntity,
   step,
   submitCommand,
+  tileElevation,
 } from "@bac/simulation";
 import { resolveWrecks } from "../../simulation/src/systems/crashes";
 import { exploreAll } from "./explore";
@@ -97,10 +108,10 @@ describe("rocket splash", () => {
     const s = emptyGame();
     const target = place(s, "harvester", 1, 20, 12);
     const friend = place(s, "soldier", 0, 21, 12);
-    const enemyFlyer = place(s, "aircraft", 1, 20, 13);
-    enemyFlyer.maxHealth = enemyFlyer.health = 100000;
-    // Hold its fire, or its own rockets would hit the friendly Sentinel.
-    enemyFlyer.nextAttack = Number.MAX_SAFE_INTEGER;
+    // An Anti-Tank Drone: a flyer that cannot shoot the helicopter, so the
+    // helicopter keeps firing rockets at the target (an enemy helicopter
+    // would draw its fire instead, see "an enemy helicopter comes first").
+    const enemyFlyer = place(s, "anti-tank-drone", 1, 20, 13);
     const heli = place(s, "aircraft", 0, 16, 12);
     expect(attack(s, heli, target).ok).toBe(true);
     untilFirstShot(s, heli);
@@ -411,5 +422,426 @@ describe("content validation of the splash and crash rules", () => {
         turret: { ...DEFINITIONS.turret, crash: CRASH },
       }),
     ).toThrow("Invalid turret.crash");
+  });
+});
+
+describe("air-to-air: the chin gun (#328 phase 2)", () => {
+  it("deals a reduced share of the damage to a flyer, and full rockets to the ground", () => {
+    const s = emptyGame();
+    const heli = place(s, "aircraft", 0, 10, 10);
+    const enemy = place(s, "aircraft", 1, 12, 10);
+    const tank = place(s, "tank", 1, 12, 12);
+    const air = Math.floor((HELI.damage * HELI.airDamagePercent! + 50) / 100);
+    expect(shotDamage(s, heli, enemy)).toBe(air);
+    expect(shotDamage(s, heli, enemy)).toBeLessThan(shotDamage(s, heli, tank));
+  });
+
+  it("does not splash when it shoots a flyer", () => {
+    const s = emptyGame();
+    const enemy = place(s, "aircraft", 1, 20, 12);
+    enemy.maxHealth = enemy.health = 100000;
+    enemy.nextAttack = Number.MAX_SAFE_INTEGER;
+    const wingman = place(s, "aircraft", 1, 21, 12);
+    wingman.nextAttack = Number.MAX_SAFE_INTEGER;
+    const below = place(s, "soldier", 1, 20, 13);
+    below.nextAttack = Number.MAX_SAFE_INTEGER;
+    const heli = place(s, "aircraft", 0, 16, 12);
+    expect(attack(s, heli, enemy).ok).toBe(true);
+    untilFirstShot(s, heli);
+    expect(enemy.health).toBeLessThan(enemy.maxHealth);
+    expect(wingman.health).toBe(wingman.maxHealth);
+    expect(below.health).toBe(below.maxHealth);
+    expect(s.events.some((e) => e.type === "splash-hit")).toBe(false);
+  });
+
+  it("lets two helicopters fight until one is shot down", () => {
+    const s = emptyGame();
+    const a = place(s, "aircraft", 0, 12, 12);
+    const b = place(s, "aircraft", 1, 15, 12);
+    for (let i = 0; i < 60 * TICKS_PER_SECOND; i++) step(s);
+    const alive = [a, b].filter((h) => s.entities.includes(h));
+    expect(alive.length).toBeLessThan(2);
+  });
+
+  it("rejects an anti-air share that is not a percentage or has no air target", () => {
+    const heli = (changes: Record<string, unknown>) => ({
+      ...DEFINITIONS,
+      aircraft: { ...HELI, ...changes },
+    });
+    for (const airDamagePercent of [0, 101, 2.5])
+      expect(() => validateDefinitions(heli({ airDamagePercent }))).toThrow(
+        "Invalid aircraft.airDamagePercent",
+      );
+    expect(() => validateDefinitions(heli({ targets: ["ground"] }))).toThrow(
+      "Invalid aircraft.airDamagePercent",
+    );
+    expect(() =>
+      validateDefinitions(
+        heli({ targets: ["ground"], airDamagePercent: undefined }),
+      ),
+    ).toThrow("Invalid aircraft.prioritizesAirThreats");
+  });
+});
+
+describe("an enemy helicopter comes first (#328 phase 2)", () => {
+  /** A blue helicopter on a raid and a red one that arrives within its sight. */
+  function duel() {
+    const s = emptyGame();
+    const harvester = place(s, "harvester", 1, 30, 12);
+    harvester.maxHealth = harvester.health = 100000;
+    const heli = place(s, "aircraft", 0, 16, 12);
+    expect(attack(s, heli, harvester).ok).toBe(true);
+    const enemy = place(s, "aircraft", 1, 16, 16);
+    enemy.nextAttack = Number.MAX_SAFE_INTEGER;
+    return { s, harvester, heli, enemy };
+  }
+
+  it("breaks off a raid to fight it, keeping its order", () => {
+    const { s, harvester, heli, enemy } = duel();
+    for (let i = 0; i < 40; i++) step(s);
+    expect(enemy.health).toBeLessThan(enemy.maxHealth);
+    expect(harvester.health).toBe(harvester.maxHealth);
+    expect(heli.order).toEqual({ type: "attack", targetId: harvester.id });
+  });
+
+  it("goes back to the raid once the enemy helicopter is gone", () => {
+    const { s, harvester, enemy } = duel();
+    for (let i = 0; i < 10; i++) step(s);
+    enemy.health = 0;
+    for (let i = 0; i < 300; i++) step(s);
+    expect(harvester.health).toBeLessThan(harvester.maxHealth);
+  });
+
+  it("does not interrupt a plain move", () => {
+    const { s, heli, enemy } = duel();
+    submitCommand(s, {
+      type: "move",
+      playerId: 0,
+      tick: s.tick,
+      entityIds: [heli.id],
+      // Far enough that it is still flying after 40 ticks: once it arrives
+      // it is idle again and fights.
+      destination: tileCenter(2, 12),
+    });
+    for (let i = 0; i < 40; i++) step(s);
+    expect(heli.order.type).toBe("move");
+    expect(enemy.health).toBe(enemy.maxHealth);
+  });
+
+  it("ignores an enemy helicopter beyond its sight, and a Drone that cannot hit it", () => {
+    const s = emptyGame();
+    const harvester = place(s, "harvester", 1, 20, 12);
+    harvester.maxHealth = harvester.health = 100000;
+    const heli = place(s, "aircraft", 0, 16, 12);
+    expect(attack(s, heli, harvester).ok).toBe(true);
+    const far = place(s, "aircraft", 1, 16, 12 + 1 + HELI.vision / TILE + 4);
+    far.nextAttack = Number.MAX_SAFE_INTEGER;
+    const drone = place(s, "anti-tank-drone", 1, 16, 14);
+    for (let i = 0; i < 40; i++) step(s);
+    expect(harvester.health).toBeLessThan(harvester.maxHealth);
+    expect(far.health).toBe(far.maxHealth);
+    expect(drone.health).toBe(drone.maxHealth);
+  });
+});
+
+describe("helicopters keep their distance", () => {
+  const gaps = (s: GameState) => {
+    const helis = s.entities.filter((e) => e.kind === "aircraft");
+    return helis.flatMap((a, i) =>
+      helis.slice(i + 1).map((b) => distance(a, b)),
+    );
+  };
+
+  it("drift apart from the same point and stay apart", () => {
+    const s = emptyGame();
+    for (let i = 0; i < 3; i++) place(s, "aircraft", 0, 20, 20);
+    for (let i = 0; i < 80; i++) step(s);
+    for (const gap of gaps(s))
+      expect(gap).toBeGreaterThanOrEqual(FLYER_SPACING - 2);
+    for (let i = 0; i < 40; i++) step(s);
+    for (const gap of gaps(s))
+      expect(gap).toBeGreaterThanOrEqual(FLYER_SPACING - 2);
+  });
+
+  it("move apart only a little each tick", () => {
+    const s = emptyGame();
+    const a = place(s, "aircraft", 0, 20, 20);
+    place(s, "aircraft", 0, 20, 20);
+    step(s);
+    expect(distance(a, tileCenter(20, 20))).toBeLessThanOrEqual(41);
+  });
+
+  for (const count of [2, 3])
+    it(`lets ${count} helicopters all fire on one target while keeping apart`, () => {
+      const s = emptyGame();
+      const target = place(s, "harvester", 1, 24, 20);
+      target.maxHealth = target.health = 100000;
+      const helis = Array.from({ length: count }, () =>
+        place(s, "aircraft", 0, 18, 20),
+      );
+      for (const h of helis) expect(attack(s, h, target).ok).toBe(true);
+      for (let i = 0; i < 200; i++) step(s);
+      for (const gap of gaps(s))
+        expect(gap).toBeGreaterThanOrEqual(FLYER_SPACING - 2);
+      const shooters = new Set<number>();
+      for (let i = 0; i < 100; i++) {
+        step(s);
+        for (const e of s.events)
+          if (e.type === "shot" && e.tick === s.tick - 1)
+            shooters.add(e.entityId);
+      }
+      expect([...shooters].sort()).toEqual(helis.map((h) => h.id).sort());
+    });
+
+  it("does not push ground units, or a Drone, out of the way", () => {
+    const s = emptyGame();
+    const heli = place(s, "aircraft", 0, 20, 20);
+    heli.nextAttack = Number.MAX_SAFE_INTEGER;
+    const tank = place(s, "tank", 0, 20, 20);
+    const drone = place(s, "anti-tank-drone", 0, 20, 21);
+    const before = [tank, drone].map((e) => ({ x: e.x, y: e.y }));
+    for (let i = 0; i < 20; i++) step(s);
+    expect([tank, drone].map((e) => ({ x: e.x, y: e.y }))).toEqual(before);
+    expect(distance(heli, tileCenter(20, 20))).toBe(0);
+  });
+
+  it("continues identically from a snapshot taken while they part", () => {
+    const s = emptyGame();
+    for (let i = 0; i < 3; i++) place(s, "aircraft", 0, 20, 20);
+    for (let i = 0; i < 10; i++) step(s);
+    const copy = restore(serialize(s));
+    for (let i = 0; i < 60; i++) {
+      step(s);
+      step(copy);
+    }
+    expect(hashState(copy)).toBe(hashState(s));
+  });
+
+  /** Places a helicopter at each of `starts` and gives them one order. */
+  const flyTogether = (
+    s: GameState,
+    starts: Point[],
+    type: "move" | "attack-move",
+    destination: Point,
+  ) => {
+    const helis = starts.map((p) => {
+      const h = place(s, "aircraft", 0, 0, 0);
+      h.x = p.x;
+      h.y = p.y;
+      return h;
+    });
+    submitCommand(s, {
+      type,
+      playerId: 0,
+      tick: s.tick,
+      entityIds: helis.map((h) => h.id),
+      destination,
+    });
+    return helis;
+  };
+  const where = (helis: Entity[]) => helis.map((h) => `${h.x},${h.y}`).join();
+
+  for (const count of [2, 3])
+    it(`lets ${count} helicopters sent to one point finish the order and stop`, () => {
+      const s = emptyGame();
+      const from = tileCenter(10, 10);
+      const to = tileCenter(30, 25);
+      const starts = Array.from({ length: count }, (_, i) =>
+        tileCenter(10 + i, 10),
+      );
+      const helis = flyTogether(s, starts, "move", to);
+      // The flight itself plus 20 ticks: the slots are FLYER_SPACING apart,
+      // so separation only has to undo the start's 1000 gap (5 × 80 a tick).
+      // Without the bound an order that never completes would loop forever.
+      const limit = Math.ceil(distance(from, to) / HELI.speed) + 20;
+      step(s); // Commands apply on the next tick.
+      expect(helis.every((h) => h.order.type === "move")).toBe(true);
+      let ticks = 1;
+      while (helis.some((h) => h.order.type !== "idle")) {
+        expect(++ticks).toBeLessThanOrEqual(limit);
+        step(s);
+      }
+      for (let i = 0; i < 20; i++) step(s);
+      const settled = where(helis);
+      for (let i = 0; i < 100; i++) step(s);
+      expect(where(helis)).toBe(settled);
+      expect(helis.every((h) => h.order.type === "idle")).toBe(true);
+      for (const gap of gaps(s))
+        expect(gap).toBeGreaterThanOrEqual(FLYER_SPACING - 2);
+      for (const h of helis)
+        expect(distance(h, to)).toBeLessThan(2 * FLYER_SPACING);
+    });
+
+  it("keeps helicopters pressed into a map corner inside the map, and apart", () => {
+    const s = emptyGame();
+    const maxX = s.map.width * TILE - 1;
+    const maxY = s.map.height * TILE - 1;
+    // Formation slots past the edge are clamped onto it, so all three aim
+    // at nearly one point in the corner.
+    const corner = { x: maxX, y: maxY };
+    const starts = [0, 1, 2].map((i) =>
+      tileCenter(s.map.width - 6 + i, s.map.height - 6),
+    );
+    const helis = flyTogether(s, starts, "move", corner);
+    for (let i = 0; i < 300; i++) {
+      step(s);
+      for (const h of helis) {
+        expect(h.x).toBeGreaterThanOrEqual(0);
+        expect(h.x).toBeLessThanOrEqual(maxX);
+        expect(h.y).toBeGreaterThanOrEqual(0);
+        expect(h.y).toBeLessThanOrEqual(maxY);
+        expect(Number.isInteger(h.x) && Number.isInteger(h.y)).toBe(true);
+      }
+    }
+    for (const gap of gaps(s))
+      expect(gap).toBeGreaterThanOrEqual(FLYER_SPACING - 2);
+  });
+
+  it("gives the same result whatever order the entities are stored in", () => {
+    const s = emptyGame();
+    for (const [x, y] of [
+      [20, 20],
+      [20, 20],
+      [21, 20],
+      [20, 21],
+      [21, 21],
+    ])
+      place(s, "aircraft", 0, x!, y!);
+    const shuffled = restore(serialize(s));
+    // A fixed permutation: reversed, then rotated, so no flyer keeps its index.
+    shuffled.entities.reverse();
+    shuffled.entities.push(...shuffled.entities.splice(0, 2));
+    expect(shuffled.entities.map((e) => e.id)).not.toEqual(
+      s.entities.map((e) => e.id),
+    );
+    for (let i = 0; i < 60; i++) {
+      step(s);
+      step(shuffled);
+    }
+    shuffled.entities.sort((a, b) => a.id - b.id);
+    s.entities.sort((a, b) => a.id - b.id);
+    expect(gaps(s).every((gap) => gap >= FLYER_SPACING - 2)).toBe(true);
+    expect(hashState(shuffled)).toBe(hashState(s));
+  });
+
+  it("does not shove a formation that is moving together", () => {
+    const s = emptyGame();
+    // Three helicopters already in the slots a three-unit order gives them
+    // (a 2 × 2 grid, FLYER_SPACING apart), flying right across the map.
+    const center = tileCenter(10, 20);
+    const starts = [
+      [-0.5, -0.5],
+      [0.5, -0.5],
+      [-0.5, 0.5],
+    ].map(([dx, dy]) => ({
+      x: center.x + dx! * FLYER_SPACING,
+      y: center.y + dy! * FLYER_SPACING,
+    }));
+    const helis = flyTogether(s, starts, "attack-move", tileCenter(50, 20));
+    const rows = helis.map((h) => h.y);
+    let drift = 0;
+    for (let i = 0; i < 300; i++) {
+      step(s);
+      helis.forEach(
+        (h, k) => (drift = Math.max(drift, Math.abs(h.y - rows[k]!))),
+      );
+    }
+    expect(helis.every((h) => h.order.type === "idle")).toBe(true);
+    // Each flies a straight horizontal line: only rounding moves it up or down.
+    expect(drift).toBeLessThanOrEqual(2);
+  });
+
+  it("does not push ships: only combat flyers keep this distance", () => {
+    const s = emptyGame();
+    const heli = place(s, "aircraft", 0, 20, 20);
+    heli.nextAttack = Number.MAX_SAFE_INTEGER;
+    const ship = place(s, "gunboat", 0, 20, 20);
+    ship.nextAttack = Number.MAX_SAFE_INTEGER;
+    const before = { x: ship.x, y: ship.y };
+    for (let i = 0; i < 20; i++) step(s);
+    expect({ x: ship.x, y: ship.y }).toEqual(before);
+    expect(distance(heli, ship)).toBe(0);
+  });
+});
+
+describe("flyers are above the hills (#225 terrain, #328)", () => {
+  // Tile (21, 21) is high ground and (21, 24) plain on the default map; the
+  // tactical-topography tests rely on the same tiles.
+  const hill = tileCenter(21, 21);
+  const plain = tileCenter(21, 24);
+
+  it("gives a helicopter over high ground no range or damage bonus", () => {
+    const s = createGame();
+    expect(tileElevation(s, 21, 21)).toBe(ELEVATION_HIGH_GROUND);
+    expect(tileElevation(s, 21, 24)).toBe(ELEVATION_PLAIN);
+    const heli = { ...hill, owner: 0 as const, kind: "aircraft" as const };
+    const target = { ...plain, owner: 1 as const, kind: "tank" as const };
+    expect(effectiveAttackRange(s, heli, target, HELI.range)).toBe(HELI.range);
+    expect(effectiveAttackDamage(s, heli, target, HELI.damage)).toBe(
+      HELI.damage,
+    );
+    expect(maxEffectiveRange(s, heli, HELI.range)).toBe(HELI.range);
+    // The same position without a kind still counts as ground (#225).
+    expect(
+      effectiveAttackRange(s, { ...hill, owner: 0 }, target, HELI.range),
+    ).toBeGreaterThan(HELI.range);
+  });
+
+  it("makes a shot at a helicopter neither downhill nor uphill", () => {
+    const s = createGame();
+    const tank = DEFINITIONS.tank;
+    const heliOverHill = {
+      ...hill,
+      owner: 1 as const,
+      kind: "aircraft" as const,
+    };
+    const heliOverPlain = {
+      ...plain,
+      owner: 1 as const,
+      kind: "aircraft" as const,
+    };
+    const tankOnHill = { ...hill, owner: 0 as const, kind: "tank" as const };
+    const tankOnPlain = { ...plain, owner: 0 as const, kind: "tank" as const };
+    expect(effectiveAttackRange(s, tankOnHill, heliOverPlain, tank.range)).toBe(
+      tank.range,
+    );
+    expect(effectiveAttackRange(s, tankOnPlain, heliOverHill, tank.range)).toBe(
+      tank.range,
+    );
+    expect(
+      effectiveAttackDamage(s, tankOnPlain, heliOverHill, tank.damage),
+    ).toBe(tank.damage);
+  });
+
+  it("keeps a ground unit's own vantage bonus, but gives a flyer none", () => {
+    const s = createGame();
+    const vantage = s.map.vantagePoints!.find((vp) => vp.id === 3)!;
+    const soldier = spawnEntity(s, "soldier", 0, vantage);
+    const heli = spawnEntity(s, "aircraft", 0, vantage);
+    expect(hasVantageBonus(s, soldier)).toBe(true);
+    expect(hasVantageBonus(s, heli)).toBe(false);
+    const enemyHeli = {
+      ...vantage,
+      x: vantage.x + 3000,
+      owner: 1 as const,
+      kind: "aircraft" as const,
+    };
+    const range = DEFINITIONS.soldier.range;
+    expect(effectiveAttackRange(s, soldier, enemyHeli, range)).toBe(
+      range + VANTAGE_RANGE_BONUS,
+    );
+  });
+
+  it("hits for the plain rocket damage from over a hill in a real fight", () => {
+    const s = emptyGame();
+    const heli = spawnEntity(s, "aircraft", 0, hill);
+    heli.order = { type: "idle" };
+    const target = spawnEntity(s, "tank", 1, plain);
+    target.order = { type: "idle" };
+    target.nextAttack = Number.MAX_SAFE_INTEGER;
+    const expected = shotDamage(s, heli, target);
+    const before = target.health;
+    untilFirstShot(s, heli);
+    expect(before - target.health).toBe(expected);
   });
 });

@@ -5,6 +5,7 @@ import {
   DEFINITIONS,
   DRONE_MAX_STOCK,
   DRONE_START_STOCK,
+  UPGRADE_KINDS,
 } from "@bac/content";
 import { PRODUCTION_SHORTCUTS } from "../input/action-shortcuts";
 import { baseBlastButton } from "./base-blast-button";
@@ -93,7 +94,7 @@ export function productionButtons(): string {
     {
       id: "upgrades" as const,
       label: "Upgrades",
-      count: 1,
+      count: UPGRADE_KINDS.length,
       body: researchButton(),
     },
   ]
