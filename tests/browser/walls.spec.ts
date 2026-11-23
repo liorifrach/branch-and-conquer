@@ -67,6 +67,8 @@ test("buy adjacent Defensive Walls, reject an occupied site, and select each seg
       BUILD_COOLDOWN_TICKS,
     );
     await resume.click();
+    await expect(page.locator("#paused-banner")).toBeHidden();
+    await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   }
 
   expect(
