@@ -9,6 +9,8 @@ import {
   HARVEST_AMOUNT,
   HARVEST_CAPACITY,
   HARVEST_TICKS,
+  TUNNEL_BUILD_TICKS_PER_TILE,
+  TUNNEL_TILE_COST,
 } from "../../packages/content/src";
 import { TICKS_PER_SECOND, TILE } from "../../packages/shared/src";
 import { almanacEntries } from "../../apps/web/src/ui/almanac-data";
@@ -93,7 +95,14 @@ test("lists every troop and building with stats taken from the game data", async
     expect(details).toContain(`Sight${decimal(def.vision / TILE)} tiles`);
     if (def.shield > 0) expect(headline).toContain(`Shield${def.shield}`);
     else expect(headline).not.toContain("Shield");
-    if (def.cost > 0) expect(headline).toContain(`Cost◆ ${def.cost}`);
+    if (kind === "tunnel-entrance") {
+      expect(headline).toContain(
+        `Cost${TUNNEL_TILE_COST} credits / underground block`,
+      );
+      expect(details).toContain(
+        `Build time${decimal(TUNNEL_BUILD_TICKS_PER_TILE / TICKS_PER_SECOND)} s / underground block`,
+      );
+    } else if (def.cost > 0) expect(headline).toContain(`Cost◆ ${def.cost}`);
     else expect(text).not.toContain("Cost");
     if (def.behavior === "intercept") {
       expect(headline).not.toContain("No attack");
@@ -222,7 +231,7 @@ test("shows one piece's health and hit damage in the match and clears them for a
   await expect(page.locator("#place-mine")).toBeVisible();
   await expect(page.locator("#produce-soldier")).toHaveAttribute(
     "title",
-    `Produce Sentinel · Max health: ${DEFINITIONS.soldier.health} · Base damage per shot: ${DEFINITIONS.soldier.damage} · Mine damage: ${MINE_DAMAGE}`,
+    `Produce Sentinel · ${DEFINITIONS.soldier.buildTicks / TICKS_PER_SECOND} sec training · Max health: ${DEFINITIONS.soldier.health} · Base damage per shot: ${DEFINITIONS.soldier.damage} · Mine damage: ${MINE_DAMAGE}`,
   );
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
