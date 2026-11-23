@@ -30,7 +30,8 @@ import {
  * maintainer's question: once one side wins the first fight, can the other
  * side still come back, or does territory let the winner grow for good?
  *
- * Two scenarios, each on both shipped maps and under two rule variants:
+ * Two scenarios, each on Verdant Divide and Copper Spring under two rule variants.
+ * Alpine Spring and generated maps are not covered by this corridor fixture:
  *
  * - `scripted`: only the headquarters remain. Blue opens with a bigger army;
  *   red gets fixed reinforcement waves and blue none. Both attack-move to

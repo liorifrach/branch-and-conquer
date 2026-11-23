@@ -151,7 +151,14 @@ function presence(
   ];
   for (const entity of state.entities) {
     const source = rules.presence[entity.kind];
-    if (!source || entity.health <= 0 || entity.construction > 0) continue;
+    // Underground troops cannot see or influence the surface (#217/#365).
+    if (
+      !source ||
+      entity.health <= 0 ||
+      entity.construction > 0 ||
+      entity.tunnel
+    )
+      continue;
     const reach = source.radiusTiles * TILE,
       limit = reach * reach;
     const left = Math.max(0, Math.floor((entity.x - reach) / TILE)),
