@@ -46,6 +46,8 @@ import pines from "./pines.png";
 import crystals from "./crystals.png";
 import strikeDrone0 from "./drone-0.png";
 import strikeDrone1 from "./drone-1.png";
+import portraits0 from "./portraits-0.png";
+import portraits1 from "./portraits-1.png";
 
 /**
  * Pre-rendered 3D sprites. Sheets are baked offline by tools/sprite-baker from
@@ -338,8 +340,39 @@ export const DRONE_SHEET = {
   origin: { x: 0.5, y: 0.599 },
 } as const;
 
+/**
+ * Dedicated 128x128 24° 3/4 hero-angle PBR portraits for all units and
+ * buildings (exact PR #444 PORTRAIT_KINDS order + tunnel-entrance).
+ */
+export const PORTRAIT_KINDS: readonly EntityKind[] = [
+  "headquarters",
+  "soldier",
+  "artillery",
+  "tank",
+  "anti-tank-drone",
+  "shielded-sentinel",
+  "aircraft",
+  "harvester",
+  "heavy-harvester",
+  "turret",
+  "sniper-tower",
+  "medic",
+  "bulldozer",
+  "rpg-soldier",
+  "grenadier",
+  "port",
+  "gunboat",
+  "tunnel-entrance",
+];
+
+export const PORTRAIT_SHEET = {
+  urls: { 0: portraits0, 1: portraits1 } as Record<PlayerId, string>,
+  texture: (owner: PlayerId) => `portraits-3d-${owner}`,
+  frame: 128,
+} as const;
+
 export function preloadSheets(scene: Phaser.Scene): void {
-  for (const owner of [0, 1] as const)
+  for (const owner of [0, 1] as const) {
     scene.load.spritesheet(
       DRONE_SHEET.texture(owner),
       DRONE_SHEET.urls[owner],
@@ -348,6 +381,15 @@ export function preloadSheets(scene: Phaser.Scene): void {
         frameHeight: DRONE_SHEET.frame,
       },
     );
+    scene.load.spritesheet(
+      PORTRAIT_SHEET.texture(owner),
+      PORTRAIT_SHEET.urls[owner],
+      {
+        frameWidth: PORTRAIT_SHEET.frame,
+        frameHeight: PORTRAIT_SHEET.frame,
+      },
+    );
+  }
   for (const [kind, sheet] of Object.entries(SHEETS))
     for (const owner of [0, 1] as const)
       scene.load.spritesheet(
@@ -437,15 +479,29 @@ export interface PortraitRegion {
 }
 
 /**
- * The frame of `kind`'s baked sheet that faces the viewer, if it has one:
- * frame 4 of a directional sheet (facing down the screen), or the single
- * frame of a building's sheet, at that sheet's own frame size.
+ * Dedicated 128x128 hero-angle portrait frame for `kind` if loaded; falls back
+ * to frame 4 of the unit's battlefield sheet (exact PR #444 contract).
  */
 export function portraitFrame(
   scene: Phaser.Scene,
   kind: EntityKind,
   owner: PlayerId,
 ): PortraitRegion | undefined {
+  const index = PORTRAIT_KINDS.indexOf(kind);
+  const portraitKey = PORTRAIT_SHEET.texture(owner);
+  if (index >= 0 && scene.textures?.exists(portraitKey)) {
+    const image = scene.textures
+      .get(portraitKey)
+      .getSourceImage() as HTMLImageElement;
+    const size = PORTRAIT_SHEET.frame;
+    return {
+      image,
+      x: index * size,
+      y: 0,
+      width: size,
+      height: size,
+    };
+  }
   const sheet = SHEETS[kind],
     key = sheetTexture(kind, owner);
   if (!sheet || !scene.textures?.exists(key)) return undefined;
