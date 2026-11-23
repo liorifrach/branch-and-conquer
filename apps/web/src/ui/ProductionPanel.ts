@@ -1,11 +1,22 @@
 import { pieceStatsText } from "./piece-stats";
-import { type Production, type GameState, type Entity } from "@bac/shared";
-import { productionRefund, validateCommand } from "@bac/simulation";
+import {
+  TICKS_PER_SECOND,
+  type Production,
+  type GameState,
+  type Entity,
+} from "@bac/shared";
+import {
+  productionDuration,
+  productionHasStarted,
+  productionRefund,
+  validateCommand,
+} from "@bac/simulation";
 import { DEFINITIONS, UNIT_KINDS, QUEUE_LIMIT } from "@bac/content";
 import { view } from "../game/session";
 import { $ } from "./dom";
 import { updateProductionDetail } from "./production-detail";
 import { productionQueueStatuses } from "./production-queue-eta";
+import { productionGroupOf } from "./production-groups";
 function createQueueRow(id: number) {
   const element = document.createElement("div");
   element.className = "queue-item";
@@ -66,14 +77,24 @@ export class ProductionPanel {
             : validation.reason;
       const button = $<HTMLButtonElement>(`produce-${kind}`);
       button.disabled = !!reason;
+      const duration = productionDuration(state, hq, kind) / TICKS_PER_SECOND;
+      button.querySelector<HTMLElement>(".unit-time")!.textContent =
+        `${duration} sec`;
       const description = DEFINITIONS[kind].description;
       const stats = pieceStatsText(kind);
-      button.title = reason || `Produce ${DEFINITIONS[kind].name} · ${stats}`;
+      const timing = `${duration} sec training`;
+      button.title =
+        reason || `Produce ${DEFINITIONS[kind].name} · ${timing} · ${stats}`;
       button.setAttribute(
         "aria-description",
-        reason ? `${description}. ${reason}` : `${description}. ${stats}`,
+        reason
+          ? `${description}. ${reason}`
+          : `${description}. ${timing}. ${stats}`,
       );
-      reasons[kind] = reason;
+      // The detail line speaks only for the tiles shown: ships at a port,
+      // everything else at the headquarters (#347).
+      if ((productionGroupOf(kind) === "ships") === atPort)
+        reasons[kind] = reason;
       const feedback = $(`unavailable-${kind}`);
       feedback.textContent = reason;
       feedback.hidden = !reason;
@@ -81,7 +102,11 @@ export class ProductionPanel {
     updateProductionDetail(reasons);
     $("queue-count").textContent = `${hq?.queue.length ?? 0} / ${QUEUE_LIMIT}`;
     this.updateQueue(
-      hq?.queue ?? [],
+      (hq?.queue ?? []).map((item) => {
+        if (productionHasStarted(item)) return item;
+        const total = productionDuration(state, hq, item.kind, item.total);
+        return { ...item, total, remaining: total };
+      }),
       view.paused || !view.started || state.outcome !== "playing",
     );
   }
