@@ -9,13 +9,32 @@ import { drawTank } from "./units/tank";
 import { drawHeadquarters } from "./units/headquarters";
 import { drawTurret } from "./units/turret";
 import { drawSniperTower } from "./units/sniper-tower";
+import { drawRefinery } from "./units/refinery";
 import { drawMedic } from "./units/medic";
 import { drawArtillery } from "./units/artillery";
 import { drawBulldozer } from "./units/bulldozer";
 import { drawRpgSoldier } from "./units/rpg-soldier";
-import { drawGrenadier } from "./units/grenadier";
+import {
+  drawIronDome,
+  IRON_DOME_MUZZLE,
+  IRON_DOME_TEXTURE_SIZE,
+} from "./units/iron-dome";
 import { drawPort } from "./units/port";
 import { drawGunboat } from "./units/gunboat";
+
+export const IRON_DOME_DISPLAY_SIZE = 64;
+/** Screen pixels from a centered sprite's position to a point in its texture. */
+export function spriteOffset(
+  point: { x: number; y: number },
+  textureSize: number,
+  displaySize: number,
+): { x: number; y: number } {
+  const scale = displaySize / textureSize;
+  return {
+    x: (point.x - textureSize / 2) * scale,
+    y: (point.y - textureSize / 2) * scale,
+  };
+}
 
 interface EntityPresentation {
   draw(context: CanvasRenderingContext2D, accent: string): void;
@@ -29,6 +48,11 @@ interface EntityPresentation {
    * sits `pivotY` screen pixels above the building's position.
    */
   barrel?: { pivotY: number; length: number; width: number };
+  /**
+   * Where shots and interceptors leave a defensive building whose launcher
+   * does not turn (no `barrel`): screen pixels from the building's position.
+   */
+  fixedMuzzle?: { x: number; y: number };
   /** Shows a ring around the barrel's pivot that fills until the next shot. */
   reloadRing?: boolean;
   /**
@@ -138,16 +162,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     tracer: "rocket",
   },
   grenadier: {
-    draw: drawGrenadier,
+    // Drawn from its baked sheet (units3d); this flat figure is only the
+    // fallback texture, like the Sentinel's.
+    draw: drawSoldier,
     textureSize: 64,
     displaySize: 48,
     selectionRadius: 19,
     hitRadius: 500,
     symbol: "✸",
     tracer: "grenade",
-    // A standing figure: kept upright and mirrored instead of rotated, so it
-    // does not appear to lie down when it faces up, down or left.
-    sideView: true,
   },
   medic: {
     draw: drawMedic,
@@ -196,6 +219,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     damageMarks: true,
     wreckSmoke: true,
   },
+  refinery: {
+    draw: drawRefinery,
+    textureSize: 96,
+    displaySize: 62,
+    selectionRadius: 26,
+    hitRadius: 650,
+    symbol: "◆",
+  },
   turret: {
     draw: drawTurret,
     textureSize: 96,
@@ -218,6 +249,20 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     reloadRing: true,
     tracer: "heavy",
     damageMarks: true,
+    wreckSmoke: true,
+  },
+  "iron-dome": {
+    draw: drawIronDome,
+    textureSize: IRON_DOME_TEXTURE_SIZE,
+    displaySize: IRON_DOME_DISPLAY_SIZE,
+    selectionRadius: 26,
+    hitRadius: 700,
+    symbol: "◬",
+    fixedMuzzle: spriteOffset(
+      IRON_DOME_MUZZLE,
+      IRON_DOME_TEXTURE_SIZE,
+      IRON_DOME_DISPLAY_SIZE,
+    ),
     wreckSmoke: true,
   },
   port: {
