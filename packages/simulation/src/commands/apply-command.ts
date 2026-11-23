@@ -100,6 +100,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       total: def.buildTicks,
       remaining: def.buildTicks,
       price,
+      started: false,
     });
     return;
   }

@@ -8,6 +8,7 @@
   flex-direction: column;
   min-height: 0;
   overflow: auto;
+  scroll-padding-bottom: 168px;
   scrollbar-width: thin;
 }
 .sidebar-header {
@@ -185,6 +186,7 @@
 #airstrike,
 #strike-drone,
 #research-sentinel-weapons,
+#research-production-efficiency,
 #base-blast,
 .build-button,
 #cancel-build,
@@ -395,7 +397,7 @@
 .production-detail {
   margin: 8px 0 0;
   /* A focus change must not move the queue between pointer-down and click. */
-  min-height: 4.35em;
+  min-height: 5.8em;
   font-size: 11px;
   line-height: 1.45;
   color: #9fb0a4;

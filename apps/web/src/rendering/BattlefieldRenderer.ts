@@ -128,12 +128,11 @@ export class BattlefieldRenderer {
       g.fillStyle(0x18251b, 0.8);
       g.fillRect(x - 23, y + 35, 46, 3);
       g.fillStyle(deposit.amount > 0 ? 0xc3d78e : 0x74846c);
-      g.fillRect(
-        x - 23,
-        y + 35,
-        (46 * deposit.amount) / (deposit.id < 3 ? 9000 : 7000),
-        3,
+      const ratio = Math.min(
+        1,
+        deposit.amount / (deposit.id < 3 ? 9000 : 10000),
       );
+      g.fillRect(x - 23, y + 35, 46 * ratio, 3);
     }
     drawTrenches(this.groundMarks, state.trenches);
     drawMines(g, state.mines);
