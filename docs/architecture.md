@@ -250,3 +250,9 @@ The battlefield shows a short event feed above the Headquarters button (`game/ev
 You can introduce new mechanics, split responsibilities, replace algorithms, and change shared interfaces. Coordinate changes with affected contributors and update consumers and regression coverage in the same PR. Document a new architectural decision under `docs/decisions/` when it changes how other contributors should build on the system.
 
 For authoritative behavior, add headless scenarios. For presentation and input, validate the browser flow and inspect the game. See [testing](testing.md) and [contributing](../CONTRIBUTING.md).
+
+## Skirmish openings
+
+`content/src/openings.ts` defines Standard, Economy and Armored Defense. Their shared budget is the original 360 credits plus Standard's roster at definition prices, excluding the common HQ. Each side receives the same selected roster and the remaining budget as credits. Later purchases retain normal population-based pricing. `createGame` accepts an optional fifth opening argument, defaulting to Standard, and reuses the original mirrored deployment slots. Nonstandard starts record `GameState.opening`. Legacy snapshots without it mean Standard. Restore rejects unsupported metadata and custom openings in other modes.
+
+Native radio cards show both armies' roster and remaining credits before launch. Restart and Play again preserve the match opening, while Tutorial and Survival use their existing starts. Nonstandard openings get separate personal-best ruleset suffixes. The opening catalog is omitted from the common content fingerprint so adding these choices preserves Standard's previous record identity. Trial rosters have equal asset prices, with balance to be established through playtesting.

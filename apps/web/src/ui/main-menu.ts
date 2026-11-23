@@ -20,6 +20,7 @@ import { $ } from "./dom";
 import { bindFullscreen, fullscreenButton } from "./fullscreen";
 import { openPausingDialog } from "./settings-dialog";
 import { bindAlmanac } from "./almanac";
+import { skirmishOpenings, chosenOpening } from "./skirmish-openings";
 
 /** The title screen shown on load and when returning from a match. */
 export function mainMenu(): string {
@@ -30,7 +31,7 @@ export function mainMenu(): string {
     )
     .join("");
   return `<div id="start-screen" class="screen-overlay">
-    <section class="start-card" aria-labelledby="start-title"><span class="eyebrow">BRANCH & CONQUER</span><h2 id="start-title">Take the field.</h2><p class="start-intro">A small base. A growing army.<br>One enemy headquarters standing in your way.</p><div class="briefing"><p><span>01</span> Harvest crystals to fund your army.</p><p><span>02</span> Produce Sentinels and Tanks at your headquarters.</p><p><span>03</span> Advance together. Destroy red command.</p></div><div class="menu-difficulty" role="group" aria-label="Difficulty"><span>Difficulty</span><div class="setting-choices"><button id="difficulty-normal" type="button" class="difficulty-choice" data-difficulty="normal" aria-pressed="true">Normal</button><button id="difficulty-hard" type="button" class="difficulty-choice" data-difficulty="hard" aria-pressed="false">Hard</button></div></div><nav class="menu-actions" aria-label="Main menu"><label class="battlefield-choice" for="battlefield-choice">Battlefield<select id="battlefield-choice">${options}</select></label><div id="battlefield-seed-row" class="battlefield-seed-row" hidden><label for="battlefield-seed">Map seed</label><div class="battlefield-seed-controls"><input id="battlefield-seed" type="text" inputmode="numeric" maxlength="10" autocomplete="off" /><button id="randomize-seed" type="button" class="text-button" title="Generate a new random map seed">New seed</button></div></div><button id="start" class="primary-button" disabled>Start skirmish <span>↗</span></button><button id="start-survival" class="secondary-button" disabled title="Hold your base against three scheduled enemy waves.">Survival · 3 waves</button><button id="start-tutorial" class="secondary-button tutorial-button" disabled>New here? Play the tutorial</button><div class="menu-secondary"><button id="menu-settings" class="secondary-button">Settings</button><button id="menu-help" class="secondary-button">How to play</button><button id="menu-almanac" class="secondary-button">Almanac</button>${fullscreenButton("menu-fullscreen", "secondary-button")}</div></nav><p class="start-footnote">Single-player skirmish</p></section>
+    <section class="start-card" aria-labelledby="start-title"><span class="eyebrow">BRANCH & CONQUER</span><h2 id="start-title">Take the field.</h2><p class="start-intro">A small base. A growing army.<br>One enemy headquarters standing in your way.</p><div class="briefing"><p><span>01</span> Harvest crystals to fund your army.</p><p><span>02</span> Produce Sentinels and Tanks at your headquarters.</p><p><span>03</span> Advance together. Destroy red command.</p></div><div class="menu-difficulty" role="group" aria-label="Difficulty"><span>Difficulty</span><div class="setting-choices"><button id="difficulty-normal" type="button" class="difficulty-choice" data-difficulty="normal" aria-pressed="true">Normal</button><button id="difficulty-hard" type="button" class="difficulty-choice" data-difficulty="hard" aria-pressed="false">Hard</button></div></div><nav class="menu-actions" aria-label="Main menu"><label class="battlefield-choice" for="battlefield-choice">Battlefield<select id="battlefield-choice">${options}</select></label><div id="battlefield-seed-row" class="battlefield-seed-row" hidden><label for="battlefield-seed">Map seed</label><div class="battlefield-seed-controls"><input id="battlefield-seed" type="text" inputmode="numeric" maxlength="10" autocomplete="off" /><button id="randomize-seed" type="button" class="text-button" title="Generate a new random map seed">New seed</button></div></div>${skirmishOpenings()}<button id="start" class="primary-button" disabled>Start skirmish <span>↗</span></button><button id="start-survival" class="secondary-button" disabled title="Hold your base against three scheduled enemy waves.">Survival · 3 waves</button><button id="start-tutorial" class="secondary-button tutorial-button" disabled>New here? Play the tutorial</button><div class="menu-secondary"><button id="menu-settings" class="secondary-button">Settings</button><button id="menu-help" class="secondary-button">How to play</button><button id="menu-almanac" class="secondary-button">Almanac</button>${fullscreenButton("menu-fullscreen", "secondary-button")}</div></nav><p class="start-footnote">Single-player skirmish</p></section>
   </div>`;
 }
 
@@ -57,14 +58,27 @@ export function bindMainMenu(battle: BattleScene): void {
     if (selected === "random") {
       const seed = parseMapSeed(seedInput.value) ?? generateRandomMapSeed();
       seedInput.value = String(seed);
-      battle.start("random", mode, seed);
+      battle.start(
+        "random",
+        mode,
+        seed,
+        mode === "skirmish" ? chosenOpening() : "standard",
+      );
     } else {
-      battle.start(selected, mode);
+      battle.start(
+        selected,
+        mode,
+        undefined,
+        mode === "skirmish" ? chosenOpening() : "standard",
+      );
     }
   };
   // Keep native keyboard navigation out of the battlefield controls.
   battlefield.addEventListener("keydown", (event) => event.stopPropagation());
   seedInput.addEventListener("keydown", (event) => event.stopPropagation());
+  document
+    .querySelector(".skirmish-openings")!
+    .addEventListener("keydown", (event) => event.stopPropagation());
   battlefield.addEventListener("change", syncSeedRow);
   randomizeSeed.addEventListener("click", () => {
     seedInput.value = String(generateRandomMapSeed());

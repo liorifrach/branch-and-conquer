@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { isDifficulty, type Difficulty } from "@bac/shared";
+import { isDifficulty, type Difficulty, type OpeningKind } from "@bac/shared";
 import { createGame } from "@bac/simulation";
 import type { GameMode } from "@bac/shared";
 import { createTutorialGame, Tutorial } from "@bac/computer-ai";
@@ -121,15 +121,22 @@ export class BattleScene extends Phaser.Scene {
    * leaving it out keeps the current mode, so Play again repeats it.
    * For `"random"` maps, `seed` pins the generated battlefield deterministically.
    */
-  start(battlefield?: BattlefieldId, mode?: GameMode, seed?: number): void {
+  start(
+    battlefield?: BattlefieldId,
+    mode?: GameMode,
+    seed?: number,
+    opening?: OpeningKind,
+  ): void {
     const active = view.state.map.id ?? DEFAULT_BATTLEFIELD;
     const next = battlefield ?? active;
     const modeChanged = mode !== undefined && mode !== this.mode;
     const seedChanged =
       next === "random" && seed !== undefined && seed >>> 0 !== view.state.seed;
-    if (modeChanged || next !== active || seedChanged) {
+    const chosenOpening = opening ?? view.state.opening ?? "standard";
+    const openingChanged = chosenOpening !== (view.state.opening ?? "standard");
+    if (modeChanged || next !== active || seedChanged || openingChanged) {
       if (mode) this.mode = mode;
-      this.reset(next, next === "random" ? seed : undefined);
+      this.reset(next, next === "random" ? seed : undefined, chosenOpening);
     }
     view.started = true;
     view.paused = false;
@@ -153,13 +160,14 @@ export class BattleScene extends Phaser.Scene {
     this.mode = "skirmish";
     const active = view.state.map.id ?? DEFAULT_BATTLEFIELD;
     const seed = active === "random" ? view.state.seed : undefined;
-    this.reset(active, seed);
+    this.reset(active, seed, "standard");
     view.started = false;
     view.message = "Ready to take the field.";
   }
   private reset(
     battlefield = view.state.map.id ?? DEFAULT_BATTLEFIELD,
     seed?: number,
+    opening: OpeningKind = view.state.opening ?? "standard",
   ): void {
     const difficulty = view.state.difficulty;
     view.inspectingResult = false;
@@ -176,6 +184,7 @@ export class BattleScene extends Phaser.Scene {
             battlefield,
             this.mode,
             difficulty,
+            this.mode === "skirmish" ? opening : "standard",
           );
     view.selected = [];
     clearControlGroups();

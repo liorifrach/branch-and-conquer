@@ -1,6 +1,8 @@
 import {
   DEFAULT_DIFFICULTY,
   isDifficulty,
+  isOpeningKind,
+  type OpeningKind,
   type BattlefieldId,
   type Difficulty,
   type GameMode,
@@ -8,6 +10,8 @@ import {
 } from "@bac/shared";
 import {
   BATTLEFIELDS,
+  OPENINGS,
+  openingCredits,
   DEFAULT_BATTLEFIELD,
   DRONE_RENEW_TICKS,
   DRONE_START_STOCK,
@@ -27,13 +31,18 @@ export function createGame(
   battlefield: BattlefieldId = DEFAULT_BATTLEFIELD,
   mode: GameMode = "skirmish",
   difficulty: Difficulty = DEFAULT_DIFFICULTY,
+  opening: OpeningKind = "standard",
 ): GameState {
   if (!isBattlefieldId(battlefield))
     throw new Error(`Unknown battlefield: ${String(battlefield)}`);
   if (!isDifficulty(difficulty))
     throw new RangeError("Unsupported opponent difficulty");
+  if (!isOpeningKind(opening))
+    throw new RangeError("Unsupported Skirmish opening");
+  if (mode !== "skirmish" && opening !== "standard")
+    throw new RangeError("Custom openings require Skirmish");
   const player = () => ({
-    credits: 360,
+    credits: openingCredits(opening),
     gathered: 0,
     lost: 0,
     produced: 0,
@@ -71,6 +80,7 @@ export function createGame(
     baseBlasts: [],
     supplyDrop: null,
   };
+  if (opening !== "standard") state.opening = opening;
   const survival = mode === "survival";
   if (survival) {
     state.mode = "survival";
@@ -84,20 +94,16 @@ export function createGame(
     const [rallyX, rallyY] = layout.rally[owner];
     base.rally = tileCenter(rallyX, rallyY);
     if (survival && owner === 1) continue;
-    spawnEntity(
-      state,
-      "harvester",
-      owner,
-      tileCenter(x + facing * 2, y - facing * 2),
-    );
-    // Red's column is listed in the mirrored order (half-turn symmetry,
-    // #343), so each side's first Sentinel is the other's twin.
-    for (let i = 0; i < 3; i++)
+    // Reuse the four existing clear deployment slots, mirrored by owner.
+    // Standard retains its original entity IDs, order and exact positions.
+    for (const [index, kind] of OPENINGS[opening].units.entries())
       spawnEntity(
         state,
-        "soldier",
+        kind,
         owner,
-        tileCenter(x + facing * 3, y + facing * (i - 1)),
+        index === 0
+          ? tileCenter(x + facing * 2, y - facing * 2)
+          : tileCenter(x + facing * 3, y + facing * (index - 2)),
       );
   }
   revealVision(state);
