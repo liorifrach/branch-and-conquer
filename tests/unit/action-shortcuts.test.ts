@@ -275,6 +275,11 @@ describe("C is shared by Harvester production and Clear obstacle (#453)", () => 
   });
 
   test("while Clear obstacle targets, C cancels it instead of producing", () => {
+    // A defensive guard for the pure decision. In the game this state is
+    // normally unreachable: updateClearObstacleButton cancels targeting as
+    // soon as the selection holds no Bulldozer, so with the headquarters
+    // selected `clearingObstacle` is already false and C queues a Harvester
+    // (reported by shiraboodaei1 in the review of #460).
     const { state, hq } = field();
     expect(
       battlefieldShortcut(key("KeyC"), {
