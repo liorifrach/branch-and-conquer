@@ -123,10 +123,22 @@ test("minimap right-click orders units, sets HQ rally, and cancels targeting wit
     { x: 0.45, y: 0.6 },
     16,
   );
-  const drawing = await minimap.evaluate((c) => ({
-    width: c.clientWidth,
-    height: c.clientHeight,
-  }));
+  // The drawing's size: the bounding rectangle less the computed border,
+  // since clientWidth/clientHeight round the minimap's fractional height.
+  const drawing = await minimap.evaluate((c) => {
+    const r = c.getBoundingClientRect(),
+      css = getComputedStyle(c);
+    return {
+      width:
+        r.width -
+        parseFloat(css.borderLeftWidth) -
+        parseFloat(css.borderRightWidth),
+      height:
+        r.height -
+        parseFloat(css.borderTopWidth) -
+        parseFloat(css.borderBottomWidth),
+    };
+  });
   // Playwright's position is measured from the padding box, which is the
   // minimap's content box: it has a border but no padding.
   await minimap.click({
@@ -146,22 +158,31 @@ test("minimap right-click orders units, sets HQ rally, and cancels targeting wit
 
   // Near the minimap's edges, a click just inside a tile still lands on it.
   // Measured from the border box, these were about a third of a tile off,
-  // toward the centre of the minimap. The pointer events carry exact
-  // fractional positions, which mouse clicks would round.
+  // toward the centre of the minimap. Measured with the rounded
+  // clientHeight, the bottom rows were still up to about 0.13 of a tile too
+  // high, so one click is just inside a tile near the bottom edge. The
+  // pointer events carry exact fractional positions, which mouse clicks
+  // would round.
   for (const [near, inside] of [
     [{ x: 0.92, y: 0.85 }, 0.12],
     [{ x: 0.08, y: 0.15 }, 0.88],
+    [{ x: 0.5, y: 0.97 }, 0.06],
   ] as const) {
     const edge = await openTileNear(page, near, 1);
     await minimap.evaluate(
       (c, at) => {
-        const r = c.getBoundingClientRect();
+        const r = c.getBoundingClientRect(),
+          css = getComputedStyle(c);
+        const left = parseFloat(css.borderLeftWidth),
+          top = parseFloat(css.borderTopWidth);
+        const width = r.width - left - parseFloat(css.borderRightWidth),
+          height = r.height - top - parseFloat(css.borderBottomWidth);
         c.dispatchEvent(
           new PointerEvent("pointerdown", {
             button: 2,
             bubbles: true,
-            clientX: r.left + c.clientLeft + at.x * c.clientWidth,
-            clientY: r.top + c.clientTop + at.y * c.clientHeight,
+            clientX: r.left + left + at.x * width,
+            clientY: r.top + top + at.y * height,
           }),
         );
       },
