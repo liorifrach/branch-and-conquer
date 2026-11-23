@@ -33,7 +33,7 @@ const MATRIX: Record<EntityKind, { layer: Layer; hits: readonly Layer[] }> = {
   grenadier: { layer: "ground", hits: ["ground"] },
   port: { layer: "ground", hits: [] },
   gunboat: { layer: "ground", hits: ["ground"] },
-  aircraft: { layer: "air", hits: ["ground"] },
+  aircraft: { layer: "air", hits: ["ground", "air"] },
   // Unarmed (damage 0): it crashes into a Tank rather than shooting. The
   // interceptor rule in `canTarget` limits what it may be ordered against.
   "anti-tank-drone": { layer: "air", hits: [] },

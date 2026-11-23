@@ -11,6 +11,7 @@ import {
   DEFAULT_BATTLEFIELD,
   DRONE_RENEW_TICKS,
   DRONE_START_STOCK,
+  isBattlefieldId,
   tileCenter,
 } from "@bac/content";
 import { spawnEntity } from "./entities";
@@ -27,6 +28,8 @@ export function createGame(
   mode: GameMode = "skirmish",
   difficulty: Difficulty = DEFAULT_DIFFICULTY,
 ): GameState {
+  if (!isBattlefieldId(battlefield))
+    throw new Error(`Unknown battlefield: ${String(battlefield)}`);
   if (!isDifficulty(difficulty))
     throw new RangeError("Unsupported opponent difficulty");
   const player = () => ({
@@ -39,15 +42,16 @@ export function createGame(
     nextDroneTick: DRONE_RENEW_TICKS,
     upgrades: {},
   });
+  const normalizedSeed = seed >>> 0;
   const layout = BATTLEFIELDS[battlefield];
-  const map = layout.create();
+  const map = layout.create(normalizedSeed);
   map.elevation ??= Array<number>(map.width * map.height).fill(0);
   map.vantagePoints ??= [];
   const state: GameState = {
     version: 1,
-    seed: seed >>> 0,
+    seed: normalizedSeed,
     difficulty,
-    randomState: seed >>> 0 || 1,
+    randomState: normalizedSeed || 1,
     tick: 0,
     nextId: 1,
     nextProductionId: 1,
