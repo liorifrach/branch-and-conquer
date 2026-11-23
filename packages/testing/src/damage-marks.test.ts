@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFINITIONS } from "@bac/content";
 import type { Entity } from "@bac/shared";
 import {
   FULL_FIRE_LIMIT,
@@ -33,6 +34,9 @@ describe("battle damage marks", () => {
       "harvester",
       // The Attack Helicopter burns on its lifted body (#328).
       "aircraft",
+      // A nearly sunk ship and a battered Port look damaged too (#364).
+      "gunboat",
+      "port",
     ] as const)
       expect(showsDamage(at(kind, 10)), kind).toBe(true);
     for (const kind of ["soldier", "shielded-sentinel", "medic"] as const)
@@ -42,6 +46,17 @@ describe("battle damage marks", () => {
   it("are not shown on a construction site or a destroyed entity", () => {
     expect(showsDamage({ ...at("turret", 10), construction: 50 })).toBe(false);
     expect(showsDamage(at("turret", 0))).toBe(false);
+  });
+
+  it("appear on a Gunboat and a Port only at one third of their health or less (#364)", () => {
+    for (const kind of ["gunboat", "port"] as const) {
+      const max = DEFINITIONS[kind].health;
+      expect(showsDamage(at(kind, Math.floor(max / 3), max)), kind).toBe(true);
+      expect(showsDamage(at(kind, Math.floor(max / 3) + 1, max)), kind).toBe(
+        false,
+      );
+      expect(showsDamage(at(kind, max, max)), kind).toBe(false);
+    }
   });
 
   it("go away when the health returns above one third", () => {

@@ -272,6 +272,9 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 44,
     hitRadius: 1200,
     symbol: "⚓",
+    // Scorched and burning below one third of its health, like the
+    // headquarters (#364).
+    damageMarks: true,
     wreckSmoke: true,
   },
   gunboat: {
@@ -282,6 +285,8 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 900,
     symbol: "≋",
     tracer: "heavy",
+    // A nearly sunk ship is drawn scorched and burning (#364).
+    damageMarks: true,
     wreckSmoke: true,
     sideView: true,
   },
