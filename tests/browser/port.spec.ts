@@ -198,6 +198,7 @@ test("build a Port on a river bank, train a Gunboat there, and it sails on the w
   await gunboat.click();
   const rows = page.locator("#queue .queue-item");
   await expect(rows).toHaveCount(3);
+  await expect(rows.nth(1).locator(".queue-order-actions")).toBeHidden();
   await page.getByRole("button", { name: /^Pause/ }).click();
   const expected = await page.evaluate(
     ({ ticks, id }) => {

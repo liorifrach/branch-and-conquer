@@ -39,7 +39,7 @@ function createQueueRow(id: number) {
   cancel.dataset.productionId = String(id);
   cancel.title =
     "The refund is based on progress when the cancellation is processed.";
-  return { element, number, name, status, up, down, cancel, progress };
+  return { element, number, name, status, actions, up, down, cancel, progress };
 }
 
 export class ProductionPanel {
@@ -108,10 +108,15 @@ export class ProductionPanel {
         return { ...item, total, remaining: total };
       }),
       view.paused || !view.started || state.outcome !== "playing",
+      !atPort,
     );
   }
 
-  private updateQueue(items: Production[], disabled: boolean): void {
+  private updateQueue(
+    items: Production[],
+    disabled: boolean,
+    canReorder: boolean,
+  ): void {
     const queue = $("queue");
     const ids = new Set(items.map((item) => item.id));
     for (const [id, row] of this.rows) {
@@ -147,8 +152,9 @@ export class ProductionPanel {
         "aria-label",
         `Cancel ${name} · Refund ${refund} credits`,
       );
-      const earlier = index > 1 ? items[index - 1] : undefined;
-      const later = index >= 1 ? items[index + 1] : undefined;
+      row.actions.hidden = !canReorder;
+      const earlier = canReorder && index > 1 ? items[index - 1] : undefined;
+      const later = canReorder && index >= 1 ? items[index + 1] : undefined;
       row.up.disabled = disabled || !earlier;
       row.down.disabled = disabled || !later;
       row.up.dataset.adjacentId = earlier ? String(earlier.id) : "";
