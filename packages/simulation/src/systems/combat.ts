@@ -6,7 +6,12 @@ import { distance } from "../geometry";
 import { event } from "../events";
 import { advanceMoveOrder, setOrder } from "../orders";
 import { canTarget, isAirborne, layerOf } from "../targeting";
-import { move, moveIntoArea } from "./movement";
+import {
+  move,
+  moveIntoArea,
+  walkingPast,
+  type MovementResult,
+} from "./movement";
 import { advancePatrol } from "./patrol";
 import { canObserve } from "../observation";
 import { sameBattlefield } from "../layers";
@@ -176,13 +181,16 @@ function splashShot(
   }
 }
 
-/** Fires at `target` when it is in range, and otherwise closes in on it. */
+/**
+ * Fires at `target` when it is in range ("arrived"), and otherwise closes in
+ * on it ("unreachable" when no route leads into range).
+ */
 function engage(
   state: GameState,
   entity: Entity,
   target: Entity,
   observer?: DamageObserver,
-): void {
+): MovementResult {
   const def = DEFINITIONS[entity.kind];
   // High ground lengthens the reach and low ground shortens it (#225).
   const range = effectiveAttackRange(state, entity, target, def.range);
@@ -195,9 +203,10 @@ function engage(
       fireShot(state, entity, target, observer);
       releaseHealPulse(state, entity);
     }
+    return "arrived";
   } else {
     const key = `fire:${target.id}:${Math.floor(target.x / TILE)},${Math.floor(target.y / TILE)}`;
-    moveIntoArea(
+    return moveIntoArea(
       state,
       entity,
       key,
@@ -294,8 +303,29 @@ export function updateCombatUnit(
       entity,
       def.range + (entity.order.type === "attack-move" ? 2000 : 0),
     );
-  if (target) engage(state, entity, target, observer);
-  else {
+  // An attack-move walks past an enemy it found unreachable (#467) and tries
+  // it again only on its replan tick; meanwhile it still fires at enemies
+  // already within weapon range, which need no route.
+  let passing: number | undefined;
+  if (
+    target &&
+    entity.order.type === "attack-move" &&
+    walkingPast(state, entity, target.id)
+  ) {
+    passing = target.id;
+    target = nearestEnemy(state, entity, def.range);
+  }
+  const approach = target && engage(state, entity, target, observer);
+  if (target && approach === "unreachable") {
+    // Like a move to an unreachable spot, an attack order on a target no
+    // route can bring into range ends instead of waiting forever.
+    if (entity.order.type === "attack") setOrder(entity, { type: "idle" });
+    passing = target.id;
+  }
+  if (
+    !target ||
+    (approach === "unreachable" && entity.order.type === "attack-move")
+  ) {
     treatWounded(state, entity);
     if (entity.order.type === "patrol")
       advancePatrol(state, entity, entity.order);
@@ -305,6 +335,7 @@ export function updateCombatUnit(
     ) {
       const result = move(state, entity, entity.order.destination, {
         settleInCrowd: true,
+        passing,
       });
       if (result === "arrived" || result === "unreachable")
         advanceMoveOrder(entity);

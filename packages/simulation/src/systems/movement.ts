@@ -84,10 +84,21 @@ export interface MoveOptions {
    * always stands on their destination.
    */
   settleInCrowd?: boolean;
+  /**
+   * The id of an enemy the unit could not reach and is walking past (#467).
+   * It is kept in the path goal, so combat can skip that enemy until the
+   * next replan tick instead of searching for a way to it every tick.
+   */
+  passing?: number;
 }
 
 type MovementGoal =
-  | { kind: "point"; destination: Point; settleInCrowd: boolean }
+  | {
+      kind: "point";
+      destination: Point;
+      settleInCrowd: boolean;
+      passing?: number;
+    }
   | {
       kind: "area";
       key: string;
@@ -96,6 +107,8 @@ type MovementGoal =
     };
 
 const REPLAN_TICKS = 20;
+
+const passingTag = (targetId: number) => `|past:${targetId}`;
 
 export function move(
   state: GameState,
@@ -107,7 +120,24 @@ export function move(
     kind: "point",
     destination,
     settleInCrowd: options.settleInCrowd ?? false,
+    passing: options.passing,
   });
+}
+
+/**
+ * Whether the unit is walking past `targetId` as unreachable (a `move` with
+ * `passing`) and this is not its replan tick, so it should not try to reach
+ * that target again yet.
+ */
+export function walkingPast(
+  state: Readonly<GameState>,
+  entity: Entity,
+  targetId: number,
+): boolean {
+  return (
+    entity.pathGoal.endsWith(passingTag(targetId)) &&
+    (state.tick + entity.id) % REPLAN_TICKS !== 0
+  );
 }
 
 export function moveIntoArea(
@@ -156,7 +186,8 @@ function navigate(
   const key =
     goal.kind === "area"
       ? goal.key
-      : `${Math.floor(goal.destination.x / TILE)},${Math.floor(goal.destination.y / TILE)}`;
+      : `${Math.floor(goal.destination.x / TILE)},${Math.floor(goal.destination.y / TILE)}` +
+        (goal.passing === undefined ? "" : passingTag(goal.passing));
   const last = entity.path.at(-1);
   // Keep pursuing moving goals, but stagger retries for disconnected areas.
   if (
