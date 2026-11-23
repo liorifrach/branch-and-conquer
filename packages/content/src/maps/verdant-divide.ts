@@ -200,7 +200,7 @@ export function createBattlefield(
   }
 
   // 5. Dense organic forest groves along flanks, base outskirts, and river bends
-  paintForestBlob(6, 20, 3.6, 2.8); // NW Timberland guarding expansion approach
+  paintForestBlob(6, 21, 3.4, 2.5); // NW Timberland guarding expansion approach (keeps 2-tile canal bank open for Ports)
   paintForestBlob(16, 7, 3.4, 2.5); // North Flank woods before North Bridge
   paintForestBlob(2, 35, 2.3, 4.0); // West alpine forest behind Blue HQ
   paintForestBlob(22, 28, 2.8, 2.2); // Bank woods south of West Main Bridge
