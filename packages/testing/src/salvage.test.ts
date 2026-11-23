@@ -4,7 +4,13 @@ import {
   HARVEST_CAPACITY,
   tileCenter,
 } from "@bac/content";
-import type { Difficulty, Entity, GameState, PlayerId } from "@bac/shared";
+import type {
+  Difficulty,
+  Entity,
+  GameState,
+  PlayerId,
+  SupplySite,
+} from "@bac/shared";
 import { DIFFICULTIES, TILE } from "@bac/shared";
 import {
   closestDeposit,
@@ -384,5 +390,99 @@ describe("salvage piles from destroyed Harvesters (#136)", () => {
     expect(next).toBeDefined();
     expect(next).not.toEqual(site);
     expect(siteCheck(state, 1, "turret", next.tileX, next.tileY).ok).toBe(true);
+  });
+});
+
+describe("salvage piles on a generated random map (#136, #299)", () => {
+  const SEED = 424242;
+
+  /**
+   * Destroys a loaded `owner` Harvester through the normal outcome path on
+   * `site`, an initial supply site, and returns the pile it leaves there.
+   */
+  function pileOnSite(state: GameState, owner: PlayerId, site: SupplySite) {
+    const unit = harvester(
+      state,
+      owner,
+      tileCenter(site.tileX, site.tileY),
+      50,
+    );
+    destroy(state, unit);
+    const pile = piles(state).find(
+      (p) =>
+        Math.floor(p.x / TILE) === site.tileX &&
+        Math.floor(p.y / TILE) === site.tileY,
+    );
+    expect(pile?.amount).toBe(50);
+    return pile!;
+  }
+
+  /** The catalogue a fresh match on this seed starts with. */
+  const initialCatalogue = () =>
+    JSON.stringify(createGame(SEED, "random").map.supplySites);
+
+  for (const owner of [0, 1] as PlayerId[]) {
+    const team = owner === 0 ? "blue" : "red";
+
+    it(`a ${team} pile on an initial supply site saves and restores with no current crate`, () => {
+      const state = createGame(SEED, "random");
+      const region = state.map.supplySites!.region;
+      // Each owner uses one of a mirrored pair of sites.
+      const site = owner === 0 ? region[0]! : region[region.length - 1]!;
+      pileOnSite(state, owner, site);
+      expect(state.supplyDrop).toBeNull();
+
+      const restored = restore(serialize(state));
+      expect(restored.supplyDrop).toBeNull();
+      expect(piles(restored)).toEqual(piles(state));
+      expect(hashState(restored)).toBe(hashState(state));
+      advance(state, 300);
+      advance(restored, 300);
+      expect(hashState(restored)).toBe(hashState(state));
+      expect(JSON.stringify(state.map.supplySites)).toBe(initialCatalogue());
+      expect(JSON.stringify(restored.map.supplySites)).toBe(initialCatalogue());
+    });
+
+    it(`a ${team} pile on the current crate's site saves and restores with that crate`, () => {
+      const state = createGame(SEED, "random");
+      while (!state.supplyDrop || state.tick < state.supplyDrop.landTick + 10)
+        step(state);
+      const crate = state.supplyDrop!;
+      pileOnSite(state, owner, { tileX: crate.tileX, tileY: crate.tileY });
+      expect(state.supplyDrop).not.toBeNull();
+
+      const restored = restore(serialize(state));
+      expect(restored.supplyDrop).toEqual(state.supplyDrop);
+      expect(piles(restored)).toEqual(piles(state));
+      expect(hashState(restored)).toBe(hashState(state));
+      advance(state, 300);
+      advance(restored, 300);
+      expect(restored.supplyDrop).toEqual(state.supplyDrop);
+      expect(hashState(restored)).toBe(hashState(state));
+      expect(JSON.stringify(state.map.supplySites)).toBe(initialCatalogue());
+      expect(JSON.stringify(restored.map.supplySites)).toBe(initialCatalogue());
+    });
+  }
+
+  it("still rejects a catalogue that a real crystal field crowds, or that was edited", () => {
+    const state = createGame(SEED, "random");
+    const site = state.map.supplySites!.region[0]!;
+    const pile = pileOnSite(state, 0, site);
+    const snapshot = serialize(state);
+    expect(() => restore(snapshot)).not.toThrow();
+
+    // The same deposit without the salvage mark is a crystal field on the
+    // site, which the initial catalogue could never have included.
+    const field = JSON.parse(snapshot) as GameState;
+    delete field.map.deposits.find((d) => d.id === pile.id)!.salvage;
+    expect(() => restore(JSON.stringify(field))).toThrow(
+      /Invalid battlefield in snapshot/,
+    );
+
+    const edited = JSON.parse(snapshot) as GameState;
+    edited.map.supplySites!.region[0]!.tileX += 1;
+    expect(() => restore(JSON.stringify(edited))).toThrow(
+      /Invalid battlefield in snapshot/,
+    );
   });
 });
