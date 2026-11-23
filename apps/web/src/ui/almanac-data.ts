@@ -18,6 +18,7 @@ import {
   HARVEST_TICKS,
   HEADQUARTERS_CLEARANCE_TILES,
   HEALERS,
+  REFINERY_RADIUS_TILES,
   isBuildingKind,
   isConstructibleKind,
   TUNNEL_TILE_COST,
@@ -83,8 +84,12 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "The Harvester 3000 Pro Max, a Heavy Harvester. It carries three loads per trip, so it makes fewer of the slow trips to a far crystal field, and its heavy armor shrugs off rifle fire. It is slower and much more expensive, and it fills up no faster than a Harvester, so close to your base a regular Harvester earns as much for far less.",
   headquarters:
     "Your base. Produces every unit and receives crystal deliveries. If it falls, the match is lost.",
+  refinery:
+    "A forward drop-off for your Harvesters. Build near crystals to shorten their trips and escort them if the expansion is exposed.",
   turret:
     "A fixed gun that guards your base on its own. Place it where attacks arrive; it outranges a Sentinel but cannot move, so a large enough group still overwhelms it.",
+  "iron-dome":
+    "The answer to the air. One shot destroys an Attack Helicopter, and it shoots down an enemy airstrike's plane, so the plane drops no more missiles (any already falling still land). The plane arrives from the enemy's side, so place it toward that approach: it protects what lies behind it. It cannot hit anything on the ground, so pair it with a Turret or Sentinels.",
   "sniper-tower":
     "A lookout that covers far more ground than a Turret. It picks off lone raiders before they get close, which suits guarding Harvesters, but its long reload leaves an opening: a group that rushes it between shots destroys it.",
 };
@@ -220,7 +225,7 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       value: seconds((cargoCapacity(kind) / HARVEST_AMOUNT) * HARVEST_TICKS),
     });
     note =
-      "Gather rate counts only time spent at a deposit. Travel and delivery to your headquarters take extra, so income is lower the farther the crystals are.";
+      "Gather rate counts only time spent at a deposit. Travel to the nearest reachable drop-off takes extra time, so income is lower the farther the crystals are.";
   }
 
   details.push({ label: "Armor", value: ARMOR_LABELS[def.armor] });
@@ -248,7 +253,14 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
     details.push({ label: "Build time", value: seconds(def.buildTicks) });
   if (isBuildingKind(kind))
     details.push({ label: "Footprint", value: footprint(FOOTPRINT[kind]) });
-  if (isConstructibleKind(kind)) {
+  if (kind === "refinery") {
+    details.push({
+      label: "Deposit radius",
+      value: `${REFINERY_RADIUS_TILES} tiles`,
+    });
+    note =
+      "Build on explored ground near explored, active crystals. A completed Refinery accepts crystals after the deposit runs dry. It can be repaired or sold at its outpost.";
+  } else if (isConstructibleKind(kind)) {
     const radius = buildRadius(kind);
     details.push({ label: "Build radius", value: `${radius} tiles` });
     note =

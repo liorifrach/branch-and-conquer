@@ -7,7 +7,8 @@ import {
 } from "@bac/content";
 import { countCableCarPassengers } from "@bac/simulation";
 import { crystalIncome } from "../game/crystal-income";
-import { view } from "../game/session";
+import { observed, view } from "../game/session";
+import { updateEnemyHqStatus } from "./enemy-hq-status";
 import { $ } from "./dom";
 import { formatMatchTime } from "./match-summary";
 import { showResult } from "./result-screen";
@@ -35,6 +36,7 @@ export class MatchPanel {
     if (income.textContent !== rate) income.textContent = rate;
     income.classList.toggle("income-falling", crystalIncome.falling);
     $("match-time").textContent = formatMatchTime(state.tick);
+    updateEnemyHqStatus(observed());
     updateSurvivalHud(state);
     const population = units.length + countCableCarPassengers(state, 0);
     $("population").textContent = `${population} / ${POPULATION_LIMIT}`;
