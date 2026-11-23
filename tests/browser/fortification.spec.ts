@@ -18,9 +18,10 @@ test("native damaged headquarters Fortification and restart", async ({
     ).health = 1000;
   });
   await page.getByRole("button", { name: /^Resume/ }).click();
-  const at = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
-  await page.mouse.click(at.x, at.y);
+  await page.locator("#home").click();
+  await expect(page.locator("#selection-title")).toHaveText("Headquarters");
   const button = page.locator("#research-fortification");
+  await expect(button).toBeVisible();
   await expect(button).toBeEnabled();
   await button.click();
   await page.getByRole("button", { name: /^Pause/ }).click();
