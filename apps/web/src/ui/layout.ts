@@ -52,7 +52,7 @@ export function mountLayout(root: HTMLElement): void {
       </div>
       ${controlGroupBar()}
       ${tutorialCard()}
-      <div id="paused-banner" class="paused-banner" hidden>MATCH PAUSED<span>Press Space to resume</span><span class="pause-actions"><button id="restart-match" class="text-button">Restart skirmish</button><button id="pause-settings" class="text-button">Settings</button><button id="pause-almanac" class="text-button">Almanac</button>${fullscreenButton("pause-fullscreen", "text-button")}<button id="pause-menu" class="text-button">Main menu</button></span><span id="restart-note" class="restart-note" role="status" aria-live="polite"></span></div>
+      <div id="paused-banner" class="paused-banner" hidden>MATCH PAUSED<span>Press Space to resume</span><span class="pause-actions"><button id="restart-match" class="text-button">Restart skirmish</button><button id="pause-settings" class="text-button">Settings</button><button id="pause-almanac" class="text-button">Almanac</button>${fullscreenButton("pause-fullscreen", "text-button")}<button id="pause-save" class="text-button" title="Save this match and return to the main menu">Save and leave</button><button id="pause-menu" class="text-button">Main menu</button></span><span id="restart-note" class="restart-note" role="status" aria-live="polite"></span></div>
     </section>
     <aside class="sidebar" aria-label="Command panel">
       <div class="sidebar-header"><span class="eyebrow">BLUE COMMAND</span>${enemyHqStatusMarkup()}</div>
