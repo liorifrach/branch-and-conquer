@@ -364,3 +364,8 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Room for the roster cards while keeping short-screen actions in view. */
+#start-screen .start-card {
+  width: min(600px, calc(100vw - 32px));
+}
