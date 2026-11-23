@@ -98,6 +98,13 @@ export interface UnitDefinition {
    */
   evadesAirstrikes?: boolean;
   /**
+   * Shoots strike drones down although its weapon class is not one that
+   * tracks them (`DRONE_INTERCEPT_WEAPONS`, rifles): set for an anti-air
+   * defense such as the Iron Dome (#474), whose cannon class only sets its
+   * damage against armor.
+   */
+  interceptsDrones?: boolean;
+  /**
    * A long-range weapon whose range exceeds its sight: it fires only at
    * enemies that one of its owner's units or buildings currently sees.
    */
