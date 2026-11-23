@@ -17,8 +17,17 @@ export const PRODUCTION_SHORTCUTS: Partial<Record<UnitKind, string>> = {
 /** Letter for the Select combat units button. */
 export const SELECT_ARMY_SHORTCUT = "G";
 
+/**
+ * Letter for the Bulldozer's Clear obstacle toggle (#267). It is the same key
+ * as the Harvester production shortcut; `battlefieldShortcut` decides which
+ * one a press performs.
+ */
+export const CLEAR_OBSTACLE_SHORTCUT = "C";
+
 export type ShortcutAction =
-  { type: "produce"; kind: UnitKind } | { type: "select-army" };
+  | { type: "produce"; kind: UnitKind }
+  | { type: "select-army" }
+  | { type: "clear-obstacle" };
 
 const ACTIONS = new Map<string, ShortcutAction>([
   ...Object.entries(PRODUCTION_SHORTCUTS).map(
@@ -56,6 +65,48 @@ export function shortcutAction(event: ShortcutKeyEvent): ShortcutAction | null {
   return action;
 }
 
+/** What the battlefield knows about the player's selection when a key is pressed. */
+export interface ShortcutSelection {
+  state: GameState;
+  selected: readonly number[];
+  /** Clear obstacle targeting is waiting for its click. */
+  clearingObstacle: boolean;
+}
+
+/** True when the player's own headquarters is the whole selection. */
+export function headquartersIsSelection(
+  selection: Pick<ShortcutSelection, "state" | "selected">,
+): boolean {
+  const hq = headquarters(selection.state, 0);
+  return (
+    !!hq && selection.selected.length === 1 && selection.selected[0] === hq.id
+  );
+}
+
+/**
+ * The action a battlefield key press performs, resolved by the selection
+ * before the press is consumed (#453). Clear obstacle and Harvester production
+ * share one key, so a single decision has to choose between them: with the
+ * headquarters as the whole selection the key queues a Harvester, as its
+ * button does; with any other selection, or while Clear obstacle is already
+ * targeting, it toggles Clear obstacle. Every other key resolves exactly as
+ * `shortcutAction`.
+ */
+export function battlefieldShortcut(
+  event: ShortcutKeyEvent,
+  selection: ShortcutSelection,
+): ShortcutAction | null {
+  const action = shortcutAction(event);
+  if (event.code !== `Key${CLEAR_OBSTACLE_SHORTCUT}`) return action;
+  if (event.ctrlKey || event.metaKey || event.altKey) return null;
+  if (isTextEntryTarget(event.target)) return null;
+  const produces =
+    action?.type === "produce" &&
+    !selection.clearingObstacle &&
+    headquartersIsSelection(selection);
+  return produces ? action : { type: "clear-obstacle" };
+}
+
 export interface ShortcutContext {
   state: GameState;
   selected: readonly number[];
@@ -78,10 +129,9 @@ export function productionShortcutDecision(
   context: ShortcutContext,
   kind: UnitKind,
 ): ProductionShortcutDecision {
-  const { state, selected } = context;
+  const { state } = context;
   const hq = headquarters(state, 0);
-  if (!hq || selected.length !== 1 || selected[0] !== hq.id)
-    return { ok: false };
+  if (!hq || !headquartersIsSelection(context)) return { ok: false };
   if (!context.started || state.outcome !== "playing") return { ok: false };
   if (context.paused)
     return { ok: false, reason: "Resume the match to produce units." };

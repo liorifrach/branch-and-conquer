@@ -37,8 +37,8 @@ import { handlePatrolClick } from "./patrol";
 import { goToHeadquarters, returnToPreviousView } from "./view-return";
 import {
   KeyPressGuard,
+  battlefieldShortcut,
   selectArmyShortcutAllowed,
-  shortcutAction,
 } from "./action-shortcuts";
 import { produceFromShortcut } from "./production";
 import { handleCableCarClick } from "./cable-car";
@@ -155,11 +155,6 @@ export class BattlefieldInput {
       if (event.repeat || !this.firstDelivery(event)) return;
       if (view.state.outcome === "playing") toggleAttackMove();
     });
-    this.scene.input.keyboard!.on("keydown-C", (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.repeat || !this.firstDelivery(event)) return;
-      if (view.state.outcome === "playing") toggleClearObstacle();
-    });
     this.scene.input.keyboard!.on("keydown-X", (event: KeyboardEvent) => {
       if (event.repeat || !this.firstDelivery(event)) return;
       stopSelected();
@@ -271,14 +266,23 @@ export class BattlefieldInput {
     return this.keyGuard.firstDelivery(event);
   }
   /**
-   * R queues a Sentinel while the headquarters is selected; G selects combat
-   * units. Each calls the same function as its button, once per press.
+   * With the headquarters selected, R/T/C queue units; with other selections C
+   * toggles a Bulldozer's Clear obstacle; G selects combat units. The action is
+   * resolved from the selection before the press is consumed, because C has
+   * two meanings and the guard accepts each press only once (#453). Each calls
+   * the same function as its button, once per press.
    */
   private actionShortcutKey(event: KeyboardEvent): void {
-    const action = shortcutAction(event);
+    const action = battlefieldShortcut(event, {
+      state: view.state,
+      selected: view.selected,
+      clearingObstacle: targetingClearObstacle(),
+    });
     if (!action || !this.keyGuard.acceptsPress(event)) return;
     if (action.type === "produce") produceFromShortcut(action.kind);
-    else if (selectArmyShortcutAllowed(view)) selectArmy();
+    else if (action.type === "clear-obstacle") {
+      if (view.state.outcome === "playing") toggleClearObstacle();
+    } else if (selectArmyShortcutAllowed(view)) selectArmy();
   }
   /** Shift+1–9 saves the selection as a group; 1–9 selects that group. */
   private controlGroupKey(event: KeyboardEvent): void {
