@@ -76,6 +76,13 @@
   line-height: 1.25;
   white-space: normal;
   overflow-wrap: break-word;
+  /* Never taller than the bar (#465): at most two lines, the rest cut with
+     an ellipsis. The full text stays in the element and its title. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
 }
 .topbar-hint[hidden] {
   display: none;

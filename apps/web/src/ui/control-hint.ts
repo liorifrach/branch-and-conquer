@@ -80,5 +80,9 @@ export function updateControlHint(
   toggle.setAttribute("aria-expanded", String(expanded));
   if (hint.hidden) return;
   const message = nextAction(selected, airstrike, placement);
-  if (hint.textContent !== message) hint.textContent = message;
+  if (hint.textContent !== message) {
+    hint.textContent = message;
+    // A narrow top bar shows two lines at most (#465); hovering shows all.
+    hint.title = message;
+  }
 }

@@ -113,3 +113,82 @@ test("remembers a keyboard user's hint preference through reload and restores it
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(hint).toBeVisible();
 });
+
+/**
+ * The hint shares the top bar with the brand, resources and buttons. On
+ * narrower windows (and in Survival, whose wave timer also takes room) it
+ * used to shrink to a sliver whose text wrapped one letter per line far
+ * beyond the bar (#465). At every supported width it must stay inside the
+ * bar, wide enough to read, without pushing any other control out of view,
+ * and keep its full text available as its title.
+ */
+for (const mode of ["skirmish", "survival"] as const)
+  test(`keeps the hint readable inside the top bar on narrow windows (${mode})`, async ({
+    page,
+  }) => {
+    const hint = page.locator("#control-hint");
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/");
+    await page
+      .getByRole("button", {
+        name: mode === "survival" ? /Survival/ : "Start skirmish",
+      })
+      .click();
+    await expect(hint).toContainText("Click a unit");
+    for (const [width, height] of [
+      [1024, 768],
+      [1100, 720],
+      [1180, 720],
+      [1280, 720],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      for (const select of [false, true]) {
+        // The idle hint, then the longer combat-unit hint.
+        if (select)
+          await page
+            .getByRole("button", { name: "Select combat units" })
+            .click();
+        else await page.keyboard.press("Escape");
+        await expect(hint).toContainText(
+          select ? "an enemy to attack" : "Click a unit",
+        );
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          );
+        });
+        const metrics = await hint.evaluate((el) => {
+          const bar = el.closest(".topbar")!;
+          const header = bar.getBoundingClientRect();
+          const box = el.getBoundingClientRect();
+          const actions = bar.querySelector(".top-actions")!;
+          return {
+            width: box.width,
+            top: box.top,
+            bottom: box.bottom,
+            headerTop: header.top,
+            headerBottom: header.bottom,
+            barOverflow: bar.scrollWidth - bar.clientWidth,
+            actionsRight: actions.getBoundingClientRect().right,
+            viewport: window.innerWidth,
+            title: el.getAttribute("title"),
+            text: el.textContent,
+          };
+        });
+        const where = `${mode} at ${width}×${height}${select ? ", units selected" : ""}`;
+        expect(metrics.top, where).toBeGreaterThanOrEqual(
+          metrics.headerTop - 1,
+        );
+        expect(metrics.bottom, where).toBeLessThanOrEqual(
+          metrics.headerBottom + 1,
+        );
+        expect(metrics.width, where).toBeGreaterThanOrEqual(90);
+        expect(metrics.barOverflow, where).toBeLessThanOrEqual(0);
+        expect(metrics.actionsRight, where).toBeLessThanOrEqual(
+          metrics.viewport,
+        );
+        expect(metrics.title, where).toBe(metrics.text);
+      }
+    }
+  });
