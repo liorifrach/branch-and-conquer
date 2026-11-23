@@ -1,11 +1,27 @@
 import type { Entity, GameState } from "@bac/shared";
-import { cargoCapacity, HARVEST_AMOUNT, HARVEST_TICKS } from "@bac/content";
+import {
+  cargoCapacity,
+  crystalCreditValue,
+  depositTierOf,
+  HARVEST_AMOUNT,
+  HARVEST_TICKS,
+} from "@bac/content";
 import { headquarters } from "../entities";
 import { event } from "../events";
 import { setOrder } from "../orders";
 import { distance } from "../geometry";
 import { move } from "./movement";
 import { deliverCargo } from "./crystal-delivery";
+
+/**
+ * Credit value of the crystals currently carried by `entity`.
+ * Legacy snapshots without `cargoValue` default to 1 credit per crystal (`cargo`).
+ */
+export function carriedCreditValue(
+  entity: Pick<Entity, "cargo" | "cargoValue">,
+): number {
+  return entity.cargoValue ?? entity.cargo;
+}
 
 export function harvesting(state: GameState, entity: Entity): void {
   const order = entity.order;
@@ -48,7 +64,10 @@ export function harvesting(state: GameState, entity: Entity): void {
         deposit.amount,
         capacity - entity.cargo,
       );
+      const prevValue = carriedCreditValue(entity);
       entity.cargo += amount;
+      entity.cargoValue =
+        prevValue + crystalCreditValue(amount, depositTierOf(deposit));
       deposit.amount -= amount;
       entity.harvestProgress = 0;
       event(state, "crystal-pickup", entity, deposit);

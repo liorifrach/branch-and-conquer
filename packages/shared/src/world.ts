@@ -40,9 +40,15 @@ export interface Point {
   y: number;
 }
 
+export type DepositTier = "standard" | "rich";
+
+export const DEPOSIT_TIERS: readonly DepositTier[] = ["standard", "rich"];
+
 export interface ResourceDeposit extends Point {
   id: number;
   amount: number;
+  /** Explicit yield tier (#300); omitted in legacy snapshots defaults to `"standard"`. */
+  tier?: DepositTier;
 }
 
 export interface VantagePoint extends Point {

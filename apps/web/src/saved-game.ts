@@ -3,6 +3,8 @@ import {
   BATTLEFIELDS,
   DAMAGE_PERCENT,
   DEFINITIONS,
+  crystalCreditValue,
+  depositTierOf,
   isClearableTerrain,
 } from "@bac/content";
 import {
@@ -178,6 +180,7 @@ function sameLayout(state: GameState, fresh: GameState): boolean {
         deposit.id === start.id &&
         deposit.x === start.x &&
         deposit.y === start.y &&
+        depositTierOf(deposit) === depositTierOf(start) &&
         isInt(deposit.amount) &&
         deposit.amount <= start.amount
       );
@@ -236,6 +239,10 @@ function checkBounds(state: GameState): string | null {
       return "entity path";
     if (
       !isInt(entity.cargo) ||
+      (entity.cargoValue !== undefined &&
+        (!isInt(entity.cargoValue) ||
+          entity.cargoValue < entity.cargo ||
+          entity.cargoValue > crystalCreditValue(entity.cargo, "rich"))) ||
       !isInt(entity.harvestProgress) ||
       !isInt(entity.nextAttack) ||
       !isInt(entity.blockedTicks) ||

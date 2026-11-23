@@ -125,14 +125,41 @@ export class BattlefieldRenderer {
     for (const deposit of state.map.deposits) {
       const x = deposit.x * scale,
         y = deposit.y * scale;
+      const rich = deposit.tier === "rich";
       g.fillStyle(0x18251b, 0.8);
       g.fillRect(x - 23, y + 35, 46, 3);
-      g.fillStyle(deposit.amount > 0 ? 0xc3d78e : 0x74846c);
+      g.fillStyle(deposit.amount > 0 ? (rich ? 0xf5c542 : 0xc3d78e) : 0x74846c);
       const ratio = Math.min(
         1,
         deposit.amount / (deposit.id < 3 ? 9000 : 10000),
       );
       g.fillRect(x - 23, y + 35, 46 * ratio, 3);
+      if (rich) {
+        // Distinct diamond emblem beside the reserve bar (non-color cue, #300).
+        const dx = x - 29,
+          dy = y + 36.5,
+          r = 4;
+        g.fillStyle(deposit.amount > 0 ? 0xf5c542 : 0x74846c, 0.95);
+        g.fillPoints(
+          [
+            { x: dx, y: dy - r },
+            { x: dx + r, y: dy },
+            { x: dx, y: dy + r },
+            { x: dx - r, y: dy },
+          ] as Phaser.Math.Vector2[],
+          true,
+        );
+        g.lineStyle(1, 0x18251b, 0.9);
+        g.strokePoints(
+          [
+            { x: dx, y: dy - r },
+            { x: dx + r, y: dy },
+            { x: dx, y: dy + r },
+            { x: dx - r, y: dy },
+          ] as Phaser.Math.Vector2[],
+          true,
+        );
+      }
     }
     drawTrenches(this.groundMarks, state.trenches);
     drawMines(g, state.mines);

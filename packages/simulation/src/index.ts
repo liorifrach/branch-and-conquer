@@ -11,6 +11,7 @@ export {
   productionHasStarted,
 } from "./systems/production";
 export { harvestUnits, productionPrice } from "./production-price";
+export { carriedCreditValue } from "./systems/harvesting";
 export { step } from "./step";
 export {
   CABLE_CAR_CAPACITY,

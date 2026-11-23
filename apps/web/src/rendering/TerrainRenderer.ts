@@ -197,19 +197,19 @@ export class TerrainRenderer {
     }
     this.buildBridgeDecks(map);
     for (const deposit of map.deposits) {
+      const rich = deposit.tier === "rich";
       const crystals: { image: Phaser.GameObjects.Image; frame: number }[] = [];
       for (let i = 0; i < CRYSTALS_PER_DEPOSIT; i++) {
         const large = i % 3 !== 2;
         const frame = pick(large ? frames.largeCrystals : frames.smallCrystals);
-        crystals.push({
+        const image = place(
+          deposit.x * scale + (random() * 2 - 1) * DEPOSIT_SPREAD.x,
+          deposit.y * scale + (random() * 2 - 1) * DEPOSIT_SPREAD.y,
           frame,
-          image: place(
-            deposit.x * scale + (random() * 2 - 1) * DEPOSIT_SPREAD.x,
-            deposit.y * scale + (random() * 2 - 1) * DEPOSIT_SPREAD.y,
-            frame,
-            displaySize * (0.7 + random() * 0.25),
-          ).setVisible(false),
-        });
+          displaySize * (0.7 + random() * 0.25),
+        ).setVisible(false);
+        if (rich && deposit.amount > 0) image.setTint(0xffc84a);
+        crystals.push({ frame, image });
       }
       this.crystals.set(deposit.id, crystals);
     }
@@ -275,8 +275,12 @@ export class TerrainRenderer {
       const depleted = deposit.amount <= 0;
       if (this.depleted.get(deposit.id) === depleted) continue;
       this.depleted.set(deposit.id, depleted);
-      for (const { image, frame } of this.crystals.get(deposit.id) ?? [])
+      const rich = deposit.tier === "rich";
+      for (const { image, frame } of this.crystals.get(deposit.id) ?? []) {
         image.setFrame(depleted ? frame + TERRAIN_SHEET.depletedOffset : frame);
+        if (rich && !depleted) image.setTint(0xffc84a);
+        else image.clearTint();
+      }
     }
     const vps = state.map.vantagePoints ?? [];
     if (this.vantageGraphics && vps.length > 0) {

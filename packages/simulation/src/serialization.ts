@@ -18,6 +18,8 @@ import {
   HARVESTER_PRICE_STEP,
   POPULATION_LIMIT,
   TRENCH_LIMIT,
+  crystalCreditValue,
+  isDepositTier,
   isHarvester,
   isUnitKind,
   isBattlefieldId,
@@ -143,6 +145,16 @@ export function restore(snapshot: string): GameState {
       (state.map.generatorVersion as number) < 1)
   )
     throw new Error("Invalid map generator version in snapshot");
+  for (const deposit of state.map.deposits) {
+    if (
+      deposit &&
+      typeof deposit === "object" &&
+      Object.hasOwn(deposit, "tier") &&
+      deposit.tier !== undefined &&
+      !isDepositTier(deposit.tier)
+    )
+      throw new Error("Invalid deposit tier in snapshot");
+  }
   // Version 1 snapshots made before opponent difficulty existed default to Normal.
   // A present value must be a valid difficulty; anything else is corrupt.
   if (!Object.hasOwn(state, "difficulty"))
@@ -313,6 +325,16 @@ export function restore(snapshot: string): GameState {
     else if (
       !Number.isSafeInteger(entity.clearProgress) ||
       entity.clearProgress < 0
+    )
+      throw new Error("Unsupported or invalid snapshot");
+    // Older snapshots omit `cargoValue` (defaulting to `cargo` at 1:1).
+    // A present value must be a valid integer between standard and rich yield.
+    if (
+      Object.hasOwn(entity, "cargoValue") &&
+      entity.cargoValue !== undefined &&
+      (!Number.isSafeInteger(entity.cargoValue) ||
+        entity.cargoValue < entity.cargo ||
+        entity.cargoValue > crystalCreditValue(entity.cargo, "rich"))
     )
       throw new Error("Unsupported or invalid snapshot");
   }

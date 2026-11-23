@@ -229,10 +229,27 @@ export class Minimap {
     }
 
     for (const deposit of map.deposits) {
-      c.fillStyle = deposit.amount > 0 ? "#d4ec8c" : "#6d7b63";
-      c.beginPath();
-      c.arc(deposit.x * toMini, deposit.y * toMini, 3, 0, Math.PI * 2);
-      c.fill();
+      const dx = deposit.x * toMini;
+      const dy = deposit.y * toMini;
+      if (deposit.tier === "rich") {
+        // Gold diamond distinguishes rich crystal fields by both shape and color (#300).
+        c.fillStyle = deposit.amount > 0 ? "#f5c542" : "#6d7b63";
+        c.strokeStyle = "#0b1410";
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(dx, dy - 4);
+        c.lineTo(dx + 4, dy);
+        c.lineTo(dx, dy + 4);
+        c.lineTo(dx - 4, dy);
+        c.closePath();
+        c.fill();
+        c.stroke();
+      } else {
+        c.fillStyle = deposit.amount > 0 ? "#d4ec8c" : "#6d7b63";
+        c.beginPath();
+        c.arc(dx, dy, 3, 0, Math.PI * 2);
+        c.fill();
+      }
     }
 
     for (const vp of map.vantagePoints ?? []) {
