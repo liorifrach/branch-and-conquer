@@ -20,16 +20,12 @@ import {
 } from "./rockets";
 import { drawRocketShot, ROCKET_LAUNCH_HEIGHT } from "./rocket-shot";
 import { drawGrenadeShot } from "./grenade-shot";
+import { TEAM_SHOT } from "./team-shot";
 import { SPLASH } from "@bac/content";
 
 const SHOT_LIFETIME = 8;
 /** Ticks a rifle tracer stays on screen (#493): long enough to follow. */
 const RIFLE_TRACER_TICKS = 6;
-/**
- * Shot colours by side (#493): the same blue and red as the health bars, so
- * a shot reads as "mine" or "the enemy's" like everything else.
- */
-const TEAM_SHOT = [0x89c9de, 0xf18c78] as const;
 const IMPACT_LIFETIME = 12;
 const DESTRUCTION_LIFETIME = 24;
 /** Ticks the interceptor's trail lingers and the downed plane's fireball lasts. */
@@ -227,7 +223,14 @@ export class EffectsRenderer {
         const fromX = start.x,
           fromY = start.y;
         if (artillery) {
-          drawArtilleryShot(g, { x: fromX, y: fromY }, { x, y }, age, reduced);
+          drawArtilleryShot(
+            g,
+            { x: fromX, y: fromY },
+            { x, y },
+            age,
+            reduced,
+            event.owner,
+          );
         } else if (rocket) {
           // The missile leaves the launcher on the soldier's shoulder. A shot
           // is first drawn one tick after it fires, so the flight starts there.
@@ -237,9 +240,17 @@ export class EffectsRenderer {
             { x, y },
             age - 1 + interpolation,
             reduced,
+            event.owner,
           );
         } else if (salvo) {
-          drawSalvoShot(g, { x: fromX, y: fromY }, { x, y }, age, reduced);
+          drawSalvoShot(
+            g,
+            { x: fromX, y: fromY },
+            { x, y },
+            age,
+            reduced,
+            event.owner,
+          );
           drawBlast(
             g,
             x,
@@ -265,7 +276,7 @@ export class EffectsRenderer {
           // that lingers, and a larger hit, so it reads apart from rifle fire.
           // The trail leaves from the end of the drawn barrel, when there is one.
           const fade = (SHOT_LIFETIME - age) / SHOT_LIFETIME;
-          g.lineStyle(4, event.owner === 0 ? 0x9fdcf7 : 0xf7a48f, 0.5 * fade);
+          g.lineStyle(4, TEAM_SHOT[event.owner], 0.6 * fade);
           g.lineBetween(fromX, fromY, x, y);
           g.lineStyle(1.5, 0xfffbe8, fade);
           g.lineBetween(fromX, fromY, x, y);
