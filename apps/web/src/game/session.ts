@@ -1,7 +1,13 @@
-import { createGame, observe, submitCommand } from "@bac/simulation";
+import {
+  commandCost,
+  createGame,
+  observe,
+  submitCommand,
+} from "@bac/simulation";
 import type { GameState, PlayerCommand } from "@bac/shared";
 import { sound } from "../audio";
 import { recordCommand } from "../diagnostics";
+import { matchSeed } from "./match-seed";
 export interface GameView {
   state: GameState;
   selected: number[];
@@ -11,9 +17,16 @@ export interface GameView {
   attackMode: boolean;
   patrolMode: boolean;
   message: string;
+  /**
+   * The match began as the tutorial (#182), with its unlimited money and
+   * passive opponent. It stays so for the whole run, through the tutorial's
+   * restart and "Keep playing this match", and keeps the result out of
+   * personal bests; only a new ordinary match clears it.
+   */
+  practice: boolean;
 }
 export const view: GameView = {
-  state: createGame(),
+  state: createGame(matchSeed()),
   selected: [],
   inspectingResult: false,
   paused: false,
@@ -21,6 +34,7 @@ export const view: GameView = {
   attackMode: false,
   patrolMode: false,
   message: "Select your headquarters to produce units.",
+  practice: false,
 };
 /**
  * What the player may see: the battlefield through their own exploration.
@@ -39,12 +53,15 @@ export function issue(command: PlayerCommand): boolean {
     playerId: 0 as const,
     tick: view.state.tick,
   };
+  // Priced before submitting: a repair's price depends on the damage now.
+  const spends = commandCost(view.state, command) > 0;
   const result = submitCommand(view.state, input);
   if (!result.ok) view.message = result.reason;
   else {
     recordCommand(input);
     view.message = "Order acknowledged.";
-    sound("order");
+    // The cash register for anything that spends credits; a beep otherwise.
+    sound(spends ? "purchase" : "order");
   }
   return result.ok;
 }

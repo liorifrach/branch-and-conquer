@@ -17,11 +17,13 @@ import {
   CAMOUFLAGE_GATHER_TICKS,
   CAMOUFLAGE_STOCK_LIMIT,
   CAMOUFLAGE_TICKS,
+  DRONE_HEALTH,
   TERRAIN_FOREST,
   tileCenter,
 } from "@bac/content";
 import type { Entity, GameState, PlayerId, UnitKind } from "@bac/shared";
 import { applyDamage } from "../../simulation/src/entities";
+import { entrant, tunnelGame } from "./tunnel-fixtures";
 
 /**
  * Open ground with only the two headquarters, no deposits, and one 2×2
@@ -316,6 +318,54 @@ describe("camouflage (#321)", () => {
       expect(red.health).toBeLessThan(red.maxHealth);
       expect(isCamouflaged(state, blue)).toBe(false);
       expect(sees(state, 1, blue)).toBe(true);
+    });
+
+    it("by firing at a strike drone", () => {
+      const state = forestField();
+      const blue = unit(state, "soldier", 0, 30, 14);
+      state.players[0].camouflage = 1;
+      camouflage(state, 0, [blue]);
+      step(state);
+      expect(isCamouflaged(state, blue)).toBe(true);
+      // A drone is not a unit, so only the shot can give the Sentinel away.
+      const drone = {
+        id: state.nextId++,
+        owner: 1 as const,
+        headquartersId: state.entities.find(
+          (e) => e.kind === "headquarters" && e.owner === 1,
+        )!.id,
+        x: blue.x + 2000,
+        y: blue.y,
+        tileX: 8,
+        tileY: 37,
+        health: DRONE_HEALTH,
+        launchTick: state.tick,
+      };
+      state.drones.push(drone);
+      step(state);
+      expect(drone.health).toBeLessThan(DRONE_HEALTH);
+      expect(isCamouflaged(state, blue)).toBe(false);
+    });
+
+    it("by firing inside a tunnel", () => {
+      const g = tunnelGame(),
+        blue = entrant(g, 0, 0),
+        red = entrant(g, 1, 1);
+      // Red holds fire, so Blue is never hit and only its own shot reveals it.
+      red.unit.nextAttack = Number.MAX_SAFE_INTEGER;
+      expect(submitCommand(g.s, blue.command).ok).toBe(true);
+      expect(submitCommand(g.s, red.command).ok).toBe(true);
+      blue.unit.camouflagedUntil = g.s.tick + 10_000;
+      let fired = false;
+      for (let t = 0; t < 200 && !fired; t++) {
+        step(g.s);
+        fired = red.unit.health < red.unit.maxHealth;
+        if (!fired) expect(isCamouflaged(g.s, blue.unit)).toBe(true);
+      }
+      expect(fired).toBe(true);
+      expect(blue.unit.tunnel).toBeDefined();
+      expect(blue.unit.health).toBe(blue.unit.maxHealth);
+      expect(isCamouflaged(g.s, blue.unit)).toBe(false);
     });
 
     it("by taking damage", () => {
