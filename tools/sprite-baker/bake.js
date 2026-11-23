@@ -24,6 +24,11 @@ import {
   mountBoonieHat,
   mountMachineGun,
 } from "./gunner-kit.js";
+import {
+  gripLauncher,
+  mountGrenadeBelt,
+  mountKnitCap,
+} from "./grenadier-kit.js";
 
 const SUPERSAMPLE = 4;
 /** Camera tilt above the ground. */
@@ -50,6 +55,8 @@ async function loadModel(frame) {
   if (frame.machineGun) mountMachineGun(model);
   if (frame.boonieHat) mountBoonieHat(model);
   if (frame.bandolier) mountBandolier(model);
+  if (frame.knitCap) mountKnitCap(model);
+  if (frame.grenadeBelt) mountGrenadeBelt(model);
   const materials = new Set();
   model.traverse((node) => {
     if (frame.hide?.includes(node.name)) node.visible = false;
@@ -98,6 +105,7 @@ async function loadModel(frame) {
     mixer.setTime(pose.time * clip.duration);
     model.updateMatrixWorld(true);
     if (frame.machineGun) holdGunLow(model);
+    if (frame.twoHanded) gripLauncher(model);
   }
   // Fit every frame against the same standing pose and foot anchor.
   if (frame.pose) setPose(frame.pose);

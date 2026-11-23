@@ -228,7 +228,7 @@ describe("rocket splash and the height between shooter and victim", () => {
     fireShot(s, heli, target);
     return {
       taken: neighbour.maxHealth - neighbour.health,
-      expected: splashOf(direct, 1 - level),
+      expected: splashOf(direct, 0),
       direct,
     };
   }
@@ -240,17 +240,13 @@ describe("rocket splash and the height between shooter and victim", () => {
       ["one tier downhill (+15%)", 0],
       ["two tiers downhill (+30%)", -1],
     ] as const)
-      it(`owner ${owner}: a neighbour ${label} takes the height-scaled share`, () => {
+      it(`owner ${owner}: a neighbour ${label} takes the same flat share (a flyer's shot has no height difference)`, () => {
         const hit = neighbourHit(owner, level);
         expect(hit.taken).toBe(hit.expected);
       });
 
-  it("scales by height in the right direction", () => {
-    const [level, uphill, down1, down2] = [1, 2, 0, -1].map(
-      (l) => neighbourHit(0, l).taken,
-    );
-    expect(uphill).toBeLessThan(level!);
-    expect(down1).toBeGreaterThan(level!);
-    expect(down2).toBeGreaterThan(down1!);
+  it("does not scale by height, because a flyer is above the terrain (#328 phase 2)", () => {
+    const taken = [1, 2, 0, -1].map((l) => neighbourHit(0, l).taken);
+    expect(new Set(taken).size).toBe(1);
   });
 });

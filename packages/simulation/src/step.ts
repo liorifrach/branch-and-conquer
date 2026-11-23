@@ -9,6 +9,7 @@ import { resolveMines } from "./systems/mines";
 import { resolveAirstrikes } from "./systems/airstrikes";
 import { resolveBaseBlasts } from "./systems/base-blast";
 import { resolveWrecks } from "./systems/crashes";
+import { separateFlyers } from "./systems/flight";
 import { resolveDrones } from "./systems/drones";
 import { resolveRepairs } from "./buildings/repair";
 import { maintainTunnels, updateTunnelUnit } from "./tunnels/transit";
@@ -43,6 +44,8 @@ export function step(state: GameState, observer?: DamageObserver): void {
         updateTunnelUnit(state, entity, observer);
       else updateUnit(state, entity, observer);
     }
+  // After every unit has moved: helicopters keep their distance (#328).
+  separateFlyers(state);
   resolveRepairs(state);
   resolveMines(state, observer);
   resolveAirstrikes(state, observer);

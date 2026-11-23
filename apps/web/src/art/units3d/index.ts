@@ -23,6 +23,8 @@ import machineGunner0 from "./machine-gunner-0.png";
 import machineGunner1 from "./machine-gunner-1.png";
 import rpgSoldier0 from "./rpg-soldier-0.png";
 import rpgSoldier1 from "./rpg-soldier-1.png";
+import grenadier0 from "./grenadier-0.png";
+import grenadier1 from "./grenadier-1.png";
 import gunboat0 from "./gunboat-0.png";
 import gunboat1 from "./gunboat-1.png";
 import port0 from "./port-0.png";
@@ -161,6 +163,18 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     standing: true,
     displaySize: 80,
     origin: { x: 0.5, y: 0.699 },
+    height: 37,
+  },
+  // The Sentinel's model as a broader Grenadier holding a grenade launcher in
+  // both hands (#192): a larger frame at the Sentinel's pixel density, so the
+  // launcher fits in every direction.
+  grenadier: {
+    urls: { 0: grenadier0, 1: grenadier1 },
+    frame: 136,
+    directional: true,
+    standing: true,
+    displaySize: 113,
+    origin: { x: 0.5, y: 0.641 },
     height: 37,
   },
   harvester: {

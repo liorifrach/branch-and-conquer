@@ -34,7 +34,7 @@ import { issueGroundOrder } from "./ground-order";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
 import { handlePatrolClick } from "./patrol";
-import { jumpToHeadquarters, returnToPreviousView } from "./view-return";
+import { goToHeadquarters, returnToPreviousView } from "./view-return";
 import {
   KeyPressGuard,
   selectArmyShortcutAllowed,
@@ -169,7 +169,7 @@ export class BattlefieldInput {
       // save a new bookmark. (As a Key, H already hides held-key repeats;
       // the repeat check keeps that if it stops being one.)
       if (event.repeat || !this.firstDelivery(event)) return;
-      jumpToHeadquarters(this.camera);
+      goToHeadquarters(this.camera);
     });
     this.scene.input.keyboard!.on("keydown-B", (event: KeyboardEvent) => {
       // Leave Ctrl/Cmd/Alt + B to the browser, as control groups do.
@@ -547,9 +547,16 @@ export class BattlefieldInput {
       p.event.shiftKey ||
       !handleCableCarClick(destination, units)
     ) {
-      const deposit = observed().map.deposits.find(
-        (d) => distance(d, destination) < 1600 && d.amount > 0,
-      );
+      // The nearest deposit under the click, so a salvage pile lying beside
+      // a crystal field can be chosen.
+      const deposit = observed()
+        .map.deposits.filter(
+          (d) => distance(d, destination) < 1600 && d.amount > 0,
+        )
+        .sort(
+          (a, b) =>
+            distance(a, destination) - distance(b, destination) || a.id - b.id,
+        )[0];
       const tileX = Math.floor(destination.x / TILE);
       const tileY = Math.floor(destination.y / TILE);
       if (
