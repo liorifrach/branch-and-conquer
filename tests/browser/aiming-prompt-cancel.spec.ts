@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { KEYBOARD_TEST_BUDGET, startMatch } from "./keyboard-match";
 
-// #507: Dig trench and Strike drone aiming end on their own when the selection
+// #507: Dig trench, Strike drone and Airstrike aiming end on their own when the selection
 // changes or the selected Sentinel dies. The status bar must then stop asking
 // for a target, as it does after Esc or a right click.
 
@@ -11,6 +11,9 @@ const TRENCH_CANCELLED = "Trench digging cancelled.";
 const DRONE_PROMPT =
   "Click explored ground to target the strike drone. Escape or right click cancels.";
 const DRONE_CANCELLED = "Strike drone cancelled.";
+const AIRSTRIKE_PROMPT =
+  "Click the center of the run. Escape or right click cancels.";
+const AIRSTRIKE_CANCELLED = "Airstrike cancelled.";
 
 /** Selects one starting Sentinel with a real click and returns its id. */
 async function selectOneSentinel(page: Page): Promise<number> {
@@ -79,6 +82,25 @@ test.describe("aiming prompts end with their mode (#507)", () => {
     // Ending the aim launched nothing.
     expect(
       await page.evaluate(() => window.__BAC__!.snapshot().state.drones.length),
+    ).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("selecting combat units while aiming an airstrike says it was cancelled", async ({
+    page,
+  }) => {
+    const errors = await startMatch(page);
+    await page.keyboard.press("KeyH");
+    await page.locator("#airstrike").click();
+    await expect(page.locator("#message")).toHaveText(AIRSTRIKE_PROMPT);
+    await page.getByRole("button", { name: "Select combat units" }).click();
+    await expect(page.locator("#airstrike")).toBeHidden();
+    await expect(page.locator("#message")).toHaveText(AIRSTRIKE_CANCELLED);
+    // Ending the aim called in nothing.
+    expect(
+      await page.evaluate(
+        () => window.__BAC__!.snapshot().state.airstrikes.length,
+      ),
     ).toBe(0);
     expect(errors).toEqual([]);
   });
