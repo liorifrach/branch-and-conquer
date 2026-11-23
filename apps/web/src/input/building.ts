@@ -3,6 +3,8 @@ import { DEFINITIONS } from "@bac/content";
 
 /** What the status line says while a site is chosen. */
 function siteHint(kind: ConstructibleKind): string {
+  if (kind === "refinery")
+    return "Choose explored ground near active crystals. Escape or right click cancels.";
   return kind === "port"
     ? "Choose a site for the Port on a river bank. Escape or right click cancels."
     : `Choose a site for the ${DEFINITIONS[kind].name} near your headquarters. Escape or right click cancels.`;
@@ -53,6 +55,7 @@ export function togglePlacement(kind: ConstructibleKind): void {
     return;
   }
   enterTargeting("placement");
+  hover = undefined;
   placing = kind;
   view.message = siteHint(kind);
 }
