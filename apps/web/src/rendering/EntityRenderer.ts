@@ -24,6 +24,7 @@ import { drawHealAura, drawHealerBadge } from "./heal-aura";
 import { drawBattlefieldTeamMarker } from "./team-markers";
 import { settings } from "../settings";
 import { orient } from "./orientation";
+import { drawIronDomeEffects } from "./iron-dome";
 import { drawRotorWash, FallingWrecks, HelicopterRotors } from "./helicopter";
 import { drawPortPier } from "./port";
 
@@ -203,6 +204,7 @@ export class EntityRenderer {
       drawHealAura(ground, state, entity, x, y, interpolation);
       drawHealerBadge(g, entity, x, renderY - (sheet ? sheet.height : 20));
       drawBarrel(g, entity, x, renderY, state.tick);
+      drawIronDomeEffects(g, entity, x, renderY, state.tick);
       drawConstruction(
         g,
         entity,
