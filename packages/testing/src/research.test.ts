@@ -145,6 +145,7 @@ describe("Sentinel Weapons research", () => {
   it("retains the frozen Sentinel upgrade alongside Production Efficiency", () => {
     expect(UPGRADE_KINDS).toEqual([
       "sentinel-weapons",
+      "fortification",
       "production-efficiency",
     ]);
     expect(UPGRADES["sentinel-weapons"]).toMatchObject({

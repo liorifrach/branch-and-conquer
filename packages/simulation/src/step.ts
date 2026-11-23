@@ -2,6 +2,7 @@ import type { DamageObserver } from "./entities";
 import type { GameState } from "@bac/shared";
 import { applyCommand } from "./commands/apply-command";
 import { isProducer } from "./commands/producers";
+import { resolveFortification } from "./systems/fortification";
 import { production } from "./systems/production";
 import { updateUnit } from "./systems/units";
 import { resolveOutcome } from "./systems/outcome";
@@ -28,6 +29,7 @@ export function step(state: GameState, observer?: DamageObserver): void {
   const ready = state.commands.filter((c) => c.tick <= state.tick);
   state.commands = state.commands.filter((c) => c.tick > state.tick);
   for (const command of ready) applyCommand(state, command);
+  resolveFortification(state);
   if (state.tunnels.length) maintainTunnels(state, true);
   for (const producer of state.entities.filter(isProducer))
     production(state, producer);

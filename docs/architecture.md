@@ -226,3 +226,7 @@ The battlefield shows a short event feed above the Headquarters button (`game/ev
 You can introduce new mechanics, split responsibilities, replace algorithms, and change shared interfaces. Coordinate changes with affected contributors and update consumers and regression coverage in the same PR. Document a new architectural decision under `docs/decisions/` when it changes how other contributors should build on the system.
 
 For authoritative behavior, add headless scenarios. For presentation and input, validate the browser flow and inspect the game. See [testing](testing.md) and [contributing](../CONTRIBUTING.md).
+
+## Headquarters Fortification
+
+Fortification research costs 300 credits and takes 600 ticks. A living headquarters gains 600 maximum and current health once before combat on its completion tick, preserving absolute missing health. A damaged 1000/2400 HQ becomes 1600/3000. An optional per-entity applied flag preserves exact continuation and prevents repeat gains. Restore validates the flag against research timing and the fortified maximum. Legacy snapshots have no Fortification research or applied flag. The damaged-health policy and balance values are a proposed trial recorded on #369 for maintainer agreement.

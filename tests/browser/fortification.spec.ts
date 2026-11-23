@@ -1,0 +1,59 @@
+import { expect, test } from "@playwright/test";
+test("native damaged headquarters Fortification and restart", async ({
+  page,
+}, info) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await page.evaluate(async () => {
+    const url = performance
+      .getEntriesByType("resource")
+      .map((e) => e.name)
+      .reverse()
+      .find((n) => new URL(n).pathname.endsWith("/src/game/session.ts"))!;
+    const { view } = await import(/* @vite-ignore */ url);
+    view.state.entities.find(
+      (e: { kind: string; owner: number }) =>
+        e.kind === "headquarters" && e.owner === 0,
+    ).health = 1000;
+  });
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  const at = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  await page.mouse.click(at.x, at.y);
+  const button = page.locator("#research-fortification");
+  await expect(button).toBeEnabled();
+  await button.click();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  const ready = await page.evaluate(
+    () => window.__BAC__!.snapshot().state.players[0].upgrades.fortification!,
+  );
+  const tick = await page.evaluate(() => window.__BAC__!.snapshot().state.tick);
+  await page.evaluate(
+    (n) => window.__BAC__!.advance(n),
+    Math.max(1, ready - tick + 1),
+  );
+  const hq = await page.evaluate(() =>
+    window
+      .__BAC__!.snapshot()
+      .state.entities.find((e) => e.kind === "headquarters" && e.owner === 0)!,
+  );
+  expect(hq.health).toBe(1600);
+  expect(hq.maxHealth).toBe(3000);
+  await expect(page.locator("#research-fortification-status")).toHaveText(
+    "Researched",
+  );
+  await expect(page.locator("#health-value")).toHaveText("1600 / 3000");
+  await page.screenshot({ path: info.outputPath("fortified-hq.png") });
+  await page.locator("#restart-match").click();
+  await page.locator("#restart-match").press("Enter");
+  expect(
+    await page.evaluate(
+      () =>
+        window
+          .__BAC__!.snapshot()
+          .state.entities.find(
+            (e) => e.kind === "headquarters" && e.owner === 0,
+          )!.maxHealth,
+    ),
+  ).toBe(2400);
+});

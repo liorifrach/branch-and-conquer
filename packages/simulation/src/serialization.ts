@@ -14,6 +14,7 @@ import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
 import { DEFINITIONS, isBattlefieldId, TRENCH_LIMIT } from "@bac/content";
 import { restoreTunnels } from "./tunnels/snapshots";
+import { restoreFortification } from "./systems/fortification";
 import { restoreResearch } from "./research";
 import { restoreCableCar } from "./systems/cable-car";
 import { restoreBaseBlasts } from "./systems/base-blast";
@@ -283,6 +284,7 @@ export function restore(snapshot: string): GameState {
   )
     throw new Error("Invalid explored tiles");
   restoreResearch(state);
+  restoreFortification(state);
   restoreBaseBlasts(state);
   restoreDrones(state);
   restoreSurvival(state);

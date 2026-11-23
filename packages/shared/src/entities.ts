@@ -164,6 +164,8 @@ export interface Production {
 }
 
 export interface Entity extends Point {
+  /** The one-time Fortification health increase has been applied. */
+  fortificationApplied?: true;
   /** Absent on the surface; serializable underground position and destination. */
   tunnel?: TunnelTransit;
   id: number;
