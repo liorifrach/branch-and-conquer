@@ -30,6 +30,7 @@ import { planEnemyClick } from "./attack-orders";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
 import { selectArmy, selectedUnits, stopSelected } from "./selection";
+import { toggleSelectedUnit } from "./selection-toggle";
 import { issueGroundOrder } from "./ground-order";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
@@ -71,7 +72,11 @@ export class BattlefieldInput {
   } | null = null;
   box: { x: number; y: number; width: number; height: number } | null = null;
   marker: { x: number; y: number; tick: number } | null = null;
-  private lastUnitClick: { id: number; time: number } | null = null;
+  private lastUnitClick: {
+    id: number;
+    time: number;
+    shifted: boolean;
+  } | null = null;
   private pointerClient: { x: number; y: number } | undefined;
   private readonly placementMatrix =
     new Phaser.GameObjects.Components.TransformMatrix();
@@ -436,6 +441,7 @@ export class BattlefieldInput {
           isUnit(target) &&
           previousClick !== null &&
           previousClick.id === target.id &&
+          previousClick.shifted === p.event.shiftKey &&
           now - previousClick.time <= DOUBLE_CLICK_MS;
         if (isDoubleClick) {
           const camView = this.scene.cameras.main.worldView;
@@ -458,10 +464,12 @@ export class BattlefieldInput {
               : [target.id];
         } else {
           view.selected = p.event.shiftKey
-            ? [...new Set([...view.selected, target.id])]
+            ? isUnit(target)
+              ? toggleSelectedUnit(view.selected, target.id)
+              : [...new Set([...view.selected, target.id])]
             : [target.id];
           this.lastUnitClick = isUnit(target)
-            ? { id: target.id, time: now }
+            ? { id: target.id, time: now, shifted: p.event.shiftKey }
             : null;
         }
         sound("order");

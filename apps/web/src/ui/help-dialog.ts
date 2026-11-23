@@ -44,7 +44,7 @@ export function helpDialog(): string {
       <dl id="manual-controls">
       <dt>Left click / drag</dt><dd>Select one / many units</dd>
       <dt>Double-click unit</dt><dd>Select all visible units of the same type</dd>
-      <dt>Shift + select</dt><dd>Add units to your selection</dd>
+      <dt>Shift + select</dt><dd>Add or remove individual units (Shift-drag still adds units)</dd>
       <dt>Tank</dt><dd>A heavy armored unit. It costs more and takes longer to build than a Sentinel, but hits harder.</dd>
       <dt>Dig trench</dt><dd>Select one Sentinel to dig a sandbagged trench on its tile or an open tile within 2 tiles for 60 credits (up to 8 per team). Friendly infantry can enter trenches for 35% damage reduction, while enemy units and vehicles are blocked and must route around. Right click or Escape cancels targeting.</dd>
       <dt>Bulldozer + right click rock / C</dt><dd>Clear a loose rock into open ground over 3 seconds. Copper Spring cliffs are permanent.</dd>
