@@ -26,7 +26,7 @@ import { matchRecorder } from "../replay/record";
 /** Largest synthetic advance in one call: ten minutes of game time. */
 export const MAX_STEP_TICKS = 10 * 60 * TICKS_PER_SECOND;
 /** Longest a frame spends jumping through a replay before drawing again. */
-const SEEK_BUDGET_MS = 12;
+const SEEK_BUDGET_MS = 40;
 
 export interface StepResult {
   advanced: number;

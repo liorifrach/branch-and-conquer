@@ -74,7 +74,8 @@ export function bindReplay(battle: BattleScene): void {
   // start a jump for every value it passes.
   seek.addEventListener("pointerdown", () => (dragging = true));
   seek.addEventListener("input", () => {
-    $("replay-time").textContent = `${formatMatchTime(Number(seek.value))} / ${formatMatchTime(view.replay?.length ?? 0)}`;
+    $("replay-time").textContent =
+      `${formatMatchTime(Number(seek.value))} / ${formatMatchTime(view.replay?.length ?? 0)}`;
   });
   seek.addEventListener("change", () => {
     dragging = false;

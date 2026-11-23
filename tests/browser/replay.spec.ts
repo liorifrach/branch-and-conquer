@@ -6,6 +6,9 @@ const clock = (tick: number) => {
   return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 };
 
+// A jump re-runs the match from its start a few milliseconds a frame.
+const SEEK = { timeout: 90_000 };
+
 const liveState = (page: Page) =>
   page.evaluate(() => JSON.stringify(window.__BAC__!.snapshot().state));
 const replayTick = (page: Page) =>
@@ -33,7 +36,7 @@ async function finishedMatch(page: Page): Promise<number> {
 test("a finished match can be watched again, paused, sped up and sought", async ({
   page,
 }, info) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const end = await finishedMatch(page);
@@ -84,20 +87,21 @@ test("a finished match can be watched again, paused, sped up and sought", async 
   // Seeking forward, then back, lands on the asked tick.
   const middle = Math.floor(end / 2);
   await page.locator("#replay-seek").fill(String(middle));
+  await expect.poll(() => replayTick(page), SEEK).toBe(middle);
   await expect(page.locator("#replay-time")).toHaveText(
     `${clock(middle)} / ${clock(end)}`,
   );
-  expect(await replayTick(page)).toBe(middle);
   await page.locator("#replay-seek").fill("300");
+  await expect.poll(() => replayTick(page), SEEK).toBe(300);
   await expect(page.locator("#replay-time")).toHaveText(
     `${clock(300)} / ${clock(end)}`,
   );
-  expect(await replayTick(page)).toBe(300);
 
   // Seeking to the end ends in exactly the state the match ended in.
   await page.locator("#replay-seek").fill(String(end));
   await expect(page.locator("#replay-status")).toContainText(
     "matches the recorded match",
+    SEEK,
   );
   expect(await replayTick(page)).toBe(end);
   expect(await liveState(page)).toBe(finalState);

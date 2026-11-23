@@ -50,8 +50,7 @@ export class MatchPanel {
       !paused || !view.started || state.outcome !== "playing" || !!view.replay;
     $("paused-banner").hidden = bannerHidden;
     if (bannerHidden) disarmRestart();
-    $("pause").innerHTML =
-      `${paused ? "Resume" : "Pause"} <kbd>SPACE</kbd>`;
+    $("pause").innerHTML = `${paused ? "Resume" : "Pause"} <kbd>SPACE</kbd>`;
     $("message").textContent = view.patrolMode
       ? "Click the far end of the patrol route. Esc cancels."
       : view.attackMode

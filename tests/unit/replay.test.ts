@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { SkirmishOpponent } from "../../packages/computer-ai/src/index";
-import type { GameCommand } from "../../packages/shared/src/index";
+import {
+  SkirmishOpponent,
+  SurvivalOpponent,
+} from "../../packages/computer-ai/src/index";
+import type {
+  BattlefieldId,
+  Difficulty,
+  GameCommand,
+  GameMode,
+} from "../../packages/shared/src/index";
 import {
   createGame,
   hashState,
@@ -46,10 +54,16 @@ const PROBES = [300, 700, TICKS];
  * a recorder, and keeps what a replay needs. A real match ends far too late
  * for a unit test, so the record ends where this capture stops.
  */
-function capture() {
-  const state = createGame(SEED, "verdant-divide", "skirmish", "normal");
+function capture(
+  seed = SEED,
+  battlefield: BattlefieldId = "verdant-divide",
+  mode: GameMode = "skirmish",
+  difficulty: Difficulty = "normal",
+) {
+  const state = createGame(seed, battlefield, mode, difficulty);
   const blue = new SkirmishOpponent();
-  const red = new SkirmishOpponent();
+  const red =
+    mode === "survival" ? new SurvivalOpponent() : new SkirmishOpponent();
   const commands: ReplayRecord["commands"] = [];
   const checkpoints: ReplayRecord["checkpoints"] = [];
   const probes = new Map<number, string>();
@@ -69,10 +83,10 @@ function capture() {
   const record: ReplayRecord = {
     formatVersion: 1,
     build: "test",
-    seed: SEED,
-    battlefield: "verdant-divide",
-    mode: "skirmish",
-    difficulty: "normal",
+    seed,
+    battlefield,
+    mode,
+    difficulty,
     commands,
     checkpoints,
     endTick: state.tick,
@@ -159,6 +173,21 @@ describe("the match recorder", () => {
 });
 
 describe("the replayer", () => {
+  test.each([
+    ["Copper Spring on hard", 7, "copper-spring", "skirmish", "hard"],
+    ["Survival", 11, "verdant-divide", "survival", "normal"],
+  ] as const)(
+    "rebuilds %s from the record alone",
+    (_name, seed, battlefield, mode, difficulty) => {
+      const other = capture(seed, battlefield, mode, difficulty).record;
+      expect(other.commands.length).toBeGreaterThan(5);
+      const replayer = new Replayer(other);
+      playToEnd(replayer);
+      expect(replayer.verified).toBe(true);
+      expect(hashState(replayer.state)).toBe(other.endHash);
+    },
+  );
+
   test("rebuilds the match from the record alone", () => {
     expect(record.commands.length).toBeGreaterThan(20);
     const replayer = new Replayer(record);
