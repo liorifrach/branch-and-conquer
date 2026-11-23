@@ -49,6 +49,17 @@ export interface ResourceDeposit extends Point {
   amount: number;
   /** Explicit yield tier (#300); omitted in legacy snapshots defaults to `"standard"`. */
   tier?: DepositTier;
+  /**
+   * A salvage pile: the cargo a Harvester was carrying when it was destroyed.
+   * Collected like any deposit, but only on an explicit harvest order, and
+   * removed once empty. Absent on the map's own crystal fields.
+   */
+  salvage?: true;
+  /**
+   * Remaining credit value stored in a salvage pile that came from rich or mixed
+   * cargo (#300 + #371). Omitted on standard-value piles and map crystal fields.
+   */
+  creditValue?: number;
 }
 
 export interface VantagePoint extends Point {

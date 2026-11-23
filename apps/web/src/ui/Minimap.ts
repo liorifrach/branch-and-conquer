@@ -229,11 +229,22 @@ export class Minimap {
     }
 
     for (const deposit of map.deposits) {
+      if (deposit.salvage) {
+        // A salvage pile: an amber square, unlike a field's green dot or rich violet diamond.
+        const x = deposit.x * toMini,
+          y = deposit.y * toMini;
+        c.fillStyle = "#d9a441";
+        c.fillRect(x - 2.5, y - 2.5, 5, 5);
+        c.strokeStyle = "#2a2014";
+        c.lineWidth = 1;
+        c.strokeRect(x - 2.5, y - 2.5, 5, 5);
+        continue;
+      }
       const dx = deposit.x * toMini;
       const dy = deposit.y * toMini;
       if (deposit.tier === "rich") {
-        // Gold diamond distinguishes rich crystal fields by both shape and color (#300).
-        c.fillStyle = deposit.amount > 0 ? "#f5c542" : "#6d7b63";
+        // Violet diamond distinguishes rich crystal fields by both shape and color (#300).
+        c.fillStyle = deposit.amount > 0 ? "#c084fc" : "#6d7b63";
         c.strokeStyle = "#0b1410";
         c.lineWidth = 1;
         c.beginPath();

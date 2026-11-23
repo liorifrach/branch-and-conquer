@@ -439,4 +439,60 @@ describe("Rich distant crystal fields (#300)", () => {
       expect(seenRich?.tier).toBe("rich");
     },
   );
+
+  it.each([0, 1] as const)(
+    "preserves rich and mixed credit value when a destroyed Harvester drops a salvage pile (owner %i)",
+    (owner: PlayerId) => {
+      const state = emptyMatch("alpine-spring");
+      const hq = headquarters(state, owner)!;
+      const startCredits = state.players[owner].credits;
+
+      // Destroy a Harvester carrying a mixed load (50 standard + 50 rich = 125 cr) near HQ.
+      const doomed = spawnHarvesterAt(state, owner, hq.rally.x, hq.rally.y);
+      doomed.cargo = 100;
+      doomed.cargoValue = 125;
+      doomed.health = 0;
+      step(state);
+
+      const pile = state.map.deposits.find((d) => d.salvage);
+      expect(pile).toBeDefined();
+      expect(pile?.amount).toBe(100);
+      expect(pile?.creditValue).toBe(125);
+
+      // Corrupt salvage creditValue is rejected on restore.
+      const bad = JSON.parse(serialize(state));
+      const badPile = bad.map.deposits.find(
+        (d: { salvage?: boolean }) => d.salvage,
+      );
+      badPile.creditValue = 999;
+      expect(() => restore(JSON.stringify(bad))).toThrow(
+        "Invalid salvage credit value in snapshot",
+      );
+
+      // A second Harvester collects the entire salvage pile and delivers exact 125 credits.
+      const collector = spawnHarvesterAt(state, owner, pile!.x, pile!.y);
+      expect(
+        submitCommand(state, {
+          type: "harvest",
+          playerId: owner,
+          tick: state.tick,
+          entityIds: [collector.id],
+          depositId: pile!.id,
+        }),
+      ).toEqual({ ok: true });
+
+      advance(state, (100 / HARVEST_AMOUNT) * HARVEST_TICKS);
+      expect(collector.cargo).toBe(100);
+      expect(carriedCreditValue(collector)).toBe(125);
+
+      for (
+        let t = 0;
+        t < 200 && state.players[owner].credits === startCredits;
+        t++
+      ) {
+        step(state);
+      }
+      expect(state.players[owner].credits - startCredits).toBe(125);
+    },
+  );
 });

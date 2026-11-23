@@ -151,16 +151,21 @@ const fail = (reason: string): LoadResult => ({ ok: false, reason });
 
 /**
  * The saved battlefield is the real one: same size, terrain, elevation,
- * vantage points, supply-site catalogue and deposit positions. Two things
+ * vantage points, supply-site catalogue and deposit positions. Three things
  * legitimately change during play. What a deposit still holds is only
- * bounded by what it started with, and a Bulldozer turns a clearable
- * obstacle tile into open ground (`systems/clearing.ts`), so a tile may
- * differ from the fresh map only in that one way.
+ * bounded by what it started with, a Bulldozer turns a clearable obstacle
+ * tile into open ground (`systems/clearing.ts`), so a tile may differ from
+ * the fresh map only in that one way, and a destroyed loaded Harvester adds a
+ * salvage pile (`systems/outcome.ts`).
  */
 function sameLayout(state: GameState, fresh: GameState): boolean {
   const a = state.map,
     b = fresh.map;
   const clearable = a.id !== "copper-spring";
+  // Salvage piles (#136) are added during play where a loaded Harvester is
+  // destroyed; restore has already checked each one (`restoreSalvagePiles`).
+  // The map's own crystal fields keep their order and positions.
+  const fields = a.deposits.filter((d) => !d.salvage);
   return (
     a.width === b.width &&
     a.height === b.height &&
@@ -173,8 +178,8 @@ function sameLayout(state: GameState, fresh: GameState): boolean {
     JSON.stringify(a.elevation) === JSON.stringify(b.elevation) &&
     JSON.stringify(a.vantagePoints) === JSON.stringify(b.vantagePoints) &&
     JSON.stringify(a.supplySites) === JSON.stringify(b.supplySites) &&
-    a.deposits.length === b.deposits.length &&
-    a.deposits.every((deposit, i) => {
+    fields.length === b.deposits.length &&
+    fields.every((deposit, i) => {
       const start = b.deposits[i]!;
       return (
         deposit.id === start.id &&
@@ -182,7 +187,11 @@ function sameLayout(state: GameState, fresh: GameState): boolean {
         deposit.y === start.y &&
         depositTierOf(deposit) === depositTierOf(start) &&
         isInt(deposit.amount) &&
-        deposit.amount <= start.amount
+        deposit.amount <= start.amount &&
+        (deposit.creditValue === undefined ||
+          (isInt(deposit.creditValue) &&
+            deposit.creditValue >= deposit.amount &&
+            deposit.creditValue <= crystalCreditValue(deposit.amount, "rich")))
       );
     })
   );

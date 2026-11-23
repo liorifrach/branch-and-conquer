@@ -38,7 +38,7 @@ export class HarvesterCargo {
       return;
     }
     const richCargo = carriedCreditValue(vehicle) > vehicle.cargo;
-    g.fillStyle(richCargo ? 0xf5c542 : 0xd9e895);
+    g.fillStyle(richCargo ? 0xc084fc : 0xd9e895);
     g.fillRect(x - 12, y + 23, (24 * vehicle.cargo) / capacity, 2);
     if (!image) {
       image = this.scene.add
@@ -46,7 +46,7 @@ export class HarvesterCargo {
         .setOrigin(0.5, 0.75);
       this.loads.set(vehicle.id, image);
     }
-    if (richCargo) image.setTint(0xffc84a);
+    if (richCargo) image.setTint(0xc084fc);
     else image.clearTint();
     image
       .setVisible(true)

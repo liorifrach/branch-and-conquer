@@ -42,8 +42,9 @@ export function harvesting(state: GameState, entity: Entity): void {
     (d) => d.id === order.depositId && d.amount > 0,
   );
   if (!deposit) {
+    // Salvage piles are only collected on an explicit order.
     deposit = state.map.deposits
-      .filter((d) => d.amount > 0)
+      .filter((d) => d.amount > 0 && !d.salvage)
       .sort(
         (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
       )[0];
@@ -65,9 +66,22 @@ export function harvesting(state: GameState, entity: Entity): void {
         capacity - entity.cargo,
       );
       const prevValue = carriedCreditValue(entity);
+      let earned: number;
+      if (deposit.creditValue !== undefined) {
+        earned =
+          amount >= deposit.amount
+            ? deposit.creditValue
+            : Math.floor(
+                (deposit.creditValue * amount +
+                  Math.floor(deposit.amount / 2)) /
+                  deposit.amount,
+              );
+        deposit.creditValue -= earned;
+      } else {
+        earned = crystalCreditValue(amount, depositTierOf(deposit));
+      }
       entity.cargo += amount;
-      entity.cargoValue =
-        prevValue + crystalCreditValue(amount, depositTierOf(deposit));
+      entity.cargoValue = prevValue + earned;
       deposit.amount -= amount;
       entity.harvestProgress = 0;
       event(state, "crystal-pickup", entity, deposit);

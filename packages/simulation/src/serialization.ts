@@ -85,6 +85,40 @@ function restoreProductionIds(state: GameState): void {
 }
 
 /**
+ * Salvage piles (#136) are the only deposits a match adds to its map. A pile
+ * must be marked exactly `true`, hold a positive whole amount, lie on the map
+ * and carry an id that the entity counter has already issued and that no other
+ * deposit uses, so a harvest order can never mean two deposits and a later
+ * `nextId++` can never issue the same id again. Crystal fields are unchanged.
+ */
+function restoreSalvagePiles(state: GameState): void {
+  const deposits: unknown = state.map.deposits;
+  if (!Array.isArray(deposits)) throw new Error("Invalid salvage pile");
+  for (const deposit of state.map.deposits) {
+    if (!deposit || typeof deposit !== "object")
+      throw new Error("Invalid salvage pile");
+    if (!Object.hasOwn(deposit, "salvage")) continue;
+    if (
+      deposit.salvage !== true ||
+      !Number.isSafeInteger(deposit.amount) ||
+      deposit.amount <= 0 ||
+      !Number.isSafeInteger(state.nextId) ||
+      !Number.isSafeInteger(deposit.id) ||
+      deposit.id <= 0 ||
+      deposit.id >= state.nextId ||
+      state.map.deposits.filter((d) => d.id === deposit.id).length !== 1 ||
+      !Number.isFinite(deposit.x) ||
+      !Number.isFinite(deposit.y) ||
+      deposit.x < 0 ||
+      deposit.y < 0 ||
+      deposit.x >= state.map.width * TILE ||
+      deposit.y >= state.map.height * TILE
+    )
+      throw new Error("Invalid salvage pile");
+  }
+}
+
+/**
  * Snapshots made before #278 store no price: every item was charged its base
  * cost then. A present price must be one the rules could have charged.
  */
@@ -154,6 +188,16 @@ export function restore(snapshot: string): GameState {
       !isDepositTier(deposit.tier)
     )
       throw new Error("Invalid deposit tier in snapshot");
+    if (
+      deposit &&
+      typeof deposit === "object" &&
+      Object.hasOwn(deposit, "creditValue") &&
+      deposit.creditValue !== undefined &&
+      (!Number.isSafeInteger(deposit.creditValue) ||
+        deposit.creditValue < deposit.amount ||
+        deposit.creditValue > crystalCreditValue(deposit.amount, "rich"))
+    )
+      throw new Error("Invalid salvage credit value in snapshot");
   }
   // Version 1 snapshots made before opponent difficulty existed default to Normal.
   // A present value must be a valid difficulty; anything else is corrupt.
@@ -266,6 +310,7 @@ export function restore(snapshot: string): GameState {
       state.map.vantagePoints.length
   )
     throw new Error("Invalid vantage points");
+  restoreSalvagePiles(state);
   // Older saves allowed hidden mines inside this public construction zone.
   state.mines = state.mines.filter(
     (mine) => !inVantageBuildRadius(state, mine.tileX, mine.tileY),
