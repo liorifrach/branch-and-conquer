@@ -13,6 +13,9 @@ import {
   HARVEST_CAPACITY,
   HARVEST_TICKS,
   isHarvester,
+  REFINERY_RADIUS_TILES,
+  TUNNEL_BUILD_TICKS_PER_TILE,
+  TUNNEL_TILE_COST,
 } from "../../packages/content/src";
 import {
   TICKS_PER_SECOND,
@@ -101,12 +104,21 @@ test("lists every troop and building with stats taken from the game data", async
     expect(details).toContain(`Sight${decimal(def.vision / TILE)} tiles`);
     if (def.shield > 0) expect(headline).toContain(`Shield${def.shield}`);
     else expect(headline).not.toContain("Shield");
-    // Harvest units escalate in price (#278), so their headline is the base.
-    if (def.cost > 0)
+    if (kind === "tunnel-entrance") {
+      expect(headline).toContain(
+        `Cost${TUNNEL_TILE_COST} credits / underground block`,
+      );
+      expect(details).toContain(
+        `Build time${decimal(TUNNEL_BUILD_TICKS_PER_TILE / TICKS_PER_SECOND)} s / underground block`,
+      );
+    } else if (def.cost > 0) {
+      // Harvest units escalate in price (#278), so their headline is the base.
       expect(headline).toContain(
         `${isHarvester(kind as EntityKind) ? "Base cost" : "Cost"}◆ ${def.cost}`,
       );
-    else expect(text).not.toContain("Cost");
+    } else {
+      expect(headline).not.toContain("Cost");
+    }
     if (def.behavior === "intercept") {
       expect(headline).not.toContain("No attack");
       expect(headline).toContain(
@@ -151,7 +163,7 @@ test("lists every troop and building with stats taken from the game data", async
         `Gather rate${decimal((HARVEST_AMOUNT * TICKS_PER_SECOND) / HARVEST_TICKS)}/s`,
       );
       // It explains that travel and delivery are not in the gather rate.
-      expect(text).toContain("Travel and delivery");
+      expect(text).toContain("Travel to the nearest reachable drop-off");
     }
     if (def.category === "building") {
       // Every building shows the square of tiles it blocks.
@@ -162,7 +174,10 @@ test("lists every troop and building with stats taken from the game data", async
     } else {
       expect(text).not.toContain("Footprint");
     }
-    if ((CONSTRUCTIBLE_KINDS as string[]).includes(kind)) {
+    if (kind === "refinery") {
+      expect(details).toContain(`Deposit radius${REFINERY_RADIUS_TILES} tiles`);
+      expect(text).toContain("deposit runs dry");
+    } else if ((CONSTRUCTIBLE_KINDS as string[]).includes(kind)) {
       // Buildings players place say how far from the headquarters they go:
       // a Port reaches farther, to find a river bank (#312).
       const radius = buildRadius(kind as keyof typeof DEFINITIONS);
@@ -237,7 +252,7 @@ test("shows one piece's health and hit damage in the match and clears them for a
   await expect(page.locator("#place-mine")).toBeVisible();
   await expect(page.locator("#produce-soldier")).toHaveAttribute(
     "title",
-    `Produce Sentinel · Max health: ${DEFINITIONS.soldier.health} · Base damage per shot: ${DEFINITIONS.soldier.damage} · Mine damage: ${MINE_DAMAGE}`,
+    `Produce Sentinel · ${DEFINITIONS.soldier.buildTicks / TICKS_PER_SECOND} sec training · Max health: ${DEFINITIONS.soldier.health} · Base damage per shot: ${DEFINITIONS.soldier.damage} · Mine damage: ${MINE_DAMAGE}`,
   );
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
