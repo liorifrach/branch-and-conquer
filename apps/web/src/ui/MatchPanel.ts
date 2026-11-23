@@ -15,6 +15,7 @@ import { showResult } from "./result-screen";
 import { updateIdleHarvestersButton } from "./idle-harvesters-button";
 import { disarmRestart } from "./restart-confirmation";
 import { updateSurvivalHud } from "./survival";
+import { settleSavedGame } from "./saved-game-ui";
 export class MatchPanel {
   private map: Battlefield | null = null;
   update(state: GameState, units: Entity[]): void {
@@ -48,6 +49,8 @@ export class MatchPanel {
       !view.paused || !view.started || state.outcome !== "playing";
     $("paused-banner").hidden = bannerHidden;
     if (bannerHidden) disarmRestart();
+    // The tutorial's director lives outside the saved state (#147).
+    $("pause-save").hidden = view.practice;
     $("pause").innerHTML =
       `${view.paused ? "Resume" : "Pause"} <kbd>SPACE</kbd>`;
     $("message").textContent = view.patrolMode
@@ -55,6 +58,9 @@ export class MatchPanel {
       : view.attackMode
         ? "Attack move: click a destination on the battlefield."
         : view.message;
-    if (state.outcome !== "playing") showResult(state);
+    if (state.outcome !== "playing") {
+      settleSavedGame();
+      showResult(state);
+    }
   }
 }
