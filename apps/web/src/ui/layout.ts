@@ -46,7 +46,7 @@ export function mountLayout(root: HTMLElement): void {
       <div class="battlefield-actions">
         ${eventFeedSection()}
         <button id="return-to-results" class="small-button" type="button" title="Return to results (Escape)" hidden>Return to results</button>
-        <button class="map-home" id="home" title="Focus headquarters (H)" disabled>⌖ <span>Headquarters</span> <kbd>H</kbd></button>
+        <button class="map-home" id="home" title="Select and focus headquarters (H)" disabled>⌖ <span>Headquarters</span> <kbd>H</kbd></button>
       </div>
       ${controlGroupBar()}
       ${tutorialCard()}
