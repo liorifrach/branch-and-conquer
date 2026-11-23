@@ -6,14 +6,25 @@ import { pointExplored } from "../observation";
 import { distance, other } from "../geometry";
 import { effectiveAttackRange } from "../topography";
 
-/** Where an airstrike's plane is `age` ticks after it entered the map. */
+/**
+ * Where an airstrike's plane is `age` ticks after it entered the map, on the
+ * integer grid positions use (1,000 units per tile).
+ *
+ * The plane moves one column per six ticks, so its exact x is a multiple of a
+ * third of a unit. Rounding rule, used by the range check and the recorded
+ * interception event alike: red's x is the exact x rounded to the nearest
+ * unit (a third is never a tie), and blue's x is the mirror of red's at the
+ * same age (`map width * TILE - red's x`), so the two sides are exact mirror
+ * images. The renderer does not use this: it interpolates the exact column.
+ */
 export function strikePlanePoint(
   state: GameState,
   strike: AirstrikeFlight,
   age: number,
 ): Point {
+  const red = Math.round(aircraftColumn(0, state.map.width, age) * TILE);
   return {
-    x: aircraftColumn(strike.owner, state.map.width, age) * TILE,
+    x: strike.owner === 0 ? red : state.map.width * TILE - red,
     y: (strike.tileY + 0.5) * TILE,
   };
 }
