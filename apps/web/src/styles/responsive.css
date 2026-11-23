@@ -57,9 +57,11 @@
   }
 }
 /* Narrower than any supported layout, the hint has no room left: hide it
-   rather than squeeze it. The status bar toggle still works. */
+   rather than squeeze it, and its Hide/Show toggle with it, so the toggle
+   never reports an expanded hint nobody can see (review of #466). */
 @media (max-width: 1023px) {
-  .topbar-hint {
+  .topbar-hint,
+  #toggle-control-hint {
     display: none;
   }
 }

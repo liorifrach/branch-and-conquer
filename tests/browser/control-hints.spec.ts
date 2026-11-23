@@ -10,11 +10,13 @@ async function expectHintUnclipped(page: Page, hint: Locator): Promise<void> {
   const metrics = await hint.evaluate((el) => {
     const header = el.closest(".topbar")!.getBoundingClientRect();
     const box = el.getBoundingClientRect();
+    // The two-line clamp sits on the inner text (#465, #466).
+    const text = el.querySelector<HTMLElement>(".topbar-hint-text")!;
     return {
-      scrollWidth: el.scrollWidth,
-      clientWidth: el.clientWidth,
-      scrollHeight: el.scrollHeight,
-      clientHeight: el.clientHeight,
+      scrollWidth: text.scrollWidth,
+      clientWidth: text.clientWidth,
+      scrollHeight: text.scrollHeight,
+      clientHeight: text.clientHeight,
       top: box.top,
       bottom: box.bottom,
       headerTop: header.top,
@@ -120,7 +122,7 @@ test("remembers a keyboard user's hint preference through reload and restores it
  * used to shrink to a sliver whose text wrapped one letter per line far
  * beyond the bar (#465). At every supported width it must stay inside the
  * bar, wide enough to read, without pushing any other control out of view,
- * and keep its full text available as its title.
+ * and keep its full text available (see the next test).
  */
 for (const mode of ["skirmish", "survival"] as const)
   test(`keeps the hint readable inside the top bar on narrow windows (${mode})`, async ({
@@ -172,8 +174,8 @@ for (const mode of ["skirmish", "survival"] as const)
             barOverflow: bar.scrollWidth - bar.clientWidth,
             actionsRight: actions.getBoundingClientRect().right,
             viewport: window.innerWidth,
-            title: el.getAttribute("title"),
-            text: el.textContent,
+            full: el.querySelector(".topbar-hint-full")!.textContent,
+            text: el.querySelector(".topbar-hint-text")!.textContent,
           };
         });
         const where = `${mode} at ${width}×${height}${select ? ", units selected" : ""}`;
@@ -188,7 +190,90 @@ for (const mode of ["skirmish", "survival"] as const)
         expect(metrics.actionsRight, where).toBeLessThanOrEqual(
           metrics.viewport,
         );
-        expect(metrics.title, where).toBe(metrics.text);
+        expect(metrics.full, where).toBe(metrics.text);
       }
     }
   });
+
+/** Starts a match in `mode`, then resizes; returns the hint locator. */
+async function startAt(
+  page: Page,
+  mode: "skirmish" | "survival",
+  width: number,
+  height: number,
+) {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/");
+  await page
+    .getByRole("button", {
+      name: mode === "survival" ? /Survival/ : "Start skirmish",
+    })
+    .click();
+  const hint = page.locator("#control-hint");
+  await expect(hint).toContainText("Click a unit");
+  await page.setViewportSize({ width, height });
+  return hint;
+}
+
+test("a cut-off hint shows its full instruction on hover and keyboard focus (#466)", async ({
+  page,
+}) => {
+  // Survival at 1024 px leaves the hint narrow enough that the longer
+  // combat-unit instruction is cut off at two lines.
+  const hint = await startAt(page, "survival", 1024, 768);
+  await page.getByRole("button", { name: "Select combat units" }).click();
+  await expect(hint).toContainText("an enemy to attack");
+  await expect(hint).toHaveClass(/clamped/);
+  await expect(hint).toHaveAttribute("tabindex", "0");
+  const full = hint.locator(".topbar-hint-full");
+  await expect(full).toBeHidden();
+  const message = await hint.locator(".topbar-hint-text").textContent();
+  // Only the visible copy is hidden from assistive technology.
+  await expect(full).toHaveAttribute("aria-hidden", "true");
+
+  await hint.hover();
+  await expect(full).toBeVisible();
+  await expect(full).toHaveText(message!);
+  const box = (await full.boundingBox())!;
+  const viewport = page.viewportSize()!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+  // Wholly readable: the overlay is not cut off itself.
+  expect(
+    await full.evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+  ).toBe(true);
+
+  await page.mouse.move(viewport.width / 2, viewport.height - 80);
+  await expect(full).toBeHidden();
+  await hint.focus();
+  await expect(full).toBeVisible();
+});
+
+test("a hint that fits stays out of the tab order", async ({ page }) => {
+  const hint = await startAt(page, "skirmish", 1920, 1080);
+  await expect(hint).not.toHaveClass(/clamped/);
+  await expect(hint).not.toHaveAttribute("tabindex", /.*/);
+  await hint.hover();
+  await expect(hint.locator(".topbar-hint-full")).toBeHidden();
+});
+
+test("the wordmark yields below 1366 px; below 1024 px the hint and its toggle hide (#466)", async ({
+  page,
+}) => {
+  const hint = await startAt(page, "skirmish", 1366, 768);
+  const wordmark = page.locator(".brand > span:not(.brand-mark)");
+  const toggle = page.locator("#toggle-control-hint");
+  await expect(wordmark).toBeVisible();
+  await page.setViewportSize({ width: 1365, height: 768 });
+  await expect(wordmark).toBeHidden();
+  await expect(page.locator(".brand-mark")).toBeVisible();
+  await expect(hint).toBeVisible();
+  await expect(toggle).toBeVisible();
+  await page.setViewportSize({ width: 1023, height: 768 });
+  await expect(hint).toBeHidden();
+  // A toggle for a hint nobody can see would report "expanded" for nothing.
+  await expect(toggle).toBeHidden();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(hint).toBeVisible();
+  await expect(toggle).toBeVisible();
+});
