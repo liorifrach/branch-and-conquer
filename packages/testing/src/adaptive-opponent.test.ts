@@ -8,7 +8,6 @@ import {
   headquarters,
   other,
   restore,
-  revealVision,
   serialize,
   spawnEntity,
   step,
@@ -61,8 +60,6 @@ describe.each(cases)("$layout, player $owner", ({ layout, owner }) => {
         y: home.y + i * TILE,
       });
     state.tick = 1000;
-    // The scout's sight, as the tick that brought it there would give it.
-    revealVision(state);
     const assault = () =>
       ai
         .commands(state, owner)
@@ -100,8 +97,6 @@ describe.each(cases)("$layout, player $owner", ({ layout, owner }) => {
       y: worker.y,
     });
     raider.nextAttack = 10_000;
-    // The worker sees the raider, as the tick that brought it would show.
-    revealVision(state);
     const escort = ai.commands(state, owner).find((c) => c.type === "escort");
     expect(escort).toMatchObject({ targetId: worker.id });
     expect(escort!.entityIds).toHaveLength(2);
@@ -134,12 +129,11 @@ describe.each(cases)("$layout, player $owner", ({ layout, owner }) => {
     });
     const tile =
       Math.floor(tank.y / TILE) * state.map.width + Math.floor(tank.x / TILE);
-    // Staged: the Tank's explored tile out of sight, then in sight (#358).
-    state.visible[owner][tile] = 0;
+    state.explored[owner][tile] = 0;
     const build = () =>
       ai.commands(state, owner).find((command) => command.type === "produce");
     expect(build()).toMatchObject({ kind: "soldier" });
-    state.visible[owner][tile] = 1;
+    state.explored[owner][tile] = 1;
     const command = build();
     expect(command).toMatchObject({ kind: "tank" });
     expect(ai.commands(restore(serialize(state)), owner)).toEqual(

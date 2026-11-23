@@ -12,14 +12,12 @@ import {
   serialize,
   siteCheck,
   spawnEntity,
+  step,
   submitCommand,
 } from "@bac/simulation";
 import { TILE, type GameState, type PlayerId } from "@bac/shared";
-import {
-  advanceSeeingExplored,
-  exploreAll,
-  stepSeeingExplored,
-} from "./explore";
+import { advance } from "./index";
+import { exploreAll } from "./explore";
 
 const SNIPER = DEFINITIONS["sniper-tower"];
 const TURRET = DEFINITIONS.turret;
@@ -59,7 +57,7 @@ function emptyGame(): GameState {
 function shotTicks(s: GameState, id: number, ticks: number): number[] {
   const fired: number[] = [];
   for (let i = 0; i < ticks; i++) {
-    stepSeeingExplored(s);
+    step(s);
     for (const e of s.events)
       if (e.type === "shot" && e.entityId === id && !fired.includes(e.tick))
         fired.push(e.tick);
@@ -97,7 +95,7 @@ describe("building a Sniper Tower", () => {
       const s = createGame();
       const credits = s.players[owner].credits;
       expect(build(s, owner, x, y)).toEqual({ ok: true });
-      stepSeeingExplored(s);
+      step(s);
       const [tower] = towers(s, owner);
       expect(tower).toMatchObject({
         x: x * TILE + TILE / 2,
@@ -140,7 +138,7 @@ describe("building a Sniper Tower", () => {
     const s = createGame();
     const credits = s.players[0].credits;
     build(s, 0, 13, 37);
-    stepSeeingExplored(s);
+    step(s);
     const [site] = towers(s, 0);
     expect(
       submitCommand(s, {
@@ -150,7 +148,7 @@ describe("building a Sniper Tower", () => {
         buildingId: site!.id,
       }).ok,
     ).toBe(true);
-    stepSeeingExplored(s);
+    step(s);
     expect(towers(s)).toEqual([]);
     const refund = Math.floor(
       (SNIPER.cost * (SNIPER.buildTicks - 1)) / SNIPER.buildTicks,
@@ -171,7 +169,7 @@ describe("building a Sniper Tower", () => {
         buildingId: tower.id,
       }).ok,
     ).toBe(true);
-    stepSeeingExplored(s);
+    step(s);
     expect(s.players[0].credits).toBe(
       credits - repairCost("sniper-tower", SNIPER.health / 2),
     );
@@ -183,7 +181,7 @@ describe("Sniper Tower combat", () => {
   it("is silent while under construction, then fires once per reload", () => {
     const s = emptyGame();
     build(s, 0, 13, 37);
-    stepSeeingExplored(s);
+    step(s);
     const [tower] = towers(s, 0);
     // Six tiles away: beyond a Turret's reach and a Sentinel's, inside its own.
     const enemy = spawnEntity(s, "soldier", 1, tileCenter(19, 37));
@@ -232,7 +230,7 @@ describe("Sniper Tower combat", () => {
         entityIds: [raider.id],
         targetId: harvester.id,
       });
-      advanceSeeingExplored(s, 600);
+      advance(s, 600);
       return {
         harvester: s.entities.includes(harvester),
         raider: s.entities.includes(raider),
@@ -257,7 +255,7 @@ describe("Sniper Tower combat", () => {
         entityIds: ids,
         targetId: tower.id,
       });
-      advanceSeeingExplored(s, 1500);
+      advance(s, 1500);
       return {
         destroyed: !s.entities.includes(tower),
         lost: count - s.entities.filter((e) => ids.includes(e.id)).length,
@@ -297,7 +295,7 @@ describe("Sniper Tower combat", () => {
         targetId: target.id,
       });
     // The second order replaces the first; send the survivors on afterwards.
-    advanceSeeingExplored(s, 1500);
+    advance(s, 1500);
     const left = pair.filter((t) => s.entities.includes(t));
     if (left.length)
       submitCommand(s, {
@@ -307,7 +305,7 @@ describe("Sniper Tower combat", () => {
         entityIds: ids.filter((id) => s.entities.some((e) => e.id === id)),
         targetId: left[0]!.id,
       });
-    advanceSeeingExplored(s, 1500);
+    advance(s, 1500);
     expect(pair.filter((t) => s.entities.includes(t))).toEqual([]);
   });
 
@@ -324,10 +322,10 @@ describe("Sniper Tower combat", () => {
       entityIds: ids,
       destination: tileCenter(12, 13),
     });
-    advanceSeeingExplored(s, 130);
+    advance(s, 130);
     const copy = restore(serialize(s));
-    advanceSeeingExplored(s, 400);
-    advanceSeeingExplored(copy, 400);
+    advance(s, 400);
+    advance(copy, 400);
     expect(hashState(copy)).toBe(hashState(s));
   });
 });

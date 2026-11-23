@@ -19,13 +19,15 @@ import { revealVision, unexplored } from "./systems/vision";
 /**
  * A new match on the chosen battlefield. In Survival (issue #230) red keeps
  * only its headquarters, with no harvester, army or credits: its waves are
- * funded by the wave schedule instead.
+ * funded by the wave schedule instead. `liveSight` turns on live sight
+ * (#358) for both players; without it the shroud is permanent.
  */
 export function createGame(
   seed = 2026,
   battlefield: BattlefieldId = DEFAULT_BATTLEFIELD,
   mode: GameMode = "skirmish",
   difficulty: Difficulty = DEFAULT_DIFFICULTY,
+  liveSight = false,
 ): GameState {
   if (!isDifficulty(difficulty))
     throw new RangeError("Unsupported opponent difficulty");
@@ -73,6 +75,7 @@ export function createGame(
     ],
     supplyDrop: null,
   };
+  if (liveSight) state.liveSight = true;
   const survival = mode === "survival";
   if (survival) {
     state.mode = "survival";

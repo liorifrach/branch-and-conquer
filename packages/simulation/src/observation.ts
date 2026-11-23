@@ -90,8 +90,10 @@ function knownTunnel(
  * - Enemy entities appear only within the player's current sight (#358).
  *   Enemy buildings seen before and not since are in
  *   `rememberedBuildings`, without health or anything else current.
- * - Every crystal field is shown, the map being public, but outside current
- *   sight with the amount the player last saw (`rememberedDeposits`).
+ *   Without live sight, sight is every explored tile (`revealVision`).
+ * - With live sight, every crystal field is shown, the map being public,
+ *   but outside current sight with the amount the player last saw
+ *   (`rememberedDeposits`). Without it, only fields on explored ground are.
  * - Mines are hidden from the other player, even on explored tiles, except
  *   inside that player's own build area. No new mine may be laid there, so
  *   this only shows mines from older snapshots, which building placement
@@ -146,11 +148,13 @@ export function observe(
     ...state,
     map: {
       ...state.map,
-      deposits: state.map.deposits.map((d) => {
-        if (seen(d)) return d;
-        const last = memory.find((m) => m.id === d.id);
-        return last ? { ...d, amount: last.amount } : d;
-      }),
+      deposits: state.liveSight
+        ? state.map.deposits.map((d) => {
+            if (seen(d)) return d;
+            const last = memory.find((m) => m.id === d.id);
+            return last ? { ...d, amount: last.amount } : d;
+          })
+        : state.map.deposits.filter(seen),
     },
     ...(car && journey
       ? {

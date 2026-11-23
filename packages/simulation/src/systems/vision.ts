@@ -40,6 +40,18 @@ export function seesTile(
   return dx * dx + dy * dy <= vision * vision;
 }
 
+/**
+ * The tiles `player` counts as in sight, row-major like `map.terrain`: with
+ * live sight (#358) those seen on this tick, otherwise every explored tile,
+ * so explored ground stays watched for good, as before #358.
+ */
+export function sightOf(
+  state: Readonly<GameState>,
+  player: PlayerId,
+): readonly number[] {
+  return state.liveSight ? state.visible[player] : state.explored[player];
+}
+
 /** Whether `player` sees the tile on this tick; tiles off the map never are. */
 export function isVisible(
   state: Readonly<GameState>,
@@ -49,7 +61,7 @@ export function isVisible(
 ): boolean {
   const { width, height } = state.map;
   if (tileX < 0 || tileY < 0 || tileX >= width || tileY >= height) return false;
-  return state.visible[player][tileY * width + tileX] === 1;
+  return sightOf(state, player)[tileY * width + tileX] === 1;
 }
 
 /**
@@ -60,6 +72,10 @@ export function isVisible(
  * fields (`rememberSight`). Integer arithmetic over a fixed entity and drone
  * order keeps it deterministic; exploration is never undone, while sight is
  * rebuilt from nothing each tick (#358).
+ *
+ * Without live sight (`state.liveSight`), sight is every explored tile
+ * (`sightOf`), so every rule that reads it falls back to the permanent
+ * shroud, and nothing needs remembering.
  */
 export function revealVision(state: GameState): void {
   state.visible[0].fill(0);
@@ -70,7 +86,7 @@ export function revealVision(state: GameState): void {
       see(state, entity.owner, entity, DEFINITIONS[entity.kind].vision);
   for (const drone of state.drones)
     see(state, drone.owner, drone, DRONE_VISION);
-  rememberSight(state);
+  if (state.liveSight) rememberSight(state);
 }
 
 /** Marks every tile whose centre lies within `vision` of `from` as seen. */

@@ -1,8 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// Live sight (#358): the terrain is always drawn, blurred outside the
-// player's current sight; enemies show only in sight, and enemy buildings
-// seen before stay as faded, untargetable images where they were last seen.
+// Live sight (#358), chosen on the main menu: the terrain is always drawn,
+// blurred outside the player's current sight; enemies show only in sight,
+// and enemy buildings seen before stay as faded, untargetable images where
+// they were last seen. The permanent shroud (Classic, the default) is
+// covered by fog-of-war.spec.ts and fog-presentation.spec.ts.
 
 const session = "/src/game/session.ts";
 const scene = "/src/game/create-renderer.ts";
@@ -80,8 +82,13 @@ async function placeScout(page: Page, tileX: number, tileY: number) {
   );
 }
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, info) => {
   await page.goto("/");
+  if (info.title.startsWith("the main menu")) return;
+  await page
+    .getByRole("group", { name: "Fog of war" })
+    .getByRole("button", { name: "Live sight" })
+    .click();
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
   await page.locator("#pause").click();
@@ -301,5 +308,45 @@ test("shows the terrain on the minimap everywhere, washed out of sight", async (
   expect(pixels.water![2]! - pixels.water![1]!).toBeGreaterThan(
     pixels.grass![2]! - pixels.grass![1]!,
   );
+  expect(errors).toEqual([]);
+});
+
+test("the main menu offers Classic fog (the default) or live sight, kept across Play again and the main menu", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const group = page.getByRole("group", { name: "Fog of war" });
+  const classic = group.getByRole("button", { name: "Classic" }),
+    live = group.getByRole("button", { name: "Live sight" });
+  await expect(classic).toHaveAttribute("aria-pressed", "true");
+  await expect(live).toHaveAttribute("aria-pressed", "false");
+  const start = page.getByRole("button", { name: "Start skirmish" });
+  await start.click();
+  await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+  expect((await snapshot(page)).state.liveSight).toBeUndefined();
+
+  await page.locator("#pause").click();
+  await page.getByRole("button", { name: "Main menu", exact: true }).click();
+  await live.click();
+  await expect(live).toHaveAttribute("aria-pressed", "true");
+  await expect(classic).toHaveAttribute("aria-pressed", "false");
+  await start.click();
+  await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+  expect((await snapshot(page)).state.liveSight).toBe(true);
+
+  // Restarting keeps the choice, and so does going back to the menu.
+  await page.locator("#pause").click();
+  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  await page.getByRole("button", { name: "Confirm restart" }).click();
+  await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+  expect((await snapshot(page)).state.liveSight).toBe(true);
+  await page.locator("#pause").click();
+  await page.getByRole("button", { name: "Main menu", exact: true }).click();
+  await expect(live).toHaveAttribute("aria-pressed", "true");
+  await classic.click();
+  await start.click();
+  await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+  expect((await snapshot(page)).state.liveSight).toBeUndefined();
   expect(errors).toEqual([]);
 });

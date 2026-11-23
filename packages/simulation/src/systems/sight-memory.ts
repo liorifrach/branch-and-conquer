@@ -7,6 +7,7 @@ import {
   type RememberedBuilding,
 } from "@bac/shared";
 import { FOOTPRINT, isBuildingKind } from "@bac/content";
+import { sightOf } from "./vision";
 
 /**
  * What each player remembers outside its current sight (#358): enemy
@@ -26,7 +27,7 @@ export function footprintVisible(
   building: Point & { kind: EntityKind },
 ): boolean {
   const { width, height } = state.map,
-    visible = state.visible[player];
+    visible = sightOf(state, player);
   const tileX = Math.floor(building.x / TILE),
     tileY = Math.floor(building.y / TILE),
     half = isBuildingKind(building.kind) ? FOOTPRINT[building.kind] : 0;
@@ -54,7 +55,7 @@ export function pointVisible(
   const x = Math.floor(point.x / TILE),
     y = Math.floor(point.y / TILE);
   if (x < 0 || y < 0 || x >= width || y >= height) return false;
-  return state.visible[player][y * width + x] === 1;
+  return sightOf(state, player)[y * width + x] === 1;
 }
 
 /** Every crystal field at its current amount: a fresh memory for one player. */

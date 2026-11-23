@@ -183,7 +183,9 @@ export interface GameState {
   /**
    * Each player's tiles in sight on this tick, row-major like `map.terrain`
    * (#358): 1 where a tile's centre lies within the vision of one of the
-   * player's living entities. Enemies are observed only here.
+   * player's living entities. With live sight, enemies are observed
+   * only here; without it, every explored tile counts as in sight
+   * (`sightOf` in the simulation).
    */
   visible: [number[], number[]];
   /** Each player's memory of enemy buildings seen, and not since disproved. */
@@ -209,6 +211,14 @@ export interface GameState {
    * before modes existed are unchanged.
    */
   mode?: "survival";
+  /**
+   * Live sight (#358), chosen when the match starts and the same for both
+   * players: enemies are seen only within current sight, and explored ground
+   * out of sight shows only what was last seen there. Absent means the
+   * permanent shroud, so snapshots made before the choice existed load
+   * unchanged.
+   */
+  liveSight?: true;
   /** Survival progress (issue #230); present exactly when `mode` is set. */
   survival?: SurvivalState;
 }

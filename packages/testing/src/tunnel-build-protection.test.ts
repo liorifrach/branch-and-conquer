@@ -12,7 +12,6 @@ import {
   hashState,
   protectedTunnel,
   restore,
-  revealVision,
   serialize,
   spawnEntity,
   step,
@@ -124,9 +123,6 @@ describe("length-based protected tunnel construction", () => {
         y: site.y + 1000,
       });
       control.order = { type: "idle" };
-      // Placed after the fixture's ticks: stage the sight they have where
-      // they stand, which is otherwise worked out at the end of a tick (#358).
-      revealVision(s);
       const before = hashState(s);
       expect(
         submitCommand(s, {
@@ -247,8 +243,6 @@ describe("length-based protected tunnel construction", () => {
     ordinary.construction = 200;
     const attacker = spawnEntity(s, "soldier", 1, { x: p.x + 2000, y: p.y });
     attacker.order = { type: "idle" };
-    // Placed after the fixture's ticks: stage its sight (#358).
-    revealVision(s);
     expect(
       submitCommand(s, {
         type: "attack",
@@ -276,9 +270,6 @@ describe("length-based protected tunnel construction", () => {
     guard.order = { type: "idle" };
     const threat = spawnEntity(s, "soldier", 0, tileCenter(13, 18));
     threat.order = { type: "idle" };
-    // Placed after the fixture's ticks: stage the sight from where everyone
-    // now stands (#358).
-    revealVision(s);
     s.tick = 20;
     const defense = new SkirmishOpponent()
       .commands(s, 1)

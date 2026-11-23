@@ -24,14 +24,12 @@ import {
   restore,
   serialize,
   spawnEntity,
+  step,
   submitCommand,
   walkable,
 } from "@bac/simulation";
-import {
-  advanceSeeingExplored,
-  exploreAll,
-  stepSeeingExplored,
-} from "./explore";
+import { advance } from "./index";
+import { exploreAll } from "./explore";
 
 /**
  * A battlefield with only the two headquarters, for isolated scenarios, on a
@@ -99,7 +97,7 @@ function patrolTurns(s: GameState, unit: Entity, ticks: number): number {
   let turns = 0;
   for (let i = 0; i < ticks; i++) {
     const before = unit.order;
-    stepSeeingExplored(s);
+    step(s);
     if (
       before.type === "patrol" &&
       unit.order.type === "patrol" &&
@@ -135,7 +133,7 @@ describe("aircraft patrol", () => {
     // Its far leg really ends over the rock, and it returns to where it began.
     const legs = new Set<string>();
     for (let i = 0; i < 400; i++) {
-      stepSeeingExplored(s);
+      step(s);
       if (plane.order.type === "patrol")
         legs.add(plane.order.returning ? "back" : "out");
     }
@@ -159,7 +157,7 @@ describe("aircraft patrol", () => {
     let sentinelTurns = 0;
     for (let i = 0; i < 700; i++) {
       const [pb, sb] = [plane.order, sentinel.order];
-      stepSeeingExplored(s);
+      step(s);
       if (
         pb.type === "patrol" &&
         plane.order.type === "patrol" &&
@@ -200,7 +198,7 @@ describe("aircraft movement", () => {
     expect(walkable(s, 29, 12)).toBe(false);
     expect(move(s, plane, 29, 12).ok).toBe(true);
     expect(move(s, sentinel, 29, 12).ok).toBe(true);
-    stepSeeingExplored(s);
+    step(s);
     // The aircraft keeps the rock tile as its goal; the Sentinel's is moved.
     expect(plane.order).toEqual({
       type: "move",
@@ -215,7 +213,7 @@ describe("aircraft movement", () => {
           Math.floor(sentinel.order.destination.y / TILE),
         ),
       ).toBe(true);
-    advanceSeeingExplored(s, 40);
+    advance(s, 40);
     expect(plane.order.type).toBe("idle");
     expect(distance(plane, tileCenter(29, 12))).toBeLessThan(160);
   });
@@ -226,7 +224,7 @@ describe("aircraft movement", () => {
     spawnEntity(s, "turret", 0, tileCenter(14, 11));
     expect(move(s, plane, 17, 11).ok).toBe(true);
     for (let i = 0; i < 30; i++) {
-      stepSeeingExplored(s);
+      step(s);
       expect(plane.y).toBe(tileCenter(12, 11).y);
       expect(plane.path).toEqual([]);
     }
@@ -238,14 +236,14 @@ describe("aircraft movement", () => {
     const sentinel = idle(spawnEntity(s, "soldier", 0, tileCenter(10, 12)));
     // The plane hovers exactly where the Sentinel is sent.
     expect(move(s, sentinel, 12, 12).ok).toBe(true);
-    advanceSeeingExplored(s, 60);
+    advance(s, 60);
     expect(distance(sentinel, tileCenter(12, 12))).toBeLessThan(160);
     // And an order through ground units is not delayed by them.
     const other = idle(spawnEntity(s, "soldier", 0, tileCenter(14, 12)));
     other.x = plane.x;
     other.y = plane.y;
     expect(move(s, plane, 16, 12).ok).toBe(true);
-    advanceSeeingExplored(s, 30);
+    advance(s, 30);
     expect(distance(plane, tileCenter(16, 12))).toBeLessThan(160);
   });
 
@@ -265,7 +263,7 @@ describe("aircraft movement", () => {
       }).ok,
     ).toBe(true);
     for (let i = 0; i < 400; i++) {
-      stepSeeingExplored(s);
+      step(s);
       expect(plane.x).toBeGreaterThanOrEqual(0);
       expect(plane.y).toBeGreaterThanOrEqual(0);
       expect(plane.x).toBeLessThan(s.map.width * TILE);
@@ -291,7 +289,7 @@ describe("aircraft movement", () => {
         kind: "aircraft",
       }).ok,
     ).toBe(true);
-    advanceSeeingExplored(s, AIRCRAFT.buildTicks + 2);
+    advance(s, AIRCRAFT.buildTicks + 2);
     const plane = s.entities.find((e) => e.kind === "aircraft")!;
     expect(plane).toBeDefined();
     expect(blocker.health).toBeGreaterThan(0);
@@ -320,7 +318,7 @@ describe("aircraft movement", () => {
             kind: "soldier",
           }).ok,
         ).toBe(true);
-        stepSeeingExplored(s);
+        step(s);
         const open = { dx: owner === 0 ? 2 : -2, dy: 0 };
         for (let dy = -4; dy <= 4; dy++)
           for (let dx = -4; dx <= 4; dx++) {
@@ -332,7 +330,7 @@ describe("aircraft movement", () => {
               idle(spawnEntity(s, "harvester", owner, here));
             }
           }
-        advanceSeeingExplored(s, DEFINITIONS.soldier.buildTicks + 2);
+        advance(s, DEFINITIONS.soldier.buildTicks + 2);
         return { produced: s.players[owner].produced, queued: hq.queue.length };
       };
       // A flyer leaves the exit free, so the recruit spawns at once.
@@ -380,7 +378,7 @@ describe("targeting rules", () => {
       const plane = idle(spawnEntity(s, "aircraft", 1, tileCenter(12, 12)));
       // The aircraft has no ground target here, so only the defender fires.
       spawnEntity(s, kind, 0, tileCenter(10, 12));
-      advanceSeeingExplored(s, 100);
+      advance(s, 100);
       expect(plane.health < plane.maxHealth, kind).toBe(shot);
     }
   });
@@ -389,7 +387,7 @@ describe("targeting rules", () => {
     const s = emptyGame();
     const sentinel = idle(spawnEntity(s, "soldier", 1, tileCenter(10, 12)));
     spawnEntity(s, "aircraft", 0, tileCenter(12, 12));
-    advanceSeeingExplored(s, 40);
+    advance(s, 40);
     expect(sentinel.health).toBeLessThan(sentinel.maxHealth);
 
     const t = emptyGame();
@@ -397,13 +395,13 @@ describe("targeting rules", () => {
     // The Turret shoots back, so keep the plane alive to see it work.
     const raider = spawnEntity(t, "aircraft", 0, tileCenter(12, 12));
     raider.maxHealth = raider.health = 100000;
-    advanceSeeingExplored(t, 40);
+    advance(t, 40);
     expect(turret.health).toBeLessThan(turret.maxHealth);
 
     const u = emptyGame();
     const a = spawnEntity(u, "aircraft", 0, tileCenter(12, 12));
     const b = spawnEntity(u, "aircraft", 1, tileCenter(13, 12));
-    advanceSeeingExplored(u, 100);
+    advance(u, 100);
     expect(a.health).toBe(a.maxHealth);
     expect(b.health).toBe(b.maxHealth);
   });
@@ -427,12 +425,12 @@ describe("ground-only effects", () => {
     const s = emptyGame();
     s.mines.push({ owner: 0, tileX: 12, tileY: 12 });
     const plane = idle(spawnEntity(s, "aircraft", 1, tileCenter(12, 12)));
-    advanceSeeingExplored(s, 5);
+    advance(s, 5);
     expect(s.mines).toHaveLength(1);
     expect(plane.health).toBe(plane.maxHealth);
     // Control: a ground unit on the same tile does trigger it.
     const sentinel = idle(spawnEntity(s, "soldier", 1, tileCenter(12, 12)));
-    stepSeeingExplored(s);
+    step(s);
     expect(s.mines).toHaveLength(0);
     expect(sentinel.health).toBe(sentinel.maxHealth - MINE_DAMAGE);
   });
@@ -452,7 +450,7 @@ describe("ground-only effects", () => {
         tileY: 12,
       }).ok,
     ).toBe(true);
-    advanceSeeingExplored(s, airstrikeDuration(s.map.width) + 5);
+    advance(s, airstrikeDuration(s.map.width) + 5);
     expect(harvester.health).toBeLessThan(harvester.maxHealth);
     expect(plane.health).toBe(plane.maxHealth);
   });
@@ -478,7 +476,7 @@ describe("ground-only effects", () => {
         tileY: 12,
       }).ok,
     ).toBe(true);
-    advanceSeeingExplored(s, airstrikeDuration(s.map.width) + 5);
+    advance(s, airstrikeDuration(s.map.width) + 5);
     expect(drone.health).toBeLessThan(before);
   });
 
@@ -506,7 +504,7 @@ describe("raid and escort", () => {
     const harvester = idle(spawnEntity(s, "harvester", 1, tileCenter(20, 12)));
     const plane = idle(spawnEntity(s, "aircraft", 0, tileCenter(14, 12)));
     expect(attack(s, plane, harvester).ok).toBe(true);
-    advanceSeeingExplored(s, 500);
+    advance(s, 500);
     expect(s.entities.some((e) => e.id === harvester.id)).toBe(false);
     expect(s.entities.some((e) => e.id === plane.id)).toBe(true);
   });
@@ -518,7 +516,7 @@ describe("raid and escort", () => {
     idle(spawnEntity(s, "soldier", 1, tileCenter(21, 12)));
     const plane = idle(spawnEntity(s, "aircraft", 0, tileCenter(14, 12)));
     expect(attack(s, plane, harvester).ok).toBe(true);
-    advanceSeeingExplored(s, 500);
+    advance(s, 500);
     expect(s.entities.some((e) => e.id === plane.id)).toBe(false);
     expect(s.entities.some((e) => e.id === harvester.id)).toBe(true);
   });
@@ -540,7 +538,7 @@ describe("ground units and a flyer", () => {
     // 5 tiles away: inside an attack-move's acquire range, outside the rifle's.
     const plane = idle(spawnEntity(s, "aircraft", 1, tileCenter(10, 7)));
     expect(attackMove(s, sentinel, 14, 12).ok).toBe(true);
-    advanceSeeingExplored(s, 100);
+    advance(s, 100);
     expect(sentinel.order.type).toBe("idle");
     expect(distance(sentinel, tileCenter(14, 12))).toBeLessThan(160);
     expect(plane.health).toBe(plane.maxHealth);
@@ -552,7 +550,7 @@ describe("ground units and a flyer", () => {
     const plane = idle(spawnEntity(s, "aircraft", 1, tileCenter(10, 7)));
     const before = distance(sentinel, plane);
     expect(attack(s, sentinel, plane).ok).toBe(true);
-    advanceSeeingExplored(s, 20);
+    advance(s, 20);
     expect(distance(sentinel, plane)).toBeLessThan(before - 1000);
   });
 
@@ -561,7 +559,7 @@ describe("ground units and a flyer", () => {
     const sentinel = idle(spawnEntity(s, "soldier", 0, tileCenter(10, 12)));
     const start = { x: sentinel.x, y: sentinel.y };
     const plane = idle(spawnEntity(s, "aircraft", 1, tileCenter(12, 12)));
-    advanceSeeingExplored(s, 20);
+    advance(s, 20);
     expect(plane.health).toBeLessThan(plane.maxHealth);
     expect(distance(sentinel, start)).toBe(0);
   });
@@ -588,7 +586,7 @@ describe("a flyer next to a ground target", () => {
         destination: { x: sentinel.x - 6000, y: hq.y },
       }).ok,
     ).toBe(true);
-    stepSeeingExplored(s);
+    step(s);
     return hq.maxHealth - hq.health;
   };
 
@@ -655,7 +653,7 @@ describe("queued aircraft", () => {
           kind: "aircraft",
         }).ok,
       ).toBe(true);
-    advanceSeeingExplored(s, 900);
+    advance(s, 900);
     const planes = s.entities.filter(
       (e) => e.kind === "aircraft" && e.owner === 0,
     );
@@ -696,7 +694,7 @@ describe("a group of aircraft given one destination", () => {
       const planes = spawnThree(s);
       expect(groupMove(s, planes, x, y).ok).toBe(true);
       // The rock is 21 tiles away; give the flight time to settle.
-      advanceSeeingExplored(s, 200);
+      advance(s, 200);
       for (const plane of planes) expect(plane.order.type).toBe("idle");
       allApart(planes);
     }
@@ -707,7 +705,7 @@ describe("a group of aircraft given one destination", () => {
     const turret = spawnEntity(s, "turret", 0, tileCenter(13, 12));
     const planes = spawnThree(s);
     expect(groupMove(s, planes, turret.x, turret.y).ok).toBe(true);
-    advanceSeeingExplored(s, 120);
+    advance(s, 120);
     allApart(planes);
     // They hover around the building rather than being sent to its edge.
     for (const plane of planes)
@@ -737,7 +735,7 @@ describe("a group of aircraft given one destination", () => {
           destination: site,
         }).ok,
       ).toBe(true);
-    stepSeeingExplored(s);
+    step(s);
     const before = (unit: Entity) =>
       unit.order.type === "move" ? { ...unit.order.destination } : null;
     const planeGoal = before(plane),
@@ -753,7 +751,7 @@ describe("a group of aircraft given one destination", () => {
         tileY,
       }).ok,
     ).toBe(true);
-    stepSeeingExplored(s);
+    step(s);
     // The Sentinel's goal moved off the new footprint; the aircraft's did not.
     expect(before(plane)).toEqual(planeGoal);
     expect(before(sentinel)).not.toEqual(sentinelGoal);
@@ -772,9 +770,9 @@ describe("a group of aircraft given one destination", () => {
         queued,
       });
     expect(order(16, 12, false).ok).toBe(true);
-    stepSeeingExplored(s);
+    step(s);
     expect(order(16, 16, true).ok).toBe(true);
-    stepSeeingExplored(s);
+    step(s);
     // The first leg is still its order and the second waits behind it.
     expect(plane.order).toEqual({
       type: "move",
@@ -783,7 +781,7 @@ describe("a group of aircraft given one destination", () => {
     expect(plane.waypoints).toEqual([
       { type: "move", destination: tileCenter(16, 16) },
     ]);
-    advanceSeeingExplored(s, 120);
+    advance(s, 120);
     expect(distance(plane, tileCenter(16, 16))).toBeLessThan(160);
     expect(plane.order.type).toBe("idle");
     expect(plane.waypoints).toEqual([]);
@@ -803,7 +801,7 @@ describe("the Artillery", () => {
     const plane = idle(spawnEntity(s, "aircraft", 1, tileCenter(30, 12)));
     plane.health = plane.maxHealth = 10000;
     const harvester = idle(spawnEntity(s, "harvester", 1, tileCenter(30, 14)));
-    advanceSeeingExplored(s, 400);
+    advance(s, 400);
     expect(harvester.health).toBeLessThan(harvester.maxHealth);
     expect(plane.health).toBe(plane.maxHealth);
     expect(canTarget(artillery, plane)).toBe(false);
@@ -822,13 +820,13 @@ describe("snapshots and replay", () => {
       headquartersId: headquarters(s, 0)!.id,
       kind: "aircraft",
     });
-    advanceSeeingExplored(s, AIRCRAFT.buildTicks + 20, [1]);
+    advance(s, AIRCRAFT.buildTicks + 20, [1]);
     const plane = s.entities.find((e) => e.kind === "aircraft")!;
     move(s, plane, 29, 12);
-    advanceSeeingExplored(s, 10, [1]);
+    advance(s, 10, [1]);
     const copy = restore(serialize(s));
-    advanceSeeingExplored(s, 200, [1]);
-    advanceSeeingExplored(copy, 200, [1]);
+    advance(s, 200, [1]);
+    advance(copy, 200, [1]);
     expect(hashState(copy)).toBe(hashState(s));
   });
 });
@@ -927,7 +925,7 @@ describe("every order, given to an Aircraft", () => {
           expect(unit.order.type).toBe("patrol");
         } else {
           // Reaches the goal (no path needed) and only then goes idle.
-          advanceSeeingExplored(s, 300);
+          advance(s, 300);
           expect(unit.order.type).toBe("idle");
           expect(distance(unit, tileCenter(x, y))).toBeLessThan(160);
         }
@@ -950,7 +948,7 @@ describe("every order, given to an Aircraft", () => {
             destination: tileCenter(x, y),
           }).ok,
         ).toBe(true);
-        advanceSeeingExplored(s, 300);
+        advance(s, 300);
         expect(unit.order.type).toBe("idle");
         expect(distance(unit, tileCenter(x, y))).toBeLessThan(160);
       }
@@ -971,7 +969,7 @@ describe("every order, given to an Aircraft", () => {
       }).ok,
     ).toBe(true);
     expect(move(s, harvester, 18, 20).ok).toBe(true);
-    advanceSeeingExplored(s, 400);
+    advance(s, 400);
     expect(plane.order).toEqual({ type: "escort", targetId: harvester.id });
     expect(distance(plane, harvester)).toBeLessThanOrEqual(3 * TILE);
   });
@@ -984,13 +982,13 @@ describe("every order, given to an Aircraft", () => {
     const lane = plane.y;
     expect(attack(s, plane, target).ok).toBe(true);
     for (let i = 0; i < 40; i++) {
-      stepSeeingExplored(s);
+      step(s);
       expect(plane.y).toBe(lane);
       expect(plane.path).toEqual([]);
     }
     // It stopped to fire from weapon range, not on top of the target.
     expect(plane.x).toBeGreaterThan(tileCenter(14, 11).x);
-    advanceSeeingExplored(s, 400);
+    advance(s, 400);
     expect(s.entities.some((e) => e.id === target.id)).toBe(false);
   });
 
@@ -999,7 +997,7 @@ describe("every order, given to an Aircraft", () => {
     const target = idle(spawnEntity(s, "harvester", 1, tileCenter(24, 12)));
     const plane = idle(spawnEntity(s, "aircraft", 0, START));
     expect(attack(s, plane, target).ok).toBe(true);
-    advanceSeeingExplored(s, 5);
+    advance(s, 5);
     expect(plane.order).toEqual({ type: "attack", targetId: target.id });
     expect(
       submitCommand(s, {
@@ -1009,9 +1007,9 @@ describe("every order, given to an Aircraft", () => {
         entityIds: [plane.id],
       }).ok,
     ).toBe(true);
-    stepSeeingExplored(s);
+    step(s);
     expect(plane.order.type).toBe("idle");
-    advanceSeeingExplored(s, 100);
+    advance(s, 100);
     expect(plane.order.type).toBe("idle");
   });
 });

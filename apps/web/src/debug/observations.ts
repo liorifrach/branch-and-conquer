@@ -1,12 +1,11 @@
 import type { BattleScene } from "../game/BattleScene";
-import { afterStepHooks, type StepResult } from "../game/MatchLoop";
+import type { StepResult } from "../game/MatchLoop";
 import { eventFeed, type FeedLine } from "../game/event-feed";
 import { view } from "../game/session";
 import { drawnAirstrikeAim } from "../rendering/airstrikes";
 import { drawnDamage, type DrawnDamage } from "../rendering/damage";
 import { drawnSmoke, type DrawnSmoke } from "../rendering/smoke";
 import { $ } from "../ui/dom";
-import type { GameState } from "@bac/shared";
 declare global {
   interface Window {
     __BAC__?: {
@@ -20,13 +19,6 @@ declare global {
        * browser tests only; development builds only.
        */
       advance: (ticks: number) => StepResult;
-      /**
-       * Staged fixture, not gameplay: from now on, after every tick, the
-       * player sees all the ground it has explored, as sight worked before
-       * live sight (#358). For browser tests that stage a scene to click on,
-       * not to test sight; development builds only.
-       */
-      keepExploredInSight: () => void;
       /** The event-feed lines on show now, newest first. */
       eventFeed: () => FeedLine[];
       /** Tiles the airstrike aiming preview outlined in the last rendered frame. */
@@ -37,11 +29,6 @@ declare global {
       smoke: () => DrawnSmoke[];
     };
   }
-}
-
-/** See `keepExploredInSight`. */
-function seeExplored(state: GameState): void {
-  state.visible[0] = [...state.explored[0]];
 }
 
 export function installObservations(battle: BattleScene): void {
@@ -87,10 +74,6 @@ export function installObservations(battle: BattleScene): void {
     snapshot: () =>
       structuredClone({ state: view.state, selected: view.selected }),
     advance: (ticks: number) => battle.stepTicks(ticks),
-    keepExploredInSight: () => {
-      if (!afterStepHooks.includes(seeExplored))
-        afterStepHooks.push(seeExplored);
-    },
     eventFeed: () =>
       eventFeed
         .visible(view.state.tick)

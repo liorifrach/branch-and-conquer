@@ -29,15 +29,13 @@ import {
   serialize,
   shotDamage,
   spawnEntity,
+  step,
   submitCommand,
   weaponDamage,
 } from "@bac/simulation";
 import type { DamageObserver } from "@bac/simulation";
-import {
-  advanceSeeingExplored,
-  exploreAll,
-  stepSeeingExplored,
-} from "./explore";
+import { exploreAll } from "./explore";
+import { advance } from "./index";
 
 /**
  * Armor and damage types (#146). Every shot from a unit or defense is scaled
@@ -136,7 +134,7 @@ function completeResearch(state: GameState, owner: PlayerId): void {
       upgrade: "sentinel-weapons",
     }),
   ).toEqual({ ok: true });
-  advanceSeeingExplored(state, 600);
+  advance(state, 600);
 }
 
 /**
@@ -164,7 +162,7 @@ function duel(
   let shots = 0;
   for (let i = 0; i < 20_000 && target.health > 0; i++) {
     const before = target.health + target.shield;
-    stepSeeingExplored(state);
+    step(state);
     const fired = state.events.filter(
       (e) =>
         e.type === "shot" &&
@@ -553,7 +551,7 @@ describe("armor and damage types: shields", () => {
     attack(state, tank, shielded);
     const seen: { shield: number; health: number }[] = [];
     for (let i = 0; i < 200 && seen.length < 2; i++) {
-      stepSeeingExplored(state);
+      step(state);
       if (
         state.events.some(
           (e) =>
@@ -570,7 +568,7 @@ describe("armor and damage types: shields", () => {
     ]);
     // Stop the Tank and wait: a spent shield stays spent.
     tank.nextAttack = Number.MAX_SAFE_INTEGER;
-    advanceSeeingExplored(state, 400);
+    advance(state, 400);
     expect(shielded.shield).toBe(0);
     expect(shielded.health).toBe(90);
   });
@@ -593,7 +591,7 @@ describe("armor and damage types: mines and airstrikes stay unscaled", () => {
         tileX: Math.floor(unit.x / TILE),
         tileY: Math.floor(unit.y / TILE),
       });
-      stepSeeingExplored(state);
+      step(state);
       expect(state.mines).toEqual([]);
       expect(unit.maxHealth - unit.health).toBe(MINE_DAMAGE);
     },
@@ -603,7 +601,7 @@ describe("armor and damage types: mines and airstrikes stay unscaled", () => {
     const state = emptyField();
     const turret = passive(state, "turret", 0, 12, 20);
     state.mines.push({ owner: 1, tileX: 12, tileY: 20 });
-    advanceSeeingExplored(state, 5);
+    advance(state, 5);
     expect(state.mines).toHaveLength(1);
     expect(turret.health).toBe(turret.maxHealth);
   });
@@ -627,7 +625,7 @@ describe("armor and damage types: mines and airstrikes stay unscaled", () => {
           tileY: 20,
         }),
       ).toEqual({ ok: true });
-      advanceSeeingExplored(state, airstrikeDuration(state.map.width) + 2);
+      advance(state, airstrikeDuration(state.map.width) + 2);
       expect(state.airstrikes).toEqual([]);
       expect(targets.map((t) => [t.kind, t.maxHealth - t.health])).toEqual(
         targets.map((t) => [t.kind, AIRSTRIKE_DAMAGE]),
@@ -657,7 +655,7 @@ describe("armor and damage types: observer and Medic timing", () => {
           hit: (victim) =>
             hits.push({ kind: victim.kind, health: victim.health }),
         };
-        for (let i = 0; i < 40; i++) stepSeeingExplored(state, observer);
+        for (let i = 0; i < 40; i++) step(state, observer);
         return { hits, hash: hashState(state) };
       };
       const victim = run(victimOwner);
@@ -688,7 +686,7 @@ describe("armor and damage types: observer and Medic timing", () => {
       const events: { type: string; tick: number }[] = [];
       for (let i = 0; i < 200; i++) {
         const before = target.health;
-        stepSeeingExplored(state);
+        step(state);
         if (before !== target.health) hits.push(before - target.health);
         events.push(
           ...state.events.filter(
@@ -860,7 +858,7 @@ function trial(
     group.filter((e) => state.entities.includes(e) && e.health > 0).length;
   let ticks = 0;
   while (left(sentinels) > 0 && left(tanks) > 0 && ticks < 4000) {
-    stepSeeingExplored(state);
+    step(state);
     ticks++;
     for (const e of state.entities) {
       if (!ids.has(e.id)) continue;
@@ -990,7 +988,7 @@ describe("armor and damage types: snapshots", () => {
       entityIds: tanks.map((e) => e.id),
       destination: tileCenter(16, 19),
     });
-    advanceSeeingExplored(state, 60);
+    advance(state, 60);
     return state;
   }
 
@@ -1004,8 +1002,8 @@ describe("armor and damage types: snapshots", () => {
     for (const d of tankDamage) expect(d % 7).toBe(0);
     const resumed = restore(serialize(state));
     expect(hashState(resumed)).toBe(hashState(state));
-    advanceSeeingExplored(state, 400);
-    advanceSeeingExplored(resumed, 400);
+    advance(state, 400);
+    advance(resumed, 400);
     expect(hashState(resumed)).toBe(hashState(state));
   });
 

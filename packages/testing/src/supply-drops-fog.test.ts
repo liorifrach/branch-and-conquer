@@ -5,7 +5,6 @@ import {
   createGame,
   hashState,
   isExplored,
-  isVisible,
   observe,
   restore,
   serialize,
@@ -20,9 +19,8 @@ import {
  * Supply drops under fog of war (#239 with #103). The crate is a public
  * objective: its existence, tile, landing tick, phase and countdown are known
  * to both players. Who holds it, and for how long, is revealed to a player
- * only while the crate's tile is in that player's sight (#358); otherwise
- * `observe(state, player).supplyDrop` reports `holder: null, progress: 0`,
- * even on ground the player explored earlier.
+ * only once that player has explored the crate's tile; otherwise
+ * `observe(state, player).supplyDrop` reports `holder: null, progress: 0`.
  * The authoritative state never changes, and an ended match hides nothing.
  */
 
@@ -69,10 +67,8 @@ function passive(state: GameState, owner: PlayerId, at: Point, dx = 0): Entity {
   return entity;
 }
 
-/** Staged: puts a tile in `player`'s sight, as a unit beside it would. */
-function see(state: GameState, player: PlayerId, x: number, y: number) {
+function explore(state: GameState, player: PlayerId, x: number, y: number) {
   state.explored[player][y * state.map.width + x] = 1;
-  state.visible[player][y * state.map.width + x] = 1;
 }
 
 /**
@@ -130,7 +126,7 @@ describe("supply drops under fog of war", () => {
   });
 
   it.each([0, 1] as const)(
-    "hides player %i's hold from the other side while it does not see the crate's tile",
+    "hides player %i's hold from the other side until it explores the crate's tile",
     (owner) => {
       const { state, drop } = held(owner);
       const truth = { ...drop };
@@ -146,12 +142,8 @@ describe("supply drops under fog of war", () => {
       expect(supplyDropContest(observe(state, owner))).toBe(owner);
       expect(supplyDropContest(observe(state, rival))).toBe("neutral");
 
-      // Explored alone reveals nothing any more (#358).
-      state.explored[rival][drop.tileY * state.map.width + drop.tileX] = 1;
-      expect(observe(state, rival).supplyDrop).toMatchObject({ holder: null });
-
-      // Once the rival sees the crate's tile, the hold is revealed.
-      see(state, rival, drop.tileX, drop.tileY);
+      // Once the rival has explored the crate's tile, the hold is revealed.
+      explore(state, rival, drop.tileX, drop.tileY);
       expect(observe(state, rival).supplyDrop).toEqual(truth);
       expect(supplyDropContest(observe(state, rival))).toBe(owner);
     },
@@ -185,15 +177,15 @@ describe("supply drops under fog of war", () => {
 
   it('reads "neutral" from Blue\'s observation while only hidden Red units hold, then "red" and "contested" once seen', () => {
     const { state, site, drop } = held(1);
-    // Two hidden Red units in the ring; Blue does not see the tile.
+    // Two hidden Red units in the ring; Blue has not explored the tile.
     passive(state, 1, site, 600);
     expect(supplyDropContest(state)).toBe(1);
     expect(supplyDropContest(observe(state, 0))).toBe("neutral");
 
-    // Blue sees the site (as a unit standing beside it would).
+    // Blue explores the site (as a unit that once walked there would).
     for (let dy = -1; dy <= 1; dy++)
       for (let dx = -1; dx <= 1; dx++)
-        see(state, 0, drop.tileX + dx, drop.tileY + dy);
+        explore(state, 0, drop.tileX + dx, drop.tileY + dy);
     expect(supplyDropContest(observe(state, 0))).toBe(1);
     expect(observe(state, 0).supplyDrop).toMatchObject({
       holder: 1,
@@ -222,24 +214,6 @@ describe("supply drops under fog of war", () => {
       progress: 11,
     });
     expect(supplyDropContest(observe(state, 0))).toBe(1);
-  });
-
-  it("hides Red's hold again once the Blue unit that saw it walks away", () => {
-    const { state, site, drop } = held(1, 10);
-    const watcher = passive(state, 0, site, -4 * 1000);
-    step(state);
-    expect(observe(state, 0).supplyDrop).toMatchObject({ holder: 1 });
-    // Far away: the crate's tile stays explored but leaves Blue's sight.
-    watcher.x -= 12 * 1000;
-    step(state);
-    expect(isExplored(state, 0, drop.tileX, drop.tileY)).toBe(true);
-    expect(isVisible(state, 0, drop.tileX, drop.tileY)).toBe(false);
-    expect(state.supplyDrop).toMatchObject({ holder: 1 });
-    expect(observe(state, 0).supplyDrop).toMatchObject({
-      holder: null,
-      progress: 0,
-    });
-    expect(supplyDropContest(observe(state, 0))).toBe("neutral");
   });
 
   it("reveals the true holder once the match has ended", () => {

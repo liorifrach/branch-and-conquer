@@ -115,6 +115,9 @@ export function restore(snapshot: string): GameState {
     state.difficulty = DEFAULT_DIFFICULTY;
   else if (!isDifficulty(state.difficulty))
     throw new Error("Invalid opponent difficulty in snapshot");
+  // Live sight (#358) is present only when chosen; older snapshots have none.
+  if (Object.hasOwn(state, "liveSight") && state.liveSight !== true)
+    throw new Error("Invalid sight rule in snapshot");
   // The earlier 40×28 terrain prototype used 4 for slow forest and 5 for mud.
   if (
     state.map.id === undefined &&

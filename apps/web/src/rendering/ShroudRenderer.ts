@@ -1,13 +1,23 @@
 import type Phaser from "phaser";
 import type { GameState } from "@bac/shared";
 import { TILE_PIXELS } from "./metrics";
+import { sightOf } from "@bac/simulation";
 import { fogTerrain } from "./fog-terrain";
 
 /**
- * Ground out of sight on the minimap (#358): a translucent blue-grey wash,
- * so the terrain stays readable under it.
+ * Ground out of sight on the minimap with live sight (#358): a translucent
+ * blue-grey wash, so the terrain stays readable under it.
  */
 export const SHROUD_COLOR = "rgba(34, 42, 54, 0.58)";
+/** Unexplored ground on the minimap without live sight: the clouds' darkest shade. */
+export const CLOUD_SHROUD_COLOR = "#3e4652";
+/**
+ * Cloud shades, dark to light, for the permanent shroud (#313): a light
+ * blue-grey, never green. Opaque, so the shroud still blocks the view; light,
+ * so it reads as cloud, not night.
+ */
+export const CLOUD_DARK = [62, 70, 82] as const,
+  CLOUD_LIGHT = [150, 160, 176] as const;
 /** How opaque a remembered enemy building is drawn: a faded ghost (#358). */
 export const REMEMBERED_ALPHA = 0.45;
 /**
@@ -93,16 +103,18 @@ export function cloudCover(
 }
 
 /**
- * Covers the battlefield outside the player's current sight (#358) with a
- * blurred, dimmed copy of the terrain (`fogTerrain`), fading out along a
- * soft, rounded edge into the ground in sight. The terrain stays readable
+ * With live sight (#358), covers the battlefield outside the player's
+ * current sight with a blurred, dimmed copy of the terrain (`fogTerrain`),
+ * fading out along a soft, rounded edge into the ground in sight. Without
+ * it, sight is every explored tile, and the rest is covered with #313's
+ * opaque clouds instead, so unexplored terrain stays hidden. The terrain stays readable
  * everywhere, while nothing standing out of sight can be made out; hidden
  * enemies are already left out of the drawn (observed) state.
  *
  * Sight changes every tick as units move, so each redraw compares it with
  * the last and repaints only the tiles whose cover can have changed, and the
  * blurred copy around any tile whose terrain changed (a cleared rock).
- * Drawing only: what is in sight comes from the simulation (`state.visible`).
+ * Drawing only: what is in sight comes from the simulation (`sightOf`).
  */
 export class ShroudRenderer {
   private texture: Phaser.Textures.CanvasTexture | null = null;
@@ -113,6 +125,8 @@ export class ShroudRenderer {
   /** The map's terrain tiles as the blurred copy shows them. */
   private painted: number[] | null = null;
   private previous: number[] | null = null;
+  /** Whether the texture shows blurred terrain (live sight) or clouds. */
+  private live: boolean | null = null;
 
   /**
    * `sources` gives the ground image and everything standing on it for
@@ -127,13 +141,18 @@ export class ShroudRenderer {
   ) {}
 
   render(state: GameState): void {
-    const visible = state.visible[0],
+    const visible = sightOf(state, 0),
       { width, height, terrain } = state.map;
+    const live = state.liveSight === true;
+    if (live !== this.live) {
+      this.reset();
+      this.live = live;
+    }
     const previous = this.previous;
     // Tiles whose terrain changed since the blurred copy was drawn: the
     // map is public, so a cleared rock leaves the fog's copy too.
     const changed: number[] = [];
-    if (this.painted && this.painted.length === terrain.length)
+    if (live && this.painted && this.painted.length === terrain.length)
       for (let i = 0; i < terrain.length; i++)
         if (this.painted[i] !== terrain[i]) changed.push(i);
     if (!changed.length && previous && previous.length === visible.length) {
@@ -142,7 +161,7 @@ export class ShroudRenderer {
         same = previous[i] === visible[i];
       if (same) return;
     }
-    this.ensureTexture(state);
+    this.ensureTexture(state, live);
     const dirty = new Set<number>();
     for (const i of changed)
       this.redrawTerrain(state, i % width, Math.floor(i / width), dirty);
@@ -164,13 +183,16 @@ export class ShroudRenderer {
         ? visible[y * width + x] === 1
         : false;
     for (const i of dirty)
-      paintFogTile(
-        this.pixels!,
-        this.terrain!,
-        inSight,
-        i % width,
-        Math.floor(i / width),
-      );
+      if (live)
+        paintFogTile(
+          this.pixels!,
+          this.terrain!,
+          inSight,
+          i % width,
+          Math.floor(i / width),
+        );
+      else
+        paintCloudTile(this.pixels!, inSight, i % width, Math.floor(i / width));
     this.previous = [...visible];
     this.texture!.getContext().putImageData(this.pixels!, 0, 0);
     this.texture!.refresh();
@@ -232,14 +254,14 @@ export class ShroudRenderer {
       map.terrain[tileY * map.width + tileX]!;
   }
 
-  private ensureTexture(state: GameState): void {
+  private ensureTexture(state: GameState, live: boolean): void {
     const { width, height } = state.map;
     const w = width * CLOUD_PIXELS_PER_TILE,
       h = height * CLOUD_PIXELS_PER_TILE;
+    // Clouds never show the terrain, so they need no blurred copy of it.
     if (
-      !this.terrain ||
-      this.terrain.width !== w ||
-      this.terrain.height !== h
+      live &&
+      (!this.terrain || this.terrain.width !== w || this.terrain.height !== h)
     ) {
       const { ground, standing } = this.sources();
       this.terrain = fogTerrain(
@@ -292,6 +314,35 @@ export function paintFogTile(
       data[o] = terrain.data[o]!;
       data[o + 1] = terrain.data[o + 1]!;
       data[o + 2] = terrain.data[o + 2]!;
+      data[o + 3] = Math.round(255 * cover);
+    }
+}
+
+/**
+ * Paints one tile of the permanent shroud's clouds (#313) into `pixels`, as
+ * `paintFogTile` does for live sight. It reads only which tiles are explored
+ * and the tile's position, never the map's terrain, so every map gets the
+ * same clouds.
+ */
+export function paintCloudTile(
+  pixels: ImageData,
+  explored: (x: number, y: number) => boolean,
+  tileX: number,
+  tileY: number,
+): void {
+  const data = pixels.data,
+    stride = pixels.width,
+    n = CLOUD_PIXELS_PER_TILE;
+  for (let py = 0; py < n; py++)
+    for (let px = 0; px < n; px++) {
+      const u = (px + 0.5) / n,
+        v = (py + 0.5) / n;
+      const cover = cloudCover(explored, tileX, tileY, u, v);
+      const shade = cloudDensity(tileX + u, tileY + v);
+      const o = ((tileY * n + py) * stride + tileX * n + px) * 4;
+      data[o] = CLOUD_DARK[0] + (CLOUD_LIGHT[0] - CLOUD_DARK[0]) * shade;
+      data[o + 1] = CLOUD_DARK[1] + (CLOUD_LIGHT[1] - CLOUD_DARK[1]) * shade;
+      data[o + 2] = CLOUD_DARK[2] + (CLOUD_LIGHT[2] - CLOUD_DARK[2]) * shade;
       data[o + 3] = Math.round(255 * cover);
     }
 }

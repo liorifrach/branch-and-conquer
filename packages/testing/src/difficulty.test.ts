@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { seeExplored, stepSeeingExplored } from "./explore";
 import {
   BUILD_RADIUS_TILES,
   DEFAULT_BATTLEFIELD,
@@ -269,10 +268,7 @@ describe("opponent difficulty and snapshot persistence", () => {
   it("prefers an unguarded enemy harvester and pivots to headquarters once only one harvester remains", () => {
     const state = createWithDifficulty(2026, "hard");
     // Explore the battlefield for Red so Red observes Blue's Harvesters legally under fog of war.
-    // Live sight (#358) would hide them again after a tick, so the scenario
-    // keeps explored ground in sight: it measures raid choice, not scouting.
     state.explored[1] = state.explored[1].map(() => 1);
-    seeExplored(state);
     const redHq = headquarters(state, 1)!;
     const blueHq = headquarters(state, 0)!;
     // Place an extra blue harvester in the open (far from blue's starting Sentinels).
@@ -328,7 +324,7 @@ describe("opponent difficulty and snapshot persistence", () => {
           sawBasePivot = true;
         }
       }
-      stepSeeingExplored(state);
+      step(state);
     }
 
     expect(sawExposedRaid).toBe(true);
@@ -361,10 +357,8 @@ describe("opponent difficulty and snapshot persistence", () => {
 
   it("hard detects enemy turtling behind towers, holds small waves, scales economy, and shells towers with Artillery", () => {
     const state = createWithDifficulty(2026, "hard");
-    // Mark the map explored and in sight for Red so Red legitimately
-    // observes Blue's Turret (#358: enemies are observed only in sight).
+    // Mark the map explored for Red so Red legitimately observes Blue's Turret.
     state.explored[1] = state.explored[1].map(() => 1);
-    seeExplored(state);
     const redHq = headquarters(state, 1)!;
     const blueHq = headquarters(state, 0)!;
     const redHome = tileOf(redHq);
@@ -554,11 +548,9 @@ describe("opponent difficulty and snapshot persistence", () => {
       );
       distantTurret.construction = 0;
       const turretTile = tileOf(distantTurret);
-      // Seen now (#358): an enemy is observed only in sight.
       mixed.explored[owner][
         turretTile.tileY * mixed.map.width + turretTile.tileX
       ] = 1;
-      seeExplored(mixed);
 
       expect(canObserve(mixed, owner, nearAircraft)).toBe(true);
       expect(canObserve(mixed, owner, distantTurret)).toBe(true);
@@ -581,9 +573,7 @@ describe("opponent difficulty and snapshot persistence", () => {
       for (const command of mixedCmds) {
         expect(submitCommand(mixed, command).ok).toBe(true);
       }
-      // The turret stays in sight, as staged: an attack order on a target
-      // nobody sees is dropped (#358).
-      stepSeeingExplored(mixed);
+      step(mixed);
       expect(mixedGun.order).toMatchObject({
         type: "attack",
         targetId: distantTurret.id,

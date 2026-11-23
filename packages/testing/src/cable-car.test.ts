@@ -117,15 +117,11 @@ describe("Alpine Spring boarding knowledge", () => {
         owner === 0 ? 1 : 0,
         preferred,
       );
-      // Staged knowledge: the enemy is hidden until its tile is in sight.
-      const explored = state.explored[owner],
-        visible = state.visible[owner];
+      const explored = state.explored[owner];
       const column = Math.floor(dock.x / TILE);
       const row = Math.floor(dock.y / TILE);
       explored.fill(0);
-      visible.fill(0);
       explored[row * state.map.width + column] = 1;
-      visible[row * state.map.width + column] = 1;
       expect(canObserve(state, owner, enemy)).toBe(false);
       expect(board(state, owner, owner, rider.id)).toEqual({ ok: true });
       applyCommand(state, state.commands.shift()!);
@@ -135,7 +131,6 @@ describe("Alpine Spring boarding knowledge", () => {
       });
 
       explored[(row - 1) * state.map.width + column] = 1;
-      visible[(row - 1) * state.map.width + column] = 1;
       expect(canObserve(state, owner, enemy)).toBe(true);
       expect(board(state, owner, owner, rider.id)).toEqual({ ok: true });
       applyCommand(state, state.commands.shift()!);

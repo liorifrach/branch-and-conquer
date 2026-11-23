@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { isDifficulty, type Difficulty } from "@bac/shared";
-import { createGame } from "@bac/simulation";
+import { createGame, revealVision } from "@bac/simulation";
 import type { GameMode } from "@bac/shared";
 import { createTutorialGame, Tutorial } from "@bac/computer-ai";
 import { DEFAULT_BATTLEFIELD } from "@bac/content";
@@ -89,6 +89,16 @@ export class BattleScene extends Phaser.Scene {
       throw new RangeError("Unsupported opponent difficulty");
     view.state.difficulty = difficulty;
   }
+  /**
+   * Turns live sight (#358) on or off before a skirmish begins. It is part
+   * of the match state, so it holds for both players and in snapshots.
+   */
+  setLiveSight(live: boolean): void {
+    if (view.started) return;
+    if (live) view.state.liveSight = true;
+    else delete view.state.liveSight;
+    revealVision(view.state);
+  }
   /** The guided first match in progress, or null in a skirmish (#182). */
   get tutorial(): Tutorial | null {
     return this.loop.tutorial;
@@ -147,7 +157,8 @@ export class BattleScene extends Phaser.Scene {
     view.message = "Ready to take the field.";
   }
   private reset(battlefield = view.state.map.id ?? DEFAULT_BATTLEFIELD): void {
-    const difficulty = view.state.difficulty;
+    const difficulty = view.state.difficulty,
+      liveSight = view.state.liveSight === true;
     view.inspectingResult = false;
     // A tutorial-origin run never counts as an ordinary skirmish.
     view.practice = this.mode === "tutorial";
@@ -156,7 +167,13 @@ export class BattleScene extends Phaser.Scene {
     view.state =
       this.mode === "tutorial"
         ? createTutorialGame(battlefield)
-        : createGame(matchSeed(), battlefield, this.mode, difficulty);
+        : createGame(
+            matchSeed(),
+            battlefield,
+            this.mode,
+            difficulty,
+            liveSight,
+          );
     view.selected = [];
     clearControlGroups();
     view.paused = false;

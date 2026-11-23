@@ -4,7 +4,6 @@ import type { SupplyDrop } from "../../packages/shared/src/index";
 import {
   createGame,
   isExplored,
-  isVisible,
   observe,
   spawnEntity,
   step,
@@ -40,7 +39,7 @@ describe("SupplyDropOutcomes", () => {
     const before = crate({ holder: 1, progress: SUPPLY_DROP.captureTicks - 1 });
     outcomes.observe(before, null, LAND + 200);
     // The outcome keeps the crate's tile: under fog of war the message
-    // depends on whether Blue sees it.
+    // depends on whether Blue has explored it.
     expect(outcomes.active(LAND + 200)).toEqual({
       kind: "captured",
       owner: 1,
@@ -151,7 +150,7 @@ describe("SupplyDropOutcomes", () => {
 /**
  * The message for an outcome, from Blue's observation (fog of war, #103):
  * Blue's own capture names the reward; Red's capture names Red only if Blue
- * sees the crate's tile (#358), otherwise the crate was just "claimed".
+ * has explored the crate's tile, otherwise the crate was just "claimed".
  * Expected API: `supplyOutcomeText(outcome, observed)` in
  * `apps/web/src/game/supply-drop-outcome.ts`, where `observed` is
  * `observe(state, 0)`.
@@ -161,25 +160,19 @@ describe("supplyOutcomeText", () => {
   const captured = (owner: 0 | 1) =>
     ({ kind: "captured", owner, tick: LAND + 150, ...site }) as const;
 
-  it("names Red only when Blue sees the crate's tile", () => {
+  it("names Red only when Blue has explored the crate's tile", () => {
     const state = createGame(7);
-    const tile = site.tileY * state.map.width + site.tileX;
-    expect(isVisible(state, 0, site.tileX, site.tileY)).toBe(false);
+    expect(isExplored(state, 0, site.tileX, site.tileY)).toBe(false);
     expect(supplyOutcomeText(captured(1), observe(state, 0))).toBe(
       "Supply crate claimed",
     );
-    // Explored alone is not enough any more.
-    state.explored[0][tile] = 1;
-    expect(supplyOutcomeText(captured(1), observe(state, 0))).toBe(
-      "Supply crate claimed",
-    );
-    state.visible[0][tile] = 1;
+    state.explored[0][site.tileY * state.map.width + site.tileX] = 1;
     expect(supplyOutcomeText(captured(1), observe(state, 0))).toBe(
       "Red captured the supply crate",
     );
   });
 
-  it("reports Blue's own capture and expiry whatever Blue sees", () => {
+  it("reports Blue's own capture and expiry whatever Blue has explored", () => {
     const state = createGame(7);
     expect(supplyOutcomeText(captured(0), observe(state, 0))).toBe(
       `Supply captured: +${SUPPLY_DROP.reward}`,
@@ -190,19 +183,18 @@ describe("supplyOutcomeText", () => {
         observe(state, 0),
       ),
     ).toBe("Supply crate expired");
-    state.visible[0][site.tileY * state.map.width + site.tileX] = 1;
+    state.explored[0][site.tileY * state.map.width + site.tileX] = 1;
     expect(supplyOutcomeText(captured(0), observe(state, 0))).toBe(
       `Supply captured: +${SUPPLY_DROP.reward}`,
     );
   });
 
   it.each([
-    ["never", "Supply crate claimed"],
-    ["earlier, then left", "Supply crate claimed"],
-    ["until the capture", "Red captured the supply crate"],
+    [false, "Supply crate claimed"],
+    [true, "Red captured the supply crate"],
   ] as const)(
-    "follows a real Red capture (Blue watched the site: %s)",
-    (watched, text) => {
+    "follows a real hidden Red capture (Blue scouted the site: %s)",
+    (scouted, text) => {
       const state = createGame(7);
       state.entities = state.entities.filter((e) => e.kind === "headquarters");
       const outcomes = new SupplyDropOutcomes();
@@ -214,20 +206,18 @@ describe("supplyOutcomeText", () => {
       const { tileX, tileY } = state.supplyDrop!;
       const red = spawnEntity(state, "soldier", 1, tileCenter(tileX, tileY));
       red.nextAttack = Number.MAX_SAFE_INTEGER;
-      if (watched !== "never") {
-        // A Blue Sentinel four tiles away, outside the capture ring, sees
-        // the site. It leaves after one tick, or stays to the end.
+      if (scouted) {
+        // A Blue Sentinel four tiles away sees the site for one tick and
+        // leaves; exploration is permanent.
         const blue = spawnEntity(state, "soldier", 0, {
           x: tileCenter(tileX, tileY).x - 4000,
           y: tileCenter(tileX, tileY).y,
         });
         blue.nextAttack = Number.MAX_SAFE_INTEGER;
         step(state);
-        if (watched === "earlier, then left")
-          state.entities = state.entities.filter((e) => e.id !== blue.id);
+        state.entities = state.entities.filter((e) => e.id !== blue.id);
       }
-      // Exploration is permanent; sight lasts only while Blue is there.
-      expect(isExplored(state, 0, tileX, tileY)).toBe(watched !== "never");
+      expect(isExplored(state, 0, tileX, tileY)).toBe(scouted);
       // The outcome follows the authoritative crate, so Red's capture is
       // recorded even when Blue never saw who held it.
       while (state.supplyDrop) {

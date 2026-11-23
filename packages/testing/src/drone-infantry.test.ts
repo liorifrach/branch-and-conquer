@@ -46,13 +46,11 @@ function encounter(owner: PlayerId = 0) {
 }
 
 describe("explicit drone attacks on infantry", () => {
-  it("does not reveal an unseen infantry target or splash onto an unseen neighbor", () => {
+  it("does not reveal an unexplored infantry target or splash onto an unexplored neighbor", () => {
     const { state, add, attack } = encounter();
     const target = add("soldier");
     const hidden = add("soldier", tileCenter(16, 11));
-    // Staged: the neighbour's tile is out of Blue's sight (#358).
     state.explored[0][11 * state.map.width + 16] = 0;
-    state.visible[0][11 * state.map.width + 16] = 0;
     expect(attack(hidden)).toEqual(attack({ ...hidden, id: 99_999 }));
     expect(attack(hidden).ok).toBe(false);
     expect(attack(target).ok).toBe(true);
@@ -162,8 +160,6 @@ describe("explicit drone attacks on infantry", () => {
     expect(newNeighbor.health).toBe(55);
     expect(formerNeighbor.health).toBe(formerNeighbor.maxHealth);
     const second = spawnEntity(state, "anti-tank-drone", 0, tileCenter(14, 11));
-    // Its sight, as the tick that brought it would give it.
-    revealVision(state);
     expect(
       submitCommand(state, {
         type: "attack",

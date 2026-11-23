@@ -51,6 +51,7 @@ export {
   isVisible,
   revealVision,
   seesTile,
+  sightOf,
 } from "./systems/vision";
 export { siegeStatus, spotted } from "./systems/siege";
 export {

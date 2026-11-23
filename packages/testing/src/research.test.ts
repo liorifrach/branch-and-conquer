@@ -18,14 +18,12 @@ import {
   restore,
   serialize,
   spawnEntity,
+  step,
   submitCommand,
   weaponDamage,
 } from "@bac/simulation";
-import {
-  advanceSeeingExplored,
-  exploreAll,
-  stepSeeingExplored,
-} from "./explore";
+import { exploreAll } from "./explore";
+import { advance } from "./index";
 
 const COST = 150;
 const TICKS = 600;
@@ -75,7 +73,7 @@ function produce(state: GameState, owner: PlayerId, kind: EntityKind) {
 function completeResearch(state: GameState, owner: PlayerId): number {
   const start = state.tick;
   expect(submitCommand(state, research(state, owner))).toEqual({ ok: true });
-  advanceSeeingExplored(state, TICKS);
+  advance(state, TICKS);
   expect(state.tick).toBe(start + TICKS);
   expect(researchComplete(state, owner, "sentinel-weapons")).toBe(true);
   return start;
@@ -112,7 +110,7 @@ function measuredShot(state: GameState, shooter: Entity): number {
   shooter.nextAttack = state.tick;
   const target = dummy(state, "artillery", other(shooter.owner), 22, 4);
   const before = target.health;
-  stepSeeingExplored(state);
+  step(state);
   const dealt = before - target.health;
   state.entities = state.entities.filter((e) => e.id !== target.id);
   shooter.x = home.x;
@@ -130,7 +128,7 @@ function shotsToKill(state: GameState, attacker: Entity): number {
   attacker.nextAttack = state.tick;
   let shots = 0;
   for (let i = 0; i < 1000 && target.health > 0; i++) {
-    stepSeeingExplored(state);
+    step(state);
     shots += state.events.filter(
       (e) =>
         e.type === "shot" &&
@@ -189,13 +187,13 @@ describe("Sentinel Weapons research", () => {
     "pins completion to the tick the research was applied plus 600 for player %i",
     (owner) => {
       const state = battlefield();
-      advanceSeeingExplored(state, 7);
+      advance(state, 7);
       const start = state.tick;
       expect(submitCommand(state, research(state, owner)).ok).toBe(true);
       // Queued, not yet paid or started.
       expect(state.players[owner].credits).toBe(360);
       expect(state.players[owner].upgrades).toEqual({});
-      stepSeeingExplored(state);
+      step(state);
       expect(state.players[owner].credits).toBe(360 - COST);
       expect(state.players[owner].upgrades).toEqual({
         "sentinel-weapons": start + TICKS,
@@ -206,7 +204,7 @@ describe("Sentinel Weapons research", () => {
         TICKS - 1,
       );
 
-      advanceSeeingExplored(state, start + TICKS - 1 - state.tick);
+      advance(state, start + TICKS - 1 - state.tick);
       expect(state.tick).toBe(start + TICKS - 1);
       expect(researchComplete(state, owner, "sentinel-weapons")).toBe(false);
       expect(researchRemaining(state, owner, "sentinel-weapons")).toBe(1);
@@ -220,7 +218,7 @@ describe("Sentinel Weapons research", () => {
       expect(weaponDamage(state, shooter)).toBe(UPGRADED);
       expect(measuredShot(state, shooter)).toBe(UPGRADED);
 
-      advanceSeeingExplored(state, 100);
+      advance(state, 100);
       expect(state.players[owner].credits).toBe(360 - COST);
       expect(state.players[owner].upgrades).toEqual({
         "sentinel-weapons": start + TICKS,
@@ -250,7 +248,7 @@ describe("Sentinel Weapons research", () => {
       expect(submitCommand(state, produce(state, owner, "soldier")).ok).toBe(
         true,
       );
-      advanceSeeingExplored(state, DEFINITIONS.soldier.buildTicks + 2);
+      advance(state, DEFINITIONS.soldier.buildTicks + 2);
       const trained = state.entities.find(
         (e) =>
           e.owner === owner &&
@@ -332,19 +330,19 @@ describe("Sentinel Weapons research", () => {
       }));
     const before = vitals();
     expect(submitCommand(state, research(state))).toEqual({ ok: true });
-    advanceSeeingExplored(state, TICKS - 1);
+    advance(state, TICKS - 1);
     expect(researchComplete(state, 0, "sentinel-weapons")).toBe(false);
     expect(vitals()).toEqual(before);
-    stepSeeingExplored(state);
+    step(state);
     expect(researchComplete(state, 0, "sentinel-weapons")).toBe(true);
     expect(vitals()).toEqual(before);
-    stepSeeingExplored(state);
+    step(state);
     expect(vitals()).toEqual(before);
 
     const target = dummy(state, "shielded-sentinel", 1, 12, 10);
     const shooter = spawnEntity(state, "soldier", 0, tileCenter(10, 10));
     shooter.order = { type: "attack", targetId: target.id };
-    stepSeeingExplored(state);
+    step(state);
     expect(target.shield).toBe(100 - UPGRADED);
     expect(target.health).toBe(target.maxHealth);
   });
@@ -355,16 +353,16 @@ describe("Sentinel Weapons research", () => {
     for (const game of [control, state])
       expect(submitCommand(game, produce(game, 0, "soldier")).ok).toBe(true);
     expect(submitCommand(state, research(state))).toEqual({ ok: true });
-    stepSeeingExplored(control);
-    stepSeeingExplored(state);
+    step(control);
+    step(state);
     expect(state.players[0].credits).toBe(360 - COST - 90);
     expect(headquarters(state, 0)!.queue).toEqual(
       headquarters(control, 0)!.queue,
     );
     expect(state.players[0].upgrades["sentinel-weapons"]).toBe(TICKS);
     for (let i = 0; i < 200; i++) {
-      stepSeeingExplored(control);
-      stepSeeingExplored(state);
+      step(control);
+      step(state);
       expect(headquarters(state, 0)!.queue).toEqual(
         headquarters(control, 0)!.queue,
       );
@@ -376,14 +374,14 @@ describe("Sentinel Weapons research", () => {
     full.players[0].credits = 5 * 90 + COST;
     for (let i = 0; i < 5; i++)
       expect(submitCommand(full, produce(full, 0, "soldier")).ok).toBe(true);
-    stepSeeingExplored(full);
+    step(full);
     expect(headquarters(full, 0)!.queue).toHaveLength(5);
     expect(submitCommand(full, produce(full, 0, "soldier"))).toEqual({
       ok: false,
       reason: "Production queue is full.",
     });
     expect(submitCommand(full, research(full))).toEqual({ ok: true });
-    stepSeeingExplored(full);
+    step(full);
     expect(full.players[0].credits).toBe(0);
     expect(full.players[0].upgrades["sentinel-weapons"]).toBe(1 + TICKS);
     expect(headquarters(full, 0)!.queue).toHaveLength(5);
@@ -439,14 +437,14 @@ describe("Sentinel Weapons research", () => {
 
     expect(submitCommand(state, research(state))).toEqual({ ok: true });
     reject(research(state), "Research is already underway.");
-    stepSeeingExplored(state);
+    step(state);
     expect(state.players[0].credits).toBe(0);
     state.players[0].credits = 1000;
     reject(research(state), "Research is already underway.");
     state.players[0].credits = 0;
     // Underway is reported before the credit check.
     reject(research(state), "Research is already underway.");
-    advanceSeeingExplored(state, TICKS - 1);
+    advance(state, TICKS - 1);
     expect(researchComplete(state, 0, "sentinel-weapons")).toBe(true);
     reject(research(state), "Sentinel Weapons is already researched.");
     state.players[0].credits = 1000;
@@ -474,7 +472,7 @@ describe("Sentinel Weapons research", () => {
         reason: "Not enough credits.",
       });
       expect(state.commands).toHaveLength(1);
-      stepSeeingExplored(state);
+      step(state);
       if (researchFirst) {
         expect(state.players[0].credits).toBe(0);
         expect(state.players[0].upgrades).toEqual({
@@ -509,23 +507,23 @@ describe("Sentinel Weapons research", () => {
     const poor = battlefield();
     poor.players[0].credits = 100;
     poor.commands.push(research(poor) as never);
-    stepSeeingExplored(poor);
+    step(poor);
     expect(poor.players[0].credits).toBe(100);
     expect(poor.players[0].upgrades).toEqual({});
 
     const twice = battlefield();
     twice.players[0].credits = 1000;
     twice.commands.push(research(twice) as never, research(twice) as never);
-    stepSeeingExplored(twice);
+    step(twice);
     expect(twice.players[0].credits).toBe(1000 - COST);
     expect(twice.players[0].upgrades).toEqual({ "sentinel-weapons": TICKS });
     twice.commands.push(research(twice) as never);
-    stepSeeingExplored(twice);
+    step(twice);
     expect(twice.players[0].credits).toBe(1000 - COST);
     expect(twice.players[0].upgrades).toEqual({ "sentinel-weapons": TICKS });
-    advanceSeeingExplored(twice, TICKS);
+    advance(twice, TICKS);
     twice.commands.push(research(twice) as never);
-    stepSeeingExplored(twice);
+    step(twice);
     expect(twice.players[0].credits).toBe(1000 - COST);
     expect(twice.players[0].upgrades).toEqual({ "sentinel-weapons": TICKS });
   });
@@ -552,7 +550,7 @@ describe("Sentinel Weapons research", () => {
           state.players[0].upgrades["sentinel-weapons"] === undefined
         )
           expect(submitCommand(state, research(state))).toEqual({ ok: true });
-        stepSeeingExplored(state);
+        step(state);
       }
     }
 
@@ -601,7 +599,7 @@ describe("Sentinel Weapons research", () => {
 
     it("restores legacy snapshots without upgrades as unresearched", () => {
       const original = createGame();
-      advanceSeeingExplored(original, 50);
+      advance(original, 50);
       const legacy = JSON.parse(serialize(original)) as GameState;
       for (const player of legacy.players)
         delete (player as Partial<GameState["players"][number]>).upgrades;
@@ -609,8 +607,8 @@ describe("Sentinel Weapons research", () => {
       for (const player of restored.players)
         expect(player.upgrades).toEqual({});
       expect(hashState(restored)).toBe(hashState(original));
-      advanceSeeingExplored(original, 200);
-      advanceSeeingExplored(restored, 200);
+      advance(original, 200);
+      advance(restored, 200);
       expect(hashState(restored)).toBe(hashState(original));
       expect(submitCommand(restored, research(restored))).toEqual({
         ok: true,
@@ -632,7 +630,7 @@ describe("Sentinel Weapons research", () => {
       ["unknown and valid upgrades", { "sentinel-weapons": 650, laser: 700 }],
     ])("rejects present but invalid research data: %s", (_name, value) => {
       const state = createGame();
-      advanceSeeingExplored(state, 100);
+      advance(state, 100);
       for (const owner of [0, 1] as const) {
         const data = JSON.parse(serialize(state)) as {
           players: Record<string, unknown>[];
@@ -646,7 +644,7 @@ describe("Sentinel Weapons research", () => {
 
     it("rejects a pending research command for an unknown upgrade on restore", () => {
       const state = createGame();
-      advanceSeeingExplored(state, 100);
+      advance(state, 100);
       const hq = state.entities.find(
         (e) => e.owner === 0 && e.kind === "headquarters",
       )!;
@@ -667,7 +665,7 @@ describe("Sentinel Weapons research", () => {
 
     it("accepts valid in-progress and completed research on restore", () => {
       const state = createGame();
-      advanceSeeingExplored(state, TICKS + 100); // tick 700: a 600-tick research can be done
+      advance(state, TICKS + 100); // tick 700: a 600-tick research can be done
       const data = JSON.parse(serialize(state)) as {
         players: Record<string, unknown>[];
       };
@@ -693,7 +691,7 @@ describe("Sentinel Weapons research", () => {
         issued.push(command.type);
         submitCommand(state, command);
       }
-      stepSeeingExplored(state);
+      step(state);
     }
     expect(issued.length).toBeGreaterThan(0);
     expect(issued).not.toContain("research");

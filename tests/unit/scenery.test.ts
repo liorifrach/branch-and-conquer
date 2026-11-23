@@ -44,17 +44,16 @@ describe("battlefield scenery", () => {
     }
   });
 
-  test("is always drawn, explored or not, like the rest of the terrain (#358)", () => {
+  test("is hidden on unexplored tiles and shown once explored", () => {
     const state = createGame();
-    // At the start no piece is near either base, so none is explored or in
-    // sight; the fog blurs it there, but it is drawn.
-    for (const piece of sceneryLayout(state.map)) {
-      const tile = piece.tileY * state.map.width + piece.tileX;
-      expect(state.explored[0][tile]).toBe(0);
-      expect(state.visible[0][tile]).toBe(0);
-    }
+    // At the start no piece is near either base, so none is explored.
+    expect(visibleScenery(state)).toEqual([]);
+    state.explored[0] = state.explored[0].map(() => 1);
     expect(visibleScenery(state)).toEqual(sceneryLayout(state.map));
-    expect(visibleScenery(state)).toHaveLength(8);
+    // Only the human player's exploration counts.
+    state.explored[0] = state.explored[0].map(() => 0);
+    state.explored[1] = state.explored[1].map(() => 1);
+    expect(visibleScenery(state)).toEqual([]);
   });
 
   test("other battlefields have none yet", () => {

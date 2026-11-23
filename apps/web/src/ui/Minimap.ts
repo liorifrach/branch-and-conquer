@@ -12,11 +12,15 @@ import {
   TILE,
 } from "@bac/shared";
 import { BASE_BLAST_RADIUS, DEFINITIONS } from "@bac/content";
-import { chargingBaseBlasts, vantageOwner } from "@bac/simulation";
+import { chargingBaseBlasts, sightOf, vantageOwner } from "@bac/simulation";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { TEAM_COLORS } from "../art/entity-textures";
 import { TILE_PIXELS } from "../rendering/metrics";
-import { REMEMBERED_ALPHA, SHROUD_COLOR } from "../rendering/ShroudRenderer";
+import {
+  CLOUD_SHROUD_COLOR,
+  REMEMBERED_ALPHA,
+  SHROUD_COLOR,
+} from "../rendering/ShroudRenderer";
 import { drawMinimapTeamMarker } from "../rendering/team-markers";
 import { settings } from "../settings";
 
@@ -186,7 +190,7 @@ export class Minimap {
     // parts: the terrain array, the tick and a fingerprint of what is in
     // sight (sight can change without a tick, as staged in tests).
     let sight = 0;
-    const visible = state.visible[0];
+    const visible = sightOf(state, 0);
     for (let i = 0; i < visible.length; i++)
       // i + 1, so that the first tile changes the fingerprint too.
       if (visible[i] === 1) sight = (Math.imul(sight, 31) + i + 1) | 0;
@@ -277,8 +281,9 @@ export class Minimap {
     }
 
     // Ground out of sight: the minimap follows the same fog as the field,
-    // a translucent wash, so the terrain still shows through.
-    c.fillStyle = SHROUD_COLOR;
+    // with live sight a translucent wash, so the terrain still shows
+    // through; without it, opaque like the clouds over unexplored ground.
+    c.fillStyle = state.liveSight ? SHROUD_COLOR : CLOUD_SHROUD_COLOR;
     for (let y = 0; y < map.height; y++)
       for (let x = 0; x < map.width; x++)
         if (visible[y * map.width + x] !== 1)

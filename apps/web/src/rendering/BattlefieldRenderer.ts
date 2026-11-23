@@ -23,7 +23,7 @@ import { SceneryRenderer, drawnScenery, scenerySmoke } from "./scenery";
 import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
 import { hoveredClearTile, targetingClearObstacle } from "../input/clearing";
-import { isClearableTile } from "@bac/simulation";
+import { isClearableTile, sightOf } from "@bac/simulation";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { drawTunnels, drawTunnelPreview } from "./tunnels";
 import { targetingAirstrike } from "../input/airstrike";
@@ -123,7 +123,7 @@ export class BattlefieldRenderer {
         // The scenery's ambient smoke only where it can be seen.
         ...scenerySmoke(
           drawnScenery().filter(
-            (p) => state.visible[0][p.tileY * state.map.width + p.tileX] === 1,
+            (p) => sightOf(state, 0)[p.tileY * state.map.width + p.tileX] === 1,
           ),
           state.tick,
         ),

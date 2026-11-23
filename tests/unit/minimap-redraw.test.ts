@@ -31,7 +31,7 @@ function canvas(context: unknown) {
   };
 }
 
-it("skips unchanged paused minimap frames, and redraws on a tick, a change of sight or a restart", async () => {
+it("skips unchanged paused minimap frames, and redraws on a tick, new exploration or a restart", async () => {
   vi.stubGlobal("window", { matchMedia: () => ({ matches: true }) });
   vi.stubGlobal("document", {
     getElementById: () => ({ textContent: "", dataset: {} }),
@@ -55,21 +55,13 @@ it("skips unchanged paused minimap frames, and redraws on a tick, a change of si
   step(state);
   frame(1100);
   expect(frames.count).toBe(2);
-  // Sight changed without a tick (a staged fixture) still redraws (#358),
-  // and so does losing it again.
-  state.visible[0][0] = 1;
+  // Exploration changed without a tick (a staged fixture) still redraws.
+  state.explored[0][0] = 1;
   frame(1200);
   expect(frames.count).toBe(3);
-  state.visible[0][0] = 0;
-  frame(1300);
-  expect(frames.count).toBe(4);
-  // Exploration alone no longer changes what the minimap shows.
-  state.explored[0][0] = 1;
-  for (let now = 1316; now <= 1500; now += 16) frame(now);
-  expect(frames.count).toBe(4);
   // A restart brings a new map and tick zero.
   state = createGame();
-  frame(1600);
-  expect(frames.count).toBe(5);
+  frame(1300);
+  expect(frames.count).toBe(4);
   vi.unstubAllGlobals();
 });

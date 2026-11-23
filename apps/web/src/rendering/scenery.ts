@@ -53,12 +53,23 @@ export function sceneryLayout(
 }
 
 /**
- * The scenery drawn: all of it. It is part of the fixed, public battlefield
- * like rocks and trees, so under live sight (#358) it is always drawn and,
- * out of sight, blurred with the rest of the terrain by the fog.
+ * The scenery drawn. Under live sight (#358) all of it: it is part of the
+ * fixed, public battlefield like rocks and trees, so it is always drawn and,
+ * out of sight, blurred with the rest of the terrain by the fog. Under the
+ * permanent shroud, only on tiles the player has explored.
  */
-export function visibleScenery(state: Pick<GameState, "map">): SceneryPiece[] {
-  return sceneryLayout(state.map);
+export function visibleScenery(state: SceneryView): SceneryPiece[] {
+  return sceneryLayout(state.map).filter((piece) => sceneryShown(state, piece));
+}
+
+type SceneryView = Pick<GameState, "map" | "explored" | "liveSight">;
+
+/** Whether one piece is drawn; see `visibleScenery`. */
+function sceneryShown(state: SceneryView, piece: SceneryPiece): boolean {
+  return (
+    state.liveSight === true ||
+    state.explored[0][piece.tileY * state.map.width + piece.tileX] === 1
+  );
 }
 
 let drawn: readonly SceneryPiece[] = [];
@@ -262,7 +273,7 @@ function charredTankTexture(scene: Phaser.Scene, frame: number): string {
 /**
  * Draws the scenery as ground images: a painted crater, or a charred,
  * half-sunk copy of the game's own Tank sprite on a scorch mark. Images are
- * created once per battlefield and always shown (#358).
+ * created once per battlefield and shown where `visibleScenery` says.
  */
 const keyOf = (map: GameState["map"]) =>
   `${map.id ?? "verdant-divide"}:${map.width}x${map.height}`;
@@ -284,7 +295,10 @@ export class SceneryRenderer {
       const x = (piece.tileX + 0.5) * TILE_PIXELS,
         y = (piece.tileY + 0.5) * TILE_PIXELS;
       const add = (key: string, frame?: number) =>
-        this.scene.add.image(x, y, key, frame).setDepth(DEPTH);
+        this.scene.add
+          .image(x, y, key, frame)
+          .setDepth(DEPTH)
+          .setVisible(false);
       if (piece.kind === "crater")
         return [add(CRATER_TEXTURE).setDisplaySize(112, 84)];
       const sheet = entitySheet("tank")!;
@@ -299,9 +313,15 @@ export class SceneryRenderer {
     });
   }
 
-  render(state: Pick<GameState, "map">): void {
+  render(state: SceneryView): void {
     if (keyOf(state.map) !== this.built) this.build(state.map);
-    drawn = this.pieces;
+    const shown: SceneryPiece[] = [];
+    this.pieces.forEach((piece, i) => {
+      const visible = sceneryShown(state, piece);
+      for (const image of this.images[i]!) image.setVisible(visible);
+      if (visible) shown.push(piece);
+    });
+    drawn = shown;
   }
 
   /** Every scenery image, for the fog's blurred copy of the terrain. */

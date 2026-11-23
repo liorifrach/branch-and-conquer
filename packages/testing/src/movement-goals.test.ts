@@ -1,10 +1,9 @@
 import { expect, it } from "vitest";
 import { DEFINITIONS, tileCenter } from "@bac/content";
 import { TILE } from "@bac/shared";
-import { createGame, spawnEntity, submitCommand } from "@bac/simulation";
+import { createGame, spawnEntity, step, submitCommand } from "@bac/simulation";
 import { findPathTo, nearestWalkable } from "../../simulation/src/pathfinding";
 import { move } from "../../simulation/src/systems/movement";
-import { seeExplored, stepSeeingExplored } from "./explore";
 
 it("distinguishes traffic from an unreachable point and finishes the move when traffic clears", () => {
   const state = createGame();
@@ -74,7 +73,6 @@ it("reaches firing range across an impassable wall and pursues a target that ret
   const target = spawnEntity(state, "tank", 1, tileCenter(21, 8));
   target.nextAttack = 10_000;
   state.explored[0].fill(1);
-  seeExplored(state);
   expect(
     submitCommand(state, {
       type: "attack",
@@ -85,14 +83,13 @@ it("reaches firing range across an impassable wall and pursues a target that ret
     }).ok,
   ).toBe(true);
   for (let i = 0; i < 120 && target.health === target.maxHealth; i++)
-    stepSeeingExplored(state);
+    step(state);
   expect(target.health).toBeLessThan(target.maxHealth);
   expect(attacker.x).toBeLessThan(20 * TILE);
 
   const before = target.health;
   target.y += 5 * TILE;
-  for (let i = 0; i < 140 && target.health === before; i++)
-    stepSeeingExplored(state);
+  for (let i = 0; i < 140 && target.health === before; i++) step(state);
   expect(target.health).toBeLessThan(before);
   expect(attacker.x).toBeLessThan(20 * TILE);
   expect(
@@ -131,7 +128,7 @@ it("banks partial cargo when the old fixed approach is cut off", () => {
       harvesterId: worker.id,
     }).ok,
   ).toBe(true);
-  for (let i = 0; i < 160 && worker.cargo > 0; i++) stepSeeingExplored(state);
+  for (let i = 0; i < 160 && worker.cargo > 0; i++) step(state);
   expect(worker.cargo).toBe(0);
   expect(state.players[0].credits).toBe(credits + 37);
 });

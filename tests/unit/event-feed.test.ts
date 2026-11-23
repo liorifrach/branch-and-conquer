@@ -9,7 +9,6 @@ import {
   createGame,
   observe,
   pointExplored,
-  pointVisible,
   spawnEntity,
   step,
 } from "../../packages/simulation/src/index";
@@ -223,23 +222,19 @@ describe("event feed lines", () => {
 });
 
 describe("event feed and fog of war", () => {
-  /**
-   * A red Sentinel far from everything blue has seen, primed then killed;
-   * `watched` puts an unarmed blue Harvester beside it, so blue sees it.
-   */
-  function redDies(all: boolean, watched = false) {
+  /** A red Sentinel far from everything blue has seen, primed then killed. */
+  function redDies(all: boolean) {
     const { state, feed } = quiet(all);
     const enemy = add(state, "soldier", 1, 36, 3);
-    const watcher = watched ? add(state, "harvester", 0, 33, 3) : null;
     tick(state, feed);
     enemy.health = 0;
     tick(state, feed);
-    return { state, feed, enemy, watcher };
+    return { state, feed, enemy };
   }
 
-  it("lists an enemy killed in sight", () => {
-    const { state, feed, enemy } = redDies(true, true);
-    expect(pointVisible(state, 0, enemy)).toBe(true);
+  it("lists an enemy killed on explored ground", () => {
+    const { state, feed, enemy } = redDies(true);
+    expect(pointExplored(state, 0, enemy)).toBe(true);
     expect(feed.visible(state.tick)).toMatchObject([
       {
         kind: "enemy-destroyed",
@@ -247,14 +242,6 @@ describe("event feed and fog of war", () => {
         at: { x: enemy.x, y: enemy.y },
       },
     ]);
-  });
-
-  it("lists nothing for the same kill on explored ground out of sight (#358)", () => {
-    const { state, feed, enemy } = redDies(true);
-    expect(pointExplored(state, 0, enemy)).toBe(true);
-    expect(pointVisible(state, 0, enemy)).toBe(false);
-    expect(state.players[1].lost).toBe(1);
-    expect(feed.visible(state.tick)).toEqual([]);
   });
 
   it("lists nothing for the same kill on ground the player has not explored", () => {

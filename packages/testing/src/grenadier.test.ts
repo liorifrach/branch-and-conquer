@@ -15,7 +15,6 @@ import {
   headquarters,
   restore,
   serialize,
-  revealVision,
   spawnEntity,
   step,
   submitCommand,
@@ -174,9 +173,6 @@ describe("Grenadier", () => {
         target.x - 2500,
         target.y,
       );
-      // Placed after the group's ticks, so stage the sight it has from where
-      // it stands; sight is otherwise worked out at the end of a tick (#358).
-      revealVision(state);
       const expected = group.map((e) => {
         const dx = e.x - target.x,
           dy = e.y - target.y;

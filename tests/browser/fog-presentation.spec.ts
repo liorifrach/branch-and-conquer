@@ -8,11 +8,11 @@ import { WORLD_TO_SCREEN } from "../../apps/web/src/rendering/metrics";
 /**
  * The headquarters health text and track (#214), wreck smoke (#197) and a
  * Harvester's carried load (#212) are drawn from the observed state, so an
- * enemy out of sight shows none of them (#358). Staged: the enemy pieces
+ * enemy on unexplored ground shows none of them. Staged: the enemy pieces
  * are placed and destroyed directly, then the battlefield is marked explored
- * and kept in sight, as if scouts stood everywhere.
+ * as if scouted.
  */
-test("hides an enemy's headquarters health, wreck smoke and Harvester load until seen", async ({
+test("hides an enemy's headquarters health, wreck smoke and Harvester load until explored", async ({
   page,
 }) => {
   await page.goto("/");
@@ -51,7 +51,7 @@ test("hides an enemy's headquarters health, wreck smoke and Harvester load until
       const tank = (x: number) =>
         spawnEntity(state, "tank", 1, { x, y: hq.y - 2000 });
 
-      const look = async (wreck: { x: number; y: number }) => {
+      const look = async () => {
         await drawn();
         const label = battle.children.getByName(
           `health-${hq.id}`,
@@ -71,12 +71,7 @@ test("hides an enemy's headquarters health, wreck smoke and Harvester load until
           ),
           health: label?.visible ? label.text : null,
           load: !!load,
-          // The destroyed Tank's smoke only: ambient smoke from the map's
-          // scenery wrecks shows wherever the player sees (#315, #358).
-          smoke: window
-            .__BAC__!.smoke()
-            .filter((s) => Math.hypot(s.x - wreck.x, s.y - wreck.y) < 1000)
-            .length,
+          smoke: window.__BAC__!.smoke().length,
         };
       };
 
@@ -89,17 +84,15 @@ test("hides an enemy's headquarters health, wreck smoke and Harvester load until
       await drawn();
       first.health = 0;
       window.__BAC__!.advance(1);
-      const hidden = await look(first);
+      const hidden = await look();
 
-      // Seen: the same enemy pieces, and a second Tank destroyed.
+      // Scouted: the same enemy pieces, and a second Tank destroyed.
       state.explored[0]!.fill(1);
-      state.visible[0]!.fill(1);
-      window.__BAC__!.keepExploredInSight();
       const second = tank(hq.x + 2000);
       await drawn();
       second.health = 0;
       window.__BAC__!.advance(1);
-      const shown = await look(second);
+      const shown = await look();
       return { unexplored, hidden, shown, max: hq.maxHealth, now: hq.health };
     },
     { simulation, scale: WORLD_TO_SCREEN },
