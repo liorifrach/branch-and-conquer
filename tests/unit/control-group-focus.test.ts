@@ -1,9 +1,21 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { createGame } from "../../packages/simulation/src/index";
 import {
   DOUBLE_PRESS_MS,
   groupFocus,
   isDoublePress,
 } from "../../apps/web/src/input/control-group-focus";
+import {
+  assignControlGroup,
+  clearControlGroups,
+  recallControlGroup,
+} from "../../apps/web/src/input/control-groups";
+import { view } from "../../apps/web/src/game/session";
+
+vi.mock("../../apps/web/src/audio", () => ({ sound: vi.fn() }));
+vi.mock("../../apps/web/src/game/session", () => ({
+  view: { selected: [], started: true, paused: false, message: "" },
+}));
 
 describe("double press of a control group (#438)", () => {
   const first = { slot: 3, at: 1000 };
@@ -58,5 +70,57 @@ describe("where the camera centres for a group (#438)", () => {
     const right = { id: 4, x: 3000, y: 0 };
     expect(groupFocus([left, right])).toEqual({ x: 3000, y: 0 });
     expect(groupFocus([right, left])).toEqual({ x: 3000, y: 0 });
+  });
+});
+
+/**
+ * The group keys (BattlefieldInput) and the group bar's buttons
+ * (ControlGroupPanel) both recall through `recallControlGroup` with their
+ * event's time stamp, so they share one pair: a key press and a quick click
+ * of the same group count as a double press, like two presses or two clicks.
+ */
+describe("one double-press pair for keys and the group bar (#438)", () => {
+  function match() {
+    clearControlGroups();
+    view.state = createGame();
+    view.started = true;
+    view.paused = false;
+    const soldiers = view.state.entities
+      .filter((e) => e.owner === 0 && e.kind === "soldier")
+      .map((e) => e.id);
+    view.selected = soldiers;
+    assignControlGroup(1);
+    view.selected = view.state.entities
+      .filter((e) => e.owner === 0 && e.kind === "headquarters")
+      .map((e) => e.id);
+    assignControlGroup(2);
+    view.selected = [];
+    return soldiers;
+  }
+
+  it("centres on the second recall of the same group within the window, from either input", () => {
+    const soldiers = match();
+    // A key press of 1, then a click on group 1's button 100 ms later.
+    expect(recallControlGroup(1, 1000)).toBeUndefined();
+    const focus = recallControlGroup(1, 1100);
+    expect(focus).toEqual(
+      groupFocus(view.state.entities.filter((e) => soldiers.includes(e.id))),
+    );
+    expect(view.selected).toEqual(soldiers);
+  });
+
+  it("does not centre for another group in between, or after the window", () => {
+    match();
+    expect(recallControlGroup(1, 1000)).toBeUndefined();
+    expect(recallControlGroup(2, 1100)).toBeUndefined();
+    expect(recallControlGroup(1, 1200)).toBeUndefined();
+    expect(recallControlGroup(1, 1200 + DOUBLE_PRESS_MS + 1)).toBeUndefined();
+  });
+
+  it("starts over after a group is saved with Shift", () => {
+    match();
+    expect(recallControlGroup(1, 1000)).toBeUndefined();
+    assignControlGroup(1);
+    expect(recallControlGroup(1, 1100)).toBeUndefined();
   });
 });
