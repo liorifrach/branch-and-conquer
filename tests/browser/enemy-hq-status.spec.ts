@@ -58,6 +58,10 @@ test("sidebar header follows the observed enemy HQ: unknown → located → dama
     "visibility",
     "hidden",
   );
+  // Assistive technology gets no meter, and so no value, while unknown.
+  await expect(
+    page.getByRole("meter", { name: "Enemy HQ health" }),
+  ).toHaveCount(0);
   await shoot("unknown");
 
   // Located: the live value already taken, same as the battlefield label.
@@ -71,6 +75,10 @@ test("sidebar header follows the observed enemy HQ: unknown → located → dama
   await expect
     .poll(() => fill.evaluate((e) => e.style.width))
     .toBe(`${Math.round((1820 / 2400) * 1000) / 10}%`);
+  const meter = page.getByRole("meter", { name: "Enemy HQ health" });
+  await expect(meter).toHaveAttribute("aria-valuenow", "1820");
+  await expect(meter).toHaveAttribute("aria-valuemax", "2400");
+  await expect(meter).toHaveAttribute("aria-valuetext", "1,820 / 2,400");
   await shoot("located-damaged");
 
   // Result: the final value, zero for a destroyed HQ.
@@ -87,9 +95,6 @@ test("the Enemy HQ row sits in the sidebar header, visible and adding no height,
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
   await page.getByRole("button", { name: /^Pause/ }).click();
-  await change(page, "explore");
-  await change(page, "damage");
-  await expect(page.locator("#enemy-hq-value")).toHaveText("1,820 / 2,400");
 
   const viewport = page.viewportSize()!;
   const fits = async () => {
@@ -101,6 +106,17 @@ test("the Enemy HQ row sits in the sidebar header, visible and adding no height,
     expect(hq.bottom).toBeLessThanOrEqual(header.bottom);
     expect(hq.left).toBeGreaterThanOrEqual(label.right);
     expect(hq.right).toBeLessThanOrEqual(header.right);
+    // Neither label is truncated: BLUE COMMAND stays whole and so does the
+    // longest value text, "Not yet located".
+    for (const selector of [".sidebar-header .eyebrow", "#enemy-hq-value"])
+      expect(
+        await page
+          .locator(selector)
+          .evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
+      ).toBe(true);
+    await expect(page.locator(".sidebar-header .eyebrow")).toHaveText(
+      "BLUE COMMAND",
+    );
     expect(hq.bottom).toBeLessThanOrEqual(viewport.height);
     // The header keeps its stylesheet height, so nothing below moves.
     expect(header.bottom - header.top).toBe(
@@ -110,6 +126,13 @@ test("the Enemy HQ row sits in the sidebar header, visible and adding no height,
     );
     expect(await page.locator(".sidebar").evaluate((e) => e.scrollTop)).toBe(0);
   };
+
+  // The longest value text first, then a located and damaged HQ.
+  await expect(page.locator("#enemy-hq-value")).toHaveText("Not yet located");
+  await fits();
+  await change(page, "explore");
+  await change(page, "damage");
+  await expect(page.locator("#enemy-hq-value")).toHaveText("1,820 / 2,400");
 
   // Combat units selected.
   await page.getByRole("button", { name: /^Resume/ }).click();

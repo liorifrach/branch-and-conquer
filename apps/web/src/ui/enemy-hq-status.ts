@@ -52,9 +52,13 @@ export function enemyHqPercent(status: EnemyHqStatus): number | undefined {
   return Math.round(ratio * 1000) / 10;
 }
 
-/** One compact row for the objective section. */
+/**
+ * One compact row for the right side of the sidebar header. The bar is a
+ * `meter` named "Enemy HQ health", hidden from assistive technology while the
+ * HQ is unknown so it never announces a value the player cannot see.
+ */
 export function enemyHqStatusMarkup(): string {
-  return `<div id="enemy-hq" class="enemy-hq" data-status="unknown"><div class="enemy-hq-row"><span>Enemy HQ</span><span id="enemy-hq-value">Not yet located</span></div><div class="enemy-hq-track" aria-hidden="true"><span id="enemy-hq-fill"></span></div></div>`;
+  return `<div id="enemy-hq" class="enemy-hq" data-status="unknown"><div class="enemy-hq-row"><span>Enemy HQ</span><span id="enemy-hq-value">Not yet located</span></div><div id="enemy-hq-meter" class="enemy-hq-track" role="meter" aria-label="Enemy HQ health" aria-valuemin="0" aria-hidden="true"><span id="enemy-hq-fill"></span></div></div>`;
 }
 
 /** Updates the row; touches the DOM only when the shown value changes. */
@@ -67,4 +71,13 @@ export function updateEnemyHqStatus(observed: Readonly<GameState>): void {
   $("enemy-hq").dataset.status = status.kind;
   const percent = enemyHqPercent(status);
   $("enemy-hq-fill").style.width = `${percent ?? 0}%`;
+  const meter = $("enemy-hq-meter");
+  if (status.kind === "unknown") {
+    meter.setAttribute("aria-hidden", "true");
+    return;
+  }
+  meter.removeAttribute("aria-hidden");
+  meter.setAttribute("aria-valuemax", String(status.maxHealth));
+  meter.setAttribute("aria-valuenow", String(status.health));
+  meter.setAttribute("aria-valuetext", text);
 }
