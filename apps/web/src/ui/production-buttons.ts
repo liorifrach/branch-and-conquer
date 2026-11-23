@@ -3,6 +3,7 @@ import { DEFINITIONS } from "@bac/content";
 import { PRODUCTION_SHORTCUTS } from "../input/action-shortcuts";
 import { $, escapeHtml } from "./dom";
 import { groupProductionUnits } from "./production-groups";
+import { keyShortcuts } from "./key-hint";
 
 /**
  * Production grouped into expandable unit categories (portrait, name, cost and
@@ -19,7 +20,7 @@ export function productionButtons(): string {
           const hint = shortcut
             ? ` <kbd title="Headquarters selected">${shortcut}</kbd>`
             : "";
-          return `<button class="production-button" id="produce-${kind}">
+          return `<button class="production-button" id="produce-${kind}"${shortcut ? keyShortcuts(shortcut) : ""}>
       <span class="unit-symbol" aria-hidden="true"><canvas id="produce-portrait-${kind}"></canvas></span>
       <strong>${escapeHtml(definition.name)}${hint}</strong>
       <span class="unit-meta"><span class="unit-cost">◆ ${definition.cost}</span><span class="unit-time">${definition.buildTicks / TICKS_PER_SECOND} sec</span></span>
