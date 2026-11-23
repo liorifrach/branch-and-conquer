@@ -21,6 +21,7 @@ export type EntityKind =
   | "grenadier"
   | "port"
   | "gunboat"
+  | "iron-dome"
   | "refinery";
 
 /** Stationary kinds that occupy tiles and block movement. */
@@ -29,6 +30,7 @@ export type BuildingKind =
   | "turret"
   | "sniper-tower"
   | "port"
+  | "iron-dome"
   | "tunnel-entrance"
   | "refinery";
 
