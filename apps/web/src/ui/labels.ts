@@ -32,13 +32,14 @@ export function describeOrder(entity: Entity, state?: GameState): string {
       ? "Guarding · shoots aircraft in range"
       : "Guarding · fires at enemies in range";
   }
+  if (entity.kind === "refinery") return "Active · accepts crystal deliveries";
   if (entity.kind === "headquarters")
     return entity.queue.length
       ? "Production active · Right click ground to set rally"
       : "Awaiting production orders · Right click ground to set rally";
   if (entity.order.type === "harvest") {
     const capacity = cargoCapacity(entity.kind);
-    return entity.cargo >= capacity
+    return entity.order.delivery || entity.cargo >= capacity
       ? `Returning resources · ${entity.cargo}/${capacity} carried`
       : `Harvesting · ${entity.cargo}/${capacity} carried`;
   }
