@@ -181,6 +181,35 @@
   font-size: 11px;
   font-weight: 600;
 }
+#sniper-priority-control {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  background: #263639;
+  border: 1px solid #506566;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 600;
+}
+#sniper-priority {
+  color-scheme: dark;
+  color: inherit;
+  background: #192729;
+  border: 1px solid #506566;
+  border-radius: 3px;
+  padding: 4px 6px;
+  font: inherit;
+}
+#sniper-priority:focus-visible {
+  outline: 2px solid #d3e7b6;
+  outline-offset: 2px;
+}
+#sniper-priority:disabled {
+  opacity: 0.55;
+}
 #place-mine,
 #dig-trench,
 #airstrike,

@@ -41,6 +41,10 @@ export function nearestEnemy(
   priority: SniperTargetPriority = "nearest",
 ): Entity | undefined {
   const weapon = DEFINITIONS[entity.kind].range;
+  const favored = (target: Entity) =>
+    priority !== "nearest" && DEFINITIONS[target.kind].armor === priority
+      ? 0
+      : 1;
   return state.entities
     .filter(
       (e) =>
@@ -64,10 +68,6 @@ export function nearestEnemy(
         autoTargetable(entity.kind, e.kind),
     )
     .sort((a, b) => {
-      const favored = (target: Entity) =>
-        priority !== "nearest" && DEFINITIONS[target.kind].armor === priority
-          ? 0
-          : 1;
       return (
         favored(a) - favored(b) ||
         distance(a, entity) - distance(b, entity) ||

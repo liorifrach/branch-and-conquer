@@ -48,6 +48,11 @@ test("selected Sniper Tower priority is editable and remembered", async ({
     )
     .toBe("heavy");
   await expect(select).toHaveValue("heavy");
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await expect(select).toBeDisabled();
+  await expect(select).toHaveValue("heavy");
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  await expect(select).toBeEnabled();
   await select.selectOption("light");
   await expect
     .poll(() =>

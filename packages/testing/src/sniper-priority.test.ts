@@ -12,12 +12,13 @@ import {
 import { nearestEnemy } from "../../simulation/src/systems/combat";
 import { exploreAll } from "./explore";
 
-function fixture() {
+function fixture(owner: 0 | 1 = 0) {
   const state = exploreAll(createGame());
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
-  const tower = spawnEntity(state, "sniper-tower", 0, tileCenter(15, 20));
-  const near = spawnEntity(state, "soldier", 1, tileCenter(17, 20));
-  const far = spawnEntity(state, "tank", 1, tileCenter(19, 20));
+  const enemy = owner === 0 ? 1 : 0;
+  const tower = spawnEntity(state, "sniper-tower", owner, tileCenter(15, 20));
+  const near = spawnEntity(state, "soldier", enemy, tileCenter(17, 20));
+  const far = spawnEntity(state, "tank", enemy, tileCenter(19, 20));
   return { state, tower, near, far };
 }
 
@@ -39,28 +40,66 @@ describe("Sniper Tower target priority", () => {
     ).toBe(near.id);
   });
 
-  test("an actual tower shot follows the chosen armor priority", () => {
-    const { state, tower, far } = fixture();
-    expect(
-      submitCommand(state, {
-        type: "sniper-priority",
-        playerId: 0,
-        tick: state.tick,
-        buildingId: tower.id,
-        priority: "heavy",
-      }),
-    ).toEqual({ ok: true });
-    step(state);
-    expect(tower.sniperTargetPriority).toBe("heavy");
-    expect(
-      state.events.some(
-        (event) =>
-          event.type === "shot" &&
-          event.entityId === tower.id &&
-          event.hit?.targetId === far.id,
-      ),
-    ).toBe(true);
+  test.each([0, 1] as const)(
+    "player %i tower fires at the preferred armor",
+    (owner) => {
+      const { state, tower, far } = fixture(owner);
+      expect(
+        submitCommand(state, {
+          type: "sniper-priority",
+          playerId: owner,
+          tick: state.tick,
+          buildingId: tower.id,
+          priority: "heavy",
+        }),
+      ).toEqual({ ok: true });
+      step(state);
+      expect(tower.sniperTargetPriority).toBe("heavy");
+      expect(
+        state.events.some(
+          (event) =>
+            event.type === "shot" &&
+            event.entityId === tower.id &&
+            event.hit?.targetId === far.id,
+        ),
+      ).toBe(true);
+    },
+  );
+
+  test("an unexplored preferred target cannot displace the observed fallback", () => {
+    const { state, tower, near, far } = fixture(1);
+    const tile = 20 * state.map.width + 19;
+    state.explored[tower.owner][tile] = 0;
+    const range = DEFINITIONS[tower.kind].range;
+    expect(nearestEnemy(state, tower, range, "heavy")?.id).toBe(near.id);
+    state.explored[tower.owner][tile] = 1;
+    expect(nearestEnemy(state, tower, range, "heavy")?.id).toBe(far.id);
   });
+
+  test("a legacy snapshot with no priority continues with nearest targeting", () => {
+    const { state, tower, near } = fixture();
+    const restored = restore(serialize(state));
+    expect(hashState(restored)).toBe(hashState(state));
+    step(restored);
+    expect(restored.events).toContainEqual(
+      expect.objectContaining({
+        type: "shot",
+        entityId: tower.id,
+        hit: expect.objectContaining({ targetId: near.id }),
+      }),
+    );
+  });
+
+  test.each(["structure", "all", 5, null])(
+    "restore rejects priority %j",
+    (priority) => {
+      const { state, tower } = fixture();
+      Object.assign(tower, { sniperTargetPriority: priority });
+      expect(() => restore(serialize(state))).toThrow(
+        "Unsupported or invalid snapshot",
+      );
+    },
+  );
 
   test("command validates ownership, value, and kind and persists through replay", () => {
     const { state, tower } = fixture();
