@@ -35,7 +35,7 @@ const PLATFORM_OFFSETS = [
 type BoardCommand = Extract<GameCommand, { type: "board-cable-car" }>;
 
 export function canRideCableCar(entity: Entity): boolean {
-  return entity.health > 0 && isInfantry(entity.kind);
+  return entity.health > 0 && !entity.tunnel && isInfantry(entity.kind);
 }
 
 export function countCableCarPassengers(

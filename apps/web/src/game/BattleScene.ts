@@ -9,9 +9,10 @@ import { BattlefieldInput } from "../input/BattlefieldInput";
 import { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import * as selection from "../input/selection";
 import { clearControlGroups } from "../input/control-groups";
-import { jumpToHeadquarters } from "../input/view-return";
+import { goToHeadquarters } from "../input/view-return";
 import { usesArrowKeys } from "../input/focused-control";
 import { sound } from "../audio";
+import { musicMode, updateMusic } from "../music";
 import { MatchLoop, type StepResult } from "./MatchLoop";
 import { view } from "./session";
 import { matchSeed } from "./match-seed";
@@ -33,6 +34,8 @@ export class BattleScene extends Phaser.Scene {
   /** Which kind of match `restart` starts again. */
   /** The current match type; Play again repeats it. */
   private mode: GameMode | "tutorial" = "skirmish";
+  /** The settings dialog, looked up once rather than on every frame. */
+  private settingsDialog: HTMLDialogElement | null = null;
   constructor() {
     super("battlefield");
   }
@@ -75,8 +78,7 @@ export class BattleScene extends Phaser.Scene {
     selection.selectArmy();
   }
   selectHeadquarters(): void {
-    if (!view.inspectingResult) selection.selectHeadquarters();
-    jumpToHeadquarters(this.cameraController);
+    goToHeadquarters(this.cameraController);
   }
   /** Development test hook: advances the match by exact ticks. */
   stepTicks(count: number): StepResult {
@@ -117,15 +119,17 @@ export class BattleScene extends Phaser.Scene {
   /**
    * Starts a match. `mode` switches between a skirmish and Survival (#230);
    * leaving it out keeps the current mode, so Play again repeats it.
+   * For `"random"` maps, `seed` pins the generated battlefield deterministically.
    */
-  start(battlefield?: BattlefieldId, mode?: GameMode): void {
-    if (
-      (mode && mode !== this.mode) ||
-      (battlefield &&
-        battlefield !== (view.state.map.id ?? DEFAULT_BATTLEFIELD))
-    ) {
+  start(battlefield?: BattlefieldId, mode?: GameMode, seed?: number): void {
+    const active = view.state.map.id ?? DEFAULT_BATTLEFIELD;
+    const next = battlefield ?? active;
+    const modeChanged = mode !== undefined && mode !== this.mode;
+    const seedChanged =
+      next === "random" && seed !== undefined && seed >>> 0 !== view.state.seed;
+    if (modeChanged || next !== active || seedChanged) {
       if (mode) this.mode = mode;
-      this.reset(battlefield);
+      this.reset(next, next === "random" ? seed : undefined);
     }
     view.started = true;
     view.paused = false;
@@ -136,32 +140,50 @@ export class BattleScene extends Phaser.Scene {
     sound("order");
   }
   restart(): void {
-    this.reset();
-    this.start();
+    const active = view.state.map.id ?? DEFAULT_BATTLEFIELD;
+    const seed =
+      this.mode !== "tutorial" && active === "random"
+        ? view.state.seed
+        : undefined;
+    this.reset(active, seed);
+    this.start(active, undefined, seed);
   }
   /** Discards the current match and waits on the main menu. */
   returnToMenu(): void {
     this.mode = "skirmish";
-    this.reset();
+    const active = view.state.map.id ?? DEFAULT_BATTLEFIELD;
+    const seed = active === "random" ? view.state.seed : undefined;
+    this.reset(active, seed);
     view.started = false;
     view.message = "Ready to take the field.";
   }
-  private reset(battlefield = view.state.map.id ?? DEFAULT_BATTLEFIELD): void {
+  private reset(
+    battlefield = view.state.map.id ?? DEFAULT_BATTLEFIELD,
+    seed?: number,
+  ): void {
     const difficulty = view.state.difficulty;
     view.inspectingResult = false;
     // A tutorial-origin run never counts as an ordinary skirmish.
     view.practice = this.mode === "tutorial";
     // The tutorial keeps createGame's fixed seed, so every new player gets
-    // the same lesson; a skirmish or Survival gets a fresh (or URL) seed.
+    // the same lesson; a skirmish or Survival gets an explicit random-map seed
+    // or a fresh (or URL) match seed.
     view.state =
       this.mode === "tutorial"
         ? createTutorialGame(battlefield)
-        : createGame(matchSeed(), battlefield, this.mode, difficulty);
+        : createGame(
+            battlefield === "random" && seed !== undefined ? seed : matchSeed(),
+            battlefield,
+            this.mode,
+            difficulty,
+          );
     view.selected = [];
     clearControlGroups();
     view.paused = false;
     view.attackMode = false;
     view.patrolMode = false;
+    // A new match starts the music from the beginning instead of mid-loop.
+    updateMusic("stopped");
     this.loop.reset(this.mode === "tutorial" ? new Tutorial(view.state) : null);
     resetDiagnostics();
     this.controls.reset();
@@ -169,6 +191,15 @@ export class BattleScene extends Phaser.Scene {
     this.cameraController.reset();
   }
   update(_time: number, delta: number): void {
+    updateMusic(
+      musicMode({
+        started: view.started,
+        paused: view.paused,
+        outcome: view.state.outcome,
+        settingsOpen: (this.settingsDialog ??=
+          document.querySelector<HTMLDialogElement>("#settings-dialog"))?.open,
+      }),
+    );
     this.cameraController?.remember();
     if (
       !this.battlefieldRenderer ||
