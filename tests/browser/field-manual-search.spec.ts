@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
-import { AIRSTRIKE_COST, AIRSTRIKE_DAMAGE } from "../../packages/content/src";
+import {
+  AIRSTRIKE_COST,
+  AIRSTRIKE_DAMAGE,
+  DEFINITIONS,
+  UNIT_KINDS,
+} from "../../packages/content/src";
 
 const search = (page: Page) =>
   page.getByRole("searchbox", { name: "Find a control" });
@@ -272,4 +277,31 @@ test("closing the manual keeps a previously paused match paused", async ({
   expect(await page.evaluate(() => window.__BAC__!.snapshot().state.tick)).toBe(
     tick,
   );
+});
+
+test("the manual lists every trainable unit from the game data, and the menu counts them (#346)", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator(".briefing")).toContainText(
+    /Produce Sentinels, Tanks and \d+ more unit types at your headquarters\./,
+  );
+  await openFromMenu(page);
+  const units = page.locator("#manual-controls dt[data-unit]");
+  await expect(units).toHaveCount(UNIT_KINDS.length);
+  expect(
+    (
+      await units.evaluateAll((dts) =>
+        dts.map((dt) => dt.getAttribute("data-unit")),
+      )
+    ).sort(),
+  ).toEqual([...UNIT_KINDS].sort());
+  // #385: the Shielded Sentinel is light-armored, not "heavy".
+  await search(page).fill("one-use energy shield");
+  await expect(terms(page)).toHaveText([DEFINITIONS["shielded-sentinel"].name]);
+  await expect(descriptions(page)).toContainText("Light armor");
+  await expect(descriptions(page)).not.toContainText(/heavy/i);
+  // A unit the hand-written manual never had.
+  await search(page).fill("each shot heals nearby allies");
+  await expect(terms(page)).toHaveText([DEFINITIONS.medic.name]);
 });

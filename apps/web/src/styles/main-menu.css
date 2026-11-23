@@ -50,6 +50,21 @@
   border-color: #c9dfaa;
   background: #27362b;
 }
+#continue-game small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 400;
+  color: #a8b69e;
+}
+.continue-note {
+  margin: 0;
+  color: #f0d68a;
+  font-size: 12px;
+}
+.continue-note:empty {
+  display: none;
+}
 .result-menu {
   width: 100%;
   margin-top: 10px;
@@ -58,12 +73,15 @@
 .pause-actions {
   display: flex !important;
   justify-content: center;
-  gap: 18px;
+  /* At narrow widths the row wraps between buttons, not inside a label. */
+  flex-wrap: wrap;
+  gap: 6px 18px;
   margin-top: 6px !important;
 }
 .pause-actions .text-button {
   font-size: 11px;
   letter-spacing: 0.3px;
+  white-space: nowrap;
 }
 /* Restart skirmish waiting for its confirming second activation (#191). Only
    the colour changes, so the centred row does not shift under the pointer. */
