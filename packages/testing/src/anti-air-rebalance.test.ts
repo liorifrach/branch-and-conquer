@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { SkirmishOpponent } from "@bac/computer-ai";
+import {
+  DEFENSE_RADIUS,
+  HARVESTER_GUARD_RADIUS,
+  SkirmishOpponent,
+} from "@bac/computer-ai";
 import {
   DEFINITIONS,
   DRONE_HEALTH,
@@ -12,10 +16,12 @@ import {
   type Entity,
   type EntityKind,
   type GameState,
+  type PlayerId,
 } from "@bac/shared";
 import {
   canTarget,
   createGame,
+  distance,
   hashState,
   headquarters,
   other,
@@ -520,4 +526,197 @@ describe("Flak Truck determinism and snapshot continuation (#429)", () => {
 
     expect(hashState(restored)).toBe(hashState(continuous));
   });
+
+  it.each([0, 1] as const)(
+    "Normal AI air guard for owner %i stays near HQ when a raiding helicopter retreats across explored terrain",
+    (owner: PlayerId) => {
+      const state = exploreAll(
+        createGame(2026, "verdant-divide", "skirmish", "normal"),
+      );
+      state.entities = state.entities.filter((e) => e.kind === "headquarters");
+      const hq = headquarters(state, owner)!;
+      const enemyOwner = other(owner);
+      const dir = owner === 0 ? 1 : -1;
+
+      const flak = idle(
+        spawnEntity(state, "flak-truck", owner, {
+          x: hq.x + dir * 4 * TILE,
+          y: hq.y,
+        }),
+      );
+      const raider = idle(
+        spawnEntity(state, "aircraft", enemyOwner, {
+          x: hq.x + dir * 6 * TILE,
+          y: hq.y,
+        }),
+      );
+
+      const ai = new SkirmishOpponent();
+      // Tick 0: Normal AI scrambles the Flak Truck against the HQ air threat.
+      const initial = ai.commands(state, owner);
+      for (const command of initial) {
+        expect(submitCommand(state, command)).toEqual({ ok: true });
+      }
+      expect(
+        initial.some(
+          (c) => c.type === "attack" && c.entityIds.includes(flak.id),
+        ),
+      ).toBe(false);
+      step(state);
+
+      // Helicopter retreats 26 tiles away across already-explored terrain.
+      expect(
+        submitCommand(state, {
+          type: "move",
+          playerId: enemyOwner,
+          tick: state.tick,
+          entityIds: [raider.id],
+          destination: { x: hq.x + dir * 26 * TILE, y: hq.y },
+        }),
+      ).toEqual({ ok: true });
+
+      for (let t = 0; t < 260; t++) {
+        for (const command of ai.commands(state, owner)) {
+          expect(submitCommand(state, command)).toEqual({ ok: true });
+        }
+        step(state);
+      }
+
+      expect(flak.order.type).not.toBe("attack");
+      expect(distance(flak, hq)).toBeLessThanOrEqual(
+        DEFENSE_RADIUS + 1.5 * TILE,
+      );
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "Normal AI air guard for owner %i stays with a threatened Harvester when a raiding helicopter retreats",
+    (owner: PlayerId) => {
+      const state = exploreAll(
+        createGame(2026, "verdant-divide", "skirmish", "normal"),
+      );
+      state.entities = state.entities.filter((e) => e.kind === "headquarters");
+      const hq = headquarters(state, owner)!;
+      const enemyOwner = other(owner);
+      const dir = owner === 0 ? 1 : -1;
+
+      // Place Harvester outside HQ DEFENSE_RADIUS so the Harvester guard radius is exercised.
+      const harvester = idle(
+        spawnEntity(state, "harvester", owner, {
+          x: hq.x + dir * 10 * TILE,
+          y: hq.y,
+        }),
+      );
+      const flak = idle(
+        spawnEntity(state, "flak-truck", owner, {
+          x: harvester.x - dir * 2 * TILE,
+          y: harvester.y,
+        }),
+      );
+      const raider = idle(
+        spawnEntity(state, "aircraft", enemyOwner, {
+          x: harvester.x + dir * 5 * TILE,
+          y: harvester.y,
+        }),
+      );
+
+      const ai = new SkirmishOpponent();
+      const initial = ai.commands(state, owner);
+      for (const command of initial) {
+        expect(submitCommand(state, command)).toEqual({ ok: true });
+      }
+      expect(
+        initial.some(
+          (c) =>
+            c.type === "escort" &&
+            c.targetId === harvester.id &&
+            c.entityIds.includes(flak.id),
+        ),
+      ).toBe(true);
+      step(state);
+
+      // Helicopter retreats well beyond Harvester guard radius.
+      expect(
+        submitCommand(state, {
+          type: "move",
+          playerId: enemyOwner,
+          tick: state.tick,
+          entityIds: [raider.id],
+          destination: { x: hq.x + dir * 32 * TILE, y: hq.y },
+        }),
+      ).toEqual({ ok: true });
+
+      for (let t = 0; t < 200; t++) {
+        for (const command of ai.commands(state, owner)) {
+          expect(submitCommand(state, command)).toEqual({ ok: true });
+        }
+        step(state);
+      }
+
+      expect(flak.order.type).not.toBe("attack");
+      expect(distance(flak, harvester)).toBeLessThanOrEqual(
+        HARVESTER_GUARD_RADIUS,
+      );
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "Normal AI does not overwrite an air-defense Flak Truck order with a supply-crate dispatch for owner %i",
+    (owner: PlayerId) => {
+      const state = exploreAll(
+        createGame(2026, "verdant-divide", "skirmish", "normal"),
+      );
+      state.entities = state.entities.filter((e) => e.kind === "headquarters");
+      // Advance to the naturally announced first supply crate (tick 320).
+      advance(state, 320);
+      expect(state.supplyDrop).toBeDefined();
+
+      const hq = headquarters(state, owner)!;
+      const enemyOwner = other(owner);
+      const dir = owner === 0 ? 1 : -1;
+      const crateSite = tileCenter(
+        state.supplyDrop!.tileX,
+        state.supplyDrop!.tileY,
+      );
+
+      const flak = idle(
+        spawnEntity(state, "flak-truck", owner, {
+          x: hq.x + dir * 4 * TILE,
+          y: hq.y,
+        }),
+      );
+      // Place raiding helicopter on the side of HQ opposite the crate.
+      idle(
+        spawnEntity(state, "aircraft", enemyOwner, {
+          x: hq.x - dir * 5 * TILE,
+          y: hq.y,
+        }),
+      );
+
+      const ai = new SkirmishOpponent();
+      const commands = ai.commands(state, owner);
+      for (const command of commands) {
+        expect(submitCommand(state, command)).toEqual({ ok: true });
+      }
+      step(state);
+
+      // Flak Truck must NOT have been sent to the supply crate.
+      const crateOrder = commands.find(
+        (c) =>
+          c.type === "attack-move" &&
+          c.entityIds.includes(flak.id) &&
+          distance(c.destination, crateSite) <= TILE,
+      );
+      expect(crateOrder).toBeUndefined();
+      expect(flak.order.type).toBe("attack-move");
+      if (flak.order.type === "attack-move") {
+        expect(distance(flak.order.destination, hq)).toBeLessThanOrEqual(
+          DEFENSE_RADIUS,
+        );
+        expect(distance(flak.order.destination, crateSite)).toBeGreaterThan(
+          2 * TILE,
+        );
+      }
+    },
+  );
 });

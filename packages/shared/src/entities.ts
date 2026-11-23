@@ -22,6 +22,7 @@ export type EntityKind =
   | "flak-truck"
   | "port"
   | "gunboat"
+  | "iron-dome"
   | "refinery";
 
 /** Stationary kinds that occupy tiles and block movement. */
@@ -30,6 +31,7 @@ export type BuildingKind =
   | "turret"
   | "sniper-tower"
   | "port"
+  | "iron-dome"
   | "tunnel-entrance"
   | "refinery";
 
@@ -169,6 +171,11 @@ export interface Production {
   kind: UnitKind;
   remaining: number;
   total: number;
+  /**
+   * Credits charged when the order was accepted; a cancel refunds the unbuilt
+   * share. Harvest units can cost more than their definition (#278).
+   */
+  price: number;
   /** Duration is fixed on first production tick. Absent in older snapshots. */
   started?: boolean;
 }

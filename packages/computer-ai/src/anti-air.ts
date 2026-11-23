@@ -5,10 +5,21 @@ import {
   type GameState,
   type PlayerId,
 } from "@bac/shared";
-import { canTarget, distance, isAirborne } from "@bac/simulation";
+import {
+  canTarget,
+  distance,
+  isAirborne,
+  nearestWalkable,
+} from "@bac/simulation";
 import { DEFENSE_RADIUS, HARVESTER_GUARD_RADIUS } from "./profiles";
 
 const AIR_INTERCEPT_RADIUS = 12 * TILE;
+
+export interface HomeAirThreat {
+  kind: "base" | "harvester";
+  asset: Entity;
+  threat: Entity;
+}
 
 /** Observed living enemy airborne units in `seen` (strictly fog-of-war legal). */
 export function observedAirThreats(
@@ -42,11 +53,11 @@ export function homeAirThreat(
   hq: Entity,
   harvesters: readonly Entity[],
   airThreats: readonly Entity[],
-): Entity | undefined {
+): HomeAirThreat | undefined {
   const hqAir = airThreats
     .filter((enemy) => distance(enemy, hq) <= DEFENSE_RADIUS)
     .sort((a, b) => distance(a, hq) - distance(b, hq) || a.id - b.id)[0];
-  if (hqAir) return hqAir;
+  if (hqAir) return { kind: "base", asset: hq, threat: hqAir };
 
   for (const harvester of harvesters) {
     const raider = airThreats
@@ -55,44 +66,73 @@ export function homeAirThreat(
         (a, b) =>
           distance(a, harvester) - distance(b, harvester) || a.id - b.id,
       )[0];
-    if (raider) return raider;
+    if (raider) return { kind: "harvester", asset: harvester, threat: raider };
   }
   return undefined;
 }
 
 /**
- * Scrambles nearby air-capable fighters (e.g. Flak Trucks) to legally engage
- * an observed enemy air threat near the base or Harvesters. Never orders
- * ground-only units to chase a flyer they cannot shoot.
+ * Scrambles nearby air-capable fighters (e.g. Flak Trucks) with bounded
+ * defensive orders (`escort` for a threatened Harvester, or `attack-move` to a
+ * walkable point inside HQ's defense radius) so they engage raiders without
+ * chasing retreating flyers across the map. Never orders ground-only units to
+ * chase a flyer they cannot shoot.
  */
 export function planAirDefense(
-  airThreat: Entity,
+  seen: Readonly<GameState>,
+  airThreat: HomeAirThreat,
   fighters: readonly Entity[],
   playerId: PlayerId,
   tick: number,
 ): { guards: Entity[]; commands: GameCommand[] } {
+  const { asset, kind, threat } = airThreat;
   const guards = fighters
     .filter(
       (unit) =>
-        canTarget(unit, airThreat) &&
-        distance(unit, airThreat) <= AIR_INTERCEPT_RADIUS,
+        canTarget(unit, threat) &&
+        distance(unit, threat) <= AIR_INTERCEPT_RADIUS,
     )
-    .sort(
-      (a, b) => distance(a, airThreat) - distance(b, airThreat) || a.id - b.id,
-    )
+    .sort((a, b) => distance(a, threat) - distance(b, threat) || a.id - b.id)
     .slice(0, 3);
+  if (kind === "harvester") {
+    const needsEscort = guards.filter(
+      (unit) =>
+        unit.order.type !== "escort" || unit.order.targetId !== asset.id,
+    );
+    const commands: GameCommand[] = needsEscort.length
+      ? [
+          {
+            type: "escort",
+            playerId,
+            tick,
+            entityIds: needsEscort.map((unit) => unit.id),
+            targetId: asset.id,
+          },
+        ]
+      : [];
+    return { guards, commands };
+  }
+  const candidate = nearestWalkable(seen as GameState, threat);
+  const anchor =
+    candidate && distance(candidate, asset) <= DEFENSE_RADIUS
+      ? candidate
+      : asset.rally;
   const needsOrder = guards.filter(
     (unit) =>
-      unit.order.type !== "attack" || unit.order.targetId !== airThreat.id,
+      !(unit.order.type === "idle" && distance(unit, anchor) <= 1.5 * TILE) &&
+      !(
+        unit.order.type === "attack-move" &&
+        distance(unit.order.destination, anchor) <= 1.5 * TILE
+      ),
   );
   const commands: GameCommand[] = needsOrder.length
     ? [
         {
-          type: "attack",
+          type: "attack-move",
           playerId,
           tick,
           entityIds: needsOrder.map((unit) => unit.id),
-          targetId: airThreat.id,
+          destination: { x: anchor.x, y: anchor.y },
         },
       ]
     : [];

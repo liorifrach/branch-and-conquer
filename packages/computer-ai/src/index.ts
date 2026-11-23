@@ -17,6 +17,7 @@ import {
   isExplored,
   observe,
   other,
+  productionPrice,
   protectedTunnel,
   vantageOwner,
   walkable,
@@ -263,7 +264,7 @@ function normalCommands(
   if (
     hq.queue.length < 2 &&
     (kind === "harvester" || kind === "flak-truck" || !navy.saving) &&
-    seen.players[playerId].credits >= DEFINITIONS[kind].cost
+    seen.players[playerId].credits >= productionPrice(seen, playerId, kind)
   )
     result.push({ ...base, type: "produce", headquartersId: hq.id, kind });
   result.push(...navy.commands);
@@ -284,6 +285,7 @@ function normalCommands(
   const airDefense =
     airThreat &&
     planAirDefense(
+      seen,
       airThreat,
       fighters.filter((unit) => !air.busy.includes(unit)),
       playerId,
@@ -367,7 +369,8 @@ function normalCommands(
       destination: target,
     });
   result.push(...droneCommands(seen, playerId, hq, base));
-  if (!threat) result.push(...supplyDropCommands(seen, playerId, fighters));
+  if (!threat && !airThreat)
+    result.push(...supplyDropCommands(seen, playerId, attackers));
   for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
     const deposit = seen.map.deposits
       .filter((d) => d.amount > 0)
