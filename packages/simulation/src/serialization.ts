@@ -9,14 +9,18 @@ import {
   isDifficulty,
   type GameState,
 } from "@bac/shared";
+import { trenchSiteCheck } from "./systems/trenches";
 import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, isBattlefieldId, TRENCH_LIMIT } from "@bac/content";
+import { restoreTunnels } from "./tunnels/snapshots";
 import { restoreResearch } from "./research";
+import { restoreCableCar } from "./systems/cable-car";
 import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
 import { restoreSurvival } from "./systems/survival";
 import { restoreSupplyDrop } from "./systems/supply-drops";
+import { restoreWrecks } from "./systems/crashes";
 import { inVantageBuildRadius } from "./topography";
 
 export function serialize(state: GameState): string {
@@ -38,6 +42,12 @@ function restoreProductionIds(state: GameState): void {
     if (!Array.isArray(entity.queue)) throw invalid();
     for (const item of entity.queue) {
       if (!item || typeof item !== "object") throw invalid();
+      if (
+        Object.hasOwn(item, "started") &&
+        (typeof item.started !== "boolean" ||
+          (!item.started && item.remaining !== item.total))
+      )
+        throw new Error("Invalid production start state in snapshot");
       if (legacy) {
         if (Object.hasOwn(item, "id")) throw invalid();
         item.id = state.nextProductionId++;
@@ -68,9 +78,29 @@ export function restore(snapshot: string): GameState {
     state.version !== 1 ||
     !Array.isArray(state.entities) ||
     !Array.isArray(state.commands) ||
-    !Number.isSafeInteger(state.tick)
+    !Number.isSafeInteger(state.tick) ||
+    !state.map ||
+    typeof state.map !== "object" ||
+    !Number.isSafeInteger(state.map.width) ||
+    state.map.width <= 0 ||
+    !Number.isSafeInteger(state.map.height) ||
+    state.map.height <= 0 ||
+    !Array.isArray(state.map.terrain) ||
+    state.map.terrain.length !== state.map.width * state.map.height ||
+    !state.map.terrain.every(
+      (tile) => Number.isSafeInteger(tile) && tile >= 0 && tile <= TERRAIN_MUD,
+    ) ||
+    !Array.isArray(state.map.deposits)
   )
     throw new Error("Unsupported or invalid snapshot");
+  if (Object.hasOwn(state.map, "id") && !isBattlefieldId(state.map.id))
+    throw new Error("Invalid battlefield in snapshot");
+  if (
+    Object.hasOwn(state.map, "generatorVersion") &&
+    (!Number.isSafeInteger(state.map.generatorVersion) ||
+      (state.map.generatorVersion as number) < 1)
+  )
+    throw new Error("Invalid map generator version in snapshot");
   // Version 1 snapshots made before opponent difficulty existed default to Normal.
   // A present value must be a valid difficulty; anything else is corrupt.
   if (!Object.hasOwn(state, "difficulty"))
@@ -89,6 +119,30 @@ export function restore(snapshot: string): GameState {
   // Version 1 snapshots made before mine placement have no mine list.
   if (!Object.hasOwn(state, "mines")) state.mines = [];
   if (!Array.isArray(state.mines)) throw new Error("Invalid mine list");
+  if (!Object.hasOwn(state, "trenches")) state.trenches = [];
+  if (!Array.isArray(state.trenches)) throw new Error("Invalid trench list");
+  const trenchCounts = [0, 0];
+  const trenchTiles = new Set<number>();
+  for (const trench of state.trenches) {
+    if (
+      !trench ||
+      typeof trench !== "object" ||
+      (trench.owner !== 0 && trench.owner !== 1) ||
+      !Number.isSafeInteger(trench.tileX) ||
+      !Number.isSafeInteger(trench.tileY) ||
+      trench.tileX < 0 ||
+      trench.tileY < 0 ||
+      trench.tileX >= state.map.width ||
+      trench.tileY >= state.map.height
+    )
+      throw new Error("Invalid trench list");
+    const key = trench.tileY * state.map.width + trench.tileX;
+    if (trenchTiles.has(key)) throw new Error("Invalid trench list");
+    trenchTiles.add(key);
+    trenchCounts[trench.owner]!++;
+    if (trenchCounts[trench.owner]! > TRENCH_LIMIT)
+      throw new Error("Invalid trench list");
+  }
   if (!Object.hasOwn(state, "airstrikes")) state.airstrikes = [];
   if (!Array.isArray(state.airstrikes))
     throw new Error("Invalid pending airstrikes");
@@ -145,8 +199,10 @@ export function restore(snapshot: string): GameState {
   state.mines = state.mines.filter(
     (mine) => !inVantageBuildRadius(state, mine.tileX, mine.tileY),
   );
+  restoreCableCar(state);
+  const passengers = state.cableCar?.journey?.passengers ?? [];
   // Version 1 snapshots made before building placement lack construction state.
-  for (const entity of state.entities) {
+  for (const entity of [...state.entities, ...passengers]) {
     if (
       !entity ||
       typeof entity !== "object" ||
@@ -201,7 +257,12 @@ export function restore(snapshot: string): GameState {
     )
       throw new Error("Unsupported or invalid snapshot");
   }
+  for (const trench of state.trenches) {
+    if (!trenchSiteCheck(state, trench.tileX, trench.tileY).ok)
+      throw new Error("Invalid trench site");
+  }
   restoreProductionIds(state);
+  restoreTunnels(state);
   for (const player of state.players) player.nextBuildTick ??= 0;
   // Version 1 snapshots made before fog of war have no exploration: start
   // from what each player's entities can see now.
@@ -226,6 +287,9 @@ export function restore(snapshot: string): GameState {
   restoreDrones(state);
   restoreSurvival(state);
   restoreSupplyDrop(state);
+  // After the entities are checked, since a wreck's id may not be a living
+  // entity's. Snapshots made before crashing wrecks (#328) have no list.
+  restoreWrecks(state);
   return state;
 }
 
