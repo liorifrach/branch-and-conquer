@@ -25,6 +25,20 @@ import gunboat0 from "./gunboat-0.png";
 import gunboat1 from "./gunboat-1.png";
 import port0 from "./port-0.png";
 import port1 from "./port-1.png";
+import grenadier0 from "./grenadier-0.png";
+import grenadier1 from "./grenadier-1.png";
+import shieldedSentinel0 from "./shielded-sentinel-0.png";
+import shieldedSentinel1 from "./shielded-sentinel-1.png";
+import artillery0 from "./artillery-0.png";
+import artillery1 from "./artillery-1.png";
+import bulldozer0 from "./bulldozer-0.png";
+import bulldozer1 from "./bulldozer-1.png";
+import turret0 from "./turret-0.png";
+import turret1 from "./turret-1.png";
+import sniperTower0 from "./sniper-tower-0.png";
+import sniperTower1 from "./sniper-tower-1.png";
+import tunnelEntrance0 from "./tunnel-entrance-0.png";
+import tunnelEntrance1 from "./tunnel-entrance-1.png";
 import terrain from "./terrain.png";
 import mossRocks from "./moss-rocks.png";
 import graniteRocks from "./granite-rocks.png";
@@ -68,12 +82,12 @@ interface EntitySheet {
 const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
   "anti-tank-drone": {
     urls: { 0: drone0, 1: drone1 },
-    frame: 64,
+    frame: 96,
     directional: true,
     standing: false,
-    displaySize: 60,
-    origin: { x: 0.5, y: 0.5 },
-    height: 19,
+    displaySize: 84,
+    origin: { x: 0.5, y: 0.602 },
+    height: 24,
     silhouette: true,
   },
   soldier: {
@@ -85,6 +99,24 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     origin: { x: 0.5, y: 0.746 },
     height: 44,
   },
+  grenadier: {
+    urls: { 0: grenadier0, 1: grenadier1 },
+    frame: 96,
+    directional: true,
+    standing: true,
+    displaySize: 88,
+    origin: { x: 0.5, y: 0.733 },
+    height: 44,
+  },
+  "shielded-sentinel": {
+    urls: { 0: shieldedSentinel0, 1: shieldedSentinel1 },
+    frame: 96,
+    directional: true,
+    standing: true,
+    displaySize: 91,
+    origin: { x: 0.5, y: 0.725 },
+    height: 46,
+  },
   tank: {
     urls: { 0: tank0, 1: tank1 },
     frame: 160,
@@ -95,16 +127,36 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     height: 44,
     silhouette: true,
   },
-  // The Attack Helicopter (#328), sized like the Tank. The game lifts it to
-  // its flying height and draws its main rotor and shadow (rendering/helicopter.ts).
-  aircraft: {
-    urls: { 0: helicopter0, 1: helicopter1 },
-    frame: 96,
+  artillery: {
+    urls: { 0: artillery0, 1: artillery1 },
+    frame: 160,
     directional: true,
     standing: false,
-    displaySize: 84,
-    origin: { x: 0.5, y: 0.619 },
-    height: 22,
+    displaySize: 164,
+    origin: { x: 0.5, y: 0.587 },
+    height: 48,
+    silhouette: true,
+  },
+  bulldozer: {
+    urls: { 0: bulldozer0, 1: bulldozer1 },
+    frame: 144,
+    directional: true,
+    standing: false,
+    displaySize: 138,
+    origin: { x: 0.5, y: 0.588 },
+    height: 40,
+    silhouette: true,
+  },
+  // The Attack Helicopter (#328). The game lifts it to its flying height and
+  // draws its main rotor and shadow (rendering/helicopter.ts).
+  aircraft: {
+    urls: { 0: helicopter0, 1: helicopter1 },
+    frame: 144,
+    directional: true,
+    standing: false,
+    displaySize: 146,
+    origin: { x: 0.5, y: 0.569 },
+    height: 30,
     silhouette: true,
   },
   medic: {
@@ -112,19 +164,18 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     frame: 96,
     directional: true,
     standing: true,
-    displaySize: 80,
-    origin: { x: 0.5, y: 0.699 },
-    height: 37,
+    displaySize: 86,
+    origin: { x: 0.5, y: 0.741 },
+    height: 44,
   },
-  // The Sentinel's model carrying the rocket launcher; same camera and pose.
   "rpg-soldier": {
     urls: { 0: rpgSoldier0, 1: rpgSoldier1 },
     frame: 96,
     directional: true,
     standing: true,
-    displaySize: 80,
-    origin: { x: 0.5, y: 0.699 },
-    height: 37,
+    displaySize: 92,
+    origin: { x: 0.5, y: 0.722 },
+    height: 45,
   },
   harvester: {
     urls: { 0: harvester0, 1: harvester1 },
@@ -139,32 +190,63 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
   // A ship is drawn from 16 headings and sits on the water at its position.
   gunboat: {
     urls: { 0: gunboat0, 1: gunboat1 },
-    frame: 96,
+    frame: 144,
     directional: true,
     standing: false,
-    displaySize: 104,
-    origin: { x: 0.5, y: 0.592 },
-    height: 30,
+    displaySize: 144,
+    origin: { x: 0.5, y: 0.58 },
+    height: 38,
+    silhouette: true,
   },
   port: {
     urls: { 0: port0, 1: port1 },
-    frame: 256,
+    frame: 288,
     directional: false,
     standing: false,
-    displaySize: 176,
-    origin: { x: 0.5, y: 0.659 },
-    height: 80,
-    // The crane rises well above the position, so clicks on it use the sprite.
+    displaySize: 196,
+    origin: { x: 0.5, y: 0.628 },
+    height: 86,
+    silhouette: true,
+  },
+  turret: {
+    urls: { 0: turret0, 1: turret1 },
+    frame: 160,
+    directional: false,
+    standing: false,
+    displaySize: 116,
+    origin: { x: 0.5, y: 0.6 },
+    height: 44,
+    silhouette: true,
+  },
+  "sniper-tower": {
+    urls: { 0: sniperTower0, 1: sniperTower1 },
+    frame: 192,
+    directional: false,
+    standing: false,
+    displaySize: 138,
+    origin: { x: 0.5, y: 0.714 },
+    height: 82,
+    silhouette: true,
+  },
+  "tunnel-entrance": {
+    urls: { 0: tunnelEntrance0, 1: tunnelEntrance1 },
+    frame: 160,
+    directional: false,
+    standing: false,
+    displaySize: 126,
+    origin: { x: 0.5, y: 0.617 },
+    height: 52,
     silhouette: true,
   },
   "heavy-harvester": {
     urls: { 0: heavyHarvester0, 1: heavyHarvester1 },
-    frame: 96,
+    frame: 160,
     directional: true,
     standing: false,
-    displaySize: 100,
-    origin: { x: 0.5, y: 0.619 },
-    height: 36,
+    displaySize: 158,
+    origin: { x: 0.5, y: 0.587 },
+    height: 46,
+    silhouette: true,
   },
   headquarters: {
     urls: { 0: headquarters0, 1: headquarters1 },
@@ -251,9 +333,9 @@ export const TERRAIN_SHEET = {
 export const DRONE_SHEET = {
   urls: { 0: strikeDrone0, 1: strikeDrone1 } as Record<PlayerId, string>,
   texture: (owner: PlayerId) => `drone-3d-${owner}`,
-  frame: 64,
-  displaySize: 58,
-  origin: { x: 0.5, y: 0.569 },
+  frame: 96,
+  displaySize: 86,
+  origin: { x: 0.5, y: 0.599 },
 } as const;
 
 export function preloadSheets(scene: Phaser.Scene): void {
