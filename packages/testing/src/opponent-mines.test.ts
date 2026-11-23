@@ -374,7 +374,13 @@ describe("the Hard opponent's mines (#91)", () => {
     expect(plan(state, { credits: need - 1 }).commands).toEqual([]);
     expect(plan(state, { credits: need }).commands).toHaveLength(1);
     const hq = headquarters(state, 1)!;
-    hq.queue.push({ id: 99, kind: "soldier", total: 100, remaining: 50 });
+    hq.queue.push({
+      id: 99,
+      kind: "soldier",
+      total: 100,
+      remaining: 50,
+      price: DEFINITIONS.soldier.cost,
+    });
     expect(plan(state, { credits: MINE_COST - 1 }).commands).toEqual([]);
     expect(plan(state, { credits: MINE_COST }).commands).toHaveLength(1);
   });
