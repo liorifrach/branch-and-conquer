@@ -17,6 +17,8 @@ import { heavyHarvesterDefinition } from "./heavy-harvester";
 import { turretDefinition } from "./turret";
 import { sniperTowerDefinition } from "./sniper-tower";
 import { medicDefinition } from "./medic";
+import { tunnelEntranceDefinition } from "./tunnel-entrance";
+import { bulldozerDefinition } from "./bulldozer";
 import { antiTankDroneDefinition } from "./anti-tank-drone";
 import { ironDomeDefinition } from "./iron-dome";
 import { rpgSoldierDefinition } from "./rpg-soldier";
@@ -37,6 +39,8 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   "sniper-tower": sniperTowerDefinition,
   medic: medicDefinition,
   "iron-dome": ironDomeDefinition,
+  "tunnel-entrance": tunnelEntranceDefinition,
+  bulldozer: bulldozerDefinition,
   "rpg-soldier": rpgSoldierDefinition,
   grenadier: grenadierDefinition,
   port: portDefinition,

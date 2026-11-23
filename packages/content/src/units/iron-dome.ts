@@ -8,7 +8,7 @@ export const ironDomeDefinition: UnitDefinition = {
   behavior: "defense",
   // First-guess numbers, not tuned balance. The point of this building is
   // that nothing else counters the air as well: its single shot is far above
-  // any flyer's health (an Aircraft has 90), so one hit destroys it, and the
+  // any flyer's health (an Attack Helicopter has 350), so one hit destroys it, and the
   // same shot brings down an airstrike's plane, so it releases no more missiles. The
   // price is that it cannot hurt anything on the ground, so it needs a Turret
   // or Sentinels beside it, and it is a building the enemy can simply attack.
@@ -17,7 +17,7 @@ export const ironDomeDefinition: UnitDefinition = {
   buildTicks: 280,
   speed: 0,
   radius: 450,
-  damage: 200,
+  damage: 400,
   range: 6000,
   cooldown: 30,
   // Range plus 1500, like the Turret and the Sniper Tower: the dome sees every

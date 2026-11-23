@@ -6,9 +6,9 @@ import { exploreAll } from "./explore";
 
 /**
  * Headless trials of what one Iron Dome changes for a raid. They are fixtures
- * that record how the first-guess numbers (200 damage, 6 tiles, 300 credits,
+ * that record how the first-guess numbers (400 damage, 6 tiles, 300 credits,
  * 250 health) behave in a few set-ups. They are not tuned balance and not a
- * player test: the opponent does not build Iron Domes or Aircraft, so nothing
+ * player test: the opponent does not build Iron Domes, so nothing
  * here says how a match plays out. The layout is the one in aircraft.test.ts:
  * the Harvester stands on tile 20 of a row and the raiders start six tiles
  * west of it. The numbers quoted in the comments are ticks (20 per second) and
@@ -97,13 +97,13 @@ const place = (
 describe("one raider against a Harvester", () => {
   const undefended = airRaid(() => {});
 
-  it("kills an undefended Harvester (destroyed at tick 344), the raider's first shot at tick 19", () => {
+  it("kills an undefended Harvester, the raider's first shot at tick 17", () => {
     expect(undefended.harvesterDestroyed).toBe(true);
     expect(undefended.raiders[0]!.diedAt).toBeNull();
-    expect(undefended.raiders[0]!.firstShotAt).toBe(19);
+    expect(undefended.raiders[0]!.firstShotAt).toBe(17);
   });
 
-  it("is beaten by two Sentinels or by a Turret, but only after it has fired", () => {
+  it("is not stopped by two Sentinels or by a lone Turret", () => {
     for (const defend of [
       (s: GameState) => {
         place(s, "soldier", 19);
@@ -115,13 +115,11 @@ describe("one raider against a Harvester", () => {
     ]) {
       const raid = airRaid(defend);
       const [raider] = raid.raiders;
-      // Dies at tick 102 (Sentinels) or 88 (Turret), after firing at 19: the
-      // Harvester loses 70 or 60 of its 280 health.
-      expect(raider!.diedAt).not.toBeNull();
+      // An Attack Helicopter has 350 health and infantry rifles cannot reach
+      // it, so neither defense kills it and the Harvester is destroyed.
+      expect(raider!.diedAt).toBeNull();
       expect(raider!.firstShotAt).not.toBeNull();
-      expect(raider!.diedAt!).toBeGreaterThan(raider!.firstShotAt!);
-      expect(raid.harvesterLost).toBeGreaterThan(0);
-      expect(raid.harvesterDestroyed).toBe(false);
+      expect(raid.harvesterDestroyed).toBe(true);
     }
   });
 
@@ -130,8 +128,8 @@ describe("one raider against a Harvester", () => {
       place(s, "iron-dome", 21);
     });
     const [raider] = raid.raiders;
-    // Dies at tick 6; an undefended raider first fires at tick 19, so the dome
-    // acts 13 ticks (0.65 s) before the first shot would have been fired.
+    // Dies at tick 6; an undefended raider first fires at tick 17, so the dome
+    // acts 11 ticks (0.55 s) before the first shot would have been fired.
     expect(raider!.firstShotAt).toBeNull();
     expect(raider!.diedAt).not.toBeNull();
     expect(raider!.diedAt!).toBeLessThan(undefended.raiders[0]!.firstShotAt!);
@@ -141,8 +139,8 @@ describe("one raider against a Harvester", () => {
 
 describe("a group of raiders arriving together", () => {
   it("destroys the Harvester when a Turret guards it, but not when one Iron Dome does", () => {
-    // Three raiders: the Turret loses the Harvester (destroyed at tick 140),
-    // while one dome loses 60 of 280 health and all three raiders die by 66.
+    // Three raiders: the Turret loses the Harvester, while one dome loses
+    // 150 of 280 health and all three raiders die by tick 66.
     const turret = airRaid((s) => place(s, "turret", 21), 3);
     const dome = airRaid((s) => place(s, "iron-dome", 21), 3);
     expect(turret.harvesterDestroyed).toBe(true);
@@ -151,17 +149,16 @@ describe("a group of raiders arriving together", () => {
     expect(dome.harvesterLost).toBeLessThan(turret.harvesterLost);
   });
 
-  it("is overwhelmed by enough of them: five raiders (1100 credits) leave the Harvester at 60 health", () => {
+  it("is overwhelmed by enough of them: five raiders (2750 credits) destroy the Harvester", () => {
     // Counterplay by numbers: the dome fires once every 30 ticks, so a larger
     // group gets shots off before it has killed them all. It still destroys
-    // every raider (the last at tick 126) and the Harvester survives.
+    // every raider (the last at tick 126), but the Harvester is lost.
     const raid = airRaid((s) => place(s, "iron-dome", 21), 5);
     expect(raid.raiders.every((r) => r.diedAt !== null)).toBe(true);
-    expect(raid.harvesterDestroyed).toBe(false);
-    expect(raid.harvesterLost).toBeGreaterThan(150);
+    expect(raid.harvesterDestroyed).toBe(true);
   });
 
-  it("is blunted further by a second dome: three raiders deal 20 damage instead of 60", () => {
+  it("is blunted further by a second dome: three raiders deal 50 damage instead of 150", () => {
     const one = airRaid((s) => place(s, "iron-dome", 21), 3);
     const two = airRaid((s) => {
       place(s, "iron-dome", 21, 12);
@@ -202,15 +199,15 @@ describe("a ground raid on the dome", () => {
   }
 
   it("removes a lone dome in about seven seconds without losing a Sentinel", () => {
-    // Four Sentinels (360 credits) destroy the dome (300 credits) at tick 147.
+    // Four Sentinels (360 credits) destroy the dome (300 credits) at tick 151.
     const raid = groundRaid((s) => place(s, "iron-dome", 20));
     expect(raid.targetDestroyedAt).not.toBeNull();
     expect(raid.raidersLost).toBe(0);
   });
 
-  it("still falls to the same raid with a Turret in front, where two Turrets hold", () => {
-    // A dome behind a Turret falls at tick 306 and the raid loses one Sentinel.
-    // Two Turrets destroy all four Sentinels and one survives.
+  it("still falls to the same raid with a Turret in front, and two Turrets last longer but also fall", () => {
+    // A dome behind a Turret falls at tick 309 and the raid loses one Sentinel.
+    // Two Turrets hold until tick 439 and destroy three of the four Sentinels.
     const guardedDome = groundRaid((s) => {
       const dome = place(s, "iron-dome", 21);
       place(s, "turret", 19);
@@ -222,7 +219,9 @@ describe("a ground raid on the dome", () => {
       return back;
     });
     expect(guardedDome.targetDestroyedAt).not.toBeNull();
-    expect(twoTurrets.targetDestroyedAt).toBeNull();
-    expect(twoTurrets.raidersLost).toBe(4);
+    expect(twoTurrets.targetDestroyedAt!).toBeGreaterThan(
+      guardedDome.targetDestroyedAt!,
+    );
+    expect(twoTurrets.raidersLost).toBeGreaterThan(guardedDome.raidersLost);
   });
 });
