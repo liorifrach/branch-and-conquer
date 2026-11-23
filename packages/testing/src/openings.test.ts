@@ -1,3 +1,4 @@
+import { saveGame, loadSavedGame } from "../../../apps/web/src/saved-game";
 import { describe, expect, it } from "vitest";
 import {
   OPENING_KINDS,
@@ -78,6 +79,21 @@ describe("equal-budget Skirmish openings", () => {
         ).toBe(true);
       }
       for (let i = 0; i < 30; i++) step(state);
+      let saved: string | null = null;
+      const store = {
+        getItem: () => saved,
+        setItem: (_key: string, value: string) => {
+          saved = value;
+        },
+        removeItem: () => {
+          saved = null;
+        },
+      };
+      expect(saveGame(state, store, 1)).toBe(true);
+      const loaded = loadSavedGame(store);
+      expect(loaded.ok).toBe(true);
+      if (!loaded.ok) throw new Error(loaded.reason);
+      expect(hashState(loaded.state)).toBe(hashState(state));
       const copy = restore(serialize(state));
       expect(hashState(copy)).toBe(hashState(state));
       for (let i = 0; i < 400; i++) {

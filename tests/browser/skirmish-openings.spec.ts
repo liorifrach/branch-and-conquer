@@ -107,3 +107,73 @@ test("Armored Defense and mode isolation", async ({ page }) => {
     "soldier",
   ]);
 });
+
+for (const opening of ["economy", "armored-defense"] as const) {
+  test(`${opening} survives Save and leave, Continue and restart`, async ({
+    page,
+  }, info) => {
+    if (info.project.name === "desktop")
+      await page.setViewportSize({ width: 1440, height: 700 });
+    await page.goto("/?seed=2026");
+    await page.locator(`input[value="${opening}"]`).check();
+    await page.getByRole("button", { name: "Start skirmish" }).click();
+    await page.getByRole("button", { name: /^Pause/ }).click();
+    await page.evaluate(() => window.__BAC__!.advance(30));
+    const before = await page.evaluate(() => window.__BAC__!.snapshot().state);
+    await page.getByRole("button", { name: "Save and leave" }).click();
+    const continued = page.getByRole("button", {
+      name: /Continue saved match/,
+    });
+    await expect(continued).toBeVisible();
+    const layout = await page.locator("#start-screen").evaluate((el) => {
+      const overlay = el.getBoundingClientRect();
+      const controls = [
+        ...el.querySelectorAll<HTMLElement>("button,input[type=radio]"),
+      ].filter((control) => control.checkVisibility());
+      return {
+        height: el.clientHeight,
+        scrollHeight: el.scrollHeight,
+        clipped: controls
+          .filter((control) => {
+            const rect = control.getBoundingClientRect();
+            return rect.top < overlay.top || rect.bottom > overlay.bottom;
+          })
+          .map((control) => control.id || control.getAttribute("value")),
+      };
+    });
+    expect(layout.clipped).toEqual([]);
+    expect(layout.scrollHeight).toBeLessThanOrEqual(layout.height);
+    await page.screenshot({
+      path: info.outputPath("continue-opening-menu.png"),
+    });
+    // New-game controls must not override the opening stored in the save.
+    await page.locator('input[value="standard"]').check();
+    await continued.click();
+    await expect(page.locator("#paused-banner")).toBeVisible();
+    expect(await page.evaluate(() => window.__BAC__!.snapshot().state)).toEqual(
+      before,
+    );
+    const category = await page.evaluate(async () => {
+      const path = "/src/records.ts";
+      const { recordOf } = await import(/* @vite-ignore */ path);
+      return recordOf({ ...window.__BAC__!.snapshot().state, outcome: "blue" })!
+        .ruleset;
+    });
+    expect(category).toContain(`:opening-${opening}-`);
+    await page.locator("#restart-match").click();
+    await page.locator("#restart-match").press("Enter");
+    await expect.poll(async () => (await roster(page)).opening).toBe(opening);
+    const restarted = await roster(page);
+    expect(restarted.units).toEqual(
+      before.entities
+        .filter((e) => e.kind !== "headquarters")
+        .reduce<string[][]>(
+          (sides, e) => {
+            sides[e.owner]!.push(e.kind);
+            return sides;
+          },
+          [[], []],
+        ),
+    );
+  });
+}
