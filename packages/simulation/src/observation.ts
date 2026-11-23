@@ -186,6 +186,7 @@ export function observe(
     airstrikes: state.airstrikes.filter(
       (a) => a.owner === player || isExplored(state, player, a.tileX, a.tileY),
     ),
+    wrecks: state.wrecks.filter((w) => w.owner === player || seen(w)),
     // Strike drones (#159): your own always; an enemy drone while it flies
     // over explored ground or is aimed at an explored tile, so the warning
     // marker reaches a defender who has seen that ground. Its launching
