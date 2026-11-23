@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "vitest";
 import {
   DEFAULT_SETTINGS,
+  GAME_SPEED_FACTORS,
   SETTINGS_KEY,
   initSettings,
   loadSettings,
@@ -35,7 +36,10 @@ test("valid preferences survive saving and a fresh load, with legacy sound migra
     combatVolume: 0,
     interfaceVolume: 75,
     panSpeed: "fast" as const,
+    gameSpeed: "slow" as const,
     showControlHints: false,
+    teamMarkers: true,
+    terrainStyle: "realistic" as const,
   };
   saveSettings(value, store);
   expect(loadSettings(store)).toEqual(value);
@@ -59,6 +63,9 @@ test("settings saved before category volumes keep their values and gain the defa
     showControlHints: false,
   };
   expect(parseSettings(saved)).toEqual({
+    // Other settings added since (game speed, team markers, terrain style)
+    // get their defaults too.
+    ...DEFAULT_SETTINGS,
     ...saved,
     musicVolume: DEFAULT_SETTINGS.musicVolume,
     combatVolume: DEFAULT_SETTINGS.combatVolume,
@@ -85,7 +92,14 @@ test.each(["musicVolume", "combatVolume", "interfaceVolume"] as const)(
 test("wrong field types do not override defaults or the legacy sound choice", () => {
   expect(
     parseSettings(
-      { sound: "yes", volume: "5", panSpeed: "turbo", showControlHints: 0 },
+      {
+        sound: "yes",
+        volume: "5",
+        panSpeed: "turbo",
+        showControlHints: 0,
+        teamMarkers: "yes",
+        terrainStyle: "cartoon",
+      },
       "off",
     ),
   ).toEqual({ ...DEFAULT_SETTINGS, sound: false });
@@ -108,3 +122,17 @@ test("unavailable reads/writes do not stop preferences applying or listeners upd
   updateSettings({ volume: 60 }, unavailable);
   expect(seen).toEqual([80, 35]);
 });
+
+test.each([undefined, "turbo", 2, null, "NORMAL"])(
+  "an invalid stored game speed %j falls back to normal",
+  (gameSpeed) => {
+    expect(parseSettings({ gameSpeed }).gameSpeed).toBe("normal");
+  },
+);
+test.each(["slow", "normal", "fast"] as const)(
+  "game speed %s is kept and has a positive time factor",
+  (gameSpeed) => {
+    expect(parseSettings({ gameSpeed }).gameSpeed).toBe(gameSpeed);
+    expect(GAME_SPEED_FACTORS[gameSpeed]).toBeGreaterThan(0);
+  },
+);

@@ -8,34 +8,104 @@ import {
   createImage,
   downsample,
   ellipse,
+  featheredEllipse,
   outlined,
   paste,
   recolor,
 } from "./pixels.js";
 import { SHEETS, TEAMS, modelFile } from "./sheets.js";
+import { buildArmyHeadquarters } from "./compound.js";
+import { PROCEDURAL } from "./procedural.js";
+import { PROPS } from "./props.js";
+import { addDrill } from "./drill.js";
+import {
+  gripLauncher,
+  mountGrenadeBelt,
+  mountKnitCap,
+} from "./grenadier-kit.js";
 
 const SUPERSAMPLE = 4;
 /** Camera tilt above the ground. */
 const PITCH = (55 * Math.PI) / 180;
 
+/** Models built in code from simple shapes instead of loaded from models/. */
+const BUILDS = { "army-headquarters": buildArmyHeadquarters };
+
 async function loadModel(frame) {
-  const gltf = await new GLTFLoader().loadAsync(
-    `/models/${modelFile(frame.model)}`,
-  );
-  const model = gltf.scene;
+  // A model built in code (compound.js or procedural.js) has no file and no
+  // animations.
+  const gltf = frame.build
+    ? { scene: BUILDS[frame.build](), animations: [] }
+    : frame.procedural
+      ? { scene: PROCEDURAL[frame.procedural](), animations: [] }
+      : await new GLTFLoader().loadAsync(`/models/${modelFile(frame.model)}`);
+  let model = gltf.scene;
+  if (frame.mesh) {
+    const mesh = model.getObjectByName(frame.mesh);
+    if (!mesh) throw new Error(`missing mesh ${frame.mesh} in ${frame.model}`);
+    model = new THREE.Group().add(mesh);
+  }
+  // Parts added in code are mounted before the materials are collected.
+  if (frame.knitCap) mountKnitCap(model);
+  if (frame.grenadeBelt) mountGrenadeBelt(model);
   const materials = new Set();
   model.traverse((node) => {
     if (frame.hide?.includes(node.name)) node.visible = false;
     if (node.isMesh)
       for (const material of [node.material].flat()) materials.add(material);
   });
-  if (frame.pose) {
-    const clip = gltf.animations.find((a) => a.name === frame.pose.clip);
-    if (!clip) throw new Error(`no animation named ${frame.pose.clip}`);
-    const mixer = new THREE.AnimationMixer(model);
-    mixer.clipAction(clip).play();
-    mixer.setTime(frame.pose.time * clip.duration);
+  // Props take hidden parts' places (a part, not the bone of the same name):
+  // same parent bone and transform. Their
+  // materials join the model's, so team painting by name applies to them.
+  for (const swap of [frame.replace ?? []].flat()) {
+    let node;
+    model.traverse((object) => {
+      if (
+        !node &&
+        !object.isBone &&
+        object.name.replace(/_\d+$/, "") === swap.node
+      )
+        node = object;
+    });
+    const build = PROPS[swap.with];
+    if (!node || !build)
+      throw new Error(`cannot replace ${swap.node} with ${swap.with}`);
+    const shape = build();
+    const [dx, dy, dz] = swap.offset ?? [0, 0, 0];
+    shape.position.x += dx;
+    shape.position.y += dy;
+    shape.position.z += dz;
+    const prop = new THREE.Group().add(shape);
+    prop.position.copy(node.position);
+    prop.quaternion.copy(node.quaternion);
+    prop.scale.copy(node.scale);
+    node.parent.add(prop);
+    node.visible = false;
+    prop.traverse((object) => {
+      if (object.isMesh)
+        for (const material of [object.material].flat())
+          materials.add(material);
+    });
+  }
+  const mixer = new THREE.AnimationMixer(model);
+  function setPose(pose) {
+    const clip = THREE.AnimationClip.findByName(gltf.animations, pose.clip);
+    if (!clip) throw new Error(`no animation named ${pose.clip}`);
+    mixer.stopAllAction();
+    mixer.clipAction(clip).reset().play();
+    mixer.setTime(pose.time * clip.duration);
     model.updateMatrixWorld(true);
+    if (frame.twoHanded) gripLauncher(model);
+  }
+  // Fit every frame against the same standing pose and foot anchor.
+  if (frame.pose) setPose(frame.pose);
+  // Extra parts are sized from the bare model, then included in the fit.
+  if (frame.drill) {
+    addDrill(model, new THREE.Box3().setFromObject(model, true));
+    model.traverse((node) => {
+      if (node.isMesh)
+        for (const material of [node.material].flat()) materials.add(material);
+    });
   }
   const box = new THREE.Box3().setFromObject(model, true);
   const size = box.getSize(new THREE.Vector3());
@@ -45,12 +115,17 @@ async function loadModel(frame) {
     // the bounding box would shift the body away from an outstretched weapon.
     model.position.y = -box.min.y;
     pivot.scale.setScalar(frame.size / size.y);
+    // A broader build: widen the figure across its shoulders and depth.
+    if (frame.bulk) {
+      pivot.scale.x *= frame.bulk;
+      pivot.scale.z *= frame.bulk;
+    }
   } else {
     const center = box.getCenter(new THREE.Vector3());
     model.position.set(-center.x, -box.min.y, -center.z);
     pivot.scale.setScalar(frame.size / Math.max(size.x, size.z));
   }
-  return { pivot, materials: [...materials] };
+  return { pivot, materials: [...materials], setPose };
 }
 
 function createStage(sheet) {
@@ -129,6 +204,9 @@ const toBase64 = (bytes) => {
 window.bake = async (name) => {
   const sheet = SHEETS[name];
   const size = sheet.frame;
+  const columns = sheet.columns ?? sheet.frames.length;
+  const width = columns * size;
+  const height = Math.ceil(sheet.frames.length / columns) * size;
   const { renderer, scene, camera } = createStage(sheet);
 
   // Where the model origin lands inside a frame, as 0..1 fractions.
@@ -141,11 +219,15 @@ window.bake = async (name) => {
   const loaded = new Map();
   const images = [];
   for (const team of sheet.teams ? TEAMS : [null]) {
-    const image = createImage(size * sheet.frames.length, size);
+    const image = createImage(width, height);
     for (const [i, frame] of sheet.frames.entries()) {
-      if (!loaded.has(frame.model))
-        loaded.set(frame.model, await loadModel(frame));
-      const { pivot, materials } = loaded.get(frame.model);
+      const key =
+        frame.model === "anti-tank-drone" && frame.pose
+          ? `${frame.model}/${frame.pose.clip}/${frame.pose.time}`
+          : (frame.build ?? frame.mesh ?? frame.model ?? frame.procedural);
+      if (!loaded.has(key)) loaded.set(key, await loadModel(frame));
+      const { pivot, materials, setPose } = loaded.get(key);
+      if (frame.pose) setPose(frame.pose);
       if (team)
         for (const material of materials) {
           material.userData.base ??= material.color.clone();
@@ -166,18 +248,21 @@ window.bake = async (name) => {
       // Soft contact shadow, then the team ring, then the outlined model.
       const cell = createImage(size);
       if (sheet.shadow)
-        ellipse(
+        (sheet.featherShadow ? featheredEllipse : ellipse)(
           cell,
           x + 3,
           y + 2,
           sheet.shadow,
           sheet.shadow * squash,
-          "#09100e55",
+          sheet.featherShadow ? "#09100e88" : "#09100e55",
         );
       if (team && sheet.ring)
         ellipse(cell, x, y, sheet.ring, sheet.ring * squash, team.ring, 3);
-      composite(cell, outlined(figure, "#0b1513"));
-      paste(image, cell, i * size);
+      composite(
+        cell,
+        sheet.outline === false ? figure : outlined(figure, "#0b1513"),
+      );
+      paste(image, cell, (i % columns) * size, Math.floor(i / columns) * size);
     }
     images.push(toBase64(image.data));
   }
@@ -188,8 +273,8 @@ window.bake = async (name) => {
     origin,
     frame: size,
     frames: sheet.frames.length,
-    width: size * sheet.frames.length,
-    height: size,
+    width,
+    height,
     triangles: renderer.info.render.triangles,
     renderer: info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "unknown",
     images,

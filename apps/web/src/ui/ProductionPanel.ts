@@ -1,13 +1,22 @@
+import { pieceStatsText } from "./piece-stats";
 import {
   TICKS_PER_SECOND,
   type Production,
   type GameState,
   type Entity,
 } from "@bac/shared";
-import { productionRefund, validateCommand } from "@bac/simulation";
+import {
+  productionDuration,
+  productionHasStarted,
+  productionRefund,
+  validateCommand,
+} from "@bac/simulation";
 import { DEFINITIONS, UNIT_KINDS, QUEUE_LIMIT } from "@bac/content";
 import { view } from "../game/session";
 import { $ } from "./dom";
+import { updateProductionDetail } from "./production-detail";
+import { productionQueueStatuses } from "./production-queue-eta";
+import { productionGroupOf } from "./production-groups";
 function createQueueRow(id: number) {
   const element = document.createElement("div");
   element.className = "queue-item";
@@ -29,7 +38,21 @@ function createQueueRow(id: number) {
 export class ProductionPanel {
   private readonly rows = new Map<number, ReturnType<typeof createQueueRow>>();
 
+  /**
+   * `hq` is the building that trains units now: the headquarters, or the
+   * Port that is selected. A port lists only ships, the headquarters
+   * everything else.
+   */
   update(state: GameState, hq: Entity | undefined): void {
+    const atPort = hq?.kind === "port";
+    for (const section of document.querySelectorAll<HTMLElement>(
+      ".production-group",
+    ))
+      section.hidden = (section.dataset.group === "ships") !== atPort;
+    $("production-title").textContent = atPort
+      ? "Port production"
+      : "Base production";
+    const reasons: Record<string, string> = {};
     for (const kind of UNIT_KINDS) {
       const validation = validateCommand(state, {
         type: "produce",
@@ -47,18 +70,36 @@ export class ProductionPanel {
             : validation.reason;
       const button = $<HTMLButtonElement>(`produce-${kind}`);
       button.disabled = !!reason;
-      button.title = reason || `Produce ${DEFINITIONS[kind].name}`;
+      const duration = productionDuration(state, hq, kind) / TICKS_PER_SECOND;
+      button.querySelector<HTMLElement>(".unit-time")!.textContent =
+        `${duration} sec`;
+      const description = DEFINITIONS[kind].description;
+      const stats = pieceStatsText(kind);
+      const timing = `${duration} sec training`;
+      button.title =
+        reason || `Produce ${DEFINITIONS[kind].name} · ${timing} · ${stats}`;
       button.setAttribute(
         "aria-description",
-        reason || `Produce ${DEFINITIONS[kind].name}`,
+        reason
+          ? `${description}. ${reason}`
+          : `${description}. ${timing}. ${stats}`,
       );
+      // The detail line speaks only for the tiles shown: ships at a port,
+      // everything else at the headquarters (#347).
+      if ((productionGroupOf(kind) === "ships") === atPort)
+        reasons[kind] = reason;
       const feedback = $(`unavailable-${kind}`);
       feedback.textContent = reason;
       feedback.hidden = !reason;
     }
+    updateProductionDetail(reasons);
     $("queue-count").textContent = `${hq?.queue.length ?? 0} / ${QUEUE_LIMIT}`;
     this.updateQueue(
-      hq?.queue ?? [],
+      (hq?.queue ?? []).map((item) => {
+        if (productionHasStarted(item)) return item;
+        const total = productionDuration(state, hq, item.kind, item.total);
+        return { ...item, total, remaining: total };
+      }),
       view.paused || !view.started || state.outcome !== "playing",
     );
   }
@@ -79,23 +120,21 @@ export class ProductionPanel {
       return;
     }
     queue.querySelector(".empty-queue")?.remove();
+    const statuses = productionQueueStatuses(items);
     items.forEach((item, index) => {
       let row = this.rows.get(item.id);
       if (!row) {
         row = createQueueRow(item.id);
         this.rows.set(item.id, row);
-        queue.append(row.element);
       }
+      // Preserve queue order without moving unchanged DOM rows every frame.
+      if (queue.children[index] !== row.element)
+        queue.insertBefore(row.element, queue.children[index] ?? null);
       const name = DEFINITIONS[item.kind].name;
       const refund = productionRefund(item);
       row.number.textContent = String(index + 1).padStart(2, "0");
       row.name.textContent = name;
-      row.status.textContent =
-        index > 0
-          ? "Queued"
-          : item.remaining === 0
-            ? "Exit blocked"
-            : `${Math.ceil(item.remaining / TICKS_PER_SECOND)}s`;
+      row.status.textContent = statuses[index]!;
       row.cancel.textContent = `Cancel · Refund ${refund}`;
       row.cancel.setAttribute(
         "aria-label",

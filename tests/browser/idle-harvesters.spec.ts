@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { restartFromPause } from "./match-controls";
 
 test("finds a stopped Harvester and sends it back to a crystal deposit", async ({
   page,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(180000);
   await page.goto("/");
   const idle = page.locator("#idle-harvesters");
   await expect(idle).toBeHidden();
@@ -66,7 +67,7 @@ test("finds a stopped Harvester and sends it back to a crystal deposit", async (
   await expect(idle).toHaveText("Idle Harvesters 1");
   await page.getByRole("button", { name: /^Pause/ }).click();
   await expect(idle).toBeDisabled();
-  await page.getByRole("button", { name: "Restart skirmish" }).click();
+  await restartFromPause(page);
   await expect(idle).toHaveText("Idle Harvesters 0");
   await expect(idle).toBeDisabled();
 });

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { restartFromPause } from "./match-controls";
 import type { view as gameView } from "../../apps/web/src/game/session";
 import {
   LOOP_STEPS,
@@ -224,6 +225,26 @@ test("music follows the match, sliders set their own channel, and purchases ring
   });
   await expect.poll(() => tones(page)).toEqual([ORDER]);
 
+  // Any command that spends credits rings, not only a unit: research here.
+  await clearTones(page);
+  const researched = await page.evaluate(async () => {
+    const path = "/src/game/session.ts";
+    const { view, issue } = await import(/* @vite-ignore */ path);
+    const state = (view as typeof gameView).state;
+    const hq = state.entities.find(
+      (e) => e.kind === "headquarters" && e.owner === 0,
+    )!;
+    // Staged so the research is affordable whatever has been spent so far.
+    state.players[0].credits = 1000;
+    return issue({
+      type: "research",
+      headquartersId: hq.id,
+      upgrade: "sentinel-weapons",
+    });
+  });
+  expect(researched).toBe(true);
+  await expect.poll(() => tones(page)).toEqual(PURCHASE);
+
   // Interface sounds at 0% silence purchases without affecting other channels.
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page
@@ -291,7 +312,8 @@ test("restarting a match runs one music loop from the beginning", async ({
     // to the restarted match.
     await expect.poll(async () => (await music(page)).running).toBe(false);
     before = (await tones(page)).length;
-    await page.getByRole("button", { name: "Restart skirmish" }).click();
+    // Restart arms on its first click, then needs confirming (#191).
+    await restartFromPause(page);
     await expect.poll(async () => (await music(page)).running).toBe(true);
   }
   await page.waitForTimeout(2500);

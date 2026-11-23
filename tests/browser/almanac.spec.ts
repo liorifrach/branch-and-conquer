@@ -1,7 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  MINE_DAMAGE,
   BUILD_RADIUS_TILES,
+  PORT_RADIUS_TILES,
+  buildRadius,
   CONSTRUCTIBLE_KINDS,
+  ANTI_TANK_DRONE_IMPACT_FRACTION,
+  DRONE_INFANTRY_IMPACT,
   DEFINITIONS,
   FOOTPRINT,
   HARVEST_AMOUNT,
@@ -33,7 +38,7 @@ test("lists every troop and building with stats taken from the game data", async
 
   // The dialog is static once open, so read every card in one page call and
   // compare here: dozens of separate locator round trips to a page that is
-  // also rendering the battlefield exceeded the maintainer's 30 s budget.
+  // also rendering the battlefield exceeded the maintainer's previous 30 s budget.
   // Portraits are drawn from the battlefield artwork once it has loaded.
   await expect(
     dialog(page).locator(".almanac-portrait canvas[hidden]"),
@@ -88,22 +93,37 @@ test("lists every troop and building with stats taken from the game data", async
   for (const [kind, def] of Object.entries(DEFINITIONS)) {
     const { headline, details, text } = byKind.get(kind)!;
     expect(headline).toContain(`Health${def.health}`);
+    expect(details).toContain(`Sight${decimal(def.vision / TILE)} tiles`);
     if (def.shield > 0) expect(headline).toContain(`Shield${def.shield}`);
     else expect(headline).not.toContain("Shield");
     if (def.cost > 0) expect(headline).toContain(`Cost◆ ${def.cost}`);
     else expect(text).not.toContain("Cost");
-    if (def.damage > 0) {
+    if (def.behavior === "intercept") {
+      expect(headline).not.toContain("No attack");
+      expect(headline).toContain(
+        `Impact damage${ANTI_TANK_DRONE_IMPACT_FRACTION * 100}% of Tank max health`,
+      );
+      expect(headline).toContain(
+        `Infantry impact${DRONE_INFANTRY_IMPACT.directFraction * 100}% max health`,
+      );
+      expect(details).toContain(
+        `Infantry splash${DRONE_INFANTRY_IMPACT.splashFraction * 100}% max health each, up to ${DRONE_INFANTRY_IMPACT.maxNeighbors} additional enemies`,
+      );
+      expect(text).toContain("including diagonals");
+      expect(text).not.toContain("Damage / s");
+      expect(details).not.toContain("Time between shots");
+    } else if (def.damage > 0) {
       expect(headline).toContain(
         `Damage / s${decimal((def.damage * TICKS_PER_SECOND) / def.cooldown)}`,
       );
       expect(headline).toContain(`Range${decimal(def.range / TILE)} tiles`);
-      expect(details).toContain(`Damage per shot${def.damage}`);
+      expect(headline).toContain(`Base damage per shot${def.damage}`);
       expect(details).toContain(
         `Time between shots${decimal(def.cooldown / TICKS_PER_SECOND)} s`,
       );
     } else {
       // Units without a weapon never show zero combat figures.
-      expect(text).not.toContain("Damage");
+      expect(headline).toContain("Base damage per shotNo attack");
     }
     if (def.category === "unit") {
       expect(details).toContain(
@@ -115,7 +135,9 @@ test("lists every troop and building with stats taken from the game data", async
     }
     if (def.behavior === "harvest") {
       // An economic unit shows its income from the harvesting rules.
-      expect(headline).toContain(`Load${HARVEST_CAPACITY}`);
+      expect(headline).toContain(
+        `Load${def.cargoCapacity ?? HARVEST_CAPACITY}`,
+      );
       expect(headline).toContain(
         `Gather rate${decimal((HARVEST_AMOUNT * TICKS_PER_SECOND) / HARVEST_TICKS)}/s`,
       );
@@ -132,9 +154,14 @@ test("lists every troop and building with stats taken from the game data", async
       expect(text).not.toContain("Footprint");
     }
     if ((CONSTRUCTIBLE_KINDS as string[]).includes(kind)) {
-      // Buildings players place say how far from the headquarters they go.
-      expect(details).toContain(`Build radius${BUILD_RADIUS_TILES} tiles`);
-      expect(text).toContain(`within ${BUILD_RADIUS_TILES} tiles`);
+      // Buildings players place say how far from the headquarters they go:
+      // a Port reaches farther, to find a river bank (#312).
+      const radius = buildRadius(kind as keyof typeof DEFINITIONS);
+      expect(radius).toBe(
+        kind === "port" ? PORT_RADIUS_TILES : BUILD_RADIUS_TILES,
+      );
+      expect(details).toContain(`Build radius${radius} tiles`);
+      expect(text).toContain(`within ${radius} tiles`);
     } else {
       expect(text).not.toContain("Build radius");
     }
@@ -180,4 +207,36 @@ test("opens from the pause panel and keeps the match paused when closed", async 
   await page.getByRole("button", { name: "Close almanac" }).click();
   await expect(dialog(page)).toBeHidden();
   await expect(page.locator("#paused-banner")).toBeVisible();
+});
+
+test("shows one piece's health and hit damage in the match and clears them for a group", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  const soldier = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
+  await page.mouse.click(soldier.x, soldier.y);
+  const ability = page.locator("#selection-ability");
+  const damage = page.locator("#selection-damage");
+  const health = page.locator("#health-value");
+  await expect(health).toHaveText(
+    `${DEFINITIONS.soldier.health} / ${DEFINITIONS.soldier.health}`,
+  );
+  await expect(damage).toContainText(
+    `${DEFINITIONS.soldier.damage} / shot before armor`,
+  );
+  await expect(ability).toHaveText(`Mine damage: ${MINE_DAMAGE}`);
+  await expect(page.locator("#place-mine")).toBeVisible();
+  await expect(page.locator("#produce-soldier")).toHaveAttribute(
+    "title",
+    `Produce Sentinel · Max health: ${DEFINITIONS.soldier.health} · Base damage per shot: ${DEFINITIONS.soldier.damage} · Mine damage: ${MINE_DAMAGE}`,
+  );
+  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  await page.mouse.click(hq.x, hq.y);
+  await expect(damage).toContainText("No attack");
+  await expect(ability).toContainText("Airstrike damage:");
+  await expect(page.locator("#airstrike")).toBeVisible();
+  await page.locator("#select-army").click();
+  await expect(ability).toBeHidden();
+  await expect(damage).toBeHidden();
+  await expect(health).not.toHaveText("—");
 });
