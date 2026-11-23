@@ -38,6 +38,23 @@ export function createGround(
   if ((map.id ?? DEFAULT_BATTLEFIELD) !== "verdant-divide")
     drawTerrainFeatures(c, map, random);
   scene.textures.addCanvas("battlefield", canvas);
+  // Seamless out-of-bounds wilderness skirt behind the playable battlefield so Fit Map
+  // on wide viewports never exposes empty black/dark renderer voids.
+  if (scene.textures.exists("pbr-grass-lush")) {
+    const margin = 1600;
+    scene.add
+      .tileSprite(
+        -margin,
+        -margin,
+        width + margin * 2,
+        height + margin * 2,
+        "pbr-grass-lush",
+      )
+      .setOrigin(0)
+      .setTileScale(0.45, 0.45)
+      .setTint(0x7c8e62)
+      .setDepth(-2);
+  }
   return scene.add
     .image(0, 0, "battlefield")
     .setOrigin(0)

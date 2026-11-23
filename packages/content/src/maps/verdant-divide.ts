@@ -143,9 +143,9 @@ export function createBattlefield(
     }
   }
 
-  // 2. Natural expansion reservoirs & flanking canals (auto-mirrored)
+  // 2. Natural expansion reservoirs & flanking canals extending continuously to map borders (auto-mirrored)
   paintDiskSymmetric(15, 16, 2.4, TERRAIN_WATER);
-  for (let x = 5; x <= 18; x++) {
+  for (let x = 0; x <= 18; x++) {
     setSymmetric(x, 16, TERRAIN_WATER);
     setSymmetric(x, 17, TERRAIN_WATER);
   }

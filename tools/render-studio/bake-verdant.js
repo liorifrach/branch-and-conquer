@@ -224,13 +224,14 @@ function buildPbrBridges(loader, map, W, H, heightAt) {
           : !(landN || landS) && spanW > spanH;
       const cx = (minX + maxX + 1) / 2;
       const cz = (minY + maxY + 1) / 2;
-      const deckY = 0.16;
+      // Flush with terrain roads (top surface at y = +0.04 — zero floating/elevated look!)
+      const deckY = -0.05;
 
-      // 1. Thick armored reinforced-concrete bridge deck (casts 3D shadow onto water!)
-      const deckLen = horiz ? spanW + 0.45 : spanW - 0.08;
-      const deckDep = horiz ? spanH - 0.08 : spanH + 0.45;
+      // 1. Grounded weathered reinforced-concrete bridge deck (flush with road embankments)
+      const deckLen = horiz ? spanW + 0.56 : spanW - 0.12;
+      const deckDep = horiz ? spanH - 0.12 : spanH + 0.56;
       const deck = new THREE.Mesh(
-        new THREE.BoxGeometry(deckLen, 0.24, deckDep),
+        new THREE.BoxGeometry(deckLen, 0.18, deckDep),
         deckMat,
       );
       deck.position.set(cx, deckY, cz);
@@ -238,45 +239,44 @@ function buildPbrBridges(loader, map, W, H, heightAt) {
       deck.receiveShadow = true;
       group.add(deck);
 
-      // 2. Heavy steel underside I-beam girders & concrete support piers into riverbed
+      // 2. Underside steel girder beams & submerged concrete piers (tucked cleanly beneath deck)
       const beamCount = horiz ? Math.max(2, spanH) : Math.max(2, spanW);
       for (let b = 0; b < beamCount; b++) {
         const frac = (b + 0.5) / beamCount - 0.5;
         const beam = new THREE.Mesh(
           new THREE.BoxGeometry(
-            horiz ? deckLen - 0.15 : 0.16,
-            0.22,
-            horiz ? 0.16 : deckDep - 0.15,
+            horiz ? deckLen - 0.24 : 0.14,
+            0.16,
+            horiz ? 0.14 : deckDep - 0.24,
           ),
           darkMetal,
         );
         beam.position.set(
-          cx + (horiz ? 0 : frac * (spanW - 0.5)),
-          deckY - 0.2,
-          cz + (horiz ? frac * (spanH - 0.5) : 0),
+          cx + (horiz ? 0 : frac * (spanW - 0.55)),
+          deckY - 0.16,
+          cz + (horiz ? frac * (spanH - 0.55) : 0),
         );
         beam.castShadow = true;
         group.add(beam);
       }
 
-      // River support piers (at banks + mid-span for wide bridges)
       const spanTiles = horiz ? spanW : spanH;
       const pierPositions =
         spanTiles >= 4
-          ? [-spanTiles * 0.42, 0, spanTiles * 0.42]
-          : [-spanTiles * 0.42, spanTiles * 0.42];
+          ? [-spanTiles * 0.36, 0, spanTiles * 0.36]
+          : [-spanTiles * 0.32, spanTiles * 0.32];
       for (const pOff of pierPositions) {
         const pier = new THREE.Mesh(
           new THREE.BoxGeometry(
-            horiz ? 0.42 : spanW - 0.22,
-            1.45,
-            horiz ? spanH - 0.22 : 0.42,
+            horiz ? 0.34 : spanW - 0.44,
+            1.1,
+            horiz ? spanH - 0.44 : 0.34,
           ),
           pierMat,
         );
         pier.position.set(
           cx + (horiz ? pOff : 0),
-          deckY - 0.82,
+          deckY - 0.64,
           cz + (horiz ? 0 : pOff),
         );
         pier.castShadow = true;
@@ -284,87 +284,94 @@ function buildPbrBridges(loader, map, W, H, heightAt) {
         group.add(pier);
       }
 
-      // 3. Sloped concrete/gravel embankment abutments meeting the riverbanks cleanly
+      // 3. Flush earthen-concrete approach aprons transitioning smoothly into riverbank roads
       for (const side of [-1, 1]) {
         const abut = new THREE.Mesh(
           new THREE.BoxGeometry(
-            horiz ? 0.72 : spanW + 0.18,
-            0.28,
-            horiz ? spanH + 0.18 : 0.72,
+            horiz ? 0.68 : spanW + 0.04,
+            0.12,
+            horiz ? spanH + 0.04 : 0.68,
           ),
-          pierMat,
+          deckMat,
         );
-        const ax = cx + (horiz ? side * (spanW / 2 + 0.22) : 0);
-        const az = cz + (horiz ? 0 : side * (spanH / 2 + 0.22));
+        const ax = cx + (horiz ? side * (spanW / 2 + 0.36) : 0);
+        const az = cz + (horiz ? 0 : side * (spanH / 2 + 0.36));
         const gy = heightAt(ax, az);
-        abut.position.set(ax, Math.min(deckY - 0.04, gy + 0.04), az);
-        abut.rotation.z = horiz ? -side * 0.18 : 0;
-        abut.rotation.x = horiz ? 0 : side * 0.18;
-        abut.castShadow = true;
+        abut.position.set(ax, Math.min(deckY + 0.01, gy - 0.01), az);
+        abut.rotation.z = horiz ? -side * 0.08 : 0;
+        abut.rotation.x = horiz ? 0 : side * 0.08;
         abut.receiveShadow = true;
         group.add(abut);
       }
 
-      // 4. Armored concrete-and-steel side parapets, bolted posts & tactical yellow lane dashes
+      // 4. Low-profile weathered concrete curbs, slim steel rails & yellow end bollards
+      const curbMat = new THREE.MeshStandardMaterial({
+        color: 0x7c8078,
+        roughness: 0.84,
+        metalness: 0.14,
+      });
       for (const side of [-1, 1]) {
         const curb = new THREE.Mesh(
           new THREE.BoxGeometry(
-            horiz ? deckLen : 0.22,
-            0.26,
-            horiz ? 0.22 : deckDep,
+            horiz ? deckLen : 0.16,
+            0.12,
+            horiz ? 0.16 : deckDep,
           ),
-          railMat,
+          curbMat,
         );
         curb.position.set(
-          cx + (horiz ? 0 : side * (spanW / 2 - 0.11)),
-          deckY + 0.18,
-          cz + (horiz ? side * (spanH / 2 - 0.11) : 0),
+          cx + (horiz ? 0 : side * (spanW / 2 - 0.12)),
+          deckY + 0.13,
+          cz + (horiz ? side * (spanH / 2 - 0.12) : 0),
         );
         curb.castShadow = true;
         curb.receiveShadow = true;
         group.add(curb);
 
-        // Top steel handrail + vertical truss posts
         const rail = new THREE.Mesh(
           new THREE.BoxGeometry(
-            horiz ? deckLen : 0.08,
-            0.09,
-            horiz ? 0.08 : deckDep,
+            horiz ? deckLen : 0.055,
+            0.055,
+            horiz ? 0.055 : deckDep,
           ),
-          darkMetal,
+          railMat,
         );
-        rail.position.set(curb.position.x, deckY + 0.36, curb.position.z);
+        rail.position.set(curb.position.x, deckY + 0.22, curb.position.z);
         rail.castShadow = true;
         group.add(rail);
 
-        const postCount = Math.max(3, Math.round(spanTiles * 1.4));
+        const postCount = Math.max(3, Math.round(spanTiles * 1.3));
         for (let p = 0; p <= postCount; p++) {
           const t = p / postCount - 0.5;
           const post = new THREE.Mesh(
-            new THREE.BoxGeometry(0.14, 0.34, 0.14),
-            p === 0 || p === postCount ? stripeMat : darkMetal,
+            new THREE.BoxGeometry(0.11, 0.18, 0.11),
+            p === 0 || p === postCount ? stripeMat : railMat,
           );
           post.position.set(
-            cx + (horiz ? t * (deckLen - 0.18) : side * (spanW / 2 - 0.11)),
-            deckY + 0.24,
-            cz + (horiz ? side * (spanH / 2 - 0.11) : t * (deckDep - 0.18)),
+            cx + (horiz ? t * (deckLen - 0.16) : side * (spanW / 2 - 0.12)),
+            deckY + 0.16,
+            cz + (horiz ? side * (spanH / 2 - 0.12) : t * (deckDep - 0.16)),
           );
           post.castShadow = true;
           group.add(post);
         }
       }
 
-      // Roadway centerline dashes & expansion seams
+      // Roadway centerline dashes flush on the concrete deck
       const dashes = Math.max(2, Math.floor(spanTiles * 1.5));
       for (let d = 0; d < dashes; d++) {
         const t = (d + 0.5) / dashes - 0.5;
         const dash = new THREE.Mesh(
-          new THREE.BoxGeometry(horiz ? 0.42 : 0.09, 0.02, horiz ? 0.09 : 0.42),
+          new THREE.BoxGeometry(
+            horiz ? 0.42 : 0.08,
+            0.015,
+            horiz ? 0.08 : 0.42,
+          ),
           stripeMat,
         );
         dash.position.set(
           cx + (horiz ? t * (spanW - 0.3) : 0),
-          deckY + 0.125,
+          deckY + 0.095,
           cz + (horiz ? 0 : t * (spanH - 0.3)),
         );
         group.add(dash);
@@ -602,11 +609,12 @@ async function run() {
     (x, y) => (tileAt(x, y) === 1 ? 1 : 0),
     2,
   );
+  // Single-pass blur preserves strong 100% readable Mud Slow Terrain core while allowing organic edges
   const mudField = makeBlurredField(
     W,
     H,
     (x, y) => (tileAt(x, y) === 7 ? 1 : 0),
-    3,
+    1,
   );
   const rampField = makeBlurredField(
     W,
@@ -720,16 +728,16 @@ async function run() {
         ),
       ) * 0.68;
 
-    // Wet muddy riverbanks & organic noise-warped mud flats (asymmetric boundaries, never rectangular!)
-    const mudWarpX = x + (fbm(x * 0.65, z * 0.65, 251, 2) - 0.5) * 1.25;
+    // Wet muddy riverbanks & unmistakable organic Mud Slow Terrain zones (asymmetric edges, strong readable bog core!)
+    const mudWarpX = x + (fbm(x * 0.78, z * 0.78, 251, 2) - 0.5) * 0.72;
     const mudWarpZ =
-      z + (fbm(x * 0.65 + 11.4, z * 0.65 + 5.7, 263, 2) - 0.5) * 1.25;
+      z + (fbm(x * 0.78 + 11.4, z * 0.78 + 5.7, 263, 2) - 0.5) * 0.72;
     const bankMud = smoothstep(0.04, 0.52, wf + edgeNoise * 0.22);
     const explicitMud = smoothstep(
-      0.16,
-      0.66,
+      0.1,
+      0.46,
       mudField(mudWarpX, mudWarpZ) +
-        (fbm(x * 1.2, z * 1.2, 277, 2) - 0.5) * 0.24,
+        (fbm(x * 1.35, z * 1.35, 277, 2) - 0.5) * 0.22,
     );
     const dirtW = Math.min(1, Math.max(roadW, apronWear, bankMud, explicitMud));
 

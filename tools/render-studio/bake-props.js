@@ -156,17 +156,17 @@ async function run() {
     items: rockItems,
   });
 
-  // 2. Bake 8 botanical alpha-card conifer pines (6 varied trees + 2 edge saplings, 192x192, 42° pitch)
+  // 2. Bake 8 botanical alpha-card conifer pines at 256x256 (exact Vertical Slice v5 needle clarity & scale!)
   const boughTex = createPineBoughTexture();
   const pineSpecs = [
-    [101, 3.72, 1.22, 0.25], // tall old-growth
-    [207, 3.3, 1.16, 1.4], // full mature
-    [313, 3.55, 1.0, 2.5], // slim alpine spire
-    [419, 2.92, 1.26, 3.9], // broad mid-height
-    [509, 2.68, 1.04, 0.85], // mid-young conifer
-    [607, 2.35, 0.94, 2.05], // young woodland pine
-    [701, 1.65, 0.86, 1.1], // edge sapling A
-    [809, 1.42, 0.8, 2.8], // edge sapling B
+    [101, 3.85, 1.28, 0.25], // tall old-growth
+    [207, 3.45, 1.22, 1.4], // full mature
+    [313, 3.65, 1.06, 2.5], // slim alpine spire
+    [419, 3.12, 1.32, 3.9], // broad mature
+    [509, 2.82, 1.12, 0.85], // mid-young conifer
+    [607, 2.48, 1.02, 2.05], // young woodland pine
+    [701, 1.85, 0.92, 1.1], // edge sapling A
+    [809, 1.58, 0.84, 2.8], // edge sapling B
   ];
   const pineItems = pineSpecs.map(([seed, h, r, yaw]) => {
     const p = buildBotanicalPine(seed, boughTex, h, r);
@@ -174,14 +174,14 @@ async function run() {
     return p;
   });
   const pineSheet = await renderSheet({
-    frameSize: 192,
-    frustum: 2.55,
-    lookY: 1.38,
-    shadowOpacity: 0.32,
+    frameSize: 256,
+    frustum: 2.5,
+    lookY: 1.44,
+    shadowOpacity: 0.3,
     items: pineItems,
   });
 
-  // 3. Bake 8 PBR faceted mineral crystal clusters (4 active + 4 depleted, 128x128, 42° pitch)
+  // 3. Bake 8 high-detail PBR faceted mineral crystal clusters (4 active + 4 depleted, 160x160, 42° pitch)
   const crystalItems = [
     buildPbrCrystalCluster(901, graniteMat, { depleted: false }),
     buildPbrCrystalCluster(917, graniteMat, { depleted: false }),
@@ -193,9 +193,9 @@ async function run() {
     buildPbrCrystalCluster(949, graniteMat, { depleted: true }),
   ];
   const crystalSheet = await renderSheet({
-    frameSize: 128,
-    frustum: 1.15,
-    lookY: 0.36,
+    frameSize: 160,
+    frustum: 1.32,
+    lookY: 0.48,
     shadowOpacity: 0.36,
     items: crystalItems,
   });

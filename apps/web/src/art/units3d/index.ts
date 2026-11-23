@@ -209,17 +209,17 @@ export const GRANITE_SHEET = {
 
 export const PINE_SHEET = {
   texture: "verdant-pines",
-  frame: 192,
-  origin: { x: 0.5, y: 0.701 },
+  frame: 256,
+  origin: { x: 0.5, y: 0.714 },
   trees: [0, 1, 2, 3, 4, 5],
   scrubs: [6, 7],
 } as const;
 
 export const CRYSTAL_SHEET = {
   texture: "pbr-crystals",
-  frame: 128,
-  displaySize: 66,
-  origin: { x: 0.5, y: 0.616 },
+  frame: 160,
+  displaySize: 108,
+  origin: { x: 0.5, y: 0.635 },
   active: [0, 1, 2, 3],
   depletedOffset: 4,
 } as const;

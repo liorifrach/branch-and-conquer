@@ -9,8 +9,8 @@ import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { SpatialRegistry } from "./spatial-placement";
 
 /** PBR crystal clusters drawn on each deposit, spread inside this many screen pixels. */
-const CRYSTALS_PER_DEPOSIT = 5;
-const DEPOSIT_SPREAD = { x: 30, y: 20 };
+const CRYSTALS_PER_DEPOSIT = 4;
+const DEPOSIT_SPREAD = { x: 34, y: 22 };
 
 /**
  * Draws rocks, 3D conifer forest clusters, and crystals as depth-sorted sprites
@@ -149,15 +149,15 @@ export class TerrainRenderer {
           if (isCliffEdge(x, y)) continue;
           const items: Phaser.GameObjects.Image[] = [];
           if (tile === 6) {
-            // Sparse forest (slow terrain): light botanical saplings & young pines (no 2D flat circles)
+            // Sparse forest (slow terrain): light botanical saplings & young pines at v5 scale
             if (random() < 0.72) {
               const sx = (x + 0.5 + (random() - 0.5) * 0.52) * TILE_PIXELS;
               const sy = (y + 0.7 + (random() - 0.5) * 0.36) * TILE_PIXELS;
-              const sSize = 38 + random() * 22;
+              const sSize = 62 + random() * 24;
               if (
-                registry.canPlace(sx, sy, sSize * 0.24, {
-                  rock: 1.25,
-                  tree: 0.78,
+                registry.canPlace(sx, sy, sSize * 0.2, {
+                  rock: 1.2,
+                  tree: 0.76,
                 })
               ) {
                 items.push(
@@ -168,7 +168,7 @@ export class TerrainRenderer {
                     .setFlipX(random() < 0.5)
                     .setDepth(sy),
                 );
-                registry.add(sx, sy, sSize * 0.24, "tree");
+                registry.add(sx, sy, sSize * 0.2, "tree");
               }
             }
             if (items.length > 0) this.rocks.set(index, items);
@@ -181,24 +181,24 @@ export class TerrainRenderer {
             (isForest(x, y + 1) ? 1 : 0);
           const isCore = forestNeighbors >= 3;
           const isEdge = forestNeighbors <= 1;
-          // Natural micro-clearings inside dense woods prevent artificial grid uniformity
-          if (isCore && random() < 0.14) continue;
-          const tx = (x + 0.5 + (random() - 0.5) * 0.52) * TILE_PIXELS;
-          const baseY = (y + 0.7 + (random() - 0.5) * 0.38) * TILE_PIXELS;
+          if (isCore && random() < 0.16) continue;
+          const tx = (x + 0.5 + (random() - 0.5) * 0.5) * TILE_PIXELS;
+          const baseY = (y + 0.7 + (random() - 0.5) * 0.36) * TILE_PIXELS;
+          // Unified ~34 px/unit Vertical Slice v5 conifer scale (majestic 122-160px mature pines!)
           const treeSize = isCore
-            ? 84 + random() * 28
+            ? 122 + random() * 38
             : isEdge
-              ? 48 + random() * 22
-              : 66 + random() * 26;
-          const treeFootprint = treeSize * 0.23;
+              ? 74 + random() * 28
+              : 98 + random() * 32;
+          const treeFootprint = treeSize * 0.17;
 
           if (
             registry.canPlace(tx, baseY, treeFootprint, {
-              rock: 1.25,
-              tree: isCore ? 0.56 : 0.72,
+              rock: 1.2,
+              tree: isCore ? 0.54 : 0.68,
             })
           ) {
-            const tintPool = [0xfafcf2, 0xeef4e2, 0xe2ecd4, 0xf4f1dc, 0xdce7cd];
+            const tintPool = [0xffffff, 0xf5f9eb, 0xebf3de, 0xf7f5e4, 0xe4eed6];
             items.push(
               this.scene.add
                 .image(
@@ -206,7 +206,7 @@ export class TerrainRenderer {
                   baseY,
                   PINE_SHEET.texture,
                   pick(
-                    isEdge && random() < 0.35
+                    isEdge && random() < 0.3
                       ? PINE_SHEET.scrubs
                       : PINE_SHEET.trees,
                   ),
@@ -221,14 +221,14 @@ export class TerrainRenderer {
           }
 
           // Graduated woodland edge saplings & understory
-          if (random() < (isCore ? 0.56 : isEdge ? 0.42 : 0.48)) {
+          if (random() < (isCore ? 0.44 : isEdge ? 0.38 : 0.42)) {
             const isScrub = !isCore && random() < 0.65;
-            const cx = (x + 0.5 + (random() - 0.5) * 0.68) * TILE_PIXELS;
-            const cy = (y + 0.72 + (random() - 0.5) * 0.46) * TILE_PIXELS;
-            const cSize = isScrub ? 34 + random() * 16 : 52 + random() * 24;
+            const cx = (x + 0.5 + (random() - 0.5) * 0.66) * TILE_PIXELS;
+            const cy = (y + 0.72 + (random() - 0.5) * 0.44) * TILE_PIXELS;
+            const cSize = isScrub ? 56 + random() * 22 : 84 + random() * 28;
             if (
-              registry.canPlace(cx, cy, cSize * 0.22, {
-                rock: 1.25,
+              registry.canPlace(cx, cy, cSize * 0.18, {
+                rock: 1.22,
                 tree: 0.6,
               })
             ) {
@@ -245,7 +245,7 @@ export class TerrainRenderer {
                   .setFlipX(random() < 0.5)
                   .setDepth(cy),
               );
-              registry.add(cx, cy, cSize * 0.22, "tree");
+              registry.add(cx, cy, cSize * 0.18, "tree");
             }
           }
           if (items.length > 0) this.rocks.set(index, items);
@@ -267,8 +267,8 @@ export class TerrainRenderer {
           ? 0
           : Math.sin(angle) * DEPOSIT_SPREAD.y * (0.65 + random() * 0.4);
         const cSize = isCenter
-          ? CRYSTAL_SHEET.displaySize * 1.12
-          : CRYSTAL_SHEET.displaySize * (0.72 + random() * 0.22);
+          ? CRYSTAL_SHEET.displaySize * 1.15
+          : CRYSTAL_SHEET.displaySize * (0.82 + random() * 0.18);
         crystals.push({
           frame,
           image: placeCrystal(

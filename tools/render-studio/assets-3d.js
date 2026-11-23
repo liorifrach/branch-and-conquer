@@ -120,9 +120,9 @@ export function buildBotanicalPine(seed, boughTex, height = 3.2, radius = 1.1) {
     const count = Math.max(4, Math.round(8 - t * 3.6));
     const phase = rng() * Math.PI * 2;
     const tone = new THREE.Color().setHSL(
-      0.24 + hueShift + (rng() - 0.5) * 0.015,
-      0.34 + t * 0.08,
-      0.32 + t * 0.17,
+      0.24 + hueShift + (rng() - 0.5) * 0.018,
+      0.35 + t * 0.09,
+      0.36 + t * 0.21,
     );
     const mat = new THREE.MeshStandardMaterial({
       map: boughTex,
@@ -1442,13 +1442,13 @@ export function buildPbrCrystalCluster(
   const rng = makeRng(seed);
   const group = new THREE.Group();
 
-  // Grounded granite mineral host rock bed
+  // Grounded fractured granite mineral host rock bed
   const bed = buildGraniteFormation(
     seed + 500,
     rockMat,
-    1.18,
-    0.34,
-    1.04,
+    1.45,
+    0.42,
+    1.28,
     "boulder",
   );
   bed.position.y = 0.06;
@@ -1456,64 +1456,102 @@ export function buildPbrCrystalCluster(
 
   const crystalMat = depleted
     ? new THREE.MeshStandardMaterial({
-        color: 0x3f4c3a,
-        emissive: 0x0c1608,
-        emissiveIntensity: 0.15,
-        roughness: 0.78,
-        metalness: 0.18,
+        color: 0x424d3d,
+        emissive: 0x0b1408,
+        emissiveIntensity: 0.1,
+        roughness: 0.82,
+        metalness: 0.16,
         flatShading: true,
       })
     : new THREE.MeshStandardMaterial({
-        color: 0x76f034,
-        emissive: 0x2b9912,
-        emissiveIntensity: 0.68,
-        roughness: 0.18,
+        color: 0x7ef538,
+        emissive: 0x30a814,
+        emissiveIntensity: 0.82,
+        roughness: 0.14,
+        metalness: 0.26,
+        flatShading: true,
+      });
+
+  const rimMat = depleted
+    ? crystalMat
+    : new THREE.MeshStandardMaterial({
+        color: 0xb6ff6e,
+        emissive: 0x4ec824,
+        emissiveIntensity: 0.92,
+        roughness: 0.1,
         metalness: 0.22,
         flatShading: true,
       });
 
-  const spireCount = depleted ? 5 : 7;
+  const spireCount = depleted ? 5 : 8;
   for (let i = 0; i < spireCount; i++) {
     const isCenter = i === 0;
-    const angle = (i / spireCount) * Math.PI * 2 + rng() * 0.45;
-    const dist = isCenter ? 0.04 : 0.16 + rng() * 0.24;
-    const baseR = isCenter ? 0.19 : 0.11 + rng() * 0.07;
+    const isHero = i <= 2;
+    const angle = (i / spireCount) * Math.PI * 2 + rng() * 0.42;
+    const dist = isCenter
+      ? 0.04
+      : isHero
+        ? 0.22 + rng() * 0.16
+        : 0.32 + rng() * 0.24;
+    const baseR = isCenter
+      ? 0.27
+      : isHero
+        ? 0.2 + rng() * 0.05
+        : 0.13 + rng() * 0.06;
     const spireH = depleted
       ? isCenter
-        ? 0.34
-        : 0.18 + rng() * 0.16
+        ? 0.4
+        : 0.2 + rng() * 0.18
       : isCenter
-        ? 0.96
-        : 0.52 + rng() * 0.42;
+        ? 1.48
+        : isHero
+          ? 1.05 + rng() * 0.34
+          : 0.64 + rng() * 0.36;
 
     const spire = new THREE.Group();
+    const mat = i % 3 === 0 ? rimMat : crystalMat;
     const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(baseR * 0.78, baseR, spireH * 0.72, 6),
-      crystalMat,
+      new THREE.CylinderGeometry(baseR * 0.76, baseR, spireH * 0.7, 6),
+      mat,
     );
-    shaft.position.y = spireH * 0.36;
+    shaft.position.y = spireH * 0.35;
     shaft.castShadow = true;
     shaft.receiveShadow = true;
     spire.add(shaft);
 
     if (!depleted) {
       const tip = new THREE.Mesh(
-        new THREE.ConeGeometry(baseR * 0.78, spireH * 0.34, 6),
-        crystalMat,
+        new THREE.ConeGeometry(baseR * 0.76, spireH * 0.36, 6),
+        mat,
       );
-      tip.position.y = spireH * 0.72 + spireH * 0.17;
+      tip.position.y = spireH * 0.7 + spireH * 0.18;
       tip.castShadow = true;
       tip.receiveShadow = true;
       spire.add(tip);
     }
 
-    spire.position.set(Math.cos(angle) * dist, 0.12, Math.sin(angle) * dist);
+    spire.position.set(Math.cos(angle) * dist, 0.14, Math.sin(angle) * dist);
     spire.rotation.set(
-      (rng() - 0.5) * (isCenter ? 0.16 : 0.46),
+      (rng() - 0.5) * (isCenter ? 0.14 : 0.48),
       rng() * Math.PI * 2,
-      (rng() - 0.5) * (isCenter ? 0.16 : 0.46),
+      (rng() - 0.5) * (isCenter ? 0.14 : 0.48),
     );
     group.add(spire);
+  }
+
+  // Subtle emerald mineral glow disc seated on the host rock for active deposits
+  if (!depleted) {
+    const glow = new THREE.Mesh(
+      new THREE.CircleGeometry(0.74, 20),
+      new THREE.MeshBasicMaterial({
+        color: 0x62e82c,
+        transparent: true,
+        opacity: 0.18,
+      }),
+    );
+    glow.rotation.x = -Math.PI / 2;
+    glow.position.y = 0.04;
+    group.add(glow);
   }
 
   return group;
