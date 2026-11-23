@@ -6,7 +6,8 @@ import {
   submitCommand,
 } from "../../packages/simulation/src";
 import { isClearableTerrain, tileCenter } from "../../packages/content/src";
-import type { GameState } from "../../packages/shared/src";
+import type { GameCommand, GameState } from "../../packages/shared/src";
+import { commandShapeOk } from "../../apps/web/src/saved-command-shape";
 import { advance } from "../../packages/testing/src/index";
 import {
   MAX_COMMAND_LEAD,
@@ -86,7 +87,253 @@ function tampered(state: GameState, edit: (snapshot: Draft) => void): string {
   return JSON.stringify(envelope);
 }
 
+/** A game with a genuinely accepted `move` scheduled 50 ticks ahead. */
+function withFutureMove(): GameState {
+  const state = createGame(77);
+  advance(state, 100, [1]);
+  const result = submitCommand(state, {
+    type: "move",
+    playerId: 0,
+    tick: state.tick + 50,
+    entityIds: [3, 4, 5],
+    destination: tileCenter(30, 20),
+  });
+  expect(result.ok).toBe(true);
+  return state;
+}
+
+/** The slot text with `edit` applied to that queued move. */
+function tamperedMove(edit: (command: Record<string, unknown>) => void) {
+  return tampered(withFutureMove(), (snapshot) => {
+    const move = snapshot.commands.find((c) => c.type === "move");
+    expect(move).toBeDefined();
+    edit(move as unknown as Record<string, unknown>);
+  });
+}
+
+/** One well-formed command of every type the engine accepts. */
+const SAMPLES: GameCommand[] = [
+  {
+    type: "build-tunnel",
+    playerId: 0,
+    tick: 100,
+    start: { tileX: 5, tileY: 5 },
+    end: { tileX: 9, tileY: 5 },
+  },
+  {
+    type: "enter-tunnel",
+    playerId: 0,
+    tick: 100,
+    entityIds: [3],
+    entranceId: 10,
+  },
+  { type: "place-mine", playerId: 0, tick: 100, sentinelId: 3 },
+  { type: "base-blast", playerId: 0, tick: 100, headquartersId: 1 },
+  {
+    type: "dig-trench",
+    playerId: 0,
+    tick: 100,
+    sentinelId: 3,
+    tileX: 5,
+    tileY: 5,
+  },
+  {
+    type: "airstrike",
+    playerId: 0,
+    tick: 100,
+    headquartersId: 1,
+    tileX: 5,
+    tileY: 5,
+  },
+  {
+    type: "launch-drone",
+    playerId: 0,
+    tick: 100,
+    headquartersId: 1,
+    tileX: 5,
+    tileY: 5,
+  },
+  {
+    type: "move",
+    playerId: 0,
+    tick: 100,
+    entityIds: [3, 4],
+    destination: { x: 20000, y: 12000 },
+    queued: true,
+  },
+  {
+    type: "attack-move",
+    playerId: 0,
+    tick: 100,
+    entityIds: [3, 4],
+    destination: { x: 20000, y: 12000 },
+  },
+  {
+    type: "patrol",
+    playerId: 0,
+    tick: 100,
+    entityIds: [3],
+    destination: { x: 20000, y: 12000 },
+  },
+  { type: "attack", playerId: 0, tick: 100, entityIds: [3], targetId: 7 },
+  { type: "escort", playerId: 0, tick: 100, entityIds: [3], targetId: 7 },
+  { type: "harvest", playerId: 0, tick: 100, entityIds: [3], depositId: 2 },
+  {
+    type: "clear-obstacle",
+    playerId: 0,
+    tick: 100,
+    entityIds: [3],
+    tileX: 5,
+    tileY: 5,
+  },
+  { type: "return-cargo", playerId: 0, tick: 100, harvesterId: 3 },
+  { type: "stop", playerId: 0, tick: 100, entityIds: [3] },
+  {
+    type: "board-cable-car",
+    playerId: 0,
+    tick: 100,
+    station: 1,
+    entityIds: [3],
+  },
+  { type: "sell", playerId: 0, tick: 100, entityIds: [3] },
+  {
+    type: "produce",
+    playerId: 0,
+    tick: 100,
+    headquartersId: 1,
+    kind: "soldier",
+  },
+  {
+    type: "cancel",
+    playerId: 0,
+    tick: 100,
+    headquartersId: 1,
+    productionId: 4,
+  },
+  {
+    type: "build",
+    playerId: 0,
+    tick: 100,
+    buildingKind: "turret",
+    tileX: 5,
+    tileY: 5,
+  },
+  { type: "cancel-build", playerId: 0, tick: 100, buildingId: 6 },
+  { type: "repair", playerId: 0, tick: 100, buildingId: 6 },
+  {
+    type: "research",
+    playerId: 0,
+    tick: 100,
+    headquartersId: 1,
+    upgrade: "sentinel-weapons",
+  },
+  {
+    type: "set-rally",
+    playerId: 0,
+    tick: 100,
+    headquartersId: 1,
+    destination: { x: 20000, y: 12000 },
+  },
+];
+/** Fields the engine lets a command leave out. */
+const OPTIONAL_FIELDS = new Set(["queued", "productionId"]);
+const COMMON_FIELDS = new Set(["type", "playerId", "tick"]);
+
+describe("saved pending command shapes", () => {
+  const state = createGame(77);
+  const samples = SAMPLES.map((c) => [c.type, c] as const);
+  const copy = (c: GameCommand) => ({ ...c }) as Record<string, unknown>;
+  const sample = (type: GameCommand["type"]) =>
+    SAMPLES.find((c) => c.type === type)!;
+
+  it("has a sample for every command type", () => {
+    expect(new Set(SAMPLES.map((c) => c.type)).size).toBe(SAMPLES.length);
+  });
+
+  it.each(samples)("accepts a well-formed %s", (_type, command) => {
+    expect(commandShapeOk(state, command)).toBe(true);
+  });
+
+  it.each(samples)("refuses a %s with an unexpected field", (_t, command) => {
+    expect(commandShapeOk(state, { ...command, extra: 1 })).toBe(false);
+  });
+
+  it.each(samples)(
+    "refuses a %s that loses a required field",
+    (_t, command) => {
+      for (const field of Object.keys(command)) {
+        if (COMMON_FIELDS.has(field)) continue;
+        const broken = copy(command);
+        delete broken[field];
+        expect(commandShapeOk(state, broken)).toBe(OPTIONAL_FIELDS.has(field));
+      }
+    },
+  );
+
+  it.each(samples)("refuses a %s with a null field", (_t, command) => {
+    for (const field of Object.keys(command)) {
+      if (COMMON_FIELDS.has(field)) continue;
+      expect(commandShapeOk(state, { ...copy(command), [field]: null })).toBe(
+        false,
+      );
+    }
+  });
+
+  it("checks points against the battlefield, as the engine does", () => {
+    const width = state.map.width * 1000;
+    const move = (x: unknown, y: unknown) => ({
+      ...copy(sample("move")),
+      destination: { x, y },
+    });
+    expect(commandShapeOk(state, move(width - 1, 0))).toBe(true);
+    expect(commandShapeOk(state, move(width, 0))).toBe(false);
+    expect(commandShapeOk(state, move(-1, 0))).toBe(false);
+    expect(commandShapeOk(state, move(1.5, 0))).toBe(false);
+    expect(commandShapeOk(state, move("5", 0))).toBe(false);
+    expect(commandShapeOk(state, move(undefined, 0))).toBe(false);
+  });
+
+  it("checks unit lists, kinds and unknown types", () => {
+    const stop = (entityIds: unknown) => ({
+      ...copy(sample("stop")),
+      entityIds,
+    });
+    const ids = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+    expect(commandShapeOk(state, stop([]))).toBe(false);
+    expect(commandShapeOk(state, stop("3"))).toBe(false);
+    expect(commandShapeOk(state, stop([3, "4"]))).toBe(false);
+    expect(commandShapeOk(state, stop([0]))).toBe(false);
+    expect(commandShapeOk(state, stop(ids(200)))).toBe(true);
+    expect(commandShapeOk(state, stop(ids(201)))).toBe(false);
+    const produce = (kind: unknown) => ({ ...copy(sample("produce")), kind });
+    expect(commandShapeOk(state, produce("dragon"))).toBe(false);
+    expect(
+      commandShapeOk(state, { ...copy(sample("stop")), type: "teleport" }),
+    ).toBe(false);
+    expect(commandShapeOk(state, [])).toBe(false);
+    expect(commandShapeOk(state, null)).toBe(false);
+    expect(commandShapeOk(state, "move")).toBe(false);
+  });
+});
+
 describe("saved game round trip", () => {
+  it("continues a scheduled move to the same place as an uninterrupted match", () => {
+    const original = withFutureMove();
+    const store = memoryStore();
+    expect(saveGame(original, store)).toBe(true);
+    const loaded = loadSavedGame(store);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state.commands).toEqual(original.commands);
+    const start = original.entities.find((e) => e.id === 3)!;
+    const before = { x: start.x, y: start.y };
+    advance(original, 200, [1]);
+    advance(loaded.state, 200, [1]);
+    const after = original.entities.find((e) => e.id === 3)!;
+    // The order ran in both games, and they stayed identical.
+    expect([after.x, after.y]).not.toEqual([before.x, before.y]);
+    expect(hashState(loaded.state)).toBe(hashState(original));
+  });
+
   it("continues to exactly the state an uninterrupted match reaches", () => {
     const state = midMatch();
     const store = memoryStore();
@@ -354,6 +601,39 @@ describe("loading refuses what it cannot trust", () => {
         const unit = s.entities[2]!;
         unit.health = unit.maxHealth + 1;
       }),
+    ],
+    [
+      "an accepted move whose destination became null",
+      tamperedMove((c) => (c.destination = null)),
+    ],
+    [
+      "an accepted move whose destination is gone",
+      tamperedMove((c) => delete c.destination),
+    ],
+    [
+      "an accepted move to a fractional point",
+      tamperedMove((c) => (c.destination = { x: 1500.5, y: 2500 })),
+    ],
+    [
+      "an accepted move to a point outside the battlefield",
+      tamperedMove((c) => (c.destination = { x: 99_999_999, y: 0 })),
+    ],
+    ["an accepted move with no units", tamperedMove((c) => (c.entityIds = []))],
+    [
+      "an accepted move whose unit list is not a list",
+      tamperedMove((c) => (c.entityIds = "3")),
+    ],
+    [
+      "an accepted move with a non-boolean queued flag",
+      tamperedMove((c) => (c.queued = "yes")),
+    ],
+    [
+      "an accepted move with a field it should not have",
+      tamperedMove((c) => (c.surprise = 1)),
+    ],
+    [
+      "a pending command of a type the game does not have",
+      tamperedMove((c) => (c.type = "teleport")),
     ],
     [
       "a pending command scheduled beyond the engine's window",

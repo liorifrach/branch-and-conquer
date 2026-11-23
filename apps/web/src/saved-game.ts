@@ -11,6 +11,7 @@ import {
   type GameMode,
   type GameState,
 } from "@bac/shared";
+import { commandShapeOk } from "./saved-command-shape";
 
 /**
  * One local save slot (issue #147). The slot is an untrusted boundary: the
@@ -233,8 +234,7 @@ function checkBounds(state: GameState): string | null {
   if (state.commands.length > MAX_PENDING_COMMANDS) return "pending commands";
   for (const command of state.commands)
     if (
-      !command ||
-      typeof command.type !== "string" ||
+      !commandShapeOk(state, command) ||
       (command.playerId !== 0 && command.playerId !== 1) ||
       !isInt(command.tick) ||
       command.tick < state.tick ||
