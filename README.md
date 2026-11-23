@@ -108,7 +108,8 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | Headquarters selected + right click    | Set the rally point for new combat units           |
 | Patrol, then click                     | Patrol between the starting tile and destination   |
 | E, then click / X                      | Attack move / stop                                 |
-| Headquarters selected + R              | Queue a Sentinel                                   |
+| Headquarters selected + R / T / C      | Queue a Sentinel / Tank / Harvester                |
+| Headquarters selected + F / Q / Z      | Place or cancel a Turret / Sniper Tower / Port     |
 | G                                      | Select all combat units                            |
 | Shift + 1–9 / 1–9                      | Save / select a control group                      |
 | WASD or arrows / mouse wheel           | Pan / zoom                                         |
