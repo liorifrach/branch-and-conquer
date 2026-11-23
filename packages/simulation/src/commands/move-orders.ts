@@ -23,8 +23,10 @@ type MoveCommand = Extract<GameCommand, { type: "move" | "attack-move" }>;
 /**
  * The units in slot order: rows by y, then each row by x, with the id as the
  * tie-break. Unit `i` takes the slot in column `i % columns` and row
- * `i / columns`, so the grid keeps the group's own layout and the units'
- * paths do not cross on the way (#304). The selection order does not matter.
+ * `i / columns`, so a block-shaped group keeps its own layout and the units'
+ * paths do not cross on the way (#304). A long line of units can still cross,
+ * because the square grid cuts it into rows. The selection order does not
+ * matter.
  */
 function inSlotOrder(units: Entity[], columns: number): Entity[] {
   const byRow = [...units].sort(
