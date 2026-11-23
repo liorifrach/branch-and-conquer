@@ -142,7 +142,7 @@ describe("replanning out of a row of idle units (#409)", () => {
     ["soldier", "soldier"],
     ["tank", "soldier"],
   ])(
-    "still lets a %s that already got past a row of idle %s units arrive",
+    "still lets a %s arrive across a row of idle %s units",
     (moverKind, rowKind) => {
       const { state, mover } = acrossTheRow(moverKind, rowKind);
       expect(arrivalTick(state, mover, ENOUGH_TICKS)).toBeGreaterThan(0);

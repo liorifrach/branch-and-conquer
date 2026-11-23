@@ -97,7 +97,7 @@ const NEIGHBOURS = [
  * near tiles are decided in row-major order, or in the reverse order for the
  * second player, so its half-turn mirrored unit picks the mirrored tile.
  */
-export function crowdExit(
+function crowdExit(
   state: GameState,
   entity: Entity,
   occupied: ReadonlySet<number>,
