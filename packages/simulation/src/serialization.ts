@@ -21,6 +21,7 @@ import {
   isHarvester,
   isUnitKind,
   isBattlefieldId,
+  airstrikeDuration,
 } from "@bac/content";
 import { restoreTunnels } from "./tunnels/snapshots";
 import { restoreResearch } from "./research";
@@ -187,6 +188,23 @@ export function restore(snapshot: string): GameState {
   if (!Object.hasOwn(state, "airstrikes")) state.airstrikes = [];
   if (!Array.isArray(state.airstrikes))
     throw new Error("Invalid pending airstrikes");
+  for (const strike of state.airstrikes) {
+    // `downedAge` is absent until an Iron Dome shoots the plane down and in
+    // older snapshots. A present value must be a real age of this pass, not
+    // one from the future.
+    if (
+      strike &&
+      typeof strike === "object" &&
+      Object.hasOwn(strike, "downedAge") &&
+      !(
+        Number.isSafeInteger(strike.downedAge) &&
+        strike.downedAge! >= 1 &&
+        strike.downedAge! <= airstrikeDuration(state.map.width) &&
+        strike.downedAge! <= state.tick - strike.startTick
+      )
+    )
+      throw new Error("Invalid airstrike interception");
+  }
   if (
     !Object.hasOwn(state.map, "elevation") ||
     state.map.elevation === undefined
