@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { isDifficulty, type Difficulty } from "@bac/shared";
 import { createGame } from "@bac/simulation";
 import type { GameMode, GameState } from "@bac/shared";
 import { createTutorialGame, Tutorial } from "@bac/computer-ai";
@@ -8,7 +9,7 @@ import { BattlefieldInput } from "../input/BattlefieldInput";
 import { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import * as selection from "../input/selection";
 import { clearControlGroups } from "../input/control-groups";
-import { jumpToHeadquarters } from "../input/view-return";
+import { goToHeadquarters } from "../input/view-return";
 import { usesArrowKeys } from "../input/focused-control";
 import { sound } from "../audio";
 import { MatchLoop, type StepResult } from "./MatchLoop";
@@ -74,12 +75,18 @@ export class BattleScene extends Phaser.Scene {
     selection.selectArmy();
   }
   selectHeadquarters(): void {
-    if (!view.inspectingResult) selection.selectHeadquarters();
-    jumpToHeadquarters(this.cameraController);
+    goToHeadquarters(this.cameraController);
   }
   /** Development test hook: advances the match by exact ticks. */
   stepTicks(count: number): StepResult {
     return this.loop.stepTicks(count);
+  }
+  /** Sets the match difficulty before a skirmish begins. */
+  setDifficulty(difficulty: Difficulty): void {
+    if (view.started) return;
+    if (!isDifficulty(difficulty))
+      throw new RangeError("Unsupported opponent difficulty");
+    view.state.difficulty = difficulty;
   }
   /** The guided first match in progress, or null in a skirmish (#182). */
   get tutorial(): Tutorial | null {
@@ -109,15 +116,17 @@ export class BattleScene extends Phaser.Scene {
   /**
    * Starts a match. `mode` switches between a skirmish and Survival (#230);
    * leaving it out keeps the current mode, so Play again repeats it.
+   * For `"random"` maps, `seed` pins the generated battlefield deterministically.
    */
-  start(battlefield?: BattlefieldId, mode?: GameMode): void {
-    if (
-      (mode && mode !== this.mode) ||
-      (battlefield &&
-        battlefield !== (view.state.map.id ?? DEFAULT_BATTLEFIELD))
-    ) {
+  start(battlefield?: BattlefieldId, mode?: GameMode, seed?: number): void {
+    const active = view.state.map.id ?? DEFAULT_BATTLEFIELD;
+    const next = battlefield ?? active;
+    const modeChanged = mode !== undefined && mode !== this.mode;
+    const seedChanged =
+      next === "random" && seed !== undefined && seed >>> 0 !== view.state.seed;
+    if (modeChanged || next !== active || seedChanged) {
       if (mode) this.mode = mode;
-      this.reset(battlefield);
+      this.reset(next, next === "random" ? seed : undefined);
     }
     view.started = true;
     view.paused = false;
@@ -128,13 +137,20 @@ export class BattleScene extends Phaser.Scene {
     sound("order");
   }
   restart(): void {
-    this.reset();
-    this.start();
+    const active = view.state.map.id ?? DEFAULT_BATTLEFIELD;
+    const seed =
+      this.mode !== "tutorial" && active === "random"
+        ? view.state.seed
+        : undefined;
+    this.reset(active, seed);
+    this.start(active, undefined, seed);
   }
   /** Discards the current match and waits on the main menu. */
   returnToMenu(): void {
     this.mode = "skirmish";
-    this.reset();
+    const active = view.state.map.id ?? DEFAULT_BATTLEFIELD;
+    const seed = active === "random" ? view.state.seed : undefined;
+    this.reset(active, seed);
     view.started = false;
     view.message = "Ready to take the field.";
   }
@@ -145,7 +161,7 @@ export class BattleScene extends Phaser.Scene {
    */
   loadSaved(state: GameState): void {
     this.mode = state.mode ?? "skirmish";
-    this.reset(state.map.id ?? DEFAULT_BATTLEFIELD, state);
+    this.reset(state.map.id ?? DEFAULT_BATTLEFIELD, undefined, state);
     view.started = true;
     view.paused = true;
     view.resumedFromSave = true;
@@ -154,19 +170,27 @@ export class BattleScene extends Phaser.Scene {
   }
   private reset(
     battlefield = view.state.map.id ?? DEFAULT_BATTLEFIELD,
+    seed?: number,
     loaded?: GameState,
   ): void {
+    const difficulty = view.state.difficulty;
     view.inspectingResult = false;
     view.resumedFromSave = false;
     // A tutorial-origin run never counts as an ordinary skirmish.
     view.practice = this.mode === "tutorial";
     // The tutorial keeps createGame's fixed seed, so every new player gets
-    // the same lesson; a skirmish or Survival gets a fresh (or URL) seed.
+    // the same lesson; a skirmish or Survival gets an explicit random-map seed
+    // or a fresh (or URL) match seed.
     view.state =
       loaded ??
       (this.mode === "tutorial"
         ? createTutorialGame(battlefield)
-        : createGame(matchSeed(), battlefield, this.mode));
+        : createGame(
+            battlefield === "random" && seed !== undefined ? seed : matchSeed(),
+            battlefield,
+            this.mode,
+            difficulty,
+          ));
     view.selected = [];
     clearControlGroups();
     view.paused = false;

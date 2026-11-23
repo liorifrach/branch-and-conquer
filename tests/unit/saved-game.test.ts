@@ -5,7 +5,7 @@ import {
   serialize,
   submitCommand,
 } from "../../packages/simulation/src";
-import { tileCenter } from "../../packages/content/src";
+import { isClearableTerrain, tileCenter } from "../../packages/content/src";
 import type { GameState } from "../../packages/shared/src";
 import { advance } from "../../packages/testing/src/index";
 import {
@@ -109,6 +109,44 @@ describe("saved game round trip", () => {
     expect(serialize(loaded.state)).toBe(serialize(state));
   });
 
+  it("keeps the opponent difficulty across a save", () => {
+    const state = createGame(12, "verdant-divide", "skirmish", "hard");
+    advance(state, 300, [1]);
+    const store = memoryStore();
+    expect(saveGame(state, store)).toBe(true);
+    const loaded = loadSavedGame(store);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state.difficulty).toBe("hard");
+    advance(state, 400, [1]);
+    advance(loaded.state, 400, [1]);
+    expect(hashState(loaded.state)).toBe(hashState(state));
+  });
+
+  it("resumes a generated random map from its seed", () => {
+    const state = createGame(424242, "random");
+    advance(state, 300, [1]);
+    const store = memoryStore();
+    expect(saveGame(state, store)).toBe(true);
+    const loaded = loadSavedGame(store);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.saved.battlefield).toBe("random");
+    expect(serialize(loaded.state)).toBe(serialize(state));
+  });
+
+  it("accepts a battlefield where a Bulldozer has cleared an obstacle", () => {
+    const state = createGame(77);
+    const tile = state.map.terrain.findIndex((t) => isClearableTerrain(t));
+    expect(tile).toBeGreaterThanOrEqual(0);
+    // What systems/clearing.ts does when the work finishes.
+    state.map.terrain[tile] = 0;
+    advance(state, 50, [1]);
+    const store = memoryStore();
+    expect(saveGame(state, store)).toBe(true);
+    const loaded = loadSavedGame(store);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state.map.terrain[tile]).toBe(0);
+  });
+
   it("describes the slot for the menu without restoring it", () => {
     const store = memoryStore();
     saveGame(midMatch(), store, 4242);
@@ -185,6 +223,22 @@ describe("loading refuses what it cannot trust", () => {
       "edited terrain",
       tampered(state, (s) => {
         s.map.terrain[0] = s.map.terrain[0] === 0 ? 1 : 0;
+      }),
+    ],
+    [
+      "a tile opened that no Bulldozer can clear",
+      tampered(state, (s) => {
+        const fresh = createGame(77).map.terrain;
+        const wall = fresh.findIndex((t) => t !== 0 && !isClearableTerrain(t));
+        expect(wall).toBeGreaterThanOrEqual(0);
+        s.map.terrain[wall] = 0;
+      }),
+    ],
+    [
+      "an obstacle added where the map is open",
+      tampered(state, (s) => {
+        const open = createGame(77).map.terrain.findIndex((t) => t === 0);
+        s.map.terrain[open] = 1;
       }),
     ],
     [

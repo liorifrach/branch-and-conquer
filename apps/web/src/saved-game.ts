@@ -1,5 +1,10 @@
 import { createGame, restore, serialize, step } from "@bac/simulation";
-import { BATTLEFIELDS, DAMAGE_PERCENT, DEFINITIONS } from "@bac/content";
+import {
+  BATTLEFIELDS,
+  DAMAGE_PERCENT,
+  DEFINITIONS,
+  isClearableTerrain,
+} from "@bac/content";
 import {
   TILE,
   type BattlefieldId,
@@ -129,19 +134,28 @@ const fail = (reason: string): LoadResult => ({ ok: false, reason });
 
 /**
  * The saved battlefield is the real one: same size, terrain, elevation,
- * vantage points and deposit positions. What a deposit still holds changes during play, so it is only
- * bounded by what the deposit started with.
+ * vantage points, supply-site catalogue and deposit positions. Two things
+ * legitimately change during play. What a deposit still holds is only
+ * bounded by what it started with, and a Bulldozer turns a clearable
+ * obstacle tile into open ground (`systems/clearing.ts`), so a tile may
+ * differ from the fresh map only in that one way.
  */
 function sameLayout(state: GameState, fresh: GameState): boolean {
   const a = state.map,
     b = fresh.map;
+  const clearable = a.id !== "copper-spring";
   return (
     a.width === b.width &&
     a.height === b.height &&
     a.terrain.length === b.terrain.length &&
-    a.terrain.every((tile, i) => tile === b.terrain[i]) &&
+    a.terrain.every(
+      (tile, i) =>
+        tile === b.terrain[i] ||
+        (clearable && tile === 0 && isClearableTerrain(b.terrain[i] ?? 0)),
+    ) &&
     JSON.stringify(a.elevation) === JSON.stringify(b.elevation) &&
     JSON.stringify(a.vantagePoints) === JSON.stringify(b.vantagePoints) &&
+    JSON.stringify(a.supplySites) === JSON.stringify(b.supplySites) &&
     a.deposits.length === b.deposits.length &&
     a.deposits.every((deposit, i) => {
       const start = b.deposits[i]!;
