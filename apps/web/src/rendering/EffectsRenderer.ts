@@ -23,6 +23,13 @@ import { drawGrenadeShot } from "./grenade-shot";
 import { SPLASH } from "@bac/content";
 
 const SHOT_LIFETIME = 8;
+/** Ticks a rifle tracer stays on screen (#493): long enough to follow. */
+const RIFLE_TRACER_TICKS = 6;
+/**
+ * Shot colours by side (#493): the same blue and red as the health bars, so
+ * a shot reads as "mine" or "the enemy's" like everything else.
+ */
+const TEAM_SHOT = [0x89c9de, 0xf18c78] as const;
 const IMPACT_LIFETIME = 12;
 const DESTRUCTION_LIFETIME = 24;
 /** Ticks the interceptor's trail lingers and the downed plane's fireball lasts. */
@@ -267,16 +274,29 @@ export class EffectsRenderer {
         } else if (!heavy && age < SHOT_LIFETIME) {
           const progress = clamp(age / SHOT_LIFETIME, 0, 1),
             alpha = 1 - progress,
-            beamColor = event.owner === 0 ? 0xe3f6cf : 0xffc89e;
+            beamColor = TEAM_SHOT[event.owner];
           if (rifle) {
-            // Hitscan rifles reach the target on the damage tick. The fading trail is a follow-through.
-            if (age < 3) {
-              const fade = 1 - age / 3;
-              g.lineStyle(1.6, beamColor, fade);
+            // Hitscan rifles reach the target on the damage tick. The fading
+            // trail is a follow-through (#493): a dark edge so it shows on any
+            // ground, the side's colour, and a bright core, from a muzzle
+            // flash that marks who fired.
+            if (age < RIFLE_TRACER_TICKS) {
+              const fade = 1 - age / RIFLE_TRACER_TICKS;
+              g.lineStyle(4.5, 0x18251b, 0.4 * fade);
               g.lineBetween(fromX, fromY, x, y - 10);
-              if (!reduced) {
-                g.fillStyle(0xffe5aa, fade);
+              g.lineStyle(2.5, beamColor, fade);
+              g.lineBetween(fromX, fromY, x, y - 10);
+              g.lineStyle(1, 0xfffbe8, fade);
+              g.lineBetween(fromX, fromY, x, y - 10);
+              if (reduced) {
+                g.fillStyle(0xfff3c4, 0.7 * fade);
                 g.fillCircle(fromX, fromY, 4);
+              } else if (age < 3) {
+                const flash = 1 - age / 3;
+                g.fillStyle(beamColor, 0.7 * flash);
+                g.fillCircle(fromX, fromY, 7 + age * 1.5);
+                g.fillStyle(0xfff3c4, flash);
+                g.fillCircle(fromX, fromY, 4.5);
               }
             }
           } else if (reduced) {
