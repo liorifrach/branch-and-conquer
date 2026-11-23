@@ -1,11 +1,13 @@
 import { TILE, type EntityKind, type GameState, type Point } from "@bac/shared";
-import { FOOTPRINT, isBuildingKind } from "@bac/content";
+import { DRONE_BLAST_TILES, FOOTPRINT, isBuildingKind } from "@bac/content";
 import type { FeedLine } from "../game/event-feed";
 import type { VoiceLine } from "./announcer";
 
 /**
- * The reason every simulation check gives when a purchase (unit, building,
- * research, airstrike, mine, repair) costs more than the player has.
+ * How every simulation check ends its reason when a purchase (unit,
+ * building, research, airstrike, mine, repair, trench, tunnel) costs more
+ * than the player has. Most give exactly this; the tunnel quote prefixes the
+ * price ("Tunnel costs 120 credits. Not enough credits.").
  * `tests/unit/voice-cues.test.ts` checks each of them, so a reworded reason
  * fails a test instead of silently muting "Insufficient funds".
  */
@@ -13,7 +15,7 @@ export const CREDIT_SHORTFALL = "Not enough credits.";
 
 /** A refused player action: "Insufficient funds" only for missing credits. */
 export function cueForRejection(reason: string): VoiceLine | undefined {
-  return reason === CREDIT_SHORTFALL ? "insufficient-funds" : undefined;
+  return reason.endsWith(CREDIT_SHORTFALL) ? "insufficient-funds" : undefined;
 }
 
 /**
@@ -35,10 +37,19 @@ interface Hit extends Point {
 
 const tileOf = (v: number) => Math.floor(v / TILE);
 
-/** Whether a building of `kind` centred at `at` covers tile (x, y). */
-function covers(kind: EntityKind, at: Point, x: number, y: number): boolean {
+/**
+ * Whether a building of `kind` centred at `at` covers tile (x, y), or comes
+ * within `reach` tiles of it.
+ */
+function covers(
+  kind: EntityKind,
+  at: Point,
+  x: number,
+  y: number,
+  reach: number,
+): boolean {
   if (!isBuildingKind(kind)) return false;
-  const half = FOOTPRINT[kind];
+  const half = FOOTPRINT[kind] + reach;
   return (
     Math.abs(tileOf(at.x) - x) <= half && Math.abs(tileOf(at.y) - y) <= half
   );
@@ -71,15 +82,24 @@ export class VoiceCues {
     const tick = seen.tick - 1;
     const cues: VoiceLine[] = [];
     const events = seen.events.filter((e) => e.tick === tick && e.owner === 0);
-    // A player's own airstrike damages everything on its tiles, their own
-    // buildings included. That is not an attack on the base.
-    const ownStrikes = events
-      .filter((e) => e.type === "airstrike-impact")
-      .map((e) => ({ x: tileOf(e.from.x), y: tileOf(e.from.y) }));
+    // A player's own airstrike damages everything on its tiles, and their
+    // own strike drone everything within DRONE_BLAST_TILES of its target,
+    // their own buildings included. That is not an attack on the base.
+    const ownStrikes = events.flatMap((e) =>
+      e.type === "airstrike-impact" || e.type === "strike-drone-impact"
+        ? [
+            {
+              x: tileOf(e.from.x),
+              y: tileOf(e.from.y),
+              reach: e.type === "strike-drone-impact" ? DRONE_BLAST_TILES : 0,
+            },
+          ]
+        : [],
+    );
     if (
       hits.some(
         (hit) =>
-          !ownStrikes.some((tile) => covers(hit.kind, hit, tile.x, tile.y)),
+          !ownStrikes.some((s) => covers(hit.kind, hit, s.x, s.y, s.reach)),
       )
     )
       cues.push("base-under-attack");

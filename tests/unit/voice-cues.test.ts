@@ -262,6 +262,56 @@ describe("Our base is under attack!", () => {
     expect(lines()).toContain("base-under-attack");
   });
 
+  it.each([
+    ["on the building's tile", 15],
+    ["a tile beside it, inside the blast", 16],
+  ])(
+    "is not cued when the player's own strike drone lands %s",
+    (_where, tileX) => {
+      const state = quiet();
+      const { lines, tick } = harness(state);
+      const turret = add(state, "turret", 0, 15, 12);
+      turret.construction = 0;
+      state.players[0].drones = 1;
+      expect(
+        submitCommand(
+          state,
+          command(state, {
+            type: "launch-drone",
+            headquartersId: hq(state, 0).id,
+            tileX,
+            tileY: 12,
+          }),
+        ),
+      ).toEqual({ ok: true });
+      tick(600);
+      expect(turret.health).toBeLessThan(turret.maxHealth);
+      expect(lines()).toEqual([]);
+    },
+  );
+
+  it("is cued when the enemy's strike drone lands beside the player's building", () => {
+    const state = quiet();
+    const { lines, tick } = harness(state);
+    const turret = add(state, "turret", 0, 15, 12);
+    turret.construction = 0;
+    turret.nextAttack = Number.MAX_SAFE_INTEGER; // it does not shoot it down
+    state.players[1].drones = 1;
+    expect(
+      submitCommand(state, {
+        type: "launch-drone",
+        playerId: 1,
+        tick: state.tick,
+        headquartersId: hq(state, 1).id,
+        tileX: 16,
+        tileY: 12,
+      }),
+    ).toEqual({ ok: true });
+    tick(600);
+    expect(turret.health).toBeLessThan(turret.maxHealth);
+    expect(lines()).toContain("base-under-attack");
+  });
+
   it("is not cued after the match has ended", () => {
     const cues = new VoiceCues();
     cues.hit({ kind: "headquarters", x: 5000, y: 5000 });
@@ -289,6 +339,12 @@ describe("Insufficient funds", () => {
       { type: "airstrike", headquartersId, tileX: 30, tileY: 20 },
       { type: "place-mine", sentinelId: sentinel.id },
       { type: "repair", buildingId: turret.id },
+      { type: "dig-trench", sentinelId: sentinel.id, tileX: 12, tileY: 37 },
+      {
+        type: "build-tunnel",
+        start: { tileX: 12, tileY: 37 },
+        end: { tileX: 20, tileY: 37 },
+      },
     ];
     for (const purchase of purchases) {
       const result = validateCommand(state, command(state, purchase));
@@ -299,6 +355,12 @@ describe("Insufficient funds", () => {
       if (!result.ok)
         expect(cueForRejection(result.reason)).toBe("insufficient-funds");
     }
+  });
+
+  it("is cued for the tunnel quote, which prefixes the price", () => {
+    expect(
+      cueForRejection(`Tunnel costs 120 credits. ${CREDIT_SHORTFALL}`),
+    ).toBe("insufficient-funds");
   });
 
   it("is not cued for other refusals", () => {

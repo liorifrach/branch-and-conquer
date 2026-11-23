@@ -74,7 +74,18 @@ export class MatchLoop {
       if (submitCommand(view.state, command).ok) recordCommand(command);
     }
     const drop = view.state.supplyDrop;
+    const tick = view.state.tick;
     step(view.state, this.damageObserver);
+    if (
+      view.state.events.some(
+        (event) =>
+          event.tick === tick &&
+          event.owner === 0 &&
+          event.type === "clear-unreachable",
+      )
+    )
+      view.message =
+        "The Bulldozer cannot reach this rock. Clear order cancelled.";
     const seen = observe(view.state, 0);
     eventFeed.record(seen);
     voiceTick(seen);
