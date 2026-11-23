@@ -16,6 +16,14 @@ export { survivedAllWaves } from "./systems/survival";
 export { canTarget, isAirborne, layerOf } from "./targeting";
 export { airstrikeAvailability } from "./systems/airstrikes";
 export {
+  canEnterTrench,
+  hasTrench,
+  isEntrenched,
+  isInfantry,
+  trenchReadiness,
+  validateTrench,
+} from "./systems/trenches";
+export {
   droneAvailability,
   droneBlastCanHit,
   dronesReady,
@@ -57,6 +65,7 @@ export {
   canStand,
   findPath,
   findPathToNearest,
+  mirroredFor,
   navigable,
   nearestWalkable,
   walkable,
@@ -118,3 +127,4 @@ export {
   move,
   passesThrough,
 } from "./systems/movement";
+export { FLYER_SPACING } from "./systems/flight";

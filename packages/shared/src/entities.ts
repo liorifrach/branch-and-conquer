@@ -95,6 +95,34 @@ export interface UnitDefinition {
    */
   needsSpotter?: boolean;
   /**
+   * Each shot also hits up to `maxTargets` other enemies on the target's
+   * layer within `tileRadius` tiles of the target, nearest first, for
+   * `percent` of the damage a direct shot would deal each of them.
+   *
+   * This is the Attack Helicopter's rocket splash: a few nearby victims for a
+   * share of the damage. It is separate from the Grenadier's blast (`SPLASH`
+   * in content), which hits every enemy in a radius for full damage. No kind
+   * uses both.
+   */
+  splash?: { percent: number; tileRadius: number; maxTargets: number };
+  /**
+   * A secondary gun for flyers: against a target in the air a shot deals
+   * this percent of its damage and never splashes (the splash belongs to the
+   * main weapon, which is for the ground). Needs `air` in `targets`.
+   */
+  airDamagePercent?: number;
+  /**
+   * Fights an enemy flyer that can shoot it, within its sight, before
+   * anything else its order asks, except a plain move. The order is kept, so
+   * it resumes once the threat is gone.
+   */
+  prioritizesAirThreats?: boolean;
+  /**
+   * When this unit is destroyed it falls for `ticks` and then deals `damage`
+   * to every ground entity, of either side, within `tileRadius` tiles.
+   */
+  crash?: { ticks: number; damage: number; tileRadius: number };
+  /**
    * Crystals a harvesting unit carries per trip. Only units with the harvest
    * behavior may set it; others carry nothing. Defaults to HARVEST_CAPACITY.
    */
