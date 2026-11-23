@@ -72,7 +72,7 @@ const ROLES: Partial<Record<EntityKind, string>> = {
   "shielded-sentinel":
     "A durable Sentinel variant. Its 100-point shield never recharges and overflow damages health, making it ideal for absorbing the opening volley.",
   aircraft:
-    "A heavy gunship that flies over rocks, buildings and ground units and fires rocket salvos that also hit the enemies next to its target. It hunts Tanks well, and fights other flyers with a weaker chin gun. Infantry rifles cannot reach it: only Tanks, Turrets and other helicopters can shoot it down (each card's Targets row shows this), and mines and airstrikes miss it. When it is shot down it spins to the ground, and the falling wreck damages everything beneath it, yours included.",
+    "A heavy gunship that flies over rocks, buildings and ground units and fires rocket salvos that also hit the enemies next to its target. It hunts Tanks well, and fights other flyers with a weaker chin gun. Infantry rifles cannot reach it: only Tanks, Turrets, Iron Domes, Gunboats and other helicopters can shoot it down (each card's Targets row shows this), and mines and airstrikes miss it. When it is shot down it spins to the ground, and the falling wreck damages everything beneath it, yours included.",
   artillery:
     "A mobile siege gun that can hit the enemy base from friendly territory. Right-click an enemy to prioritize it during the long reload cycle.",
   medic:
@@ -95,6 +95,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "A fixed gun that guards your base on its own. Place it where attacks arrive; it outranges a Sentinel but cannot move, so a large enough group still overwhelms it.",
   "iron-dome":
     "The answer to the air. One shot destroys an Attack Helicopter, and it shoots down an enemy airstrike's plane, so the plane drops no more missiles (any already falling still land). The plane arrives from the enemy's side, so place it toward that approach: it protects what lies behind it. It cannot hit anything on the ground, so pair it with a Turret or Sentinels.",
+  gunboat:
+    "Holds the river. Its cannon outranges a Tank and also fires at helicopters that fly within range, but against a flyer it deals a reduced share of its damage: a lone helicopter still sinks one Gunboat, while two Gunboats together shoot it down. It cannot leave the water, so the banks need their own defense.",
   "sniper-tower":
     "A lookout that covers far more ground than a Turret. It picks off lone raiders before they get close, which suits guarding Harvesters, but its long reload leaves an opening: a group that rushes it between shots destroys it.",
 };
