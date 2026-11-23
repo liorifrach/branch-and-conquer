@@ -59,6 +59,7 @@ import {
   updateTrenchHover,
 } from "./trench";
 import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
+import { applyWheelZoom } from "../camera/wheel-zoom";
 
 const DOUBLE_CLICK_MS = 400;
 export class BattlefieldInput {
@@ -255,13 +256,10 @@ export class BattlefieldInput {
     this.scene.input.on("pointerup", (p: Phaser.Input.Pointer) =>
       this.pointerUp(p),
     );
-    this.scene.input.on(
-      "wheel",
-      (p: Phaser.Input.Pointer, _objects: unknown, _dx: number, dy: number) => {
-        if (!dy || p.event.target !== this.scene.game.canvas) return;
-        this.camera.zoomBy(dy > 0 ? 0.9 : 1.1, p);
-      },
-    );
+    this.scene.input.on("wheel", (p: Phaser.Input.Pointer) => {
+      if (p.event.target !== this.scene.game.canvas) return;
+      applyWheelZoom(this.camera, p.event as WheelEvent);
+    });
   }
   /**
    * True only the first time Phaser delivers this event to a guarded handler.

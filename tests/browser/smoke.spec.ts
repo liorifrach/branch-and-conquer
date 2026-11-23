@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { wheelZoomFactor } from "../../apps/web/src/camera/wheel-zoom";
 
 test("native desktop journey: menu, settings, orders, pause, camera and reset", async ({
   page,
@@ -109,7 +110,13 @@ test("native desktop journey: menu, settings, orders, pause, camera and reset", 
         return battle.cameras.main.zoom as number;
       }),
     )
-    .toBeCloseTo(Math.min(1.6, before * 1.1), 5);
+    .toBeCloseTo(
+      Math.min(
+        1.6,
+        before * wheelZoomFactor({ deltaX: 0, deltaY: -100, deltaMode: 0 }),
+      ),
+      5,
+    );
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   const size = page.viewportSize()!;
   await page.setViewportSize({

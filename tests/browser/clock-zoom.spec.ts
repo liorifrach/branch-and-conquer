@@ -1,5 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { restartFromPause } from "./match-controls";
+import { wheelZoomFactor } from "../../apps/web/src/camera/wheel-zoom";
+
+/** One wheel event's zoom factor (#500): `deltaY` > 0 zooms out. */
+const wheelStep = (deltaY: number) =>
+  wheelZoomFactor({ deltaX: 0, deltaY, deltaMode: 0 });
 
 /** Read the drawn camera transform using the fixed headquarters positions. */
 async function transform(page: Page) {
@@ -85,19 +90,30 @@ test("clock stays in the header and wheel zoom follows the mouse across the batt
     { x: canvas.x + 170, y: canvas.y + canvas.height - 170 },
     { x: canvas.x + canvas.width - 210, y: canvas.y + canvas.height - 170 },
   ];
+  // Wherever the pointer is, the wheel zooms around the middle of the view
+  // (#500): the battlefield point at the center stays at the center.
+  const middle = {
+    x: canvas.x + canvas.width / 2,
+    y: canvas.y + canvas.height / 2,
+  };
   for (const point of points) {
     await page.mouse.move(point.x, point.y);
-    const anchor = await worldAt(page, point);
+    const anchor = await worldAt(page, middle);
     const before = (await transform(page)).scale;
     await page.mouse.wheel(0, -200);
     await expect
       .poll(async () => (await transform(page)).scale)
-      .toBeCloseTo(before * 1.1, 7);
+      .toBeCloseTo(before * wheelStep(-200), 7);
     await page.waitForFunction(() => window.__BAC__!.viewDrawn());
-    const after = await worldAt(page, point);
+    const after = await worldAt(page, middle);
     expect(Math.abs(after.x - anchor.x)).toBeLessThan(2);
     expect(Math.abs(after.y - anchor.y)).toBeLessThan(2);
   }
+  // A sideways scroll does not zoom.
+  const sideways = (await transform(page)).scale;
+  await page.mouse.wheel(200, 0);
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
+  expect((await transform(page)).scale).toBe(sideways);
 
   // A corner is reachable through the minimap at close zoom; H still returns home.
   await minimap.click({ position: { x: mini.width - 2, y: mini.height - 2 } });
@@ -148,7 +164,7 @@ test("clock stays in the header and wheel zoom follows the mouse across the batt
   await page.mouse.wheel(0, 200);
   await expect
     .poll(async () => (await transform(page)).scale)
-    .toBeCloseTo(beforePlacement.scale * 0.9, 7);
+    .toBeCloseTo(beforePlacement.scale * wheelStep(200), 7);
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   const clickedWorld = await worldAt(page, pointer);
   const clickedTile = {
