@@ -41,6 +41,11 @@ export { validateDefinitions, validateSplash, validateTargetRules };
 export { tileCenter } from "./coordinates";
 export { createBattlefield };
 export {
+  createRandomBattlefield,
+  RANDOM_MAP_VERSION,
+  verifyRandomBattlefield,
+} from "./maps/random-map";
+export {
   TERRAIN_OPEN,
   TERRAIN_ROCK,
   TERRAIN_WATER,
@@ -63,6 +68,7 @@ export * from "./base-blast";
 export * from "./drones";
 export * from "./buildings";
 export * from "./healing";
+export * from "./tunnels";
 export * from "./targets";
 export * from "./splash";
 export * from "./upgrades";
