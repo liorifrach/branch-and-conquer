@@ -52,6 +52,12 @@ import {
   handleAirstrikeClick,
   targetingAirstrike,
 } from "./airstrike";
+import {
+  cancelTrench,
+  handleTrenchClick,
+  targetingTrench,
+  updateTrenchHover,
+} from "./trench";
 import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
 
 const DOUBLE_CLICK_MS = 400;
@@ -181,6 +187,11 @@ export class BattlefieldInput {
         view.message = "Airstrike cancelled.";
         return;
       }
+      if (targetingTrench() !== undefined) {
+        cancelTrench();
+        view.message = "Trench digging cancelled.";
+        return;
+      }
       if (placingTunnel()) {
         cancelTunnelPlacement();
         view.message = "Tunnel construction cancelled.";
@@ -284,6 +295,7 @@ export class BattlefieldInput {
   reset(): void {
     cancelTunnelPlacement();
     cancelAirstrike();
+    cancelTrench();
     cancelDrone();
     cancelPlacement();
     cancelClearObstacle();
@@ -313,7 +325,13 @@ export class BattlefieldInput {
   updatePlacement(): void {
     const placing = Boolean(placingBuilding());
     const clearing = targetingClearObstacle();
-    if (!placing && !clearing && !placingTunnel()) return;
+    if (
+      !placing &&
+      !clearing &&
+      !placingTunnel() &&
+      targetingTrench() === undefined
+    )
+      return;
     const pointer = this.pointerClient;
     const canvas = this.scene.game.canvas;
     if (
@@ -323,6 +341,7 @@ export class BattlefieldInput {
       updateTunnelHover(undefined);
       if (placing) updatePlacementHover(undefined);
       if (clearing) updateClearHover(undefined);
+      updateTrenchHover(undefined);
       return;
     }
     const camera = this.scene.cameras.main;
@@ -346,6 +365,7 @@ export class BattlefieldInput {
     const world = this.roundWorld(matrix.applyInverse(x, y));
     if (placing) updatePlacementHover(world);
     if (clearing) updateClearHover(world);
+    updateTrenchHover(world);
     updateTunnelHover(world);
   }
   private roundWorld(world: Point): Point {
@@ -374,6 +394,7 @@ export class BattlefieldInput {
         destination,
       ) ||
       handlePlacementClick(start.button, Boolean(this.box), destination) ||
+      handleTrenchClick(start.button, Boolean(this.box), destination) ||
       handleAirstrikeClick(start.button, Boolean(this.box), destination) ||
       handleDroneClick(start.button, Boolean(this.box), destination) ||
       handleClearClick(start.button, Boolean(this.box), destination) ||

@@ -4,7 +4,11 @@ export { distance, other } from "./geometry";
 export { submitCommand, validateCommand } from "./commands/validation";
 export { sellCheck, sellRefund, sellSummary } from "./commands/sell";
 export type { SellSummary } from "./commands/sell";
-export { productionRefund } from "./systems/production";
+export {
+  productionRefund,
+  productionDuration,
+  productionHasStarted,
+} from "./systems/production";
 export { step } from "./step";
 export {
   CABLE_CAR_CAPACITY,
@@ -15,6 +19,14 @@ export { autoTargetable, orderTargetCheck } from "./target-rules";
 export { survivedAllWaves } from "./systems/survival";
 export { canTarget, isAirborne, layerOf } from "./targeting";
 export { airstrikeAvailability } from "./systems/airstrikes";
+export {
+  canEnterTrench,
+  hasTrench,
+  isEntrenched,
+  isInfantry,
+  trenchReadiness,
+  validateTrench,
+} from "./systems/trenches";
 export {
   droneAvailability,
   droneBlastCanHit,
@@ -57,6 +69,7 @@ export {
   canStand,
   findPath,
   findPathToNearest,
+  mirroredFor,
   navigable,
   nearestWalkable,
   walkable,
@@ -118,3 +131,4 @@ export {
   move,
   passesThrough,
 } from "./systems/movement";
+export { FLYER_SPACING } from "./systems/flight";
