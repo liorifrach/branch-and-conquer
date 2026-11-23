@@ -19,6 +19,13 @@ export const MINE_COST = 50;
 export const MINE_DAMAGE = 45;
 export const MINE_LIMIT = 4;
 
+export const TRENCH_COST = 60;
+export const TRENCH_LIMIT = 8;
+/** Maximum tile distance from the digging Sentinel to the trench tile. */
+export const TRENCH_RANGE_TILES = 2;
+/** Percentage of incoming shot damage taken by infantry inside a friendly trench (35% reduction). */
+export const TRENCH_COVER_PERCENT = 65;
+
 /** Movement speed percentage for ground units moving through forest tiles. */
 export const FOREST_SPEED_PERCENT = 70;
 /** Movement speed percentage for ground units moving through mud tiles. */

@@ -10,6 +10,7 @@ import { DeliveryEffects } from "./DeliveryEffects";
 import { SmokeTracker, drawSmoke } from "./smoke";
 import { RallyRenderer } from "./RallyRenderer";
 import { drawMines } from "./mines";
+import { drawTrenchPreview, drawTrenches } from "./trenches";
 import { drawSupplyDrop } from "./supply-drop";
 import { drawAirstrikes } from "./airstrikes";
 import { drawBaseBlasts } from "./base-blast";
@@ -27,6 +28,7 @@ import { isClearableTile } from "@bac/simulation";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { drawTunnels, drawTunnelPreview } from "./tunnels";
 import { targetingAirstrike } from "../input/airstrike";
+import { hoveredTrenchTile, targetingTrench } from "../input/trench";
 import { targetingDrone } from "../input/drone";
 import { onSettingsChange, settings, type TerrainStyle } from "../settings";
 import {
@@ -130,19 +132,22 @@ export class BattlefieldRenderer {
       g.fillStyle(0x18251b, 0.8);
       g.fillRect(x - 23, y + 35, 46, 3);
       g.fillStyle(deposit.amount > 0 ? 0xc3d78e : 0x74846c);
-      g.fillRect(
-        x - 23,
-        y + 35,
-        (46 * deposit.amount) / (deposit.id < 3 ? 9000 : 7000),
-        3,
+      const ratio = Math.min(
+        1,
+        deposit.amount / (deposit.id < 3 ? 9000 : 10000),
       );
+      g.fillRect(x - 23, y + 35, 46 * ratio, 3);
     }
+    drawTrenches(this.groundMarks, state.trenches);
     drawMines(g, state.mines);
     drawTunnels(g, state, view.selected);
     drawTunnelPreview(g, state);
     drawSupplyDrop(g, state);
     const placing = placingBuilding();
+    const trenching = targetingTrench();
     if (placing) drawPlacementPreview(g, state, placing, hoveredTile());
+    if (trenching !== undefined)
+      drawTrenchPreview(g, state, trenching, hoveredTrenchTile());
     if (targetingClearObstacle()) {
       const hover = hoveredClearTile();
       if (hover) {
@@ -164,7 +169,8 @@ export class BattlefieldRenderer {
             !!placing ||
             targetingAirstrike() ||
             targetingDrone() ||
-            planningRecon(),
+            planningRecon() ||
+            trenching !== undefined,
           position: (e) => {
             const previous = previousPositions.get(e.id) ?? e;
             return {

@@ -183,9 +183,10 @@ export function interceptor(state: GameState, entity: Entity): boolean {
     entity.construction === 0 &&
     (definition.behavior === "combat" || definition.behavior === "defense") &&
     definition.weapon !== null &&
+    // The weapon class alone decides, not `targets`: a rifle tracks a small,
+    // low drone even where it cannot reach an Attack Helicopter (#328), whose
+    // rifle-armed ground-only pieces (Sentinels, Medics) still stop a drone.
     DRONE_INTERCEPT_WEAPONS.includes(definition.weapon) &&
-    // A drone flies: a gun that only aims at the ground cannot hit it.
-    (definition.targets ?? ["ground", "air"]).includes("air") &&
     weaponDamage(state, entity) > 0 &&
     entity.nextAttack <= state.tick
   );

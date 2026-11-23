@@ -34,7 +34,7 @@ import { issueGroundOrder } from "./ground-order";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
 import { handlePatrolClick } from "./patrol";
-import { jumpToHeadquarters, returnToPreviousView } from "./view-return";
+import { goToHeadquarters, returnToPreviousView } from "./view-return";
 import {
   KeyPressGuard,
   selectArmyShortcutAllowed,
@@ -52,6 +52,12 @@ import {
   handleAirstrikeClick,
   targetingAirstrike,
 } from "./airstrike";
+import {
+  cancelTrench,
+  handleTrenchClick,
+  targetingTrench,
+  updateTrenchHover,
+} from "./trench";
 import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
 import {
   cancelRecon,
@@ -170,7 +176,7 @@ export class BattlefieldInput {
       // save a new bookmark. (As a Key, H already hides held-key repeats;
       // the repeat check keeps that if it stops being one.)
       if (event.repeat || !this.firstDelivery(event)) return;
-      jumpToHeadquarters(this.camera);
+      goToHeadquarters(this.camera);
     });
     this.scene.input.keyboard!.on("keydown-B", (event: KeyboardEvent) => {
       // Leave Ctrl/Cmd/Alt + B to the browser, as control groups do.
@@ -201,6 +207,11 @@ export class BattlefieldInput {
       if (targetingAirstrike()) {
         cancelAirstrike();
         view.message = "Airstrike cancelled.";
+        return;
+      }
+      if (targetingTrench() !== undefined) {
+        cancelTrench();
+        view.message = "Trench digging cancelled.";
         return;
       }
       if (placingTunnel()) {
@@ -311,6 +322,7 @@ export class BattlefieldInput {
   reset(): void {
     cancelTunnelPlacement();
     cancelAirstrike();
+    cancelTrench();
     cancelDrone();
     cancelRecon();
     cancelPlacement();
@@ -341,7 +353,13 @@ export class BattlefieldInput {
   updatePlacement(): void {
     const placing = Boolean(placingBuilding());
     const clearing = targetingClearObstacle();
-    if (!placing && !clearing && !placingTunnel()) return;
+    if (
+      !placing &&
+      !clearing &&
+      !placingTunnel() &&
+      targetingTrench() === undefined
+    )
+      return;
     const pointer = this.pointerClient;
     const canvas = this.scene.game.canvas;
     if (
@@ -351,6 +369,7 @@ export class BattlefieldInput {
       updateTunnelHover(undefined);
       if (placing) updatePlacementHover(undefined);
       if (clearing) updateClearHover(undefined);
+      updateTrenchHover(undefined);
       return;
     }
     const camera = this.scene.cameras.main;
@@ -374,6 +393,7 @@ export class BattlefieldInput {
     const world = this.roundWorld(matrix.applyInverse(x, y));
     if (placing) updatePlacementHover(world);
     if (clearing) updateClearHover(world);
+    updateTrenchHover(world);
     updateTunnelHover(world);
   }
   private roundWorld(world: Point): Point {
@@ -402,6 +422,7 @@ export class BattlefieldInput {
         destination,
       ) ||
       handlePlacementClick(start.button, Boolean(this.box), destination) ||
+      handleTrenchClick(start.button, Boolean(this.box), destination) ||
       handleAirstrikeClick(start.button, Boolean(this.box), destination) ||
       handleDroneClick(start.button, Boolean(this.box), destination) ||
       handleReconClick(start.button, Boolean(this.box), destination) ||

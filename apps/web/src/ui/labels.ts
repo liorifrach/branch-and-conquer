@@ -27,18 +27,21 @@ export function describeOrder(entity: Entity, state?: GameState): string {
   if (entity.repair) return "Repairing · health restores over time";
   if (DEFINITIONS[entity.kind].behavior === "defense")
     return "Guarding · fires at enemies in range";
+  if (entity.kind === "refinery") return "Active · accepts crystal deliveries";
   if (entity.kind === "headquarters")
     return entity.queue.length
       ? "Production active · Right click ground to set rally"
       : "Awaiting production orders · Right click ground to set rally";
   if (entity.order.type === "harvest") {
     const capacity = cargoCapacity(entity.kind);
-    return entity.cargo >= capacity
+    return entity.order.delivery || entity.cargo >= capacity
       ? `Returning resources · ${entity.cargo}/${capacity} carried`
       : `Harvesting · ${entity.cargo}/${capacity} carried`;
   }
-  if (entity.order.type === "return-cargo")
-    return `Returning to headquarters · ${entity.cargo} carried`;
+  if (entity.order.type === "return-cargo") {
+    const capacity = cargoCapacity(entity.kind);
+    return `Returning to headquarters · ${entity.cargo}/${capacity} carried`;
+  }
   if (entity.order.type === "clear") {
     if (entity.clearProgress > 0) {
       const done = Math.min(

@@ -514,7 +514,7 @@ describe("shooting a recon drone down", () => {
     expect(two.down).toBe(true);
   });
 
-  it("an Aircraft's ground-only rifle cannot hit it", () => {
+  it("an Attack Helicopter's rockets, a cannon, cannot hit it", () => {
     const state = guarded("aircraft", 2);
     submitCommand(state, launch(state, EAST));
     untilLanded(state);

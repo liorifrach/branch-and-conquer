@@ -9,6 +9,8 @@ export const TEAMS = [
 
 /** SHA-256 of each source model in models/. */
 export const MODELS = {
+  "attack-helicopter":
+    "92c02ea81d6f03642b1a7eb576702ec876dc393ee7609a548ec98fadd313b3d5",
   "rock-moss-set":
     "451599a92e375059fda4c11fc9265e35dde547df6dbc65a6f0572b4d72ae9e88",
   gunboat: "92ee7aeb9ed087e984aa0bf0f2b82aa25f8510c2c4d4c3adb495452812784e9f",
@@ -38,6 +40,7 @@ const BINARY_MODELS = [
   "tank",
   "rock-moss-set",
   "anti-tank-drone",
+  "attack-helicopter",
   "gunboat",
   "port",
 ];
@@ -91,6 +94,10 @@ const SOLDIER_WEAPONS = [
  *   from props.js in place of the model's part `node` (hidden), on the same
  *   bone, shifted by `offset` ([x, y, z] in that node's units).
  * - `drill`: mounts the mining drill from drill.js on the model's front (+Z).
+ * - `knitCap`: replaces the soldier's helmet with the knit cap from
+ *   grenadier-kit.js; `grenadeBelt`: hangs its grenade belt across the chest;
+ *   `twoHanded`: puts the left hand on the grenade launcher after the pose.
+ * - `bulk`: widens a "height"-fitted figure across its shoulders and depth.
  * - `recolor`: "green", "depleted", "armored" or "stone", applied to the rendered
  *   pixels.
  */
@@ -179,6 +186,36 @@ export const SHEETS = {
       ],
     }),
   },
+  // The Sentinel's model as a Grenadier (#192): a broader build with the team
+  // color on the vest and on a knit cap's cuff, dark olive trousers, a belt of
+  // grenade shells across the chest, and the model's own grenade launcher held
+  // in both hands instead of the rifle (parts from grenadier-kit.js). A larger
+  // frame at the Sentinel's pixel density keeps the launcher inside it in every
+  // direction.
+  grenadier: {
+    frame: 136,
+    half: 1.02,
+    lookAt: 0.5,
+    teams: true,
+    paint: "Character_Main",
+    colors: { Pants: "#4a5233" },
+    ring: 17,
+    shadow: 19,
+    frames: directions({
+      model: "soldier",
+      fit: "height",
+      size: 1,
+      pose: { clip: "Idle_Shoot", time: 0 },
+      knitCap: true,
+      grenadeBelt: true,
+      twoHanded: true,
+      bulk: 1.15,
+      hide: [
+        "AK",
+        ...SOLDIER_WEAPONS.filter((name) => name !== "GrenadeLauncher"),
+      ],
+    }),
+  },
   harvester: {
     frame: 80,
     half: 0.72,
@@ -241,6 +278,25 @@ export const SHEETS = {
     ring: 24,
     shadow: 26,
     frames: directions({ model: "tank", fit: "footprint", size: 1.05 }),
+  },
+  // The Attack Helicopter (#328): body only, nose towards the heading. Its
+  // main and tail blades and ground shadow are drawn by the game, which lifts the body
+  // to its flying height, so the sheet has no ring or shadow of its own.
+  "attack-helicopter": {
+    frame: 96,
+    half: 0.72,
+    lookAt: 0.3,
+    teams: true,
+    paint: "Heli_Paint",
+    ring: 0,
+    shadow: 0,
+    frames: directions({
+      model: "attack-helicopter",
+      fit: "footprint",
+      size: 1.25,
+      // The game spins the tail blades; hidden, they still set the fit.
+      hide: ["Tail_Rotor"],
+    }),
   },
   headquarters: {
     frame: 368,
