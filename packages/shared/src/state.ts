@@ -66,6 +66,7 @@ export type BattleEvent = {
         | "wreck-impact"
         | "heal"
         | "heal-pulse"
+        | "airstrike-intercepted"
         | "base-blast"
         | "clear-unreachable"
         | "obstacle-cleared";
@@ -90,6 +91,13 @@ export interface AirstrikeFlight {
   tileX: number;
   tileY: number;
   startTick: number;
+  /**
+   * The age (ticks since the plane entered) at which an Iron Dome shot the
+   * plane down. Absent while the plane flies, and in snapshots made before the
+   * Iron Dome. The plane releases nothing from that age on; missiles it had
+   * already released still land.
+   */
+  downedAge?: number;
 }
 
 export type CableCarStation = 0 | 1;
