@@ -14,9 +14,14 @@ import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
 import { startTerritory } from "./systems/territory";
 import {
+  BASE_PRICE_HARVESTERS,
   DEFINITIONS,
   airstrikeDuration,
+  HARVESTER_PRICE_STEP,
   isBattlefieldId,
+  isHarvester,
+  isUnitKind,
+  POPULATION_LIMIT,
   TERRITORY,
   TRENCH_LIMIT,
 } from "@bac/content";
@@ -75,6 +80,38 @@ function restoreProductionIds(state: GameState): void {
     // must never refer to an ID that could be assigned to a future item.
     const id = command.productionId;
     if (legacy || !validProductionId(id) || id >= state.nextProductionId)
+      throw invalid();
+  }
+}
+
+/**
+ * Snapshots made before #278 store no price: every item was charged its base
+ * cost then. A present price must be one the rules could have charged.
+ */
+function restoreProductionPrices(state: GameState): void {
+  const items = state.entities.flatMap((entity) => entity.queue);
+  const priced = items.filter((item) => Object.hasOwn(item, "price")).length;
+  const invalid = () => new Error("Invalid production price in snapshot");
+  if (priced > 0 && priced < items.length) throw invalid();
+  for (const item of items) {
+    if (!isUnitKind(item.kind))
+      throw new Error("Invalid production kind in snapshot");
+    const cost = DEFINITIONS[item.kind].cost;
+    if (priced === 0) {
+      item.price = cost;
+      continue;
+    }
+    const surcharge = item.price - cost;
+    if (
+      !Number.isSafeInteger(item.price) ||
+      surcharge < 0 ||
+      (isHarvester(item.kind)
+        ? surcharge % HARVESTER_PRICE_STEP !== 0 ||
+          // At most POPULATION_LIMIT - 1 harvest units exist before an order.
+          surcharge / HARVESTER_PRICE_STEP >
+            POPULATION_LIMIT - BASE_PRICE_HARVESTERS
+        : surcharge !== 0)
+    )
       throw invalid();
   }
 }
@@ -287,6 +324,7 @@ export function restore(snapshot: string): GameState {
   }
   restoreProductionIds(state);
   restoreTunnels(state);
+  restoreProductionPrices(state);
   for (const player of state.players) player.nextBuildTick ??= 0;
   // Version 1 snapshots made before fog of war have no exploration: start
   // from what each player's entities can see now.
