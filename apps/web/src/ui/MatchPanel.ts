@@ -5,6 +5,7 @@ import {
   DEFINITIONS,
   POPULATION_LIMIT,
 } from "@bac/content";
+import { countCableCarPassengers } from "@bac/simulation";
 import { crystalIncome } from "../game/crystal-income";
 import { view } from "../game/session";
 import { $ } from "./dom";
@@ -18,12 +19,14 @@ export class MatchPanel {
   update(state: GameState, units: Entity[]): void {
     if (this.map !== state.map) {
       this.map = state.map;
-      const name =
-        BATTLEFIELDS[state.map.id ?? DEFAULT_BATTLEFIELD].name.toUpperCase();
+      const id = state.map.id ?? DEFAULT_BATTLEFIELD;
+      const name = BATTLEFIELDS[id].name.toUpperCase();
       $("operation-map").textContent = name;
       $("map-name").textContent = name;
       $("map-details").textContent =
-        `${state.map.width} × ${state.map.height} · FOG OF WAR`;
+        id === "random"
+          ? `${state.map.width} × ${state.map.height} · SEED ${state.seed} · FOG OF WAR`
+          : `${state.map.width} × ${state.map.height} · FOG OF WAR`;
     }
     updateIdleHarvestersButton(units);
     $("credits").textContent = state.players[0].credits.toLocaleString();
@@ -33,7 +36,8 @@ export class MatchPanel {
     income.classList.toggle("income-falling", crystalIncome.falling);
     $("match-time").textContent = formatMatchTime(state.tick);
     updateSurvivalHud(state);
-    $("population").textContent = `${units.length} / ${POPULATION_LIMIT}`;
+    const population = units.length + countCableCarPassengers(state, 0);
+    $("population").textContent = `${population} / ${POPULATION_LIMIT}`;
     $("army-count").textContent = String(
       units.filter((e) => DEFINITIONS[e.kind].behavior === "combat").length,
     ).padStart(2, "0");

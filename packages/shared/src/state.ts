@@ -1,6 +1,7 @@
 import type { PlayerId, Point, Battlefield } from "./world";
 import type { Entity, EntityKind } from "./entities";
 import type { GameCommand } from "./commands";
+import type { TunnelConnection } from "./tunnels";
 
 /** How a match is played; a skirmish is the default. */
 export type GameMode = "skirmish" | "survival";
@@ -27,6 +28,8 @@ export interface PlayerState {
 }
 
 export type BattleEvent = {
+  /** Present for underground events; never drawn as surface gunfire. */
+  tunnelId?: number;
   tick: number;
   /** Captured on the damage tick. Older snapshots have position-only shots. */
   hit?: {
@@ -59,6 +62,8 @@ export type BattleEvent = {
         | "intercept"
         | "drone-impact"
         | "drone-splash-hit"
+        | "splash-hit"
+        | "wreck-impact"
         | "heal"
         | "heal-pulse"
         | "base-blast"
@@ -73,12 +78,31 @@ export interface CrystalMine {
   tileY: number;
 }
 
+export interface Trench {
+  owner: PlayerId;
+  tileX: number;
+  tileY: number;
+}
+
 export interface AirstrikeFlight {
   owner: PlayerId;
   headquartersId: number;
   tileX: number;
   tileY: number;
   startTick: number;
+}
+
+export type CableCarStation = 0 | 1;
+
+export interface CableCarState {
+  station: CableCarStation;
+  boardingSince?: number;
+  journey?: {
+    destination: CableCarStation;
+    startedAt: number;
+    arrivesAt: number;
+    passengers: Entity[];
+  };
 }
 
 /** A strike drone in flight from its headquarters to a target tile. */
@@ -102,6 +126,22 @@ export const DEFAULT_DIFFICULTY: Difficulty = "normal";
 
 export function isDifficulty(value: unknown): value is Difficulty {
   return value === "normal" || value === "hard";
+}
+
+/**
+ * A destroyed unit with a `crash` rule, falling where it was shot down. It
+ * lands at `landTick` and then damages the ground beneath it.
+ */
+export interface FallingWreck {
+  /** The destroyed unit's id: unique, so a wreck can land only once. */
+  id: number;
+  owner: PlayerId;
+  kind: EntityKind;
+  x: number;
+  y: number;
+  facing: number;
+  startTick: number;
+  landTick: number;
 }
 
 /**
@@ -129,10 +169,14 @@ export interface SupplyDrop {
 }
 
 export interface GameState {
+  tunnels: TunnelConnection[];
+  cableCar?: CableCarState;
   airstrikes: AirstrikeFlight[];
+  wrecks: FallingWreck[];
   baseBlasts: BaseBlast[];
   drones: DroneFlight[];
   mines: CrystalMine[];
+  trenches: Trench[];
   /**
    * Each player's explored tiles, row-major like `map.terrain`: 1 once any of
    * the player's entities has seen the tile. Exploration is permanent.
