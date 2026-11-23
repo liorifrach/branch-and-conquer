@@ -120,6 +120,33 @@ describe("defensive walls", () => {
     expect(navigable(state, x + 5, y)).toBe(true);
   });
 
+  test("an open flank adds travel time without preventing arrival", () => {
+    const travelTime = (segments: number) => {
+      const state = field();
+      const start = tileCenter(16, 20);
+      const destination = tileCenter(22, 20);
+      const sentinel = spawnEntity(state, "soldier", 1, start);
+      for (let index = 0; index < segments; index++)
+        spawnEntity(state, "wall", 0, tileCenter(19, 20 + index));
+      expect(
+        submitCommand(state, {
+          type: "move",
+          playerId: 1,
+          tick: state.tick,
+          entityIds: [sentinel.id],
+          destination,
+        }).ok,
+      ).toBe(true);
+      step(state);
+      while (sentinel.order.type === "move" && state.tick < 200) step(state);
+      expect(tileOf(sentinel)).toEqual({ tileX: 22, tileY: 20 });
+      expect(sentinel.order.type).toBe("idle");
+      return state.tick;
+    };
+
+    expect(travelTime(2)).toBeGreaterThan(travelTime(0));
+  });
+
   test("ground units detour, flyers cross, and an opened route replans after restore", () => {
     const state = field();
     const destination = tileCenter(22, 20);
