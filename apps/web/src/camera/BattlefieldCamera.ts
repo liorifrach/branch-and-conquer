@@ -216,6 +216,16 @@ export class BattlefieldCamera {
    * Pans with the held keys. Without `arrows` (a focused form field owns the
    * arrow keys), only WASD pans.
    */
+  /**
+   * Slides the view sideways by `screenPixels` on screen (a sideways wheel or
+   * trackpad scroll, #500); positive moves it right. The camera bounds keep
+   * it on the map.
+   */
+  panBy(screenPixels: number): void {
+    this.fittingMap = false;
+    this.camera.scrollX += screenPixels / this.camera.zoom;
+  }
+
   pan(
     keys: Record<string, Phaser.Input.Keyboard.Key>,
     delta: number,

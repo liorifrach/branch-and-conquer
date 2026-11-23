@@ -109,11 +109,13 @@ test("clock stays in the header and wheel zoom follows the mouse across the batt
     expect(Math.abs(after.x - anchor.x)).toBeLessThan(2);
     expect(Math.abs(after.y - anchor.y)).toBeLessThan(2);
   }
-  // A sideways scroll does not zoom.
+  // A sideways scroll moves the view right without zooming.
   const sideways = (await transform(page)).scale;
-  await page.mouse.wheel(200, 0);
+  const centerBefore = await worldAt(page, middle);
+  await page.mouse.wheel(40, 0);
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   expect((await transform(page)).scale).toBe(sideways);
+  expect((await worldAt(page, middle)).x).toBeGreaterThan(centerBefore.x);
 
   // A corner is reachable through the minimap at close zoom; H still returns home.
   await minimap.click({ position: { x: mini.width - 2, y: mini.height - 2 } });

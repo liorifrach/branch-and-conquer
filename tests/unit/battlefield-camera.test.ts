@@ -222,3 +222,16 @@ describe("whole-map camera overview", () => {
     expect(controller.center()).toEqual(center);
   });
 });
+
+describe("sideways wheel scroll (#500)", () => {
+  it("moves the view by the screen distance at the current zoom", () => {
+    const { raw, controller } = setup();
+    controller.reset();
+    controller.zoomBy(1.5);
+    const start = raw.scrollX;
+    controller.panBy(30);
+    expect(raw.scrollX).toBeCloseTo(start + 30 / raw.zoom, 10);
+    controller.panBy(-30);
+    expect(raw.scrollX).toBeCloseTo(start, 10);
+  });
+});

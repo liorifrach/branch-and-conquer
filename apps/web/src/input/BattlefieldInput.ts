@@ -59,7 +59,7 @@ import {
   updateTrenchHover,
 } from "./trench";
 import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
-import { applyWheelZoom } from "../camera/wheel-zoom";
+import { applyWheel } from "../camera/wheel-zoom";
 
 const DOUBLE_CLICK_MS = 400;
 export class BattlefieldInput {
@@ -258,7 +258,7 @@ export class BattlefieldInput {
     );
     this.scene.input.on("wheel", (p: Phaser.Input.Pointer) => {
       if (p.event.target !== this.scene.game.canvas) return;
-      applyWheelZoom(this.camera, p.event as WheelEvent);
+      applyWheel(this.camera, p.event as WheelEvent);
     });
   }
   /**

@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  applyWheelZoom,
+  applyWheel,
+  MAX_WHEEL_PAN,
   MAX_WHEEL_STEP,
+  wheelPanPixels,
   wheelZoomFactor,
 } from "../../apps/web/src/camera/wheel-zoom";
 
-// Gentler wheel zoom around the center of the view (#500).
+// Gentler wheel zoom around the center of the view, and a gentle sideways
+// move for a sideways scroll (#500).
 
 const PIXEL = 0,
   LINE = 1;
@@ -65,17 +68,40 @@ describe("wheel zoom amount", () => {
   });
 });
 
-describe("applying a wheel event to the camera", () => {
-  it("zooms around the center of the view, not the pointer", () => {
-    const camera = { zoomBy: vi.fn() };
-    applyWheelZoom(camera, wheel(100));
-    expect(camera.zoomBy).toHaveBeenCalledTimes(1);
-    expect(camera.zoomBy).toHaveBeenCalledWith(wheelZoomFactor(wheel(100)));
+describe("sideways scroll", () => {
+  it("moves the view right for a right scroll and left for a left scroll", () => {
+    expect(wheelPanPixels(wheel(0, 40))).toBeGreaterThan(0);
+    expect(wheelPanPixels(wheel(0, -40))).toBeLessThan(0);
   });
 
-  it("leaves the camera alone for a sideways scroll", () => {
-    const camera = { zoomBy: vi.fn() };
-    applyWheelZoom(camera, wheel(5, 90));
-    expect(camera.zoomBy).not.toHaveBeenCalled();
+  it("moves gently: half the scrolled distance, at most a bounded step", () => {
+    expect(wheelPanPixels(wheel(0, 40))).toBe(20);
+    expect(wheelPanPixels(wheel(3, 10))).toBe(5);
+    expect(wheelPanPixels(wheel(0, 5000))).toBe(MAX_WHEEL_PAN);
+    expect(wheelPanPixels(wheel(0, -5000))).toBe(-MAX_WHEEL_PAN);
+  });
+
+  it("does not move the view for an up-and-down scroll", () => {
+    expect(wheelPanPixels(wheel(100))).toBe(0);
+    expect(wheelPanPixels(wheel(60, 10))).toBe(0);
+  });
+});
+
+describe("applying a wheel event to the camera", () => {
+  const camera = () => ({ zoomBy: vi.fn(), panBy: vi.fn() });
+
+  it("zooms around the center of the view, not the pointer", () => {
+    const c = camera();
+    applyWheel(c, wheel(100));
+    expect(c.zoomBy).toHaveBeenCalledTimes(1);
+    expect(c.zoomBy).toHaveBeenCalledWith(wheelZoomFactor(wheel(100)));
+    expect(c.panBy).not.toHaveBeenCalled();
+  });
+
+  it("moves the view sideways for a sideways scroll, without zooming", () => {
+    const c = camera();
+    applyWheel(c, wheel(5, 90));
+    expect(c.panBy).toHaveBeenCalledWith(wheelPanPixels(wheel(5, 90)));
+    expect(c.zoomBy).not.toHaveBeenCalled();
   });
 });
