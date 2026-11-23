@@ -1,6 +1,7 @@
 import type { Entity, GameState, PlayerId, Point } from "@bac/shared";
 import { isBuilding, tileOf, footprintCovers } from "./buildings/occupancy";
-import { FOOTPRINT } from "@bac/content";
+import { DEFINITIONS, FOOTPRINT } from "@bac/content";
+import { battleDistance } from "./layers";
 import { isExplored } from "./systems/vision";
 import { scanActive } from "./scan";
 import { inBuildArea } from "./buildings/placement";
@@ -58,6 +59,20 @@ export function canObserve(
   entity: Entity,
 ): boolean {
   if (entity.owner === player) return true;
+  if (entity.tunnel)
+    return state.entities.some(
+      (own) =>
+        own.owner === player &&
+        own.health > 0 &&
+        !!own.tunnel &&
+        battleDistance(own, entity) <= DEFINITIONS[own.kind].vision,
+    );
+  if (entity.kind === "tunnel-entrance") {
+    const connection = state.tunnels.find((t) =>
+      t.entrances.includes(entity.id),
+    );
+    if (connection && knownTunnel(state, player, connection)) return true;
+  }
   if (!isBuilding(entity)) return pointExplored(state, player, entity);
   const { tileX, tileY } = tileOf(entity),
     half = FOOTPRINT[entity.kind];
@@ -66,6 +81,19 @@ export function canObserve(
       if (footprintCovers(entity, x, y) && isExplored(state, player, x, y))
         return true;
   return false;
+}
+
+/** Discovering either entrance reveals the shared connection and its paired exit. */
+function knownTunnel(
+  state: Readonly<GameState>,
+  player: PlayerId,
+  t: GameState["tunnels"][number],
+): boolean {
+  return (
+    t.owner === player ||
+    pointExplored(state, player, t.route[0]!) ||
+    pointExplored(state, player, t.route.at(-1)!)
+  );
 }
 
 /**
@@ -126,6 +154,8 @@ export function observe(
   const explored: GameState["explored"] =
     player === 0 ? [view.explored[0], []] : [[], view.explored[1]];
   const seen = (point: Point) => pointExplored(view, player, point);
+  const car = state.cableCar;
+  const journey = car?.journey;
   const entities = state.entities.filter((e) => canObserve(view, player, e));
   return {
     ...state,
@@ -133,13 +163,37 @@ export function observe(
       ...state.map,
       deposits: state.map.deposits.filter(seen),
     },
+    ...(car && journey
+      ? {
+          cableCar: {
+            ...car,
+            journey: {
+              ...journey,
+              passengers: journey.passengers.filter(
+                (unit) => unit.owner === player,
+              ),
+            },
+          },
+        }
+      : {}),
     entities,
+    tunnels: state.tunnels.filter((t) => knownTunnel(view, player, t)),
     mines: state.mines.filter(
       (m) => m.owner === player || inBuildArea(state, player, m.tileX, m.tileY),
+    ),
+    trenches: state.trenches.filter(
+      (t) => t.owner === player || isExplored(view, player, t.tileX, t.tileY),
     ),
     commands: state.commands.filter((c) => c.playerId === player),
     events: state.events.flatMap((e) => {
       if (e.owner === player) return [e];
+      if (e.tunnelId !== undefined) {
+        const source = state.entities.find((unit) => unit.id === e.entityId);
+        return source?.tunnel?.id === e.tunnelId &&
+          canObserve(view, player, source)
+          ? [e]
+          : [];
+      }
       const from = seen(e.from),
         to = seen(e.to);
       if (from && to) return [e];
@@ -158,16 +212,17 @@ export function observe(
     airstrikes: state.airstrikes.filter(
       (a) => a.owner === player || isExplored(view, player, a.tileX, a.tileY),
     ),
+    wrecks: state.wrecks.filter((w) => w.owner === player || seen(w)),
     // Strike drones (#159): your own always; an enemy drone while it flies
     // over explored ground or is aimed at an explored tile, so the warning
     // marker reaches a defender who has seen that ground. Its launching
     // headquarters stays anonymous unless that headquarters is observed.
     drones: state.drones.flatMap((d) => {
       if (d.owner === player) return [d];
-      if (!seen(d) && !isExplored(state, player, d.tileX, d.tileY)) return [];
+      if (!seen(d) && !isExplored(view, player, d.tileX, d.tileY)) return [];
       const base = state.entities.find((e) => e.id === d.headquartersId);
       return [
-        base && canObserve(state, player, base)
+        base && canObserve(view, player, base)
           ? d
           : { ...d, headquartersId: HIDDEN_SOURCE },
       ];

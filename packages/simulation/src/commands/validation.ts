@@ -19,6 +19,7 @@ import { validateRally } from "./rally";
 import { isProducer, queuedUnits } from "./producers";
 import { availableCredits } from "./available-credits";
 import { validateMine } from "../systems/mines";
+import { validateTrench } from "../systems/trenches";
 import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
 import { baseBlastAvailability } from "../systems/base-blast";
 import { droneAvailability, droneTargetExplored } from "../systems/drones";
@@ -32,8 +33,16 @@ import { canObserve } from "../observation";
 import { researchCheck } from "../research";
 import { scanCheck } from "../scan";
 import { validateSell } from "./sell";
+import { tunnelQuote } from "../tunnels/construction";
+import { validateTunnelEntry } from "../tunnels/transit";
+import { sameBattlefield } from "../layers";
+import { protectedTunnel } from "../tunnels/protection";
 import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
+import {
+  countCableCarPassengers,
+  validateCableCarBoarding,
+} from "../systems/cable-car";
 import { validateClearObstacle } from "../systems/clearing";
 
 export function validateCommand(
@@ -46,8 +55,11 @@ export function validateCommand(
     return { ok: false, reason: "Invalid command." };
   const c = input as Record<string, unknown>;
   const fields: Record<string, string[]> = {
+    "build-tunnel": ["start", "end"],
+    "enter-tunnel": ["entityIds", "entranceId"],
     produce: ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
+    "dig-trench": ["sentinelId", "tileX", "tileY"],
     airstrike: ["headquartersId", "tileX", "tileY"],
     "launch-drone": ["headquartersId", "tileX", "tileY"],
     research: ["headquartersId", "upgrade"],
@@ -68,6 +80,7 @@ export function validateCommand(
     "return-cargo": ["harvesterId"],
     stop: ["entityIds"],
     sell: ["entityIds"],
+    "board-cable-car": ["entityIds", "station"],
   };
   const requiredFields: Record<string, string[]> = {
     move: ["entityIds", "destination"],
@@ -95,6 +108,10 @@ export function validateCommand(
     return { ok: false, reason: "Invalid player or command tick." };
   if (state.commands.length >= 512)
     return { ok: false, reason: "Command queue is full." };
+  if (c.type === "build-tunnel")
+    return tunnelQuote(state, c.playerId, c.start, c.end);
+  if (c.type === "enter-tunnel")
+    return validateTunnelEntry(state, c.playerId, c.entityIds, c.entranceId);
   if (c.type === "airstrike") {
     if (!validStrikeTile(state, c.tileX, c.tileY))
       return { ok: false, reason: "Choose a tile inside the battlefield." };
@@ -128,7 +145,11 @@ export function validateCommand(
   if (c.type === "repair") return repairCheck(state, c.playerId, c.buildingId);
   if (c.type === "place-mine")
     return validateMine(state, c.playerId, c.sentinelId);
+  if (c.type === "dig-trench")
+    return validateTrench(state, c.playerId, c.sentinelId, c.tileX, c.tileY);
   if (c.type === "sell") return validateSell(state, c.playerId, c.entityIds);
+  if (c.type === "board-cable-car")
+    return validateCableCarBoarding(state, c.playerId, c.station, c.entityIds);
   if (c.type === "return-cargo") {
     const result = validateReturnCargo(state, c.playerId, c.harvesterId);
     return result.ok ? { ok: true } : result;
@@ -182,6 +203,7 @@ export function validateCommand(
       return { ok: false, reason: "Not enough credits." };
     if (
       state.entities.filter((e) => e.owner === c.playerId && isUnit(e)).length +
+        countCableCarPassengers(state, c.playerId) +
         queuedUnits(state, c.playerId) +
         pending.length >=
       POPULATION_LIMIT
@@ -213,6 +235,11 @@ export function validateCommand(
   );
   if (units.some((e) => !e || e.owner !== c.playerId || !isUnit(e)))
     return { ok: false, reason: "Orders require your own units." };
+  if (units.some((e) => e?.tunnel))
+    return {
+      ok: false,
+      reason: "Underground units automatically continue to the opposite exit.",
+    };
   if (
     c.type === "escort" &&
     (!escortTarget(state, c.playerId, c.targetId) ||
@@ -275,6 +302,17 @@ export function validateCommand(
       const check = orderTargetCheck(unit!.kind, target.kind);
       if (!check.ok) return check;
     }
+  }
+  if (c.type === "attack") {
+    const target = state.entities.find((e) => e.id === c.targetId);
+    if (target && protectedTunnel(state, target))
+      return {
+        ok: false,
+        reason:
+          "Tunnel entrances are protected from enemy attacks until construction finishes.",
+      };
+    if (target && units.some((e) => !sameBattlefield(e!, target)))
+      return { ok: false, reason: "That target is underground." };
   }
   if (
     c.type === "harvest" &&

@@ -7,6 +7,7 @@ import { move } from "./movement";
 import { updateCombatUnit } from "./combat";
 import { updateInterceptor } from "./interceptor";
 import { updateDefense } from "./defense";
+import { approachCableCar } from "./cable-car";
 import { updateBulldozer } from "./clearing";
 function updateHarvester(state: GameState, entity: Entity): void {
   if (entity.order.type === "harvest" || entity.order.type === "return-cargo")
@@ -15,7 +16,9 @@ function updateHarvester(state: GameState, entity: Entity): void {
     entity.order.type === "move" ||
     entity.order.type === "attack-move"
   ) {
-    const result = move(state, entity, entity.order.destination);
+    const result = move(state, entity, entity.order.destination, {
+      settleInCrowd: true,
+    });
     if (result === "arrived" || result === "unreachable")
       advanceMoveOrder(entity);
   }
@@ -47,5 +50,7 @@ export function updateUnit(
   entity: Entity,
   observer?: DamageObserver,
 ): void {
+  if (entity.order.type === "board-cable-car")
+    return approachCableCar(state, entity);
   behaviors[DEFINITIONS[entity.kind].behavior](state, entity, observer);
 }

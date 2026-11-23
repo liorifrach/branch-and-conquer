@@ -2,6 +2,7 @@ import type { BattleScene } from "../game/BattleScene";
 import { UNIT_KINDS } from "@bac/content";
 import { view, issue } from "../game/session";
 import { toggleAirstrike } from "../input/airstrike";
+import { toggleTrench } from "../input/trench";
 import { toggleDrone } from "../input/drone";
 import { guardStaleFocus } from "../input/focused-control";
 import { toggleAttackMove } from "../input/attack-move";
@@ -25,6 +26,7 @@ import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
 import { bindScanButton } from "./scan-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
+import { bindTunnelControls } from "./tunnel-panel";
 import { bindEventFeed } from "./event-feed-panel";
 import { bindRestartConfirmation } from "./restart-confirmation";
 export function bindControls(battle: BattleScene): void {
@@ -66,11 +68,13 @@ export function bindControls(battle: BattleScene): void {
     )
       view.message = "Mine placement ordered.";
   });
+  $("dig-trench").addEventListener("click", toggleTrench);
   $("airstrike").addEventListener("click", toggleAirstrike);
   bindScanButton();
   $("strike-drone").addEventListener("click", toggleDrone);
   bindResearchButton();
   bindBuildButtons();
+  bindTunnelControls();
   bindSellButton();
   bindReturnCargoButton();
   bindBaseBlastButton();
