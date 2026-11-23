@@ -407,3 +407,11 @@
     display: none;
   }
 }
+@media (max-height: 740px) {
+  #start-screen
+    .start-card[aria-labelledby="start-title"]:has(
+      #continue-game:not([hidden])
+    ) {
+    padding-block: 9px;
+  }
+}
