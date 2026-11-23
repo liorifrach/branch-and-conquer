@@ -101,9 +101,10 @@ export function inBuildArea(
 export function siteCheck(
   state: Readonly<GameState>,
   owner: PlayerId,
-  kind: ConstructibleKind,
+  kind: Exclude<BuildingKind, "headquarters">,
   tileX: number,
   tileY: number,
+  { withinBuildRadius = true }: { withinBuildRadius?: boolean } = {},
 ): CommandResult {
   const { width, height, terrain } = state.map;
   const hq = headquarters(state, owner);
@@ -147,11 +148,14 @@ export function siteCheck(
         reason: "Build the Refinery near an active crystal deposit.",
       };
   } else {
+    if (kind === "tunnel-entrance" && !isExplored(state, owner, tileX, tileY))
+      return { ok: false, reason: "Explore that ground first." };
     const withinHq =
       Math.hypot(tileX - home.tileX, tileY - home.tileY) <= buildRadius(kind);
     const siteElevation = tileElevation(state, tileX, tileY);
     const withinVantage =
       kind !== "port" &&
+      kind !== "tunnel-entrance" &&
       controlledVantagePoints(state, owner).some(
         (vp) =>
           Math.hypot(tileX - vp.tileX, tileY - vp.tileY) <=
@@ -159,7 +163,7 @@ export function siteCheck(
           (tileElevation(state, vp.tileX, vp.tileY) === siteElevation ||
             terrain[tileY * width + tileX] === TERRAIN_RAMP),
       );
-    if (!withinHq && !withinVantage)
+    if (withinBuildRadius && !withinHq && !withinVantage)
       return { ok: false, reason: "Too far from your headquarters." };
   }
   if (kind === "port") {
@@ -182,7 +186,8 @@ export function siteCheck(
   // New recruits are ordered to the rally tile; a building there would leave
   // them pushing against it forever.
   const rally = tileOf(hq.rally);
-  const remote = kind === "port" || kind === "refinery";
+  const remote =
+    kind === "port" || kind === "refinery" || kind === "tunnel-entrance";
   for (const { x, y } of tiles) {
     if (terrain[y * width + x] === TERRAIN_RAMP || isVantageTile(state, x, y))
       return { ok: false, reason: "Keep ramps and vantage points clear." };
@@ -196,6 +201,8 @@ export function siteCheck(
       )
         return { ok: false, reason: "Keep the headquarters exits clear." };
     }
+    if (state.trenches.some((t) => t.tileX === x && t.tileY === y))
+      return { ok: false, reason: "A trench blocks construction there." };
     if (blockedByStructure(state, x, y))
       return { ok: false, reason: "Another building is in the way." };
     if (x === rally.tileX && y === rally.tileY)
@@ -206,8 +213,8 @@ export function siteCheck(
     // A mine only fires when an enemy unit steps on its tile; under a building
     // nothing can, so it would stay on the map (and count towards the mine
     // limit) without ever being able to trigger.
-    // Remote sites must not reveal enemy mines. Successful refinery builds
-    // clear them from the footprint.
+    // Remote sites must not reveal enemy mines or units. A successful
+    // refinery build clears any enemy mine under its footprint.
     if (
       state.mines.some(
         (m) => m.tileX === x && m.tileY === y && (!remote || m.owner === owner),
@@ -415,7 +422,11 @@ export function buildReadiness(
     };
   if (
     includeQueued &&
-    state.commands.some((c) => c.type === "build" && c.playerId === owner)
+    state.commands.some(
+      (c) =>
+        (c.type === "build" || c.type === "build-tunnel") &&
+        c.playerId === owner,
+    )
   )
     return { ok: false, reason: "Construction is already ordered." };
   const credits = includeQueued
