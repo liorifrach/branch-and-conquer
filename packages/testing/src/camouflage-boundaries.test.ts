@@ -214,6 +214,82 @@ describe("camouflage and retaliation (#321)", () => {
   );
 });
 
+describe("a heal on a camouflaged Sentinel (#321)", () => {
+  /**
+   * A wounded Sentinel beside a friendly Medic on ground both sides have
+   * explored, an enemy far beyond reveal range, and nobody firing. Returns
+   * once the Medic's heal on the Sentinel is in the event list.
+   */
+  function healScene(owner: PlayerId, hidden: boolean) {
+    const g = tunnelGame();
+    const sentinel = spawnEntity(g.s, "soldier", owner, tileCenter(20, 20));
+    const medic = spawnEntity(g.s, "medic", owner, tileCenter(21, 20));
+    const enemy = spawnEntity(g.s, "soldier", other(owner), tileCenter(34, 26));
+    for (const unit of [sentinel, medic, enemy]) unit.order = { type: "idle" };
+    holdFire(sentinel, enemy);
+    sentinel.health = sentinel.maxHealth - 40;
+    if (hidden) hide(g.s, sentinel);
+    let heal: GameState["events"][number] | undefined;
+    for (let t = 0; t < 60 && !heal; t++) {
+      step(g.s);
+      heal = g.s.events.find(
+        (e) => e.type === "heal" && e.healedId === sentinel.id,
+      );
+    }
+    expect(heal).toBeDefined();
+    expect(sentinel.health).toBeGreaterThan(sentinel.maxHealth - 40);
+    return { state: g.s, sentinel, heal: heal! };
+  }
+  const shows = (
+    state: GameState,
+    player: PlayerId,
+    heal: GameState["events"][number],
+  ) =>
+    observe(state, player).events.some(
+      (e) => e.type === "heal" && e.tick === heal.tick && e.to.x === heal.to.x,
+    );
+
+  it.each([0, 1] as const)(
+    "stays hidden from the enemy after the Sentinel moves on, and stays with its owner, for owner %i",
+    (owner) => {
+      const { state, sentinel, heal } = healScene(owner, true);
+      expect(shows(state, other(owner), heal)).toBe(false);
+      expect(shows(state, owner, heal)).toBe(true);
+      // Still hidden, it walks on while the heal is kept (40 ticks).
+      expect(
+        submitCommand(state, {
+          type: "move",
+          playerId: owner,
+          tick: state.tick,
+          entityIds: [sentinel.id],
+          destination: tileCenter(20, 23),
+        }).ok,
+      ).toBe(true);
+      advance(state, 10);
+      expect(isCamouflaged(state, sentinel)).toBe(true);
+      expect(sentinel.y).not.toBe(heal.to.y);
+      expect(state.events).toContain(heal);
+      expect(shows(state, other(owner), heal)).toBe(false);
+      expect(shows(state, owner, heal)).toBe(true);
+      // The enemy is never told the hidden unit's id through a heal.
+      expect(
+        observe(state, other(owner)).events.some(
+          (e) => e.healedId === sentinel.id,
+        ),
+      ).toBe(false);
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "shows an ordinary heal on explored ground to the enemy, for owner %i",
+    (owner) => {
+      const { state, heal } = healScene(owner, false);
+      expect(shows(state, other(owner), heal)).toBe(true);
+      expect(shows(state, owner, heal)).toBe(true);
+    },
+  );
+});
+
 describe("camouflage values in a snapshot (#321)", () => {
   /** A snapshot with one hidden blue Sentinel and one red Tank. */
   function snapshot(): GameState {

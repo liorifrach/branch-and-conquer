@@ -285,7 +285,9 @@ describe("camouflage (#321)", () => {
       ).toEqual({ ok: true });
     });
 
-    it("keeps a friendly heal at its position from the enemy", () => {
+    it("keeps a heal from an older snapshot, with no healed id, hidden at the unit's position", () => {
+      // Heals now name the unit healed (see camouflage-boundaries.test.ts for
+      // a real heal and a move); one from before that is matched by position.
       const { state, blue } = sneak();
       state.events.push({
         type: "heal",

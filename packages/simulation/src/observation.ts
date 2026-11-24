@@ -131,13 +131,21 @@ export function observe(
     player === 0 ? [state.players[0], hidden] : [hidden, state.players[1]];
   const explored: GameState["explored"] =
     player === 0 ? [state.explored[0], []] : [[], state.explored[1]];
-  // Where the other side's camouflaged units stand: an event there (a Medic
-  // healing one, say) would give them away, so it is left out (#321).
+  // The other side's events that involve one of its camouflaged units, by
+  // id (a Medic healing one, say), would give it away, so they are left out
+  // for as long as it stays hidden, wherever it has moved since (#321). A
+  // heal from an older snapshot has no healed id: it is matched by position.
   const camouflaged = state.entities.filter(
     (e) => e.owner !== player && isCamouflaged(state, e),
   );
+  const hiddenIds = new Set(camouflaged.map((e) => e.id));
   const atCamouflaged = (point: Point) =>
     camouflaged.some((e) => e.x === point.x && e.y === point.y);
+  const concealed = (e: GameState["events"][number]) =>
+    hiddenIds.has(e.entityId) ||
+    (e.healedId !== undefined
+      ? hiddenIds.has(e.healedId)
+      : e.type === "heal" && (atCamouflaged(e.from) || atCamouflaged(e.to)));
   const seen = (point: Point) => pointExplored(state, player, point);
   const car = state.cableCar;
   const journey = car?.journey;
@@ -189,7 +197,17 @@ export function observe(
     commands: state.commands.filter((c) => c.playerId === player),
     events: state.events.flatMap((e) => {
       if (e.owner === player) return [e];
-      if (atCamouflaged(e.from) || atCamouflaged(e.to)) return [];
+      if (concealed(e)) return [];
+      // Which unit the other side healed is kept only while the player can
+      // observe that unit, as for a remembered attacker, so no hidden unit's
+      // id is given away.
+      if (e.healedId !== undefined) {
+        const healed = state.entities.find((u) => u.id === e.healedId);
+        if (!healed || !canObserve(state, player, healed)) {
+          e = { ...e };
+          delete e.healedId;
+        }
+      }
       if (e.tunnelId !== undefined) {
         const source = state.entities.find((unit) => unit.id === e.entityId);
         return source?.tunnel?.id === e.tunnelId &&
