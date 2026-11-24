@@ -3,6 +3,7 @@ import {
   createGame,
   hashState,
   serialize,
+  step,
   submitCommand,
 } from "../../packages/simulation/src";
 import {
@@ -507,6 +508,38 @@ describe("saved game round trip", () => {
     expect(loaded.saved.battlefield).toBe("random");
     expect(serialize(loaded.state)).toBe(serialize(state));
   });
+
+  it.each(["verdant-divide", "random"] as const)(
+    "keeps a salvage pile from a destroyed loaded Harvester on %s (#136)",
+    (battlefield) => {
+      const state = createGame(424242, battlefield);
+      advance(state, 100, [1]);
+      const harvester = state.entities.find(
+        (e) => e.owner === 0 && e.kind === "harvester",
+      )!;
+      harvester.cargo = 40;
+      harvester.health = 0;
+      step(state);
+      expect(state.map.deposits.filter((d) => d.salvage)).toHaveLength(1);
+
+      // Without its salvage mark the same deposit is an extra crystal field,
+      // which no fresh map has, so that slot is refused.
+      const unmarked = tampered(state, (snapshot) => {
+        for (const deposit of snapshot.map.deposits)
+          delete (deposit as Record<string, unknown>).salvage;
+      });
+      expect(parseSavedGame(unmarked).ok).toBe(false);
+
+      const store = memoryStore();
+      expect(saveGame(state, store)).toBe(true);
+      const loaded = loadSavedGame(store);
+      if (!loaded.ok) throw new Error(loaded.reason);
+      expect(serialize(loaded.state)).toBe(serialize(state));
+      advance(state, 200, [1]);
+      advance(loaded.state, 200, [1]);
+      expect(hashState(loaded.state)).toBe(hashState(state));
+    },
+  );
 
   it("accepts a battlefield where a Bulldozer has cleared an obstacle", () => {
     const state = createGame(77);
