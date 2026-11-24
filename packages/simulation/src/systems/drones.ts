@@ -27,6 +27,7 @@ import { weaponDamage } from "../research";
 import { validStrikeTile } from "./airstrikes";
 import { isExplored } from "./vision";
 import { protectedTunnel } from "../tunnels/protection";
+import { isSetUp } from "./combat";
 
 /**
  * Strike drones (#159). Each player holds a small stock that renews over
@@ -185,7 +186,9 @@ function interceptor(state: GameState, entity: Entity): boolean {
     // rifle-armed ground-only pieces (Sentinels, Medics) still stop a drone.
     DRONE_INTERCEPT_WEAPONS.includes(definition.weapon) &&
     weaponDamage(state, entity) > 0 &&
-    entity.nextAttack <= state.tick
+    entity.nextAttack <= state.tick &&
+    // A weapon that needs setting up holds fire at drones too (#253).
+    isSetUp(state, entity)
   );
 }
 

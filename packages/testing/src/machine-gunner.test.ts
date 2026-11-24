@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { Entity, GameState, PlayerId, UnitKind } from "@bac/shared";
+import {
+  TILE,
+  type Entity,
+  type GameState,
+  type PlayerId,
+  type UnitKind,
+} from "@bac/shared";
 import {
   DEFINITIONS,
   isDroneTarget,
@@ -315,5 +321,208 @@ describe("Machine Gunner (#253)", () => {
         expect(fight(owner, Array(5).fill("soldier"), "redeploy")).toBe(0);
       },
     );
+  });
+  describe("setup on every firing path and after a cable car ride", () => {
+    /** Tile `(x, y)` from `owner`'s side, as whole tile coordinates. */
+    const tileXY = (owner: PlayerId, x: number, y: number) =>
+      owner === 0 ? { x, y } : { x: 71 - x, y: 47 - y };
+
+    /**
+     * The enemy of `owner` launches a strike drone at `owner`'s tile
+     * (14, 37), where a `kind` waits. `ready` places it long before the
+     * launch; otherwise it joins just as the drone comes into its range, like
+     * a freshly produced or redeployed piece. Returns the defender's shots.
+     */
+    function interceptions(owner: PlayerId, kind: UnitKind, ready: boolean) {
+      const state = field();
+      const enemy = other(owner);
+      const at = tileXY(owner, 14, 37);
+      const point = tileCenter(at.x, at.y);
+      let guard: Entity | undefined;
+      if (ready) {
+        guard = spawnEntity(state, kind, owner, point);
+        advance(state, setup + 5);
+        expect(isSetUp(state, guard)).toBe(true);
+      }
+      expect(
+        submitCommand(state, {
+          type: "launch-drone",
+          tick: state.tick,
+          playerId: enemy,
+          headquartersId: headquarters(state, enemy)!.id,
+          tileX: at.x,
+          tileY: at.y,
+        }).ok,
+      ).toBe(true);
+      const reach = DEFINITIONS[kind].range + 2 * 360;
+      const shots = new Set<number>();
+      for (let i = 0; i < 400; i++) {
+        step(state);
+        const drone = state.drones[0];
+        if (
+          !guard &&
+          drone &&
+          Math.hypot(drone.x - point.x, drone.y - point.y) <= reach
+        ) {
+          guard = spawnEntity(state, kind, owner, point);
+          if (kind === "machine-gunner")
+            expect(isSetUp(state, guard)).toBe(false);
+        }
+        for (const e of state.events)
+          if (e.type === "intercept" && e.entityId === guard?.id)
+            shots.add(e.tick);
+        if (!state.drones.length && i > 5) break;
+      }
+      expect(guard).toBeDefined();
+      return shots.size;
+    }
+
+    it.each([0, 1] as const)(
+      "a set-up gunner of player %i shoots a strike drone; an unset one holds fire",
+      (owner) => {
+        expect(interceptions(owner, "machine-gunner", true)).toBeGreaterThan(0);
+        expect(interceptions(owner, "machine-gunner", false)).toBe(0);
+        // A rifle that needs no setup still fires the moment it arrives.
+        expect(interceptions(owner, "soldier", false)).toBeGreaterThan(0);
+      },
+    );
+
+    const stations = [tileCenter(10, 7), tileCenter(28, 8)] as const;
+
+    /** A small two-station cable car over a lake, scouted by both sides. */
+    function cableCarField() {
+      const state = field();
+      state.map.terrain.fill(0);
+      state.map.cableCar = { stations: [...stations] };
+      for (let y = 6; y <= 9; y++)
+        for (let x = 11; x <= 27; x++)
+          state.map.terrain[y * state.map.width + x] = 2;
+      return state;
+    }
+
+    /**
+     * A set-up gunner of `owner` boards at its own station. Steps until it
+     * is in the cabin, so the caller can save, block the landing or wait.
+     */
+    function boarded(owner: PlayerId) {
+      const state = cableCarField();
+      const mg = spawnEntity(state, "machine-gunner", owner, stations[owner]);
+      advance(state, setup + 5);
+      expect(isSetUp(state, mg)).toBe(true);
+      expect(
+        submitCommand(state, {
+          type: "board-cable-car",
+          playerId: owner,
+          tick: state.tick,
+          station: owner,
+          entityIds: [mg.id],
+        }).ok,
+      ).toBe(true);
+      for (let i = 0; i < 300; i++) {
+        step(state);
+        if (state.cableCar?.journey?.passengers.some((p) => p.id === mg.id))
+          break;
+      }
+      expect(state.cableCar?.journey?.passengers.map((p) => p.id)).toEqual([
+        mg.id,
+      ]);
+      return { state, id: mg.id };
+    }
+
+    /**
+     * Steps until the gunner is back on the ground; returns the tick of the
+     * step that unloaded it (the tick counter has moved one past it).
+     */
+    function landed(state: GameState, id: number): number {
+      for (let i = 0; i < 400; i++) {
+        step(state);
+        if (state.entities.some((e) => e.id === id)) return state.tick - 1;
+      }
+      throw new Error("the gunner never left the cable car");
+    }
+
+    const find = (state: GameState, id: number) =>
+      state.entities.find((e) => e.id === id)!;
+
+    it.each([0, 1] as const)(
+      "a gunner of player %i sets up again after the ride, not during it",
+      (owner) => {
+        const { state, id } = boarded(owner);
+        const arrived = landed(state, id);
+        const mg = find(state, id);
+        expect(mg.movedAt).toBe(arrived);
+        expect(isSetUp(state, mg)).toBe(false);
+        advance(state, arrived + setup - 1 - state.tick);
+        expect(isSetUp(state, mg)).toBe(false);
+        advance(state, 1);
+        expect(isSetUp(state, mg)).toBe(true);
+      },
+    );
+
+    it.each([0, 1] as const)(
+      "a gunner of player %i held by a blocked landing sets up from when it gets off",
+      (owner) => {
+        const { state, id } = boarded(owner);
+        const landing = stations[owner === 0 ? 1 : 0];
+        const { tileX, tileY } = {
+          tileX: Math.floor(landing.x / TILE),
+          tileY: Math.floor(landing.y / TILE),
+        };
+        const blockers = new Set<number>();
+        for (let y = tileY - 2; y <= tileY + 2; y++)
+          for (let x = tileX - 2; x <= tileX + 2; x++)
+            if (state.map.terrain[y * state.map.width + x] !== 2)
+              blockers.add(
+                spawnEntity(state, "tank", owner, tileCenter(x, y)).id,
+              );
+        const arrivesAt = state.cableCar!.journey!.arrivesAt;
+        while (state.tick < arrivesAt + 40) step(state);
+        expect(state.entities.some((e) => e.id === id)).toBe(false);
+        state.entities = state.entities.filter((e) => !blockers.has(e.id));
+        const off = landed(state, id);
+        expect(off).toBeGreaterThanOrEqual(arrivesAt + 40);
+        expect(find(state, id).movedAt).toBe(off);
+        expect(isSetUp(state, find(state, id))).toBe(false);
+      },
+    );
+
+    it.each([0, 1] as const)(
+      "a gunner of player %i saved mid-ride continues identically after restoring",
+      (owner) => {
+        const { state, id } = boarded(owner);
+        step(state);
+        const restored = restore(serialize(state));
+        for (const game of [state, restored]) landed(game, id);
+        advance(state, setup + 5);
+        advance(restored, setup + 5);
+        expect(hashState(restored)).toBe(hashState(state));
+        expect(isSetUp(restored, find(restored, id))).toBe(true);
+      },
+    );
+
+    it("validates a riding gunner's saved setup tick like any other unit's", () => {
+      const { state, id } = boarded(0);
+      step(state);
+      const snapshot = JSON.parse(serialize(state));
+      const rider = (s: GameState) =>
+        s.cableCar!.journey!.passengers.find((e: Entity) => e.id === id)!;
+      const corrupt = (value: unknown) => () => {
+        const copy = structuredClone(snapshot);
+        rider(copy).movedAt = value as number;
+        return restore(JSON.stringify(copy));
+      };
+      expect(corrupt(snapshot.tick + 1)).toThrow();
+      expect(corrupt(-1)).toThrow();
+      expect(corrupt(1.5)).toThrow();
+      expect(corrupt("0")).toThrow();
+      // An older snapshot without the field restores, and the ride still
+      // ends with the gunner setting up from where it gets off.
+      const legacy = structuredClone(snapshot);
+      delete rider(legacy).movedAt;
+      const restored = restore(JSON.stringify(legacy));
+      expect(rider(restored).movedAt).toBe(restored.tick);
+      const arrived = landed(restored, id);
+      expect(find(restored, id).movedAt).toBe(arrived);
+    });
   });
 });

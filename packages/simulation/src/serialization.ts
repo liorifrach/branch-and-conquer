@@ -346,7 +346,9 @@ export function restore(snapshot: string): GameState {
       throw new Error("Unsupported or invalid snapshot");
     // A weapon that needs setting up (#253) stores when its unit last moved:
     // a past tick, and only on such kinds. Older snapshots have none, so the
-    // unit sets up again from the restored tick.
+    // unit sets up again from the restored tick. This loop also covers cable
+    // car passengers, who are outside `state.entities` during the ride; the
+    // unload resets the tick anyway, so a ride never counts as setting up.
     if (DEFINITIONS[entity.kind].setupTicks) {
       if (!Object.hasOwn(entity, "movedAt")) entity.movedAt = state.tick;
       else if (
