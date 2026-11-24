@@ -2,7 +2,7 @@ import type { UnitDefinition } from "@bac/shared";
 
 export const shieldedSentinelDefinition: UnitDefinition = {
   name: "Shielded Sentinel",
-  description: "Heavy combat unit with a one-use energy shield",
+  description: "Sentinel with a one-use energy shield",
   category: "unit",
   behavior: "combat",
   health: 110,
@@ -13,5 +13,8 @@ export const shieldedSentinelDefinition: UnitDefinition = {
   weapon: { class: "rifle", damage: 13, range: 3000, cooldown: 15 },
   vision: 5000,
   shield: 100,
+  // Rifles cannot bring down the Attack Helicopter: only Tanks, Turrets
+  // and dedicated anti-air answer it.
+  targets: ["ground"],
   armor: "light",
 };

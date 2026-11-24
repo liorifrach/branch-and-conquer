@@ -9,7 +9,7 @@ export function stopSelected(): void {
 
 export function selectedUnits(): Entity[] {
   return view.state.entities.filter(
-    (e) => view.selected.includes(e.id) && canMove(e.kind),
+    (e) => view.selected.includes(e.id) && !e.tunnel && canMove(e.kind),
   );
 }
 
@@ -18,6 +18,7 @@ export function selectArmy(): void {
     .filter(
       (e) =>
         e.owner === 0 &&
+        !e.tunnel &&
         canMove(e.kind) &&
         DEFINITIONS[e.kind].behavior === "combat",
     )
