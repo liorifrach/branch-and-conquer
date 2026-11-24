@@ -14,7 +14,7 @@ export class CommandPanel {
   private readonly match = new MatchPanel();
   private readonly selection: SelectionPanel;
   private readonly production: ProductionPanel;
-  private readonly controlGroups = new ControlGroupPanel();
+  private readonly controlGroups: ControlGroupPanel;
   private readonly cameraControls: CameraControls;
   constructor(
     scene: Phaser.Scene,
@@ -22,6 +22,7 @@ export class CommandPanel {
   ) {
     this.selection = new SelectionPanel(scene);
     this.production = new ProductionPanel(scene);
+    this.controlGroups = new ControlGroupPanel(camera);
     this.cameraControls = new CameraControls(camera);
   }
   update(): void {

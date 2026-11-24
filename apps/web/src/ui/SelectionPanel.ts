@@ -19,6 +19,7 @@ import { updateDroneButton } from "./drone-button";
 import { updateSellButton } from "./sell-button";
 import { updateBaseBlastButton } from "./base-blast-button";
 import { updateReturnCargoButton } from "./return-cargo-button";
+import { updateCamouflageButton } from "./camouflage-button";
 import { updateClearObstacleButton } from "./clear-obstacle-button";
 import { placingBuilding } from "../input/building";
 import { targetingAirstrike } from "../input/airstrike";
@@ -213,6 +214,7 @@ export class SelectionPanel {
     updateBuildButtons();
     updateSellButton(selected);
     updateReturnCargoButton(selected);
+    updateCamouflageButton(selected);
     updateClearObstacleButton(selected);
     const onlyHqSelected =
       selected.length === 1 && first?.kind === "headquarters";
