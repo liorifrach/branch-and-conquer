@@ -42,6 +42,10 @@ export function spawnEntity(
     repair: null,
     nextRepairTick: 0,
     nextHealTick: 0,
+    camouflagedUntil: 0,
+    camouflageProgress: 0,
+    lastAttackerId: null,
+    lastAttackedTick: -1,
     clearProgress: 0,
   };
   state.entities.push(entity);
@@ -60,6 +64,8 @@ export function applyDamage(
   amount: number,
   observer?: DamageObserver,
 ): void {
+  // Any hit gives a camouflaged unit away (#321).
+  if (amount > 0) entity.camouflagedUntil = 0;
   const absorbed = Math.min(entity.shield, amount);
   entity.shield -= absorbed;
   entity.health -= amount - absorbed;
@@ -93,7 +99,7 @@ export function escortTarget(state: GameState, owner: PlayerId, id: unknown) {
 
 export function closestDeposit(state: GameState, position: Point) {
   return state.map.deposits
-    .filter((d) => d.amount > 0)
+    .filter((d) => d.amount > 0 && !d.salvage)
     .sort(
       (a, b) => distance(a, position) - distance(b, position) || a.id - b.id,
     )[0];
