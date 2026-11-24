@@ -4,6 +4,7 @@ import { REPLAY_SPEEDS } from "../replay/playback";
 import { matchRecorder } from "../replay/record";
 import { $ } from "./dom";
 import { formatMatchTime } from "./match-summary";
+import { showResult } from "./result-screen";
 
 /** Whether the slider is being dragged, so the clock does not fight the hand. */
 let dragging = false;
@@ -41,12 +42,18 @@ export function bindReplay(battle: BattleScene): void {
     if (!battle.startReplay()) return;
     $("result-screen").hidden = true;
     sidebar.inert = true;
+    // Show the controls before moving focus to them: a hidden element
+    // cannot take focus.
+    updateReplayUi();
     $("replay-toggle").focus();
   });
   const close = () => {
     if (!view.replay) return;
     battle.stopReplay();
     sidebar.inert = false;
+    // Show the result card and its button now, then give the button focus.
+    showResult(view.state);
+    updateReplayUi();
     watch.focus();
   };
   $("replay-close").addEventListener("click", close);
@@ -94,8 +101,9 @@ export function updateReplayUi(): void {
   if (!replay) return;
   const seek = $<HTMLInputElement>("replay-seek");
   if (seek.max !== String(replay.length)) seek.max = String(replay.length);
-  if (!dragging && document.activeElement !== seek)
-    seek.value = String(replay.seekTarget ?? replay.tick);
+  // The slider follows playback, also while it keeps keyboard focus; only a
+  // drag in progress holds it where the hand put it.
+  if (!dragging) seek.value = String(replay.seekTarget ?? replay.tick);
   if (!dragging)
     $("replay-time").textContent =
       `${formatMatchTime(replay.tick)} / ${formatMatchTime(replay.length)}`;

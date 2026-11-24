@@ -41,24 +41,27 @@ test("a finished match can be watched again, paused, sped up and sought", async 
   page.on("pageerror", (error) => errors.push(error.message));
   const end = await finishedMatch(page);
   const finalState = await liveState(page);
-  await expect(
-    page.getByRole("button", { name: "Watch replay" }),
-  ).toBeVisible();
+  const watch = page.getByRole("button", { name: "Watch replay" });
+  const toggle = page.locator("#replay-toggle");
+  const seek = page.locator("#replay-seek");
+  await expect(watch).toBeVisible();
   await page.screenshot({
     path: info.outputPath("result-card-watch-replay.png"),
   });
 
   // The result card offers the replay; opening it hides the card and the
-  // command panel, and shows the controls at the start of the match.
-  await page.getByRole("button", { name: "Watch replay" }).click();
+  // command panel, shows the controls and puts focus on them.
+  await watch.click();
   await expect(page.locator("#result-screen")).toBeHidden();
   await expect(page.locator("#replay-bar")).toBeVisible();
-  await expect(page.locator("#replay-time")).toHaveText(
-    `00:00 / ${clock(end)}`,
-  );
-  // It starts playing at once, so a few ticks may have passed.
-  expect(await replayTick(page)).toBeLessThan(100);
+  await expect(toggle).toBeFocused();
   await expect(page.locator(".sidebar")).toHaveJSProperty("inert", true);
+
+  // It starts playing at once, so how far it has got depends on the machine.
+  // Only check that it keeps going; exact clocks below wait for a pause.
+  await expect.poll(() => replayTick(page)).toBeGreaterThan(0);
+  const playing = await replayTick(page);
+  await expect.poll(() => replayTick(page)).toBeGreaterThan(playing);
 
   // Watching cannot give an order: the same order the player gave is refused.
   const refused = await page.evaluate(async () => {
@@ -72,13 +75,67 @@ test("a finished match can be watched again, paused, sped up and sought", async 
   });
   expect(refused).toBe(false);
 
-  // Pause, step exact ticks, change the speed.
-  await page.locator("#replay-toggle").click();
-  await expect(page.locator("#replay-toggle")).toContainText("Play");
+  // Pause, go back to the start explicitly, then step exact ticks.
+  await toggle.click();
+  await expect(toggle).toContainText("Play");
+  await seek.fill("0");
+  await expect.poll(() => replayTick(page), SEEK).toBe(0);
+  await expect(page.locator("#replay-time")).toHaveText(
+    `00:00 / ${clock(end)}`,
+  );
   await page.evaluate(() => window.__BAC__!.advance(600));
+  expect(await replayTick(page)).toBe(600);
   await expect(page.locator("#replay-time")).toHaveText(
     `${clock(600)} / ${clock(end)}`,
   );
+
+  // A dialog that pauses the match holds the replay while it is open, and
+  // leaves it as the player had it. First while the replay is paused...
+  const helpDialog = page.locator("#help-dialog");
+  await page.locator("#help").click();
+  await expect(helpDialog).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await replayTick(page)).toBe(600);
+  await page.getByRole("button", { name: "Close field manual" }).click();
+  await expect(helpDialog).toBeHidden();
+  await expect(toggle).toContainText("Play");
+  await page.waitForTimeout(500);
+  expect(await replayTick(page)).toBe(600);
+
+  // ...then while it is playing: it stands still behind the dialog and carries
+  // on when the dialog closes.
+  await toggle.click();
+  await expect(toggle).toContainText("Pause");
+  await page.locator("#help").click();
+  await expect(helpDialog).toBeVisible();
+  const held = await replayTick(page);
+  await page.waitForTimeout(700);
+  expect(await replayTick(page)).toBe(held);
+  await page.getByRole("button", { name: "Close field manual" }).click();
+  await expect(helpDialog).toBeHidden();
+  await expect(toggle).toContainText("Pause");
+  await expect.poll(() => replayTick(page)).toBeGreaterThan(held);
+  await toggle.click();
+  await expect(toggle).toContainText("Play");
+
+  // The slider follows playback even while it keeps keyboard focus: seek,
+  // keep the slider focused, resume with Space and watch the value move.
+  await seek.fill("300");
+  await expect.poll(() => replayTick(page), SEEK).toBe(300);
+  await expect(seek).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(toggle).toContainText("Pause");
+  await expect
+    .poll(async () => {
+      const value = Number(await seek.inputValue());
+      const tick = await replayTick(page);
+      return tick > 330 && value > 300 && Math.abs(tick - value) < 100;
+    })
+    .toBe(true);
+  await toggle.click();
+  await expect(toggle).toContainText("Play");
+
+  // Change the speed.
   await page.locator('[data-replay-speed="4"]').click();
   await expect(page.locator('[data-replay-speed="4"]')).toHaveAttribute(
     "aria-pressed",
@@ -92,19 +149,19 @@ test("a finished match can be watched again, paused, sped up and sought", async 
 
   // Seeking forward, then back, lands on the asked tick.
   const middle = Math.floor(end / 2);
-  await page.locator("#replay-seek").fill(String(middle));
+  await seek.fill(String(middle));
   await expect.poll(() => replayTick(page), SEEK).toBe(middle);
   await expect(page.locator("#replay-time")).toHaveText(
     `${clock(middle)} / ${clock(end)}`,
   );
-  await page.locator("#replay-seek").fill("300");
+  await seek.fill("300");
   await expect.poll(() => replayTick(page), SEEK).toBe(300);
   await expect(page.locator("#replay-time")).toHaveText(
     `${clock(300)} / ${clock(end)}`,
   );
 
   // Seeking to the end ends in exactly the state the match ended in.
-  await page.locator("#replay-seek").fill(String(end));
+  await seek.fill(String(end));
   await expect(page.locator("#replay-status")).toContainText(
     "matches the recorded match",
     SEEK,
@@ -113,19 +170,23 @@ test("a finished match can be watched again, paused, sped up and sought", async 
   expect(await liveState(page)).toBe(finalState);
   await expect(page.locator("#result-screen")).toBeHidden();
 
-  // Back to results shows the finished match again, unchanged.
+  // Back to results shows the finished match again, unchanged, with focus on
+  // the button that opened the replay.
   await page.locator("#replay-close").click();
   await expect(page.locator("#replay-bar")).toBeHidden();
   await expect(page.locator("#result-screen")).toBeVisible();
   await expect(page.locator(".sidebar")).toHaveJSProperty("inert", false);
+  await expect(watch).toBeFocused();
   expect(await liveState(page)).toBe(finalState);
 
-  // Escape closes a replay too.
-  await page.getByRole("button", { name: "Watch replay" }).click();
+  // Escape closes a replay too, with the same focus.
+  await watch.click();
   await expect(page.locator("#replay-bar")).toBeVisible();
+  await expect(toggle).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.locator("#replay-bar")).toBeHidden();
   await expect(page.locator("#result-screen")).toBeVisible();
+  await expect(watch).toBeFocused();
 
   // A new match starts normally and has nothing to watch until it ends.
   await page.getByRole("button", { name: /Play again/ }).click();

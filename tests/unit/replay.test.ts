@@ -282,8 +282,14 @@ describe("the replayer", () => {
 describe("watching a replay through the match loop", () => {
   let loop: MatchLoop;
   let playback: ReplayPlayback;
+  /** Whether a modal dialog such as the Field manual is open. */
+  let dialogOpen = false;
   beforeEach(() => {
-    vi.stubGlobal("document", { hidden: false });
+    dialogOpen = false;
+    vi.stubGlobal("document", {
+      hidden: false,
+      querySelector: () => (dialogOpen ? {} : null),
+    });
     view.state = createGame();
     view.started = true;
     loop = new MatchLoop();
@@ -350,6 +356,44 @@ describe("watching a replay through the match loop", () => {
     const stoppedAt = playback.tick;
     loop.advance(250);
     expect(playback.tick).toBe(stoppedAt);
+  });
+
+  test("holds still while a pausing dialog is open and carries on when it closes", () => {
+    loop.advance(250);
+    const before = playback.tick;
+    expect(before).toBe(5);
+    dialogOpen = true;
+    for (let i = 0; i < 4; i++) loop.advance(250);
+    expect(playback.tick).toBe(before);
+    // The player did not pause it; the dialog only held the clock.
+    expect(playback.paused).toBe(false);
+    dialogOpen = false;
+    loop.advance(250);
+    expect(playback.tick).toBe(before + 5);
+  });
+
+  test("a replay the player paused stays paused after a dialog closes", () => {
+    playback.paused = true;
+    dialogOpen = true;
+    loop.advance(250);
+    dialogOpen = false;
+    loop.advance(250);
+    expect(playback.tick).toBe(0);
+    expect(playback.paused).toBe(true);
+    playback.paused = false;
+    loop.advance(250);
+    expect(playback.tick).toBe(5);
+  });
+
+  test("a jump waits for an open dialog, then finishes", () => {
+    playback.seek(300);
+    dialogOpen = true;
+    for (let i = 0; i < 3; i++) loop.advance(250);
+    expect(playback.tick).toBe(0);
+    expect(playback.seeking).toBe(true);
+    dialogOpen = false;
+    run(() => !playback.seeking);
+    expect(playback.tick).toBe(300);
   });
 
   test("tells the view when it jumps to another state", () => {

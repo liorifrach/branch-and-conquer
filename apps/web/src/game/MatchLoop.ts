@@ -26,6 +26,9 @@ import { matchRecorder } from "../replay/record";
 
 /** Largest synthetic advance in one call: ten minutes of game time. */
 export const MAX_STEP_TICKS = 10 * 60 * TICKS_PER_SECOND;
+/** Whether a modal dialog is open; those pause the match while they are. */
+const pausingDialogOpen = (): boolean =>
+  document.querySelector("dialog[open]") !== null;
 /** Longest a frame spends jumping through a replay before drawing again. */
 const SEEK_BUDGET_MS = 40;
 
@@ -58,7 +61,7 @@ export class MatchLoop {
   onReplayJump: (() => void) | null = null;
   get interpolation(): number {
     const frozen = view.replay
-      ? view.replay.paused || view.replay.seeking
+      ? view.replay.paused || view.replay.seeking || pausingDialogOpen()
       : view.paused;
     if (frozen || view.state.outcome !== "playing" || this.holding) return 1;
     return this.accumulator / (1000 / TICKS_PER_SECOND);
@@ -157,7 +160,10 @@ export class MatchLoop {
    * feed, alerts and effects behave as in the match.
    */
   private advanceReplay(replay: ReplayPlayback, delta: number): void {
-    if (document.hidden) {
+    if (document.hidden || pausingDialogOpen()) {
+      // A dialog that pauses the match (Field manual, Settings, Almanac) holds
+      // the replay too; it carries on from the same tick when the dialog closes,
+      // and whether the replay was paused is left as the player set it.
       this.accumulator = 0;
       return;
     }
