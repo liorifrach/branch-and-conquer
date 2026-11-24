@@ -13,6 +13,7 @@ import {
 } from "@bac/content";
 import { headquarters } from "../entities";
 import { tileOf } from "../buildings/occupancy";
+import { isExplored } from "./vision";
 
 /** Each player's headquarters tile, or undefined when either is missing. */
 function hqTiles(
@@ -258,6 +259,21 @@ export function depositOpenTo(
     Math.floor(deposit.y / TILE),
   );
   return holder === null || holder === owner;
+}
+
+/** Plan and admit orders from permanent exploration, not hidden ownership. */
+export function depositKnownOpenTo(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+  deposit: Readonly<Point>,
+  rules: TerritoryRules = TERRITORY,
+): boolean {
+  const x = Math.floor(deposit.x / TILE),
+    y = Math.floor(deposit.y / TILE);
+  return (
+    !isExplored(state, owner, x, y) ||
+    depositOpenTo(state, owner, deposit, rules)
+  );
 }
 
 /**

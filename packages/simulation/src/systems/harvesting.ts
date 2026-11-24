@@ -12,7 +12,7 @@ import { setOrder } from "../orders";
 import { distance } from "../geometry";
 import { move } from "./movement";
 import { deliverCargo } from "./crystal-delivery";
-import { depositOpenTo } from "./territory";
+import { depositKnownOpenTo, depositOpenTo } from "./territory";
 
 export function harvesting(
   state: GameState,
@@ -33,9 +33,10 @@ export function harvesting(
     setOrder(entity, { type: "harvest", depositId: order.depositId });
     return;
   }
-  // A deposit on enemy territory is closed (#365): drop it and find another.
+  // Unseen ownership cannot steer a remote route. Once explored, avoid enemy
+  // ground; the real pickup rule below still applies before discovery.
   const open = (d: (typeof state.map.deposits)[number]) =>
-    d.amount > 0 && depositOpenTo(state, entity.owner, d, territory);
+    d.amount > 0 && depositKnownOpenTo(state, entity.owner, d, territory);
   let deposit = state.map.deposits.find(
     (d) => d.id === order.depositId && open(d),
   );
@@ -55,6 +56,10 @@ export function harvesting(
   if (!deposit) return;
   if (distance(entity, deposit) <= 1000) {
     entity.path = [];
+    if (!depositOpenTo(state, entity.owner, deposit, territory)) {
+      entity.harvestProgress = 0;
+      return;
+    }
     entity.harvestProgress++;
     if (entity.harvestProgress >= HARVEST_TICKS) {
       const amount = Math.min(

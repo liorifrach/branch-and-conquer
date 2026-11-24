@@ -17,6 +17,8 @@ import {
   isExplored,
   observe,
   other,
+  availableCredits,
+  commandCost,
   productionPrice,
   protectedTunnel,
   vantageOwner,
@@ -251,8 +253,22 @@ function normalCommands(
   // (one construction at a time).
   const portFirst =
     navy.saving || navy.commands.some((c) => c.type === "build");
+  const remainingCredits =
+    availableCredits(seen, playerId) -
+    result.reduce(
+      (spent, command) => spent + commandCost(seen, command, playerId),
+      0,
+    );
   result.push(
-    ...frontierPlan(seen, playerId, hq, units, fighters.length, portFirst),
+    ...frontierPlan(
+      seen,
+      playerId,
+      hq,
+      units,
+      fighters.length,
+      portFirst,
+      remainingCredits,
+    ),
   );
   const threat = threatenedAsset(hq, harvesters, enemies);
   const defense = threat && planDefense(threat, fighters, playerId, state.tick);

@@ -40,7 +40,7 @@ import { sameBattlefield } from "../layers";
 import { protectedTunnel } from "../tunnels/protection";
 import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
-import { depositOpenTo } from "../systems/territory";
+import { depositKnownOpenTo } from "../systems/territory";
 import {
   countCableCarPassengers,
   validateCableCarBoarding,
@@ -332,7 +332,7 @@ export function validateCommand(
     };
   if (
     c.type === "harvest" &&
-    !depositOpenTo(
+    !depositKnownOpenTo(
       state,
       c.playerId,
       state.map.deposits.find((d) => d.id === c.depositId)!,

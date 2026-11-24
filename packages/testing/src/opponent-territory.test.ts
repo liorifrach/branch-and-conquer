@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BATTLEFIELDS, DEFINITIONS, tileCenter } from "@bac/content";
-import type { GameState } from "@bac/shared";
+import type { GameState, PlayerId } from "@bac/shared";
 import { SkirmishOpponent } from "@bac/computer-ai";
 import {
   createGame,
@@ -20,10 +20,10 @@ import { ownCorridor } from "./territory-helpers";
  */
 
 /** Only both headquarters remain; red has explored the whole map. */
-function battlefield(): GameState {
+function battlefield(owner: PlayerId = 1): GameState {
   const state = createGame();
   state.entities = state.entities.filter((e) => e.kind === "headquarters");
-  state.explored[1].fill(1);
+  state.explored[owner].fill(1);
   return state;
 }
 
@@ -60,29 +60,31 @@ describe("the opponent and territory", () => {
 
 describe("the opponent's forward Turrets", () => {
   /** Red stands ready: army, Harvesters, surplus credits, a corridor to deposit 8. */
-  function ready(): GameState {
-    const state = battlefield();
+  function ready(owner: PlayerId = 1): GameState {
+    const state = battlefield(owner);
     state.tick = 3000;
-    state.players[1].credits = 2000;
-    const [rx, ry] = BATTLEFIELDS["verdant-divide"].rally[1];
+    state.players[owner].credits = 2000;
+    const [rx, ry] = BATTLEFIELDS["verdant-divide"].rally[owner];
     for (let i = 0; i < 5; i++)
       spawnEntity(
         state,
         "soldier",
-        1,
+        owner,
         tileCenter(rx - 1 - (i % 3), ry + 1 + Math.floor(i / 3)),
       );
     for (let i = 0; i < 2; i++)
-      spawnEntity(state, "harvester", 1, tileCenter(rx + 1, ry + i));
-    const deposit = state.map.deposits.find((d) => d.id === 8)!;
+      spawnEntity(state, "harvester", owner, tileCenter(rx + 1, ry + i));
+    const deposit = state.map.deposits.find(
+      (d) => d.id === (owner === 1 ? 8 : 7),
+    )!;
     const dx = Math.floor(deposit.x / 1000),
       dy = Math.floor(deposit.y / 1000);
-    ownCorridor(state, 1, dx, dy);
+    ownCorridor(state, owner, dx, dy);
     // As presence would leave it: red ground within 3 tiles of the deposit.
     for (let y = dy - 3; y <= dy + 3; y++)
       for (let x = dx - 3; x <= dx + 3; x++)
         if ((x - dx) ** 2 + (y - dy) ** 2 <= 9 && isOwnable(state, x, y))
-          state.territory!.owner[y * state.map.width + x] = 1;
+          state.territory!.owner[y * state.map.width + x] = owner;
     return state;
   }
 
@@ -171,6 +173,36 @@ describe("the opponent's forward Turrets", () => {
     state.territory!.owner[cut.y * state.map.width + cut.x] = -1;
     expect(plan(state)).toEqual([]);
   });
+
+  it.each([0, 1] as const)(
+    "player %i reserves its helicopter before a forward Turret",
+    (owner) => {
+      for (const [credits, expectTurret] of [
+        [570, false],
+        [1119, false],
+        [1120, true],
+      ] as const) {
+        const state = ready(owner);
+        state.players[owner].credits = credits;
+        const [rx, ry] = BATTLEFIELDS["verdant-divide"].rally[owner];
+        spawnEntity(state, "aircraft", owner === 0 ? 1 : 0, tileCenter(rx, ry));
+        state.difficulty = "normal";
+        const commands = new SkirmishOpponent().commands(state, owner);
+        expect(
+          commands.some((c) => c.type === "produce" && c.kind === "aircraft"),
+        ).toBe(true);
+        expect(
+          commands.some(
+            (c) => c.type === "build" && c.buildingKind === "turret",
+          ),
+        ).toBe(expectTurret);
+        for (const command of commands)
+          expect(submitCommand(state, command), command.type).toEqual({
+            ok: true,
+          });
+      }
+    },
+  );
 });
 
 describe("the opponent's forward Turret and its Port", () => {

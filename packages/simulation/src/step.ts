@@ -63,10 +63,10 @@ export function step(
   if (state.tunnels.length) maintainTunnels(state);
   resolveCableCar(state);
   resolveSupplyDrops(state);
-  if (state.tick % territory.updateIntervalTicks === 0)
-    updateTerritory(state, territory);
   revealVision(state);
   resolveBaseBlasts(state, observer);
+  if (state.tick % territory.updateIntervalTicks === 0)
+    updateTerritory(state, territory);
   recordSurvivalUnits(state);
   protectSurvivalHeadquarters(state);
   resolveOutcome(state);
