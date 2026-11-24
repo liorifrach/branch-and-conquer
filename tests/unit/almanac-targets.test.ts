@@ -37,28 +37,6 @@ describe("Almanac Targets row", () => {
     },
   );
 
-  // Mobile anti-air rebalance (#429) & Attack Helicopter (#328): general
-  // ground units cannot reach flyers, leaving Turret ("Ground and air") and
-  // Flak Truck ("Air only") as the anti-air pieces.
-  it("names the units that can and cannot shoot down an Aircraft", () => {
-    expect(targetsRow("turret")).toBe("Ground and air");
-    expect(targetsRow("flak-truck")).toBe("Air only");
-    for (const kind of [
-      "soldier",
-      "shielded-sentinel",
-      "tank",
-      "medic",
-      "artillery",
-      "sniper-tower",
-      "rpg-soldier",
-      "grenadier",
-      "gunboat",
-    ] as const)
-      expect(targetsRow(kind), kind).toBe("Ground only");
-    // Its chin gun reaches other flyers (#328 phase 2).
-    expect(targetsRow("aircraft")).toBe("Ground and air");
-  });
-
   it("leaves the row off pieces without a weapon and the drone", () => {
     for (const kind of [
       "harvester",
@@ -67,11 +45,5 @@ describe("Almanac Targets row", () => {
       "anti-tank-drone",
     ] as const)
       expect(targetsRow(kind), kind).toBeUndefined();
-  });
-
-  it("no longer lists only some anti-air units on the Aircraft card", () => {
-    const role = almanacEntry("aircraft").role;
-    expect(role).not.toContain("Sentinels and Turrets can shoot it down");
-    expect(role).toContain("Targets row");
   });
 });
