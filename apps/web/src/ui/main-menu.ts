@@ -21,6 +21,7 @@ import { bindFullscreen, fullscreenButton } from "./fullscreen";
 import { openPausingDialog } from "./settings-dialog";
 import { bindAlmanac } from "./almanac";
 import { startScreenBrand } from "./brand-logo";
+import { bindSavedGame, refreshContinue } from "./saved-game-ui";
 
 /** The title screen shown on load and when returning from a match. */
 export function mainMenu(): string {
@@ -49,6 +50,7 @@ export function mainMenu(): string {
           </div>
         </div>
         <nav class="menu-actions" aria-label="Main menu">
+          <button id="continue-game" class="secondary-button" hidden>Continue saved match<small id="continue-summary"></small></button><p id="continue-note" class="continue-note" role="status" aria-live="polite"></p>
           <button id="start" class="primary-button" disabled>Start skirmish <span>↗</span></button>
           <button id="start-survival" class="secondary-button" disabled title="Hold your base against three scheduled enemy waves.">Survival · 3 waves</button>
           <button id="start-tutorial" class="secondary-button tutorial-button" disabled>New here? Play the tutorial</button>
@@ -136,6 +138,7 @@ export function bindMainMenu(battle: BattleScene): void {
   const toMenu = () => returnToMenu(battle);
   $("pause-menu").addEventListener("click", toMenu);
   $("result-menu").addEventListener("click", toMenu);
+  bindSavedGame(battle, toMenu);
 }
 
 /** Discards the current match and shows the title screen again. */
@@ -152,5 +155,6 @@ export function returnToMenu(battle: BattleScene): void {
       String(button.dataset.difficulty === view.state.difficulty),
     );
   $("start-screen").hidden = false;
+  refreshContinue();
   $("start").focus();
 }
