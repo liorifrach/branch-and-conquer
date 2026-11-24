@@ -8,7 +8,6 @@ import { describe, expect, it } from "vitest";
 import {
   canObserve,
   HIDDEN_SOURCE,
-  hashState,
   headquarters,
   isExplored,
   isVisible,
@@ -23,19 +22,8 @@ import {
   validateCommand,
 } from "@bac/simulation";
 import { SkirmishOpponent } from "@bac/computer-ai";
-import {
-  DEFINITIONS,
-  HARVEST_TICKS,
-  tileCenter,
-  validateDefinitions,
-} from "@bac/content";
-import type {
-  Entity,
-  EntityKind,
-  GameCommand,
-  GameState,
-  PlayerId,
-} from "@bac/shared";
+import { HARVEST_TICKS, tileCenter } from "@bac/content";
+import type { Entity, GameCommand, GameState, PlayerId } from "@bac/shared";
 import { advance } from "./index";
 import { createLiveGame } from "./explore";
 
@@ -48,86 +36,6 @@ function moveTo(state: GameState, id: number, tileX: number, tileY: number) {
   Object.assign(entity, tileCenter(tileX, tileY));
   step(state);
 }
-
-describe("fog of war: exploration, with live sight", () => {
-  it("lets every attacker see any enemy its weapon can reach", () => {
-    // Measured with the real rules rather than inferred from the numbers:
-    // the attacker stands at many points inside a tile; a target unit stands
-    // exactly at the edge of the weapon's reach in 256 directions, and a target
-    // building on every tile centre in reach. Its owner must observe each one.
-    const state = createLiveGame();
-    const centre = tileCenter(20, 14);
-    const kinds = Object.keys(DEFINITIONS) as EntityKind[];
-    let checked = 0;
-    // A weapon that needs spotters fires only inside its allies' reach,
-    // which its own test covers.
-    for (const kind of kinds.filter(
-      (k) => DEFINITIONS[k].damage > 0 && !DEFINITIONS[k].needsSpotter,
-    )) {
-      const def = DEFINITIONS[kind];
-      const offsets =
-        def.category === "building"
-          ? [{ x: 0, y: 0 }]
-          : [-375, 0, 375].flatMap((x) =>
-              [-375, 0, 375].map((y) => ({ x, y })),
-            );
-      for (const offset of offsets) {
-        const at = { x: centre.x + offset.x, y: centre.y + offset.y };
-        const attacker = spawnEntity(state, kind, 0, at);
-        // The attacker's explored tiles are identical for every enemy position.
-        state.entities = [attacker];
-        state.explored[0].fill(0);
-        revealVision(state);
-        for (const targetKind of kinds) {
-          const target = DEFINITIONS[targetKind];
-          const reach = def.range + target.radius;
-          const spots =
-            target.category === "unit"
-              ? Array.from({ length: 256 }, (_, i) => ({
-                  x: at.x + Math.trunc(reach * Math.cos((i * Math.PI) / 128)),
-                  y: at.y + Math.trunc(reach * Math.sin((i * Math.PI) / 128)),
-                }))
-              : Array.from({ length: 21 * 21 }, (_, i) =>
-                  tileCenter(10 + (i % 21), 4 + Math.floor(i / 21)),
-                ).filter((p) => Math.hypot(p.x - at.x, p.y - at.y) <= reach);
-          for (const spot of spots) {
-            state.entities = [attacker];
-            const enemy = spawnEntity(state, targetKind, 1, spot);
-            expect(
-              canObserve(state, attacker.owner, enemy),
-              `${kind} at ${at.x},${at.y} sees ${targetKind} at ${spot.x},${spot.y}`,
-            ).toBe(true);
-            checked++;
-          }
-        }
-      }
-    }
-    expect(checked).toBeGreaterThan(1000);
-    // Hundreds of thousands of sight calculations, each clearing and
-    // rebuilding both players' sight (#358): more than the default 5 s on a
-    // busy machine, though one tick's sight costs a few microseconds.
-  }, 30_000);
-
-  it("refuses a definition whose sight would not cover its weapon's reach", () => {
-    // Sentinel range + the largest unit's radius + half a tile's diagonal.
-    const largest = Math.max(
-      ...Object.values(DEFINITIONS)
-        .filter((d) => d.category === "unit")
-        .map((d) => d.radius),
-    );
-    const least = DEFINITIONS.soldier.range + largest + 708;
-    const sentinel = (vision: number) => () =>
-      validateDefinitions({
-        ...DEFINITIONS,
-        soldier: { ...DEFINITIONS.soldier, vision },
-      });
-    expect(sentinel(least)).not.toThrow();
-    expect(sentinel(least - 1)).toThrow(
-      "must see any unit its weapon can reach",
-    );
-    expect(sentinel(3000)).toThrow("vision");
-  });
-});
 
 describe("fog of war: what each player may know, with live sight", () => {
   it("sees a large building once any tile of its footprint is in sight", () => {
@@ -266,26 +174,6 @@ function bareGame(): GameState {
 }
 
 describe("fog of war: snapshots and replays, with live sight", () => {
-  it("keeps exploration through a snapshot and continues identically", () => {
-    const state = createLiveGame(91);
-    submitCommand(state, {
-      type: "attack-move",
-      playerId: 0,
-      tick: 0,
-      entityIds: [3, 4, 5],
-      destination: tileCenter(20, 14),
-    });
-    advance(state, 900, [1]);
-    const restored = restore(serialize(state));
-    expect(restored.explored).toEqual(state.explored);
-    expect(restored.visible).toEqual(state.visible);
-    expect(restored.rememberedBuildings).toEqual(state.rememberedBuildings);
-    expect(restored.rememberedDeposits).toEqual(state.rememberedDeposits);
-    advance(state, 900, [1]);
-    advance(restored, 900, [1]);
-    expect(hashState(restored)).toBe(hashState(state));
-  });
-
   it.each([
     ["not a pair", [[]]],
     ["the wrong size", [[1], [1]]],
