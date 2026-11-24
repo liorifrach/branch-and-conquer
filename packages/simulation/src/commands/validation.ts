@@ -1,3 +1,4 @@
+import { availableInMode } from "@bac/content";
 import { orderTargetCheck } from "../target-rules";
 import {
   TILE,
@@ -12,24 +13,27 @@ import {
   POPULATION_LIMIT,
   QUEUE_LIMIT,
   isDroneTarget,
+  isHarvester,
   isUnitKind,
   producerKindOf,
 } from "@bac/content";
 import { validateRally } from "./rally";
 import { isProducer, queuedUnits } from "./producers";
 import { availableCredits } from "./available-credits";
+import { productionPrice } from "../production-price";
 import { validateMine } from "../systems/mines";
 import { validateTrench } from "../systems/trenches";
 import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
 import { baseBlastAvailability } from "../systems/base-blast";
 import { droneAvailability, droneTargetExplored } from "../systems/drones";
+import { reconAvailability, validRoute } from "../systems/recon";
 import { escortTarget } from "../entities";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
 import { canTarget } from "../targeting";
 import { repairCheck } from "../buildings/repair";
-import { canObserve } from "../observation";
+import { canObserve, pointExplored } from "../observation";
 import { researchCheck } from "../research";
 import { validateSell } from "./sell";
 import { tunnelQuote } from "../tunnels/construction";
@@ -38,6 +42,8 @@ import { sameBattlefield } from "../layers";
 import { protectedTunnel } from "../tunnels/protection";
 import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
+import { validateCamouflage } from "../systems/camouflage";
+import { depositKnownOpenTo } from "../systems/territory";
 import {
   countCableCarPassengers,
   validateCableCarBoarding,
@@ -61,6 +67,7 @@ export function validateCommand(
     "dig-trench": ["sentinelId", "tileX", "tileY"],
     airstrike: ["headquartersId", "tileX", "tileY"],
     "launch-drone": ["headquartersId", "tileX", "tileY"],
+    "launch-recon": ["headquartersId", "route"],
     research: ["headquartersId", "upgrade"],
     "base-blast": ["headquartersId"],
     cancel: ["headquartersId", "productionId"],
@@ -78,6 +85,7 @@ export function validateCommand(
     "return-cargo": ["harvesterId"],
     stop: ["entityIds"],
     sell: ["entityIds"],
+    camouflage: ["entityIds"],
     "board-cable-car": ["entityIds", "station"],
   };
   const requiredFields: Record<string, string[]> = {
@@ -115,6 +123,14 @@ export function validateCommand(
       return { ok: false, reason: "Choose a tile inside the battlefield." };
     return airstrikeAvailability(state, c.playerId, c.headquartersId);
   }
+  if (c.type === "launch-recon") {
+    if (!validRoute(state, c.route))
+      return {
+        ok: false,
+        reason: "Choose two to four waypoints inside the battlefield.",
+      };
+    return reconAvailability(state, c.playerId, c.headquartersId);
+  }
   if (c.type === "launch-drone") {
     if (!validStrikeTile(state, c.tileX, c.tileY))
       return { ok: false, reason: "Choose a tile inside the battlefield." };
@@ -145,6 +161,8 @@ export function validateCommand(
   if (c.type === "dig-trench")
     return validateTrench(state, c.playerId, c.sentinelId, c.tileX, c.tileY);
   if (c.type === "sell") return validateSell(state, c.playerId, c.entityIds);
+  if (c.type === "camouflage")
+    return validateCamouflage(state, c.playerId, c.entityIds);
   if (c.type === "board-cable-car")
     return validateCableCarBoarding(state, c.playerId, c.station, c.entityIds);
   if (c.type === "return-cargo") {
@@ -180,6 +198,11 @@ export function validateCommand(
         : { ok: false, reason: "Production queue is empty." };
     }
     if (!isUnitKind(c.kind)) return { ok: false, reason: "Unknown unit type." };
+    if (!availableInMode(c.kind, state.mode))
+      return {
+        ok: false,
+        reason: "This unit is unavailable in Naval Warfare.",
+      };
     if (producerKindOf(c.kind) !== hq.kind)
       return {
         ok: false,
@@ -196,7 +219,14 @@ export function validateCommand(
     );
     if (hq.queue.length + pendingHere.length >= QUEUE_LIMIT)
       return { ok: false, reason: "Production queue is full." };
-    if (availableCredits(state, c.playerId) < DEFINITIONS[c.kind].cost)
+    // Earlier harvest orders still waiting to apply raise this one's price.
+    const pendingHarvests = pending.filter(
+      (cmd) => cmd.type === "produce" && isHarvester(cmd.kind),
+    ).length;
+    if (
+      availableCredits(state, c.playerId) <
+      productionPrice(state, c.playerId, c.kind, pendingHarvests)
+    )
       return { ok: false, reason: "Not enough credits." };
     if (
       state.entities.filter((e) => e.owner === c.playerId && isUnit(e)).length +
@@ -311,15 +341,32 @@ export function validateCommand(
     if (target && units.some((e) => !sameBattlefield(e!, target)))
       return { ok: false, reason: "That target is underground." };
   }
-  if (
-    c.type === "harvest" &&
-    (units.some((e) => DEFINITIONS[e!.kind].behavior !== "harvest") ||
-      !state.map.deposits.some((d) => d.id === c.depositId && d.amount > 0))
-  )
-    return {
-      ok: false,
-      reason: "Choose a harvester and an active resource deposit.",
-    };
+  if (c.type === "harvest") {
+    const player = c.playerId;
+    if (
+      units.some((e) => DEFINITIONS[e!.kind].behavior !== "harvest") ||
+      !state.map.deposits.some(
+        (d) =>
+          d.id === c.depositId &&
+          d.amount > 0 &&
+          // A salvage pile exists only where the player has explored, so an
+          // order on a hidden pile is refused like a missing deposit.
+          (!d.salvage || pointExplored(state, player, d)),
+      )
+    )
+      return {
+        ok: false,
+        reason: "Choose a harvester and an active resource deposit.",
+      };
+    if (
+      !depositKnownOpenTo(
+        state,
+        player,
+        state.map.deposits.find((d) => d.id === c.depositId)!,
+      )
+    )
+      return { ok: false, reason: "That deposit is in enemy territory." };
+  }
   return { ok: true };
 }
 
