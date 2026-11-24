@@ -88,7 +88,10 @@
   overflow: hidden;
 }
 /* The full instruction for a cut-off hint, below the bar while the hint is
-   hovered, focused or tapped (#466). A copy for the eye only. */
+   hovered, tapped or focused from the keyboard (#466). A copy for the eye
+   only. Keyboard focus only (:focus-visible): the battlefield canvas doesn't
+   take focus, so a hint focused by a mouse click would otherwise keep the
+   copy open over the map until the next Tab. */
 .topbar-hint-full {
   display: none;
   position: absolute;
@@ -105,7 +108,7 @@
   box-shadow: 0 6px 18px #0009;
 }
 .topbar-hint.clamped:hover .topbar-hint-full,
-.topbar-hint.clamped:focus .topbar-hint-full {
+.topbar-hint.clamped:focus-visible .topbar-hint-full {
   display: block;
 }
 .topbar-hint:focus-visible {

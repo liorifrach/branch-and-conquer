@@ -1,5 +1,14 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+/** Moves keyboard focus to `target` with Tab, as a keyboard user would. */
+async function tabTo(page: Page, target: Locator): Promise<void> {
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press("Tab");
+    if (await target.evaluate((el) => el === document.activeElement)) return;
+  }
+  throw new Error("Tab never reached the target");
+}
+
 async function expectHintUnclipped(page: Page, hint: Locator): Promise<void> {
   await page.evaluate(async () => {
     await document.fonts.ready;
@@ -245,7 +254,34 @@ test("a cut-off hint shows its full instruction on hover and keyboard focus (#46
 
   await page.mouse.move(viewport.width / 2, viewport.height - 80);
   await expect(full).toBeHidden();
-  await hint.focus();
+  await tabTo(page, hint);
+  await expect(full).toBeVisible();
+});
+
+test("a mouse click on a cut-off hint doesn't leave its full instruction open (#466)", async ({
+  page,
+}) => {
+  const hint = await startAt(page, "survival", 1024, 768);
+  await page.getByRole("button", { name: "Select combat units" }).click();
+  await expect(hint).toHaveClass(/clamped/);
+  const full = hint.locator(".topbar-hint-full");
+
+  // A click focuses the hint; while the pointer stays on it, hover shows the
+  // full text as before.
+  await hint.click();
+  await expect(hint).toBeFocused();
+  await expect(full).toBeVisible();
+
+  // Moving away closes it although the hint keeps focus: the battlefield
+  // canvas doesn't take focus, so it must not depend on mouse focus.
+  const viewport = page.viewportSize()!;
+  await page.mouse.move(viewport.width / 2, viewport.height - 80);
+  await expect(hint).toBeFocused();
+  await expect(full).toBeHidden();
+
+  // Keyboard focus still shows it.
+  await page.keyboard.press("Shift+Tab");
+  await tabTo(page, hint);
   await expect(full).toBeVisible();
 });
 

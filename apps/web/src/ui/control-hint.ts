@@ -20,9 +20,9 @@ export function bindControlHint(): void {
 }
 
 /**
- * A hint cut off at two lines (#465) can be focused, and hovering,
- * focusing or tapping it shows the full instruction (#466). A hint that
- * fits keeps out of the tab order.
+ * A hint cut off at two lines (#465) can be focused, and hovering, tapping
+ * or focusing it from the keyboard shows the full instruction (#466). A hint
+ * that fits keeps out of the tab order.
  */
 function markClamped(hint: HTMLElement): void {
   const text = hint.querySelector<HTMLElement>(".topbar-hint-text")!;
