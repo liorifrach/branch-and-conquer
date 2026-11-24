@@ -98,13 +98,9 @@ const pause = (page: Page) =>
 const resume = (page: Page) =>
   page.getByRole("button", { name: /^Resume/ }).click();
 
-/** Paused evidence uses the real scene, with only its covering pause banner hidden. */
+/** Unmasked captures retain the native paused-state controls. */
 async function capture(page: Page, info: TestInfo, name: string) {
-  const style = await page.addStyleTag({
-    content: "#paused-banner { visibility: hidden; }",
-  });
   await page.screenshot({ path: info.outputPath(name) });
-  await style.evaluate((element) => (element as Element).remove());
 }
 
 test("native squad ambush targeting, hold, cancel, movement, saved trigger and restart", async ({
@@ -143,6 +139,16 @@ test("native squad ambush targeting, hold, cancel, movement, saved trigger and r
       .health,
   ).toBe(enemyHealth);
   await capture(page, info, "ambush-armed.png");
+  const saved = await snapshot(page);
+  await page.getByRole("button", { name: "Save and leave" }).click();
+  await page.getByRole("button", { name: /Continue saved match/ }).click();
+  await expect(page.locator("#paused-banner")).toBeVisible();
+  expect(await snapshot(page)).toEqual(saved);
+  await resume(page);
+  await page.locator("#select-army").click();
+  await pause(page);
+  await expect(page.locator("#ambush-status")).toContainText("2 / 2 armed");
+  await capture(page, info, "ambush-continued.png");
   await sessionAction(page, "save");
   await resume(page);
   await page.locator("#cancel-ambush").click();

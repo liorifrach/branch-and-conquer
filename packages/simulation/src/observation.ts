@@ -162,6 +162,9 @@ export function observe(
     mines: state.mines.filter(
       (m) => m.owner === player || inBuildArea(state, player, m.tileX, m.tileY),
     ),
+    trenches: state.trenches.filter(
+      (t) => t.owner === player || isExplored(state, player, t.tileX, t.tileY),
+    ),
     commands: state.commands.filter((c) => c.playerId === player),
     events: state.events.flatMap((e) => {
       if (e.owner === player) return [e];
@@ -191,6 +194,7 @@ export function observe(
     airstrikes: state.airstrikes.filter(
       (a) => a.owner === player || isExplored(state, player, a.tileX, a.tileY),
     ),
+    wrecks: state.wrecks.filter((w) => w.owner === player || seen(w)),
     // Strike drones (#159): your own always; an enemy drone while it flies
     // over explored ground or is aimed at an explored tile, so the warning
     // marker reaches a defender who has seen that ground. Its launching

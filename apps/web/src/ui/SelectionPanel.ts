@@ -8,7 +8,9 @@ import {
   airstrikeAvailability,
   entityElevation,
   hasVantageBonus,
+  isEntrenched,
   isUnit,
+  trenchReadiness,
   isGroundUnit,
   tileOf,
   validateCommand,
@@ -21,6 +23,7 @@ import { updateReturnCargoButton } from "./return-cargo-button";
 import { updateClearObstacleButton } from "./clear-obstacle-button";
 import { placingBuilding } from "../input/building";
 import { targetingAirstrike } from "../input/airstrike";
+import { targetingTrench } from "../input/trench";
 import { view } from "../game/session";
 import { describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
@@ -69,9 +72,11 @@ export class SelectionPanel {
             : patrolling > 0
               ? `${patrolling} of ${selected.length} units patrolling.`
               : "Move together. Right click an enemy to engage."
-        : firstTerrain
-          ? `${describeOrder(first, view.state)} · ${firstTerrain}`
-          : describeOrder(first, view.state)
+        : isEntrenched(view.state, first)
+          ? `${describeOrder(first, view.state)} · Entrenched (−35% damage)`
+          : firstTerrain
+            ? `${describeOrder(first, view.state)} · ${firstTerrain}`
+            : describeOrder(first, view.state)
       : "Select a unit on the battlefield, or return to your headquarters.";
     const terrainBadge = $("selection-terrain");
     if (!first) {
@@ -166,6 +171,25 @@ export class SelectionPanel {
           ? "Place a visible crystal mine on this tile."
           : result.reason;
       mine.setAttribute("aria-description", mine.title);
+    }
+    const trench = $<HTMLButtonElement>("dig-trench");
+    trench.hidden = mine.hidden;
+    const trenching = targetingTrench() !== undefined;
+    trench.setAttribute("aria-pressed", String(trenching));
+    trench.classList.toggle("active", trenching);
+    if (!trench.hidden && first) {
+      const ready = trenchReadiness(view.state, 0, first.id);
+      trench.disabled =
+        !view.started ||
+        view.paused ||
+        view.state.outcome !== "playing" ||
+        (!trenching && !ready.ok);
+      trench.title = view.paused
+        ? "Resume the match to dig a trench."
+        : ready.ok
+          ? "Dig a trench on or within 2 tiles: friendly infantry gain 35% cover inside while enemy units and vehicles are blocked."
+          : ready.reason;
+      trench.setAttribute("aria-description", trench.title);
     }
     const airstrike = $<HTMLButtonElement>("airstrike");
     airstrike.hidden = selected.length !== 1 || first?.kind !== "headquarters";

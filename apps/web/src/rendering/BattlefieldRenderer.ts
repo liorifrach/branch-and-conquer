@@ -11,7 +11,9 @@ import { SmokeTracker, drawSmoke } from "./smoke";
 import { RallyRenderer } from "./RallyRenderer";
 import { drawAmbushes } from "./ambush";
 import { drawMines } from "./mines";
+import { drawTrenchPreview, drawTrenches } from "./trenches";
 import { drawSupplyDrop } from "./supply-drop";
+import { SalvageRenderer } from "./salvage";
 import { drawAirstrikes } from "./airstrikes";
 import { drawBaseBlasts } from "./base-blast";
 import { DroneSprites } from "./drones";
@@ -26,6 +28,7 @@ import { isClearableTile } from "@bac/simulation";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { drawTunnels, drawTunnelPreview } from "./tunnels";
 import { targetingAirstrike } from "../input/airstrike";
+import { hoveredTrenchTile, targetingTrench } from "../input/trench";
 import { targetingDrone } from "../input/drone";
 import { onSettingsChange, settings, type TerrainStyle } from "../settings";
 import {
@@ -51,6 +54,7 @@ export class BattlefieldRenderer {
   private readonly rally = new RallyRenderer();
   private readonly drones: DroneSprites;
   private readonly scenery: SceneryRenderer;
+  private readonly salvage: SalvageRenderer;
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
     this.terrainStyle = settings().terrainStyle;
@@ -74,6 +78,7 @@ export class BattlefieldRenderer {
     this.entities = new EntityRenderer(scene);
     this.deliveries = new DeliveryEffects(scene);
     this.health = new HealthOverlay(scene);
+    this.salvage = new SalvageRenderer(scene);
     this.drones = new DroneSprites(scene);
     const stop = onSettingsChange((next) => {
       if (next.terrainStyle === this.terrainStyle) return;
@@ -121,26 +126,31 @@ export class BattlefieldRenderer {
     this.terrain.render(state);
     this.alpine.render(state, interpolation, reduced);
     this.shroud.render(state);
+    this.salvage.render(state, this.groundMarks, g);
     for (const deposit of state.map.deposits) {
+      if (deposit.salvage) continue;
       const x = deposit.x * scale,
         y = deposit.y * scale;
       g.fillStyle(0x18251b, 0.8);
       g.fillRect(x - 23, y + 35, 46, 3);
       g.fillStyle(deposit.amount > 0 ? 0xc3d78e : 0x74846c);
-      g.fillRect(
-        x - 23,
-        y + 35,
-        (46 * deposit.amount) / (deposit.id < 3 ? 9000 : 7000),
-        3,
+      const ratio = Math.min(
+        1,
+        deposit.amount / (deposit.id < 3 ? 9000 : 10000),
       );
+      g.fillRect(x - 23, y + 35, 46 * ratio, 3);
     }
+    drawTrenches(this.groundMarks, state.trenches);
     drawMines(g, state.mines);
     drawTunnels(g, state, view.selected);
     drawTunnelPreview(g, state);
     drawSupplyDrop(g, state);
     drawAmbushes(g, state, view.selected);
     const placing = placingBuilding();
+    const trenching = targetingTrench();
     if (placing) drawPlacementPreview(g, state, placing, hoveredTile());
+    if (trenching !== undefined)
+      drawTrenchPreview(g, state, trenching, hoveredTrenchTile());
     if (targetingClearObstacle()) {
       const hover = hoveredClearTile();
       if (hover) {
@@ -158,7 +168,11 @@ export class BattlefieldRenderer {
       rangeRings(
         state.entities.filter((e) => view.selected.includes(e.id)),
         {
-          hidden: !!placing || targetingAirstrike() || targetingDrone(),
+          hidden:
+            !!placing ||
+            targetingAirstrike() ||
+            targetingDrone() ||
+            trenching !== undefined,
           position: (e) => {
             const previous = previousPositions.get(e.id) ?? e;
             return {
@@ -251,6 +265,7 @@ export class BattlefieldRenderer {
     this.deliveries.reset();
     this.smoke.reset();
     this.scenery.reset();
+    this.salvage.reset();
     this.terrainStyle = settings().terrainStyle;
     this.rebuildTerrain();
     this.alpine.reset(view.state.map);

@@ -369,9 +369,16 @@ describe("one-shot squad ambush", () => {
     setup.enemy.x += TILE;
     arm(setup, setup.center, [gun.id]);
     expect(gun.ambush).toBeDefined();
+    // Main's helicopter can now engage aircraft. Hold outside the zone,
+    // then release only the helicopter when that legal air target enters.
+    setup.enemy.x = setup.center.x + AMBUSH_RADIUS + TILE;
     const flyer = spawnEntity(setup.state, "aircraft", 0, tileCenter(20, 22));
     arm(setup, setup.center, [flyer.id]);
     expect(flyer.ambush).toBeDefined();
+    expect(gun.ambush).toBeDefined();
+    setup.enemy.x = setup.center.x;
+    step(setup.state);
+    expect(flyer.ambush).toBeUndefined();
     expect(gun.ambush).toBeDefined();
   });
 

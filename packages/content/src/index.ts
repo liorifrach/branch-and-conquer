@@ -41,6 +41,11 @@ export { validateDefinitions, validateSplash, validateTargetRules };
 export { tileCenter } from "./coordinates";
 export { createBattlefield };
 export {
+  createRandomBattlefield,
+  RANDOM_MAP_VERSION,
+  verifyRandomBattlefield,
+} from "./maps/random-map";
+export {
   TERRAIN_OPEN,
   TERRAIN_ROCK,
   TERRAIN_WATER,
@@ -58,6 +63,7 @@ export {
   ELEVATION_HIGH_GROUND,
 } from "@bac/shared";
 export * from "./rules";
+export { harvestPrice } from "./harvester-price";
 export * from "./airstrikes";
 export * from "./base-blast";
 export * from "./drones";
