@@ -133,6 +133,9 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     displaySize: 92,
     origin: { x: 0.5, y: 0.619 },
     height: 30,
+    // The baked gun reaches past the hit radius, so clicks on it use the
+    // sprite's visible pixels (the drawn barrel's picker is off for it).
+    silhouette: true,
   },
   "sniper-tower": {
     urls: { 0: sniperTower0, 1: sniperTower1 },
