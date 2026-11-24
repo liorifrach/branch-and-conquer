@@ -20,6 +20,7 @@ import {
 } from "@bac/content";
 import { BUILD_LABEL, REPOSITORY_URL } from "../build-info";
 import { bugReportUrl } from "../diagnostics";
+import { BUILD_SHORTCUTS } from "../input/action-shortcuts";
 import { $, escapeHtml } from "./dom";
 import { countWord } from "./number-words";
 import { openPausingDialog } from "./settings-dialog";
@@ -74,6 +75,9 @@ export function helpDialog(): string {
       <dt>Headquarters + R</dt><dd>Queue a Sentinel (same rules as its production button)</dd>
       <dt>Headquarters + T</dt><dd>Queue a Tank (same rules as its production button)</dd>
       <dt>Headquarters + C</dt><dd>Queue a Harvester (same rules as its production button)</dd>
+      <dt>Headquarters + ${BUILD_SHORTCUTS.turret}</dt><dd>Start placing a Turret; press again to cancel (same rules as its Build button)</dd>
+      <dt>Headquarters + ${BUILD_SHORTCUTS["sniper-tower"]}</dt><dd>Start placing a Sniper Tower; press again to cancel (same rules as its Build button)</dd>
+      <dt>Headquarters + ${BUILD_SHORTCUTS.port}</dt><dd>Start placing a Port; press again to cancel (same rules as its Build button)</dd>
       <dt>G</dt><dd>Select all combat units</dd>
       <dt>Right click ground</dt><dd>Move selected units</dd>
       <dt>Shift + right click ground</dt><dd>Queue additional movement or attack-move waypoints</dd>
