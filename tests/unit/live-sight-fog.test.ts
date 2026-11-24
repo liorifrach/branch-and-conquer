@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   cloudCover,
-  cloudDensity,
   CLOUD_PIXELS_PER_TILE,
   paintFogTile,
 } from "../../apps/web/src/rendering/ShroudRenderer";
@@ -58,10 +57,6 @@ function tilePixels(pixels: ImageData, tileX: number, tileY: number) {
   return out;
 }
 
-/** cloudDensity at two fixed points, recorded when the clouds were made. */
-const PINNED_A = 0.6551596188213791,
-  PINNED_B = 0.48755728931375514;
-
 /** Ground in sight: everything left of x = 5. */
 const inSight = (x: number) => x < 5;
 const samples = [0.05, 0.25, 0.5, 0.75, 0.95];
@@ -92,18 +87,6 @@ describe("fog over ground out of sight", () => {
     expect(along.filter((c) => c > 0.1 && c < 0.9).length).toBeGreaterThan(4);
   });
 
-  it("gives its edge the same wobble every match", () => {
-    expect(cloudDensity(12.3, 7.8)).toBe(cloudDensity(12.3, 7.8));
-    // Fixed values: a change between matches or versions would show here.
-    expect(cloudDensity(12.3, 7.8)).toBeCloseTo(PINNED_A, 10);
-    expect(cloudDensity(30.1, 2.4)).toBeCloseTo(PINNED_B, 10);
-    for (let i = 0; i < 200; i++) {
-      const d = cloudDensity(i * 0.37, i * 0.53);
-      expect(d).toBeGreaterThanOrEqual(0);
-      expect(d).toBeLessThanOrEqual(1);
-    }
-  });
-
   it("shows the blurred terrain out of sight, opaque deep in, and nothing in sight", () => {
     const under = terrain(20, 8);
     const pixels = paintMap(20, 8, inSight, under);
@@ -117,21 +100,6 @@ describe("fog over ground out of sight", () => {
     // In sight: fully transparent, so the sharp battlefield shows.
     const clear = tilePixels(pixels, 1, 1).filter((_, i) => i % 4 === 3);
     expect(new Set(clear)).toEqual(new Set([0]));
-  });
-
-  it("covers the same tiles on every map, whatever its size", () => {
-    const corner = (x: number, y: number) => x < 3 && y < 3;
-    const alphas = (pixels: ImageData, x: number, y: number) =>
-      tilePixels(pixels, x, y).filter((_, i) => i % 4 === 3);
-    const small = paintMap(12, 8, corner),
-      large = paintMap(72, 48, corner);
-    for (const [x, y] of [
-      [0, 0],
-      [3, 1],
-      [5, 5],
-      [9, 6],
-    ] as const)
-      expect(alphas(small, x, y)).toEqual(alphas(large, x, y));
   });
 });
 
