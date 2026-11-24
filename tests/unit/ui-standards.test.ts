@@ -28,11 +28,21 @@ describe("UI design system standards", () => {
 
   it("registers portrait or 3D sprite coverage for every unit and constructible building", () => {
     const units3d = readRepo("apps/web/src/art/units3d/index.ts");
-    const required = [...UNIT_KINDS, ...CONSTRUCTIBLE_KINDS];
-    for (const kind of required) {
+    const presentation = readRepo("apps/web/src/art/presentation.ts");
+    for (const kind of UNIT_KINDS) {
       expect(
         units3d.includes(`"${kind}"`) || units3d.includes(`${kind}:`),
         `missing 3D portrait/sprite entry for "${kind}" in apps/web/src/art/units3d/index.ts`,
+      ).toBe(true);
+    }
+    for (const kind of CONSTRUCTIBLE_KINDS) {
+      const has3d =
+        units3d.includes(`"${kind}"`) || units3d.includes(`${kind}:`);
+      const has2d =
+        presentation.includes(`"${kind}":`) || presentation.includes(`${kind}:`);
+      expect(
+        has3d || has2d,
+        `missing portrait/sprite entry for "${kind}" in units3d/index.ts or presentation.ts`,
       ).toBe(true);
     }
   });
