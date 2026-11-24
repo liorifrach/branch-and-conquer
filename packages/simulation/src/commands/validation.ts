@@ -232,6 +232,7 @@ export function validateCommand(
       "escort",
       "harvest",
       "stop",
+      "hold-position",
       "patrol",
     ].includes(c.type as string)
   )

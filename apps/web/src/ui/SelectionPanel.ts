@@ -234,7 +234,8 @@ export class SelectionPanel {
       !view.started;
     const holdButton = $<HTMLButtonElement>("hold-position");
     const holdEligible = selected.filter(
-      (e) => !e.tunnel && isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
+      (e) =>
+        !e.tunnel && isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
     );
     const holdingCombat = holdEligible.filter(
       (e) => e.order.type === "hold-position",
