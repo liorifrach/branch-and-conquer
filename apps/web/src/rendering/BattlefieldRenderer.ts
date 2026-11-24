@@ -26,6 +26,8 @@ import { hoveredClearTile, targetingClearObstacle } from "../input/clearing";
 import { isClearableTile } from "@bac/simulation";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { drawTunnels, drawTunnelPreview } from "./tunnels";
+import { drawLineDeploymentPreview } from "./line-preview";
+import { activeLinePreview } from "../input/line-deploy";
 import { targetingAirstrike } from "../input/airstrike";
 import { hoveredTrenchTile, targetingTrench } from "../input/trench";
 import { targetingDrone } from "../input/drone";
@@ -195,6 +197,8 @@ export class BattlefieldRenderer {
       }),
     );
     this.rally.render(g);
+    const linePreview = activeLinePreview();
+    if (linePreview) drawLineDeploymentPreview(g, state, linePreview, reduced);
     if (feedback.box) {
       g.fillStyle(0xbad787, 0.12);
       g.fillRect(
