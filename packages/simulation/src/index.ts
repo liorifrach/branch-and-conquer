@@ -28,6 +28,7 @@ export {
   isInfantry,
   trenchReadiness,
   validateTrench,
+  validateFillTrench,
 } from "./systems/trenches";
 export {
   droneAvailability,
