@@ -8,7 +8,11 @@ import { guardStaleFocus } from "../input/focused-control";
 import { toggleAttackMove } from "../input/attack-move";
 import { togglePatrol } from "../input/patrol";
 import { holdSelected } from "../input/selection";
-import { activeProducer, produceUnit } from "../input/production";
+import {
+  activeProducer,
+  produceUnit,
+  setProductionBatchSize,
+} from "../input/production";
 import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
 import { bindBuildButtons } from "./build-buttons";
@@ -85,8 +89,12 @@ export function bindControls(battle: BattleScene): void {
   $("patrol").addEventListener("click", togglePatrol);
   bindProductionGroups();
   bindProductionDetail();
+  $("batch-1").addEventListener("click", () => setProductionBatchSize(1));
+  $("batch-5").addEventListener("click", () => setProductionBatchSize(5));
   for (const kind of UNIT_KINDS)
-    $(`produce-${kind}`).addEventListener("click", () => produceUnit(kind));
+    $(`produce-${kind}`).addEventListener("click", (event) =>
+      produceUnit(kind, event.shiftKey),
+    );
   $("queue").addEventListener("click", (event) => {
     const button = (event.target as Element).closest<HTMLButtonElement>(
       "button[data-production-id]",

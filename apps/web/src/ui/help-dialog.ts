@@ -74,6 +74,7 @@ export function helpDialog(): string {
       <dt>Headquarters + R</dt><dd>Queue a Sentinel (same rules as its production button)</dd>
       <dt>Headquarters + T</dt><dd>Queue a Tank (same rules as its production button)</dd>
       <dt>Headquarters + C</dt><dd>Queue a Harvester (same rules as its production button)</dd>
+      <dt>Production ×1 / ×5 · Shift + click / Shift + R/T/C</dt><dd>Switch the production batch selector to ×5 or hold Shift while clicking or pressing a production shortcut to queue up to 5 units at once (respecting credits, queue limit, and population)</dd>
       <dt>Headquarters + ${BUILD_SHORTCUTS.turret}</dt><dd>Start placing a Turret; press again to cancel (same rules as its Build button)</dd>
       <dt>Headquarters + ${BUILD_SHORTCUTS["sniper-tower"]}</dt><dd>Start placing a Sniper Tower; press again to cancel (same rules as its Build button)</dd>
       <dt>Headquarters + ${BUILD_SHORTCUTS.port}</dt><dd>Start placing a Port; press again to cancel (same rules as its Build button)</dd>

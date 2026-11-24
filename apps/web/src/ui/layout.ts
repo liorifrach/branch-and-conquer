@@ -77,7 +77,7 @@ export function mountLayout(root: HTMLElement): void {
       </section>
       <section class="production-panel">
         ${tunnelMarkup()}
-        <div class="section-heading"><h2 id="production-title">Base production</h2></div>
+        <div class="section-heading"><h2 id="production-title">Base production</h2><div class="batch-toggle" role="group" aria-label="Production batch size"><button id="batch-1" type="button" class="batch-choice active" aria-pressed="true" title="Queue 1 unit per click">×1</button><button id="batch-5" type="button" class="batch-choice" aria-pressed="false" title="Queue up to 5 units per click (or Shift+click anytime)">×5</button></div></div>
         ${productionButtons()}
         <div class="queue-heading"><span>PRODUCTION QUEUE</span><span id="queue-count">0 / 5</span></div>
         <div id="queue" class="queue"><p class="empty-queue">Queue a unit to reinforce your base.</p></div>

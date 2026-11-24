@@ -20,6 +20,7 @@ import {
   isHarvester,
 } from "@bac/content";
 import { view } from "../game/session";
+import { productionBatchSize } from "../input/production";
 import { $ } from "./dom";
 import { updateProductionDetail } from "./production-detail";
 import { productionQueueStatuses } from "./production-queue-eta";
@@ -64,6 +65,13 @@ export class ProductionPanel {
     $("production-title").textContent = atPort
       ? "Port production"
       : "Base production";
+    const batch = productionBatchSize();
+    const batch1 = $<HTMLButtonElement>("batch-1");
+    const batch5 = $<HTMLButtonElement>("batch-5");
+    batch1.classList.toggle("active", batch === 1);
+    batch1.setAttribute("aria-pressed", String(batch === 1));
+    batch5.classList.toggle("active", batch === 5);
+    batch5.setAttribute("aria-pressed", String(batch === 5));
     const reasons: Record<string, string> = {};
     // Orders sent but not applied yet already count toward the next price.
     const pendingHarvests = state.commands.filter(
@@ -101,7 +109,7 @@ export class ProductionPanel {
       const timing = `${duration} sec training`;
       button.title =
         reason ||
-        `Produce ${DEFINITIONS[kind].name}${priced} · ${timing} · ${stats}`;
+        `Produce ${DEFINITIONS[kind].name}${priced} · ${timing} · ${stats} · Shift+click: ×5`;
       button.setAttribute(
         "aria-description",
         reason

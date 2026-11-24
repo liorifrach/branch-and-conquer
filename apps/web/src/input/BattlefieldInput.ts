@@ -46,7 +46,7 @@ import {
   selectArmyShortcutAllowed,
   shortcutAction,
 } from "./action-shortcuts";
-import { produceFromShortcut } from "./production";
+import { produceFromShortcut, resetProductionBatch } from "./production";
 import { handleCableCarClick } from "./cable-car";
 import {
   assignControlGroup,
@@ -289,7 +289,8 @@ export class BattlefieldInput {
   private actionShortcutKey(event: KeyboardEvent): void {
     const action = shortcutAction(event);
     if (!action || !this.keyGuard.acceptsPress(event)) return;
-    if (action.type === "produce") produceFromShortcut(action.kind);
+    if (action.type === "produce")
+      produceFromShortcut(action.kind, event.shiftKey);
     else if (action.type === "build") buildFromShortcut(action.kind);
     else if (selectArmyShortcutAllowed(view)) selectArmy();
   }
@@ -312,6 +313,7 @@ export class BattlefieldInput {
     cancelDrone();
     cancelPlacement();
     cancelClearObstacle();
+    resetProductionBatch();
     this.pointerStart = null;
     this.box = null;
     this.marker = null;

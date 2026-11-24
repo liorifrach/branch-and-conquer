@@ -51,7 +51,10 @@ export function observed(): GameState {
   return observe(view.state, 0);
 }
 /** Submits a player command; returns whether it was accepted. */
-export function issue(command: PlayerCommand): boolean {
+export function issue(
+  command: PlayerCommand,
+  options?: { silent?: boolean },
+): boolean {
   if (!view.started || view.paused || view.state.outcome !== "playing")
     return false;
   const input = {
@@ -67,7 +70,7 @@ export function issue(command: PlayerCommand): boolean {
     recordCommand(input);
     view.message = "Order acknowledged.";
     // The cash register for anything that spends credits; a beep otherwise.
-    sound(spends ? "purchase" : "order");
+    if (!options?.silent) sound(spends ? "purchase" : "order");
   }
   return result.ok;
 }
