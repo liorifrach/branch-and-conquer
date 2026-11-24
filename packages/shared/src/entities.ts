@@ -20,11 +20,19 @@ export type EntityKind =
   | "rpg-soldier"
   | "grenadier"
   | "port"
-  | "gunboat";
+  | "gunboat"
+  | "iron-dome"
+  | "refinery";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind =
-  "headquarters" | "turret" | "sniper-tower" | "port" | "tunnel-entrance";
+  | "headquarters"
+  | "turret"
+  | "sniper-tower"
+  | "port"
+  | "iron-dome"
+  | "tunnel-entrance"
+  | "refinery";
 
 /** Mobile kinds produced at a headquarters or a port (see `producer`). */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;
@@ -106,6 +114,18 @@ export interface UnitDefinition {
    */
   splash?: { percent: number; tileRadius: number; maxTargets: number };
   /**
+   * A secondary gun for flyers: against a target in the air a shot deals
+   * this percent of its damage and never splashes (the splash belongs to the
+   * main weapon, which is for the ground). Needs `air` in `targets`.
+   */
+  airDamagePercent?: number;
+  /**
+   * Fights an enemy flyer that can shoot it, within its sight, before
+   * anything else its order asks, except a plain move. The order is kept, so
+   * it resumes once the threat is gone.
+   */
+  prioritizesAirThreats?: boolean;
+  /**
    * When this unit is destroyed it falls for `ticks` and then deals `damage`
    * to every ground entity, of either side, within `tileRadius` tiles.
    */
@@ -138,8 +158,11 @@ export type Order =
       station: CableCarStation;
       destination: Point;
     }
-  | { type: "return-cargo"; depositId: number | null }
-  | { type: "harvest"; depositId: number | null }
+  | {
+      type: "harvest" | "return-cargo";
+      depositId: number | null;
+      delivery?: { buildingId: number; destination: Point };
+    }
   | { type: "clear"; tileX: number; tileY: number };
 
 export interface Production {
@@ -147,6 +170,13 @@ export interface Production {
   kind: UnitKind;
   remaining: number;
   total: number;
+  /**
+   * Credits charged when the order was accepted; a cancel refunds the unbuilt
+   * share. Harvest units can cost more than their definition (#278).
+   */
+  price: number;
+  /** Duration is fixed on first production tick. Absent in older snapshots. */
+  started?: boolean;
 }
 
 export interface Entity extends Point {

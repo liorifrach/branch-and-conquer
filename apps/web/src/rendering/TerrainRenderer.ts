@@ -253,6 +253,8 @@ export class TerrainRenderer {
     }
     this.buildBridgeDecks(map);
     for (const deposit of map.deposits) {
+      // A salvage pile (from a restored snapshot) is drawn by SalvageRenderer.
+      if (deposit.salvage) continue;
       const crystals: { image: Phaser.GameObjects.Image; frame: number }[] = [];
       for (let i = 0; i < CRYSTALS_PER_DEPOSIT; i++) {
         const isCenter = i === 0;
@@ -380,6 +382,7 @@ export class TerrainRenderer {
       for (const { image } of crystals) image.setVisible(seen.has(id));
     }
     for (const deposit of state.map.deposits) {
+      if (deposit.salvage) continue;
       const depleted = deposit.amount <= 0;
       if (this.depleted.get(deposit.id) === depleted) continue;
       this.depleted.set(deposit.id, depleted);
