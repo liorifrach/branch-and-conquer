@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BATTLEFIELDS,
+  NAVAL_BATTLEFIELD,
   DEFINITIONS,
   TERRAIN_BRIDGE,
   TERRAIN_ROCK,
@@ -41,6 +42,8 @@ import {
  */
 
 const MAPS = Object.keys(BATTLEFIELDS) as BattlefieldId[];
+const gameOn = (id: BattlefieldId) =>
+  createGame(2026, id, id === NAVAL_BATTLEFIELD ? "naval" : "skirmish");
 
 /** Squared tile distance from (x, y) to `owner`'s headquarters tile. */
 function hqDistanceSq(state: GameState, owner: 0 | 1, x: number, y: number) {
@@ -51,7 +54,7 @@ function hqDistanceSq(state: GameState, owner: 0 | 1, x: number, y: number) {
 describe("start territory", () => {
   it("owns exactly the tiles within the start radius of each HQ on every shipped map", () => {
     for (const id of MAPS) {
-      const state = createGame(2026, id);
+      const state = gameOn(id);
       const { width, height } = state.map;
       const limit = TERRITORY.startRadiusTiles ** 2;
       const expected: number[] = [];
@@ -74,7 +77,7 @@ describe("start territory", () => {
 
   it("start territories are disjoint and mirror each other", () => {
     for (const id of MAPS) {
-      const state = createGame(2026, id);
+      const state = gameOn(id);
       const owner = state.territory!.owner;
       expect(owner.filter((o) => o === 0).length).toBe(
         owner.filter((o) => o === 1).length,
@@ -454,7 +457,7 @@ describe("ownable terrain", () => {
 
   it("water and rock are never owned at the start", () => {
     for (const id of MAPS) {
-      const state = createGame(2026, id);
+      const state = gameOn(id);
       const owned = state.territory!.owner;
       state.map.terrain.forEach((t, i) => {
         if (isBarrier(t)) expect(owned[i]).toBe(-1);

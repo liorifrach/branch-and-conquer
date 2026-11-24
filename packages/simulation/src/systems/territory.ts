@@ -2,7 +2,7 @@ import {
   TILE,
   type GameState,
   type PlayerId,
-  type Point,
+  type ResourceDeposit,
   type TerritoryState,
 } from "@bac/shared";
 import {
@@ -249,10 +249,11 @@ export function updateTerritory(
 export function depositOpenTo(
   state: Readonly<GameState>,
   owner: PlayerId,
-  deposit: Readonly<Point>,
+  deposit: Readonly<ResourceDeposit>,
   rules: TerritoryRules = TERRITORY,
 ): boolean {
-  if (!rules.restrictEnemyDeposits) return true;
+  // Salvage is a contested dropped load, collected only by an explicit order.
+  if (deposit.salvage || !rules.restrictEnemyDeposits) return true;
   const holder = territoryOwner(
     state,
     Math.floor(deposit.x / TILE),
@@ -265,7 +266,7 @@ export function depositOpenTo(
 export function depositKnownOpenTo(
   state: Readonly<GameState>,
   owner: PlayerId,
-  deposit: Readonly<Point>,
+  deposit: Readonly<ResourceDeposit>,
   rules: TerritoryRules = TERRITORY,
 ): boolean {
   const x = Math.floor(deposit.x / TILE),

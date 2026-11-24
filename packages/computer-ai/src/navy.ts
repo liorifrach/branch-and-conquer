@@ -44,8 +44,9 @@ export function portSite(
   seen: GameState,
   playerId: PlayerId,
   hq: Entity,
+  sitesChecked = SITES_CHECKED,
 ): { tileX: number; tileY: number } | undefined {
-  for (const { x, y } of portBanks(seen, playerId, hq).slice(0, SITES_CHECKED))
+  for (const { x, y } of portBanks(seen, playerId, hq).slice(0, sitesChecked))
     if (siteCheck(seen, playerId, "port", x, y).ok)
       return { tileX: x, tileY: y };
   return undefined;

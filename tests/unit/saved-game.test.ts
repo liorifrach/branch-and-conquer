@@ -3,10 +3,12 @@ import {
   createGame,
   hashState,
   serialize,
+  step,
   submitCommand,
 } from "../../packages/simulation/src";
 import {
   BATTLEFIELDS,
+  NAVAL_BATTLEFIELD,
   isClearableTerrain,
   tileCenter,
 } from "../../packages/content/src";
@@ -257,7 +259,9 @@ const COMMON_FIELDS = new Set(["type", "playerId", "tick"]);
 const BATTLEFIELD_IDS = Object.keys(BATTLEFIELDS) as BattlefieldId[];
 const PLAYABLE_MODES: GameMode[] = ["skirmish", "survival"];
 const EVERY_MAP_AND_MODE = BATTLEFIELD_IDS.flatMap((id) =>
-  PLAYABLE_MODES.map((mode) => [id, mode] as const),
+  (id === NAVAL_BATTLEFIELD ? ["naval" as const] : PLAYABLE_MODES).map(
+    (mode) => [id, mode] as const,
+  ),
 );
 
 describe("saving on every battlefield", () => {
@@ -507,6 +511,38 @@ describe("saved game round trip", () => {
     expect(loaded.saved.battlefield).toBe("random");
     expect(serialize(loaded.state)).toBe(serialize(state));
   });
+
+  it.each(["verdant-divide", "random"] as const)(
+    "keeps a salvage pile from a destroyed loaded Harvester on %s (#136)",
+    (battlefield) => {
+      const state = createGame(424242, battlefield);
+      advance(state, 100, [1]);
+      const harvester = state.entities.find(
+        (e) => e.owner === 0 && e.kind === "harvester",
+      )!;
+      harvester.cargo = 40;
+      harvester.health = 0;
+      step(state);
+      expect(state.map.deposits.filter((d) => d.salvage)).toHaveLength(1);
+
+      // Without its salvage mark the same deposit is an extra crystal field,
+      // which no fresh map has, so that slot is refused.
+      const unmarked = tampered(state, (snapshot) => {
+        for (const deposit of snapshot.map.deposits)
+          delete (deposit as Record<string, unknown>).salvage;
+      });
+      expect(parseSavedGame(unmarked).ok).toBe(false);
+
+      const store = memoryStore();
+      expect(saveGame(state, store)).toBe(true);
+      const loaded = loadSavedGame(store);
+      if (!loaded.ok) throw new Error(loaded.reason);
+      expect(serialize(loaded.state)).toBe(serialize(state));
+      advance(state, 200, [1]);
+      advance(loaded.state, 200, [1]);
+      expect(hashState(loaded.state)).toBe(hashState(state));
+    },
+  );
 
   it("accepts a battlefield where a Bulldozer has cleared an obstacle", () => {
     const state = createGame(77);
