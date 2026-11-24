@@ -1,3 +1,4 @@
+import { availableInMode } from "@bac/content";
 import { orderTargetCheck } from "../target-rules";
 import { type Entity, type GameCommand, type GameState } from "@bac/shared";
 import {
@@ -77,6 +78,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       state.players[command.playerId].credits += productionRefund(item!);
       return;
     }
+    if (!availableInMode(command.kind, state.mode)) return;
     const def = DEFINITIONS[command.kind];
     if (producerKindOf(command.kind) !== hq.kind) return;
     const population = state.entities.filter(
@@ -115,6 +117,12 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       (e): e is Entity =>
         !!e && !e.tunnel && e.owner === command.playerId && isUnit(e),
     );
+  // A new order is the player's decision: forget the last attacker, so a
+  // unit that was told to stop or to retreat does not turn back to chase it.
+  for (const entity of entities) {
+    entity.lastAttackerId = null;
+    entity.lastAttackedTick = -1;
+  }
   if (command.type === "move" || command.type === "attack-move")
     return applyMoveOrders(state, command, entities);
   if (command.type === "patrol")

@@ -67,7 +67,7 @@ describe("single-unit quick-switch (#468)", () => {
     expect(r5?.entity.id).toBe(c.id);
   });
 
-  test("Shift+V strictly undoes an overshoot even if units swap positions mid-fight", () => {
+  test("Shift+N strictly undoes an overshoot even if units swap positions mid-fight", () => {
     const { state, a, b, c } = setupCombatUnits();
     const switcher = new UnitSwitcher();
 
@@ -134,6 +134,28 @@ describe("single-unit quick-switch (#468)", () => {
     const offscreen = switcher.switchUnit(state, [], emptyView, "next")!;
     expect(offscreen.entity.id).toBe(a.id);
     expect(offscreen.visible).toBe(false);
+
+    // After the camera recenters on unit a, the viewport changes to show only a.
+    // Pressing next advances to b, and Shift+N still strictly undoes back to a
+    // even when the camera recenters again onto b's viewport.
+    const aroundA: ViewportBounds = { x: 50, y: 50, width: 100, height: 100 };
+    const nextAfterRecenter = switcher.switchUnit(
+      state,
+      [offscreen.entity.id],
+      aroundA,
+      "next",
+    )!;
+    expect(nextAfterRecenter.entity.id).toBe(b.id);
+    expect(nextAfterRecenter.visible).toBe(false);
+
+    const aroundB: ViewportBounds = { x: 150, y: 50, width: 100, height: 100 };
+    const undoAfterRecenter = switcher.switchUnit(
+      state,
+      [nextAfterRecenter.entity.id],
+      aroundB,
+      "previous",
+    )!;
+    expect(undoAfterRecenter.entity.id).toBe(a.id);
     expect(c.id).toBe(903);
   });
 

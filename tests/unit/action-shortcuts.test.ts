@@ -6,10 +6,12 @@ import {
   validateCommand,
 } from "../../packages/simulation/src/index";
 import {
+  BUILD_SHORTCUTS,
   KeyPressGuard,
   PRODUCTION_SHORTCUTS,
   SELECT_ARMY_SHORTCUT,
   SWITCH_UNIT_SHORTCUT,
+  buildShortcutDecision,
   isTextEntryTarget,
   productionShortcutDecision,
   selectArmyShortcutAllowed,
@@ -62,7 +64,7 @@ describe("shortcut keys", () => {
     expect(PRODUCTION_SHORTCUTS.harvester).toBe("C");
     expect(DEFINITIONS.soldier.name).toBe("Sentinel");
     expect(SELECT_ARMY_SHORTCUT).toBe("G");
-    expect(SWITCH_UNIT_SHORTCUT).toBe("V");
+    expect(SWITCH_UNIT_SHORTCUT).toBe("N");
     expect(shortcutAction(key("KeyR"))).toEqual({
       type: "produce",
       kind: "soldier",
@@ -76,11 +78,11 @@ describe("shortcut keys", () => {
       kind: "harvester",
     });
     expect(shortcutAction(key("KeyG"))).toEqual({ type: "select-army" });
-    expect(shortcutAction(key("KeyV"))).toEqual({
+    expect(shortcutAction(key("KeyN"))).toEqual({
       type: "switch-unit",
       direction: "next",
     });
-    expect(shortcutAction(key("KeyV", { shiftKey: true }))).toEqual({
+    expect(shortcutAction(key("KeyN", { shiftKey: true }))).toEqual({
       type: "switch-unit",
       direction: "previous",
     });
@@ -95,9 +97,9 @@ describe("shortcut keys", () => {
       expect(shortcutAction(key("KeyG", { [modifier]: true }))).toBeNull();
       expect(shortcutAction(key("KeyT", { [modifier]: true }))).toBeNull();
       expect(shortcutAction(key("KeyC", { [modifier]: true }))).toBeNull();
-      expect(shortcutAction(key("KeyV", { [modifier]: true }))).toBeNull();
+      expect(shortcutAction(key("KeyN", { [modifier]: true }))).toBeNull();
       expect(
-        shortcutAction(key("KeyV", { shiftKey: true, [modifier]: true })),
+        shortcutAction(key("KeyN", { shiftKey: true, [modifier]: true })),
       ).toBeNull();
     },
   );
@@ -107,13 +109,100 @@ describe("shortcut keys", () => {
     expect(shortcutAction(key("KeyG", { insideTextEntry: true }))).toBeNull();
     expect(shortcutAction(key("KeyT", { insideTextEntry: true }))).toBeNull();
     expect(shortcutAction(key("KeyC", { insideTextEntry: true }))).toBeNull();
-    expect(shortcutAction(key("KeyV", { insideTextEntry: true }))).toBeNull();
+    expect(shortcutAction(key("KeyN", { insideTextEntry: true }))).toBeNull();
     expect(
-      shortcutAction(key("KeyV", { shiftKey: true, insideTextEntry: true })),
+      shortcutAction(key("KeyN", { shiftKey: true, insideTextEntry: true })),
     ).toBeNull();
     expect(isTextEntryTarget(null)).toBe(false);
     // The page body and battlefield canvas are not text entry.
     expect(isTextEntryTarget(key("KeyR").target)).toBe(false);
+  });
+});
+
+describe("build shortcut keys", () => {
+  test("F, Q and Z start Turret, Sniper Tower and Port placement", () => {
+    expect(BUILD_SHORTCUTS).toEqual({
+      turret: "F",
+      "sniper-tower": "Q",
+      port: "Z",
+    });
+    expect(shortcutAction(key("KeyF"))).toEqual({
+      type: "build",
+      kind: "turret",
+    });
+    expect(shortcutAction(key("KeyQ"))).toEqual({
+      type: "build",
+      kind: "sniper-tower",
+    });
+    expect(shortcutAction(key("KeyZ"))).toEqual({
+      type: "build",
+      kind: "port",
+    });
+  });
+
+  test("build keys do not reuse a key that already has a battlefield action", () => {
+    // Pan (WASD), attack move, stop, headquarters, return view and the
+    // Bulldozer's clear obstacle, plus the production and army shortcuts.
+    const taken = new Set([
+      ..."WASDEXHBC",
+      ...Object.values(PRODUCTION_SHORTCUTS),
+      SELECT_ARMY_SHORTCUT,
+    ]);
+    const keys = Object.values(BUILD_SHORTCUTS);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const letter of keys) expect(taken.has(letter)).toBe(false);
+  });
+
+  test.each(["ctrlKey", "metaKey", "altKey"] as const)(
+    "%s keeps F, Q and Z with the browser (find, quit, undo)",
+    (modifier) => {
+      for (const code of ["KeyF", "KeyQ", "KeyZ"])
+        expect(shortcutAction(key(code, { [modifier]: true }))).toBeNull();
+    },
+  );
+
+  test("typing F, Q or Z in a dialog or text field does not build", () => {
+    for (const code of ["KeyF", "KeyQ", "KeyZ"])
+      expect(shortcutAction(key(code, { insideTextEntry: true }))).toBeNull();
+  });
+});
+
+describe("build shortcut eligibility", () => {
+  test("works only while the headquarters is the whole selection", () => {
+    const { state, context } = running();
+    expect(buildShortcutDecision(context)).toEqual({ ok: true });
+    const sentinel = state.entities.find(
+      (e) => e.owner === 0 && e.kind === "soldier",
+    )!;
+    const enemyHq = headquarters(state, 1)!;
+    for (const selected of [
+      [],
+      [sentinel.id],
+      [context.selected[0]!, sentinel.id],
+      [enemyHq.id],
+    ])
+      expect(buildShortcutDecision({ ...context, selected })).toEqual({
+        ok: false,
+      });
+  });
+
+  test("a paused match explains why; before the start and after the end it does nothing", () => {
+    const { state, context } = running();
+    expect(buildShortcutDecision({ ...context, paused: true })).toEqual({
+      ok: false,
+      reason: "Resume the match to build.",
+    });
+    expect(buildShortcutDecision({ ...context, started: false })).toEqual({
+      ok: false,
+    });
+    state.outcome = "red";
+    expect(buildShortcutDecision(context)).toEqual({ ok: false });
+  });
+
+  test("credits are left to the Build button's own check, so a second press can still cancel", () => {
+    const { state, context } = running();
+    state.players[0].credits = 0;
+    expect(buildShortcutDecision(context)).toEqual({ ok: true });
   });
 });
 

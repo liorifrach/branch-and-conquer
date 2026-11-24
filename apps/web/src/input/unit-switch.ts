@@ -56,7 +56,7 @@ function compareByPositionThenId(a: Entity, b: Entity): number {
  * - Prefers eligible friendly combat units currently inside the viewport,
  *   falling back to all friendly combat units when none are visible.
  * - Orders candidates deterministically left-to-right, top-to-bottom, then by
- *   entity id, and snapshots that order for consecutive presses so `Shift+V`
+ *   entity id, and snapshots that order for consecutive presses so `Shift+N`
  *   reliably undoes an overshoot even while units are moving.
  * - Automatically skips units that are destroyed or enter a tunnel between
  *   presses.
