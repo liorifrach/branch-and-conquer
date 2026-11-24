@@ -26,6 +26,24 @@ export const TRENCH_RANGE_TILES = 2;
 /** Percentage of incoming shot damage taken by infantry inside a friendly trench (35% reduction). */
 export const TRENCH_COVER_PERCENT = 65;
 
+/** Share of an entity's base (definition) price returned when it is sold at full health and shield. */
+export const SELL_REFUND_RATIO = 0.5;
+
+/**
+ * How long a combat unit remembers the enemy that last shot it. While the
+ * memory lasts, an idle or attack-moving unit with no enemy in its own range
+ * closes in on that attacker. Longer than the slowest weapon's reload
+ * (Artillery, 160 ticks), so a unit keeps answering a repeating attacker
+ * but stops chasing one that has stopped firing at it.
+ */
+export const RETALIATION_TICKS = 200;
+
+/** Harvest units (alive plus queued) an owner may hold before the price rises. */
+export const BASE_PRICE_HARVESTERS = 2;
+
+/** Credits added to a harvest unit's price for each one beyond the base count. */
+export const HARVESTER_PRICE_STEP = 100;
+
 /** Movement speed percentage for ground units moving through forest tiles. */
 export const FOREST_SPEED_PERCENT = 70;
 /** Movement speed percentage for ground units moving through mud tiles. */
@@ -55,9 +73,19 @@ export function terrainLabel(tile: number): string | null {
   return null;
 }
 
-/** Share of an entity's price returned when it is sold at full health and shield. */
-export const SELL_REFUND_RATIO = 0.5;
-
+/**
+ * Camouflage (#321). A Sentinel standing idle next to a forest tile gathers
+ * one camouflage for its side every CAMOUFLAGE_GATHER_TICKS, up to
+ * CAMOUFLAGE_STOCK_LIMIT. Spending one hides up to CAMOUFLAGE_UNITS_PER_USE
+ * selected Sentinels from the enemy for CAMOUFLAGE_TICKS, unless firing,
+ * taking damage or an enemy unit within CAMOUFLAGE_REVEAL_DISTANCE reveals
+ * them first. Starting values, to be tuned by playtesting.
+ */
+export const CAMOUFLAGE_GATHER_TICKS = 200;
+export const CAMOUFLAGE_STOCK_LIMIT = 5;
+export const CAMOUFLAGE_TICKS = 100;
+export const CAMOUFLAGE_UNITS_PER_USE = 3;
+export const CAMOUFLAGE_REVEAL_DISTANCE = 1000;
 /** Ticks a Bulldozer spends working beside a clearable obstacle to remove it. */
 export const OBSTACLE_CLEAR_TICKS = 60;
 

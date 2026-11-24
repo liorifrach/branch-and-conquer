@@ -4,7 +4,7 @@ import type { GameCommand } from "./commands";
 import type { TunnelConnection } from "./tunnels";
 
 /** How a match is played; a skirmish is the default. */
-export type GameMode = "skirmish" | "survival";
+export type GameMode = "skirmish" | "survival" | "naval";
 
 /** One-time research a player can buy at its headquarters. */
 export type UpgradeKind = "sentinel-weapons" | "production-efficiency";
@@ -21,6 +21,8 @@ export interface PlayerState {
    * effect. A missing key means the upgrade has not been bought.
    */
   upgrades: Partial<Record<UpgradeKind, number>>;
+  /** Camouflage gathered and not yet spent (#321), at most the stock limit. */
+  camouflage: number;
   /** Strike drones ready to launch (#159). */
   drones: number;
   /** Tick at which the next drone is earned while below the maximum. */
@@ -39,6 +41,13 @@ export type BattleEvent = {
     shield: "none" | "absorbed" | "broken";
   };
   entityId: number;
+  /**
+   * For a heal: the unit healed (#321), so a heal on a camouflaged unit stays
+   * hidden from the enemy wherever that unit has moved since. The other
+   * side sees it only while it can observe that unit. Older snapshots' heals
+   * have none.
+   */
+  healedId?: number;
   from: Point;
   to: Point;
   owner: PlayerId;
@@ -66,6 +75,7 @@ export type BattleEvent = {
         | "wreck-impact"
         | "heal"
         | "heal-pulse"
+        | "airstrike-intercepted"
         | "base-blast"
         | "clear-unreachable"
         | "obstacle-cleared";
@@ -90,6 +100,13 @@ export interface AirstrikeFlight {
   tileX: number;
   tileY: number;
   startTick: number;
+  /**
+   * The age (ticks since the plane entered) at which an Iron Dome shot the
+   * plane down. Absent while the plane flies, and in snapshots made before the
+   * Iron Dome. The plane releases nothing from that age on; missiles it had
+   * already released still land.
+   */
+  downedAge?: number;
 }
 
 export type CableCarStation = 0 | 1;
@@ -168,6 +185,16 @@ export interface SupplyDrop {
   progress: number;
 }
 
+/**
+ * The territory border (#365), row-major like `explored`. `owner` is -1 for
+ * a neutral tile, otherwise the owning player. `progress` is the capture in
+ * progress: positive toward player 0, negative toward player 1.
+ */
+export interface TerritoryState {
+  owner: number[];
+  progress: number[];
+}
+
 export interface GameState {
   tunnels: TunnelConnection[];
   cableCar?: CableCarState;
@@ -183,6 +210,8 @@ export interface GameState {
    */
   explored: [number[], number[]];
   supplyDrop: SupplyDrop | null;
+  /** Absent only in snapshots made before territory; `restore` fills it. */
+  territory?: TerritoryState;
   version: 1;
   seed: number;
   difficulty: Difficulty;
@@ -200,8 +229,8 @@ export interface GameState {
    * Game mode. Absent means a skirmish, so skirmish states and snapshots made
    * before modes existed are unchanged.
    */
-  mode?: "survival";
-  /** Survival progress (issue #230); present exactly when `mode` is set. */
+  mode?: "survival" | "naval";
+  /** Survival progress (issue #230); present exactly when `mode` is `"survival"`. */
   survival?: SurvivalState;
 }
 

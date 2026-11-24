@@ -21,6 +21,7 @@ export type EntityKind =
   | "grenadier"
   | "port"
   | "gunboat"
+  | "iron-dome"
   | "refinery";
 
 /** Stationary kinds that occupy tiles and block movement. */
@@ -29,6 +30,7 @@ export type BuildingKind =
   | "turret"
   | "sniper-tower"
   | "port"
+  | "iron-dome"
   | "tunnel-entrance"
   | "refinery";
 
@@ -168,8 +170,25 @@ export interface Production {
   kind: UnitKind;
   remaining: number;
   total: number;
+  /**
+   * Credits charged when the order was accepted; a cancel refunds the unbuilt
+   * share. Harvest units can cost more than their definition (#278).
+   */
+  price: number;
   /** Duration is fixed on first production tick. Absent in older snapshots. */
   started?: boolean;
+}
+
+export interface PassageMove {
+  group: string;
+  rank: number;
+  entry: Point;
+  exit: Point;
+  rally: Point;
+  goal: Point;
+  phase: "entry" | "exit" | "rally" | "ready" | "advance";
+  bestDistance: number | null;
+  progressTick: number;
 }
 
 export interface Entity extends Point {
@@ -184,6 +203,7 @@ export interface Entity extends Point {
   maxShield: number;
   order: Order;
   waypoints?: QueuedOrder[];
+  passageMove?: PassageMove;
   path: Point[];
   pathGoal: string;
   blockedTicks: number;
@@ -204,6 +224,20 @@ export interface Entity extends Point {
   nextRepairTick: number;
   /** First tick at which a healer's pulse may heal this unit again. */
   nextHealTick: number;
+  /**
+   * Camouflage (#321): the unit is hidden from the enemy while the tick is
+   * before this one. 0 when it has never been camouflaged or was revealed.
+   */
+  camouflagedUntil: number;
+  /** Ticks this Sentinel has stood idle beside a forest, gathering camouflage. */
+  camouflageProgress: number;
+  /**
+   * The enemy whose weapon shot last damaged this entity, and the tick of
+   * that shot (`null` and -1 before the first hit). Idle and attack-moving
+   * combat units use it to answer attackers beyond their own weapon range.
+   */
+  lastAttackerId: number | null;
+  lastAttackedTick: number;
   /** Ticks accumulated toward clearing the current obstacle tile. */
   clearProgress: number;
 }
