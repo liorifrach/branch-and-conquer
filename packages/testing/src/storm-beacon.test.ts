@@ -211,7 +211,8 @@ describe("calling a storm", () => {
       "a tile outside the map",
       0,
       undefined,
-      40,
+      // Past the edge of any battlefield (the default map is 72 tiles wide).
+      10_000,
       10,
       "Choose a tile inside the battlefield.",
     ],

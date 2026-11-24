@@ -1,4 +1,25 @@
 import { expect, test, type Page } from "@playwright/test";
+import { siteCheck } from "../../packages/simulation/src/index";
+import type { GameState } from "../../packages/shared/src/index";
+
+/**
+ * The legal Storm Beacon site nearest Blue's headquarters on the live map,
+ * found with the same rule the Build button uses, so the scenario does not
+ * depend on one map's layout.
+ */
+function beaconSite(state: GameState): { tileX: number; tileY: number } {
+  const hq = state.entities.find((e) => e.id === 1)!;
+  const hx = Math.floor(hq.x / 1000),
+    hy = Math.floor(hq.y / 1000);
+  for (let r = 1; r < 12; r++)
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        if (siteCheck(state, 0, "storm-beacon", hx + dx, hy + dy).ok)
+          return { tileX: hx + dx, tileY: hy + dy };
+      }
+  throw new Error("No Storm Beacon site near the headquarters");
+}
 
 /** Screen position of a tile centre, derived from two known entity positions. */
 async function tilePoint(page: Page, tileX: number, tileY: number) {
@@ -47,7 +68,8 @@ test("builds a Storm Beacon, shows both players its clock and calls a storm", as
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
   await page.getByRole("button", { name: /Build Storm Beacon/ }).click();
-  const site = await tilePoint(page, 10, 9);
+  const { tileX, tileY } = beaconSite(await state(page));
+  const site = await tilePoint(page, tileX, tileY);
   await page.mouse.click(site.x, site.y);
   await expect
     .poll(async () =>

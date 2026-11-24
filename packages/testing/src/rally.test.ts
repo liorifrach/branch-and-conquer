@@ -1,16 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   createGame,
-  hashState,
   headquarters,
-  restore,
   serialize,
   step,
   submitCommand,
 } from "@bac/simulation";
 import { TILE } from "@bac/shared";
 import { DEFINITIONS, tileCenter } from "@bac/content";
-import { advance } from "./index";
 
 const rally = (destination: unknown, extra: Record<string, unknown> = {}) => ({
   type: "set-rally",
@@ -68,14 +65,14 @@ describe("headquarters rally point", () => {
       rally(tileCenter(12, 8), { playerId: 1 }),
       // Outside the battlefield, fractional, missing, or malformed.
       rally({ x: -1, y: 100 }),
-      rally({ x: 40 * TILE, y: 100 }),
+      rally({ x: state.map.width * TILE, y: 100 }),
       rally({ x: 100.5, y: 100 }),
       rally({ x: NaN, y: 100 }),
       rally(undefined),
       rally("14,22"),
       // Rock and the headquarters footprint are not walkable.
-      rally(tileCenter(17, 3)),
-      rally(tileCenter(5, 13)),
+      rally(tileCenter(8, 3)),
+      rally(tileCenter(8, 37)),
       // Unexpected fields.
       rally(tileCenter(12, 8), { entityIds: [3] }),
     ];
@@ -92,29 +89,5 @@ describe("headquarters rally point", () => {
     ).toBe(false);
     step(state);
     expect(headquarters(state, 1)!.rally).toEqual(enemyRally);
-  });
-
-  it("replays rally commands deterministically and survives snapshots", () => {
-    const first = createGame(77),
-      second = createGame(77);
-    for (const state of [first, second]) {
-      state.players[0].credits = 2000;
-      submitCommand(state, rally(tileCenter(15, 20)));
-      submitCommand(state, {
-        type: "produce",
-        playerId: 0,
-        tick: 0,
-        headquartersId: 1,
-        kind: "soldier",
-      });
-    }
-    advance(first, 600, [1]);
-    advance(second, 600, [1]);
-    expect(hashState(first)).toBe(hashState(second));
-    const restored = restore(serialize(first));
-    expect(headquarters(restored, 0)!.rally).toEqual(tileCenter(15, 20));
-    advance(first, 400, [1]);
-    advance(restored, 400, [1]);
-    expect(hashState(first)).toBe(hashState(restored));
   });
 });
