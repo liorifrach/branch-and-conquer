@@ -1,4 +1,4 @@
-import type { GameState, UnitKind } from "@bac/shared";
+import type { ConstructibleKind, GameState, UnitKind } from "@bac/shared";
 import { headquarters, validateCommand } from "@bac/simulation";
 
 /**
@@ -14,6 +14,16 @@ export const PRODUCTION_SHORTCUTS: Partial<Record<UnitKind, string>> = {
   harvester: "C",
 };
 
+/**
+ * Build shortcuts by building kind; the letter is shown on the Build button.
+ * F, Q and Z are the free keys the left hand reaches without leaving WASD.
+ */
+export const BUILD_SHORTCUTS: Partial<Record<ConstructibleKind, string>> = {
+  turret: "F",
+  "sniper-tower": "Q",
+  port: "Z",
+};
+
 /** Letter for the Select combat units button. */
 export const SELECT_ARMY_SHORTCUT = "G";
 
@@ -26,6 +36,7 @@ export const CLEAR_OBSTACLE_SHORTCUT = "C";
 
 export type ShortcutAction =
   | { type: "produce"; kind: UnitKind }
+  | { type: "build"; kind: ConstructibleKind }
   | { type: "select-army" }
   | { type: "clear-obstacle" };
 
@@ -34,6 +45,12 @@ const ACTIONS = new Map<string, ShortcutAction>([
     ([kind, key]): [string, ShortcutAction] => [
       `Key${key}`,
       { type: "produce", kind: kind as UnitKind },
+    ],
+  ),
+  ...Object.entries(BUILD_SHORTCUTS).map(
+    ([kind, key]): [string, ShortcutAction] => [
+      `Key${key}`,
+      { type: "build", kind: kind as ConstructibleKind },
     ],
   ),
   [`Key${SELECT_ARMY_SHORTCUT}`, { type: "select-army" }],
@@ -145,6 +162,23 @@ export function productionShortcutDecision(
   return validation.ok
     ? { ok: true }
     : { ok: false, reason: validation.reason };
+}
+
+/**
+ * Whether a build shortcut may run: only while the headquarters is the whole
+ * selection, which is when the Build buttons are shown. Credits, cooldown and
+ * cancelling are left to `togglePlacement`, the function the button calls, so
+ * the key shows the same reasons and a second press cancels placement.
+ */
+export function buildShortcutDecision(
+  context: ShortcutContext,
+): ProductionShortcutDecision {
+  if (!headquartersIsSelection(context)) return { ok: false };
+  if (!context.started || context.state.outcome !== "playing")
+    return { ok: false };
+  if (context.paused)
+    return { ok: false, reason: "Resume the match to build." };
+  return { ok: true };
 }
 
 /**
