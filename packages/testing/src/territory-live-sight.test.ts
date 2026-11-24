@@ -17,6 +17,7 @@ import {
   spawnEntity,
   step,
   updateTerritory,
+  validateCommand,
 } from "@bac/simulation";
 import { createLiveGame } from "./explore";
 
@@ -168,4 +169,115 @@ describe("the remembered border in a snapshot (#358, #365)", () => {
     expect(loaded.territory!.owner[index]).toBe(1);
     expect(observe(loaded, 0).territory!.owner[index]).toBe(-1);
   });
+});
+
+describe("harvest orders and what the player knows (#358, #365, #401)", () => {
+  /**
+   * `watcher`'s Harvester at home, and the crystal field nearest the midline:
+   * explored by the watcher but out of its sight, and now enemy ground.
+   */
+  function harvestScene(live: boolean, watcher: PlayerId) {
+    const state = live ? createLiveGame() : createGame();
+    state.entities = state.entities.filter((e) => e.kind === "headquarters");
+    const home = headquarters(state, watcher)!;
+    const harvester = spawnEntity(state, "harvester", watcher, {
+      x: home.x + (watcher === 0 ? 2500 : -2500),
+      y: home.y,
+    });
+    harvester.order = { type: "idle" };
+    const mid = tileCenter(midline(state).x, midline(state).y);
+    const field = state.map.deposits
+      .filter((d) => !d.salvage && d.amount > 0)
+      .sort(
+        (a, b) =>
+          Math.hypot(a.x - mid.x, a.y - mid.y) -
+          Math.hypot(b.x - mid.x, b.y - mid.y),
+      )[0]!;
+    const tile =
+      Math.floor(field.y / 1000) * state.map.width + Math.floor(field.x / 1000);
+    revealVision(state);
+    state.explored[watcher][tile] = 1;
+    expect(state.visible[watcher][tile]).toBe(0);
+    const order = (depositId: number) =>
+      validateCommand(state, {
+        type: "harvest",
+        playerId: watcher,
+        tick: state.tick,
+        entityIds: [harvester.id],
+        depositId,
+      });
+    return { state, field, tile, order };
+  }
+  const ENEMY_GROUND = "That deposit is in enemy territory.";
+
+  it.each([0, 1] as const)(
+    "with live sight, an out-of-sight capture does not make the order refused, for watcher %i",
+    (watcher) => {
+      const { state, field, tile, order } = harvestScene(true, watcher);
+      state.territory!.owner[tile] = other(watcher);
+      expect(state.rememberedTerritory![watcher][tile]).not.toBe(
+        other(watcher),
+      );
+      expect(order(field.id)).toEqual({ ok: true });
+      // In sight, the real owner decides.
+      const scout = idle(state, watcher, { x: field.x + 1000, y: field.y });
+      revealVision(state);
+      expect(state.visible[watcher][tile]).toBe(1);
+      expect(order(field.id)).toEqual({ ok: false, reason: ENEMY_GROUND });
+      Object.assign(scout, headquarters(state, watcher)!);
+      revealVision(state);
+      // Out of sight again, the owner it saw is remembered.
+      expect(order(field.id)).toEqual({ ok: false, reason: ENEMY_GROUND });
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "in Classic, enemy ground on explored tiles is refused, as on main, for watcher %i",
+    (watcher) => {
+      const { state, field, tile, order } = harvestScene(false, watcher);
+      state.territory!.owner[tile] = other(watcher);
+      expect(order(field.id)).toEqual({ ok: false, reason: ENEMY_GROUND });
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "with live sight, an order on a salvage pile is refused until the pile is seen, for watcher %i",
+    (watcher) => {
+      const { state, field, order } = harvestScene(true, watcher);
+      const pile = {
+        id: state.nextId++,
+        x: field.x,
+        y: field.y + 1000,
+        amount: 40,
+        salvage: true as const,
+      };
+      state.map.deposits.push(pile);
+      const pileTile =
+        Math.floor(pile.y / 1000) * state.map.width + Math.floor(pile.x / 1000);
+      state.explored[watcher][pileTile] = 1;
+      expect(order(pile.id)).toMatchObject({ ok: false });
+      idle(state, watcher, { x: pile.x + 1000, y: pile.y });
+      revealVision(state);
+      expect(order(pile.id)).toEqual({ ok: true });
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "in Classic, a salvage pile on explored ground can be ordered, as on main, for watcher %i",
+    (watcher) => {
+      const { state, field, order } = harvestScene(false, watcher);
+      const pile = {
+        id: state.nextId++,
+        x: field.x,
+        y: field.y + 1000,
+        amount: 40,
+        salvage: true as const,
+      };
+      state.map.deposits.push(pile);
+      state.explored[watcher][
+        Math.floor(pile.y / 1000) * state.map.width + Math.floor(pile.x / 1000)
+      ] = 1;
+      expect(order(pile.id)).toEqual({ ok: true });
+    },
+  );
 });
