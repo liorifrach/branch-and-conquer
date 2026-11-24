@@ -60,6 +60,7 @@ import {
   updateTrenchHover,
 } from "./trench";
 import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
+import { closeStimButton, stimButtonHit, stimSelected } from "./combat-stim";
 
 const DOUBLE_CLICK_MS = 400;
 export class BattlefieldInput {
@@ -161,6 +162,11 @@ export class BattlefieldInput {
       if (event.repeat || !this.firstDelivery(event)) return;
       if (view.state.outcome === "playing") toggleClearObstacle();
     });
+    this.scene.input.keyboard!.on("keydown-V", (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.repeat || !this.firstDelivery(event)) return;
+      if (view.state.outcome === "playing") stimSelected();
+    });
     this.scene.input.keyboard!.on("keydown-X", (event: KeyboardEvent) => {
       if (event.repeat || !this.firstDelivery(event)) return;
       stopSelected();
@@ -230,6 +236,13 @@ export class BattlefieldInput {
       if (!view.started || view.paused || view.state.outcome !== "playing")
         return;
       const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
+      // The Combat Stim button above the squad (#349) takes a left click; any
+      // other click hides it.
+      if (p.button === 0 && stimButtonHit(world.x, world.y)) {
+        stimSelected();
+        return;
+      }
+      closeStimButton();
       this.pointerStart = {
         x: p.x,
         y: p.y,

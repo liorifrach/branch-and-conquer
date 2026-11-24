@@ -36,6 +36,7 @@ import {
   enemyHoverRangeRing,
   rangeRings,
 } from "./range-rings";
+import { StimOverlay } from "./stim-overlay";
 export class BattlefieldRenderer {
   private ground: Phaser.GameObjects.Image;
   private terrainStyle: TerrainStyle;
@@ -49,6 +50,7 @@ export class BattlefieldRenderer {
   private readonly alpine: AlpineTransit;
   private readonly effects = new EffectsRenderer();
   private readonly deliveries: DeliveryEffects;
+  private readonly stim: StimOverlay;
   private readonly smoke = new SmokeTracker();
   private readonly rally = new RallyRenderer();
   private readonly drones: DroneSprites;
@@ -76,6 +78,7 @@ export class BattlefieldRenderer {
     this.scenery = new SceneryRenderer(scene);
     this.entities = new EntityRenderer(scene);
     this.deliveries = new DeliveryEffects(scene);
+    this.stim = new StimOverlay(scene);
     this.health = new HealthOverlay(scene);
     this.salvage = new SalvageRenderer(scene);
     this.drones = new DroneSprites(scene);
@@ -231,6 +234,7 @@ export class BattlefieldRenderer {
     this.health.render(state, previousPositions, interpolation, g);
     this.effects.render(state, g, interpolation);
     this.deliveries.render(state, g, interpolation);
+    this.stim.render(state, g);
     drawAirstrikes(g, state, interpolation);
     drawBaseBlasts(
       g,
@@ -261,6 +265,7 @@ export class BattlefieldRenderer {
     this.health.reset();
     this.effects.reset();
     this.deliveries.reset();
+    this.stim.reset();
     this.smoke.reset();
     this.scenery.reset();
     this.salvage.reset();

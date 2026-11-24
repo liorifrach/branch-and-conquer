@@ -213,4 +213,9 @@ export interface Entity extends Point {
   nextHealTick: number;
   /** Ticks accumulated toward clearing the current obstacle tile. */
   clearProgress: number;
+  /**
+   * First tick at which a Combat Stim boost (#349) no longer applies. Absent
+   * on a unit that was never boosted, so older snapshots load unchanged.
+   */
+  stimUntil?: number;
 }

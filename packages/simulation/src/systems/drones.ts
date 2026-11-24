@@ -27,6 +27,7 @@ import { weaponDamage } from "../research";
 import { validStrikeTile } from "./airstrikes";
 import { isExplored } from "./vision";
 import { protectedTunnel } from "../tunnels/protection";
+import { weaponCooldown } from "./combat-stim";
 
 /**
  * Strike drones (#159). Each player holds a small stock that renews over
@@ -262,7 +263,7 @@ export function resolveDrones(
         dy = drone.y - entity.y;
       if (dx * dx + dy * dy > range * range) continue;
       entity.facing = Math.atan2(dy, dx);
-      entity.nextAttack = state.tick + DEFINITIONS[entity.kind].cooldown;
+      entity.nextAttack = state.tick + weaponCooldown(state, entity);
       drone.health -= weaponDamage(state, entity);
       state.events.push({
         tick: state.tick,

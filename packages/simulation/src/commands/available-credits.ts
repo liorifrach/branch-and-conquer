@@ -11,6 +11,7 @@ import {
   tunnelRoute,
 } from "@bac/content";
 import { productionPrice } from "../production-price";
+import { stimPrice, stimTargets } from "../systems/combat-stim";
 
 /**
  * The credits a command spends once applied, 0 for one that spends none.
@@ -45,6 +46,13 @@ export function commandCost(
     }
     case "build":
       return DEFINITIONS[c.buildingKind].cost;
+    case "combat-stim": {
+      const buyer =
+        owner ?? state.entities.find((e) => c.entityIds.includes(e.id))?.owner;
+      return buyer === undefined
+        ? 0
+        : stimPrice(stimTargets(state, buyer, c.entityIds));
+    }
     case "repair": {
       const building = state.entities.find((e) => e.id === c.buildingId);
       return building

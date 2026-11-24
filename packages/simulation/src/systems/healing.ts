@@ -1,8 +1,9 @@
 import type { Entity, GameState } from "@bac/shared";
-import { DEFINITIONS, HEALERS } from "@bac/content";
+import { HEALERS } from "@bac/content";
 import { isUnit } from "../buildings/occupancy";
 import { battleDistance } from "../layers";
 import { event } from "../events";
+import { weaponCooldown } from "./combat-stim";
 
 /**
  * Restores health to the most wounded friendly units around a healer, up to
@@ -53,6 +54,6 @@ export function releaseHealPulse(state: GameState, healer: Entity): void {
 export function treatWounded(state: GameState, healer: Entity): void {
   if (!HEALERS[healer.kind] || healer.nextAttack > state.tick) return;
   if (heal(state, healer) === 0) return;
-  healer.nextAttack = state.tick + DEFINITIONS[healer.kind].cooldown;
+  healer.nextAttack = state.tick + weaponCooldown(state, healer);
   event(state, "heal-pulse", healer, healer);
 }

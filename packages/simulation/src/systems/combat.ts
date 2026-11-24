@@ -17,6 +17,7 @@ import { explode } from "./splash";
 import { effectiveAttackDamage, effectiveAttackRange } from "../topography";
 import { spotted } from "./siege";
 import { shotDamage } from "../damage";
+import { weaponCooldown } from "./combat-stim";
 
 export function inRange(entity: Point, target: Entity, range: number): boolean {
   return distance(entity, target) <= range + DEFINITIONS[target.kind].radius;
@@ -93,7 +94,7 @@ export function fireShot(
       ),
       observer,
     );
-  attacker.nextAttack = state.tick + def.cooldown;
+  attacker.nextAttack = state.tick + weaponCooldown(state, attacker);
   event(state, "shot", attacker, target, {
     shooterKind: attacker.kind,
     targetId: target.id,

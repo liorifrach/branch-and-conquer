@@ -1,4 +1,5 @@
 import { availableInMode } from "@bac/content";
+import { validateStim } from "../systems/combat-stim";
 import { orderTargetCheck } from "../target-rules";
 import {
   TILE,
@@ -61,6 +62,7 @@ export function validateCommand(
     "enter-tunnel": ["entityIds", "entranceId"],
     produce: ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
+    "combat-stim": ["entityIds"],
     "dig-trench": ["sentinelId", "tileX", "tileY"],
     airstrike: ["headquartersId", "tileX", "tileY"],
     "launch-drone": ["headquartersId", "tileX", "tileY"],
@@ -145,6 +147,8 @@ export function validateCommand(
   if (c.type === "repair") return repairCheck(state, c.playerId, c.buildingId);
   if (c.type === "place-mine")
     return validateMine(state, c.playerId, c.sentinelId);
+  if (c.type === "combat-stim")
+    return validateStim(state, c.playerId, c.entityIds);
   if (c.type === "dig-trench")
     return validateTrench(state, c.playerId, c.sentinelId, c.tileX, c.tileY);
   if (c.type === "sell") return validateSell(state, c.playerId, c.entityIds);

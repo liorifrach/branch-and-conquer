@@ -26,6 +26,7 @@ import { tunnelForEntrance } from "./construction";
 import { isGroundUnit } from "../buildings/occupancy";
 import { canTraverseElevation } from "../topography";
 import { canObserve } from "../observation";
+import { weaponCooldown } from "../systems/combat-stim";
 
 export function tunnelOpen(
   state: Readonly<GameState>,
@@ -237,7 +238,7 @@ export function updateTunnelUnit(
   if (target) {
     if (e.nextAttack <= state.tick) {
       applyDamage(target, shotDamage(state, e, target), observer);
-      e.nextAttack = state.tick + def.cooldown;
+      e.nextAttack = state.tick + weaponCooldown(state, e);
       event(state, "shot", e, target);
       releaseHealPulse(state, e);
     }

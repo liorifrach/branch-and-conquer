@@ -20,6 +20,7 @@ import {
 } from "./rockets";
 import { drawRocketShot, ROCKET_LAUNCH_HEIGHT } from "./rocket-shot";
 import { drawGrenadeShot } from "./grenade-shot";
+import { drawStimBurst } from "./combat-stim";
 import { SPLASH } from "@bac/content";
 
 const SHOT_LIFETIME = 8;
@@ -330,6 +331,8 @@ export class EffectsRenderer {
           }
         }
       }
+      if (event.type === "combat-stim")
+        drawStimBurst(g, event, x, event.to.y * scale + 6, age, reduced);
       if (event.type === "heal" && age < 10) {
         const fade = (10 - age) / 10;
         g.lineStyle(1.5, 0x8dffb0, fade * 0.8);
