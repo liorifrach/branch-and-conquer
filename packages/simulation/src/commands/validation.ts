@@ -42,6 +42,7 @@ import { protectedTunnel } from "../tunnels/protection";
 import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
 import { validateCamouflage } from "../systems/camouflage";
+import { depositKnownOpenTo } from "../systems/territory";
 import {
   countCableCarPassengers,
   validateCableCarBoarding,
@@ -347,6 +348,14 @@ export function validateCommand(
         ok: false,
         reason: "Choose a harvester and an active resource deposit.",
       };
+    if (
+      !depositKnownOpenTo(
+        state,
+        player,
+        state.map.deposits.find((d) => d.id === c.depositId)!,
+      )
+    )
+      return { ok: false, reason: "That deposit is in enemy territory." };
   }
   return { ok: true };
 }
