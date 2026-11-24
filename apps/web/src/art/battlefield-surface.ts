@@ -843,9 +843,15 @@ export function drawSurface(
   if (map.id === "tidal-reach") {
     for (const team of [0, 1] as const) {
       const [x, y] = BATTLEFIELDS[map.id].headquarters[team];
-      armyYard(c, (x + 0.5) * TILE_PIXELS, (y + 0.5) * TILE_PIXELS, team);
+      drawHeadquartersApron(
+        scene,
+        c,
+        (x + 0.5) * TILE_PIXELS,
+        (y + 0.5) * TILE_PIXELS,
+        team,
+      );
     }
-    // Painting the sea last trims the coastal yards to the actual shoreline.
+    // Paint water last so coastal yards stop at the shoreline.
     waterAndBridges(scene, c, random, map);
     return;
   }
