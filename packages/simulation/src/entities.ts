@@ -48,6 +48,8 @@ export function spawnEntity(
     nextRepairTick: 0,
     nextHealTick: 0,
     ...(def.behavior === "beacon" && { charge: STORM_CHARGE_TICKS }),
+    lastAttackerId: null,
+    lastAttackedTick: -1,
     clearProgress: 0,
   };
   state.entities.push(entity);
