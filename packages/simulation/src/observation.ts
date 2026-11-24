@@ -94,7 +94,10 @@ function knownTunnel(
  *   Without live sight, sight is every explored tile (`sightOf`).
  * - With live sight, every crystal field is shown, the map being public,
  *   but outside current sight with the amount the player last saw
- *   (`rememberedDeposits`). Without it, only fields on explored ground are.
+ *   (`rememberedDeposits`). A salvage pile (#136) is not part of the map: it
+ *   appears where a Harvester was destroyed, so outside current sight it is
+ *   shown only once the player has seen it. Without live sight, only
+ *   deposits on explored ground are shown.
  * - Mines are hidden from the other player, even on explored tiles, except
  *   inside that player's own build area. No new mine may be laid there, so
  *   this only shows mines from older snapshots, which building placement
@@ -150,10 +153,12 @@ export function observe(
     map: {
       ...state.map,
       deposits: state.liveSight
-        ? state.map.deposits.map((d) => {
-            if (seen(d)) return d;
+        ? state.map.deposits.flatMap((d) => {
+            if (seen(d)) return [d];
             const last = memory.find((m) => m.id === d.id);
-            return last ? { ...d, amount: last.amount } : d;
+            // A field is remembered from the start; a pile never seen is
+            // left out, or it would show where a Harvester was destroyed.
+            return last ? [{ ...d, amount: last.amount }] : [];
           })
         : state.map.deposits.filter(seen),
     },

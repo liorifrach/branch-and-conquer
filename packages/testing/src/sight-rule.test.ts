@@ -66,6 +66,35 @@ describe("the fog-of-war rule chosen for a match", () => {
     expect(classic.length).toBeLessThan(live.length);
   });
 
+  it("with live sight, hides a salvage pile until it is seen, then shows the amount last seen", () => {
+    // A pile appears where a Harvester was destroyed (#136). Unlike a crystal
+    // field it is not part of the map, so showing it unseen would give away
+    // where a Harvester fell.
+    const state = createLiveGame();
+    state.entities = state.entities.filter((e) => e.kind === "headquarters");
+    const scout = spawnEntity(state, "soldier", 0, tileCenter(12, 14));
+    const pile = {
+      id: state.nextId++,
+      ...tileCenter(24, 14),
+      amount: 40,
+      salvage: true as const,
+    };
+    state.map.deposits.push(pile);
+    const shown = () =>
+      observe(state, 0).map.deposits.find((d) => d.id === pile.id);
+    step(state);
+    expect(shown()).toBeUndefined();
+    // In sight: shown as it is.
+    Object.assign(scout, tileCenter(20, 14));
+    step(state);
+    expect(shown()?.amount).toBe(40);
+    // Out of sight again, after red took some: the amount Blue last saw.
+    Object.assign(scout, tileCenter(12, 14));
+    pile.amount = 10;
+    step(state);
+    expect(shown()?.amount).toBe(40);
+  });
+
   it("remembers nothing under the permanent shroud, where a building seen stays in view", () => {
     for (const [state, live] of [
       [createGame(), false],

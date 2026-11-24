@@ -12,6 +12,7 @@ import { RallyRenderer } from "./RallyRenderer";
 import { drawMines } from "./mines";
 import { drawTrenchPreview, drawTrenches } from "./trenches";
 import { drawSupplyDrop } from "./supply-drop";
+import { SalvageRenderer } from "./salvage";
 import { drawAirstrikes } from "./airstrikes";
 import { drawBaseBlasts } from "./base-blast";
 import { DroneSprites } from "./drones";
@@ -54,6 +55,7 @@ export class BattlefieldRenderer {
   private readonly drones: DroneSprites;
   private readonly scenery: SceneryRenderer;
   readonly remembered: RememberedBuildings;
+  private readonly salvage: SalvageRenderer;
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
     this.terrainStyle = settings().terrainStyle;
@@ -86,6 +88,7 @@ export class BattlefieldRenderer {
     this.entities = new EntityRenderer(scene);
     this.deliveries = new DeliveryEffects(scene);
     this.health = new HealthOverlay(scene);
+    this.salvage = new SalvageRenderer(scene);
     this.drones = new DroneSprites(scene);
     const stop = onSettingsChange((next) => {
       if (next.terrainStyle === this.terrainStyle) return;
@@ -144,7 +147,9 @@ export class BattlefieldRenderer {
     this.alpine.render(state, interpolation, reduced);
     this.shroud.render(state);
     this.remembered.render(state);
+    this.salvage.render(state, this.groundMarks, g);
     for (const deposit of state.map.deposits) {
+      if (deposit.salvage) continue;
       const x = deposit.x * scale,
         y = deposit.y * scale;
       g.fillStyle(0x18251b, 0.8);
@@ -282,6 +287,7 @@ export class BattlefieldRenderer {
     this.deliveries.reset();
     this.smoke.reset();
     this.scenery.reset();
+    this.salvage.reset();
     this.terrainStyle = settings().terrainStyle;
     this.rebuildTerrain();
     this.alpine.reset(view.state.map);
