@@ -22,6 +22,7 @@ import { bindBaseBlastButton } from "./base-blast-button";
 import { bindProductionGroups } from "./production-buttons";
 import { bindProductionDetail } from "./production-detail";
 import { bindReturnCargoButton } from "./return-cargo-button";
+import { bindCamouflageButton } from "./camouflage-button";
 import { bindClearObstacleButton } from "./clear-obstacle-button";
 import { bindResultInspection } from "./result-screen";
 import { bindMainMenu } from "./main-menu";
@@ -85,6 +86,7 @@ export function bindControls(battle: BattleScene): void {
   bindTunnelControls();
   bindSellButton();
   bindReturnCargoButton();
+  bindCamouflageButton();
   bindBaseBlastButton();
   bindClearObstacleButton();
   $("attack-move").addEventListener("click", toggleAttackMove);

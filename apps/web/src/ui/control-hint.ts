@@ -14,6 +14,23 @@ export function bindControlHint(): void {
   toggle.addEventListener("click", () =>
     updateSettings({ showControlHints: !settings().showControlHints }),
   );
+  // The hint's width follows the window and the top bar's contents, so
+  // check again whether it is cut off whenever its size changes.
+  const hint = $("control-hint");
+  new ResizeObserver(() => markClamped(hint)).observe(hint);
+}
+
+/**
+ * A hint cut off at two lines (#465) can be focused, and hovering, tapping
+ * or focusing it from the keyboard shows the full instruction (#466). A hint
+ * that fits keeps out of the tab order.
+ */
+function markClamped(hint: HTMLElement): void {
+  const text = hint.querySelector<HTMLElement>(".topbar-hint-text")!;
+  const clamped = !hint.hidden && text.scrollHeight > text.clientHeight + 1;
+  hint.classList.toggle("clamped", clamped);
+  if (clamped) hint.tabIndex = 0;
+  else hint.removeAttribute("tabindex");
 }
 
 function nextAction(
@@ -88,5 +105,10 @@ export function updateControlHint(
   toggle.setAttribute("aria-expanded", String(expanded));
   if (hint.hidden) return;
   const message = nextAction(selected, airstrike, placement);
-  if (hint.textContent !== message) hint.textContent = message;
+  const text = hint.querySelector<HTMLElement>(".topbar-hint-text")!;
+  if (text.textContent !== message) {
+    text.textContent = message;
+    hint.querySelector<HTMLElement>(".topbar-hint-full")!.textContent = message;
+    markClamped(hint);
+  }
 }
