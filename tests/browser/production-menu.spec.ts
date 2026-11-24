@@ -92,7 +92,7 @@ test("production categories start with only Infantry expanded, fit without scrol
 
   // One tile per unit across the ordered categories.
   const ids = await page
-    .locator("#production-grid .production-button")
+    .locator('#production-grid .production-button[id^="produce-"]')
     .evaluateAll((tiles) => tiles.map((t) => t.id));
   expect(ids).toEqual(ORDERED_KINDS.map((k) => `produce-${k}`));
 
@@ -127,6 +127,13 @@ test("production categories start with only Infantry expanded, fit without scrol
     expect(box.y).toBeGreaterThanOrEqual(frame.y);
     expect(box.y + box.height).toBeLessThanOrEqual(frame.y + frame.height);
   }
+
+  await expect(
+    page.locator("#production-group-body-infantry #produce-rpg-soldier"),
+  ).toBeVisible();
+  await page.screenshot({
+    path: test.info().outputPath("infantry-roster.png"),
+  });
 
   // Keyboard Enter and ArrowRight/ArrowLeft switch the active category tab in place.
   const vehiclesToggle = page.locator("#production-group-toggle-vehicles");
@@ -321,6 +328,7 @@ test("with the headquarters selected and a full queue, the grid stays whole and 
   await start(page);
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
+  await page.locator("#production-group-toggle-abilities").click();
   await expect(page.locator("#airstrike")).toBeVisible();
   const queued = UNIT_KINDS.slice(0, 5);
   await setCredits(

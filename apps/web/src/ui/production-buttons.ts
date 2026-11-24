@@ -11,13 +11,10 @@ import { PRODUCTION_SHORTCUTS } from "../input/action-shortcuts";
 import { baseBlastButton } from "./base-blast-button";
 import { buildConstructionButtons } from "./build-buttons";
 import { $, escapeHtml } from "./dom";
-import {
-  groupProductionUnits,
-  type ProductionGroupId,
-} from "./production-groups";
+import { groupProductionUnits } from "./production-groups";
 import { researchButton } from "./research-button";
 
-type CommandTabId = ProductionGroupId | "buildings" | "abilities" | "upgrades";
+import { activateProductionTab, type CommandTabId } from "./command-tabs";
 
 const GROUP_ICONS: Record<CommandTabId, string> = {
   infantry: `<svg viewBox="0 0 20 20" width="15" height="15" fill="currentColor"><circle cx="10" cy="4.2" r="2.6"/><path d="M6.2 8.2c0-1.1 1.7-2 3.8-2s3.8.9 3.8 2v4.3h-1.8v5.3H8v-5.3H6.2V8.2z"/></svg>`,
@@ -110,22 +107,6 @@ export function productionButtons(): string {
     .join("");
   return `<div id="production-grid" class="production-groups">${groups}${commandTabs}</div>
     <p id="production-detail" class="production-detail"></p>`;
-}
-
-function activateProductionTab(
-  container: HTMLElement,
-  activeToggle: HTMLButtonElement,
-): void {
-  for (const toggle of container.querySelectorAll<HTMLButtonElement>(
-    ".production-group-toggle",
-  )) {
-    const section = toggle.closest<HTMLElement>(".production-group");
-    if (section?.dataset.group === "ships" && section.hidden) continue;
-    const isTarget = toggle === activeToggle;
-    const bodyId = toggle.getAttribute("aria-controls");
-    toggle.setAttribute("aria-expanded", String(isTarget));
-    if (bodyId) $(bodyId).hidden = !isTarget;
-  }
 }
 
 /** Wires horizontal tab switching and arrow-key navigation on category headers. */

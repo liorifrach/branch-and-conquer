@@ -39,7 +39,7 @@ export function mountLayout(root: HTMLElement): void {
   <main class="command-layout">
     <section class="battlefield" aria-label="Battlefield">
       <div id="game" aria-label="Real-time strategy battlefield"></div>
-      <div class="map-heading"><span class="live-dot"></span><span><span id="map-name"></span><small id="map-details"></small><section class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><h2>Break their command</h2><p>☐ Destroy the red headquarters<br>☐ Protect your harvesters</p></div></section></span></div>
+      <div class="map-heading"><span class="live-dot"></span><span><span id="map-name"></span><small id="map-details"></small><section class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><h2 id="objective-title">Break their command.</h2><p id="objective-detail">Destroy red HQ · Protect harvesters.</p></div></section></span></div>
       <div class="battlefield-actions">
         ${eventFeedSection()}
         <button id="return-to-results" class="small-button" type="button" title="Return to results (Escape)" hidden>Return to results</button>
@@ -47,7 +47,7 @@ export function mountLayout(root: HTMLElement): void {
       </div>
       ${controlGroupBar()}
       ${tutorialCard()}
-      <div id="paused-banner" class="paused-banner" hidden>MATCH PAUSED<span>Press Space to resume</span><span class="pause-actions"><button id="restart-match" class="text-button">Restart skirmish</button><button id="pause-settings" class="text-button">Settings</button><button id="pause-almanac" class="text-button">Almanac</button>${fullscreenButton("pause-fullscreen", "text-button")}<button id="pause-menu" class="text-button">Main menu</button></span><span id="restart-note" class="restart-note" role="status" aria-live="polite"></span></div>
+      <div id="paused-banner" class="paused-banner" hidden>MATCH PAUSED<span>Press Space to resume</span><span class="pause-actions"><button id="restart-match" class="text-button">Restart skirmish</button><button id="pause-settings" class="text-button">Settings</button><button id="pause-almanac" class="text-button">Almanac</button>${fullscreenButton("pause-fullscreen", "text-button")}<button id="pause-save" class="text-button" title="Save this match and return to the main menu">Save and leave</button><button id="pause-menu" class="text-button">Main menu</button></span><span id="restart-note" class="restart-note" role="status" aria-live="polite"></span></div>
     </section>
     <aside class="sidebar" aria-label="Command panel">
       <div class="sidebar-header"><span class="eyebrow">BLUE COMMAND</span>${enemyHqStatusMarkup()}</div>

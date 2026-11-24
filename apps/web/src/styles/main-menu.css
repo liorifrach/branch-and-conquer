@@ -50,6 +50,21 @@
   border-color: #c9dfaa;
   background: #27362b;
 }
+#continue-game small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 400;
+  color: #a8b69e;
+}
+.continue-note {
+  margin: 0;
+  color: #f0d68a;
+  font-size: 12px;
+}
+.continue-note:empty {
+  display: none;
+}
 .result-menu {
   width: 100%;
   margin-top: 10px;
@@ -58,12 +73,15 @@
 .pause-actions {
   display: flex !important;
   justify-content: center;
-  gap: 18px;
+  /* At narrow widths the row wraps between buttons, not inside a label. */
+  flex-wrap: wrap;
+  gap: 6px 18px;
   margin-top: 6px !important;
 }
 .pause-actions .text-button {
   font-size: 11px;
   letter-spacing: 0.3px;
+  white-space: nowrap;
 }
 /* Restart skirmish waiting for its confirming second activation (#191). Only
    the colour changes, so the centred row does not shift under the pointer. */
@@ -89,7 +107,7 @@
 }
 
 #settings-dialog {
-  width: 420px;
+  width: min(760px, calc(100vw - 32px));
 }
 .settings-note {
   margin: 4px 0 18px;
@@ -102,7 +120,7 @@
   border: 0;
   border-top: 1px solid #ffffff12;
   margin: 0;
-  padding: 14px 0;
+  padding: 10px 0;
   font-size: 13px;
   color: #d0dfb8;
 }
@@ -116,7 +134,7 @@
   accent-color: #bdd68c;
 }
 .setting-volume input[type="range"] {
-  width: 180px;
+  width: 100%;
   accent-color: #bdd68c;
 }
 .setting-volume input:disabled {
@@ -145,9 +163,9 @@
   cursor: pointer;
 }
 .setting-choice input:checked + span {
-  background: #bdd68c;
-  border-color: #c9dfaa;
-  color: #192616;
+  background: linear-gradient(180deg, #325e23, #1a3512);
+  border-color: #6cf536;
+  color: #ffffff;
   font-weight: 600;
 }
 .setting-choice input:focus-visible + span {
@@ -218,4 +236,144 @@
 .battlefield-seed-controls input:focus-visible {
   outline: 2px solid #c9dfaa;
   outline-offset: 1px;
+}
+
+/* Keep audio and gameplay preferences visible together at desktop sizes. */
+.settings-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.settings-group {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid #3c4738;
+  border-radius: 3px;
+  background: #0e120e80;
+}
+.settings-group h3 {
+  margin: 0 0 8px;
+  color: #a5b69a;
+  font:
+    600 13px "Barlow Condensed",
+    Arial,
+    sans-serif;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+.settings-group .setting-volume,
+.settings-group .setting-pan {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.settings-group .setting-row legend {
+  float: none;
+  padding-top: 10px;
+}
+.settings-group .setting-choices {
+  flex-wrap: wrap;
+}
+.settings-group .settings-note {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.setting-volume > span {
+  display: flex;
+  justify-content: space-between;
+}
+.setting-row input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+@media (max-width: 620px) {
+  .settings-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Short laptop screens (#404): compact the main menu so every control fits
+   without scrolling. Scoped to #start-screen so the result screen and the
+   shared .start-card rules keep their look; nothing changes at >= 900px. */
+@media (max-height: 899px) {
+  #start-screen {
+    padding-block: 12px;
+  }
+  #start-screen .start-card {
+    padding: 24px 32px;
+  }
+  #start-screen .start-card h2 {
+    font-size: 48px;
+    margin: 8px 0 10px;
+  }
+  #start-screen .briefing {
+    margin: 14px 0;
+  }
+  #start-screen .briefing p {
+    margin: 8px 0;
+  }
+  #start-screen .menu-difficulty {
+    padding: 8px 0;
+  }
+  #start-screen .menu-actions,
+  #start-screen .menu-secondary {
+    gap: 8px;
+  }
+  #start-screen .primary-button {
+    padding-block: 11px;
+  }
+  #start-screen .secondary-button {
+    padding-block: 8px;
+  }
+  #start-screen .tutorial-button {
+    margin-top: 0;
+    padding-block: 9px;
+  }
+  #start-screen .start-footnote {
+    margin-top: 8px;
+  }
+}
+/* Starts above responsive.css's 730 px step: between 731 and 740 px the first
+   step alone still overflowed by a few pixels. */
+@media (max-height: 740px) {
+  #start-screen .start-card {
+    padding: 18px 32px;
+  }
+  #start-screen .start-card h2 {
+    font-size: 42px;
+    margin: 4px 0 6px;
+  }
+  #start-screen .briefing {
+    margin: 10px 0;
+  }
+  #start-screen .start-intro {
+    line-height: 1.45;
+  }
+  #start-screen .briefing p {
+    margin: 6px 0;
+  }
+}
+
+/* A separate mode entry keeps its fixed island map distinct from map selection. */
+.naval-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  border-color: #3b8eaa;
+  background: linear-gradient(110deg, #123548, #10242f);
+}
+.naval-entry strong {
+  color: #a8e5f1;
+  font-size: 15px;
+}
+.naval-entry small {
+  display: block;
+  margin-top: 4px;
+  color: #9eb7c4;
+  font-size: 11px;
+}
+.naval-entry > span:last-child {
+  color: #82cddd;
+  font-size: 25px;
 }

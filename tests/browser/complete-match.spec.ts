@@ -10,6 +10,7 @@ test("native production and actual match end/reset with accelerated engine ticks
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.locator("#production-group-toggle-support").click();
   await page.locator("#produce-harvester").click();
+  await page.locator("#production-group-toggle-infantry").click();
   await page.locator("#produce-soldier").click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   const end = await page.evaluate(() => window.__BAC__!.advance(12000));
