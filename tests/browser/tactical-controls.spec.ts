@@ -310,3 +310,16 @@ test("a move order interrupts double-click selection", async ({ page }) => {
     await page.evaluate(() => window.__BAC__!.snapshot().selected),
   ).toEqual([3]);
 });
+
+test("Escape ends double-click selection: click, Escape, click selects one unit (#527)", async ({
+  page,
+}) => {
+  const sentinelPt = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
+  await page.mouse.click(sentinelPt.x, sentinelPt.y);
+  await page.keyboard.press("Escape");
+  // No wait: the second click lands well inside the 400 ms double-click window.
+  await page.mouse.click(sentinelPt.x, sentinelPt.y);
+  expect(
+    await page.evaluate(() => window.__BAC__!.snapshot().selected),
+  ).toEqual([3]);
+});
