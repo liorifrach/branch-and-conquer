@@ -12,7 +12,7 @@ import {
 import { trenchSiteCheck } from "./systems/trenches";
 import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
-import { depositMemory } from "./systems/sight-memory";
+import { depositMemory, rememberTerritory } from "./systems/sight-memory";
 import { startTerritory } from "./systems/territory";
 import {
   BASE_PRICE_HARVESTERS,
@@ -469,6 +469,7 @@ export function restore(snapshot: string): GameState {
   if (!validTiles(state.visible)) throw new Error("Invalid visible tiles");
   if (!validMemory(state)) throw new Error("Invalid sight memory");
   restoreTerritory(state, tiles);
+  restoreTerritoryMemory(state, tiles);
   restoreResearch(state);
   restoreBaseBlasts(state);
   restoreDrones(state);
@@ -507,6 +508,37 @@ function restoreTerritory(state: GameState, tiles: number): void {
     )
   )
     throw new Error("Invalid territory");
+}
+
+/**
+ * Live sight's remembered border (#358, #365): present exactly in a live
+ * sight match with territory, one owner (-1, 0 or 1) per tile per player.
+ * A live sight snapshot from before it starts from the starting territory,
+ * which is public, and then remembers only what each player sees now, so
+ * loading it reveals no change out of sight.
+ */
+function restoreTerritoryMemory(state: GameState, tiles: number): void {
+  const wanted = state.liveSight === true && state.territory !== undefined;
+  if (!Object.hasOwn(state, "rememberedTerritory")) {
+    if (!wanted) return;
+    const start = startTerritory(state).owner;
+    state.rememberedTerritory = [[...start], [...start]];
+    rememberTerritory(state);
+    return;
+  }
+  const memory: unknown = state.rememberedTerritory;
+  if (
+    !wanted ||
+    !Array.isArray(memory) ||
+    memory.length !== 2 ||
+    !memory.every(
+      (list) =>
+        Array.isArray(list) &&
+        list.length === tiles &&
+        list.every((o) => o === -1 || o === 0 || o === 1),
+    )
+  )
+    throw new Error("Invalid territory memory");
 }
 
 export function hashState(state: GameState): string {

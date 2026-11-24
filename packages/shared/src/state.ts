@@ -229,6 +229,15 @@ export interface GameState {
   rememberedBuildings: [RememberedBuilding[], RememberedBuilding[]];
   /** Each player's memory of every crystal field's amount, by deposit id. */
   rememberedDeposits: [RememberedDeposit[], RememberedDeposit[]];
+  /**
+   * Live sight only (#358, #365): each player's territory owner per tile as
+   * last seen (-1 neutral), row-major like `explored`. It starts from the
+   * starting territory, which follows from where the headquarters stand, and
+   * a tile updates whenever the player sees it. Out of sight the player is
+   * shown this instead of the real owner, so the border never reveals an
+   * enemy capturing ground the player cannot see. Absent in Classic.
+   */
+  rememberedTerritory?: [number[], number[]];
   supplyDrop: SupplyDrop | null;
   /** Absent only in snapshots made before territory; `restore` fills it. */
   territory?: TerritoryState;

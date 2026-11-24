@@ -87,4 +87,23 @@ export function rememberSight(state: GameState): void {
       else deposits.push({ id: deposit.id, amount: deposit.amount });
     }
   }
+  rememberTerritory(state);
+}
+
+/**
+ * Live sight (#365): the territory owner of every tile each player sees now
+ * goes into that player's `rememberedTerritory`. Run after sight and again
+ * after the territory updates, so a tile seen changing owner is remembered
+ * with its new owner.
+ */
+export function rememberTerritory(state: GameState): void {
+  const memory = state.rememberedTerritory,
+    territory = state.territory;
+  if (!state.liveSight || !memory || !territory) return;
+  for (const player of [0, 1] as const) {
+    const visible = state.visible[player],
+      seen = memory[player];
+    for (let i = 0; i < visible.length; i++)
+      if (visible[i] === 1) seen[i] = territory.owner[i] ?? -1;
+  }
 }

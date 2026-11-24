@@ -120,6 +120,13 @@ export function createGame(
       );
   }
   state.territory = startTerritory(state);
+  // Live sight remembers the border as last seen; the starting territory is
+  // public, since it follows from where the headquarters stand (#365).
+  if (liveSight)
+    state.rememberedTerritory = [
+      [...state.territory.owner],
+      [...state.territory.owner],
+    ];
   revealVision(state);
   return state;
 }

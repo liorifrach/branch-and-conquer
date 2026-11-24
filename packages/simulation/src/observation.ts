@@ -256,6 +256,11 @@ export function observe(
       [],
     ),
     rememberedDeposits: own(state.rememberedDeposits[player], []),
+    ...(state.rememberedTerritory
+      ? {
+          rememberedTerritory: own(state.rememberedTerritory[player], []),
+        }
+      : {}),
     ...observedTerritory(state, player),
     // Survival (#230): the wave schedule and credited budgets are public, but
     // which red units exist is hidden information. Only red, which owns the
@@ -283,7 +288,9 @@ function observedSupplyDrop(
  * Territory (#365) follows the same rule as entities: the real owner and
  * capture progress on ground the observer has explored, a neutral tile with
  * no progress elsewhere. Enemy units on explored ground are always visible,
- * so the border shows nothing they do not already show.
+ * so the border shows nothing they do not already show. With live sight
+ * (#358) they are not, so out of current sight the border is the one the
+ * player last saw (`rememberedTerritory`), with no progress.
  */
 function observedTerritory(
   state: Readonly<GameState>,
@@ -292,6 +299,20 @@ function observedTerritory(
   const territory = state.territory;
   if (!territory) return {};
   const explored = state.explored[player];
+  const memory = state.rememberedTerritory?.[player];
+  if (state.liveSight && memory) {
+    // Live sight (#358): enemies on explored ground out of sight are hidden,
+    // so the border there is the one last seen, with no capture under way.
+    const visible = state.visible[player];
+    return {
+      territory: {
+        owner: territory.owner.map((o, i) =>
+          explored[i] !== 1 ? -1 : visible[i] === 1 ? o : (memory[i] ?? -1),
+        ),
+        progress: territory.progress.map((p, i) => (visible[i] === 1 ? p : 0)),
+      },
+    };
+  }
   return {
     territory: {
       owner: territory.owner.map((o, i) => (explored[i] === 1 ? o : -1)),
