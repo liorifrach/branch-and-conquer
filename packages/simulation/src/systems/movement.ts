@@ -85,6 +85,7 @@ export interface MoveOptions {
    * always stands on their destination.
    */
   settleInCrowd?: boolean;
+  speedLimit?: number;
 }
 
 type MovementGoal =
@@ -104,11 +105,16 @@ export function move(
   destination: Point,
   options: MoveOptions = {},
 ): MovementResult {
-  return navigate(state, entity, {
-    kind: "point",
-    destination,
-    settleInCrowd: options.settleInCrowd ?? false,
-  });
+  return navigate(
+    state,
+    entity,
+    {
+      kind: "point",
+      destination,
+      settleInCrowd: options.settleInCrowd ?? false,
+    },
+    options.speedLimit,
+  );
 }
 
 export function moveIntoArea(
@@ -130,6 +136,7 @@ function navigate(
   state: GameState,
   entity: Entity,
   goal: MovementGoal,
+  speedLimit?: number,
 ): MovementResult {
   const movement = DEFINITIONS[entity.kind].movement;
   const route = entity.movement;
@@ -228,7 +235,7 @@ function navigate(
   const tileX = Math.floor(entity.x / TILE);
   const tileY = Math.floor(entity.y / TILE);
   const tile = state.map.terrain[tileY * state.map.width + tileX] ?? 0;
-  const baseSpeed = movement.speed;
+  const baseSpeed = speedLimit ?? movement.speed;
   const terrainSpeed =
     domain === "ground"
       ? Math.max(1, Math.round((baseSpeed * terrainSpeedPercent(tile)) / 100))
