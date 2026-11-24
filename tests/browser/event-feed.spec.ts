@@ -219,6 +219,10 @@ test("event history retains expired events and filters them", async ({
   await expect(history.locator('[data-kind="delivery"]').first()).toBeVisible();
   await history.locator('[data-kind="delivery"]').first().click();
   await expect(page.locator("#message")).toContainText("previous view");
+  await page.getByRole("button", { name: "Save and leave" }).click();
+  await page.getByRole("button", { name: /Continue saved match/ }).click();
+  await page.locator("#event-history summary").click();
+  await expect(history.locator("button")).toHaveCount(0);
   await page.locator("#restart-match").click();
   await page.locator("#restart-match").press("Enter");
   await expect(history.locator("button")).toHaveCount(0);
