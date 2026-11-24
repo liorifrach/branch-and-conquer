@@ -840,6 +840,21 @@ export function drawSurface(
 
   biomeUnderlays(scene, c, map);
   topographyRelief(c, map, scene);
+  if (map.id === "tidal-reach") {
+    for (const team of [0, 1] as const) {
+      const [x, y] = BATTLEFIELDS[map.id].headquarters[team];
+      drawHeadquartersApron(
+        scene,
+        c,
+        (x + 0.5) * TILE_PIXELS,
+        (y + 0.5) * TILE_PIXELS,
+        team,
+      );
+    }
+    // Paint water last so coastal yards stop at the shoreline.
+    waterAndBridges(scene, c, random, map);
+    return;
+  }
   if (battlefieldId === "verdant-divide") roadNetwork(scene, c, random, map);
   waterAndBridges(scene, c, random, map);
   for (const team of [0, 1] as const) {
