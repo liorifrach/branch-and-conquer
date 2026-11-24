@@ -23,56 +23,41 @@ Scenarios in `packages/testing` exercise harvesting and delivery, production and
 
 Add scenarios for a new rule and its interactions with existing systems. For a repair, reproduce the problem and demonstrate that the scenario detects it before the fix. Preserve deterministic results when changing update order or navigation; explain an intentional compatibility change in the PR.
 
-### Full-skirmish functional deadlines
+### Routine headless tests after #528
 
-`pnpm test` runs the retained headless cases once. The `unit` Vitest project allows ten seconds (previously five); the `skirmish` project contains only `packages/testing/src/opponent.test.ts` and allows 60 seconds (previously 30), with existing explicit case limits retained. Its player-victory scenario keeps the 18,000-tick bound, legal player/opponent commands, victory, gathered-income and enemy Base Blast assertions. Issue #243 previously reported roughly 15–19 seconds on Windows unchanged main versus about three seconds in isolation; these measurements are historical observations, not new performance results.
+The `unit` project keeps its ten-second case limit, twenty-second hook/teardown
+limits and existing explicit case deadlines. The separate `skirmish` project
+and its generic scripted victory test were deleted. The real complete-match
+browser check remains mandatory when selected by policy. Instructor-authorized
+coverage reductions in #528 remove low-signal whole-match, balance and generic
+replay sampling; they do not change production code or make an old failure pass.
 
-The instructor requested doubling finite test deadlines in #257 to tolerate slower school-project machines. Successful checks still finish immediately. Fixed sleeps, polling intervals, retries, deterministic workloads and gameplay durations are unchanged. Unlimited defaults remain unlimited. The combined required browser budget is now 600 seconds. Keep failures and investigate wrong outcomes or exceeded deadlines rather than repeating unchanged work until green. A focused diagnostic can use `pnpm exec vitest run --project skirmish`; it does not replace `pnpm check`.
-
-| Timing ceiling                                             | Previous         | Current                       |
-| ---------------------------------------------------------- | ---------------- | ----------------------------- |
-| Unit case / full-skirmish case                             | 5 s / 30 s       | 10 s / 60 s                   |
-| Vitest hook / teardown                                     | 10 s / 10 s      | 20 s / 20 s                   |
-| Vitest polling assertion default                           | 1 s              | 2 s                           |
-| Ordinary browser case / assertion                          | 30 s / 5 s       | 60 s / 10 s                   |
-| Browser launch / server startup                            | 30 s / 60 s      | 60 s / 120 s                  |
-| Explicit browser case and readiness overrides              | Configured limit | ×2                            |
-| First-selection longest-task ceiling                       | <400 ms          | <800 ms (explicit diagnostic) |
-| Combined required browser commands                         | 300 s            | 600 s                         |
-| Optional real-time soak case                               | 12 min           | 24 min                        |
-| Live asset/bootstrap request and readiness deadlines       | 15 s             | 30 s                          |
-| Standalone browser/capture action and API-request defaults | 30 s             | 60 s                          |
-| GitHub receipt gate job                                    | 5 min            | 10 min                        |
-
-Playwright Test action/navigation defaults remain unlimited and bounded by their case deadline; explicit action overrides are doubled. Standalone pages/contexts use explicit 60-second action/navigation defaults. That timing expansion retained the then-required assertions. The later production-smoke coverage change below is explicit; both sizes, native input, revision/asset guards and recovery records remain. These more tolerant ceilings do not establish a speedup or turn historical failures into passes.
+The instructor's earlier ×2 finite ceilings from #257 remain for retained tests:
+browser cases/assertions60s/10s, launch60s, server startup120s and the combined
+required-browser budget600s. Fixed retained sleeps, polling/retries and gameplay
+workloads remain. Successful tests finish immediately. Existing explicit
+performance diagnostics retain their thresholds.
 
 ## Production smoke and timing diagnostics
 
-Required production smoke checks actual WebGL, native selection/portrait rendering,
-production commands, precise paused-action feedback, build/revision/issue links,
-diagnostic export and native restart at both sizes. It waits until both purchases reach production, pauses,
-and checks the exported balance as opening credits plus gathered income minus the
-two costs. It does not assume a Harvester cannot deliver while browser input is
-running. Native restart checks cleared selection and queue; initial credits and
-insufficient-credit reason/no-spend boundaries also have fast both-owner tests.
+Routine production smoke now checks the full expected build revision, real
+WebGL, absence of the development hook, a native combat selection/portrait,
+one accepted native production command and precise paused rejection at both
+sizes. The same checks run against hosted production. Native repeated purchases,
+gathered-income accounting, opening the Field manual, issue-link/diagnostic
+download and bundled pause-restart are intentionally removed in #528. Fast
+command/spending/snapshot tests and explicit feature diagnostics remain where
+present; this is reduced coverage, not an equivalent replacement.
 
-The strict first-selection longest-task ceiling is an explicit production
-performance diagnostic:
+Cold first-selection latency remains an explicit diagnostic:
 
 ```sh
 pnpm exec playwright test --config playwright.production-performance.config.ts
 ```
 
-It retains the cold native selection, JSON measurements, both sizes and the
-unchanged **<800 ms** assertion. Use it for performance investigations under a
-comparable workload; a slow measurement remains a failure of that diagnostic.
-**Coverage change:** unrelated functional PRs and hosted smoke no longer fail on
-that machine-speed threshold, and live-income credit exhaustion is not a native
-smoke fixture. This is not equal performance coverage or a claim that a slow
-selection was fixed. The failed actual-main measurement from recovery issue #425
-and its trace remain preserved; a new reviewed commit must pass all required
-commands before integration recovers. Default deadlines, retries, native input,
-WebGL recovery and the 600-second combined required-browser budget are unchanged.
+Its strict 800ms threshold and raw observations are unchanged. The prior failed
+actual-main result from recovery #425 stays recorded; removing unrelated test
+work does not clear quarantine or establish a game-performance repair.
 
 ## Browser requirements
 
@@ -91,7 +76,23 @@ On Linux, `pnpm exec playwright install --with-deps chromium` also installs requ
 
 After a production build, run `pnpm test:production`. This starts Vite preview on port 4173 and tests the actual bundled assets at both desktop resolutions, including production controls, precise unavailable-action feedback, build information, issue links, diagnostic download, and restart. It verifies the development hook is absent. Set `BAC_BASE_URL` to a deployed game URL to run the same checks against hosting.
 
-The browser projects and isolated production capture select Chromium's SwiftShader WebGL implementation, so verification exercises WebGL without requiring host GPU access. These launch flags affect test/capture Chromium only; they do not change players' browser settings or container isolation. Both required viewport projects run sequentially in the existing two-CPU container. The routine suite now shares a single game boot across a native journey at each size: menu/help, settings and persistence, fullscreen, canvas selection and orders, production controls, keyboard hint accessibility, pause/dialog selection, zoom/resize and reset. Production checks retain actual WebGL, absence of development hooks, controls, unavailable-action feedback, revision/issue links, diagnostics and restart. The genuine disabled-WebGL path retains keyboard Retry and failure-screen screenshots at both sizes. Redundant development/production startup and three injected context reload variants were removed; rejected/lost context factory branches now have fast unit tests.
+The browser projects and isolated production capture use Chromium SwiftShader
+WebGL inside the existing two-CPU container; player settings are unchanged.
+Both1366×768 and 1920×1080 run sequentially. Development smoke now tests native
+canvas selection, right-click movement reaching the real engine and pause.
+Production smoke separately tests the bundled functional path above. Genuine
+disabled-WebGL guidance, focus and keyboard Retry remain at both sizes. The
+separate accelerated match uses normal engine/opponent ticks to an actual
+outcome and native result restart; production is already exercised by the
+production smoke, so repeated purchases were removed from that match case.
+
+**Coverage deliberately deleted in #528:** menu/help/settings/persistence and
+fullscreen tours, control-hint toggling, paused-dialog selection retention,
+wheel/resize and menu-reset variants; repeated production/diagnostic/manual
+and pause-restart observations; the generic scripted headless victory. Existing
+fast settings/camera/loop rules and optional feature diagnostics remain where
+present. They do not prove these deleted native paths work. No additional
+real-time soak, diagnostic corpus or generic screenshot tour enters the gate.
 
 The required development, production and accelerated complete-match browser commands together have a 600-second wall-time budget **per verified revision**, including browser/server startup. A slow run fails visibly with all evidence preserved; the budget does not make skipped or truncated checks pass. Independent actual-main and hosted release observations remain additional work. Detailed case timing is available with `--reporter=json`; the maintainer records command timings in its exact-revision result.
 
@@ -144,7 +145,11 @@ Compare before and after on the same machine, runtime, and workload. Include eno
 
 Run `pnpm check` and the browser checks relevant to your change. Inspect screenshots for clipping, unreadable controls, and missing feedback. Play the affected interaction and check a complete match when your change can alter the economy, combat, navigation, or outcome. Record any check you could not run and the reason.
 
-## Removed duplicate browser coverage
+## Earlier duplicate browser removal (#110)
+
+This table records the earlier reduction. The #528 routine gate described above
+further narrows its retained browser observations; those historical replacements
+are not a claim that every listed path still runs routinely.
 
 | Removed browser cases                                                       | Replacement or retained evidence                                                                                                                                                                          |
 | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -191,3 +196,18 @@ baseline (119 cases passed). This is a local measurement, not CPU time or a
 promise about total review speed; browser verification and independent
 actual-main checks are additional work. Compare the same two suites, runtime,
 container limits and workload when measuring the result.
+
+## Major CPU audit (#528)
+
+The instructor requested a broad reduction after the initial13-case cleanup in
+#523. The verified 5d4a8885 baseline used 159 files/2118 passing headless tests and
+304s across required browser commands, including startup. A full JSON baseline
+also records individual case times and Linux cumulative child user+system CPU
+ticks on the pinned image with 2CPU/4GiB limits. Final measurements are recorded
+on #528 rather than promising a speedup before verification.
+
+The browser reductions above remove repeated native work while retaining both
+sizes, actual WebGL and disabled-WebGL recovery, native canvas orders, bundled
+selection/production/paused rejection, exact revision/asset checks, and an actual
+engine outcome/native result restart. The600s ceiling, retries, commands,
+credentials, publishing target and failure/quarantine history are unchanged.
