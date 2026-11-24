@@ -160,6 +160,22 @@ describe("the match recorder", () => {
     expect(recorder.record()).toBeNull();
   });
 
+  test("clearing forgets a finished record and a recording in progress", () => {
+    const recorder = new MatchRecorder();
+    const state = createGame();
+    recorder.begin(state);
+    state.outcome = "blue";
+    recorder.finish(state);
+    recorder.clear();
+    expect(recorder.record()).toBeNull();
+    const next = createGame();
+    recorder.begin(next);
+    recorder.clear();
+    next.outcome = "red";
+    recorder.finish(next);
+    expect(recorder.record()).toBeNull();
+  });
+
   test("a new match forgets the previous record", () => {
     const recorder = new MatchRecorder();
     const state = createGame();

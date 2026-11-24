@@ -74,6 +74,12 @@ export class MatchRecorder {
         : null;
   }
 
+  /** Forgets any recording, for a match that cannot be replayed from its start. */
+  clear(): void {
+    this.draft = null;
+    this.finished = null;
+  }
+
   /** Records a command the engine accepted while `tick` was processed. */
   add(tick: number, command: GameCommand): void {
     const draft = this.draft;

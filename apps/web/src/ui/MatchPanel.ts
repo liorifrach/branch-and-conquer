@@ -16,6 +16,7 @@ import { updateReplayUi } from "./replay-bar";
 import { updateIdleHarvestersButton } from "./idle-harvesters-button";
 import { disarmRestart } from "./restart-confirmation";
 import { updateSurvivalHud } from "./survival";
+import { settleSavedGame } from "./saved-game-ui";
 export class MatchPanel {
   private map: Battlefield | null = null;
   update(state: GameState, units: Entity[]): void {
@@ -50,6 +51,8 @@ export class MatchPanel {
       !paused || !view.started || state.outcome !== "playing" || !!view.replay;
     $("paused-banner").hidden = bannerHidden;
     if (bannerHidden) disarmRestart();
+    // The tutorial's director lives outside the saved state (#147).
+    $("pause-save").hidden = view.practice;
     $("pause").innerHTML = `${paused ? "Resume" : "Pause"} <kbd>SPACE</kbd>`;
     $("message").textContent = view.patrolMode
       ? "Click the far end of the patrol route. Esc cancels."
@@ -58,7 +61,10 @@ export class MatchPanel {
         : view.message;
     // A replay ends in the same state as the match; it must not show the
     // result card again or count the match a second time.
-    if (state.outcome !== "playing" && !view.replay) showResult(state);
+    if (state.outcome !== "playing" && !view.replay) {
+      settleSavedGame();
+      showResult(state);
+    }
     updateReplayUi();
   }
 }

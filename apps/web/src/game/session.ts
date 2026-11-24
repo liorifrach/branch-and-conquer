@@ -32,6 +32,11 @@ export interface GameView {
    * control that waits for an unpaused match refuses orders.
    */
   replay: ReplayPlayback | null;
+  /**
+   * The match was continued from the save slot (#147). The slot is cleared
+   * when this match ends, so Continue never replays a finished match.
+   */
+  resumedFromSave: boolean;
 }
 export const view: GameView = {
   state: createGame(matchSeed()),
@@ -44,6 +49,7 @@ export const view: GameView = {
   message: "Select your headquarters to produce units.",
   practice: false,
   replay: null,
+  resumedFromSave: false,
 };
 
 /** Pauses or resumes the match, or the replay being watched. */
