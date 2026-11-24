@@ -199,9 +199,44 @@ test("named full-skirmish test maintenance needs control review and a complete m
   }
   for (const filename of [
     "packages/testing/src/index.ts",
-    "packages/testing/src/new-feature.test.ts",
+    "packages/simulation/src/new-feature.test.ts",
     "packages/computer-ai/src/opponent.ts",
     "packages/simulation/src/systems/combat.ts",
+  ])
+    assert.equal(maintenanceOnly([{ filename }]), false);
+});
+
+// Owner-authored work still needs checkedControlReview in run.mjs regardless of isControl.
+test("test-only scenario maintenance excludes runtime, helper, mixed and renamed gameplay", () => {
+  for (const path of [
+    "packages/testing/src/difficulty.test.ts",
+    "packages/testing/src/survival.test.ts",
+  ]) {
+    assert.equal(maintenanceOnly([{ filename: path }]), true);
+    assert.equal(requirementsFor([{ filename: path }]).fullMatch, true);
+    assert.equal(
+      maintenanceOnly([
+        {
+          filename: path,
+          previous_filename: "packages/computer-ai/src/opponent.ts",
+        },
+      ]),
+      false,
+    );
+    assert.equal(
+      maintenanceOnly([
+        { filename: path },
+        { filename: "packages/simulation/src/step.ts" },
+      ]),
+      false,
+    );
+  }
+  for (const filename of [
+    "packages/testing/src/index.ts",
+    "packages/testing/src/benchmark.ts",
+    "packages/testing/src/fixture.ts",
+    "packages/simulation/src/combat.test.ts",
+    "packages/computer-ai/src/opponent.ts",
   ])
     assert.equal(maintenanceOnly([{ filename }]), false);
 });
