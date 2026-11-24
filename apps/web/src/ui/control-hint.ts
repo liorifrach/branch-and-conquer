@@ -6,6 +6,7 @@ import { targetingClearObstacle } from "../input/clearing";
 import { settings, updateSettings } from "../settings";
 import { targetingDrone } from "../input/drone";
 import { $ } from "./dom";
+import { placingTunnel } from "../input/tunnels";
 
 export function bindControlHint(): void {
   const toggle = $("toggle-control-hint");
@@ -19,13 +20,21 @@ function nextAction(
   airstrike: boolean,
   placement: ConstructibleKind | undefined,
 ): string {
+  if (placingTunnel())
+    return "Choose two entrances to preview the tunnel price. Both sides can enter. Esc cancels.";
+  if (selected.length && selected.every((e) => e.tunnel))
+    return "Underground troops fight en route and exit automatically.";
+  if (selected.length === 1 && selected[0]?.kind === "tunnel-entrance")
+    return "Right-click this entrance with Sentinels or Medics to travel. The enemy can use it too. E enables an attack on an enemy entrance.";
   if (airstrike) return "Click the center of the airstrike. Esc cancels.";
   if (targetingDrone())
     return "Click explored ground to target the strike drone. Esc cancels.";
   if (placement === "port")
     return "Click open ground on a river bank to build the Port. Esc cancels.";
   if (placement)
-    return "Click open ground near headquarters to build. Esc cancels.";
+    return placement === "refinery"
+      ? "Click explored ground near active crystals to build. Esc cancels."
+      : "Click open ground near headquarters to build. Esc cancels.";
   if (targetingClearObstacle())
     return "Click a rock obstacle to clear it. Esc cancels.";
   if (view.patrolMode)
