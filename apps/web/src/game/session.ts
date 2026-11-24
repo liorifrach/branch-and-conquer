@@ -62,12 +62,22 @@ export function issue(command: PlayerCommand): boolean {
   // Priced before submitting: a repair's price depends on the damage now.
   const spends = commandCost(view.state, command) > 0;
   const result = submitCommand(view.state, input);
-  if (!result.ok) view.message = result.reason;
-  else {
+  if (!result.ok) {
+    view.message = result.reason;
+    sound("error");
+  } else {
     recordCommand(input);
     view.message = "Order acknowledged.";
     // The cash register for anything that spends credits; a beep otherwise.
-    sound(spends ? "purchase" : "order");
+    sound(
+      command.type === "build"
+        ? "deploy"
+        : command.type === "cancel" || command.type === "cancel-build"
+          ? "cancel"
+          : spends
+            ? "purchase"
+            : "order",
+    );
   }
   return result.ok;
 }

@@ -206,6 +206,7 @@ export class BattlefieldInput {
       if (placingBuilding()) {
         cancelPlacement();
         view.message = "Construction cancelled.";
+        sound("cancel");
         return;
       }
       if (targetingClearObstacle()) {
