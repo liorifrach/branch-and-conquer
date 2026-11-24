@@ -164,7 +164,8 @@ export class SelectionPanel {
           firstUpgrade !== null,
         )
       ) {
-        portrait.dataset.portrait = key;
+        portrait.dataset.portrait = `${first.kind}-${first.owner}`;
+        portrait.dataset.upgraded = firstUpgrade !== null ? "true" : "false";
         this.portraitKey = key;
       }
     }
