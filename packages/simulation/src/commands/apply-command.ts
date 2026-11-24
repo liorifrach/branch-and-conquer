@@ -1,3 +1,4 @@
+import { availableInMode } from "@bac/content";
 import { orderTargetCheck } from "../target-rules";
 import { type Entity, type GameCommand, type GameState } from "@bac/shared";
 import {
@@ -31,6 +32,8 @@ import { orderTunnelEntry } from "../tunnels/transit";
 import { sameBattlefield } from "../layers";
 import { protectedTunnel } from "../tunnels/protection";
 import { applyReturnCargo } from "./return-cargo";
+import { applyCamouflage } from "../systems/camouflage";
+import { productionPrice } from "../production-price";
 import {
   applyCableCarBoarding,
   countCableCarPassengers,
@@ -58,6 +61,8 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "cancel-build") return cancelBuilding(state, command);
   if (command.type === "repair") return startRepair(state, command);
   if (command.type === "sell") return sellEntities(state, command);
+  if (command.type === "camouflage")
+    return applyCamouflage(state, command.playerId, command.entityIds);
   if (command.type === "board-cable-car")
     return applyCableCarBoarding(state, command);
   if (command.type === "return-cargo")
@@ -76,13 +81,16 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       state.players[command.playerId].credits += productionRefund(item!);
       return;
     }
+    if (!availableInMode(command.kind, state.mode)) return;
     const def = DEFINITIONS[command.kind];
     if (producerKindOf(command.kind) !== hq.kind) return;
     const population = state.entities.filter(
       (e) => e.owner === command.playerId && isUnit(e),
     ).length;
+    // Priced now, after any unit died or finished since it was submitted.
+    const price = productionPrice(state, command.playerId, command.kind);
     if (
-      state.players[command.playerId].credits < def.cost ||
+      state.players[command.playerId].credits < price ||
       hq.queue.length >= QUEUE_LIMIT ||
       population +
         countCableCarPassengers(state, command.playerId) +
@@ -90,12 +98,13 @@ export function applyCommand(state: GameState, command: GameCommand): void {
         POPULATION_LIMIT
     )
       return;
-    state.players[command.playerId].credits -= def.cost;
+    state.players[command.playerId].credits -= price;
     hq.queue.push({
       id: state.nextProductionId++,
       kind: command.kind,
       total: def.buildTicks,
       remaining: def.buildTicks,
+      price,
       started: false,
     });
     return;
@@ -111,6 +120,12 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       (e): e is Entity =>
         !!e && !e.tunnel && e.owner === command.playerId && isUnit(e),
     );
+  // A new order is the player's decision: forget the last attacker, so a
+  // unit that was told to stop or to retreat does not turn back to chase it.
+  for (const entity of entities) {
+    entity.lastAttackerId = null;
+    entity.lastAttackedTick = -1;
+  }
   if (command.type === "move" || command.type === "attack-move")
     return applyMoveOrders(state, command, entities);
   if (command.type === "patrol")
