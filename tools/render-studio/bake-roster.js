@@ -252,14 +252,14 @@ async function run() {
       shadowOpacity: 0.24,
     },
 
-    // Structures & Defenses (single 42° frame, unified ~34.5 px/unit)
+    // Structures & Defenses (unified ~34.5 px/unit; turret baked in 16 headings with 3D gun)
     {
       key: "turret",
       build: buildPbrTurret,
-      frameSize: 160,
-      frustum: 1.68,
+      frameSize: 112,
+      frustum: 1.85,
       lookY: 0.45,
-      columns: 1,
+      columns: 16,
     },
     {
       key: "sniper-tower",
@@ -303,10 +303,13 @@ async function run() {
     },
   ];
 
+  const only = new URLSearchParams(window.location.search).get("only");
+  const filterSet = only ? new Set(only.split(",")) : null;
   const results = {};
   for (const team of [0, 1]) {
     const mats = teamMats[team];
     for (const inf of infantrySpecs) {
+      if (filterSet && !filterSet.has(inf.key)) continue;
       const rig = await loadTacticalSoldier(inf.key, team, {
         targetHeight: 1.54,
       });
@@ -327,6 +330,7 @@ async function run() {
       });
     }
     for (const s of specs) {
+      if (filterSet && !filterSet.has(s.key)) continue;
       results[`${s.key}-${team}.png`] = await bakeGrid({
         frameSize: s.frameSize,
         frustum: s.frustum,

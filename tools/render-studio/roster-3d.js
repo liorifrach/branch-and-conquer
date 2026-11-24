@@ -653,13 +653,19 @@ export function buildPbrTurret(mats) {
       -a,
     );
   }
-  // Central armored turret ring & faction cupola (Phaser drawBarrel aims live from pivot!)
+  // Central armored turret ring & faction cupola with twin 3D autocannon barrels (+Z forward)
   cyl(0.76, 0.84, 0.28, 16, mats.steelLight, 0, 0.54, 0);
   cyl(0.62, 0.7, 0.38, 16, mats.blueArmor, 0, 0.84, 0);
   cyl(0.46, 0.5, 0.14, 16, mats.blueArmorDark, 0, 1.08, 0);
+  // Twin armored autocannon mantlet & barrels (baked in 16 headings for #414 silhouette picking)
+  box(0.56, 0.28, 0.42, mats.steelMid, 0, 0.8, 0.52);
+  for (const bx of [-0.14, 0.14]) {
+    cyl(0.075, 0.088, 1.12, 10, mats.steelLight, bx, 0.8, 1.05, Math.PI / 2);
+    cyl(0.095, 0.095, 0.2, 10, mats.gunmetal, bx, 0.8, 1.56, Math.PI / 2);
+  }
   // Tactical ammo/sensor trim
-  box(0.28, 0.16, 0.18, mats.tanArmor, 0.52, 0.84, 0.36);
-  box(0.22, 0.12, 0.12, mats.cyanGlow, 0, 0.96, 0.56);
+  box(0.28, 0.16, 0.18, mats.tanArmor, 0.52, 0.84, 0.24);
+  box(0.22, 0.12, 0.12, mats.cyanGlow, 0, 1.02, 0.46);
   return group;
 }
 
