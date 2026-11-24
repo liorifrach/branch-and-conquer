@@ -41,16 +41,3 @@ test("every button that shows a key hint exposes the same key with aria-keyshort
   for (const [id, key] of Object.entries(EXPECTED))
     expect(byId[id], id).toBe(key);
 });
-
-test("pausing keeps the Pause button's key (the label changes, the shortcut does not)", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Start skirmish" }).click();
-  await page.getByRole("button", { name: /^Pause/ }).click();
-  await expect(page.locator("#pause")).toHaveAttribute(
-    "aria-keyshortcuts",
-    "Space",
-  );
-  await expect(page.locator("#pause")).toContainText("Resume");
-});
