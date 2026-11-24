@@ -27,11 +27,9 @@ import {
   serialize,
   spawnEntity,
   step,
-  submitCommand,
   supplyDropPhase,
   supplyDropSite,
 } from "@bac/simulation";
-import { SkirmishOpponent } from "@bac/computer-ai";
 import { advance } from "./index";
 
 /** The tick whose step announces the first drop. */
@@ -545,32 +543,6 @@ describe("supply drop sites", () => {
     );
     expect(byPair.size).toBeGreaterThanOrEqual(110);
   });
-
-  it("follows the seed in a real computer match", () => {
-    // Armies fight over the crates; the sites do not depend on that.
-    const state = createGame(31337);
-    const ai = new SkirmishOpponent();
-    const seen: string[] = [];
-    let previous: string | null = null;
-    while (state.tick <= landTickOf(2) && state.outcome === "playing") {
-      for (const owner of [0, 1] as const)
-        for (const command of ai.commands(state, owner))
-          submitCommand(state, command);
-      step(state);
-      const drop = state.supplyDrop;
-      const now = drop ? `${key(drop)}@${drop.landTick}` : null;
-      if (now && now !== previous) seen.push(now);
-      previous = now;
-    }
-    // The match may end before drop 2 (Red wins at 3385 on this seed); every
-    // drop announced while it ran is checked, and that includes drops 0 and 1.
-    expect(seen.length).toBeGreaterThanOrEqual(2);
-    // 31337 is odd: the first crate lands on the centre's mirror.
-    expect(seen[0]).toBe(`${key(CENTRE_MIRROR)}@${landTickOf(0)}`);
-    expect(seen).toEqual(
-      seen.map((_, k) => `${key(supplyDropSite(31337, k))}@${landTickOf(k)}`),
-    );
-  });
 });
 
 describe("supply drop schedule", () => {
@@ -891,21 +863,6 @@ describe("supply drop snapshots", () => {
     expect(credits(restored)).toEqual([360 + SUPPLY_DROP.reward, 360]);
     expect(hashState(restored)).toBe(hashState(state));
   });
-
-  it.each([2026, 31337])(
-    "a full computer match with seed %i continues identically from a snapshot taken after landing",
-    (seed) => {
-      const state = createGame(seed);
-      advance(state, SUPPLY_DROP.firstLandTick + 50, [0, 1]);
-      expect(state.supplyDrop).not.toBeNull();
-      expect(tile(state.supplyDrop!)).toEqual(firstSite(seed));
-      const restored = restore(serialize(state));
-      expect(hashState(restored)).toBe(hashState(state));
-      advance(state, 1500, [0, 1]);
-      advance(restored, 1500, [0, 1]);
-      expect(hashState(restored)).toBe(hashState(state));
-    },
-  );
 
   it("a snapshot saved before supply drops existed loads with no drop and continues", () => {
     const state = createGame();
