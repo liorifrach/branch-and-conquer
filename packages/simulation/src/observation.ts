@@ -130,7 +130,24 @@ export function observe(
   const seen = (point: Point) => pointExplored(state, player, point);
   const car = state.cableCar;
   const journey = car?.journey;
-  const entities = state.entities.filter((e) => canObserve(state, player, e));
+  const entities = state.entities
+    .filter((e) => canObserve(state, player, e))
+    .map((e) => {
+      let visible = e;
+      // Own units remember who shot them; keep that id only while the
+      // attacker itself is observable, so it reveals nothing hidden.
+      if (e.lastAttackerId !== null) {
+        const attacker = state.entities.find((a) => a.id === e.lastAttackerId);
+        if (!attacker || !canObserve(state, player, attacker))
+          visible = { ...visible, lastAttackerId: null, lastAttackedTick: -1 };
+      }
+      // A formation's private plan can identify members still in the shroud.
+      if (e.owner !== player && e.passageMove) {
+        visible = { ...visible };
+        delete visible.passageMove;
+      }
+      return visible;
+    });
   return {
     ...state,
     map: {
