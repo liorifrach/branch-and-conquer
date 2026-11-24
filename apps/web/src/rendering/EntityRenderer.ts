@@ -18,6 +18,7 @@ import {
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
 import { DamageEffects } from "./damage";
 import { activeRifleHits, drawRifleHit, recoil } from "./rifle-hit";
+import { activeHitFlashes, hitFlashTint } from "./hit-flash";
 import { sentinelFrame, type PreviousPosition } from "./sentinel-stride";
 import { HarvesterCargo } from "./harvester-cargo";
 import { drawHealAura, drawHealerBadge } from "./heal-aura";
@@ -29,6 +30,10 @@ import { drawRotorWash, FallingWrecks, HelicopterRotors } from "./helicopter";
 import { drawPortPier } from "./port";
 
 const SHIELD_BREAK_TICKS = 10;
+/** `Phaser.TintModes` values; this module imports Phaser for types only. */
+const TINT_MULTIPLY = 0;
+const TINT_ADD = 2;
+
 function drawShieldOctagon(
   g: Phaser.GameObjects.Graphics,
   x: number,
@@ -96,6 +101,7 @@ export class EntityRenderer {
       },
     );
     const hits = activeRifleHits(state.events, state.tick);
+    const flashes = activeHitFlashes(state.events, state.tick);
     const teamMarkerZoom = settings().teamMarkers
       ? this.scene.cameras.main.zoom
       : null;
@@ -234,8 +240,17 @@ export class EntityRenderer {
         g.fillStyle(0xc8ba9c, 0.45 * (1 - pulse));
         g.fillCircle(bladeX, bladeY, 4 + pulse * 6);
       }
+      // The hit flash below adds its tint; damage marks multiply theirs.
+      const tintable = typeof sprite.setTintMode === "function";
+      if (tintable && sprite.tintMode !== TINT_MULTIPLY)
+        sprite.setTintMode(TINT_MULTIPLY);
       // A flyer burns on its lifted body, not on its ground shadow.
       this.damage.draw(sprite, entity, x, y - lift, state.tick + interpolation);
+      // A direct hit lights the target up for a moment (#493), so it is clear
+      // who is being hurt.
+      const flash = flashes.get(entity.id);
+      if (flash && tintable)
+        sprite.setTint(hitFlashTint(flash, reduced)).setTintMode(TINT_ADD);
       const selected = selectedIds.includes(entity.id);
       const radius = PRESENTATION[entity.kind].selectionRadius;
       // A baked sprite is anchored at its position; flat sprites are centered on it.
