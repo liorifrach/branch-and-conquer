@@ -22,6 +22,7 @@ export type FeedKind =
   | "building-lost"
   | "building-finished"
   | "unit-produced"
+  | "under-attack"
   | "research"
   | "delivery"
   | "enemy-destroyed";
@@ -128,6 +129,24 @@ export class EventFeed {
         construction: e.construction,
       });
     this.primed = true;
+  }
+
+  /** Victim-only damage warning, rate-limited near the same position. */
+  attack(
+    victim: Readonly<Point & { kind: EntityKind; health: number }>,
+    tick: number,
+  ): void {
+    if (victim.health <= 0) return;
+    const recent = this.lines.some(
+      (line) =>
+        line.kind === "under-attack" &&
+        tick - line.tick < DELIVERY_MERGE_TICKS &&
+        Math.hypot(line.at.x - victim.x, line.at.y - victim.y) < 3000,
+    );
+    if (!recent)
+      this.add("under-attack", tick, victim, {
+        text: `${name(victim.kind, "Unit")} under attack`,
+      });
   }
 
   private destroyed(id: number, owner: 0 | 1, at: Point, tick: number): void {

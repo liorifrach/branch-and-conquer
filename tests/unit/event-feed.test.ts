@@ -187,6 +187,23 @@ describe("event feed lines", () => {
     expect(feed.history()).toHaveLength(1);
   });
 
+  it("records victim-only attack warnings without flooding the history", () => {
+    const feed = new EventFeed();
+    const victim = { x: 4000, y: 5000, kind: "soldier" as const, health: 100 };
+    feed.attack(victim, 10);
+    feed.attack(victim, 11);
+    feed.attack({ ...victim, health: 0 }, 12);
+    expect(feed.history()).toMatchObject([
+      {
+        kind: "under-attack",
+        text: "Sentinel under attack",
+        at: { x: 4000, y: 5000 },
+      },
+    ]);
+    feed.attack(victim, 10 + DELIVERY_MERGE_TICKS);
+    expect(feed.history()).toHaveLength(2);
+  });
+
   it("lists only the player's own deliveries", () => {
     const feed = new EventFeed();
     feed.record(synthetic(0));
