@@ -2,7 +2,7 @@ export { createGame } from "./create-game";
 export { spawnEntity, headquarters, closestDeposit } from "./entities";
 export { distance, other } from "./geometry";
 export { submitCommand, validateCommand } from "./commands/validation";
-export { commandCost } from "./commands/available-credits";
+export { availableCredits, commandCost } from "./commands/available-credits";
 export { sellCheck, sellRefund, sellSummary } from "./commands/sell";
 export type { SellSummary } from "./commands/sell";
 export {
@@ -21,6 +21,11 @@ export { autoTargetable, orderTargetCheck } from "./target-rules";
 export { survivedAllWaves } from "./systems/survival";
 export { canTarget, isAirborne, layerOf } from "./targeting";
 export { airstrikeAvailability } from "./systems/airstrikes";
+export {
+  camouflageAvailable,
+  isCamouflaged,
+  isSentinel,
+} from "./systems/camouflage";
 export {
   canEnterTrench,
   hasTrench,
@@ -54,6 +59,16 @@ export {
 } from "./systems/base-blast";
 export { serialize, restore, hashState } from "./serialization";
 export { isExplored, revealVision, seesTile } from "./systems/vision";
+export {
+  captureRate,
+  connectedTerritory,
+  depositOpenTo,
+  isCoreTile,
+  isOwnable,
+  startTerritory,
+  territoryOwner,
+  updateTerritory,
+} from "./systems/territory";
 export { siegeStatus, spotted } from "./systems/siege";
 export {
   canObserve,

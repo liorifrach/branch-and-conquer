@@ -21,6 +21,8 @@ export interface PlayerState {
    * effect. A missing key means the upgrade has not been bought.
    */
   upgrades: Partial<Record<UpgradeKind, number>>;
+  /** Camouflage gathered and not yet spent (#321), at most the stock limit. */
+  camouflage: number;
   /** Strike drones ready to launch (#159). */
   drones: number;
   /** Tick at which the next drone is earned while below the maximum. */
@@ -39,6 +41,13 @@ export type BattleEvent = {
     shield: "none" | "absorbed" | "broken";
   };
   entityId: number;
+  /**
+   * For a heal: the unit healed (#321), so a heal on a camouflaged unit stays
+   * hidden from the enemy wherever that unit has moved since. The other
+   * side sees it only while it can observe that unit. Older snapshots' heals
+   * have none.
+   */
+  healedId?: number;
   from: Point;
   to: Point;
   owner: PlayerId;
@@ -204,6 +213,16 @@ export interface ReconFlight {
   endTick: number;
 }
 
+/**
+ * The territory border (#365), row-major like `explored`. `owner` is -1 for
+ * a neutral tile, otherwise the owning player. `progress` is the capture in
+ * progress: positive toward player 0, negative toward player 1.
+ */
+export interface TerritoryState {
+  owner: number[];
+  progress: number[];
+}
+
 export interface GameState {
   tunnels: TunnelConnection[];
   cableCar?: CableCarState;
@@ -220,6 +239,8 @@ export interface GameState {
    */
   explored: [number[], number[]];
   supplyDrop: SupplyDrop | null;
+  /** Absent only in snapshots made before territory; `restore` fills it. */
+  territory?: TerritoryState;
   version: 1;
   seed: number;
   difficulty: Difficulty;

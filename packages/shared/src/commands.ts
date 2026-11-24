@@ -58,6 +58,7 @@ export type GameCommand =
     })
   | (CommandBase & { type: "return-cargo"; harvesterId: number })
   | (CommandBase & { type: "stop"; entityIds: number[] })
+  | (CommandBase & { type: "camouflage"; entityIds: number[] })
   | (CommandBase & {
       type: "board-cable-car";
       station: CableCarStation;

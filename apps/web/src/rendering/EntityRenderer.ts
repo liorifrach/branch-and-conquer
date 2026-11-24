@@ -10,6 +10,7 @@ import { entitySheet, sheetFrame, sheetTexture } from "../art/units3d";
 import {
   entityElevation,
   isBuilding,
+  isCamouflaged,
   isEntrenched,
   maxEffectiveRange,
   constructionTotal,
@@ -202,8 +203,12 @@ export class EntityRenderer {
           sprite.setCrop();
         }
       }
-      // Sites under construction are drawn faded until they become active.
-      sprite.setAlpha(entity.construction > 0 ? 0.55 : 1);
+      // Sites under construction are drawn faded until they become active,
+      // and so are the player's own camouflaged units (#321); the enemy's
+      // are not in the observation at all.
+      sprite.setAlpha(
+        entity.construction > 0 ? 0.55 : isCamouflaged(state, entity) ? 0.4 : 1,
+      );
       if (entity.kind === "aircraft")
         this.rotors.draw(entity, sprite, time, reduced);
       if (entity.kind === "port") drawPortPier(ground, state, entity, x, y);

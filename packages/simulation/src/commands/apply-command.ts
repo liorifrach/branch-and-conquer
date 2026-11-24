@@ -33,6 +33,7 @@ import { orderTunnelEntry } from "../tunnels/transit";
 import { sameBattlefield } from "../layers";
 import { protectedTunnel } from "../tunnels/protection";
 import { applyReturnCargo } from "./return-cargo";
+import { applyCamouflage } from "../systems/camouflage";
 import { productionPrice } from "../production-price";
 import {
   applyCableCarBoarding,
@@ -62,6 +63,8 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "cancel-build") return cancelBuilding(state, command);
   if (command.type === "repair") return startRepair(state, command);
   if (command.type === "sell") return sellEntities(state, command);
+  if (command.type === "camouflage")
+    return applyCamouflage(state, command.playerId, command.entityIds);
   if (command.type === "board-cable-car")
     return applyCableCarBoarding(state, command);
   if (command.type === "return-cargo")
