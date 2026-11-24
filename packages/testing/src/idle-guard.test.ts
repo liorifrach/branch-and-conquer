@@ -197,4 +197,65 @@ describe("Idle combat unit bounded ally-assist (#509)", () => {
       );
     },
   );
+
+  it.each([0, 1] as const)(
+    "prioritizes self-retaliation (#273) over nearby-ally assist (#509) when both apply (owner %i)",
+    (owner: PlayerId) => {
+      const state = emptyField();
+      const { rear, rearPost, attacker, dir, enemyOwner } = stageAssist(
+        state,
+        owner,
+      );
+      // A longer-ranged enemy Tank behind `rear` shoots `rear` from beyond
+      // Sentinel range (3000 + tank radius 300 = 3300) while `attacker` shoots
+      // `front` ahead.
+      const selfAttacker = idle(
+        spawnEntity(state, "tank", enemyOwner, {
+          x: rearPost.x - dir * Math.round(3.5 * TILE),
+          y: rearPost.y,
+        }),
+      );
+      const startDistToSelf = distance(rear, selfAttacker);
+      const startDistToAllyAttacker = distance(rear, attacker);
+
+      advance(state, 10);
+
+      expect(rear.lastAttackerId).toBe(selfAttacker.id);
+      expect(rear.guardPost).toBeUndefined();
+      expect(distance(rear, selfAttacker)).toBeLessThan(startDistToSelf);
+      expect(distance(rear, attacker)).toBeGreaterThan(startDistToAllyAttacker);
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "reuses autoAcquirable so an idle ground unit does not step out against an Aircraft attacking a nearby ally (owner %i)",
+    (owner: PlayerId) => {
+      const state = emptyField();
+      const enemyOwner = other(owner);
+      const dir = owner === 0 ? 1 : -1;
+      const origin = tileCenter(20, 20);
+      const rearPost = {
+        x: origin.x - dir * Math.round(1.5 * TILE),
+        y: origin.y,
+      };
+
+      idle(spawnEntity(state, "soldier", owner, origin));
+      const rear = idle(spawnEntity(state, "soldier", owner, rearPost));
+      const flyer = idle(
+        spawnEntity(state, "aircraft", enemyOwner, {
+          x: origin.x + dir * (DEFINITIONS.aircraft.range - 200),
+          y: origin.y,
+        }),
+      );
+
+      advance(state, 30);
+
+      const flyerShots = state.events.filter(
+        (e) => e.type === "shot" && e.entityId === flyer.id,
+      );
+      expect(flyerShots.length).toBeGreaterThan(0);
+      expect(rear.guardPost).toBeUndefined();
+      expect(distance(rear, rearPost)).toBe(0);
+    },
+  );
 });

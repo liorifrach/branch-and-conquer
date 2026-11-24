@@ -30,9 +30,11 @@ const IDLE_ASSIST_WINDOW_TICKS = 20;
  * Finds the nearest observed, legally targetable enemy that recently shot a
  * nearby friendly unit (within `IDLE_ASSIST_RADIUS` of `entity`) and can be
  * engaged without stepping further than `IDLE_GUARD_LEASH` from `anchor`.
+ * Shares `autoAcquirable` with `nearestEnemy` and `retaliationTarget` so
+ * assisting an ally never bypasses weapon, fog, tunnel or flyer rules.
  */
 function allyUnderFireAttacker(
-  state: Readonly<GameState>,
+  state: GameState,
   entity: Entity,
   anchor: Point,
 ): Entity | undefined {
@@ -62,14 +64,7 @@ function allyUnderFireAttacker(
     .filter(
       (e) =>
         attackerIds.has(e.id) &&
-        e.owner !== entity.owner &&
-        e.health > 0 &&
-        sameBattlefield(entity, e) &&
-        !protectedTunnel(state, e) &&
-        canTarget(entity, e) &&
-        canObserve(state, entity.owner, e) &&
-        autoTargetable(entity.kind, e.kind) &&
-        (!isAirborne(e) || isAirborne(entity)) &&
+        autoAcquirable(state, entity, e) &&
         inRange(
           anchor,
           e,
@@ -392,7 +387,13 @@ export function updateCombatUnit(
     );
     if (!target) setOrder(entity, { type: "idle" });
   } else if (entity.order.type === "idle") {
-    target = nearestEnemy(state, entity, def.range);
+    // Idle target priority:
+    // 1. In-range enemy (ordinary auto-acquisition)
+    // 2. Self-retaliation (#273) when hit from beyond weapon range
+    // 3. Bounded nearby-ally assist (#509) within IDLE_GUARD_LEASH of guardPost
+    target =
+      nearestEnemy(state, entity, def.range) ??
+      retaliationTarget(state, entity);
     if (
       !target &&
       !def.needsSpotter &&
@@ -407,10 +408,9 @@ export function updateCombatUnit(
       }
     }
   } else if (entity.order.type !== "move")
-    // Idle, attack-moving and patrolling units answer a longer-ranged
-    // attacker once nothing is within their own reach. Move and escort orders
-    // keep the player's intent; an explicit attack order already names its
-    // target.
+    // Attack-moving and patrolling units answer a longer-ranged attacker once
+    // nothing is within their own reach. Move and escort orders keep the
+    // player's intent; an explicit attack order already names its target.
     target =
       nearestEnemy(
         state,
