@@ -48,6 +48,7 @@ export function createGame(
     lost: 0,
     produced: 0,
     nextBuildTick: 0,
+    camouflage: 0,
     drones: DRONE_START_STOCK,
     nextDroneTick: DRONE_RENEW_TICKS,
     upgrades: {},

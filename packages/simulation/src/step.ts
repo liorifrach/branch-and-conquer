@@ -17,6 +17,7 @@ import { maintainTunnels, updateTunnelUnit } from "./tunnels/transit";
 import { resolveSupplyDrops } from "./systems/supply-drops";
 import { revealVision } from "./systems/vision";
 import { rememberTerritory } from "./systems/sight-memory";
+import { updateCamouflage } from "./systems/camouflage";
 import { updateTerritory } from "./systems/territory";
 import { passageActions, updatePassageMove } from "./systems/passage-move";
 import { resolveCableCar } from "./systems/cable-car";
@@ -70,6 +71,7 @@ export function step(
   if (state.tunnels.length) maintainTunnels(state);
   resolveCableCar(state);
   resolveSupplyDrops(state);
+  updateCamouflage(state);
   revealVision(state);
   resolveBaseBlasts(state, observer);
   if (state.tick % territory.updateIntervalTicks === 0) {

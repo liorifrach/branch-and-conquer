@@ -46,6 +46,7 @@ import {
   shortcutAction,
 } from "./action-shortcuts";
 import { produceFromShortcut } from "./production";
+import { useCamouflage } from "../ui/camouflage-button";
 import { handleCableCarClick } from "./cable-car";
 import {
   assignControlGroup,
@@ -285,14 +286,16 @@ export class BattlefieldInput {
   }
   /**
    * With the headquarters selected, R/T/C queue units and F/Q/Z start (or
-   * cancel) building placement; G selects combat units. Each calls the same
-   * function as its button, once per press.
+   * cancel) building placement; G selects combat units; V camouflages
+   * selected Sentinels. Each calls the same function as its button, once per
+   * press.
    */
   private actionShortcutKey(event: KeyboardEvent): void {
     const action = shortcutAction(event);
     if (!action || !this.keyGuard.acceptsPress(event)) return;
     if (action.type === "produce") produceFromShortcut(action.kind);
     else if (action.type === "build") buildFromShortcut(action.kind);
+    else if (action.type === "camouflage") useCamouflage();
     else if (selectArmyShortcutAllowed(view)) selectArmy();
   }
   /** Shift+1–9 saves the selection as a group; 1–9 selects that group. */

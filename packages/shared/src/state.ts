@@ -21,6 +21,8 @@ export interface PlayerState {
    * effect. A missing key means the upgrade has not been bought.
    */
   upgrades: Partial<Record<UpgradeKind, number>>;
+  /** Camouflage gathered and not yet spent (#321), at most the stock limit. */
+  camouflage: number;
   /** Strike drones ready to launch (#159). */
   drones: number;
   /** Tick at which the next drone is earned while below the maximum. */
@@ -39,6 +41,13 @@ export type BattleEvent = {
     shield: "none" | "absorbed" | "broken";
   };
   entityId: number;
+  /**
+   * For a heal: the unit healed (#321), so a heal on a camouflaged unit stays
+   * hidden from the enemy wherever that unit has moved since. The other
+   * side sees it only while it can observe that unit. Older snapshots' heals
+   * have none.
+   */
+  healedId?: number;
   from: Point;
   to: Point;
   owner: PlayerId;

@@ -153,6 +153,34 @@ describe("the fog-of-war rule chosen for a match", () => {
     }
   });
 
+  it.each([0, 1] as const)(
+    "with live sight, a camouflaged enemy in current sight stays hidden until revealed (#321), for watcher %i",
+    (watcher) => {
+      const state = createLiveGame();
+      state.entities = state.entities.filter((e) => e.kind === "headquarters");
+      const enemyOwner = watcher === 0 ? 1 : 0;
+      const scout = spawnEntity(state, "soldier", watcher, tileCenter(20, 14));
+      const hidden = spawnEntity(
+        state,
+        "soldier",
+        enemyOwner,
+        tileCenter(22, 14),
+      );
+      for (const unit of [scout, hidden]) {
+        unit.order = { type: "idle" };
+        unit.nextAttack = Number.MAX_SAFE_INTEGER;
+      }
+      hidden.camouflagedUntil = state.tick + 50;
+      step(state);
+      // Two tiles away: in sight, beyond the one-tile reveal.
+      expect(state.visible[watcher][14 * state.map.width + 22]).toBe(1);
+      expect(canObserve(state, watcher, hidden)).toBe(false);
+      expect(observe(state, watcher).entities).not.toContainEqual(hidden);
+      hidden.camouflagedUntil = 0;
+      expect(canObserve(state, watcher, hidden)).toBe(true);
+    },
+  );
+
   it("loads a snapshot from before live sight and drones, checking drones before sight reads them", () => {
     // Sight includes drones, and an older snapshot has neither sight nor a
     // drone list: sight is rebuilt only after the drones are restored.
