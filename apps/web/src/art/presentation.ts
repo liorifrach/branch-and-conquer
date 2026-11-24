@@ -45,9 +45,10 @@ interface EntityPresentation {
   symbol: string;
   /**
    * Gun drawn over a defensive building, aimed along its facing: the pivot
-   * sits `pivotY` screen pixels above the building's position.
+   * sits `pivotY` screen pixels above the building's position. `baked` means
+   * the 3D sprite already shows the gun turning, so only the muzzle is used.
    */
-  barrel?: { pivotY: number; length: number; width: number };
+  barrel?: { pivotY: number; length: number; width: number; baked?: boolean };
   /**
    * Where shots and interceptors leave a defensive building whose launcher
    * does not turn (no `barrel`): screen pixels from the building's position.
