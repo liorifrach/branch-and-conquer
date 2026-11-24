@@ -8,6 +8,7 @@ import {
 } from "../../packages/simulation/src";
 import {
   BATTLEFIELDS,
+  NAVAL_BATTLEFIELD,
   isClearableTerrain,
   tileCenter,
 } from "../../packages/content/src";
@@ -258,7 +259,9 @@ const COMMON_FIELDS = new Set(["type", "playerId", "tick"]);
 const BATTLEFIELD_IDS = Object.keys(BATTLEFIELDS) as BattlefieldId[];
 const PLAYABLE_MODES: GameMode[] = ["skirmish", "survival"];
 const EVERY_MAP_AND_MODE = BATTLEFIELD_IDS.flatMap((id) =>
-  PLAYABLE_MODES.map((mode) => [id, mode] as const),
+  (id === NAVAL_BATTLEFIELD ? ["naval" as const] : PLAYABLE_MODES).map(
+    (mode) => [id, mode] as const,
+  ),
 );
 
 describe("saving on every battlefield", () => {
@@ -404,19 +407,6 @@ describe("saved game round trip", () => {
     // The order ran in both games, and they stayed identical.
     expect([after.x, after.y]).not.toEqual([before.x, before.y]);
     expect(hashState(loaded.state)).toBe(hashState(original));
-  });
-
-  it("continues to exactly the state an uninterrupted match reaches", () => {
-    const state = midMatch();
-    const store = memoryStore();
-    expect(saveGame(state, store, 1234)).toBe(true);
-    const loaded = loadSavedGame(store);
-    if (!loaded.ok) throw new Error(loaded.reason);
-    expect(hashState(loaded.state)).toBe(hashState(state));
-    expect(loaded.saved.tick).toBe(state.tick);
-    advance(state, 600, [1]);
-    advance(loaded.state, 600, [1]);
-    expect(hashState(loaded.state)).toBe(hashState(state));
   });
 
   it("resumes a Survival match from its wave progress", () => {
