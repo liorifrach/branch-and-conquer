@@ -288,8 +288,7 @@ export function drawHeadquartersApron(
     const a = (i / 18) * Math.PI * 2 + hash(i + 500) * 0.25;
     const gx = Math.cos(a) * (hw - 4 + hash(i + 600) * 10);
     const gy = Math.sin(a) * (hh - 4 + hash(i + 700) * 10);
-    c.fillStyle =
-      hash(i + 800) < 0.5 ? theme.tuftPrimary : theme.tuftSecondary;
+    c.fillStyle = hash(i + 800) < 0.5 ? theme.tuftPrimary : theme.tuftSecondary;
     c.beginPath();
     c.ellipse(
       gx,

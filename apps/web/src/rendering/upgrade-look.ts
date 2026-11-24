@@ -1,9 +1,4 @@
-import type {
-  EntityKind,
-  GameState,
-  PlayerId,
-  UpgradeKind,
-} from "@bac/shared";
+import type { EntityKind, GameState, PlayerId, UpgradeKind } from "@bac/shared";
 
 export interface VisualUpgrade {
   readonly upgrade: UpgradeKind;
