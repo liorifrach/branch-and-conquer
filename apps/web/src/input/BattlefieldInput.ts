@@ -3,6 +3,7 @@ import { TILE, type Point } from "@bac/shared";
 import { canAttack, DEFINITIONS, isHarvester } from "@bac/content";
 import { distance, isBuilding, isClearableTile, isUnit } from "@bac/simulation";
 import {
+  buildFromShortcut,
   cancelPlacement,
   handlePlacementClick,
   placingBuilding,
@@ -298,13 +299,15 @@ export class BattlefieldInput {
     return this.keyGuard.firstDelivery(event);
   }
   /**
-   * R queues a Sentinel while the headquarters is selected; G selects combat
-   * units. Each calls the same function as its button, once per press.
+   * With the headquarters selected, R/T/C queue units and F/Q/Z start (or
+   * cancel) building placement; G selects combat units. Each calls the same
+   * function as its button, once per press.
    */
   private actionShortcutKey(event: KeyboardEvent): void {
     const action = shortcutAction(event);
     if (!action || !this.keyGuard.acceptsPress(event)) return;
     if (action.type === "produce") produceFromShortcut(action.kind);
+    else if (action.type === "build") buildFromShortcut(action.kind);
     else if (selectArmyShortcutAllowed(view)) selectArmy();
   }
   /** Shift+1–9 saves the selection as a group; 1–9 selects that group. */
