@@ -222,7 +222,42 @@ test("teaches six steps in order, holding the battlefield for each order", async
   expect((await state(page)).outcome).toBe("playing");
 });
 
-test("tutorial cues preserve keyboard focus and survive resizing and restart", async ({
+test("tutorial waits for a hidden command before revealing it", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "New here? Play the tutorial" })
+    .click();
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
+  await page.evaluate(async () => {
+    const path = "/src/game/create-renderer.ts";
+    const { battle } = (await import(
+      /* @vite-ignore */ path
+    )) as typeof import("../../apps/web/src/game/create-renderer");
+    Object.assign(battle.tutorial!, { index: 1 });
+    document.getElementById("produce-soldier")!.style.display = "none";
+  });
+  await expectHolding(page, 2);
+  await selectHeadquarters(page);
+  const train = page.locator(`#produce-${UNIT}`);
+  await expect(train).not.toHaveClass(/tutorial-command-cue/);
+  await train.evaluate((element) => {
+    element.style.display = "";
+  });
+  await expect(train).toHaveClass(/tutorial-command-cue/);
+  await expect
+    .poll(() =>
+      train.evaluate((button) => {
+        const sidebar = button.closest(".sidebar")!.getBoundingClientRect();
+        const target = button.getBoundingClientRect();
+        return target.top >= sidebar.top && target.bottom <= sidebar.bottom;
+      }),
+    )
+    .toBe(true);
+});
+
+test("tutorial cues preserve keyboard focus through resizing and clear after restart", async ({
   page,
 }) => {
   await page.goto("/");
@@ -248,6 +283,9 @@ test("tutorial cues preserve keyboard focus and survive resizing and restart", a
   await page.keyboard.press("Enter");
   await expect(toggle).toHaveClass(/tutorial-command-cue/);
   await expect(toggle).toBeFocused();
+  expect(
+    await toggle.evaluate((element) => getComputedStyle(element).boxShadow),
+  ).toContain("242, 201, 76");
   await page.keyboard.press("Enter");
   await expect(train).toHaveClass(/tutorial-command-cue/);
   await expect(toggle).toBeFocused();

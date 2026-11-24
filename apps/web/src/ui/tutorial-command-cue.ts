@@ -36,16 +36,19 @@ export class TutorialCommandCue {
         id = "airstrike";
       }
     }
-    const next = id ? document.getElementById(id) : null;
+    const candidate = id ? document.getElementById(id) : null;
+    // Hidden controls have no layout; wait until the panel actually shows them.
+    const next =
+      candidate && candidate.getClientRects().length > 0 ? candidate : null;
     if (next !== this.target) {
       this.target?.classList.remove("tutorial-command-cue");
       this.target = next;
       next?.classList.add("tutorial-command-cue");
     }
     if (next && id && !this.revealed.has(id)) {
-      this.revealed.add(id);
       const sidebar = next.closest<HTMLElement>(".sidebar");
       if (!sidebar) return;
+      this.revealed.add(id);
       const panel = sidebar.getBoundingClientRect();
       const button = next.getBoundingClientRect();
       const padding =
