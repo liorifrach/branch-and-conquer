@@ -11,6 +11,9 @@ const EXPECTED: Record<string, string> = {
   "produce-tank": "T",
   "produce-harvester": "C",
   "clear-obstacle": "C",
+  "build-turret": "F",
+  "build-sniper-tower": "Q",
+  "build-port": "Z",
   ...Object.fromEntries(
     [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`control-group-${n}`, String(n)]),
   ),
