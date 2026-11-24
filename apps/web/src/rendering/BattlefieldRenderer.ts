@@ -19,6 +19,7 @@ import { DroneSprites } from "./drones";
 import { TerrainRenderer } from "./TerrainRenderer";
 import { AlpineTransit } from "./AlpineTransit";
 import { ShroudRenderer } from "./ShroudRenderer";
+import { TerritoryRenderer } from "./TerritoryRenderer";
 import { SceneryRenderer, drawnScenery, scenerySmoke } from "./scenery";
 import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
@@ -44,6 +45,7 @@ export class BattlefieldRenderer {
   private readonly health: HealthOverlay;
   private readonly terrain: TerrainRenderer;
   private readonly shroud: ShroudRenderer;
+  private readonly territory: TerritoryRenderer;
   private readonly alpine: AlpineTransit;
   private readonly effects = new EffectsRenderer();
   private readonly deliveries: DeliveryEffects;
@@ -58,6 +60,7 @@ export class BattlefieldRenderer {
     this.terrain = new TerrainRenderer(scene, view.state.map, view.state.seed);
     this.alpine = new AlpineTransit(scene, view.state.map);
     this.shroud = new ShroudRenderer(scene);
+    this.territory = new TerritoryRenderer(scene);
     this.overlays = scene.add.graphics().setDepth(10000);
     this.groundMarks = scene.add.graphics().setDepth(-0.5);
     this.scenery = new SceneryRenderer(scene);
@@ -104,6 +107,7 @@ export class BattlefieldRenderer {
       reduced,
     );
     this.terrain.render(state);
+    this.territory.render(state);
     this.alpine.render(state, interpolation, reduced);
     this.shroud.render(state);
     this.salvage.render(state, this.groundMarks, g);
@@ -234,6 +238,7 @@ export class BattlefieldRenderer {
     this.entities.reset();
     this.drones.reset();
     this.shroud.reset();
+    this.territory.reset();
     this.health.reset();
     this.effects.reset();
     this.deliveries.reset();
