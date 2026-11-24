@@ -1,9 +1,10 @@
 import type { Point } from "@bac/shared";
 
 /**
- * Two presses of the same control-group key within this many milliseconds
- * centre the camera on the group (#438). It matches the battlefield's
- * double-click window for selecting units of one type.
+ * The battlefield's one double-click window, in milliseconds. Two presses of
+ * the same control-group key within it centre the camera on the group (#438),
+ * and two clicks on a unit within it select every visible unit of its type
+ * (`BattlefieldInput`), so the two cannot drift apart.
  */
 export const DOUBLE_PRESS_MS = 400;
 

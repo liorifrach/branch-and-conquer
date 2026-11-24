@@ -199,6 +199,45 @@ test("pressing a group key twice centres the camera on the group, and B goes bac
   await drawn(page);
   expect(sameView(await currentView(page), away)).toBe(false);
 
+  // Enter twice quickly on the focused group button does the same. The
+  // battlefield's key handler sees each Enter in Phaser's next frame, after
+  // the button's click: it must keep the pair rather than start it over.
+  const awayKeys = await goAway(page);
+  await page.keyboard.press("Escape");
+  await expect.poll(() => selected(page)).toEqual([]);
+  await page.evaluate(async () => {
+    const button = document.getElementById("control-group-1")!;
+    button.focus();
+    const enter = (type: string) =>
+      button.dispatchEvent(
+        new KeyboardEvent(type, { key: "Enter", code: "Enter", bubbles: true }),
+      );
+    // An event's time stamp is the time it was made, so both clicks are made
+    // here 20 ms apart, well inside the window however slow the frames below.
+    const first = new MouseEvent("click", { bubbles: true });
+    const end = performance.now() + 20;
+    while (performance.now() < end) {
+      // Wait without yielding, as in `quickPresses`.
+    }
+    const second = new MouseEvent("click", { bubbles: true });
+    // Two frames: Phaser hands the first Enter to the battlefield's key
+    // handler before the second press.
+    const frames = () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+    for (const click of [first, second]) {
+      enter("keydown");
+      button.dispatchEvent(click);
+      enter("keyup");
+      if (click === first) await frames();
+    }
+  });
+  await expect.poll(() => selected(page)).toEqual(soldiers);
+  await expect.poll(() => allOnScreen(page, soldiers), WAIT).toBe(true);
+  await drawn(page);
+  expect(sameView(await currentView(page), awayKeys)).toBe(false);
+
   // While paused, a double press neither selects nor moves the camera.
   const awayAgain = await goAway(page);
   await page.keyboard.press("Escape");

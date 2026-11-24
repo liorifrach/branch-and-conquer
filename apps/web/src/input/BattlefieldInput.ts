@@ -51,6 +51,7 @@ import {
   assignControlGroup,
   controlGroupSlot,
   forgetGroupPress,
+  keyResetsGroupPress,
   recallControlGroup,
 } from "./control-groups";
 import {
@@ -65,8 +66,8 @@ import {
   updateTrenchHover,
 } from "./trench";
 import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
+import { DOUBLE_PRESS_MS } from "./control-group-focus";
 
-const DOUBLE_CLICK_MS = 400;
 export class BattlefieldInput {
   keys!: Record<string, Phaser.Input.Keyboard.Key>;
   pointerStart: {
@@ -299,7 +300,11 @@ export class BattlefieldInput {
     const slot = controlGroupSlot(event);
     // Any other key between two presses of a group starts the pair over (#438).
     if (slot === null) {
-      if (!event.repeat && this.groupPressGuard.firstDelivery(event))
+      if (
+        keyResetsGroupPress(event) &&
+        !event.repeat &&
+        this.groupPressGuard.firstDelivery(event)
+      )
         forgetGroupPress();
       return;
     }
@@ -459,7 +464,7 @@ export class BattlefieldInput {
           isUnit(target) &&
           previousClick !== null &&
           previousClick.id === target.id &&
-          now - previousClick.time <= DOUBLE_CLICK_MS;
+          now - previousClick.time <= DOUBLE_PRESS_MS;
         if (isDoubleClick) {
           const camView = this.scene.cameras.main.worldView;
           const visibleIds = view.state.entities

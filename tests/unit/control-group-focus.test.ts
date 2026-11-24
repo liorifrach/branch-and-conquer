@@ -8,6 +8,8 @@ import {
 import {
   assignControlGroup,
   clearControlGroups,
+  forgetGroupPress,
+  keyResetsGroupPress,
   recallControlGroup,
 } from "../../apps/web/src/input/control-groups";
 import { view } from "../../apps/web/src/game/session";
@@ -33,10 +35,6 @@ describe("double press of a control group (#438)", () => {
 
   it("is not a press timed before the previous one", () => {
     expect(isDoublePress(first, 3, 999)).toBe(false);
-  });
-
-  it("uses the same window as a unit double-click", () => {
-    expect(DOUBLE_PRESS_MS).toBe(400);
   });
 });
 
@@ -122,5 +120,59 @@ describe("one double-press pair for keys and the group bar (#438)", () => {
     expect(recallControlGroup(1, 1000)).toBeUndefined();
     assignControlGroup(1);
     expect(recallControlGroup(1, 1100)).toBeUndefined();
+  });
+});
+
+/**
+ * Any other key between two recalls starts the pair over, but Enter or Space
+ * on a focused group button activates that button, whose click recalls the
+ * group: the pair must survive it (#441 review). Targets are stand-ins for
+ * DOM elements: `closest` finds a group button only where one encloses them.
+ */
+describe("keys between two recalls of a group (#438)", () => {
+  const onGroupButton = {
+    closest: (selector: string) =>
+      selector === "#control-groups [data-slot]" ? {} : null,
+  } as unknown as EventTarget;
+  const elsewhere = { closest: () => null } as unknown as EventTarget;
+
+  it("keeps the pair for Enter or Space on a group button", () => {
+    expect(keyResetsGroupPress({ key: "Enter", target: onGroupButton })).toBe(
+      false,
+    );
+    expect(keyResetsGroupPress({ key: " ", target: onGroupButton })).toBe(
+      false,
+    );
+  });
+
+  it("starts over for Enter or Space anywhere else, and for any other key on a group button", () => {
+    expect(keyResetsGroupPress({ key: "Enter", target: elsewhere })).toBe(true);
+    expect(keyResetsGroupPress({ key: " ", target: null })).toBe(true);
+    expect(keyResetsGroupPress({ key: "Escape", target: onGroupButton })).toBe(
+      true,
+    );
+    expect(keyResetsGroupPress({ key: "a", target: onGroupButton })).toBe(true);
+  });
+
+  it("centres when a group button is activated twice from the keyboard", () => {
+    clearControlGroups();
+    view.state = createGame();
+    view.started = true;
+    view.paused = false;
+    view.selected = view.state.entities
+      .filter((e) => e.owner === 0 && e.kind === "soldier")
+      .map((e) => e.id);
+    assignControlGroup(1);
+    view.selected = [];
+    // Each activation is an Enter key and the button's click, which recalls
+    // group 1. The battlefield's key handler sees the Enter in Phaser's next
+    // frame, so its check falls between the two recalls either way.
+    const activate = (at: number) => {
+      if (keyResetsGroupPress({ key: "Enter", target: onGroupButton }))
+        forgetGroupPress();
+      return recallControlGroup(1, at);
+    };
+    expect(activate(1000)).toBeUndefined();
+    expect(activate(1200)).toBeDefined();
   });
 });

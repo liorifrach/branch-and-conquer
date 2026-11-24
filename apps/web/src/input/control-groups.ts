@@ -27,6 +27,24 @@ export function forgetGroupPress(): void {
   lastPress = undefined;
 }
 
+/** The keys that activate a focused button. */
+const ACTIVATION_KEYS = new Set(["Enter", " "]);
+
+/**
+ * Whether a key that is not a group key starts a double press over. Enter or
+ * Space on a focused group button is not something else between two recalls:
+ * it activates that button, whose click recalls the group, so the pair must
+ * survive it for the button's "twice to centre on it" to work from the
+ * keyboard too.
+ */
+export function keyResetsGroupPress(
+  event: Pick<KeyboardEvent, "key" | "target">,
+): boolean {
+  if (!ACTIVATION_KEYS.has(event.key)) return true;
+  const target = event.target as Element | null;
+  return !target?.closest?.("#control-groups [data-slot]");
+}
+
 export interface ControlGroupSummary {
   slot: number;
   count: number;
