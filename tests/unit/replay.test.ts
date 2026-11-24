@@ -19,7 +19,6 @@ import { MatchLoop } from "../../apps/web/src/game/MatchLoop";
 import { view } from "../../apps/web/src/game/session";
 import { ReplayPlayback } from "../../apps/web/src/replay/playback";
 import {
-  CHECKPOINT_TICKS,
   MAX_RECORDED_COMMANDS,
   MatchRecorder,
   type ReplayRecord,
@@ -45,7 +44,9 @@ vi.mock("../../apps/web/src/game/session", async () => {
 vi.mock("../../apps/web/src/diagnostics", () => ({ recordCommand: vi.fn() }));
 
 const SEED = 2026;
-const TICKS = CHECKPOINT_TICKS + 300;
+/** The capture checks itself every 1,200 ticks so a short match has two checks. */
+const CHECK_EVERY = 1200;
+const TICKS = CHECK_EVERY + 300;
 /** Ticks whose state (after the previous step) the capture remembers. */
 const PROBES = [300, 700, TICKS];
 
@@ -75,7 +76,7 @@ function capture(
     ])
       if (submitCommand(state, command).ok)
         commands.push({ tick: state.tick, command: structuredClone(command) });
-    if (state.tick % CHECKPOINT_TICKS === 0)
+    if (state.tick % CHECK_EVERY === 0)
       checkpoints.push([state.tick, hashState(state)]);
     step(state);
   }

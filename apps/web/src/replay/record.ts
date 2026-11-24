@@ -9,8 +9,12 @@ import { DEFAULT_BATTLEFIELD } from "@bac/content";
 import { hashState } from "@bac/simulation";
 import { BUILD_INFO } from "../build-info";
 
-/** Ticks between the state hashes a replay checks itself against (60 s). */
-export const CHECKPOINT_TICKS = 1200;
+/**
+ * Ticks between the state hashes a replay checks itself against (5 minutes).
+ * Hashing the whole state took about 35 ms on a mid-match state, so it is done
+ * rarely during play; the end hash checks the rest.
+ */
+export const CHECKPOINT_TICKS = 6000;
 /** A match that accepts more commands than this is not recorded. */
 export const MAX_RECORDED_COMMANDS = 100_000;
 

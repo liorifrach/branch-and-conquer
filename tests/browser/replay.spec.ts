@@ -41,6 +41,12 @@ test("a finished match can be watched again, paused, sped up and sought", async 
   page.on("pageerror", (error) => errors.push(error.message));
   const end = await finishedMatch(page);
   const finalState = await liveState(page);
+  await expect(
+    page.getByRole("button", { name: "Watch replay" }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("result-card-watch-replay.png"),
+  });
 
   // The result card offers the replay; opening it hides the card and the
   // command panel, and shows the controls at the start of the match.
