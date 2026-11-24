@@ -37,7 +37,7 @@ import {
   rangeRings,
 } from "./range-rings";
 export class BattlefieldRenderer {
-  private ground: Phaser.GameObjects.Image;
+  private ground: ReturnType<typeof createGround>;
   private readonly overlays: Phaser.GameObjects.Graphics;
   /** Drawn on the ground, under units and terrain objects (heal auras). */
   private readonly groundMarks: Phaser.GameObjects.Graphics;

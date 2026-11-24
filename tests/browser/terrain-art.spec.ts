@@ -23,6 +23,12 @@ test("unified PBR battlefield ground, fractured granite rocks, and 3D pines load
       const images = battle.children.list.filter(
         (child): child is Phaser.GameObjects.Image => child.type === "Image",
       );
+      const skirts = battle.children.list
+        .filter(
+          (child): child is Phaser.GameObjects.TileSprite =>
+            child.type === "TileSprite",
+        )
+        .filter((sprite) => sprite.texture.key === "pbr-grass-lush");
       const ground = images.find(
         (image) => image.texture.key === "battlefield",
       )!;
@@ -32,9 +38,22 @@ test("unified PBR battlefield ground, fractured granite rocks, and 3D pines load
       const pines = images.filter(
         (image) => image.texture.key === "verdant-pines",
       );
+      const crystals = images.filter(
+        (image) => image.texture.key === "pbr-crystals",
+      );
       const { map } = window.__BAC__!.snapshot().state;
       const rockTiles = map.terrain.filter((tile) => tile === 1).length;
+      const depositCount = map.deposits.filter((d) => !d.salvage).length;
       const logical = [map.width * 40, map.height * 40];
+      const rocksInBounds = rocks.filter(
+        (image) =>
+          image.visible &&
+          image.x >= 0 &&
+          image.x <= logical[0]! &&
+          image.y >= 0 &&
+          image.y <= logical[1]!,
+      ).length;
+      const visibleCrystals = crystals.filter((image) => image.visible).length;
       const renderer = battle.game.renderer;
       const density =
         "getMaxTextureSize" in renderer &&
@@ -50,7 +69,9 @@ test("unified PBR battlefield ground, fractured granite rocks, and 3D pines load
           ground.displayWidth,
           ground.displayHeight,
         ],
+        skirtCount: skirts.length,
         rockCount: rocks.length,
+        rocksInBounds,
         rockTiles,
         pineCount: pines.length,
         pbrGrassLush: battle.textures.exists("pbr-grass-lush"),
@@ -58,8 +79,10 @@ test("unified PBR battlefield ground, fractured granite rocks, and 3D pines load
         pbrDirtMud: battle.textures.exists("pbr-dirt-mud"),
         pbrGraniteRock: battle.textures.exists("pbr-granite-rock"),
         pbrConcreteWorn: battle.textures.exists("pbr-concrete-worn"),
-        crystals: images.filter((image) => image.texture.key === "terrain-3d")
-          .length,
+        pbrCrystals: battle.textures.exists("pbr-crystals"),
+        depositCount,
+        crystalCount: crystals.length,
+        visibleCrystals,
       };
     });
 
@@ -74,17 +97,30 @@ test("unified PBR battlefield ground, fractured granite rocks, and 3D pines load
       ...art.logical.map((n) => n * art.density),
       ...art.logical,
     ]);
-    expect(art.rockCount).toBeGreaterThanOrEqual(art.rockTiles);
+    // Wilderness skirt is owned and disposed on terrain rebuild (no leak across resets).
+    expect(art.skirtCount).toBe(1);
+    // Grouped granite outcrops deduplicate overlapping tiles (at most one sprite per rock tile).
+    expect(art.rockCount).toBeGreaterThan(0);
+    expect(art.rockCount).toBeLessThanOrEqual(art.rockTiles);
+    expect(art.rocksInBounds).toBe(art.rockCount);
     expect(art.pineCount).toBeGreaterThan(0);
     expect(art.pbrGrassLush).toBe(true);
     expect(art.pbrGrassSparse).toBe(true);
     expect(art.pbrDirtMud).toBe(true);
     expect(art.pbrGraniteRock).toBe(true);
     expect(art.pbrConcreteWorn).toBe(true);
-    expect(art.crystals).toBeGreaterThan(0);
+    expect(art.pbrCrystals).toBe(true);
+    // Every deposit builds 4 PBR crystal sprites; explored deposits are visible while shrouded ones stay hidden.
+    expect(art.crystalCount).toBe(art.depositCount * 4);
+    expect(art.visibleCrystals).toBeGreaterThanOrEqual(4);
+    expect(art.visibleCrystals).toBeLessThanOrEqual(art.crystalCount);
   };
 
   await checkArt();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await restartFromPause(page);
+  await checkArt();
+  // Repeat reset to confirm owned wilderness skirt and terrain sprites stay bounded.
   await page.getByRole("button", { name: /^Pause/ }).click();
   await restartFromPause(page);
   await checkArt();
