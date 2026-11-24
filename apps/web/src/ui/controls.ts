@@ -4,6 +4,7 @@ import { view, issue } from "../game/session";
 import { toggleAirstrike } from "../input/airstrike";
 import { toggleTrench } from "../input/trench";
 import { toggleDrone } from "../input/drone";
+import { toggleRecon } from "../input/recon";
 import { guardStaleFocus } from "../input/focused-control";
 import { toggleAttackMove } from "../input/attack-move";
 import { togglePatrol } from "../input/patrol";
@@ -71,6 +72,7 @@ export function bindControls(battle: BattleScene): void {
   $("dig-trench").addEventListener("click", toggleTrench);
   $("airstrike").addEventListener("click", toggleAirstrike);
   $("strike-drone").addEventListener("click", toggleDrone);
+  $("recon-drone").addEventListener("click", toggleRecon);
   bindResearchButton();
   bindBuildButtons();
   bindTunnelControls();

@@ -68,6 +68,13 @@ import {
 } from "./trench";
 import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
 import { DOUBLE_PRESS_MS } from "./control-group-focus";
+import {
+  cancelRecon,
+  confirmRecon,
+  handleReconClick,
+  planningRecon,
+  undoReconWaypoint,
+} from "./recon";
 
 export class BattlefieldInput {
   keys!: Record<string, Phaser.Input.Keyboard.Key>;
@@ -192,6 +199,21 @@ export class BattlefieldInput {
       if (event.repeat || !this.firstDelivery(event)) return;
       returnToPreviousView(this.camera);
     });
+    // Recon route planning (#370): Enter launches, Backspace removes the
+    // last waypoint, so the whole route can be finished from the keyboard.
+    this.scene.input.keyboard!.on("keydown-ENTER", (event: KeyboardEvent) => {
+      if (!this.firstDelivery(event) || !planningRecon()) return;
+      event.preventDefault();
+      confirmRecon();
+    });
+    this.scene.input.keyboard!.on(
+      "keydown-BACKSPACE",
+      (event: KeyboardEvent) => {
+        if (!this.firstDelivery(event) || !planningRecon()) return;
+        event.preventDefault();
+        undoReconWaypoint();
+      },
+    );
     this.scene.input.keyboard!.on("keydown-ESC", (event: KeyboardEvent) => {
       // A repeated delivery must not clear a group selected just afterwards.
       if (!this.firstDelivery(event) || view.state.outcome !== "playing")
@@ -214,6 +236,11 @@ export class BattlefieldInput {
       if (targetingDrone()) {
         cancelDrone();
         view.message = "Strike drone cancelled.";
+        return;
+      }
+      if (planningRecon()) {
+        cancelRecon();
+        view.message = "Recon drone cancelled.";
         return;
       }
       if (placingBuilding()) {
@@ -328,6 +355,7 @@ export class BattlefieldInput {
     cancelAirstrike();
     cancelTrench();
     cancelDrone();
+    cancelRecon();
     cancelPlacement();
     cancelClearObstacle();
     this.pointerStart = null;
@@ -428,6 +456,7 @@ export class BattlefieldInput {
       handleTrenchClick(start.button, Boolean(this.box), destination) ||
       handleAirstrikeClick(start.button, Boolean(this.box), destination) ||
       handleDroneClick(start.button, Boolean(this.box), destination) ||
+      handleReconClick(start.button, Boolean(this.box), destination) ||
       handleClearClick(start.button, Boolean(this.box), destination) ||
       handlePatrolClick(start.button, Boolean(this.box), destination)
     ) {

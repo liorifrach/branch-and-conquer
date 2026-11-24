@@ -76,6 +76,7 @@ export function createGame(
     wrecks: [],
     tunnels: [],
     drones: [],
+    recons: [],
     explored: unexplored(map),
     baseBlasts: [],
     supplyDrop: null,

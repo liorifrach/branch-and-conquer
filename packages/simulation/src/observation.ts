@@ -5,6 +5,7 @@ import { battleDistance } from "./layers";
 import { isExplored } from "./systems/vision";
 import { inBuildArea } from "./buildings/placement";
 import { isCamouflaged } from "./systems/camouflage";
+import { reconSees } from "./systems/recon";
 
 /** The `entityId` of an observed event whose source is on unexplored ground. */
 export const HIDDEN_SOURCE = 0;
@@ -34,7 +35,9 @@ function revealed(state: Readonly<GameState>): GameState {
 
 /**
  * Whether `player` can see `entity`: always for their own, otherwise when it
- * stands on an explored tile (a building on any tile of its footprint).
+ * stands on an explored tile (a building on any tile of its footprint), or
+ * while one of the player's recon drones (#370) has it in sight. A recon
+ * drone's sight is live only: it explores nothing.
  */
 export function canObserve(
   state: Readonly<GameState>,
@@ -58,6 +61,9 @@ export function canObserve(
     );
     if (connection && knownTunnel(state, player, connection)) return true;
   }
+  // A recon drone (#370) sees only what is above ground: units in a tunnel
+  // stay hidden from it, as from any surface sight.
+  if (reconSees(state, player, entity)) return true;
   if (!isBuilding(entity)) return pointExplored(state, player, entity);
   const { tileX, tileY } = tileOf(entity),
     half = FOOTPRINT[entity.kind];
@@ -246,6 +252,18 @@ export function observe(
         base && canObserve(state, player, base)
           ? d
           : { ...d, headquartersId: HIDDEN_SOURCE },
+      ];
+    }),
+    // Recon drones (#370): your own always; an enemy one while it is over
+    // ground you have explored or in sight of your own recon drone.
+    recons: state.recons.flatMap((r) => {
+      if (r.owner === player) return [r];
+      if (!seen(r) && !reconSees(state, player, r)) return [];
+      const base = state.entities.find((e) => e.id === r.headquartersId);
+      return [
+        base && canObserve(state, player, base)
+          ? r
+          : { ...r, headquartersId: HIDDEN_SOURCE },
       ];
     }),
     supplyDrop: observedSupplyDrop(state, player),

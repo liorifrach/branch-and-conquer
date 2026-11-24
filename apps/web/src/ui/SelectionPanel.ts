@@ -15,6 +15,7 @@ import {
 } from "@bac/simulation";
 import { updateBuildButtons } from "./build-buttons";
 import { updateDroneButton } from "./drone-button";
+import { updateReconButton } from "./recon-button";
 import { updateSellButton } from "./sell-button";
 import { updateBaseBlastButton } from "./base-blast-button";
 import { updateReturnCargoButton } from "./return-cargo-button";
@@ -209,6 +210,7 @@ export class SelectionPanel {
     }
     updateBaseBlastButton(selected);
     updateDroneButton(selected);
+    updateReconButton(selected);
     updateBuildButtons(selected);
     updateSellButton(selected);
     updateReturnCargoButton(selected);
