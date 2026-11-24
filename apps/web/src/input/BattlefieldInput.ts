@@ -262,6 +262,10 @@ export class BattlefieldInput {
       }
       view.attackMode = false;
       view.selected = [];
+      // The selection is compared by content, which cannot tell "cleared and
+      // restored" from "never cleared" (for example Escape, then recalling a
+      // one-unit control group). Escape ends the gesture explicitly.
+      this.lastUnitClick = null;
     });
     this.scene.input.keyboard!.on("keydown", (event: KeyboardEvent) =>
       this.controlGroupKey(event),
