@@ -384,6 +384,20 @@ export function restore(snapshot: string): GameState {
     // gathering past the payout, nothing on a kind that cannot hide.
     if (!camouflageStateValid(state, entity))
       throw new Error("Unsupported or invalid snapshot");
+    // Snapshots made before retaliation have no attacker memory. Present
+    // values must be a safe entity ID (or null) and a tick no later than now.
+    if (!Object.hasOwn(entity, "lastAttackerId")) entity.lastAttackerId = null;
+    if (!Object.hasOwn(entity, "lastAttackedTick"))
+      entity.lastAttackedTick = -1;
+    if (
+      (entity.lastAttackerId !== null &&
+        (!Number.isSafeInteger(entity.lastAttackerId) ||
+          entity.lastAttackerId <= 0)) ||
+      !Number.isSafeInteger(entity.lastAttackedTick) ||
+      entity.lastAttackedTick < -1 ||
+      entity.lastAttackedTick > state.tick
+    )
+      throw new Error("Unsupported or invalid snapshot");
     if (!Object.hasOwn(entity, "clearProgress")) entity.clearProgress = 0;
     else if (
       !Number.isSafeInteger(entity.clearProgress) ||

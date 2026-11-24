@@ -44,6 +44,8 @@ export function spawnEntity(
     nextHealTick: 0,
     camouflagedUntil: 0,
     camouflageProgress: 0,
+    lastAttackerId: null,
+    lastAttackedTick: -1,
     clearProgress: 0,
   };
   state.entities.push(entity);

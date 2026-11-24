@@ -231,6 +231,13 @@ export interface Entity extends Point {
   camouflagedUntil: number;
   /** Ticks this Sentinel has stood idle beside a forest, gathering camouflage. */
   camouflageProgress: number;
+  /**
+   * The enemy whose weapon shot last damaged this entity, and the tick of
+   * that shot (`null` and -1 before the first hit). Idle and attack-moving
+   * combat units use it to answer attackers beyond their own weapon range.
+   */
+  lastAttackerId: number | null;
+  lastAttackedTick: number;
   /** Ticks accumulated toward clearing the current obstacle tile. */
   clearProgress: number;
 }

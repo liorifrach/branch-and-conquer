@@ -7,6 +7,7 @@ import {
 import type { Entity, GameState, PlayerId } from "@bac/shared";
 import {
   isCamouflaged,
+  observe,
   restore,
   serialize,
   spawnEntity,
@@ -14,6 +15,7 @@ import {
   submitCommand,
 } from "@bac/simulation";
 import { updateCamouflage } from "../../simulation/src/systems/camouflage";
+import { retaliationTarget } from "../../simulation/src/systems/combat";
 import { advance } from "./index";
 import { entrant, tunnelGame } from "./tunnel-fixtures";
 
@@ -179,6 +181,35 @@ describe("camouflage proximity stays within one space (#321)", () => {
       enemy.x = hider.x + 900;
       step(g.s);
       expect(isCamouflaged(g.s, hider)).toBe(false);
+    },
+  );
+});
+
+describe("camouflage and retaliation (#321)", () => {
+  it.each([0, 1] as const)(
+    "a Sentinel hidden again after firing is neither answered nor named to the unit it hit, for owner %i",
+    (owner) => {
+      const g = tunnelGame();
+      // The shooter fires once (revealing itself), then is hidden again.
+      const shooter = spawnEntity(g.s, "soldier", owner, tileCenter(20, 20));
+      shooter.order = { type: "idle" };
+      const victim = spawnEntity(g.s, "soldier", other(owner), {
+        x: shooter.x + 2500,
+        y: shooter.y,
+      });
+      victim.order = { type: "idle" };
+      holdFire(victim);
+      for (let t = 0; t < 20 && victim.health === victim.maxHealth; t++)
+        step(g.s);
+      expect(victim.lastAttackerId).toBe(shooter.id);
+      expect(retaliationTarget(g.s, victim)).toBe(shooter);
+      holdFire(shooter);
+      hide(g.s, shooter);
+      expect(retaliationTarget(g.s, victim)).toBeUndefined();
+      const seen = observe(g.s, other(owner)).entities.find(
+        (e) => e.id === victim.id,
+      )!;
+      expect(seen.lastAttackerId).toBeNull();
     },
   );
 });
