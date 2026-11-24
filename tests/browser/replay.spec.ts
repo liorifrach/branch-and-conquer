@@ -123,14 +123,24 @@ test("a finished match can be watched again, paused, sped up and sought", async 
   await seek.fill("300");
   await expect.poll(() => replayTick(page), SEEK).toBe(300);
   await expect(seek).toBeFocused();
+  const before = Number(await seek.inputValue());
+  expect(before).toBe(300);
   await page.keyboard.press("Space");
   await expect(toggle).toContainText("Pause");
+  // Playback speed depends on the machine, so ask only that the slider and the
+  // replay have both moved on from where they were and still agree. One
+  // browser-side sample reads both at the same moment. A slider stuck at 300
+  // never gets past the baseline.
   await expect
-    .poll(async () => {
-      const value = Number(await seek.inputValue());
-      const tick = await replayTick(page);
-      return tick > 330 && value > 300 && Math.abs(tick - value) < 100;
-    })
+    .poll(() =>
+      page.evaluate((from) => {
+        const value = Number(
+          (document.getElementById("replay-seek") as HTMLInputElement).value,
+        );
+        const tick = window.__BAC__!.snapshot().state.tick;
+        return value > from && tick > from && Math.abs(tick - value) < 100;
+      }, before),
+    )
     .toBe(true);
   await toggle.click();
   await expect(toggle).toContainText("Play");
