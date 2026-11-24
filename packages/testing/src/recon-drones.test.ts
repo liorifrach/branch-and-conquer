@@ -274,6 +274,73 @@ describe("temporary sight", () => {
   });
 });
 
+describe("recon sight, camouflage and territory", () => {
+  /** A red Sentinel on the drone's path, reloading so it cannot fire at it. */
+  function sentinelOnRoute(state: GameState, camouflaged: boolean) {
+    const sentinel = place(state, "soldier", 1, 30, 37);
+    sentinel.nextAttack = Number.MAX_SAFE_INTEGER;
+    if (camouflaged) sentinel.camouflagedUntil = Number.MAX_SAFE_INTEGER;
+    return sentinel;
+  }
+
+  /** Flies the EAST pass; true once the drone has had `target` in sight. */
+  function pass(state: GameState, target: Entity, seen: () => void): boolean {
+    submitCommand(state, launch(state, EAST));
+    let inSightOnce = false;
+    for (let i = 0; i < 300 && (i === 0 || state.recons.length); i++) {
+      step(state);
+      state.explored[0].fill(0);
+      const recon = state.recons[0];
+      if (!recon) break;
+      if (Math.hypot(target.x - recon.x, target.y - recon.y) <= RECON_SIGHT) {
+        inSightOnce = true;
+        seen();
+      }
+    }
+    return inSightOnce;
+  }
+
+  it("does not reveal a camouflaged enemy inside its sight (#321)", () => {
+    const state = battlefield();
+    const hidden = sentinelOnRoute(state, true);
+    const inSight = pass(state, hidden, () => {
+      expect(canObserve(state, 0, hidden)).toBe(false);
+      expect(observe(state, 0).entities.some((e) => e.id === hidden.id)).toBe(
+        false,
+      );
+    });
+    expect(inSight).toBe(true);
+  });
+
+  it("shows the same Sentinel when it is not camouflaged (control)", () => {
+    const state = battlefield();
+    const open = sentinelOnRoute(state, false);
+    let observed = false;
+    const inSight = pass(state, open, () => {
+      observed ||= canObserve(state, 0, open);
+    });
+    expect(inSight).toBe(true);
+    expect(observed).toBe(true);
+  });
+
+  it("reveals no territory: blue's view of the border matches a match without it", () => {
+    const state = battlefield();
+    const plain = battlefield();
+    expect(state.territory).toBeDefined();
+    submitCommand(state, launch(state, EAST));
+    for (let i = 0; i < 300 && (i === 0 || state.recons.length); i++) {
+      step(state);
+      step(plain);
+      expect(observe(state, 0).territory).toEqual(observe(plain, 0).territory);
+    }
+    // Red owns ground the drone flew toward, and blue still cannot see it.
+    const red = (t: number[] | undefined) => t?.filter((o) => o === 1).length;
+    expect(red(state.territory!.owner)).toBeGreaterThan(
+      red(observe(state, 0).territory?.owner) ?? 0,
+    );
+  });
+});
+
 describe("recon sight and tunnels", () => {
   it("never shows a unit inside a tunnel, while it shows one standing beside it", () => {
     const game = tunnelGame(1);
