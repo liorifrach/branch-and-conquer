@@ -608,4 +608,5 @@ export class SkirmishOpponent implements OpponentStrategy {
 }
 export { SurvivalOpponent } from "./survival";
 export * from "./tutorial";
+export { NavalOpponent } from "./naval";
 export * from "./air";

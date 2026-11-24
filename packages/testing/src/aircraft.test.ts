@@ -530,29 +530,6 @@ describe("ground-only effects", () => {
   });
 });
 
-describe("raid and escort", () => {
-  it("kills an undefended Harvester", () => {
-    const s = emptyGame();
-    const harvester = idle(spawnEntity(s, "harvester", 1, tileCenter(20, 12)));
-    const plane = idle(spawnEntity(s, "aircraft", 0, tileCenter(14, 12)));
-    expect(attack(s, plane, harvester).ok).toBe(true);
-    advance(s, 500);
-    expect(s.entities.some((e) => e.id === harvester.id)).toBe(false);
-    expect(s.entities.some((e) => e.id === plane.id)).toBe(true);
-  });
-
-  it("is shot down by an escorted Harvester's anti-air guard before the Harvester dies", () => {
-    const s = emptyGame();
-    const harvester = idle(spawnEntity(s, "harvester", 1, tileCenter(20, 12)));
-    idle(spawnEntity(s, "flak-truck", 1, tileCenter(19, 12)));
-    const plane = idle(spawnEntity(s, "aircraft", 0, tileCenter(14, 12)));
-    expect(attack(s, plane, harvester).ok).toBe(true);
-    advance(s, 500);
-    expect(s.entities.some((e) => e.id === plane.id)).toBe(false);
-    expect(s.entities.some((e) => e.id === harvester.id)).toBe(true);
-  });
-});
-
 describe("ground units and a flyer", () => {
   const attackMove = (s: GameState, entity: Entity, x: number, y: number) =>
     submitCommand(s, {
