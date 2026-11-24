@@ -93,6 +93,7 @@ export function maintenanceOnly(files) {
     paths.every(
       (path) =>
         isControl(path) ||
+        /^packages\/testing\/src\/[a-z0-9-]+\.test\.ts$/.test(path) ||
         /^(docs\/|scripts\/|tests\/)/.test(path) ||
         ["README.md", "LICENSE", "ASSETS.md", ".gitignore"].includes(path),
     )
