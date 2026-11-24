@@ -148,6 +148,7 @@ export interface QueuedOrder {
 
 export type Order =
   | { type: "idle" }
+  | { type: "hold-position" }
   | { type: "enter-tunnel"; entranceId: number }
   | { type: "move" | "attack-move"; destination: Point }
   | { type: "patrol"; origin: Point; destination: Point; returning: boolean }

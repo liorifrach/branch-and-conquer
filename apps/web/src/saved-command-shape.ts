@@ -59,6 +59,7 @@ const COMMAND_SHAPES: {
   "clear-obstacle": { entityIds: "ids", tileX: "tileX", tileY: "tileY" },
   "return-cargo": { harvesterId: "id" },
   stop: { entityIds: "ids" },
+  "hold-position": { entityIds: "ids" },
   "board-cable-car": { station: "station", entityIds: "ids" },
   sell: { entityIds: "ids" },
   produce: { headquartersId: "id", kind: "unitKind" },

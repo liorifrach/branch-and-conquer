@@ -80,6 +80,7 @@ export function validateCommand(
     "clear-obstacle": ["entityIds", "tileX", "tileY"],
     "return-cargo": ["harvesterId"],
     stop: ["entityIds"],
+    "hold-position": ["entityIds"],
     sell: ["entityIds"],
     "board-cable-car": ["entityIds", "station"],
   };
@@ -252,6 +253,11 @@ export function validateCommand(
       ok: false,
       reason: "Underground units automatically continue to the opposite exit.",
     };
+  if (
+    c.type === "hold-position" &&
+    !units.some((e) => e && DEFINITIONS[e.kind].behavior === "combat")
+  )
+    return { ok: false, reason: "Select combat units to hold position." };
   if (
     c.type === "escort" &&
     (!escortTarget(state, c.playerId, c.targetId) ||

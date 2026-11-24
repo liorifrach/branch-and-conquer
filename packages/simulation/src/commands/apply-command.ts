@@ -119,7 +119,14 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     );
   // A new order is the player's decision: forget the last attacker, so a
   // unit that was told to stop or to retreat does not turn back to chase it.
+  // For hold-position, only combat units are affected; non-combat units keep
+  // their existing orders and state untouched.
   for (const entity of entities) {
+    if (
+      command.type === "hold-position" &&
+      DEFINITIONS[entity.kind].behavior !== "combat"
+    )
+      continue;
     entity.lastAttackerId = null;
     entity.lastAttackedTick = -1;
   }
@@ -131,6 +138,10 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     switch (command.type) {
       case "stop":
         setOrder(entity, { type: "idle" });
+        break;
+      case "hold-position":
+        if (DEFINITIONS[entity.kind].behavior === "combat")
+          setOrder(entity, { type: "hold-position" });
         break;
       case "attack": {
         const target = state.entities.find((e) => e.id === command.targetId);
