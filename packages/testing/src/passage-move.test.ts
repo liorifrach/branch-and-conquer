@@ -203,10 +203,26 @@ describe("mixed movement through a narrow passage", () => {
     expect(group.some(farSide)).toBe(true);
     expect(group.every(farSide)).toBe(false);
     const resumed = restore(serialize(state));
+    expect(group.some((unit) => unit.movement!.path.length > 0)).toBe(true);
+    const legacy = restore(
+      JSON.stringify({
+        ...state,
+        entities: state.entities.map(({ movement, weapon, ...entity }) => ({
+          ...entity,
+          path: movement?.path ?? [],
+          pathGoal: movement?.pathGoal ?? "",
+          blockedTicks: movement?.blockedTicks ?? 0,
+          nextAttack: weapon?.nextAttack ?? 0,
+        })),
+      }),
+    );
+    expect(legacy).toEqual(state);
     advance(state, 340);
     advance(resumed, 340);
+    advance(legacy, 340);
     expect(settled(group)).toBe(true);
     expect(hashState(resumed)).toBe(hashState(state));
+    expect(legacy).toEqual(state);
   });
 
   it("applies a replacement order immediately and frees the rest of the group", () => {
