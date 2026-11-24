@@ -82,8 +82,7 @@ export function deliverCargo(
 ): boolean {
   const depots = state.entities.filter(
     (candidate): candidate is Depot =>
-      (candidate.kind === "headquarters" ||
-        (order.type === "harvest" && candidate.kind === "refinery")) &&
+      (candidate.kind === "headquarters" || candidate.kind === "refinery") &&
       candidate.owner === entity.owner &&
       candidate.health > 0 &&
       candidate.construction === 0,

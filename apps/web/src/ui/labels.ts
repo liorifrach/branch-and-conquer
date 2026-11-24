@@ -45,7 +45,7 @@ export function describeOrder(entity: Entity, state?: GameState): string {
   }
   if (entity.order.type === "return-cargo") {
     const capacity = cargoCapacity(entity.kind);
-    return `Returning to headquarters · ${entity.cargo}/${capacity} carried`;
+    return `Returning cargo · ${entity.cargo}/${capacity} carried`;
   }
   if (entity.order.type === "clear") {
     if (entity.clearProgress > 0) {
