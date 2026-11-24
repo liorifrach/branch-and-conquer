@@ -210,6 +210,26 @@ test("music follows the match, sliders set their own channel, and purchases ring
   });
   await expect.poll(() => tones(page)).toEqual([ORDER]);
 
+  // Any command that spends credits rings, not only a unit: research here.
+  await clearTones(page);
+  const researched = await page.evaluate(async () => {
+    const path = "/src/game/session.ts";
+    const { view, issue } = await import(/* @vite-ignore */ path);
+    const state = (view as typeof gameView).state;
+    const hq = state.entities.find(
+      (e) => e.kind === "headquarters" && e.owner === 0,
+    )!;
+    // Staged so the research is affordable whatever has been spent so far.
+    state.players[0].credits = 1000;
+    return issue({
+      type: "research",
+      headquartersId: hq.id,
+      upgrade: "sentinel-weapons",
+    });
+  });
+  expect(researched).toBe(true);
+  await expect.poll(() => tones(page)).toEqual(PURCHASE);
+
   // Interface sounds at 0% silence purchases without affecting other channels.
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page

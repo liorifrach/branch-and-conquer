@@ -8,6 +8,7 @@
   flex-direction: column;
   min-height: 0;
   overflow: auto;
+  scroll-padding-bottom: 168px;
   scrollbar-width: thin;
 }
 .sidebar-header {
@@ -181,9 +182,11 @@
   font-weight: 600;
 }
 #place-mine,
+#dig-trench,
 #airstrike,
 #strike-drone,
 #research-sentinel-weapons,
+#research-production-efficiency,
 #base-blast,
 .build-button,
 #cancel-build,
@@ -394,7 +397,7 @@
 .production-detail {
   margin: 8px 0 0;
   /* A focus change must not move the queue between pointer-down and click. */
-  min-height: 4.35em;
+  min-height: 5.8em;
   font-size: 11px;
   line-height: 1.45;
   color: #9fb0a4;
@@ -510,6 +513,54 @@
   color: #8ea081;
   margin: 0;
 }
+/* Enemy HQ health (#305): the right side of the sidebar header, so it is
+   always at the top of the panel and adds no height at any window size. */
+.enemy-hq {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: 12px;
+}
+.enemy-hq-row {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8ea081;
+}
+.enemy-hq-row span:last-child {
+  letter-spacing: 0;
+  text-transform: none;
+  color: #b9c9ae;
+  font-variant-numeric: tabular-nums;
+}
+.enemy-hq[data-status="unknown"] .enemy-hq-row span:last-child {
+  color: #6f7f68;
+  font-style: italic;
+}
+.enemy-hq-track {
+  margin-top: 4px;
+  height: 3px;
+  background: #ffffff0a;
+}
+.enemy-hq[data-status="unknown"] .enemy-hq-track {
+  visibility: hidden;
+}
+.enemy-hq-track > span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: #c8735f;
+  transition: width 0.15s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .enemy-hq-track > span {
+    transition: none;
+  }
+}
 .army-button {
   width: 100%;
   flex-shrink: 0;
@@ -533,7 +584,8 @@
 .army-button kbd {
   margin: 0 auto 0 8px;
 }
-.production-button strong kbd {
+.production-button strong kbd,
+.build-button kbd {
   margin-left: 8px;
   vertical-align: middle;
 }

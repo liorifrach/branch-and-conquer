@@ -28,6 +28,10 @@ export const WEAPON_PROFILES: Readonly<
     { ...crack(3200, 0.045, 0.035), delay: 0.045 },
   ],
   "sniper-tower": [crack(6500, 0.08, 0.06), body(220, 0.16, 0.03)],
+  "iron-dome": [
+    crack(2200, 0.48, 0.06),
+    { wave: "sawtooth", hz: 180, endHz: 720, duration: 0.3, level: 0.035 },
+  ],
   aircraft: [
     crack(5000, 0.035, 0.035),
     { ...crack(4800, 0.03, 0.03), delay: 0.04 },
@@ -41,6 +45,8 @@ export const WEAPON_PROFILES: Readonly<
   "heavy-harvester": null,
   bulldozer: null,
   port: null,
+  refinery: null,
+  "tunnel-entrance": null,
   "anti-tank-drone": null,
 };
 /** A hidden source receives no kind-specific fingerprint. */

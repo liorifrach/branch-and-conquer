@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import type { view as gameView } from "../../apps/web/src/game/session";
 import type * as simulationApi from "../../packages/simulation/src/index";
 import { MUSIC_TRACK } from "../../apps/web/src/soundscape/music-track";
+import { DEFINITIONS } from "../../packages/content/src";
 import { restartFromPause } from "./match-controls";
 
 const status = (page: Page) =>
@@ -226,7 +227,10 @@ test("the bundled original decodes intact and every weapon profile renders", asy
   expect(result.channels).toBeGreaterThan(0);
   expect(result.finite).toBe(true);
   expect(result.peak).toBeGreaterThan(0.01);
-  expect(Object.keys(result.summaries)).toHaveLength(12);
+  const soundingKinds =
+    Object.values(DEFINITIONS).filter((definition) => definition.damage > 0)
+      .length + 1;
+  expect(Object.keys(result.summaries)).toHaveLength(soundingKinds);
   for (const voice of Object.values(result.summaries)) {
     expect(voice.rms).toBeGreaterThan(0.0001);
     expect(voice.peak).toBeLessThan(0.5);
@@ -236,5 +240,5 @@ test("the bundled original decodes intact and every weapon profile renders", asy
     new Set(
       Object.values(result.summaries).map((v) => v.fingerprint.toFixed(5)),
     ).size,
-  ).toBe(12);
+  ).toBe(soundingKinds);
 });

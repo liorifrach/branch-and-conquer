@@ -7,9 +7,9 @@ import {
   settings,
   updateSettings,
   type PanSpeed,
-  type TerrainStyle,
   type Settings,
   type VolumeSetting,
+  type TerrainStyle,
 } from "../settings";
 import { $ } from "./dom";
 import { bindGameSpeed, gameSpeedSetting } from "./game-speed";
@@ -20,10 +20,6 @@ const PAN_LABELS: Record<PanSpeed, string> = {
   fast: "Fast",
 };
 
-const TERRAIN_LABELS: Record<TerrainStyle, string> = {
-  classic: "Classic",
-  realistic: "Realistic",
-};
 /** One slider per volume setting; the master volume scales the other three. */
 const VOLUME_SLIDERS: readonly {
   setting: VolumeSetting;
@@ -56,6 +52,10 @@ const VOLUME_SLIDERS: readonly {
     apply: (percent) => setCategoryVolume("interface", percent),
   },
 ];
+const TERRAIN_LABELS: Record<TerrainStyle, string> = {
+  classic: "Classic",
+  realistic: "Realistic",
+};
 
 export function settingsDialog(): string {
   const panOptions = PAN_SPEEDS.map(

@@ -63,6 +63,8 @@ test("settings saved before category volumes keep their values and gain the defa
     showControlHints: false,
   };
   expect(parseSettings(saved)).toEqual({
+    // Other settings added since (game speed, team markers, terrain style)
+    // get their defaults too.
     ...DEFAULT_SETTINGS,
     ...saved,
     musicVolume: DEFAULT_SETTINGS.musicVolume,
