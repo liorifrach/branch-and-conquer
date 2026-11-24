@@ -16,6 +16,7 @@ import { resolveRepairs } from "./buildings/repair";
 import { maintainTunnels, updateTunnelUnit } from "./tunnels/transit";
 import { resolveSupplyDrops } from "./systems/supply-drops";
 import { revealVision } from "./systems/vision";
+import { passageActions, updatePassageMove } from "./systems/passage-move";
 import { resolveCableCar } from "./systems/cable-car";
 import {
   creditSurvivalWaves,
@@ -37,6 +38,7 @@ export function step(state: GameState, observer?: DamageObserver): void {
   resolveDrones(state, observer);
   // Recon drones fly before units act too, for the same reason.
   resolveRecons(state);
+  const passages = passageActions(state);
   for (const entity of state.entities)
     if (
       entity.kind !== "headquarters" &&
@@ -45,7 +47,11 @@ export function step(state: GameState, observer?: DamageObserver): void {
     ) {
       if (entity.tunnel || entity.order.type === "enter-tunnel")
         updateTunnelUnit(state, entity, observer);
-      else updateUnit(state, entity, observer);
+      else {
+        const action = passages?.get(entity.id);
+        if (action) updatePassageMove(state, entity, action);
+        else updateUnit(state, entity, observer);
+      }
     }
   // After every unit has moved: helicopters keep their distance (#328).
   separateFlyers(state);
