@@ -2,6 +2,12 @@ export { createGame } from "./create-game";
 export { spawnEntity, headquarters, closestDeposit } from "./entities";
 export { distance, other } from "./geometry";
 export { submitCommand, validateCommand } from "./commands/validation";
+export {
+  computeLineDeploymentSlots,
+  LINE_GROUND_GAP,
+  type LineSlotAssignment,
+  type LineSlotStatus,
+} from "./commands/line-deployment";
 export { commandCost } from "./commands/available-credits";
 export { sellCheck, sellRefund, sellSummary } from "./commands/sell";
 export type { SellSummary } from "./commands/sell";

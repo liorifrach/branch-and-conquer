@@ -71,8 +71,8 @@ export function validateCommand(
     "cancel-build": ["buildingId"],
     repair: ["buildingId"],
     "set-rally": ["headquartersId", "destination"],
-    move: ["entityIds", "destination", "queued"],
-    "attack-move": ["entityIds", "destination", "queued"],
+    move: ["entityIds", "destination", "lineEnd", "queued"],
+    "attack-move": ["entityIds", "destination", "lineEnd", "queued"],
     patrol: ["entityIds", "destination"],
     attack: ["entityIds", "targetId"],
     escort: ["entityIds", "targetId"],
@@ -291,6 +291,22 @@ export function validateCommand(
       p.y >= state.map.height * TILE
     )
       return { ok: false, reason: "Destination is outside the battlefield." };
+    if (c.type !== "patrol" && c.lineEnd !== undefined) {
+      const end = c.lineEnd as Point | undefined;
+      if (
+        !end ||
+        !Number.isSafeInteger(end.x) ||
+        !Number.isSafeInteger(end.y) ||
+        end.x < 0 ||
+        end.y < 0 ||
+        end.x >= state.map.width * TILE ||
+        end.y >= state.map.height * TILE
+      )
+        return {
+          ok: false,
+          reason: "Line deployment endpoint is outside the battlefield.",
+        };
+    }
     if (c.type === "patrol") return validatePatrol(state, units, p);
   }
   if (c.type === "attack") {
