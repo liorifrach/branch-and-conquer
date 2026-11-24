@@ -1,5 +1,9 @@
 import { pieceStatsText } from "./piece-stats";
-import { TICKS_PER_SECOND, type Entity } from "@bac/shared";
+import {
+  TICKS_PER_SECOND,
+  type ConstructibleKind,
+  type Entity,
+} from "@bac/shared";
 import {
   BUILD_COOLDOWN_TICKS,
   CONSTRUCTIBLE_KINDS,
@@ -20,6 +24,7 @@ import {
 } from "@bac/simulation";
 import { issue, view } from "../game/session";
 import { placingBuilding, togglePlacement } from "../input/building";
+import { BUILD_SHORTCUTS } from "../input/action-shortcuts";
 import { $ } from "./dom";
 
 /**
@@ -45,11 +50,19 @@ function markPortHintSeen(): void {
   }
 }
 
+/** The same corner key badge used by production cards. */
+function shortcutHint(kind: ConstructibleKind): string {
+  const key = BUILD_SHORTCUTS[kind];
+  return key
+    ? `<kbd class="unit-hotkey" title="Headquarters selected">${key}</kbd>`
+    : "";
+}
+
 /** Construction cards shown inside the Buildings command tab. */
 export function buildConstructionButtons(): string {
   return CONSTRUCTIBLE_KINDS.map(
     (kind) =>
-      `<button id="build-${kind}" class="production-button build-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true"><canvas id="build-portrait-${kind}"></canvas></span><strong>Build ${DEFINITIONS[kind].name}</strong><span class="unit-meta"><span id="build-${kind}-cost" class="unit-cost">◆ ${DEFINITIONS[kind].cost}</span><span class="unit-time">${DEFINITIONS[kind].buildTicks / TICKS_PER_SECOND} sec</span></span></button>`,
+      `<button id="build-${kind}" class="production-button build-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true"><canvas id="build-portrait-${kind}"></canvas></span>${shortcutHint(kind)}<strong>Build ${DEFINITIONS[kind].name}</strong><span class="unit-meta"><span id="build-${kind}-cost" class="unit-cost">◆ ${DEFINITIONS[kind].cost}</span><span class="unit-time">${DEFINITIONS[kind].buildTicks / TICKS_PER_SECOND} sec</span></span></button>`,
   ).join("");
 }
 

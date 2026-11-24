@@ -21,6 +21,7 @@ import { bindFullscreen, fullscreenButton } from "./fullscreen";
 import { openPausingDialog } from "./settings-dialog";
 import { bindAlmanac } from "./almanac";
 import { startScreenBrand } from "./brand-logo";
+import { productionBriefing } from "./unit-roster";
 import { bindSavedGame, refreshContinue } from "./saved-game-ui";
 
 /** The title screen shown on load and when returning from a match. */
@@ -42,7 +43,7 @@ export function mainMenu(): string {
       </header>
       <div class="start-columns">
         <div class="start-briefing-col">
-          <div class="briefing"><p><span>01</span> Harvest crystals to fund your army.</p><p><span>02</span> Produce Sentinels and Tanks at your headquarters.</p><p><span>03</span> Advance together. Destroy red command.</p></div>
+          <div class="briefing"><p><span>01</span> Harvest crystals to fund your army.</p><p><span>02</span> ${productionBriefing()}</p><p><span>03</span> Advance together. Destroy red command.</p></div>
           <div class="start-setup">
             <div class="menu-difficulty" role="group" aria-label="Difficulty"><span>Difficulty</span><div class="setting-choices"><button id="difficulty-normal" type="button" class="difficulty-choice" data-difficulty="normal" aria-pressed="true">Normal</button><button id="difficulty-hard" type="button" class="difficulty-choice" data-difficulty="hard" aria-pressed="false">Hard</button></div></div>
             <label class="battlefield-choice" for="battlefield-choice">Battlefield<select id="battlefield-choice">${options}</select></label>
