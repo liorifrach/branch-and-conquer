@@ -39,6 +39,10 @@ import sniperTower0 from "./sniper-tower-0.png";
 import sniperTower1 from "./sniper-tower-1.png";
 import tunnelEntrance0 from "./tunnel-entrance-0.png";
 import tunnelEntrance1 from "./tunnel-entrance-1.png";
+import ironDome0 from "./iron-dome-0.png";
+import ironDome1 from "./iron-dome-1.png";
+import refinery0 from "./refinery-0.png";
+import refinery1 from "./refinery-1.png";
 import terrain from "./terrain.png";
 import mossRocks from "./moss-rocks.png";
 import graniteRocks from "./granite-rocks.png";
@@ -98,7 +102,7 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     directional: true,
     standing: true,
     displaySize: 84,
-    origin: { x: 0.5, y: 0.746 },
+    origin: { x: 0.5, y: 0.733 },
     height: 44,
   },
   grenadier: {
@@ -107,7 +111,7 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     directional: true,
     standing: true,
     displaySize: 88,
-    origin: { x: 0.5, y: 0.733 },
+    origin: { x: 0.5, y: 0.725 },
     height: 44,
   },
   "shielded-sentinel": {
@@ -116,7 +120,7 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     directional: true,
     standing: true,
     displaySize: 91,
-    origin: { x: 0.5, y: 0.725 },
+    origin: { x: 0.5, y: 0.722 },
     height: 46,
   },
   tank: {
@@ -167,7 +171,7 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     directional: true,
     standing: true,
     displaySize: 86,
-    origin: { x: 0.5, y: 0.741 },
+    origin: { x: 0.5, y: 0.733 },
     height: 44,
   },
   "rpg-soldier": {
@@ -176,7 +180,7 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     directional: true,
     standing: true,
     displaySize: 92,
-    origin: { x: 0.5, y: 0.722 },
+    origin: { x: 0.5, y: 0.718 },
     height: 45,
   },
   harvester: {
@@ -237,6 +241,26 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     standing: false,
     displaySize: 126,
     origin: { x: 0.5, y: 0.617 },
+    height: 52,
+    silhouette: true,
+  },
+  "iron-dome": {
+    urls: { 0: ironDome0, 1: ironDome1 },
+    frame: 160,
+    directional: false,
+    standing: false,
+    displaySize: 124,
+    origin: { x: 0.5, y: 0.614 },
+    height: 56,
+    silhouette: true,
+  },
+  refinery: {
+    urls: { 0: refinery0, 1: refinery1 },
+    frame: 160,
+    directional: false,
+    standing: false,
+    displaySize: 124,
+    origin: { x: 0.5, y: 0.606 },
     height: 52,
     silhouette: true,
   },
@@ -363,6 +387,8 @@ export const PORTRAIT_KINDS: readonly EntityKind[] = [
   "port",
   "gunboat",
   "tunnel-entrance",
+  "iron-dome",
+  "refinery",
 ];
 
 export const PORTRAIT_SHEET = {

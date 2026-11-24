@@ -6,18 +6,17 @@ import {
   buildPbrArtillery,
   buildPbrAttackHelicopter,
   buildPbrBulldozer,
-  buildPbrGrenadier,
   buildPbrGunboat,
   buildPbrHeavyHarvester,
-  buildPbrMedic,
+  buildPbrIronDome,
   buildPbrPort,
-  buildPbrRpgSoldier,
-  buildPbrShieldedSentinel,
+  buildPbrRefinery,
   buildPbrSniperTower,
   buildPbrStrikeDrone,
   buildPbrTunnelEntrance,
   buildPbrTurret,
 } from "./roster-3d.js";
+import { loadTacticalSoldier } from "./soldier-rig.js";
 
 function yawForScreenAngle(angle) {
   return Math.PI / 2 - angle;
@@ -140,41 +139,55 @@ async function run() {
   await assetsLoaded;
   await new Promise((r) => setTimeout(r, 250));
 
-  const specs = [
-    // Infantry (16 headings, heroic ~37 px/unit)
+  const soldierPoses = [
+    { clip: "Idle_Shoot", time: 0 },
+    ...Array.from({ length: 8 }, (_, phase) => ({
+      clip: "Run_Gun",
+      time: phase / 8,
+    })),
+  ];
+
+  const infantrySpecs = [
+    {
+      key: "soldier",
+      frameSize: 96,
+      frustum: 1.18,
+      lookY: 0.74,
+      columns: 16,
+      rows: 9,
+      poses: soldierPoses,
+    },
     {
       key: "medic",
-      build: buildPbrMedic,
-      frameSize: 96,
-      frustum: 1.14,
-      lookY: 0.74,
-      columns: 16,
-    },
-    {
-      key: "rpg-soldier",
-      build: buildPbrRpgSoldier,
-      frameSize: 96,
-      frustum: 1.24,
-      lookY: 0.74,
-      columns: 16,
-    },
-    {
-      key: "grenadier",
-      build: buildPbrGrenadier,
       frameSize: 96,
       frustum: 1.18,
       lookY: 0.74,
       columns: 16,
     },
     {
-      key: "shielded-sentinel",
-      build: buildPbrShieldedSentinel,
+      key: "rpg-soldier",
+      frameSize: 96,
+      frustum: 1.26,
+      lookY: 0.74,
+      columns: 16,
+    },
+    {
+      key: "grenadier",
       frameSize: 96,
       frustum: 1.22,
       lookY: 0.74,
       columns: 16,
     },
+    {
+      key: "shielded-sentinel",
+      frameSize: 96,
+      frustum: 1.24,
+      lookY: 0.74,
+      columns: 16,
+    },
+  ];
 
+  const specs = [
     // Ground Vehicles & Economy (16 headings, unified ~34.5 px/unit)
     {
       key: "heavy-harvester",
@@ -257,6 +270,22 @@ async function run() {
       columns: 1,
     },
     {
+      key: "iron-dome",
+      build: buildPbrIronDome,
+      frameSize: 160,
+      frustum: 1.82,
+      lookY: 0.56,
+      columns: 1,
+    },
+    {
+      key: "refinery",
+      build: buildPbrRefinery,
+      frameSize: 160,
+      frustum: 1.82,
+      lookY: 0.52,
+      columns: 1,
+    },
+    {
       key: "port",
       build: buildPbrPort,
       frameSize: 288,
@@ -277,6 +306,26 @@ async function run() {
   const results = {};
   for (const team of [0, 1]) {
     const mats = teamMats[team];
+    for (const inf of infantrySpecs) {
+      const rig = await loadTacticalSoldier(inf.key, team, {
+        targetHeight: 1.54,
+      });
+      results[`${inf.key}-${team}.png`] = await bakeGrid({
+        frameSize: inf.frameSize,
+        frustum: inf.frustum,
+        lookY: inf.lookY,
+        columns: inf.columns,
+        rows: inf.rows ?? 1,
+        buildCell: (col, row) => {
+          if (inf.poses) {
+            rig.setPose(inf.poses[row]);
+          }
+          const angle = (col * Math.PI * 2) / 16;
+          rig.pivot.rotation.y = yawForScreenAngle(angle);
+          return rig.pivot;
+        },
+      });
+    }
     for (const s of specs) {
       results[`${s.key}-${team}.png`] = await bakeGrid({
         frameSize: s.frameSize,

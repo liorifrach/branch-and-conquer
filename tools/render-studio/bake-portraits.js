@@ -3,7 +3,6 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import {
   buildPbrHarvester,
   buildPbrHeadquarters,
-  buildPbrSentinel,
   buildPbrTank,
 } from "./assets-3d.js";
 import { createMilitaryMaterials } from "./materials.js";
@@ -12,17 +11,16 @@ import {
   buildPbrArtillery,
   buildPbrAttackHelicopter,
   buildPbrBulldozer,
-  buildPbrGrenadier,
   buildPbrGunboat,
   buildPbrHeavyHarvester,
-  buildPbrMedic,
+  buildPbrIronDome,
   buildPbrPort,
-  buildPbrRpgSoldier,
-  buildPbrShieldedSentinel,
+  buildPbrRefinery,
   buildPbrSniperTower,
   buildPbrTunnelEntrance,
   buildPbrTurret,
 } from "./roster-3d.js";
+import { loadTacticalSoldier } from "./soldier-rig.js";
 
 /** Adds 3D main & tail rotor blades to Attack Helicopter for its UI portrait. */
 function withHelicopterRotors(heli, mats) {
@@ -66,26 +64,23 @@ function withSniperBarrel(tower, mats) {
   return tower;
 }
 
-/**
- * Shifts the Shielded Sentinel's ballistic shield slightly lower and to his left
- * for the UI portrait (matching PR #444) so his helmet, golden visor, and rifle
- * remain 100% visible beside the shield instead of hidden behind it.
- */
-function withOpenShieldPose(sentinel) {
-  for (const child of sentinel.children) {
-    if (child.position.z >= 0.49 && child.position.x < 0) {
-      child.position.x -= 0.18;
-      child.position.y -= 0.16;
-    }
-  }
-  return sentinel;
+/** Adds 3D radar dish to Iron Dome mast for its UI portrait. */
+function withIronDomeDish(dome, mats) {
+  const dish = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.28, 0.22, 0.08, 16),
+    mats.steelLight,
+  );
+  dish.rotation.x = Math.PI / 2.4;
+  dish.rotation.z = -0.35;
+  dish.position.set(0.78, 1.88, -0.2);
+  dome.add(dish);
+  return dome;
 }
 
 /**
- * Exact PORTRAIT_KINDS order from PR #444 (+ tunnel-entrance at index 17).
- * Each unit uses tailored 3/4 hero camera angles and tight pixel crops so
- * vehicles, aircraft, structures, and infantry all fill ~92% of the 128x128
- * portrait frame without thin antennas or long tails shrinking the silhouette.
+ * Exact PORTRAIT_KINDS order from PR #444 (+ tunnel-entrance, iron-dome, refinery).
+ * Infantry use the rigged `soldier.gltf` body, hands & weapons combined with
+ * our tactical military visor/goggles, respirator mask, and class headgear!
  */
 const PORTRAIT_BUILDERS = [
   {
@@ -97,9 +92,9 @@ const PORTRAIT_BUILDERS = [
   },
   {
     key: "soldier",
-    build: (m) => buildPbrSentinel(m, { showRing: false }),
-    yaw: 0.45,
-    pitch: 22,
+    infantry: true,
+    yaw: 0.42,
+    pitch: 20,
     cropBottom: 0.28,
   },
   {
@@ -126,10 +121,10 @@ const PORTRAIT_BUILDERS = [
   },
   {
     key: "shielded-sentinel",
-    build: (m) => withOpenShieldPose(buildPbrShieldedSentinel(m)),
-    yaw: -0.38,
-    pitch: 22,
-    cropBottom: 0.24,
+    infantry: true,
+    yaw: 0.48,
+    pitch: 20,
+    cropBottom: 0.26,
   },
   {
     key: "aircraft",
@@ -169,9 +164,9 @@ const PORTRAIT_BUILDERS = [
   },
   {
     key: "medic",
-    build: (m) => buildPbrMedic(m),
-    yaw: 0.45,
-    pitch: 22,
+    infantry: true,
+    yaw: 0.42,
+    pitch: 20,
     cropBottom: 0.28,
   },
   {
@@ -182,16 +177,16 @@ const PORTRAIT_BUILDERS = [
   },
   {
     key: "rpg-soldier",
-    build: (m) => buildPbrRpgSoldier(m),
-    yaw: 0.48,
-    pitch: 22,
+    infantry: true,
+    yaw: 0.45,
+    pitch: 20,
     cropBottom: 0.28,
   },
   {
     key: "grenadier",
-    build: (m) => buildPbrGrenadier(m),
-    yaw: 0.46,
-    pitch: 22,
+    infantry: true,
+    yaw: -0.32,
+    pitch: 20,
     cropBottom: 0.28,
   },
   {
@@ -212,6 +207,18 @@ const PORTRAIT_BUILDERS = [
     key: "tunnel-entrance",
     build: (m) => buildPbrTunnelEntrance(m),
     yaw: 0.62,
+    pitch: 28,
+  },
+  {
+    key: "iron-dome",
+    build: (m) => withIronDomeDish(buildPbrIronDome(m), m),
+    yaw: 0.62,
+    pitch: 28,
+  },
+  {
+    key: "refinery",
+    build: (m) => buildPbrRefinery(m),
+    yaw: 0.65,
     pitch: 28,
   },
 ];
@@ -355,6 +362,8 @@ async function run() {
 
     for (let i = 0; i < PORTRAIT_BUILDERS.length; i++) {
       const {
+        key,
+        infantry,
         build,
         yaw,
         pitch: pitchDeg = pitchDefault,
@@ -364,7 +373,14 @@ async function run() {
         cropRight = 0,
       } = PORTRAIT_BUILDERS[i];
       const pitch = (pitchDeg * Math.PI) / 180;
-      const obj = build(mats);
+      const obj = infantry
+        ? (
+            await loadTacticalSoldier(key, team, {
+              targetHeight: 1.54,
+              portraitMode: true,
+            })
+          ).pivot
+        : build(mats);
       obj.rotation.y = yaw;
       scene.add(obj);
       obj.updateMatrixWorld(true);
