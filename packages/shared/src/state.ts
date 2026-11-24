@@ -193,6 +193,16 @@ export interface RememberedDeposit {
   amount: number;
 }
 
+/**
+ * The territory border (#365), row-major like `explored`. `owner` is -1 for
+ * a neutral tile, otherwise the owning player. `progress` is the capture in
+ * progress: positive toward player 0, negative toward player 1.
+ */
+export interface TerritoryState {
+  owner: number[];
+  progress: number[];
+}
+
 export interface GameState {
   tunnels: TunnelConnection[];
   cableCar?: CableCarState;
@@ -220,6 +230,8 @@ export interface GameState {
   /** Each player's memory of every crystal field's amount, by deposit id. */
   rememberedDeposits: [RememberedDeposit[], RememberedDeposit[]];
   supplyDrop: SupplyDrop | null;
+  /** Absent only in snapshots made before territory; `restore` fills it. */
+  territory?: TerritoryState;
   version: 1;
   seed: number;
   difficulty: Difficulty;

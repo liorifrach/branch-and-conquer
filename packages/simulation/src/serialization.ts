@@ -13,16 +13,18 @@ import { trenchSiteCheck } from "./systems/trenches";
 import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
 import { depositMemory } from "./systems/sight-memory";
+import { startTerritory } from "./systems/territory";
 import {
   BASE_PRICE_HARVESTERS,
   DEFINITIONS,
+  airstrikeDuration,
   HARVESTER_PRICE_STEP,
-  POPULATION_LIMIT,
-  TRENCH_LIMIT,
+  isBattlefieldId,
   isHarvester,
   isUnitKind,
-  isBattlefieldId,
-  airstrikeDuration,
+  POPULATION_LIMIT,
+  TERRITORY,
+  TRENCH_LIMIT,
 } from "@bac/content";
 import { restoreTunnels } from "./tunnels/snapshots";
 import { restoreResearch } from "./research";
@@ -410,6 +412,20 @@ export function restore(snapshot: string): GameState {
       entity.nextHealTick < 0
     )
       throw new Error("Unsupported or invalid snapshot");
+    // Snapshots made before retaliation have no attacker memory. Present
+    // values must be a safe entity ID (or null) and a tick no later than now.
+    if (!Object.hasOwn(entity, "lastAttackerId")) entity.lastAttackerId = null;
+    if (!Object.hasOwn(entity, "lastAttackedTick"))
+      entity.lastAttackedTick = -1;
+    if (
+      (entity.lastAttackerId !== null &&
+        (!Number.isSafeInteger(entity.lastAttackerId) ||
+          entity.lastAttackerId <= 0)) ||
+      !Number.isSafeInteger(entity.lastAttackedTick) ||
+      entity.lastAttackedTick < -1 ||
+      entity.lastAttackedTick > state.tick
+    )
+      throw new Error("Unsupported or invalid snapshot");
     if (!Object.hasOwn(entity, "clearProgress")) entity.clearProgress = 0;
     else if (
       !Number.isSafeInteger(entity.clearProgress) ||
@@ -452,6 +468,7 @@ export function restore(snapshot: string): GameState {
   if (!validTiles(state.explored)) throw new Error("Invalid explored tiles");
   if (!validTiles(state.visible)) throw new Error("Invalid visible tiles");
   if (!validMemory(state)) throw new Error("Invalid sight memory");
+  restoreTerritory(state, tiles);
   restoreResearch(state);
   restoreBaseBlasts(state);
   restoreDrones(state);
@@ -466,6 +483,30 @@ export function restore(snapshot: string): GameState {
   // `restoreDrones` adds one.
   if (legacyFog || legacySight) revealVision(state);
   return state;
+}
+
+/**
+ * Snapshots made before territory (#365) start from the starting territory;
+ * otherwise both per-tile arrays must match the map, owners must be -1, 0 or
+ * 1, and progress must be a whole number below the enemy threshold.
+ */
+function restoreTerritory(state: GameState, tiles: number): void {
+  if (!Object.hasOwn(state, "territory") || state.territory === undefined) {
+    state.territory = startTerritory(state);
+    return;
+  }
+  const { owner, progress } = state.territory;
+  if (
+    !Array.isArray(owner) ||
+    !Array.isArray(progress) ||
+    owner.length !== tiles ||
+    progress.length !== tiles ||
+    !owner.every((o) => o === -1 || o === 0 || o === 1) ||
+    !progress.every(
+      (p) => Number.isSafeInteger(p) && Math.abs(p) < TERRITORY.enemyThreshold,
+    )
+  )
+    throw new Error("Invalid territory");
 }
 
 export function hashState(state: GameState): string {

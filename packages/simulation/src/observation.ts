@@ -149,10 +149,19 @@ export function observe(
   const entities = state.entities
     .filter((e) => canObserve(state, player, e))
     .map((e) => {
-      if (e.owner === player || !e.passageMove) return e;
+      let visible = e;
+      // Own units remember who shot them; keep that id only while the
+      // attacker itself is observable, so it reveals nothing hidden.
+      if (e.lastAttackerId !== null) {
+        const attacker = state.entities.find((a) => a.id === e.lastAttackerId);
+        if (!attacker || !canObserve(state, player, attacker))
+          visible = { ...visible, lastAttackerId: null, lastAttackedTick: -1 };
+      }
       // A formation's private plan can identify members still in the shroud.
-      const visible = { ...e };
-      delete visible.passageMove;
+      if (e.owner !== player && e.passageMove) {
+        visible = { ...visible };
+        delete visible.passageMove;
+      }
       return visible;
     });
   const memory = state.rememberedDeposits[player];
@@ -247,6 +256,7 @@ export function observe(
       [],
     ),
     rememberedDeposits: own(state.rememberedDeposits[player], []),
+    ...observedTerritory(state, player),
     // Survival (#230): the wave schedule and credited budgets are public, but
     // which red units exist is hidden information. Only red, which owns the
     // wave units, sees their ids; the player sees enemies through `entities`.
@@ -267,4 +277,25 @@ function observedSupplyDrop(
   const drop = state.supplyDrop;
   if (!drop || isVisible(state, player, drop.tileX, drop.tileY)) return drop;
   return { ...drop, holder: null, progress: 0 };
+}
+
+/**
+ * Territory (#365) follows the same rule as entities: the real owner and
+ * capture progress on ground the observer has explored, a neutral tile with
+ * no progress elsewhere. Enemy units on explored ground are always visible,
+ * so the border shows nothing they do not already show.
+ */
+function observedTerritory(
+  state: Readonly<GameState>,
+  player: PlayerId,
+): Pick<GameState, "territory"> {
+  const territory = state.territory;
+  if (!territory) return {};
+  const explored = state.explored[player];
+  return {
+    territory: {
+      owner: territory.owner.map((o, i) => (explored[i] === 1 ? o : -1)),
+      progress: territory.progress.map((p, i) => (explored[i] === 1 ? p : 0)),
+    },
+  };
 }
