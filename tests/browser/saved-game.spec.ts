@@ -60,7 +60,7 @@ test("Save and leave, then Continue, returns to the same paused match", async ({
   const before = await page.evaluate(() => window.__BAC__!.snapshot().state);
   expect(before.entities.some((e) => e.queue.length > 0)).toBe(true);
   expect(
-    before.entities.some((e) => e.owner === 0 && e.movement!.path.length > 0),
+    before.entities.some((e) => e.owner === 0 && e.movement?.path.length),
   ).toBe(true);
 
   await page.getByRole("button", { name: "Save and leave" }).click();

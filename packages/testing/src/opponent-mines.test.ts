@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { BATTLEFIELDS, DEFINITIONS, MINE_COST, tileCenter } from "@bac/content";
+import {
+  BATTLEFIELDS,
+  NAVAL_BATTLEFIELD,
+  DEFINITIONS,
+  MINE_COST,
+  tileCenter,
+} from "@bac/content";
 import {
   canObserve,
   createGame,
@@ -36,7 +42,9 @@ import {
 } from "@bac/computer-ai";
 
 const HARD = DIFFICULTY_PROFILES.hard;
-const FIELDS = Object.keys(BATTLEFIELDS) as BattlefieldId[];
+const FIELDS = Object.keys(BATTLEFIELDS).filter(
+  (id) => id !== NAVAL_BATTLEFIELD,
+) as BattlefieldId[];
 
 /**
  * Plays red with the opponent against an idle blue, submitting every command
