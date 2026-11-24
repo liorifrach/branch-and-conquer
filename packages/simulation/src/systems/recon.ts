@@ -22,6 +22,7 @@ import {
 import { availableCredits } from "../commands/available-credits";
 import { weaponDamage } from "../research";
 import { validStrikeTile } from "./airstrikes";
+import { reveal } from "./camouflage";
 import { interceptor } from "./drones";
 import { isExplored } from "./vision";
 
@@ -167,6 +168,9 @@ export function resolveRecons(state: GameState): void {
         dy = recon.y - entity.y;
       if (dx * dx + dy * dy > range * range) continue;
       entity.facing = Math.atan2(dy, dx);
+      // Firing at a recon drone gives a camouflaged unit away, like any
+      // shot (#321); a recon drone is not a unit, so nothing else would.
+      reveal(entity);
       entity.nextAttack = state.tick + DEFINITIONS[entity.kind].cooldown;
       recon.health -= weaponDamage(state, entity);
       state.events.push({

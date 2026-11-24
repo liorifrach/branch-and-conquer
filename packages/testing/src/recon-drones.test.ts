@@ -590,6 +590,65 @@ describe("shooting a recon drone down", () => {
     expect(state.events.some((e) => e.type === "recon-down")).toBe(false);
   });
 
+  it.each([0, 1] as const)(
+    "a camouflaged Sentinel that fires at it is revealed, and the drone then sees it (scout owner %s)",
+    (scout) => {
+      const guard = (1 - scout) as PlayerId;
+      const state = battlefield();
+      // The defender already sees the flight path; the scout sees nothing.
+      state.explored[guard].fill(1);
+      const hq = headquarters(state, scout)!;
+      const hx = Math.floor(hq.x / 1000),
+        hy = Math.floor(hq.y / 1000),
+        dir = hx < state.map.width / 2 ? 1 : -1;
+      const route: RouteTile[] = [
+        { tileX: hx + 12 * dir, tileY: hy },
+        { tileX: hx + 22 * dir, tileY: hy },
+      ];
+      // A tile off the middle of the route, ready to fire, camouflaged; no
+      // unit of the scout's side is within the one-tile reveal distance.
+      const sentinel = place(state, "soldier", guard, hx + 15 * dir, hy - 1);
+      sentinel.camouflagedUntil = Number.MAX_SAFE_INTEGER;
+      expect(
+        state.entities.some(
+          (e) =>
+            e.owner === scout &&
+            Math.hypot(e.x - sentinel.x, e.y - sentinel.y) <= 1000,
+        ),
+      ).toBe(false);
+      expect(submitCommand(state, launch(state, route, scout))).toEqual({
+        ok: true,
+      });
+      const fired = () =>
+        state.events.some(
+          (e) => e.type === "intercept" && e.entityId === sentinel.id,
+        );
+      // The launch applies on the first step, so step before checking.
+      for (let i = 0; i < 400 && !fired(); i++) {
+        if (i > 0 && !state.recons.length) break;
+        step(state);
+      }
+      expect(fired()).toBe(true);
+      // The shot was really spent and hit; one Sentinel does not bring it down.
+      expect(sentinel.nextAttack).toBeGreaterThan(state.tick);
+      const recon = state.recons.find((r) => r.owner === scout)!;
+      expect(recon).toBeDefined();
+      expect(recon.health).toBeLessThan(RECON_HEALTH);
+      // Firing gave it away, and the live scout now shows the shooter.
+      expect(sentinel.camouflagedUntil).toBeLessThanOrEqual(state.tick);
+      expect(canObserve(state, scout, sentinel)).toBe(true);
+      expect(
+        observe(state, scout).entities.some((e) => e.id === sentinel.id),
+      ).toBe(true);
+      // Seen only through the drone: nothing was explored for good.
+      untilLanded(state);
+      const tile =
+        Math.floor(sentinel.y / 1000) * state.map.width +
+        Math.floor(sentinel.x / 1000);
+      expect(state.explored[scout][tile]).toBe(0);
+    },
+  );
+
   it("guards that cannot see it do not fire", () => {
     const state = guarded("turret", 2);
     submitCommand(state, launch(state, EAST));
