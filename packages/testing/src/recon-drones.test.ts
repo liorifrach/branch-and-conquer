@@ -734,4 +734,26 @@ describe("the opponent's recon budget after its other purchases", () => {
       expect(left).toBeGreaterThanOrEqual(RECON_RESERVE);
     },
   );
+
+  it.each(["normal", "hard"] as const)(
+    "never has a returned command refused or a launch dip into the reserve (%s)",
+    (difficulty) => {
+      let launches = 0;
+      for (const owner of [0, 1] as const)
+        for (let credits = 150; credits <= 1500; credits += 50) {
+          const { types, refused, left } = decision(owner, credits, difficulty);
+          expect(refused, `${difficulty} owner ${owner} at ${credits}`).toEqual(
+            [],
+          );
+          if (types.includes("launch-recon")) {
+            launches++;
+            expect(
+              left,
+              `${difficulty} owner ${owner} at ${credits}`,
+            ).toBeGreaterThanOrEqual(RECON_RESERVE);
+          }
+        }
+      expect(launches).toBeGreaterThan(0);
+    },
+  );
 });
