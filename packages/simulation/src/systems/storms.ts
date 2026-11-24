@@ -16,6 +16,7 @@ import {
 import { applyDamage } from "../entities";
 import { occupiesTile } from "../buildings/occupancy";
 import { validStrikeTile } from "./airstrikes";
+import { protectedTunnel } from "../tunnels/protection";
 
 type StormCommand = Extract<GameCommand, { type: "storm-strike" }>;
 
@@ -153,7 +154,9 @@ export function updateBeacon(beacon: Entity): void {
 /**
  * Lands every storm due this tick. It strikes units and buildings of both
  * players on any tile of the square, including the headquarters; a storm
- * already called still lands if its beacon is destroyed meanwhile.
+ * already called still lands if its beacon is destroyed meanwhile. An
+ * enemy's tunnel entrance is spared while its connection is unfinished
+ * (`protectedTunnel`), as every other weapon spares it.
  */
 export function resolveStorms(
   state: GameState,
@@ -166,6 +169,9 @@ export function resolveStorms(
     for (const target of state.entities)
       if (
         target.health > 0 &&
+        // The shared construction rule: an enemy's tunnel is spared while
+        // either end of its connection is unfinished, as with every weapon.
+        !(target.owner !== storm.owner && protectedTunnel(state, target)) &&
         tiles.some(({ tileX, tileY }) => occupiesTile(target, tileX, tileY))
       )
         applyDamage(target, STORM_DAMAGE, observer);
