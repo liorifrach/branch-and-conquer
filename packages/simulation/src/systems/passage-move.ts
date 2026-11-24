@@ -167,7 +167,10 @@ export function planPassageMove(
   if (
     !units.some((unit) => unit.kind === "soldier") ||
     !units.some((unit) => unit.kind === "tank") ||
-    units.some((unit) => unit.kind !== "soldier" && unit.kind !== "tank")
+    units.some(
+      (unit) =>
+        unit.tunnel || (unit.kind !== "soldier" && unit.kind !== "tank"),
+    )
   )
     return false;
 
@@ -369,7 +372,9 @@ export function updatePassageMove(
     plan.phase = "advance";
     const { destination } = unit.order;
     const remaining = distance(unit, destination);
-    if (move(state, unit, destination, action.pace) === "arrived") {
+    if (
+      move(state, unit, destination, { speedLimit: action.pace }) === "arrived"
+    ) {
       advanceMoveOrder(unit);
     } else if (stalled(state, unit, remaining)) {
       // Park nearby when settled allies block access to the exact slot.
