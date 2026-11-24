@@ -3,8 +3,9 @@ import {
   DEFAULT_BATTLEFIELD,
   DEFINITIONS,
   SUPPLY_DROP,
-  SUPPLY_SITES,
+  isBattlefieldId,
   tileCenter,
+  validateRandomSupplySites,
 } from "@bac/content";
 import { supplyDropSite } from "../supply-drop-site";
 
@@ -143,11 +144,17 @@ export function restoreSupplyDrop(state: GameState): void {
   // Drop sites are looked up by battlefield on every tick, so a snapshot of
   // a battlefield with no supply sites is rejected even without a crate.
   const battlefield: unknown = state.map.id ?? DEFAULT_BATTLEFIELD;
-  if (
-    typeof battlefield !== "string" ||
-    !Object.hasOwn(SUPPLY_SITES, battlefield)
-  )
+  if (!isBattlefieldId(battlefield))
     throw new Error("Invalid battlefield in snapshot");
+  if (battlefield === "random") {
+    try {
+      validateRandomSupplySites(state.map);
+    } catch {
+      throw new Error("Invalid battlefield in snapshot");
+    }
+  } else if (Object.hasOwn(state.map, "supplySites")) {
+    throw new Error("Invalid battlefield in snapshot");
+  }
   if (!Object.hasOwn(state, "supplyDrop")) {
     state.supplyDrop = null;
     return;

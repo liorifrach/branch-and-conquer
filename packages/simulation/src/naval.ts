@@ -16,7 +16,6 @@ export function restoreNaval(state: GameState): void {
     state.map.id !== NAVAL_BATTLEFIELD ||
     state.supplyDrop !== null ||
     state.tunnels.length > 0 ||
-    state.mines.length > 0 ||
     state.entities.some(
       (entity) =>
         !availableInMode(entity.kind, state.mode) ||

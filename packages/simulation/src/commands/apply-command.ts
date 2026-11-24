@@ -16,6 +16,7 @@ import { applyPatrol } from "./patrol";
 import { applyRally } from "./rally";
 import { productionRefund } from "../systems/production";
 import { placeMine } from "../systems/mines";
+import { digTrench } from "../systems/trenches";
 
 import { scheduleAirstrike } from "../systems/airstrikes";
 import { startBaseBlast } from "../systems/base-blast";
@@ -31,6 +32,7 @@ import { orderTunnelEntry } from "../tunnels/transit";
 import { sameBattlefield } from "../layers";
 import { protectedTunnel } from "../tunnels/protection";
 import { applyReturnCargo } from "./return-cargo";
+import { productionPrice } from "../production-price";
 import {
   applyCableCarBoarding,
   countCableCarPassengers,
@@ -48,6 +50,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     );
   if (command.type === "place-mine")
     return placeMine(state, command.playerId, command.sentinelId);
+  if (command.type === "dig-trench") return digTrench(state, command);
   if (command.type === "airstrike") return scheduleAirstrike(state, command);
   if (command.type === "launch-drone") return launchDrone(state, command);
   if (command.type === "research") return startResearch(state, command);
@@ -81,8 +84,10 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     const population = state.entities.filter(
       (e) => e.owner === command.playerId && isUnit(e),
     ).length;
+    // Priced now, after any unit died or finished since it was submitted.
+    const price = productionPrice(state, command.playerId, command.kind);
     if (
-      state.players[command.playerId].credits < def.cost ||
+      state.players[command.playerId].credits < price ||
       hq.queue.length >= QUEUE_LIMIT ||
       population +
         countCableCarPassengers(state, command.playerId) +
@@ -90,12 +95,14 @@ export function applyCommand(state: GameState, command: GameCommand): void {
         POPULATION_LIMIT
     )
       return;
-    state.players[command.playerId].credits -= def.cost;
+    state.players[command.playerId].credits -= price;
     hq.queue.push({
       id: state.nextProductionId++,
       kind: command.kind,
       total: def.buildTicks,
       remaining: def.buildTicks,
+      price,
+      started: false,
     });
     return;
   }

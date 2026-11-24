@@ -1,3 +1,4 @@
+import { saveGame, loadSavedGame } from "../../../apps/web/src/saved-game";
 import { describe, expect, it } from "vitest";
 import { NavalOpponent } from "@bac/computer-ai";
 import { DEFINITIONS, NAVAL_BATTLEFIELD, tileCenter } from "@bac/content";
@@ -250,6 +251,43 @@ describe("Naval Warfare", () => {
     ).toBe(true);
   });
 
+  it("continues accepted island mines through the local naval save slot", () => {
+    const state = createGame(2026, undefined, "naval");
+    for (const playerId of [0, 1] as const) {
+      const sentinel = state.entities.find(
+        (e) => e.owner === playerId && e.kind === "soldier",
+      )!;
+      expect(
+        submitCommand(state, {
+          type: "place-mine",
+          playerId,
+          tick: state.tick,
+          sentinelId: sentinel.id,
+        }).ok,
+      ).toBe(true);
+    }
+    play(state, 1);
+    expect(state.mines).toHaveLength(2);
+    let saved: string | null = null;
+    const store = {
+      getItem: () => saved,
+      setItem: (_key: string, value: string) => {
+        saved = value;
+      },
+      removeItem: () => {
+        saved = null;
+      },
+    };
+    expect(saveGame(state, store, 1)).toBe(true);
+    const loaded = loadSavedGame(store);
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(hashState(loaded.state)).toBe(hashState(state));
+    play(state, 100);
+    play(loaded.state, 100);
+    expect(hashState(loaded.state)).toBe(hashState(state));
+  });
+
   it("rejects inconsistent naval snapshots while preserving legacy mode defaults", () => {
     const state = createGame(1, undefined, "naval");
     const save = () => JSON.parse(serialize(state)) as GameState;
@@ -269,6 +307,7 @@ describe("Naval Warfare", () => {
       kind: "gunboat",
       total: 300,
       remaining: 300,
+      price: DEFINITIONS.gunboat.cost,
     });
     expect(() => restore(serialize(wrongQueue))).toThrow();
     const wrongSurvival = save();

@@ -13,6 +13,7 @@ async function startAlpine(page: Page, keyboard = false): Promise<void> {
       "Verdant Divide",
       "Copper Spring",
       "Alpine Spring",
+      "Randomly Generated Map",
     ]);
     await selector.focus();
     await selector.press("a");

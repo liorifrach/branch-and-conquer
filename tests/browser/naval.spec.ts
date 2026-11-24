@@ -108,6 +108,20 @@ test("Naval Warfare native economy, ship controls, actual finish and mode lifecy
   );
   expect(moved.x).toBeGreaterThan(ship.x);
   await page.screenshot({ path: info.outputPath("naval-fleet.png") });
+  const savedState = await page.evaluate(
+    () => window.__BAC__!.snapshot().state,
+  );
+  await page.getByRole("button", { name: "Save and leave" }).click();
+  await expect(
+    page.getByRole("button", { name: /Continue saved match/ }),
+  ).toContainText("Tidal Reach");
+  await page.getByRole("button", { name: /Continue saved match/ }).click();
+  await expect(page.locator("#paused-banner")).toBeVisible();
+  expect(await page.evaluate(() => window.__BAC__!.snapshot().state)).toEqual(
+    savedState,
+  );
+  await expect(page.locator("#operation-mode")).toHaveText("NAVAL WARFARE");
+  await page.screenshot({ path: info.outputPath("naval-continued.png") });
   const end = await page.evaluate(() => window.__BAC__!.advance(12000));
   expect(["blue", "red"]).toContain(end.outcome);
   expect(end.advanced).toBeLessThan(12000);
