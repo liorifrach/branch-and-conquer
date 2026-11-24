@@ -27,9 +27,12 @@ import {
   isHiddenOrigin,
   isHiddenTarget,
 } from "./combat-vfx";
+import { TEAM_SHOT } from "./team-shot";
 import { SPLASH } from "@bac/content";
 
 const SHOT_LIFETIME = 8;
+/** Ticks a rifle tracer stays on screen (#493): long enough to follow. */
+const RIFLE_TRACER_TICKS = 6;
 const IMPACT_LIFETIME = 12;
 const DESTRUCTION_LIFETIME = 24;
 /** Ticks the interceptor's trail lingers and the downed plane's fireball lasts. */
@@ -256,7 +259,14 @@ export class EffectsRenderer {
             reduced,
           );
         } else if (artillery) {
-          drawArtilleryShot(g, { x: fromX, y: fromY }, { x, y }, age, reduced);
+          drawArtilleryShot(
+            g,
+            { x: fromX, y: fromY },
+            { x, y },
+            age,
+            reduced,
+            event.owner,
+          );
         } else if (rocket) {
           // The missile leaves the launcher on the soldier's shoulder. A shot
           // is first drawn one tick after it fires, so the flight starts there.
@@ -266,9 +276,17 @@ export class EffectsRenderer {
             { x, y },
             age - 1 + interpolation,
             reduced,
+            event.owner,
           );
         } else if (salvo) {
-          drawSalvoShot(g, { x: fromX, y: fromY }, { x, y }, age, reduced);
+          drawSalvoShot(
+            g,
+            { x: fromX, y: fromY },
+            { x, y },
+            age,
+            reduced,
+            event.owner,
+          );
           drawBlast(
             g,
             x,
@@ -305,11 +323,7 @@ export class EffectsRenderer {
               reduced,
             );
           }
-          g.lineStyle(
-            4.2,
-            event.owner === 0 ? 0x9fdcf7 : 0xf7a48f,
-            0.52 * fade,
-          );
+          g.lineStyle(4, TEAM_SHOT[event.owner], 0.6 * fade);
           g.lineBetween(fromX, fromY, x, y);
           g.lineStyle(1.8, 0xfffbe8, fade);
           g.lineBetween(fromX, fromY, x, y);
@@ -326,35 +340,43 @@ export class EffectsRenderer {
         } else if (!heavy && age < SHOT_LIFETIME) {
           const progress = clamp(age / SHOT_LIFETIME, 0, 1),
             alpha = 1 - progress,
-            beamColor = event.owner === 0 ? 0xe3f6cf : 0xffc89e;
+            beamColor = TEAM_SHOT[event.owner];
           if (rifle) {
-            // Hitscan rifles reach the target on the damage tick. The fading trail is a follow-through.
-            if (age < 3) {
-              const fade = 1 - age / 3;
-              g.lineStyle(2.8, beamColor, fade * 0.35);
+            // Hitscan rifles reach the target on the damage tick. The fading
+            // trail is a follow-through (#493): a dark edge so it shows on any
+            // ground, the side's colour, and a bright core, paired with a
+            // directional muzzle cone and crisp impact sparks.
+            if (age < RIFLE_TRACER_TICKS) {
+              const fade = 1 - age / RIFLE_TRACER_TICKS;
+              g.lineStyle(4.5, 0x18251b, 0.4 * fade);
               g.lineBetween(fromX, fromY, x, y - 10);
-              g.lineStyle(1.4, 0xfff8d6, fade);
+              g.lineStyle(2.5, beamColor, fade);
               g.lineBetween(fromX, fromY, x, y - 10);
-              drawMuzzleCone(
-                g,
-                fromX,
-                fromY,
-                Math.atan2(y - 10 - fromY, x - fromX),
-                9,
-                3.2,
-                fade,
-                reduced,
-              );
-              drawImpactSparks(
-                g,
-                x,
-                y - 10,
-                event.entityId + event.tick,
-                4.5,
-                fade * 0.85,
-                3,
-                reduced,
-              );
+              g.lineStyle(1, 0xfffbe8, fade);
+              g.lineBetween(fromX, fromY, x, y - 10);
+              if (age < 3) {
+                const flash = 1 - age / 3;
+                drawMuzzleCone(
+                  g,
+                  fromX,
+                  fromY,
+                  Math.atan2(y - 10 - fromY, x - fromX),
+                  9,
+                  3.2,
+                  flash,
+                  reduced,
+                );
+                drawImpactSparks(
+                  g,
+                  x,
+                  y - 10,
+                  event.entityId + event.tick,
+                  4.5,
+                  flash * 0.85,
+                  3,
+                  reduced,
+                );
+              }
             }
           } else if (reduced) {
             g.lineStyle(2, beamColor, alpha);
