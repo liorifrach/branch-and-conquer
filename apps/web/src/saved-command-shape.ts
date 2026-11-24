@@ -60,6 +60,7 @@ const COMMAND_SHAPES: {
   "return-cargo": { harvesterId: "id" },
   stop: { entityIds: "ids" },
   "hold-position": { entityIds: "ids" },
+  camouflage: { entityIds: "ids" },
   "board-cable-car": { station: "station", entityIds: "ids" },
   sell: { entityIds: "ids" },
   produce: { headquartersId: "id", kind: "unitKind" },

@@ -41,6 +41,8 @@ import { sameBattlefield } from "../layers";
 import { protectedTunnel } from "../tunnels/protection";
 import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
+import { validateCamouflage } from "../systems/camouflage";
+import { depositKnownOpenTo } from "../systems/territory";
 import {
   countCableCarPassengers,
   validateCableCarBoarding,
@@ -82,6 +84,7 @@ export function validateCommand(
     stop: ["entityIds"],
     "hold-position": ["entityIds"],
     sell: ["entityIds"],
+    camouflage: ["entityIds"],
     "board-cable-car": ["entityIds", "station"],
   };
   const requiredFields: Record<string, string[]> = {
@@ -149,6 +152,8 @@ export function validateCommand(
   if (c.type === "dig-trench")
     return validateTrench(state, c.playerId, c.sentinelId, c.tileX, c.tileY);
   if (c.type === "sell") return validateSell(state, c.playerId, c.entityIds);
+  if (c.type === "camouflage")
+    return validateCamouflage(state, c.playerId, c.entityIds);
   if (c.type === "board-cable-car")
     return validateCableCarBoarding(state, c.playerId, c.station, c.entityIds);
   if (c.type === "return-cargo") {
@@ -350,6 +355,14 @@ export function validateCommand(
         ok: false,
         reason: "Choose a harvester and an active resource deposit.",
       };
+    if (
+      !depositKnownOpenTo(
+        state,
+        player,
+        state.map.deposits.find((d) => d.id === c.depositId)!,
+      )
+    )
+      return { ok: false, reason: "That deposit is in enemy territory." };
   }
   return { ok: true };
 }
