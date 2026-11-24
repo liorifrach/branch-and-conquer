@@ -58,13 +58,20 @@ export class SelectionPanel {
     const patrolling = selected.filter(
       ({ order }) => order.type === "patrol",
     ).length;
+    const holding = selected.filter(
+      ({ order }) => order.type === "hold-position",
+    ).length;
     $("selection-description").textContent = first
       ? selected.length > 1
         ? selected.every((e) => e.tunnel)
           ? "Underground squad · fights en route and exits automatically"
-          : patrolling > 0
-            ? `${patrolling} of ${selected.length} units patrolling.`
-            : "Move together. Right click an enemy to engage."
+          : holding > 0 && holding === selected.length
+            ? `All ${selected.length} units holding position.`
+            : holding > 0
+              ? `${holding} of ${selected.length} units holding position.`
+              : patrolling > 0
+                ? `${patrolling} of ${selected.length} units patrolling.`
+                : "Move together. Right click an enemy to engage."
         : isEntrenched(view.state, first)
           ? `${describeOrder(first, view.state)} · Entrenched (−35% damage)`
           : firstTerrain
@@ -225,6 +232,28 @@ export class SelectionPanel {
       !selected.some((e) => !e.tunnel && isUnit(e)) ||
       view.paused ||
       !view.started;
+    const holdButton = $<HTMLButtonElement>("hold-position");
+    const holdEligible = selected.filter(
+      (e) => !e.tunnel && isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
+    );
+    const holdingCombat = holdEligible.filter(
+      (e) => e.order.type === "hold-position",
+    ).length;
+    const allHolding =
+      holdEligible.length > 0 && holdingCombat === holdEligible.length;
+    const partialHolding =
+      holdingCombat > 0 && holdingCombat < holdEligible.length;
+    holdButton.disabled =
+      !holdEligible.length ||
+      !view.started ||
+      view.paused ||
+      view.state.outcome !== "playing";
+    holdButton.setAttribute(
+      "aria-pressed",
+      allHolding ? "true" : partialHolding ? "mixed" : "false",
+    );
+    holdButton.classList.toggle("active", allHolding);
+    holdButton.classList.toggle("partial", partialHolding);
     $("attack-move").classList.toggle("active", view.attackMode);
     const patrol = $<HTMLButtonElement>("patrol");
     patrol.disabled =

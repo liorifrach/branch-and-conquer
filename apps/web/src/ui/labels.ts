@@ -69,6 +69,8 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     return entity.order.returning
       ? "Patrolling · returning"
       : "Patrolling · outbound";
+  if (entity.order.type === "hold-position")
+    return "Holding position · fires in range";
   if (entity.order.type === "move") return "Moving to destination";
   if (entity.order.type === "board-cable-car") return "Boarding the cable car";
   if (DEFINITIONS[entity.kind].behavior === "intercept")

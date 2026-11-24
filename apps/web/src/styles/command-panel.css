@@ -181,6 +181,16 @@
   font-size: 11px;
   font-weight: 600;
 }
+#hold-position.active {
+  border-color: #e4b856;
+  background: linear-gradient(#4c3e20, #382c16);
+  color: #ffe8a8;
+}
+#hold-position.partial {
+  border-color: #c29d4c;
+  background: linear-gradient(#3c3b2a, #2b2c22);
+  color: #f0dfa8;
+}
 #place-mine,
 #dig-trench,
 #airstrike,

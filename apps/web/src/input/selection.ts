@@ -7,6 +7,22 @@ export function stopSelected(): void {
   if (ids.length) issue({ type: "stop", entityIds: ids });
 }
 
+/**
+ * Orders selected combat units to hold position (shared by the Hold button
+ * and Shift+X). Non-combat units such as Harvesters keep their current orders.
+ */
+export function holdSelected(): boolean {
+  const ids = selectedUnits()
+    .filter((e) => DEFINITIONS[e.kind].behavior === "combat")
+    .map((e) => e.id);
+  if (!ids.length) return false;
+  view.attackMode = false;
+  view.patrolMode = false;
+  const accepted = issue({ type: "hold-position", entityIds: ids });
+  if (accepted) view.message = "Holding position.";
+  return accepted;
+}
+
 export function selectedUnits(): Entity[] {
   return view.state.entities.filter(
     (e) => view.selected.includes(e.id) && !e.tunnel && isUnit(e),

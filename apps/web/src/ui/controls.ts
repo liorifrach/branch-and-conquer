@@ -7,6 +7,7 @@ import { toggleDrone } from "../input/drone";
 import { guardStaleFocus } from "../input/focused-control";
 import { toggleAttackMove } from "../input/attack-move";
 import { togglePatrol } from "../input/patrol";
+import { holdSelected } from "../input/selection";
 import { activeProducer, produceUnit } from "../input/production";
 import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
@@ -58,6 +59,9 @@ export function bindControls(battle: BattleScene): void {
   $("home").addEventListener("click", () => battle.selectHeadquarters());
   $("select-army").addEventListener("click", () => battle.selectArmy());
   $("stop").addEventListener("click", () => battle.stopSelected());
+  $("hold-position").addEventListener("click", () => {
+    holdSelected();
+  });
   $("place-mine").addEventListener("click", () => {
     const [sentinelId] = view.selected;
     if (
