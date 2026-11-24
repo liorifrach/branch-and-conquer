@@ -16,6 +16,7 @@ import {
   isExplored,
   observe,
   other,
+  productionPrice,
   protectedTunnel,
   vantageOwner,
   walkable,
@@ -239,7 +240,7 @@ function normalCommands(
   if (
     hq.queue.length < 2 &&
     (kind === "harvester" || !navy.saving) &&
-    seen.players[playerId].credits >= DEFINITIONS[kind].cost
+    seen.players[playerId].credits >= productionPrice(seen, playerId, kind)
   )
     result.push({ ...base, type: "produce", headquartersId: hq.id, kind });
   result.push(...navy.commands);
@@ -329,7 +330,7 @@ function normalCommands(
   if (!threat) result.push(...supplyDropCommands(seen, playerId, fighters));
   for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
     const deposit = seen.map.deposits
-      .filter((d) => d.amount > 0)
+      .filter((d) => d.amount > 0 && !d.salvage)
       .sort((a, b) => distance(a, harvester) - distance(b, harvester))[0];
     if (deposit)
       result.push({
@@ -502,7 +503,9 @@ export class SkirmishOpponent implements OpponentStrategy {
       }
     }
     for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
-      const available = seen.map.deposits.filter((d) => d.amount > 0);
+      const available = seen.map.deposits.filter(
+        (d) => d.amount > 0 && !d.salvage,
+      );
       const deposit = spreadHarvesters
         ? available.sort(
             (a, b) =>
