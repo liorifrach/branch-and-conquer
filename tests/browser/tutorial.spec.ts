@@ -169,6 +169,29 @@ test("teaches six steps in order, holding the battlefield for each order", async
     0,
   );
   expect((await state(page)).tick).toBe(heldTick);
+  // The Field manual must not release the completion hold when closed.
+  await card(page)
+    .getByRole("button", { name: /Field manual/ })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "Field manual" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Close field manual" }).click();
+  await expect(page.getByRole("dialog", { name: "Field manual" })).toBeHidden();
+  expect(await page.evaluate(() => window.__BAC__!.advance(10).advanced)).toBe(
+    0,
+  );
+  expect((await state(page)).tick).toBe(heldTick);
+
+  // Ordinary pause and resume must not dismiss the completion hold either.
+  await page.locator("#pause").click();
+  await expect(page.locator("#paused-banner")).toBeVisible();
+  await page.locator("#pause").click();
+  await expect(page.locator("#paused-banner")).toBeHidden();
+  expect(await page.evaluate(() => window.__BAC__!.advance(10).advanced)).toBe(
+    0,
+  );
+  expect((await state(page)).tick).toBe(heldTick);
   // The tutorial's money ended with it.
   await expect(page.locator("#credits")).not.toHaveText("Unlimited");
   await expect(page.locator(".resources")).toContainText("CREDITS");
