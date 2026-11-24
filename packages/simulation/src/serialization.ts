@@ -425,7 +425,6 @@ export function restore(snapshot: string): GameState {
   if (!validTiles(state.explored)) throw new Error("Invalid explored tiles");
   if (!validTiles(state.visible)) throw new Error("Invalid visible tiles");
   if (!validMemory(state)) throw new Error("Invalid sight memory");
-  if (legacyFog || legacySight) revealVision(state);
   restoreResearch(state);
   restoreBaseBlasts(state);
   restoreDrones(state);
@@ -435,6 +434,10 @@ export function restore(snapshot: string): GameState {
   // After the entities are checked, since a wreck's id may not be a living
   // entity's. Snapshots made before crashing wrecks (#328) have no list.
   restoreWrecks(state);
+  // Last, once everything it reads is restored and checked: sight includes
+  // drones (#358), and a snapshot from before them has no drone list until
+  // `restoreDrones` adds one.
+  if (legacyFog || legacySight) revealVision(state);
   return state;
 }
 

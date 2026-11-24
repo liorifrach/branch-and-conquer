@@ -153,6 +153,37 @@ describe("the fog-of-war rule chosen for a match", () => {
     }
   });
 
+  it("loads a snapshot from before live sight and drones, checking drones before sight reads them", () => {
+    // Sight includes drones, and an older snapshot has neither sight nor a
+    // drone list: sight is rebuilt only after the drones are restored.
+    const state = createGame();
+    for (let i = 0; i < 5; i++) step(state);
+    const legacy = () => {
+      const snapshot = JSON.parse(serialize(state));
+      delete snapshot.visible;
+      delete snapshot.rememberedBuildings;
+      delete snapshot.rememberedDeposits;
+      delete snapshot.drones;
+      for (const player of snapshot.players) {
+        delete player.drones;
+        delete player.nextDroneTick;
+      }
+      return snapshot;
+    };
+    const restored = restore(JSON.stringify(legacy()));
+    expect(restored.drones).toEqual([]);
+    const hq = headquarters(restored, 0)!;
+    const tile =
+      Math.floor(hq.y / 1000) * restored.map.width + Math.floor(hq.x / 1000);
+    expect(restored.visible[0][tile]).toBe(1);
+    // A malformed drone list is refused by its own check, not read first.
+    const broken = legacy();
+    broken.drones = [{ id: "not a drone" }];
+    expect(() => restore(JSON.stringify(broken))).toThrow(
+      "Invalid drone flight",
+    );
+  });
+
   it("loads a snapshot made before the choice existed under the permanent shroud, and refuses any other value", () => {
     const old = JSON.parse(serialize(createGame())) as GameState;
     expect(Object.hasOwn(old, "liveSight")).toBe(false);
