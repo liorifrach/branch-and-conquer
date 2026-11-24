@@ -22,6 +22,7 @@ import { updateClearObstacleButton } from "./clear-obstacle-button";
 import { placingBuilding } from "../input/building";
 import { targetingAirstrike } from "../input/airstrike";
 import { targetingTrench } from "../input/trench";
+import { cancelLineDeploy, targetingLineDeploy } from "../input/line-deploy";
 import { view } from "../game/session";
 import { describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
@@ -268,9 +269,24 @@ export class SelectionPanel {
     if (patrol.disabled) view.patrolMode = false;
     patrol.setAttribute("aria-pressed", String(view.patrolMode));
     patrol.classList.toggle("active", view.patrolMode);
+    const deployLine = $<HTMLButtonElement>("deploy-line");
+    const lineEligible = selected.some((e) => !e.tunnel && isUnit(e));
+    deployLine.disabled =
+      !lineEligible ||
+      !view.started ||
+      view.paused ||
+      view.state.outcome !== "playing";
+    if (deployLine.disabled && targetingLineDeploy()) cancelLineDeploy();
+    const lineActive = targetingLineDeploy();
+    deployLine.setAttribute("aria-pressed", String(lineActive));
+    deployLine.classList.toggle("active", lineActive);
     $("game").classList.toggle(
       "attack-cursor",
-      view.attackMode || view.patrolMode || targeting || !!placement,
+      view.attackMode ||
+        view.patrolMode ||
+        lineActive ||
+        targeting ||
+        !!placement,
     );
   }
 }

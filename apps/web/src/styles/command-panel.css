@@ -191,6 +191,14 @@
   background: linear-gradient(#3c3b2a, #2b2c22);
   color: #f0dfa8;
 }
+#deploy-line {
+  grid-column: 1 / -1;
+}
+#deploy-line.active {
+  border-color: #a7cf7a;
+  background: linear-gradient(#2d4834, #203426);
+  color: #e4f7c8;
+}
 #place-mine,
 #dig-trench,
 #airstrike,

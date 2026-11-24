@@ -7,6 +7,7 @@ import { toggleDrone } from "../input/drone";
 import { guardStaleFocus } from "../input/focused-control";
 import { toggleAttackMove } from "../input/attack-move";
 import { togglePatrol } from "../input/patrol";
+import { toggleLineDeploy } from "../input/line-deploy";
 import { holdSelected } from "../input/selection";
 import {
   activeProducer,
@@ -66,6 +67,7 @@ export function bindControls(battle: BattleScene): void {
   $("hold-position").addEventListener("click", () => {
     holdSelected();
   });
+  $("deploy-line").addEventListener("click", toggleLineDeploy);
   $("place-mine").addEventListener("click", () => {
     const [sentinelId] = view.selected;
     if (
