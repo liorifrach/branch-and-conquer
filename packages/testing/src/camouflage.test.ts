@@ -23,6 +23,7 @@ import {
 } from "@bac/content";
 import type { Entity, GameState, PlayerId, UnitKind } from "@bac/shared";
 import { applyDamage } from "../../simulation/src/entities";
+import { loadSavedGame, saveGame } from "../../../apps/web/src/saved-game";
 import { entrant, tunnelGame } from "./tunnel-fixtures";
 
 /**
@@ -458,6 +459,49 @@ describe("camouflage (#321)", () => {
         corrupt(copy);
         expect(() => restore(JSON.stringify(copy))).toThrow();
       }
+    });
+
+    it("survives a saved game, with a hidden Sentinel and a camouflage order still pending", () => {
+      const state = createGame();
+      const [first, second] = state.entities.filter(
+        (e) => e.owner === 0 && e.kind === "soldier",
+      );
+      state.players[0].camouflage = 2;
+      camouflage(state, 0, [first!]);
+      step(state);
+      expect(isCamouflaged(state, first!)).toBe(true);
+      // An order scheduled ahead is saved with the game, not yet applied.
+      expect(
+        submitCommand(state, {
+          type: "camouflage",
+          playerId: 0,
+          tick: state.tick + 50,
+          entityIds: [second!.id],
+        }).ok,
+      ).toBe(true);
+      let saved: string | null = null;
+      const store = {
+        getItem: () => saved,
+        setItem: (_key: string, value: string) => {
+          saved = value;
+        },
+        removeItem: () => {
+          saved = null;
+        },
+      };
+      expect(saveGame(state, store, 1)).toBe(true);
+      const loaded = loadSavedGame(store);
+      if (!loaded.ok) throw new Error(loaded.reason);
+      expect(hashState(loaded.state)).toBe(hashState(state));
+      advance(state, 60);
+      advance(loaded.state, 60);
+      expect(hashState(loaded.state)).toBe(hashState(state));
+      expect(
+        isCamouflaged(
+          loaded.state,
+          loaded.state.entities.find((e) => e.id === second!.id)!,
+        ),
+      ).toBe(true);
     });
 
     it("replays identically", () => {
