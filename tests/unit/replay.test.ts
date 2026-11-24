@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
+  NavalOpponent,
   SkirmishOpponent,
   SurvivalOpponent,
 } from "../../packages/computer-ai/src/index";
+import { NAVAL_BATTLEFIELD } from "../../packages/content/src/index";
 import type {
   BattlefieldId,
   Difficulty,
@@ -64,7 +66,11 @@ function capture(
   const state = createGame(seed, battlefield, mode, difficulty);
   const blue = new SkirmishOpponent();
   const red =
-    mode === "survival" ? new SurvivalOpponent() : new SkirmishOpponent();
+    mode === "survival"
+      ? new SurvivalOpponent()
+      : mode === "naval"
+        ? new NavalOpponent()
+        : new SkirmishOpponent();
   const commands: ReplayRecord["commands"] = [];
   const checkpoints: ReplayRecord["checkpoints"] = [];
   const probes = new Map<number, string>();
@@ -194,6 +200,7 @@ describe("the replayer", () => {
   test.each([
     ["Copper Spring on hard", 7, "copper-spring", "skirmish", "hard"],
     ["Survival", 11, "verdant-divide", "survival", "normal"],
+    ["Naval Warfare", 5, NAVAL_BATTLEFIELD, "naval", "normal"],
   ] as const)(
     "rebuilds %s from the record alone",
     (_name, seed, battlefield, mode, difficulty) => {
