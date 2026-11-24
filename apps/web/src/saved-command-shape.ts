@@ -1,5 +1,10 @@
 import { isConstructibleKind, isUnitKind, isUpgradeKind } from "@bac/content";
-import { TILE, type GameCommand, type GameState } from "@bac/shared";
+import {
+  isSniperTargetPriority,
+  TILE,
+  type GameCommand,
+  type GameState,
+} from "@bac/shared";
 
 /**
  * What each field of a saved pending command must be (issue #147). A pending
@@ -22,7 +27,8 @@ type FieldRule =
   | "station"
   | "unitKind"
   | "constructibleKind"
-  | "upgrade";
+  | "upgrade"
+  | "sniperPriority";
 
 type CommandType = GameCommand["type"];
 /** The fields of one command variant besides the common ones. */
@@ -66,6 +72,7 @@ const COMMAND_SHAPES: {
   build: { buildingKind: "constructibleKind", tileX: "tileX", tileY: "tileY" },
   "cancel-build": { buildingId: "id" },
   repair: { buildingId: "id" },
+  "sniper-priority": { buildingId: "id", priority: "sniperPriority" },
   research: { headquartersId: "id", upgrade: "upgrade" },
   "set-rally": { headquartersId: "id", destination: "point" },
 };
@@ -118,6 +125,8 @@ function fieldOk(rule: FieldRule, value: unknown, state: GameState): boolean {
       return isUnitKind(value);
     case "constructibleKind":
       return isConstructibleKind(value);
+    case "sniperPriority":
+      return isSniperTargetPriority(value);
     case "upgrade":
       return isUpgradeKind(value);
   }

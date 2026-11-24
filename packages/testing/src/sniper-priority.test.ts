@@ -101,7 +101,77 @@ describe("Sniper Tower target priority", () => {
     },
   );
 
-  test("command validates ownership, value, and kind and persists through replay", () => {
+  test.each([undefined, null, 5, "structure"])(
+    "restore rejects pending command priority %j",
+    (priority) => {
+      const { state, tower } = fixture();
+      expect(
+        submitCommand(state, {
+          type: "sniper-priority",
+          playerId: tower.owner,
+          tick: state.tick + 1,
+          buildingId: tower.id,
+          priority: "heavy",
+        }),
+      ).toEqual({ ok: true });
+      // JSON serialization omits the field for the missing-priority case.
+      Object.assign(state.commands[0]!, { priority });
+      expect(() => restore(serialize(state))).toThrow(
+        "Unsupported or invalid snapshot",
+      );
+    },
+  );
+
+  test.each([0, 1] as const)(
+    "player %i restores a pending preference and fires the same shot as live play",
+    (owner) => {
+      const { state, tower, far } = fixture(owner);
+      expect(
+        submitCommand(state, {
+          type: "sniper-priority",
+          playerId: owner,
+          tick: state.tick,
+          buildingId: tower.id,
+          priority: "heavy",
+        }),
+      ).toEqual({ ok: true });
+
+      const replica = restore(serialize(state));
+      expect(tower.sniperTargetPriority).toBeUndefined();
+      expect(hashState(replica)).toBe(hashState(state));
+      step(state);
+      step(replica);
+      expect(hashState(replica)).toBe(hashState(state));
+      expect(replica.events).toContainEqual(
+        expect.objectContaining({
+          type: "shot",
+          entityId: tower.id,
+          hit: expect.objectContaining({ targetId: far.id }),
+        }),
+      );
+    },
+  );
+
+  test("restore preserves a pending preference if its tower has disappeared", () => {
+    const { state, tower } = fixture();
+    expect(
+      submitCommand(state, {
+        type: "sniper-priority",
+        playerId: tower.owner,
+        tick: state.tick,
+        buildingId: tower.id,
+        priority: "light",
+      }),
+    ).toEqual({ ok: true });
+    state.entities = state.entities.filter((entity) => entity.id !== tower.id);
+    const replica = restore(serialize(state));
+    expect(replica.commands).toEqual(state.commands);
+    step(state);
+    step(replica);
+    expect(hashState(replica)).toBe(hashState(state));
+  });
+
+  test("command validates ownership, value, and kind", () => {
     const { state, tower } = fixture();
     const command = {
       type: "sniper-priority" as const,
@@ -120,11 +190,5 @@ describe("Sniper Tower target priority", () => {
       expect(serialize(state)).toBe(before);
     }
     expect(submitCommand(state, command)).toEqual({ ok: true });
-    expect(tower.sniperTargetPriority).toBeUndefined();
-    const replica = restore(serialize(state));
-    step(state);
-    step(replica);
-    expect(tower.sniperTargetPriority).toBe("heavy");
-    expect(hashState(replica)).toBe(hashState(state));
   });
 });

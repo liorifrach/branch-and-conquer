@@ -64,6 +64,12 @@ export type ArmorClass = "light" | "heavy" | "structure";
 /** Optional player-selected fire priority for Sniper Towers. */
 export type SniperTargetPriority = "nearest" | "light" | "heavy";
 
+export function isSniperTargetPriority(
+  value: unknown,
+): value is SniperTargetPriority {
+  return value === "nearest" || value === "light" || value === "heavy";
+}
+
 export interface UnitDefinition {
   name: string;
   description: string;

@@ -7,6 +7,7 @@ import {
   TERRAIN_MUD,
   TILE,
   isDifficulty,
+  isSniperTargetPriority,
   type GameState,
 } from "@bac/shared";
 import { trenchSiteCheck } from "./systems/trenches";
@@ -170,6 +171,15 @@ export function restore(snapshot: string): GameState {
     !Array.isArray(state.map.deposits)
   )
     throw new Error("Unsupported or invalid snapshot");
+  // A queued target may have disappeared since submission. Check only the
+  // priority here and let command execution handle the current tower state.
+  for (const command of state.commands) {
+    if (
+      command?.type === "sniper-priority" &&
+      !isSniperTargetPriority(command.priority)
+    )
+      throw new Error("Unsupported or invalid snapshot");
+  }
   if (Object.hasOwn(state.map, "id") && !isBattlefieldId(state.map.id))
     throw new Error("Invalid battlefield in snapshot");
   if (
@@ -375,9 +385,7 @@ export function restore(snapshot: string): GameState {
     // Missing priority retains the legacy nearest-target behavior.
     if (
       Object.hasOwn(entity, "sniperTargetPriority") &&
-      entity.sniperTargetPriority !== "nearest" &&
-      entity.sniperTargetPriority !== "light" &&
-      entity.sniperTargetPriority !== "heavy"
+      !isSniperTargetPriority(entity.sniperTargetPriority)
     )
       throw new Error("Unsupported or invalid snapshot");
     if (!Object.hasOwn(entity, "clearProgress")) entity.clearProgress = 0;

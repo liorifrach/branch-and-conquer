@@ -1,6 +1,7 @@
 import { availableInMode } from "@bac/content";
 import { orderTargetCheck } from "../target-rules";
 import {
+  isSniperTargetPriority,
   TILE,
   type CommandResult,
   type GameCommand,
@@ -153,9 +154,7 @@ export function validateCommand(
       tower.health <= 0
     )
       return { ok: false, reason: "Select your Sniper Tower." };
-    return c.priority === "nearest" ||
-      c.priority === "light" ||
-      c.priority === "heavy"
+    return isSniperTargetPriority(c.priority)
       ? { ok: true }
       : { ok: false, reason: "Invalid Sniper Tower target priority." };
   }
