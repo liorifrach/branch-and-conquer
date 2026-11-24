@@ -11,7 +11,9 @@
  * straight above the origin at every heading.
  */
 export const HELICOPTER_ROTOR = {
-  hubLift: 0.165,
+  /** Main rotor mast height in model units above y = 0 (tools/render-studio/roster-3d.js). */
+  hubHeight: 1.06,
+  hubLift: (1.06 * Math.cos((42 * Math.PI) / 180)) / 4.76,
   radius: 0.34,
   /** A horizontal circle seen from our unified 42° camera: height is sin 42° of width. */
   squash: Math.sin((42 * Math.PI) / 180),
