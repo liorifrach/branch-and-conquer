@@ -188,10 +188,6 @@ describe("supply drop content", () => {
     x: Math.floor(d.x / 1000),
     y: Math.floor(d.y / 1000),
   }));
-  const tiles: Tile[] = [];
-  for (let tileY = 0; tileY < map.height; tileY++)
-    for (let tileX = 0; tileX < map.width; tileX++)
-      tiles.push({ tileX, tileY });
 
   it.each([
     ["column 19, one left of the band", { tileX: 19, tileY: 4 }],
