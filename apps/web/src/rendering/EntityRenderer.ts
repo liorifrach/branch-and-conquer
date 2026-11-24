@@ -26,6 +26,7 @@ import { orient } from "./orientation";
 import { drawIronDomeEffects } from "./iron-dome";
 import { drawRotorWash, FallingWrecks, HelicopterRotors } from "./helicopter";
 import { drawPortPier } from "./port";
+import { visualUpgradeFor } from "./upgrade-look";
 
 const SHIELD_BREAK_TICKS = 10;
 /** Flyers sort above the overlay layer (depth 10000), so nothing hides them. */
@@ -125,17 +126,24 @@ export class EntityRenderer {
       }
       // Pre-rendered 3D sprites use one frame per direction instead of rotating.
       const sheet = entitySheet(entity.kind);
+      const upgraded =
+        visualUpgradeFor(state, entity.kind, entity.owner) !== null;
+      const desiredTexture = sheet
+        ? sheetTexture(entity.kind, entity.owner, upgraded)
+        : entityTexture(entity.kind, entity.owner);
       let sprite = this.sprites.get(entity.id);
       if (!sprite) {
-        sprite = this.scene.add.image(
-          0,
-          0,
-          sheet
-            ? sheetTexture(entity.kind, entity.owner)
-            : entityTexture(entity.kind, entity.owner),
-        );
+        sprite = this.scene.add.image(0, 0, desiredTexture);
         if (sheet) sprite.setOrigin(sheet.origin.x, sheet.origin.y);
         this.sprites.set(entity.id, sprite);
+      } else if (
+        sheet &&
+        sprite.texture?.key !== desiredTexture &&
+        typeof sprite.setTexture === "function" &&
+        (!this.scene.textures || this.scene.textures.exists(desiredTexture))
+      ) {
+        // Live seamless swap preserving current facing, stride frame, anchor, and selection.
+        sprite.setTexture(desiredTexture, sprite.frame?.name);
       }
       const previous = previousPositions.get(entity.id) ?? entity;
       sprite.setVisible(true);

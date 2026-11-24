@@ -20,6 +20,7 @@ import {
 } from "./rockets";
 import { drawRocketShot, ROCKET_LAUNCH_HEIGHT } from "./rocket-shot";
 import { drawGrenadeShot } from "./grenade-shot";
+import { visualUpgradeFor } from "./upgrade-look";
 import { SPLASH } from "@bac/content";
 
 const SHOT_LIFETIME = 8;
@@ -270,13 +271,33 @@ export class EffectsRenderer {
             beamColor = event.owner === 0 ? 0xe3f6cf : 0xffc89e;
           if (rifle) {
             // Hitscan rifles reach the target on the damage tick. The fading trail is a follow-through.
+            // Check upgrade status at `event.tick` so shots fired before completion do not change retroactively.
+            const shooterKind = shooter ?? event.hit?.shooterKind;
+            const upgradedShot =
+              shooterKind !== undefined &&
+              visualUpgradeFor(state, shooterKind, event.owner, event.tick) !==
+                null;
             if (age < 3) {
               const fade = 1 - age / 3;
-              g.lineStyle(1.6, beamColor, fade);
-              g.lineBetween(fromX, fromY, x, y - 10);
-              if (!reduced) {
-                g.fillStyle(0xffe5aa, fade);
-                g.fillCircle(fromX, fromY, 4);
+              if (upgradedShot) {
+                const outerColor = event.owner === 0 ? 0x7ce8ff : 0xffaa6b;
+                g.lineStyle(3.0, outerColor, fade * 0.52);
+                g.lineBetween(fromX, fromY, x, y - 10);
+                g.lineStyle(1.7, 0xfff0a3, fade);
+                g.lineBetween(fromX, fromY, x, y - 10);
+                if (!reduced) {
+                  g.fillStyle(0xffcf5c, fade * 0.9);
+                  g.fillCircle(fromX, fromY, 5.2);
+                  g.fillStyle(0xfffbe0, fade);
+                  g.fillCircle(fromX, fromY, 2.6);
+                }
+              } else {
+                g.lineStyle(1.6, beamColor, fade);
+                g.lineBetween(fromX, fromY, x, y - 10);
+                if (!reduced) {
+                  g.fillStyle(0xffe5aa, fade);
+                  g.fillCircle(fromX, fromY, 4);
+                }
               }
             }
           } else if (reduced) {
