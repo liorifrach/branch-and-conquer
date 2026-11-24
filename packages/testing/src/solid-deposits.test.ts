@@ -17,6 +17,7 @@ import {
   BATTLEFIELDS,
   DEFINITIONS,
   HARVEST_TICKS,
+  NAVAL_BATTLEFIELD,
   tileCenter,
 } from "@bac/content";
 import {
@@ -38,6 +39,10 @@ const tile = (p: Point): [number, number] => [
 function homeField(state: GameState) {
   return state.map.deposits.find((d) => d.id === 1)!;
 }
+
+/** A match on `id`, in the mode it needs (Tidal Reach is Naval Warfare only). */
+const matchOn = (id: BattlefieldId) =>
+  createGame(2026, id, id === NAVAL_BATTLEFIELD ? "naval" : undefined);
 
 /** A game with only the headquarters (and so no starting Harvesters). */
 function emptyGame(): GameState {
@@ -304,7 +309,7 @@ describe("solid crystal deposits (#288)", () => {
 
   it("leaves every deposit on every map reachable from open tiles", () => {
     for (const id of Object.keys(BATTLEFIELDS) as BattlefieldId[]) {
-      const state = createGame(2026, id);
+      const state = matchOn(id);
       for (const d of state.map.deposits) {
         const [x, y] = tile(d);
         let open = 0;
@@ -319,7 +324,7 @@ describe("solid crystal deposits (#288)", () => {
   it("starts every match on every map with both sides gathering, and replays identically", () => {
     for (const id of Object.keys(BATTLEFIELDS) as BattlefieldId[]) {
       const run = () => {
-        const state = createGame(2026, id);
+        const state = matchOn(id);
         advance(state, 1200);
         return state;
       };
