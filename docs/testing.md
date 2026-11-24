@@ -79,7 +79,7 @@ After a production build, run `pnpm test:production`. This starts Vite preview o
 The browser projects and isolated production capture use Chromium SwiftShader
 WebGL inside the existing two-CPU container; player settings are unchanged.
 Both1366×768 and 1920×1080 run sequentially. Development smoke now tests native
-canvas selection, right-click movement reaching the real engine and pause.
+canvas selection, right-click movement reaching the real engine.
 Production smoke separately tests the bundled functional path above. Genuine
 disabled-WebGL guidance, focus and keyboard Retry remain at both sizes. The
 separate accelerated match uses normal engine/opponent ticks to an actual
@@ -211,3 +211,48 @@ sizes, actual WebGL and disabled-WebGL recovery, native canvas orders, bundled
 selection/production/paused rejection, exact revision/asset checks, and an actual
 engine outcome/native result restart. The600s ceiling, retries, commands,
 credentials, publishing target and failure/quarantine history are unchanged.
+
+### Broad scenario removals and focused boundaries
+
+The second #528 change removes82 more executed rows across scenario files,
+two extra-map AI-mine repetitions and the nonexecuting 16+16-crowd TODO. Together
+with the generic victory removed in the first step, this retires 85 old executed
+cases from the 2118-case baseline. Three tiny kind-validation, immutable-table
+and diagnostic-metadata guards are extracted from the larger deleted cases,
+for a net reduction of 82 executed cases. The known 16+16 enclosure limitation is still
+unresolved; deleting its empty TODO is not a bug fix.
+
+Removed groups include fixed-winner Tank/aircraft/Helicopter/Iron Dome and
+Heavy Harvester balance trials; a frozen copy of every unit's old statistics;
+repeated Normal/Hard/default-map AI whole matches; long generic snapshot/replay
+timelines in feature wrappers; and duplicated 30-recruit saturation runs. The
+canonical replay and focused command/ownership/affordability/reservation,
+collision/target/visibility, actual damage/shield/overflow, schedule/outcome and
+valid/corrupt snapshot boundaries remain. Complete autonomous Naval assaults,
+fixed battle winners, seed/map/difficulty cross products and long feature
+continuation samples are intentionally no longer routine regressions. This is
+reduced coverage, not a proof that the retained tests detect every same defect.
+
+The raid-target pivot, Normal-vs-Hard mine admission and difficulty migration
+now use direct decision/restore fixtures with meaningful positive and negative
+controls. MatchLoop stopping uses a real one-tick terminal boundary instead of
+replaying another full match. Copper Spring's later-site region/mirror matrix
+checks the pure seeded selector instead of stepping a world for every pair;
+the map's actual first-drop and restore checks and the default scheduler's
+actual tick/landing wiring remain. Duplicate native Pause clicks are removed
+from development and accelerated-match setup; production still verifies native
+Pause and rejected production, while fast loop tests pin freeze/stop semantics.
+
+Expensive distinct regressions remain, including blocked production exits
+preventing premature Survival victory, the random-map terrain-clearing/supply
+catalogue/save repair, and observed-vs-hidden targeting boundaries. Geometry,
+replay, save validation, production accounting and ownership assertions are not
+replaced with empty mocks or command-success-only checks.
+
+When adding a test, identify its unique failure signal. Prefer a small legal
+command/decision fixture or a staged boundary over replaying minutes before
+checking a boolean. Avoid pinning an unrelated catalogue of unit statistics or
+repeating a fixed-winner battle for every seed/owner/difficulty. Add a whole
+match only when the integration failure cannot be demonstrated by a focused
+scenario. Feature-specific native rendering diagnostics remain available for
+actual UI changes; they are not silently part of every routine gate.

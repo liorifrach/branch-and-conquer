@@ -25,12 +25,6 @@ test("native canvas selection and movement reach the running engine", async ({
       ),
     )
     .toBe("move");
-  await page.getByRole("button", { name: /^Pause/ }).click();
-  const tick = await page.evaluate(() => window.__BAC__!.snapshot().state.tick);
-  await page.waitForTimeout(250);
-  expect(await page.evaluate(() => window.__BAC__!.snapshot().state.tick)).toBe(
-    tick,
-  );
   await page.screenshot({ path: info.outputPath("native-smoke.png") });
   expect(errors).toEqual([]);
 });
