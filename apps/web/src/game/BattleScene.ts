@@ -20,6 +20,7 @@ import { GAME_SPEED_FACTORS, settings } from "../settings";
 import { preloadSurface } from "../art/battlefield-surface";
 import { preloadSheets } from "../art/units3d";
 import { resetDiagnostics } from "../diagnostics";
+import { BUILD_INFO } from "../build-info";
 import { ReplayPlayback } from "../replay/playback";
 import { matchRecorder } from "../replay/record";
 import { WORLD_TO_SCREEN } from "../rendering/metrics";
@@ -181,7 +182,11 @@ export class BattleScene extends Phaser.Scene {
     view.started = true;
     view.paused = false;
     // The tutorial's start is scripted, so only real matches can be replayed.
-    matchRecorder.begin(view.state, this.mode !== "tutorial");
+    matchRecorder.begin(
+      view.state,
+      this.mode !== "tutorial",
+      BUILD_INFO.revision,
+    );
     view.message =
       this.mode === "survival"
         ? "Survival: build up your defenses. The first wave arrives in one minute."

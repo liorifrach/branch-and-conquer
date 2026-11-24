@@ -7,7 +7,6 @@ import type {
 } from "@bac/shared";
 import { DEFAULT_BATTLEFIELD } from "@bac/content";
 import { hashState } from "@bac/simulation";
-import { BUILD_INFO } from "../build-info";
 
 /**
  * Ticks between the state hashes a replay checks itself against (5 minutes).
@@ -59,15 +58,19 @@ export class MatchRecorder {
   /**
    * Starts recording a match that has just begun. A match that cannot be
    * rebuilt from its start (the tutorial, or one not at tick 0) is not
-   * recorded.
+   * recorded. `build` names the build that plays it, for future replay files.
    */
-  begin(state: Readonly<GameState>, recordable = true): void {
+  begin(
+    state: Readonly<GameState>,
+    recordable = true,
+    build = "unknown",
+  ): void {
     this.finished = null;
     this.draft =
       recordable && state.tick === 0 && state.outcome === "playing"
         ? {
             formatVersion: 1,
-            build: BUILD_INFO.revision,
+            build,
             seed: state.seed,
             battlefield: state.map.id ?? DEFAULT_BATTLEFIELD,
             mode: state.mode ?? "skirmish",

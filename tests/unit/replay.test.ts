@@ -114,7 +114,7 @@ describe("the match recorder", () => {
   test("records the start, the accepted commands and the end", () => {
     const recorder = new MatchRecorder();
     const state = createGame(7, "copper-spring", "skirmish", "hard");
-    recorder.begin(state);
+    recorder.begin(state, true, "abc1234");
     recorder.checkpoint(state);
     recorder.add(0, move(1));
     state.tick = 40;
@@ -122,6 +122,7 @@ describe("the match recorder", () => {
     recorder.finish(state);
     const finished = recorder.record()!;
     expect(finished).toMatchObject({
+      build: "abc1234",
       seed: 7,
       battlefield: "copper-spring",
       mode: "skirmish",
