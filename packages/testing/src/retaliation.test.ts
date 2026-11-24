@@ -237,10 +237,12 @@ describe("the player's orders end a chase", () => {
     advance(state, 60);
     const after = alive(state, sentinel.id)!;
     expect(after.order.type).toBe("idle");
+    // `after` is the live entity, so keep the coordinate, not the object.
+    const held = after.x;
     advance(state, 40);
     // Out of the Tank's range, nothing new hits it, so it stays put.
-    expect(alive(state, sentinel.id)!.x).toBe(after.x);
-    expect(tank.x).toBeGreaterThan(after.x + 3500);
+    expect(alive(state, sentinel.id)!.x).toBe(held);
+    expect(tank.x).toBeGreaterThan(held + 3500);
   });
 });
 
@@ -321,4 +323,71 @@ describe("retaliation snapshots", () => {
       "Unsupported or invalid snapshot",
     );
   });
+});
+
+describe("retaliation follows the shared weapon eligibility rule", () => {
+  /**
+   * An enemy Attack Helicopter rocketing a ground unit from 2500 away: well
+   * inside Artillery's own range and sight, so only the weapon rule (Artillery
+   * and Sentinels fire at ground targets only) keeps them from answering.
+   */
+  function raid(owner: PlayerId, kind: "artillery" | "soldier") {
+    const state = emptyField();
+    const victim = spawnEntity(state, kind, owner, tileCenter(15, 10));
+    const aircraft = spawnEntity(state, "aircraft", other(owner), {
+      x: victim.x + 2500,
+      y: victim.y,
+    });
+    aircraft.order = { type: "attack", targetId: victim.id };
+    return { state, victim, aircraft };
+  }
+
+  it.each([0, 1] as const)(
+    "Artillery of player %i never shoots the Aircraft that shot it",
+    (owner) => {
+      const { state, victim, aircraft } = raid(owner, "artillery");
+      const start = victim.x;
+      let hit = false;
+      for (let t = 0; t < 120 && alive(state, victim.id); t++) {
+        advance(state, 1);
+        const gun = alive(state, victim.id);
+        if (gun?.lastAttackerId === aircraft.id) hit = true;
+        // Not once over the raid: no damage and no shot from the gun.
+        expect(aircraft.health).toBe(aircraft.maxHealth);
+        expect(
+          state.events.some(
+            (e) => e.type === "shot" && e.entityId === victim.id,
+          ),
+        ).toBe(false);
+        // Nor does the gun drive after a flyer it cannot hit.
+        if (gun) expect(gun.x).toBe(start);
+      }
+      expect(hit).toBe(true);
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "a Sentinel of player %i does not chase the Aircraft that shot it",
+    (owner) => {
+      const { state, victim, aircraft } = raid(owner, "soldier");
+      const start = victim.x;
+      advance(state, 3);
+      const sentinel = alive(state, victim.id)!;
+      expect(sentinel.lastAttackerId).toBe(aircraft.id);
+      advance(state, 20);
+      expect(alive(state, victim.id)?.x ?? start).toBe(start);
+      expect(aircraft.health).toBe(aircraft.maxHealth);
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "a legal answer still works: a Sentinel of player %i closes on the Tank beside the raid",
+    (owner) => {
+      const { state, sentinel, tank } = outranged(owner);
+      const start = sentinel.x;
+      advance(state, 40);
+      expect(alive(state, sentinel.id)!.x).toBeGreaterThan(start);
+      expect(alive(state, tank.id)!.health).toBeLessThan(tank.maxHealth);
+    },
+  );
 });
