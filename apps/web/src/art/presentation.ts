@@ -235,7 +235,8 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 24,
     hitRadius: 600,
     symbol: "◈",
-    barrel: { pivotY: 22, length: 24, width: 6 },
+    // Muzzle height of the baked 16-direction 3D PBR turret's twin gun.
+    barrel: { pivotY: 22, length: 24, width: 6, baked: true },
     damageMarks: true,
     wreckSmoke: true,
   },

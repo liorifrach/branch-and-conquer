@@ -25,7 +25,9 @@ page.on("console", (msg) => {
   if (msg.type() === "error") console.error("CONSOLE ERROR:", msg.text());
 });
 
-await page.goto(`http://127.0.0.1:${port}/bake-roster.html`);
+const onlyArg = process.argv[2];
+const query = onlyArg ? `?only=${encodeURIComponent(onlyArg)}` : "";
+await page.goto(`http://127.0.0.1:${port}/bake-roster.html${query}`);
 await page.waitForFunction(() => Boolean(window.__ROSTER_RESULT__), null, {
   timeout: 240000,
 });
