@@ -237,10 +237,16 @@ export function validateRandomSupplySites(map: Battlefield): void {
 
   const { band, headquartersDistance } = LAYOUTS.random;
   const headquarters = headquartersTiles("random");
-  const deposits = map.deposits.map((d) => ({
-    tileX: Math.floor(d.x / TILE),
-    tileY: Math.floor(d.y / TILE),
-  }));
+  // The catalogue was computed from the map's own crystal fields. A salvage
+  // pile (#136) is added during play wherever a loaded Harvester is destroyed,
+  // which may be on or beside a site, so it is not part of this check; restore
+  // validates each pile separately (`restoreSalvagePiles`).
+  const deposits = map.deposits
+    .filter((d) => !d.salvage)
+    .map((d) => ({
+      tileX: Math.floor(d.x / TILE),
+      tileY: Math.floor(d.y / TILE),
+    }));
   const seen = new Set<number>();
   let prev: SupplySite | null = null;
   for (const item of region) {

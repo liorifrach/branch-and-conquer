@@ -31,7 +31,7 @@ import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
 import { canTarget, targetLayerRefusal } from "../targeting";
 import { repairCheck } from "../buildings/repair";
-import { canObserve } from "../observation";
+import { canObserve, pointExplored } from "../observation";
 import { researchCheck } from "../research";
 import { validateSell } from "./sell";
 import { tunnelQuote } from "../tunnels/construction";
@@ -326,15 +326,24 @@ export function validateCommand(
     if (target && units.some((e) => !sameBattlefield(e!, target)))
       return { ok: false, reason: "That target is underground." };
   }
-  if (
-    c.type === "harvest" &&
-    (units.some((e) => DEFINITIONS[e!.kind].behavior !== "harvest") ||
-      !state.map.deposits.some((d) => d.id === c.depositId && d.amount > 0))
-  )
-    return {
-      ok: false,
-      reason: "Choose a harvester and an active resource deposit.",
-    };
+  if (c.type === "harvest") {
+    const player = c.playerId;
+    if (
+      units.some((e) => DEFINITIONS[e!.kind].behavior !== "harvest") ||
+      !state.map.deposits.some(
+        (d) =>
+          d.id === c.depositId &&
+          d.amount > 0 &&
+          // A salvage pile exists only where the player has explored, so an
+          // order on a hidden pile is refused like a missing deposit.
+          (!d.salvage || pointExplored(state, player, d)),
+      )
+    )
+      return {
+        ok: false,
+        reason: "Choose a harvester and an active resource deposit.",
+      };
+  }
   return { ok: true };
 }
 
