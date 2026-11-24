@@ -1,3 +1,4 @@
+import { availableInMode } from "@bac/content";
 import {
   TERRAIN_RAMP,
   TICKS_PER_SECOND,
@@ -11,7 +12,6 @@ import {
 } from "@bac/shared";
 import {
   BUILD_RADIUS_TILES,
-  buildRadius,
   CONSTRUCTIBLE_KINDS,
   DEFINITIONS,
   FOOTPRINT,
@@ -20,6 +20,7 @@ import {
   REFINERY_RADIUS_TILES,
 } from "@bac/content";
 import { headquarters } from "../entities";
+import { connectedTerritory, isOwnable } from "../systems/territory";
 import { walkable } from "../pathfinding";
 import { isExplored } from "../systems/vision";
 import { canObserve, pointExplored } from "../observation";
@@ -106,6 +107,8 @@ export function siteCheck(
   tileY: number,
   { withinBuildRadius = true }: { withinBuildRadius?: boolean } = {},
 ): CommandResult {
+  if (!availableInMode(kind, state.mode))
+    return { ok: false, reason: "Naval Warfare supports Port construction." };
   const { width, height, terrain } = state.map;
   const hq = headquarters(state, owner);
   if (!hq) return { ok: false, reason: "Your headquarters is required." };
@@ -114,7 +117,6 @@ export function siteCheck(
     if (x < 0 || y < 0 || x >= width || y >= height)
       return { ok: false, reason: "Choose a tile inside the battlefield." };
   }
-  const home = tileOf(hq);
   if (kind === "refinery") {
     // Explore the site and its HQ-clearance margin before checking occupancy.
     // This guarantees any HQ close enough to block the build is observed.
@@ -147,25 +149,39 @@ export function siteCheck(
         ok: false,
         reason: "Build the Refinery near an active crystal deposit.",
       };
-  } else {
-    if (kind === "tunnel-entrance" && !isExplored(state, owner, tileX, tileY))
-      return { ok: false, reason: "Explore that ground first." };
-    const withinHq =
-      Math.hypot(tileX - home.tileX, tileY - home.tileY) <= buildRadius(kind);
-    const siteElevation = tileElevation(state, tileX, tileY);
-    const withinVantage =
-      kind !== "port" &&
-      kind !== "tunnel-entrance" &&
-      controlledVantagePoints(state, owner).some(
-        (vp) =>
-          Math.hypot(tileX - vp.tileX, tileY - vp.tileY) <=
-            VANTAGE_BUILD_RADIUS_TILES &&
-          (tileElevation(state, vp.tileX, vp.tileY) === siteElevation ||
-            terrain[tileY * width + tileX] === TERRAIN_RAMP),
-      );
-    if (withinBuildRadius && !withinHq && !withinVantage)
-      return { ok: false, reason: "Too far from your headquarters." };
   }
+  // Water and rock never belong to anyone (#365); say why the site is
+  // refused instead of pointing at territory.
+  if (tiles.some(({ x, y }) => !isOwnable(state, x, y)))
+    return { ok: false, reason: "Terrain blocks construction there." };
+  if (kind === "tunnel-entrance" && !isExplored(state, owner, tileX, tileY))
+    return { ok: false, reason: "Explore that ground first." };
+  // Territory (#365): every footprint tile on the builder's own territory,
+  // connected to its headquarters. The cheap ownership test comes first, so
+  // the flood fill runs only for owned sites.
+  const owned = tiles.every(
+    ({ x, y }) => state.territory?.owner[y * width + x] === owner,
+  );
+  const connected = owned ? connectedTerritory(state, owner) : undefined;
+  const onTerritory =
+    !!connected && tiles.every(({ x, y }) => connected[y * width + x] === 1);
+  const siteElevation = tileElevation(state, tileX, tileY);
+  const withinVantage =
+    kind !== "refinery" &&
+    kind !== "port" &&
+    kind !== "tunnel-entrance" &&
+    controlledVantagePoints(state, owner).some(
+      (vp) =>
+        Math.hypot(tileX - vp.tileX, tileY - vp.tileY) <=
+          VANTAGE_BUILD_RADIUS_TILES &&
+        (tileElevation(state, vp.tileX, vp.tileY) === siteElevation ||
+          terrain[tileY * width + tileX] === TERRAIN_RAMP),
+    );
+  if (withinBuildRadius && !onTerritory && !withinVantage)
+    return {
+      ok: false,
+      reason: "Build on your territory, connected to your headquarters.",
+    };
   if (kind === "port") {
     // A port needs a river bank, which can be far from home: the player must
     // have seen the ground (so building does not reveal unexplored terrain),
@@ -412,6 +428,8 @@ export function buildReadiness(
 ): CommandResult {
   if (!isConstructibleKind(kind))
     return { ok: false, reason: "Unknown building type." };
+  if (!availableInMode(kind, state.mode))
+    return { ok: false, reason: "Naval Warfare supports Port construction." };
   if (!headquarters(state, owner))
     return { ok: false, reason: "Your headquarters is required." };
   const cooldown = buildCooldownRemaining(state, owner);
