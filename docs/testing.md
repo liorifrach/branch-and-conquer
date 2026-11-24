@@ -215,11 +215,11 @@ credentials, publishing target and failure/quarantine history are unchanged.
 ### Broad scenario removals and focused boundaries
 
 The second #528 change removes82 more executed rows across scenario files,
-two extra-map AI-mine repetitions and the nonexecuting 16+16-crowd TODO. Together
-with the generic victory removed in the first step, this retires 85 old executed
+three extra-map AI-mine repetitions and the nonexecuting 16+16-crowd TODO. Together
+with the generic victory removed in the first step, this retires 86 old executed
 cases from the 2118-case baseline. Three tiny kind-validation, immutable-table
 and diagnostic-metadata guards are extracted from the larger deleted cases,
-for a net reduction of 82 executed cases. The known 16+16 enclosure limitation is still
+for a net reduction of 83 executed cases. The known 16+16 enclosure limitation is still
 unresolved; deleting its empty TODO is not a bug fix.
 
 Removed groups include fixed-winner Tank/aircraft/Helicopter/Iron Dome and
