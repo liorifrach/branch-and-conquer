@@ -24,55 +24,304 @@ import {
   buildPbrTurret,
 } from "./roster-3d.js";
 
-// Exact PORTRAIT_KINDS order from PR #444 (+ tunnel-entrance appended at index 17)
+/** Adds 3D main & tail rotor blades to Attack Helicopter for its UI portrait. */
+function withHelicopterRotors(heli, mats) {
+  const rotor = new THREE.Group();
+  rotor.position.set(0, 1.06, 0.04);
+  for (let i = 0; i < 4; i++) {
+    const blade = new THREE.Mesh(
+      new THREE.BoxGeometry(1.45, 0.025, 0.11),
+      mats.gunmetal,
+    );
+    blade.rotation.y = (i * Math.PI) / 2 + 0.38;
+    rotor.add(blade);
+  }
+  heli.add(rotor);
+  return heli;
+}
+
+/** Adds twin 3D autocannon barrels to Turret for its UI portrait (matches #444). */
+function withTurretBarrels(turret, mats) {
+  for (const bx of [-0.14, 0.14]) {
+    const barrel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.065, 0.075, 0.95, 10),
+      mats.steelLight,
+    );
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(bx, 0.88, 0.88);
+    turret.add(barrel);
+  }
+  return turret;
+}
+
+/** Adds long high-caliber sniper barrel to Sniper Tower for its UI portrait (matches #444). */
+function withSniperBarrel(tower, mats) {
+  const barrel = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.055, 0.07, 1.35, 10),
+    mats.steelLight,
+  );
+  barrel.rotation.x = Math.PI / 2;
+  barrel.position.set(0, 2.28, 1.05);
+  tower.add(barrel);
+  return tower;
+}
+
+/**
+ * Shifts the Shielded Sentinel's ballistic shield slightly lower and to his left
+ * for the UI portrait (matching PR #444) so his helmet, golden visor, and rifle
+ * remain 100% visible beside the shield instead of hidden behind it.
+ */
+function withOpenShieldPose(sentinel) {
+  for (const child of sentinel.children) {
+    if (child.position.z >= 0.49 && child.position.x < 0) {
+      child.position.x -= 0.18;
+      child.position.y -= 0.16;
+    }
+  }
+  return sentinel;
+}
+
+/**
+ * Exact PORTRAIT_KINDS order from PR #444 (+ tunnel-entrance at index 17).
+ * Each unit uses tailored 3/4 hero camera angles and tight pixel crops so
+ * vehicles, aircraft, structures, and infantry all fill ~92% of the 128x128
+ * portrait frame without thin antennas or long tails shrinking the silhouette.
+ */
 const PORTRAIT_BUILDERS = [
-  ["headquarters", (m) => buildPbrHeadquarters(m), 0.42],
-  ["soldier", (m) => buildPbrSentinel(m, { showRing: false }), 0.52],
-  ["artillery", (m) => buildPbrArtillery(m), 0.58],
-  ["tank", (m) => buildPbrTank(m), 0.58],
-  ["anti-tank-drone", (m) => buildPbrAntiTankDrone(m), 0.45],
-  ["shielded-sentinel", (m) => buildPbrShieldedSentinel(m), 0.42],
-  ["aircraft", (m) => buildPbrAttackHelicopter(m), 0.56],
-  ["harvester", (m) => buildPbrHarvester(m), 0.56],
-  ["heavy-harvester", (m) => buildPbrHeavyHarvester(m), 0.56],
-  ["turret", (m) => buildPbrTurret(m), 0.45],
-  ["sniper-tower", (m) => buildPbrSniperTower(m), 0.42],
-  ["medic", (m) => buildPbrMedic(m), 0.48],
-  ["bulldozer", (m) => buildPbrBulldozer(m), 0.56],
-  ["rpg-soldier", (m) => buildPbrRpgSoldier(m), 0.52],
-  ["grenadier", (m) => buildPbrGrenadier(m), 0.5],
-  ["port", (m) => buildPbrPort(m), 0.42],
-  ["gunboat", (m) => buildPbrGunboat(m), 0.56],
-  ["tunnel-entrance", (m) => buildPbrTunnelEntrance(m), 0.36],
+  {
+    key: "headquarters",
+    build: (m) => buildPbrHeadquarters(m),
+    yaw: 0.55,
+    pitch: 26,
+    cropTop: 0.08,
+  },
+  {
+    key: "soldier",
+    build: (m) => buildPbrSentinel(m, { showRing: false }),
+    yaw: 0.45,
+    pitch: 22,
+    cropBottom: 0.28,
+  },
+  {
+    key: "artillery",
+    build: (m) => buildPbrArtillery(m),
+    yaw: 0.88,
+    pitch: 28,
+    cropTop: 0.1,
+    cropRight: 0.12,
+  },
+  {
+    key: "tank",
+    build: (m) => buildPbrTank(m),
+    yaw: 0.88,
+    pitch: 28,
+    cropTop: 0.18,
+    cropRight: 0.1,
+  },
+  {
+    key: "anti-tank-drone",
+    build: (m) => buildPbrAntiTankDrone(m),
+    yaw: 0.72,
+    pitch: 40,
+  },
+  {
+    key: "shielded-sentinel",
+    build: (m) => withOpenShieldPose(buildPbrShieldedSentinel(m)),
+    yaw: -0.38,
+    pitch: 22,
+    cropBottom: 0.24,
+  },
+  {
+    key: "aircraft",
+    build: (m) => withHelicopterRotors(buildPbrAttackHelicopter(m), m),
+    yaw: 0.88,
+    pitch: 34,
+    cropLeft: 0.16,
+    cropRight: 0.06,
+  },
+  {
+    key: "harvester",
+    build: (m) => buildPbrHarvester(m),
+    yaw: 0.82,
+    pitch: 28,
+    cropTop: 0.08,
+  },
+  {
+    key: "heavy-harvester",
+    build: (m) => buildPbrHeavyHarvester(m),
+    yaw: 0.82,
+    pitch: 28,
+    cropTop: 0.06,
+  },
+  {
+    key: "turret",
+    build: (m) => withTurretBarrels(buildPbrTurret(m), m),
+    yaw: 0.75,
+    pitch: 30,
+  },
+  {
+    key: "sniper-tower",
+    build: (m) => withSniperBarrel(buildPbrSniperTower(m), m),
+    yaw: 0.62,
+    pitch: 22,
+    cropTop: 0.12,
+    cropBottom: 0.34,
+  },
+  {
+    key: "medic",
+    build: (m) => buildPbrMedic(m),
+    yaw: 0.45,
+    pitch: 22,
+    cropBottom: 0.28,
+  },
+  {
+    key: "bulldozer",
+    build: (m) => buildPbrBulldozer(m),
+    yaw: 0.78,
+    pitch: 28,
+  },
+  {
+    key: "rpg-soldier",
+    build: (m) => buildPbrRpgSoldier(m),
+    yaw: 0.48,
+    pitch: 22,
+    cropBottom: 0.28,
+  },
+  {
+    key: "grenadier",
+    build: (m) => buildPbrGrenadier(m),
+    yaw: 0.46,
+    pitch: 22,
+    cropBottom: 0.28,
+  },
+  {
+    key: "port",
+    build: (m) => buildPbrPort(m),
+    yaw: 0.68,
+    pitch: 28,
+    cropTop: 0.08,
+  },
+  {
+    key: "gunboat",
+    build: (m) => buildPbrGunboat(m),
+    yaw: 0.84,
+    pitch: 28,
+    cropTop: 0.12,
+  },
+  {
+    key: "tunnel-entrance",
+    build: (m) => buildPbrTunnelEntrance(m),
+    yaw: 0.62,
+    pitch: 28,
+  },
 ];
+
+/**
+ * Crops the non-transparent pixels from a 256x256 supersampled render, adds a
+ * crisp 1.5px dark tactical contour so the silhouette pops against dark UI
+ * cards (matching PR #444), and scales it to fill 94% of the 128x128 cell!
+ */
+function fitAndOutlinePortrait(
+  srcCanvas,
+  dstCtx,
+  cellX,
+  frameSize,
+  crops = {},
+) {
+  const { cropTop = 0, cropBottom = 0, cropLeft = 0, cropRight = 0 } = crops;
+  const sw = srcCanvas.width;
+  const sh = srcCanvas.height;
+  const sCtx = srcCanvas.getContext("2d");
+  const { data } = sCtx.getImageData(0, 0, sw, sh);
+  let minX = sw,
+    minY = sh,
+    maxX = -1,
+    maxY = -1;
+  for (let y = 0; y < sh; y++) {
+    for (let x = 0; x < sw; x++) {
+      if (data[(y * sw + x) * 4 + 3] > 20) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < minX || maxY < minY) return;
+
+  const rawW = maxX - minX;
+  const rawH = maxY - minY;
+  if (cropTop > 0) minY = Math.round(minY + rawH * cropTop);
+  if (cropBottom > 0) maxY = Math.round(maxY - rawH * cropBottom);
+  if (cropLeft > 0) minX = Math.round(minX + rawW * cropLeft);
+  if (cropRight > 0) maxX = Math.round(maxX - rawW * cropRight);
+
+  const bw = maxX - minX + 1;
+  const bh = maxY - minY + 1;
+  const pad = 4; // Fill 94% of the 128x128 portrait frame!
+  const avail = frameSize - pad * 2;
+  const scale = Math.min(avail / bw, avail / bh);
+  const dw = Math.round(bw * scale);
+  const dh = Math.round(bh * scale);
+  const dx = cellX + Math.round((frameSize - dw) / 2);
+  const dy = Math.round((frameSize - dh) / 2);
+
+  // Build silhouetted dark tactical rim stamp so portrait pops on dark UI cards
+  const sil = document.createElement("canvas");
+  sil.width = bw;
+  sil.height = bh;
+  const silCtx = sil.getContext("2d");
+  silCtx.drawImage(srcCanvas, minX, minY, bw, bh, 0, 0, bw, bh);
+  silCtx.globalCompositeOperation = "source-in";
+  silCtx.fillStyle = "rgba(12, 18, 22, 0.92)";
+  silCtx.fillRect(0, 0, bw, bh);
+
+  for (const [ox, oy] of [
+    [-1.5, 0],
+    [1.5, 0],
+    [0, -1.5],
+    [0, 1.5],
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+  ]) {
+    dstCtx.drawImage(sil, 0, 0, bw, bh, dx + ox, dy + oy, dw, dh);
+  }
+  dstCtx.drawImage(srcCanvas, minX, minY, bw, bh, dx, dy, dw, dh);
+}
 
 async function run() {
   const frameSize = 128;
+  const superSize = 256;
   const renderer = new THREE.WebGLRenderer({
     alpha: true,
     antialias: true,
     preserveDrawingBuffer: true,
   });
-  renderer.setSize(frameSize, frameSize, false);
+  renderer.setSize(superSize, superSize, false);
   renderer.setPixelRatio(1);
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMappingExposure = 1.22;
 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.55;
+  scene.environmentIntensity = 0.65;
 
-  // Dramatic studio portrait key + cool rim lighting (no ground shadow plane)
-  const key = new THREE.DirectionalLight(0xfff1d6, 3.2);
-  key.position.set(-8, 12, 10);
+  // Bright, high-clarity studio portrait lighting
+  const key = new THREE.DirectionalLight(0xfff4de, 3.6);
+  key.position.set(-8, 13, 11);
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0x9ac8ff, 1.35);
-  rim.position.set(9, 7, -8);
+  const fill = new THREE.DirectionalLight(0xd2e6ff, 1.5);
+  fill.position.set(10, 8, 6);
+  scene.add(fill);
+  const rim = new THREE.DirectionalLight(0x9ac8ff, 1.4);
+  rim.position.set(6, 10, -10);
   scene.add(rim);
-  scene.add(new THREE.HemisphereLight(0xa4c4e4, 0x343d2d, 0.85));
+  scene.add(new THREE.HemisphereLight(0xb8d4f0, 0x3d4735, 1.0));
 
   let resolveAssets;
   const assetsLoaded = new Promise((r) => {
@@ -88,10 +337,14 @@ async function run() {
   await assetsLoaded;
   await new Promise((r) => setTimeout(r, 250));
 
-  // Heroic 24° 3/4 portrait camera pitch (matches reference UI cards & PR #444)
-  const pitch = (24 * Math.PI) / 180;
-  const dist = 16;
+  const pitchDefault = 26;
+  const dist = 18;
   const results = {};
+
+  const scratch = document.createElement("canvas");
+  scratch.width = superSize;
+  scratch.height = superSize;
+  const scratchCtx = scratch.getContext("2d");
 
   for (const team of [0, 1]) {
     const mats = teamMats[team];
@@ -101,17 +354,25 @@ async function run() {
     const sc = sheet.getContext("2d");
 
     for (let i = 0; i < PORTRAIT_BUILDERS.length; i++) {
-      const [, buildFn, yaw] = PORTRAIT_BUILDERS[i];
-      const obj = buildFn(mats);
+      const {
+        build,
+        yaw,
+        pitch: pitchDeg = pitchDefault,
+        cropTop = 0,
+        cropBottom = 0,
+        cropLeft = 0,
+        cropRight = 0,
+      } = PORTRAIT_BUILDERS[i];
+      const pitch = (pitchDeg * Math.PI) / 180;
+      const obj = build(mats);
       obj.rotation.y = yaw;
       scene.add(obj);
       obj.updateMatrixWorld(true);
 
-      // Auto-fit orthographic frustum tightly to the rotated model's bounding box
       const box = new THREE.Box3().setFromObject(obj);
       const center = box.getCenter(new THREE.Vector3());
       const size = box.getSize(new THREE.Vector3());
-      const radius = Math.max(size.x, size.y, size.z) * 0.58;
+      const radius = Math.max(size.x, size.y, size.z) * 0.56;
 
       const camera = new THREE.OrthographicCamera(
         -radius,
@@ -130,7 +391,19 @@ async function run() {
       camera.updateMatrixWorld(true);
 
       renderer.render(scene, camera);
-      sc.drawImage(renderer.domElement, i * frameSize, 0);
+      scratchCtx.clearRect(0, 0, superSize, superSize);
+      scratchCtx.drawImage(renderer.domElement, 0, 0);
+      sc.save();
+      sc.beginPath();
+      sc.rect(i * frameSize, 0, frameSize, frameSize);
+      sc.clip();
+      fitAndOutlinePortrait(scratch, sc, i * frameSize, frameSize, {
+        cropTop,
+        cropBottom,
+        cropLeft,
+        cropRight,
+      });
+      sc.restore();
       scene.remove(obj);
     }
 
