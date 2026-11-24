@@ -134,6 +134,7 @@ export class TutorialCard {
       );
     });
     $("tutorial-continue").addEventListener("click", () => {
+      this.battle.continueTutorial();
       this.dismissed = true;
       this.update();
     });

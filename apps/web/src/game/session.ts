@@ -13,6 +13,7 @@ export interface GameView {
   selected: number[];
   inspectingResult: boolean;
   paused: boolean;
+  tutorialCompletionHold: boolean;
   started: boolean;
   attackMode: boolean;
   patrolMode: boolean;
@@ -35,6 +36,7 @@ export const view: GameView = {
   selected: [],
   inspectingResult: false,
   paused: false,
+  tutorialCompletionHold: false,
   started: false,
   attackMode: false,
   patrolMode: false,
@@ -52,7 +54,12 @@ export function observed(): GameState {
 }
 /** Submits a player command; returns whether it was accepted. */
 export function issue(command: PlayerCommand): boolean {
-  if (!view.started || view.paused || view.state.outcome !== "playing")
+  if (
+    !view.started ||
+    view.paused ||
+    view.tutorialCompletionHold ||
+    view.state.outcome !== "playing"
+  )
     return false;
   const input = {
     ...command,

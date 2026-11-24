@@ -38,6 +38,7 @@ export class MatchLoop {
   private readonly survivalOpponent = new SurvivalOpponent();
   /** The guided first match being played, if any (#182). */
   tutorial: Tutorial | null = null;
+  private completionAcknowledged = false;
   private readonly damageObserver: DamageObserver = {
     owner: 0,
     hit: (victim) => attackAlerts.record(victim, view.state.tick),
@@ -45,7 +46,18 @@ export class MatchLoop {
   previousPositions = new Map<number, PreviousPosition>();
   /** Whether a tutorial step holds the battlefield still for an order. */
   get holding(): boolean {
-    return this.tutorial?.holding(view.state) ?? false;
+    return (
+      this.tutorial !== null &&
+      (this.tutorial.step === null
+        ? !this.completionAcknowledged
+        : this.tutorial.holding(view.state))
+    );
+  }
+  continueTutorial(): void {
+    if (this.tutorial?.step === null) {
+      this.completionAcknowledged = true;
+      view.tutorialCompletionHold = false;
+    }
   }
   get interpolation(): number {
     if (view.paused || view.state.outcome !== "playing" || this.holding)
@@ -89,6 +101,8 @@ export class MatchLoop {
     eventFeed.record(observe(view.state, 0));
     supplyDropOutcomes.observe(drop, view.state.supplyDrop, view.state.tick);
     this.tutorial?.update(view.state);
+    if (this.tutorial?.step === null && !this.completionAcknowledged)
+      view.tutorialCompletionHold = true;
     crystalIncome.sample(view.state.tick, view.state.players[0].gathered);
   }
 
@@ -152,6 +166,8 @@ export class MatchLoop {
   /** Starts a new match: a tutorial when one is given, else a skirmish. */
   reset(tutorial: Tutorial | null = null): void {
     this.tutorial = tutorial;
+    this.completionAcknowledged = false;
+    view.tutorialCompletionHold = false;
     this.accumulator = 0;
     this.previousPositions.clear();
     attackAlerts.reset();
