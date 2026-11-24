@@ -2,17 +2,23 @@ import { describe, expect, it } from "vitest";
 import {
   CAMOUFLAGE_GATHER_TICKS,
   CAMOUFLAGE_TICKS,
+  TERRITORY,
   tileCenter,
 } from "@bac/content";
 import type { Entity, GameState, PlayerId } from "@bac/shared";
 import {
+  createGame,
+  headquarters,
   isCamouflaged,
+  isOwnable,
   observe,
   restore,
   serialize,
   spawnEntity,
   step,
   submitCommand,
+  territoryOwner,
+  updateTerritory,
 } from "@bac/simulation";
 import { updateCamouflage } from "../../simulation/src/systems/camouflage";
 import { retaliationTarget } from "../../simulation/src/systems/combat";
@@ -286,6 +292,65 @@ describe("a heal on a camouflaged Sentinel (#321)", () => {
       const { state, heal } = healScene(owner, false);
       expect(shows(state, other(owner), heal)).toBe(true);
       expect(shows(state, owner, heal)).toBe(true);
+    },
+  );
+});
+
+describe("camouflage and territory (#321, #365)", () => {
+  // Capture progress is part of the enemy's observation on explored ground,
+  // so a hidden Sentinel that took ground would show where it stands.
+  const FLAT = { ...TERRITORY, distanceStrength: 0 };
+  const updates = FLAT.neutralThreshold / FLAT.baseRate;
+
+  /** The neutral, ownable tile halfway between the headquarters. */
+  function midline(state: GameState) {
+    const [blue, red] = [headquarters(state, 0)!, headquarters(state, 1)!];
+    let best = { x: 0, y: 0 },
+      gap = Infinity;
+    for (let y = 0; y < state.map.height; y++)
+      for (let x = 0; x < state.map.width; x++) {
+        if (!isOwnable(state, x, y)) continue;
+        const c = tileCenter(x, y);
+        const g = Math.abs(
+          Math.hypot(c.x - blue.x, c.y - blue.y) -
+            Math.hypot(c.x - red.x, c.y - red.y),
+        );
+        if (g < gap) [best, gap] = [{ x, y }, g];
+      }
+    return best;
+  }
+  function scene(owner: PlayerId) {
+    const state = createGame();
+    state.entities = state.entities.filter((e) => e.kind === "headquarters");
+    const { x, y } = midline(state);
+    const sentinel = spawnEntity(state, "soldier", owner, tileCenter(x, y));
+    sentinel.order = { type: "idle" };
+    holdFire(sentinel);
+    const progress = () => state.territory!.progress[y * state.map.width + x];
+    return { state, sentinel, x, y, progress };
+  }
+
+  it.each([0, 1] as const)(
+    "a hidden Sentinel takes no ground, and captures again once revealed, for owner %i",
+    (owner) => {
+      const { state, sentinel, x, y, progress } = scene(owner);
+      expect(territoryOwner(state, x, y)).toBeNull();
+      hide(state, sentinel);
+      for (let i = 0; i < updates; i++) updateTerritory(state, FLAT);
+      expect(territoryOwner(state, x, y)).toBeNull();
+      expect(progress()).toBe(0);
+      sentinel.camouflagedUntil = 0;
+      for (let i = 0; i < updates; i++) updateTerritory(state, FLAT);
+      expect(territoryOwner(state, x, y)).toBe(owner);
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "a visible Sentinel on the same tile captures it, for owner %i",
+    (owner) => {
+      const { state, x, y } = scene(owner);
+      for (let i = 0; i < updates; i++) updateTerritory(state, FLAT);
+      expect(territoryOwner(state, x, y)).toBe(owner);
     },
   );
 });
