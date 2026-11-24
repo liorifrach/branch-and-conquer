@@ -111,6 +111,7 @@ export {
   elevationAdjustedSpeed,
   entityElevation,
   hasVantageBonus,
+  inVantageBuildRadius,
   isVantageTile,
   maxEffectiveRange,
   tileElevation,
