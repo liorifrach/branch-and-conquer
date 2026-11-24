@@ -13,7 +13,7 @@ import {
   CAMOUFLAGE_UNITS_PER_USE,
   TERRAIN_FOREST,
 } from "@bac/content";
-import { distance } from "../geometry";
+import { battleDistance } from "../layers";
 import { isUnit } from "../buildings/occupancy";
 
 /**
@@ -25,7 +25,9 @@ import { isUnit } from "../buildings/occupancy";
  * acquire it, attack orders on it are refused, and an attack already under
  * way loses it. Area damage (mines, airstrikes, Drone splash) still hits
  * it, and any damage reveals it, as does firing or an enemy unit coming
- * within CAMOUFLAGE_REVEAL_DISTANCE.
+ * within CAMOUFLAGE_REVEAL_DISTANCE in the same space (`battleDistance`:
+ * the surface and each tunnel are separate, so a unit passing underneath
+ * finds nothing).
  */
 
 /** Both Sentinel kinds can gather and use camouflage, as with mines. */
@@ -140,8 +142,28 @@ export function applyCamouflage(
 }
 
 /**
+ * Whether a restored entity's camouflage fields are ones the game can
+ * produce (#321). Only Sentinels gather and hide; every other kind keeps
+ * both at 0. Between ticks a Sentinel's progress is below the payout (it
+ * resets on paying), and its cloak ends at most CAMOUFLAGE_TICKS after the
+ * current tick (it is set to the tick it was applied plus that). An expired
+ * end tick, or 0 after a reveal, is ordinary.
+ */
+export function camouflageStateValid(
+  state: Readonly<GameState>,
+  entity: Entity,
+): boolean {
+  const { camouflagedUntil: until, camouflageProgress: progress } = entity;
+  if (!isSentinel(entity)) return until === 0 && progress === 0;
+  return (
+    progress < CAMOUFLAGE_GATHER_TICKS && until <= state.tick + CAMOUFLAGE_TICKS
+  );
+}
+
+/**
  * Once per tick, after units act: idle Sentinels beside a forest gather,
- * and a hidden unit with an enemy unit close by is revealed.
+ * and a hidden unit with an enemy unit close by, in the same space, is
+ * revealed.
  */
 export function updateCamouflage(state: GameState): void {
   for (const entity of state.entities) {
@@ -167,7 +189,7 @@ export function updateCamouflage(state: GameState): void {
           e.owner !== entity.owner &&
           e.health > 0 &&
           isUnit(e) &&
-          distance(e, entity) <= CAMOUFLAGE_REVEAL_DISTANCE,
+          battleDistance(e, entity) <= CAMOUFLAGE_REVEAL_DISTANCE,
       )
     )
       reveal(entity);
