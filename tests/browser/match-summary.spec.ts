@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import type { MatchTip } from "../../apps/web/src/ui/match-tip";
+import { resultAnnouncementText } from "../../apps/web/src/ui/result-announcement";
 
 const KEYS = ["gathered", "produced", "lost"] as const;
 type Key = (typeof KEYS)[number];
@@ -525,6 +526,150 @@ test("a Survival result shows no coaching tip, even right after a skirmish tip",
   expect(survival.tip).toBeNull();
   await expect(page.locator("#result-tip")).toBeHidden();
   await expect(page.locator("#result-tip")).toHaveText("");
+  expect(errors).toEqual([]);
+});
+
+/** Records every write to the result live region, as its full text after it. */
+async function recordAnnouncements(page: Page) {
+  await page.evaluate(() => {
+    const region = document.getElementById("result-announcement")!;
+    const log: string[] = [];
+    (window as unknown as { announcements: string[] }).announcements = log;
+    new MutationObserver((records) => {
+      for (let i = 0; i < records.length; i++)
+        log.push(region.textContent ?? "");
+    }).observe(region, { childList: true, characterData: true, subtree: true });
+  });
+}
+const announcements = (page: Page) =>
+  page.evaluate(() => [
+    ...(window as unknown as { announcements: string[] }).announcements,
+  ]);
+
+/** The announcement the visible card should produce, read from the card. */
+async function cardAnnouncement(page: Page): Promise<string> {
+  const read = async (id: string) =>
+    (await page.locator(`#${id}`).textContent()) ?? "";
+  const rows = [];
+  for (const key of KEYS)
+    rows.push({
+      label: LABELS[key],
+      you: await read(`result-you-${key}`),
+      red: await read(`result-red-${key}`),
+    });
+  return resultAnnouncementText({
+    heading: await read("result-eyebrow"),
+    title: await read("result-title"),
+    description: await read("result-description"),
+    time: await read("result-time"),
+    rows,
+    tip: (await page.locator("#result-tip").isVisible())
+      ? await read("result-tip")
+      : null,
+  });
+}
+
+/**
+ * The result keeps updating at the UI's 100 ms interval while it is shown;
+ * call `showResult` directly as well, then let the timer run several times.
+ */
+async function repeatResultUpdates(page: Page) {
+  await page.evaluate(async () => {
+    const session = "/src/game/session.ts";
+    const screen = "/src/ui/result-screen.ts";
+    const { view } = await import(/* @vite-ignore */ session);
+    const { showResult } = await import(/* @vite-ignore */ screen);
+    for (let i = 0; i < 5; i++) showResult(view.state);
+  });
+  // A bounded wait for absence: no further write may happen meanwhile.
+  await page.waitForTimeout(500);
+}
+
+test("each result is announced once to screen readers, without stale advice", async ({
+  page,
+}) => {
+  test.setTimeout(180000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__BAC__);
+  const region = page.locator("#result-announcement");
+  // A polite, atomic status outside the result overlay, empty before a result.
+  await expect(region).toHaveAttribute("role", "status");
+  await expect(region).toHaveAttribute("aria-live", "polite");
+  await expect(region).toHaveAttribute("aria-atomic", "true");
+  await expect(page.locator("#result-screen #result-announcement")).toHaveCount(
+    0,
+  );
+  await expect(region).toHaveText("");
+  await recordAnnouncements(page);
+
+  // Result 1: a defeat with a tip.
+  const { you, red } = LONGEST_TIPS["unspent-credits"];
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await stageCounters(page, you, red);
+  await stageHeadquartersLoss(page, [0]);
+  const defeat = await expectSummary(page, "Command lost.");
+  expect(defeat.tip?.rule).toBe("unspent-credits");
+  const first = await cardAnnouncement(page);
+  expect(first).toContain(`Tip: ${defeat.tip!.text}`);
+  await expect.poll(() => announcements(page)).toEqual([first]);
+  // In the accessibility tree: one status that holds the whole result.
+  const status = page.getByRole("status").filter({ hasText: "Command lost." });
+  await expect(status).toHaveCount(1);
+  await expect(status).toHaveText(first);
+  // The whole result as one status node (quoted, as it contains colons).
+  expect(await region.ariaSnapshot()).toBe(`- status: "${first}"`);
+
+  // The same ended result, shown again and again: still one announcement.
+  await repeatResultUpdates(page);
+  expect(await announcements(page)).toEqual([first]);
+
+  // Inspect battlefield and back: no repeat, and the advice is still this
+  // match's own.
+  await page.getByRole("button", { name: "Inspect battlefield" }).click();
+  await expect(page.locator("#result-screen")).toBeHidden();
+  await expect(region).toHaveText(first);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#result-screen")).toBeVisible();
+  await expect(page.locator("#result-tip")).toHaveText(defeat.tip!.text);
+  await repeatResultUpdates(page);
+  expect(await announcements(page)).toEqual([first]);
+
+  // Result 2, the next match: cleared while it plays, then a new
+  // announcement without a tip.
+  await page.getByRole("button", { name: /Play again/ }).click();
+  await expect(page.locator("#result-screen")).toBeHidden();
+  await expect.poll(() => announcements(page)).toEqual([first, ""]);
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await stageHeadquartersLoss(page, [1]);
+  const victory = await expectSummary(page, "Victory.");
+  expect(victory.tip).toBeNull();
+  const second = await cardAnnouncement(page);
+  expect(second).not.toContain("Tip");
+  expect(second).not.toContain(defeat.tip!.text);
+  await expect.poll(() => announcements(page)).toEqual([first, "", second]);
+  await repeatResultUpdates(page);
+  expect(await announcements(page)).toEqual([first, "", second]);
+
+  // Result 3, Survival with counters that would earn a skirmish tip.
+  await page.getByRole("button", { name: "Main menu" }).click();
+  await expect.poll(() => announcements(page)).toEqual([first, "", second, ""]);
+  await page.getByRole("button", { name: /Survival/ }).click();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await stageCounters(page, you, red);
+  await stageHeadquartersLoss(page, [0]);
+  const survival = await expectSummary(page, "Command lost.");
+  expect(survival.tip).toBeNull();
+  const third = await cardAnnouncement(page);
+  expect(third).toMatch(/^Survival complete\. Command lost\. Waves survived/);
+  expect(third).not.toContain("Tip");
+  await expect
+    .poll(() => announcements(page))
+    .toEqual([first, "", second, "", third]);
+  await repeatResultUpdates(page);
+  expect(await announcements(page)).toEqual([first, "", second, "", third]);
   expect(errors).toEqual([]);
 });
 

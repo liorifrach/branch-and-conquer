@@ -10,6 +10,7 @@ import { view } from "../game/session";
 import { $ } from "./dom";
 import { formatMatchTime } from "./match-summary";
 import { showResult } from "./result-screen";
+import { clearResultAnnouncement } from "./result-announcement";
 import { updateIdleHarvestersButton } from "./idle-harvesters-button";
 import { disarmRestart } from "./restart-confirmation";
 import { updateSurvivalHud } from "./survival";
@@ -50,5 +51,6 @@ export class MatchPanel {
         ? "Attack move: click a destination on the battlefield."
         : view.message;
     if (state.outcome !== "playing") showResult(state);
+    else clearResultAnnouncement();
   }
 }
