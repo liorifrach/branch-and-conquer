@@ -1,4 +1,19 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
+
+async function expectResearchRow(button: Locator): Promise<void> {
+  const layout = await button.evaluate((element) => {
+    const row = element.getBoundingClientRect();
+    const label = element.firstElementChild!.getBoundingClientRect();
+    const status = element.lastElementChild!.getBoundingClientRect();
+    return {
+      width: row.width,
+      parentWidth: element.parentElement!.getBoundingClientRect().width,
+      gap: status.left - label.right,
+    };
+  });
+  expect(layout.width).toBeCloseTo(layout.parentWidth, 0);
+  expect(layout.gap).toBeGreaterThanOrEqual(12);
+}
 test("native damaged headquarters Fortification and restart", async ({
   page,
 }, info) => {
@@ -23,8 +38,10 @@ test("native damaged headquarters Fortification and restart", async ({
   const button = page.locator("#research-fortification");
   await expect(button).toBeVisible();
   await expect(button).toBeEnabled();
+  await expectResearchRow(button);
   await button.click();
   await page.getByRole("button", { name: /^Pause/ }).click();
+  await expectResearchRow(button);
   const ready = await page.evaluate(
     () => window.__BAC__!.snapshot().state.players[0].upgrades.fortification!,
   );
@@ -47,6 +64,7 @@ test("native damaged headquarters Fortification and restart", async ({
   await expect(page.locator("#message")).toHaveText(
     "Fortification complete. Headquarters gained 600 maximum and current health once, preserving missing health.",
   );
+  await expectResearchRow(button);
   await page.screenshot({ path: info.outputPath("fortified-hq.png") });
   await page.locator("#restart-match").click();
   await page.locator("#restart-match").press("Enter");
