@@ -121,6 +121,9 @@ test("Naval Warfare native economy, ship controls, actual finish and mode lifecy
     savedState,
   );
   await expect(page.locator("#operation-mode")).toHaveText("NAVAL WARFARE");
+  await expect(page.locator("#restart-match")).toHaveText(
+    "Restart Naval Warfare",
+  );
   await page.screenshot({ path: info.outputPath("naval-continued.png") });
   const end = await page.evaluate(() => window.__BAC__!.advance(12000));
   expect(["blue", "red"]).toContain(end.outcome);
