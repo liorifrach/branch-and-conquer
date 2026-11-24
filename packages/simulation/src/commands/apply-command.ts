@@ -96,6 +96,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       kind: command.kind,
       total: def.buildTicks,
       remaining: def.buildTicks,
+      started: false,
     });
     return;
   }

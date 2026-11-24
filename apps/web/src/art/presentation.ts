@@ -9,11 +9,11 @@ import { drawTank } from "./units/tank";
 import { drawHeadquarters } from "./units/headquarters";
 import { drawTurret } from "./units/turret";
 import { drawSniperTower } from "./units/sniper-tower";
+import { drawRefinery } from "./units/refinery";
 import { drawMedic } from "./units/medic";
 import { drawArtillery } from "./units/artillery";
 import { drawBulldozer } from "./units/bulldozer";
 import { drawRpgSoldier } from "./units/rpg-soldier";
-import { drawGrenadier } from "./units/grenadier";
 import { drawPort } from "./units/port";
 import { drawGunboat } from "./units/gunboat";
 
@@ -138,16 +138,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     tracer: "rocket",
   },
   grenadier: {
-    draw: drawGrenadier,
+    // Drawn from its baked sheet (units3d); this flat figure is only the
+    // fallback texture, like the Sentinel's.
+    draw: drawSoldier,
     textureSize: 64,
     displaySize: 48,
     selectionRadius: 19,
     hitRadius: 500,
     symbol: "✸",
     tracer: "grenade",
-    // A standing figure: kept upright and mirrored instead of rotated, so it
-    // does not appear to lie down when it faces up, down or left.
-    sideView: true,
   },
   medic: {
     draw: drawMedic,
@@ -195,6 +194,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     symbol: "⌖",
     damageMarks: true,
     wreckSmoke: true,
+  },
+  refinery: {
+    draw: drawRefinery,
+    textureSize: 96,
+    displaySize: 62,
+    selectionRadius: 26,
+    hitRadius: 650,
+    symbol: "◆",
   },
   turret: {
     draw: drawTurret,
