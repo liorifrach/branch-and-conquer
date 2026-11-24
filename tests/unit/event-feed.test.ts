@@ -163,6 +163,30 @@ describe("event feed lines", () => {
     ]);
   });
 
+  it("records produced units for the player but not the enemy", () => {
+    const feed = new EventFeed();
+    const state = synthetic(0);
+    feed.record(state);
+    const unit = state.entities.find(
+      (entity) => entity.owner === 0 && entity.kind === "soldier",
+    )!;
+    const created: BattleEvent = {
+      tick: 5,
+      type: "produced",
+      owner: 0,
+      entityId: unit.id,
+      from: unit,
+      to: unit,
+    };
+    state.tick = 6;
+    state.events = [created, { ...created, owner: 1 }];
+    feed.record(state);
+    expect(feed.history()).toMatchObject([
+      { kind: "unit-produced", text: "Sentinel produced" },
+    ]);
+    expect(feed.history()).toHaveLength(1);
+  });
+
   it("lists only the player's own deliveries", () => {
     const feed = new EventFeed();
     feed.record(synthetic(0));
@@ -180,6 +204,8 @@ describe("event feed lines", () => {
     }
     const shown = feed.visible(state.tick);
     expect(shown).toHaveLength(FEED_VISIBLE);
+    expect(feed.history()).toHaveLength(FEED_KEEP);
+    expect(feed.history()[0]?.id).toBe(shown[0]?.id);
     expect(shown.map((l) => l.tick)).toEqual(
       [...shown.map((l) => l.tick)].sort((a, b) => b - a),
     );
@@ -192,6 +218,7 @@ describe("event feed lines", () => {
     feed.record(synthetic(10, [delivery(10, 100)]));
     expect(feed.visible(10 + FEED_TTL_TICKS - 1)).toHaveLength(1);
     expect(feed.visible(10 + FEED_TTL_TICKS)).toHaveLength(0);
+    expect(feed.history()).toHaveLength(1);
   });
 
   it("clears on reset", () => {
@@ -200,6 +227,7 @@ describe("event feed lines", () => {
     feed.record(synthetic(10, [delivery(10, 100)]));
     feed.reset();
     expect(feed.visible(11)).toEqual([]);
+    expect(feed.history()).toEqual([]);
   });
 
   it("adds nothing once the match has ended, when observe reveals everything", () => {

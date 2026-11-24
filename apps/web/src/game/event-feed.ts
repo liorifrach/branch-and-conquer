@@ -21,6 +21,7 @@ export type FeedKind =
   | "unit-lost"
   | "building-lost"
   | "building-finished"
+  | "unit-produced"
   | "research"
   | "delivery"
   | "enemy-destroyed";
@@ -84,7 +85,14 @@ export class EventFeed {
         if (e.tick !== tick) continue;
         if (e.type === "destroyed")
           this.destroyed(e.entityId, e.owner, e.from, tick);
-        else if (e.type === "delivered" && e.owner === 0)
+        else if (e.type === "produced" && e.owner === 0) {
+          const unit = state.entities.find(
+            (entity) => entity.id === e.entityId,
+          );
+          this.add("unit-produced", tick, e.from, {
+            text: `${name(unit?.kind, "Unit")} produced`,
+          });
+        } else if (e.type === "delivered" && e.owner === 0)
           this.delivered(e.amount ?? 0, e.from, tick);
       }
       for (const entity of state.entities) {
@@ -171,6 +179,11 @@ export class EventFeed {
     });
     if (this.lines.length > FEED_KEEP)
       this.lines.splice(0, this.lines.length - FEED_KEEP);
+  }
+
+  /** Bounded, observed events for the current session, newest first. */
+  history(): FeedLine[] {
+    return this.lines.slice().reverse();
   }
 
   /** The lines to show at `tick`, newest first. */
