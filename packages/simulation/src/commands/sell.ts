@@ -8,6 +8,7 @@ import type {
 import { buildRadius, DEFINITIONS, SELL_REFUND_RATIO } from "@bac/content";
 import { headquarters } from "../entities";
 import { tileOf } from "../buildings/occupancy";
+import { productionRefund } from "../systems/production";
 
 type SellCommand = Extract<GameCommand, { type: "sell" }>;
 
@@ -25,14 +26,17 @@ export interface SellSummary {
 
 /**
  * Credits returned for selling `entity`: a fixed share of its price, scaled
- * by the health and shield it has left.
+ * by the health and shield it has left. A producer (a Port) also returns what
+ * Cancel would for every unit in its queue, so a sale never loses what was
+ * paid for production (#518).
  */
 export function sellRefund(entity: Entity): number {
   const def = DEFINITIONS[entity.kind];
   const left = Math.max(0, entity.health) + Math.max(0, entity.shield);
-  return Math.floor(
+  const own = Math.floor(
     (def.cost * SELL_REFUND_RATIO * left) / (def.health + def.shield),
   );
+  return entity.queue.reduce((sum, item) => sum + productionRefund(item), own);
 }
 
 /**
