@@ -36,6 +36,7 @@ import {
   RECON_RESERVE,
   reconCommands,
 } from "../../computer-ai/src/recon-route";
+import { availableCredits } from "../../simulation/src/commands/available-credits";
 import { advance } from "./index";
 import { tunnelGame } from "./tunnel-fixtures";
 
@@ -650,5 +651,87 @@ describe("the opponent's recon rule", () => {
     },
     // A whole computer match per difficulty: well past the 10 s default.
     60000,
+  );
+});
+
+/**
+ * The review's boundary (#406): a computer decision that already spends on
+ * production or research must budget its recon pass from what those leave,
+ * keeping the 300-credit reserve. Driven through the real
+ * `SkirmishOpponent.commands`, submitting the whole returned list in order.
+ */
+describe("the opponent's recon budget after its other purchases", () => {
+  /**
+   * Tick 2400 on an unfound enemy: three Harvesters, five Sentinels and a
+   * Medic, no Tanks, Sentinel Weapons unresearched, an empty queue.
+   */
+  function decision(
+    owner: PlayerId,
+    credits: number,
+    difficulty: "normal" | "hard" = "hard",
+  ) {
+    const state = createGame(2026, undefined, "skirmish", difficulty);
+    const hq = headquarters(state, owner)!;
+    const count = (kind: UnitKind) =>
+      state.entities.filter((e) => e.owner === owner && e.kind === kind).length;
+    let slot = 0;
+    const near = () => ({ x: hq.x + (slot++ - 4) * 700, y: hq.y + 2500 });
+    while (count("harvester") < 3)
+      spawnEntity(state, "harvester", owner, near());
+    while (count("soldier") < 5) spawnEntity(state, "soldier", owner, near());
+    while (count("medic") < 1) spawnEntity(state, "medic", owner, near());
+    state.tick = FIRST_RECON_TICK;
+    state.players[owner].credits = credits;
+    const commands = new SkirmishOpponent().commands(state, owner);
+    const refused = commands
+      .map((command) => ({ command, result: submitCommand(state, command) }))
+      .filter(({ result }) => !result.ok);
+    return {
+      types: commands.map((c) => c.type),
+      refused,
+      left: availableCredits(state, owner),
+    };
+  }
+
+  it.each([0, 1] as const)(
+    "spends nothing on recon when production and research use the bank (owner %s)",
+    (owner) => {
+      // 450 credits: a Tank (300) and Sentinel Weapons (150) take it all.
+      const { types, refused, left } = decision(owner, 450);
+      expect(types).toContain("produce");
+      expect(types).toContain("research");
+      expect(types).not.toContain("launch-recon");
+      expect(refused).toEqual([]);
+      expect(left).toBe(0);
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "does not spend the reserve the purchases leave (owner %s)",
+    (owner) => {
+      // 1100 credits: a Tank, Sentinel Weapons and a tower leave 380, under
+      // the pass plus its reserve (450); a pass would have left only 230.
+      const { types, refused, left } = decision(owner, 1100);
+      expect(types).toEqual(
+        expect.arrayContaining(["produce", "research", "build"]),
+      );
+      expect(types).not.toContain("launch-recon");
+      expect(refused).toEqual([]);
+      expect(left).toBe(380);
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "launches legally with the reserve intact when there is headroom (owner %s)",
+    (owner) => {
+      // 1200 credits: the same purchases leave 480, so the pass is bought
+      // and 330 remain for production.
+      const { types, refused, left } = decision(owner, 1200);
+      expect(types).toContain("launch-recon");
+      expect(types.at(-1)).toBe("launch-recon");
+      expect(refused).toEqual([]);
+      expect(left).toBe(330);
+      expect(left).toBeGreaterThanOrEqual(RECON_RESERVE);
+    },
   );
 });

@@ -32,7 +32,13 @@ import { planMines } from "./mines";
 import { tunnelAssault } from "./tunnel-routes";
 
 export { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
-export { FIRST_RECON_TICK, reconCommands, reconRoute } from "./recon-route";
+export {
+  FIRST_RECON_TICK,
+  RECON_RESERVE,
+  plannedBudget,
+  reconCommands,
+  reconRoute,
+} from "./recon-route";
 import { supplyDropCommands } from "./supply-drops";
 import { navyPlan } from "./navy";
 import {
@@ -338,7 +344,7 @@ function normalCommands(
       destination: target,
     });
   result.push(...droneCommands(seen, playerId, hq, base));
-  result.push(...reconCommands(seen, playerId, hq, enemy, base));
+  result.push(...reconCommands(seen, playerId, hq, enemy, base, result));
   if (!threat) result.push(...supplyDropCommands(seen, playerId, fighters));
   for (const harvester of harvesters.filter((e) => e.order.type === "idle")) {
     const deposit = seen.map.deposits
@@ -560,7 +566,7 @@ export class SkirmishOpponent implements OpponentStrategy {
       }
     }
     result.push(...droneCommands(seen, playerId, hq, base));
-    result.push(...reconCommands(seen, playerId, hq, enemy, base));
+    result.push(...reconCommands(seen, playerId, hq, enemy, base, result));
     return result;
   }
 }

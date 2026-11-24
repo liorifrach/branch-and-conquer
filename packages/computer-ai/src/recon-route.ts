@@ -6,8 +6,13 @@ import {
   type Point,
   type RouteTile,
 } from "@bac/shared";
-import { RECON_COST } from "@bac/content";
-import { headquarters, other, reconAvailability } from "@bac/simulation";
+import { RECON_COST, isHarvester } from "@bac/content";
+import {
+  commandCost,
+  headquarters,
+  other,
+  reconAvailability,
+} from "@bac/simulation";
 import type { Entity } from "@bac/shared";
 
 /**
@@ -48,17 +53,47 @@ export function reconRoute(
   }));
 }
 
+/**
+ * Credits `playerId` still has to spend after its queued commands and the
+ * commands this decision has already planned, priced in the order they will
+ * be submitted, the way the engine reserves them (`availableCredits`). Reads
+ * only; nothing is applied.
+ */
+export function plannedBudget(
+  seen: Readonly<GameState>,
+  playerId: PlayerId,
+  planned: readonly GameCommand[],
+): number {
+  let credits = seen.players[playerId].credits;
+  let pendingHarvests = 0;
+  for (const command of [...seen.commands, ...planned]) {
+    if (command.playerId !== playerId) continue;
+    credits -= commandCost(seen, command, playerId, pendingHarvests);
+    if (command.type === "produce" && isHarvester(command.kind))
+      pendingHarvests++;
+  }
+  return credits;
+}
+
+/**
+ * The recon launch for this decision, if any. `planned` holds the commands
+ * this decision returns before it: the pass is bought only from what they
+ * leave, and only while `RECON_RESERVE` credits remain for production after
+ * it, so it neither gets refused behind them nor spends that reserve.
+ */
 export function reconCommands(
   seen: GameState,
   playerId: PlayerId,
   hq: Entity,
   enemy: Point,
   base: { playerId: PlayerId; tick: number },
+  planned: readonly GameCommand[] = [],
 ): GameCommand[] {
   if (seen.tick < FIRST_RECON_TICK || seen.tick % RECON_INTERVAL !== 0)
     return [];
   if (headquarters(seen, other(playerId))) return [];
-  if (seen.players[playerId].credits < RECON_COST + RECON_RESERVE) return [];
+  if (plannedBudget(seen, playerId, planned) < RECON_COST + RECON_RESERVE)
+    return [];
   if (!reconAvailability(seen, playerId, hq.id).ok) return [];
   return [
     {
