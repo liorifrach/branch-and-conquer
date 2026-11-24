@@ -1,5 +1,6 @@
 import {
   BATTLEFIELDS,
+  NAVAL_BATTLEFIELD,
   DEFAULT_BATTLEFIELD,
   isBattlefieldId,
 } from "@bac/content";
@@ -27,6 +28,7 @@ import { bindSavedGame, refreshContinue } from "./saved-game-ui";
 /** The title screen shown on load and when returning from a match. */
 export function mainMenu(): string {
   const options = Object.entries(BATTLEFIELDS)
+    .filter(([id]) => id !== NAVAL_BATTLEFIELD)
     .map(
       ([id, { name }]) =>
         `<option value="${id}"${id === DEFAULT_BATTLEFIELD ? " selected" : ""}>${name}</option>`,
@@ -54,11 +56,12 @@ export function mainMenu(): string {
           <button id="continue-game" class="secondary-button" hidden>Continue saved match<small id="continue-summary"></small></button><p id="continue-note" class="continue-note" role="status" aria-live="polite"></p>
           <button id="start" class="primary-button" disabled>Start skirmish <span>↗</span></button>
           <button id="start-survival" class="secondary-button" disabled title="Hold your base against three scheduled enemy waves.">Survival · 3 waves</button>
+          <button id="start-naval" class="secondary-button naval-entry" disabled><span><strong>Naval Warfare</strong><small>Tidal Reach · island battlefield · Gunboat fleets</small></span><span aria-hidden="true">⚓</span></button>
           <button id="start-tutorial" class="secondary-button tutorial-button" disabled>New here? Play the tutorial</button>
           <div class="menu-secondary"><button id="menu-settings" class="secondary-button">Settings</button><button id="menu-help" class="secondary-button">How to play</button><button id="menu-almanac" class="secondary-button">Almanac</button>${fullscreenButton("menu-fullscreen", "secondary-button")}</div>
         </nav>
       </div>
-      <p class="start-footnote">Single-player skirmish</p>
+      <p class="start-footnote">Three modes · Normal or Hard opponent</p>
     </section>
   </div>`;
 }
@@ -70,7 +73,8 @@ export function bindMainMenu(battle: BattleScene): void {
   const seedInput = $<HTMLInputElement>("battlefield-seed");
   const randomizeSeed = $<HTMLButtonElement>("randomize-seed");
   const chosenBattlefield = (): BattlefieldId =>
-    isBattlefieldId(battlefield.value)
+    isBattlefieldId(battlefield.value) &&
+    battlefield.value !== NAVAL_BATTLEFIELD
       ? battlefield.value
       : DEFAULT_BATTLEFIELD;
   const syncSeedRow = () => {
@@ -122,6 +126,10 @@ export function bindMainMenu(battle: BattleScene): void {
   renderDifficulty(view.state.difficulty);
   $("start").addEventListener("click", () => launch("skirmish"));
   $("start-survival").addEventListener("click", () => launch("survival"));
+  $("start-naval").addEventListener("click", () => {
+    menu.hidden = true;
+    battle.start(NAVAL_BATTLEFIELD, "naval");
+  });
   void battle.ready.then(() => {
     $<HTMLButtonElement>("start-tutorial").disabled = false;
   });

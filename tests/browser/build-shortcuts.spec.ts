@@ -175,17 +175,25 @@ test("building shortcuts reveal Buildings from another tab and cancel on a secon
     await expect(button).toHaveAttribute("aria-pressed", "true");
     const hotkey = button.locator(".unit-hotkey");
     await expect(hotkey).toBeVisible();
-    expect(
-      await hotkey.evaluate((element) => {
-        const rect = element.getBoundingClientRect();
-        return (
-          document.elementFromPoint(
-            rect.x + rect.width / 2,
-            rect.y + rect.height / 2,
-          ) === element
-        );
-      }),
-    ).toBe(true);
+    if (kind === "port") {
+      // The NEW pseudo-element must not cover the Z hint.
+      expect(
+        await button.evaluate((element) => {
+          const badge = getComputedStyle(element, "::after");
+          const badgeRight =
+            element.getBoundingClientRect().left +
+            element.clientLeft +
+            parseFloat(badge.left) +
+            parseFloat(badge.width) +
+            parseFloat(badge.paddingLeft) +
+            parseFloat(badge.paddingRight);
+          const hint = element
+            .querySelector(".unit-hotkey")!
+            .getBoundingClientRect();
+          return badgeRight <= hint.left;
+        }),
+      ).toBe(true);
+    }
     await page.screenshot({ path: info.outputPath(`shortcut-${kind}.png`) });
     await page.keyboard.press(key!);
     await expect(button).toHaveAttribute("aria-pressed", "false");

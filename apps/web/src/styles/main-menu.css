@@ -353,3 +353,27 @@
     margin: 6px 0;
   }
 }
+
+/* A separate mode entry keeps its fixed island map distinct from map selection. */
+.naval-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  border-color: #3b8eaa;
+  background: linear-gradient(110deg, #123548, #10242f);
+}
+.naval-entry strong {
+  color: #a8e5f1;
+  font-size: 15px;
+}
+.naval-entry small {
+  display: block;
+  margin-top: 4px;
+  color: #9eb7c4;
+  font-size: 11px;
+}
+.naval-entry > span:last-child {
+  color: #82cddd;
+  font-size: 25px;
+}
