@@ -6,7 +6,9 @@ import {
   airstrikeAvailability,
   entityElevation,
   hasVantageBonus,
+  isEntrenched,
   isUnit,
+  trenchReadiness,
   isGroundUnit,
   tileOf,
   validateCommand,
@@ -16,9 +18,11 @@ import { updateDroneButton } from "./drone-button";
 import { updateSellButton } from "./sell-button";
 import { updateBaseBlastButton } from "./base-blast-button";
 import { updateReturnCargoButton } from "./return-cargo-button";
+import { updateCamouflageButton } from "./camouflage-button";
 import { updateClearObstacleButton } from "./clear-obstacle-button";
 import { placingBuilding } from "../input/building";
 import { targetingAirstrike } from "../input/airstrike";
+import { targetingTrench } from "../input/trench";
 import { view } from "../game/session";
 import { describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
@@ -57,12 +61,16 @@ export class SelectionPanel {
     ).length;
     $("selection-description").textContent = first
       ? selected.length > 1
-        ? patrolling > 0
-          ? `${patrolling} of ${selected.length} units patrolling.`
-          : "Move together. Right click an enemy to engage."
-        : firstTerrain
-          ? `${describeOrder(first, view.state)} · ${firstTerrain}`
-          : describeOrder(first, view.state)
+        ? selected.every((e) => e.tunnel)
+          ? "Underground squad · fights en route and exits automatically"
+          : patrolling > 0
+            ? `${patrolling} of ${selected.length} units patrolling.`
+            : "Move together. Right click an enemy to engage."
+        : isEntrenched(view.state, first)
+          ? `${describeOrder(first, view.state)} · Entrenched (−35% damage)`
+          : firstTerrain
+            ? `${describeOrder(first, view.state)} · ${firstTerrain}`
+            : describeOrder(first, view.state)
       : "Select a unit on the battlefield, or return to your headquarters.";
     const terrainBadge = $("selection-terrain");
     if (!first) {
@@ -141,6 +149,7 @@ export class SelectionPanel {
     const mine = $<HTMLButtonElement>("place-mine");
     mine.hidden =
       selected.length !== 1 ||
+      !!first?.tunnel ||
       (first?.kind !== "soldier" && first?.kind !== "shielded-sentinel");
     if (!mine.hidden && first) {
       const result = validateCommand(view.state, {
@@ -156,6 +165,25 @@ export class SelectionPanel {
           ? "Place a visible crystal mine on this tile."
           : result.reason;
       mine.setAttribute("aria-description", mine.title);
+    }
+    const trench = $<HTMLButtonElement>("dig-trench");
+    trench.hidden = mine.hidden;
+    const trenching = targetingTrench() !== undefined;
+    trench.setAttribute("aria-pressed", String(trenching));
+    trench.classList.toggle("active", trenching);
+    if (!trench.hidden && first) {
+      const ready = trenchReadiness(view.state, 0, first.id);
+      trench.disabled =
+        !view.started ||
+        view.paused ||
+        view.state.outcome !== "playing" ||
+        (!trenching && !ready.ok);
+      trench.title = view.paused
+        ? "Resume the match to dig a trench."
+        : ready.ok
+          ? "Dig a trench on or within 2 tiles: friendly infantry gain 35% cover inside while enemy units and vehicles are blocked."
+          : ready.reason;
+      trench.setAttribute("aria-description", trench.title);
     }
     const airstrike = $<HTMLButtonElement>("airstrike");
     airstrike.hidden = selected.length !== 1 || first?.kind !== "headquarters";
@@ -184,22 +212,27 @@ export class SelectionPanel {
     updateBuildButtons(selected);
     updateSellButton(selected);
     updateReturnCargoButton(selected);
+    updateCamouflageButton(selected);
     updateClearObstacleButton(selected);
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
     $<HTMLButtonElement>("attack-move").disabled =
       !selected.some(
-        (e) => isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
+        (e) =>
+          !e.tunnel && isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
       ) ||
       view.paused ||
       !view.started;
     $<HTMLButtonElement>("stop").disabled =
-      !selected.some(isUnit) || view.paused || !view.started;
+      !selected.some((e) => !e.tunnel && isUnit(e)) ||
+      view.paused ||
+      !view.started;
     $("attack-move").classList.toggle("active", view.attackMode);
     const patrol = $<HTMLButtonElement>("patrol");
     patrol.disabled =
       !selected.some(
-        (e) => isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
+        (e) =>
+          !e.tunnel && isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
       ) ||
       !view.started ||
       view.paused ||

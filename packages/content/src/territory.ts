@@ -68,8 +68,11 @@ export const TERRITORY: TerritoryRules = {
     artillery: VEHICLE,
     headquarters: { weight: 4, radiusTiles: 3 },
     turret: DEFENSE,
+    "iron-dome": DEFENSE,
     "sniper-tower": DEFENSE,
     port: DEFENSE,
+    refinery: DEFENSE,
+    "tunnel-entrance": DEFENSE,
   },
 };
 

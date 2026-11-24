@@ -7,6 +7,7 @@ import {
   placementCheck,
   tileOf,
 } from "@bac/simulation";
+import { TILE } from "@bac/shared";
 import { NAVY_FROM_TICK, NAVY_MIN_FIGHTERS } from "./navy";
 
 /** Forward Turrets the opponent keeps at most (#365). */
@@ -51,11 +52,12 @@ export function frontierPlan(
   groundFighters: number,
   /** True while it saves for a Port or orders one this tick: the Port comes first. */
   portFirst: boolean,
+  /** Credits left after pending and earlier planned purchases this tick. */
+  remainingCredits = seen.players[playerId].credits,
 ): GameCommand[] {
   const harvesters = units.filter((e) => e.kind === "harvester").length;
   const surplus =
-    seen.players[playerId].credits >=
-    DEFINITIONS.turret.cost + DEFINITIONS.tank.cost;
+    remainingCredits >= DEFINITIONS.turret.cost + DEFINITIONS.tank.cost;
   if (
     portFirst ||
     !surplus ||
@@ -79,13 +81,18 @@ export function frontierPlan(
   const { width } = seen.map;
   const connected = connectedTerritory(seen, playerId);
   const enemyHq = headquarters(seen, other(playerId));
-  const enemy = enemyHq ? tileOf(enemyHq) : home;
+  const enemy = enemyHq
+    ? tileOf(enemyHq)
+    : {
+        tileX: seen.map.width - 1 - home.tileX,
+        tileY: seen.map.height - 1 - home.tileY,
+      };
   const deposits = seen.map.deposits
     .map((d) => ({
       id: d.id,
       amount: d.amount,
-      x: Math.floor(d.x / 1000),
-      y: Math.floor(d.y / 1000),
+      x: Math.floor(d.x / TILE),
+      y: Math.floor(d.y / TILE),
     }))
     .filter(
       (d) =>

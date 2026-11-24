@@ -26,6 +26,7 @@ function capture(kind: "turret" | "port", queued = false) {
       {
         id: 1,
         kind: "gunboat",
+        price: DEFINITIONS.gunboat.cost,
         total: DEFINITIONS.gunboat.buildTicks,
         remaining: 100,
       },

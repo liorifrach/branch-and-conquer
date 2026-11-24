@@ -6,6 +6,7 @@ import { MatchPanel } from "./MatchPanel";
 import { SelectionPanel } from "./SelectionPanel";
 import { ProductionPanel } from "./ProductionPanel";
 import { ControlGroupPanel } from "./ControlGroupPanel";
+import { updateTunnelPanel } from "./tunnel-panel";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { CameraControls } from "./camera-controls";
 import { updateEventFeed } from "./event-feed-panel";
@@ -13,13 +14,14 @@ export class CommandPanel {
   private readonly match = new MatchPanel();
   private readonly selection: SelectionPanel;
   private readonly production = new ProductionPanel();
-  private readonly controlGroups = new ControlGroupPanel();
+  private readonly controlGroups: ControlGroupPanel;
   private readonly cameraControls: CameraControls;
   constructor(
     scene: Phaser.Scene,
     camera: () => BattlefieldCamera | undefined,
   ) {
     this.selection = new SelectionPanel(scene);
+    this.controlGroups = new ControlGroupPanel(camera);
     this.cameraControls = new CameraControls(camera);
   }
   update(): void {
@@ -32,6 +34,7 @@ export class CommandPanel {
     );
     this.production.update(state, producer);
     this.controlGroups.update();
+    updateTunnelPanel();
     this.cameraControls.update();
     updateEventFeed();
   }

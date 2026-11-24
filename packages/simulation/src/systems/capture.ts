@@ -6,10 +6,13 @@ import { defaultRally } from "../entities";
 import { productionRefund } from "./production";
 import { territoryOwner } from "./territory";
 
-/** Buildings that change owner with their ground. The headquarters never does. */
+/** Shared tunnel entrances retain their pair owner and paid route. */
 export function isCapturable(entity: Entity): boolean {
   return (
-    isBuilding(entity) && entity.kind !== "headquarters" && entity.health > 0
+    isBuilding(entity) &&
+    entity.kind !== "headquarters" &&
+    entity.kind !== "tunnel-entrance" &&
+    entity.health > 0
   );
 }
 

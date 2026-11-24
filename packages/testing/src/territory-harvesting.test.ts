@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   TERRITORY,
+  HARVEST_TICKS,
   validateTerritory,
   type TerritoryRules,
 } from "@bac/content";
-import { TILE, type Entity, type GameState } from "@bac/shared";
-import { createGame, step, validateCommand } from "@bac/simulation";
+import { TILE, type Entity, type GameState, type PlayerId } from "@bac/shared";
+import {
+  createGame,
+  step,
+  submitCommand,
+  validateCommand,
+} from "@bac/simulation";
 
 /**
  * Territory and the economy (#365): a Harvester may not take crystals from a
@@ -126,4 +132,89 @@ describe("harvesting and territory", () => {
       reason: "That deposit is in enemy territory.",
     });
   });
+
+  it.each([0, 1] as const)(
+    "player %i admits and routes to an unseen deposit without learning its owner",
+    (owner) => {
+      const neutral = createGame();
+      neutral.entities = neutral.entities.filter(
+        (e) =>
+          e.kind === "headquarters" ||
+          (e.owner === owner && e.kind === "harvester"),
+      );
+      neutral.tick = 1;
+      const worker = neutral.entities.find(
+        (e) => e.owner === owner && e.kind === "harvester",
+      )!;
+      const target = neutral.map.deposits.find(
+        (d) =>
+          d.amount > 0 && neutral.explored[owner][tileIndex(neutral, d)] === 0,
+      )!;
+      expect(target).toBeTruthy();
+      const hostile = structuredClone(neutral);
+      setDepositOwner(hostile, target.id, owner === 0 ? 1 : 0);
+      const command = {
+        type: "harvest" as const,
+        playerId: owner,
+        tick: neutral.tick,
+        entityIds: [worker.id],
+        depositId: target.id,
+      };
+      expect(submitCommand(neutral, command)).toEqual({ ok: true });
+      expect(submitCommand(hostile, command)).toEqual({ ok: true });
+      advance(neutral, 3);
+      advance(hostile, 3);
+      const route = (state: GameState) => {
+        const unit = state.entities.find((e) => e.id === worker.id)!;
+        return { x: unit.x, y: unit.y, order: unit.order, path: unit.path };
+      };
+      expect(route(hostile)).toEqual(route(neutral));
+      expect(hostile.explored[owner][tileIndex(hostile, target)]).toBe(0);
+
+      hostile.explored[owner][tileIndex(hostile, target)] = 1;
+      expect(
+        validateCommand(hostile, { ...command, tick: hostile.tick }),
+      ).toEqual({
+        ok: false,
+        reason: "That deposit is in enemy territory.",
+      });
+      step(hostile, undefined, FROZEN);
+      const order = hostile.entities.find((e) => e.id === worker.id)!.order;
+      expect(order.type).toBe("harvest");
+      if (order.type === "harvest") expect(order.depositId).not.toBe(target.id);
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "player %i never loads from hidden hostile ground on arrival",
+    (owner: PlayerId) => {
+      const state = createGame();
+      state.entities = state.entities.filter(
+        (e) =>
+          e.kind === "headquarters" ||
+          (e.owner === owner && e.kind === "harvester"),
+      );
+      state.tick = 1;
+      const worker = state.entities.find(
+        (e) => e.owner === owner && e.kind === "harvester",
+      )!;
+      const target = state.map.deposits.find(
+        (d) => d.amount > 0 && state.explored[owner][tileIndex(state, d)] === 0,
+      )!;
+      setDepositOwner(state, target.id, owner === 0 ? 1 : 0);
+      worker.x = target.x;
+      worker.y = target.y;
+      worker.order = { type: "harvest", depositId: target.id };
+      worker.harvestProgress = HARVEST_TICKS - 1;
+      const before = target.amount;
+      step(state, undefined, FROZEN);
+      expect(target.amount).toBe(before);
+      expect(worker.cargo).toBe(0);
+      expect(worker.harvestProgress).toBe(0);
+      expect(state.explored[owner][tileIndex(state, target)]).toBe(1);
+      step(state, undefined, FROZEN);
+      if (worker.order.type === "harvest")
+        expect(worker.order.depositId).not.toBe(target.id);
+    },
+  );
 });

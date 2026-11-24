@@ -24,6 +24,7 @@ for (const [id, sites] of Object.entries(SUPPLY_SITES)) {
   validateSupplyCentre(sites.region, sites.centre);
 }
 export { DEFINITIONS };
+export * from "./naval";
 export {
   ANTI_TANK_DRONE_IMPACT_FRACTION,
   DRONE_INFANTRY_IMPACT,
@@ -43,6 +44,11 @@ export { validateDefinitions, validateSplash, validateTargetRules };
 export { tileCenter } from "./coordinates";
 export { createBattlefield };
 export {
+  createRandomBattlefield,
+  RANDOM_MAP_VERSION,
+  verifyRandomBattlefield,
+} from "./maps/random-map";
+export {
   TERRAIN_OPEN,
   TERRAIN_ROCK,
   TERRAIN_WATER,
@@ -50,7 +56,8 @@ export {
   TERRAIN_FOREST,
 } from "./maps/terrain";
 export { COPPER_MESA } from "./maps/copper-spring";
-export { BATTLEFIELDS, DEFAULT_BATTLEFIELD } from "./maps";
+export { BATTLEFIELDS, DEFAULT_BATTLEFIELD, isBattlefieldId } from "./maps";
+export { createAlpineSpring } from "./maps/alpine-spring";
 export * from "./maps/supply-sites";
 export {
   TERRAIN_RAMP,
@@ -59,11 +66,13 @@ export {
   ELEVATION_HIGH_GROUND,
 } from "@bac/shared";
 export * from "./rules";
+export { harvestPrice } from "./harvester-price";
 export * from "./airstrikes";
 export * from "./base-blast";
 export * from "./drones";
 export * from "./buildings";
 export * from "./healing";
+export * from "./tunnels";
 export * from "./targets";
 export * from "./splash";
 export * from "./upgrades";

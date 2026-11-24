@@ -75,12 +75,20 @@ export interface EconomyRow {
   reconnectedTick: number | null;
 }
 
+// These staged deposits/corridors cover the two original maps only.
+// Alpine Spring and generated maps need their own recovery fixtures.
+const ECONOMY_MAPS = [
+  "verdant-divide",
+  "copper-spring",
+] as const satisfies readonly BattlefieldId[];
+type EconomyMap = (typeof ECONOMY_MAPS)[number];
+
 /**
  * The contested deposit: the neutral field nearest the blue headquarters, so
  * losing it is a real loss (with a farther one, a closed deposit only sends
  * the Harvesters to a nearer field).
  */
-const CONTESTED: Record<BattlefieldId, number> = {
+const CONTESTED: Record<EconomyMap, number> = {
   "verdant-divide": 7,
   "copper-spring": 4,
 };
@@ -192,7 +200,7 @@ function order(
 
 function run(
   scenario: EconomyRow["scenario"],
-  map: BattlefieldId,
+  map: EconomyMap,
   restriction: boolean,
   maxTicks: number,
 ): EconomyRow {
@@ -349,7 +357,7 @@ export function runEconomyExperiment(
   const maxTicks = options.maxTicks ?? 12000;
   const rows: EconomyRow[] = [];
   for (const scenario of ["held-ground", "cut-off"] as const)
-    for (const map of Object.keys(BATTLEFIELDS) as BattlefieldId[])
+    for (const map of ECONOMY_MAPS)
       for (const restriction of [true, false])
         rows.push(run(scenario, map, restriction, maxTicks));
   return rows;

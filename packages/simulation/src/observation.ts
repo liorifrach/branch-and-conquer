@@ -1,8 +1,10 @@
 import type { Entity, GameState, PlayerId, Point } from "@bac/shared";
 import { isBuilding, tileOf, footprintCovers } from "./buildings/occupancy";
-import { FOOTPRINT } from "@bac/content";
+import { DEFINITIONS, FOOTPRINT } from "@bac/content";
+import { battleDistance } from "./layers";
 import { isExplored } from "./systems/vision";
 import { inBuildArea } from "./buildings/placement";
+import { isCamouflaged } from "./systems/camouflage";
 
 /** The `entityId` of an observed event whose source is on unexplored ground. */
 export const HIDDEN_SOURCE = 0;
@@ -40,6 +42,22 @@ export function canObserve(
   entity: Entity,
 ): boolean {
   if (entity.owner === player) return true;
+  // A camouflaged enemy is hidden even on explored ground (#321).
+  if (isCamouflaged(state, entity)) return false;
+  if (entity.tunnel)
+    return state.entities.some(
+      (own) =>
+        own.owner === player &&
+        own.health > 0 &&
+        !!own.tunnel &&
+        battleDistance(own, entity) <= DEFINITIONS[own.kind].vision,
+    );
+  if (entity.kind === "tunnel-entrance") {
+    const connection = state.tunnels.find((t) =>
+      t.entrances.includes(entity.id),
+    );
+    if (connection && knownTunnel(state, player, connection)) return true;
+  }
   if (!isBuilding(entity)) return pointExplored(state, player, entity);
   const { tileX, tileY } = tileOf(entity),
     half = FOOTPRINT[entity.kind];
@@ -48,6 +66,19 @@ export function canObserve(
       if (footprintCovers(entity, x, y) && isExplored(state, player, x, y))
         return true;
   return false;
+}
+
+/** Discovering either entrance reveals the shared connection and its paired exit. */
+function knownTunnel(
+  state: Readonly<GameState>,
+  player: PlayerId,
+  t: GameState["tunnels"][number],
+): boolean {
+  return (
+    t.owner === player ||
+    pointExplored(state, player, t.route[0]!) ||
+    pointExplored(state, player, t.route.at(-1)!)
+  );
 }
 
 /**
@@ -90,6 +121,7 @@ export function observe(
     lost: 0,
     produced: 0,
     nextBuildTick: 0,
+    camouflage: 0,
     upgrades: {},
     // The other player's drone stock is as private as their credits.
     drones: 0,
@@ -99,21 +131,90 @@ export function observe(
     player === 0 ? [state.players[0], hidden] : [hidden, state.players[1]];
   const explored: GameState["explored"] =
     player === 0 ? [state.explored[0], []] : [[], state.explored[1]];
+  // The other side's events that involve one of its camouflaged units, by
+  // id (a Medic healing one, say), would give it away, so they are left out
+  // for as long as it stays hidden, wherever it has moved since (#321). A
+  // heal from an older snapshot has no healed id: it is matched by position.
+  const camouflaged = state.entities.filter(
+    (e) => e.owner !== player && isCamouflaged(state, e),
+  );
+  const hiddenIds = new Set(camouflaged.map((e) => e.id));
+  const atCamouflaged = (point: Point) =>
+    camouflaged.some((e) => e.x === point.x && e.y === point.y);
+  const concealed = (e: GameState["events"][number]) =>
+    hiddenIds.has(e.entityId) ||
+    (e.healedId !== undefined
+      ? hiddenIds.has(e.healedId)
+      : e.type === "heal" && (atCamouflaged(e.from) || atCamouflaged(e.to)));
   const seen = (point: Point) => pointExplored(state, player, point);
-  const entities = state.entities.filter((e) => canObserve(state, player, e));
+  const car = state.cableCar;
+  const journey = car?.journey;
+  const entities = state.entities
+    .filter((e) => canObserve(state, player, e))
+    .map((e) => {
+      let visible = e;
+      // Own units remember who shot them; keep that id only while the
+      // attacker itself is observable, so it reveals nothing hidden.
+      if (e.lastAttackerId !== null) {
+        const attacker = state.entities.find((a) => a.id === e.lastAttackerId);
+        if (!attacker || !canObserve(state, player, attacker))
+          visible = { ...visible, lastAttackerId: null, lastAttackedTick: -1 };
+      }
+      // A formation's private plan can identify members still in the shroud.
+      if (e.owner !== player && e.passageMove) {
+        visible = { ...visible };
+        delete visible.passageMove;
+      }
+      return visible;
+    });
   return {
     ...state,
     map: {
       ...state.map,
       deposits: state.map.deposits.filter(seen),
     },
+    ...(car && journey
+      ? {
+          cableCar: {
+            ...car,
+            journey: {
+              ...journey,
+              passengers: journey.passengers.filter(
+                (unit) => unit.owner === player,
+              ),
+            },
+          },
+        }
+      : {}),
     entities,
+    tunnels: state.tunnels.filter((t) => knownTunnel(state, player, t)),
     mines: state.mines.filter(
       (m) => m.owner === player || inBuildArea(state, player, m.tileX, m.tileY),
+    ),
+    trenches: state.trenches.filter(
+      (t) => t.owner === player || isExplored(state, player, t.tileX, t.tileY),
     ),
     commands: state.commands.filter((c) => c.playerId === player),
     events: state.events.flatMap((e) => {
       if (e.owner === player) return [e];
+      if (concealed(e)) return [];
+      // Which unit the other side healed is kept only while the player can
+      // observe that unit, as for a remembered attacker, so no hidden unit's
+      // id is given away.
+      if (e.healedId !== undefined) {
+        const healed = state.entities.find((u) => u.id === e.healedId);
+        if (!healed || !canObserve(state, player, healed)) {
+          e = { ...e };
+          delete e.healedId;
+        }
+      }
+      if (e.tunnelId !== undefined) {
+        const source = state.entities.find((unit) => unit.id === e.entityId);
+        return source?.tunnel?.id === e.tunnelId &&
+          canObserve(state, player, source)
+          ? [e]
+          : [];
+      }
       const from = seen(e.from),
         to = seen(e.to);
       if (from && to) return [e];
@@ -132,6 +233,7 @@ export function observe(
     airstrikes: state.airstrikes.filter(
       (a) => a.owner === player || isExplored(state, player, a.tileX, a.tileY),
     ),
+    wrecks: state.wrecks.filter((w) => w.owner === player || seen(w)),
     // Strike drones (#159): your own always; an enemy drone while it flies
     // over explored ground or is aimed at an explored tile, so the warning
     // marker reaches a defender who has seen that ground. Its launching

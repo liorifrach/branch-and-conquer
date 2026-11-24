@@ -7,6 +7,7 @@ import { move } from "./movement";
 import { updateCombatUnit } from "./combat";
 import { updateInterceptor } from "./interceptor";
 import { updateDefense } from "./defense";
+import { approachCableCar } from "./cable-car";
 import { updateBulldozer } from "./clearing";
 function updateHarvester(
   state: GameState,
@@ -20,7 +21,9 @@ function updateHarvester(
     entity.order.type === "move" ||
     entity.order.type === "attack-move"
   ) {
-    const result = move(state, entity, entity.order.destination);
+    const result = move(state, entity, entity.order.destination, {
+      settleInCrowd: true,
+    });
     if (result === "arrived" || result === "unreachable")
       advanceMoveOrder(entity);
   }
@@ -54,6 +57,8 @@ export function updateUnit(
   observer?: DamageObserver,
   territory?: TerritoryRules,
 ): void {
+  if (entity.order.type === "board-cable-car")
+    return approachCableCar(state, entity);
   // Only the harvester behaviour reads the territory rules (#365).
   behaviors[DEFINITIONS[entity.kind].behavior](
     state,

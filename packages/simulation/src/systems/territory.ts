@@ -2,7 +2,7 @@ import {
   TILE,
   type GameState,
   type PlayerId,
-  type Point,
+  type ResourceDeposit,
   type TerritoryState,
 } from "@bac/shared";
 import {
@@ -14,6 +14,8 @@ import {
 import { headquarters } from "../entities";
 import { tileOf } from "../buildings/occupancy";
 import { captureBuildings } from "./capture";
+import { isExplored } from "./vision";
+import { isCamouflaged } from "./camouflage";
 
 /** Each player's headquarters tile, or undefined when either is missing. */
 function hqTiles(
@@ -152,7 +154,17 @@ function presence(
   ];
   for (const entity of state.entities) {
     const source = rules.presence[entity.kind];
-    if (!source || entity.health <= 0 || entity.construction > 0) continue;
+    // Underground troops cannot see or influence the surface (#217/#365).
+    // A camouflaged unit takes no ground either: the enemy sees capture
+    // progress on explored tiles, which would show where it stands (#321).
+    if (
+      !source ||
+      entity.health <= 0 ||
+      entity.construction > 0 ||
+      entity.tunnel ||
+      isCamouflaged(state, entity)
+    )
+      continue;
     const reach = source.radiusTiles * TILE,
       limit = reach * reach;
     const left = Math.max(0, Math.floor((entity.x - reach) / TILE)),
@@ -245,16 +257,32 @@ export function updateTerritory(
 export function depositOpenTo(
   state: Readonly<GameState>,
   owner: PlayerId,
-  deposit: Readonly<Point>,
+  deposit: Readonly<ResourceDeposit>,
   rules: TerritoryRules = TERRITORY,
 ): boolean {
-  if (!rules.restrictEnemyDeposits) return true;
+  // Salvage is a contested dropped load, collected only by an explicit order.
+  if (deposit.salvage || !rules.restrictEnemyDeposits) return true;
   const holder = territoryOwner(
     state,
     Math.floor(deposit.x / TILE),
     Math.floor(deposit.y / TILE),
   );
   return holder === null || holder === owner;
+}
+
+/** Plan and admit orders from permanent exploration, not hidden ownership. */
+export function depositKnownOpenTo(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+  deposit: Readonly<ResourceDeposit>,
+  rules: TerritoryRules = TERRITORY,
+): boolean {
+  const x = Math.floor(deposit.x / TILE),
+    y = Math.floor(deposit.y / TILE);
+  return (
+    !isExplored(state, owner, x, y) ||
+    depositOpenTo(state, owner, deposit, rules)
+  );
 }
 
 /**

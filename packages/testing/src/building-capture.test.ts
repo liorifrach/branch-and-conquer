@@ -29,6 +29,7 @@ import {
   farTile,
   stageFlip,
 } from "./building-capture-helpers";
+import { entrant, tunnelGame } from "./tunnel-fixtures";
 
 /**
  * Building capture (#365 phase 2): a building whose centre tile flips to the
@@ -100,12 +101,87 @@ describe("building capture", () => {
     updateTerritory(state);
     expect(turret.owner).toBe(0);
   });
+
+  it.each([0, 1] as const)(
+    "player %i keeps both ends of a paid shared tunnel when ground flips",
+    (owner) => {
+      for (const ready of [false, true]) {
+        const game = tunnelGame(owner, ready);
+        const { s, t, end } = game;
+        const previousCredits = s.players[owner].credits;
+        const entrances = t.entrances.map((id) =>
+          s.entities.find((e) => e.id === id)!,
+        );
+        stageFlip(s, { x: end.tileX, y: end.tileY }, owner === 0 ? 1 : 0);
+        updateTerritory(s);
+        expect(territoryOwner(s, end.tileX, end.tileY)).toBe(
+          owner === 0 ? 1 : 0,
+        );
+        expect(s.tunnels).toHaveLength(1);
+        expect(s.tunnels[0]!.owner).toBe(owner);
+        expect(
+          t.entrances.map((id) => s.entities.find((e) => e.id === id)),
+        ).toEqual(entrances);
+        expect(entrances.map((e) => e.owner)).toEqual([owner, owner]);
+        expect(s.players[owner].credits).toBe(previousCredits);
+        if (ready) {
+          s.entities = s.entities.filter((e) => e.kind !== "tank");
+          const traveller = entrant(game, owner === 0 ? 1 : 0, 0);
+          expect(submitCommand(s, traveller.command)).toEqual({ ok: true });
+          for (let tick = 0; tick < 140; tick++) step(s);
+          expect(traveller.unit.tunnel).toBeUndefined();
+          expect(
+            Math.hypot(
+              traveller.unit.x - tileCenter(end.tileX, end.tileY).x,
+              traveller.unit.y - tileCenter(end.tileX, end.tileY).y,
+            ),
+          ).toBeLessThanOrEqual(1000);
+        }
+      }
+    },
+  );
+
+  it("captures a completed Refinery and reroutes cargo by depot owner", () => {
+    const state = battlefield();
+    const tile = farTile(state);
+    const refinery = buildingOn(state, "refinery", 0, tile);
+    stageFlip(state, tile, 1);
+    updateTerritory(state);
+    expect(refinery.owner).toBe(1);
+    state.entities = state.entities.filter(
+      (e) => e.kind === "headquarters" || e === refinery,
+    );
+    const blue = spawnEntity(
+      state,
+      "harvester",
+      0,
+      tileCenter(tile.x + 2, tile.y),
+    );
+    const red = spawnEntity(
+      state,
+      "harvester",
+      1,
+      tileCenter(tile.x - 2, tile.y),
+    );
+    for (const worker of [blue, red]) {
+      worker.cargo = 100;
+      worker.order = { type: "harvest", depositId: null };
+    }
+    step(state);
+    expect(blue.order.type).toBe("harvest");
+    expect(red.order.type).toBe("harvest");
+    if (blue.order.type === "harvest" && red.order.type === "harvest") {
+      expect(blue.order.delivery?.buildingId).not.toBe(refinery.id);
+      expect(red.order.delivery?.buildingId).toBe(refinery.id);
+    }
+  });
 });
 
 describe("a captured port", () => {
   const queued = (id: number, remaining: number) => ({
     id,
     kind: "gunboat" as const,
+    price: DEFINITIONS.gunboat.cost,
     total: DEFINITIONS.gunboat.buildTicks,
     remaining,
   });
@@ -403,6 +479,7 @@ describe("commands the previous owner had queued", () => {
       {
         id: 1,
         kind: "gunboat",
+        price: DEFINITIONS.gunboat.cost,
         total: DEFINITIONS.gunboat.buildTicks,
         remaining: 100,
       },
