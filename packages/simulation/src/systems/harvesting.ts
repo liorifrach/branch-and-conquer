@@ -1,5 +1,7 @@
 import type { Entity, GameState } from "@bac/shared";
 import {
+  TERRITORY,
+  type TerritoryRules,
   cargoCapacity,
   crystalCreditValue,
   depositTierOf,
@@ -12,6 +14,7 @@ import { setOrder } from "../orders";
 import { distance } from "../geometry";
 import { move } from "./movement";
 import { deliverCargo } from "./crystal-delivery";
+import { depositKnownOpenTo, depositOpenTo } from "./territory";
 
 /**
  * Credit value of the crystals currently carried by `entity`.
@@ -23,7 +26,11 @@ export function carriedCreditValue(
   return entity.cargoValue ?? entity.cargo;
 }
 
-export function harvesting(state: GameState, entity: Entity): void {
+export function harvesting(
+  state: GameState,
+  entity: Entity,
+  territory: TerritoryRules = TERRITORY,
+): void {
   const order = entity.order;
   if (order.type !== "harvest" && order.type !== "return-cargo") return;
   if (order.type === "return-cargo") {
@@ -38,13 +45,17 @@ export function harvesting(state: GameState, entity: Entity): void {
     setOrder(entity, { type: "harvest", depositId: order.depositId });
     return;
   }
+  // Unseen ownership cannot steer a remote route. Once explored, avoid enemy
+  // ground; the real pickup rule below still applies before discovery.
+  const open = (d: (typeof state.map.deposits)[number]) =>
+    d.amount > 0 && depositKnownOpenTo(state, entity.owner, d, territory);
   let deposit = state.map.deposits.find(
-    (d) => d.id === order.depositId && d.amount > 0,
+    (d) => d.id === order.depositId && open(d),
   );
   if (!deposit) {
     // Salvage piles are only collected on an explicit order.
     deposit = state.map.deposits
-      .filter((d) => d.amount > 0 && !d.salvage)
+      .filter((d) => !d.salvage && open(d))
       .sort(
         (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
       )[0];
@@ -58,6 +69,10 @@ export function harvesting(state: GameState, entity: Entity): void {
   if (!deposit) return;
   if (distance(entity, deposit) <= 1000) {
     entity.path = [];
+    if (!depositOpenTo(state, entity.owner, deposit, territory)) {
+      entity.harvestProgress = 0;
+      return;
+    }
     entity.harvestProgress++;
     if (entity.harvestProgress >= HARVEST_TICKS) {
       const amount = Math.min(

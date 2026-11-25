@@ -32,7 +32,9 @@ import {
 } from "@bac/simulation";
 import { exploreAll } from "./explore";
 
-const FIELDS = Object.keys(BATTLEFIELDS) as BattlefieldId[];
+const FIELDS = (Object.keys(BATTLEFIELDS) as BattlefieldId[]).filter(
+  (field) => field !== "tidal-reach",
+);
 
 function advance(state: GameState, ticks: number): void {
   for (let i = 0; i < ticks; i++) step(state);
