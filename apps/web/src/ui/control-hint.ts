@@ -6,6 +6,7 @@ import { targetingClearObstacle } from "../input/clearing";
 import { settings, updateSettings } from "../settings";
 import { targetingDrone } from "../input/drone";
 import { lineDeployPhase } from "../input/line-deploy";
+import { planningRecon, reconWaypoints } from "../input/recon";
 import { $ } from "./dom";
 import { placingTunnel } from "../input/tunnels";
 
@@ -47,6 +48,10 @@ function nextAction(
   if (airstrike) return "Click the center of the airstrike. Esc cancels.";
   if (targetingDrone())
     return "Click explored ground to target the strike drone. Esc cancels.";
+  if (planningRecon())
+    return reconWaypoints().length < 2
+      ? "Click 2–4 waypoints for the recon drone. Esc cancels."
+      : "Click another waypoint or press Enter to launch. Esc cancels.";
   if (placement === "port")
     return "Click open ground on a river bank to build the Port. Esc cancels.";
   if (placement)

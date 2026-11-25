@@ -45,6 +45,7 @@ export {
   droneBlastCanHit,
   dronesReady,
 } from "./systems/drones";
+export { reconAvailability, reconSees, validRoute } from "./systems/recon";
 export {
   resolveSupplyDrops,
   restoreSupplyDrop,

@@ -75,6 +75,8 @@ export function produceUnits(kind: UnitKind, requested: number): number {
         : targetCount > 1
           ? `Queued ${label}.`
           : "Order acknowledged.";
+  } else if (stopReason) {
+    sound("error");
   }
   return queued;
 }

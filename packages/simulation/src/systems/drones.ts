@@ -172,8 +172,11 @@ export function droneBlastCanHit(
   );
 }
 
-/** Whether `entity` can shoot drones down right now. */
-function interceptor(state: GameState, entity: Entity): boolean {
+/**
+ * Whether `entity` can shoot a drone down right now: strike drones here,
+ * recon drones in recon.ts.
+ */
+export function interceptor(state: GameState, entity: Entity): boolean {
   const definition = DEFINITIONS[entity.kind];
   return (
     entity.health > 0 &&

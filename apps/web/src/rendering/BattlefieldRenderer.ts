@@ -16,6 +16,8 @@ import { SalvageRenderer } from "./salvage";
 import { drawAirstrikes } from "./airstrikes";
 import { drawBaseBlasts } from "./base-blast";
 import { DroneSprites } from "./drones";
+import { ReconSprites } from "./recons";
+import { planningRecon } from "../input/recon";
 import { TerrainRenderer } from "./TerrainRenderer";
 import { AlpineTransit } from "./AlpineTransit";
 import { ShroudRenderer } from "./ShroudRenderer";
@@ -56,6 +58,7 @@ export class BattlefieldRenderer {
   private readonly smoke = new SmokeTracker();
   private readonly rally = new RallyRenderer();
   private readonly drones: DroneSprites;
+  private readonly recons: ReconSprites;
   private readonly scenery: SceneryRenderer;
   private readonly salvage: SalvageRenderer;
   constructor(private readonly scene: Phaser.Scene) {
@@ -84,6 +87,7 @@ export class BattlefieldRenderer {
     this.health = new HealthOverlay(scene);
     this.salvage = new SalvageRenderer(scene);
     this.drones = new DroneSprites(scene);
+    this.recons = new ReconSprites(scene);
     const stop = onSettingsChange((next) => {
       if (next.terrainStyle === this.terrainStyle) return;
       this.terrainStyle = next.terrainStyle;
@@ -176,6 +180,7 @@ export class BattlefieldRenderer {
             !!placing ||
             targetingAirstrike() ||
             targetingDrone() ||
+            planningRecon() ||
             trenching !== undefined,
           position: (e) => {
             const previous = previousPositions.get(e.id) ?? e;
@@ -190,7 +195,11 @@ export class BattlefieldRenderer {
     drawEnemyHoverRing(
       g,
       enemyHoverRangeRing(feedback.hoveredEnemy(), {
-        hidden: !!placing || targetingAirstrike() || targetingDrone(),
+        hidden:
+          !!placing ||
+          targetingAirstrike() ||
+          targetingDrone() ||
+          planningRecon(),
         position: (e) => {
           const previous = previousPositions.get(e.id) ?? e;
           return {
@@ -248,6 +257,7 @@ export class BattlefieldRenderer {
       window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     );
     this.drones.render(g, state, interpolation);
+    this.recons.render(g, state, interpolation);
   }
   private rebuildTerrain(): void {
     this.ground.destroy();
@@ -265,6 +275,7 @@ export class BattlefieldRenderer {
   reset(): void {
     this.entities.reset();
     this.drones.reset();
+    this.recons.reset();
     this.shroud.reset();
     this.territory.reset();
     this.health.reset();
