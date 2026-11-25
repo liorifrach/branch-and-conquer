@@ -15,9 +15,12 @@ import {
 } from "@bac/simulation";
 import { updateBuildButtons } from "./build-buttons";
 import { updateDroneButton } from "./drone-button";
+import { updateReconButton } from "./recon-button";
 import { updateSellButton } from "./sell-button";
+import { updateUnitUpgradeButtons } from "./unit-upgrade-button";
 import { updateBaseBlastButton } from "./base-blast-button";
 import { updateReturnCargoButton } from "./return-cargo-button";
+import { updateCamouflageButton } from "./camouflage-button";
 import { updateClearObstacleButton } from "./clear-obstacle-button";
 import { placingBuilding } from "../input/building";
 import { targetingAirstrike } from "../input/airstrike";
@@ -28,6 +31,7 @@ import { $ } from "./dom";
 import { drawPortrait } from "../art/portraits";
 import { updateControlHint } from "./control-hint";
 import { updateResearchButton } from "./research-button";
+import { updateScanButton } from "./scan-button";
 import { updateDamageStat } from "./selection-damage";
 import { updateClassesStat } from "./selection-classes";
 export class SelectionPanel {
@@ -189,6 +193,7 @@ export class SelectionPanel {
     const targeting = targetingAirstrike();
     const placement = placingBuilding();
     updateControlHint(selected, targeting, placement);
+    updateScanButton(selected);
     updateResearchButton(selected);
     updateDamageStat(selected);
     updateClassesStat(selected);
@@ -208,19 +213,24 @@ export class SelectionPanel {
     }
     updateBaseBlastButton(selected);
     updateDroneButton(selected);
+    updateReconButton(selected);
     updateBuildButtons(selected);
     updateSellButton(selected);
+    updateUnitUpgradeButtons(selected);
     updateReturnCargoButton(selected);
+    updateCamouflageButton(selected);
     updateClearObstacleButton(selected);
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
+    const hasCombatUnit = selected.some(
+      (e) =>
+        !e.tunnel && isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
+    );
+    // The units that armed attack move are gone (#450): disarm as Esc would,
+    // so the next click selects instead of issuing an order to nobody.
+    if (!hasCombatUnit) view.attackMode = false;
     $<HTMLButtonElement>("attack-move").disabled =
-      !selected.some(
-        (e) =>
-          !e.tunnel && isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
-      ) ||
-      view.paused ||
-      !view.started;
+      !hasCombatUnit || view.paused || !view.started;
     $<HTMLButtonElement>("stop").disabled =
       !selected.some((e) => !e.tunnel && isUnit(e)) ||
       view.paused ||
@@ -228,10 +238,7 @@ export class SelectionPanel {
     $("attack-move").classList.toggle("active", view.attackMode);
     const patrol = $<HTMLButtonElement>("patrol");
     patrol.disabled =
-      !selected.some(
-        (e) =>
-          !e.tunnel && isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
-      ) ||
+      !hasCombatUnit ||
       !view.started ||
       view.paused ||
       view.state.outcome !== "playing";

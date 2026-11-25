@@ -7,6 +7,7 @@ import {
 } from "@bac/shared";
 import {
   BATTLEFIELDS,
+  NAVAL_BATTLEFIELD,
   DEFINITIONS,
   OPENINGS,
   OPENING_BUDGET,
@@ -25,7 +26,9 @@ import { recordOf } from "../../../apps/web/src/records";
 
 describe("equal-budget Skirmish openings", () => {
   for (const opening of OPENING_KINDS) {
-    for (const map of Object.keys(BATTLEFIELDS) as BattlefieldId[]) {
+    for (const map of Object.keys(BATTLEFIELDS).filter(
+      (map) => map !== NAVAL_BATTLEFIELD,
+    ) as BattlefieldId[]) {
       it(`${opening} deploys legal mirrored rosters on ${map}`, () => {
         for (const seed of [1, 2026, 428]) {
           const state = createGame(seed, map, "skirmish", "normal", opening);
@@ -142,6 +145,27 @@ describe("equal-budget Skirmish openings", () => {
     for (const opening of [null, 42, "unknown", "economy"]) {
       const snapshot = { ...state, opening };
       expect(() => restore(JSON.stringify(snapshot))).toThrow("opening");
+    }
+  });
+
+  it("keeps Naval's ordinary roster and rejects alternative opening metadata", () => {
+    const state = createGame(2026, NAVAL_BATTLEFIELD, "naval");
+    expect(state.opening).toBeUndefined();
+    expect(
+      state.entities
+        .filter(
+          (entity) => entity.owner === 0 && entity.kind !== "headquarters",
+        )
+        .map((entity) => entity.kind),
+    ).toEqual(OPENINGS.standard.units);
+    expect(hashState(restore(serialize(state)))).toBe(hashState(state));
+    for (const opening of ["economy", "armored-defense"] as const) {
+      expect(() =>
+        createGame(2026, NAVAL_BATTLEFIELD, "naval", "normal", opening),
+      ).toThrow("Skirmish");
+      expect(() => restore(JSON.stringify({ ...state, opening }))).toThrow(
+        "opening",
+      );
     }
   });
 
