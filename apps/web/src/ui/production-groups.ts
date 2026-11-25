@@ -1,5 +1,11 @@
 import type { UnitDefinition, UnitKind } from "@bac/shared";
-import { DEFINITIONS, HEALERS, UNIT_KINDS, VEHICLE_KINDS } from "@bac/content";
+import {
+  DEFINITIONS,
+  HEALERS,
+  UNIT_KINDS,
+  VEHICLE_KINDS,
+  isInfantry,
+} from "@bac/content";
 
 export type ProductionGroupId = "infantry" | "vehicles" | "support" | "ships";
 
@@ -28,8 +34,11 @@ export function productionGroupOf(
   // Ships are trained at a port, so they have their own group.
   if (definition.domain === "water") return "ships";
   if (definition.behavior === "harvest" || kind in HEALERS) return "support";
-  // The RPG uses cannon damage, but its carrier is infantry, not a vehicle.
-  if (kind === "rpg-soldier") return "infantry";
+  // Foot soldiers are Infantry by role, whatever their weapon: the RPG
+  // Soldier's rockets are a cannon weapon for armor damage (#556).
+  // Healers are caught above, so the Medic (also infantry) stays in
+  // Support; keep this check after that one.
+  if (isInfantry(kind)) return "infantry";
   if (
     definition.layer === "air" ||
     definition.armor === "heavy" ||

@@ -32,12 +32,16 @@ test("Naval Warfare native economy, ship controls, actual finish and mode lifecy
   const naval = page.locator("#mode-naval");
   await expect(naval).toBeEnabled();
   await expect(naval).toBeInViewport();
+  await page.getByRole("radio", { name: /^Economy/ }).check();
   await naval.click();
   await expect(page.locator("#change-map")).toBeHidden();
   await expect(page.locator("#fixed-map-notice")).toBeVisible();
   await expect(page.locator("#selected-map-name")).toHaveText("Tidal Reach");
   await page.screenshot({ path: info.outputPath("naval-menu.png") });
   await page.locator("#start").click();
+  expect(
+    (await page.evaluate(() => window.__BAC__!.snapshot().state)).opening,
+  ).toBeUndefined();
   await expect(page.locator("#operation-mode")).toHaveText("NAVAL WARFARE");
   await expect(page.locator("#operation-map")).toHaveText("TIDAL REACH");
   await expect(page.locator("#objective-detail")).toContainText(
@@ -142,6 +146,7 @@ test("Naval Warfare native economy, ship controls, actual finish and mode lifecy
   await page.getByRole("button", { name: "Play again" }).click();
   const restarted = await page.evaluate(() => window.__BAC__!.snapshot().state);
   expect(restarted.mode).toBe("naval");
+  expect(restarted.opening).toBeUndefined();
   expect(restarted.map.id).toBe("tidal-reach");
   expect(restarted.players[0].produced).toBe(0);
   await page.getByRole("button", { name: /^Pause/ }).click();

@@ -12,6 +12,7 @@ import { bindFullscreen, fullscreenButton } from "./fullscreen";
 import { openPausingDialog } from "./settings-dialog";
 import { bindAlmanac } from "./almanac";
 import { startScreenBrand } from "./brand-logo";
+import { skirmishOpenings, chosenOpening } from "./skirmish-openings";
 import { bindSavedGame, refreshContinue } from "./saved-game-ui";
 import { mapPreviewCardMarkup, syncMapPreviewCard } from "./map-preview-card";
 import {
@@ -53,6 +54,7 @@ export function mainMenu(): string {
       <div class="start-columns">
         <div class="start-battlefield-col">
           ${mapPreviewCardMarkup()}
+          ${skirmishOpenings()}
         </div>
         <div class="start-setup-col">
           <div id="continue-banner" class="continue-banner" hidden>
@@ -107,6 +109,9 @@ export function bindMainMenu(battle: BattleScene): void {
   const selectedMapCard = $("selected-map-card");
   const difficultySection = $("difficulty-section");
   const difficultyHint = $("difficulty-hint");
+  document
+    .querySelector(".skirmish-openings")!
+    .addEventListener("keydown", (event) => event.stopPropagation());
   const difficultyButtons = document.querySelectorAll<HTMLButtonElement>(
     "button[data-difficulty]",
   );
@@ -207,9 +212,19 @@ export function bindMainMenu(battle: BattleScene): void {
       const seed = parseMapSeed(seedInput.value) ?? setup.seed;
       setup.setSeed(seed);
       seedInput.value = String(seed);
-      battle.start("random", setup.mode, seed);
+      battle.start(
+        "random",
+        setup.mode,
+        seed,
+        setup.mode === "skirmish" ? chosenOpening() : "standard",
+      );
     } else {
-      battle.start(setup.battlefield, setup.mode);
+      battle.start(
+        setup.battlefield,
+        setup.mode,
+        undefined,
+        setup.mode === "skirmish" ? chosenOpening() : "standard",
+      );
     }
   });
 
