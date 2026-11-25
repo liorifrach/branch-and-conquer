@@ -20,7 +20,9 @@ import {
   DEFINITIONS,
   airstrikeDuration,
   HARVESTER_PRICE_STEP,
+  crystalCreditValue,
   isBattlefieldId,
+  isDepositTier,
   isHarvester,
   isUnitKind,
   POPULATION_LIMIT,
@@ -183,6 +185,26 @@ export function restore(snapshot: string): GameState {
       (state.map.generatorVersion as number) < 1)
   )
     throw new Error("Invalid map generator version in snapshot");
+  for (const deposit of state.map.deposits) {
+    if (
+      deposit &&
+      typeof deposit === "object" &&
+      Object.hasOwn(deposit, "tier") &&
+      deposit.tier !== undefined &&
+      !isDepositTier(deposit.tier)
+    )
+      throw new Error("Invalid deposit tier in snapshot");
+    if (
+      deposit &&
+      typeof deposit === "object" &&
+      Object.hasOwn(deposit, "creditValue") &&
+      deposit.creditValue !== undefined &&
+      (!Number.isSafeInteger(deposit.creditValue) ||
+        deposit.creditValue < deposit.amount ||
+        deposit.creditValue > crystalCreditValue(deposit.amount, "rich"))
+    )
+      throw new Error("Invalid salvage credit value in snapshot");
+  }
   // Version 1 snapshots made before opponent difficulty existed default to Normal.
   // A present value must be a valid difficulty; anything else is corrupt.
   if (!Object.hasOwn(state, "difficulty"))
@@ -405,6 +427,29 @@ export function restore(snapshot: string): GameState {
     else if (
       !Number.isSafeInteger(entity.clearProgress) ||
       entity.clearProgress < 0
+    )
+      throw new Error("Unsupported or invalid snapshot");
+    // Older snapshots omit `cargoValue` (defaulting to `cargo` at 1:1).
+    // A present value must be a valid integer between standard and rich yield.
+    if (
+      Object.hasOwn(entity, "cargoValue") &&
+      entity.cargoValue !== undefined &&
+      (!Number.isSafeInteger(entity.cargoValue) ||
+        entity.cargoValue < entity.cargo ||
+        entity.cargoValue > crystalCreditValue(entity.cargo, "rich"))
+    )
+      throw new Error("Unsupported or invalid snapshot");
+    if (
+      Object.hasOwn(entity, "guardPost") &&
+      entity.guardPost !== undefined &&
+      (!entity.guardPost ||
+        typeof entity.guardPost !== "object" ||
+        !Number.isSafeInteger(entity.guardPost.x) ||
+        entity.guardPost.x < 0 ||
+        entity.guardPost.x > state.map.width * TILE ||
+        !Number.isSafeInteger(entity.guardPost.y) ||
+        entity.guardPost.y < 0 ||
+        entity.guardPost.y > state.map.height * TILE)
     )
       throw new Error("Unsupported or invalid snapshot");
   }
