@@ -123,3 +123,37 @@ export function updateUav(
   if (fly(state, entity, circlePoint(state, uav.loiter, uav.loiterStep)))
     uav.loiterStep = (uav.loiterStep + 1) % LOITER_POINTS.length;
 }
+
+/**
+ * Whether a restored entity's UAV state is one the game can produce: only
+ * a UAV has it; munitions within its load; a loiter point on the
+ * battlefield; a step on the circle; a rearm only while returning, from
+ * now to one full rearm from now.
+ */
+export function uavStateValid(state: GameState, entity: Entity): boolean {
+  const load = DEFINITIONS[entity.kind].munitions;
+  const uav = entity.uav;
+  if (!load) return uav === undefined;
+  if (!uav || typeof uav !== "object") return false;
+  const int = (value: unknown, min: number, max: number) =>
+    typeof value === "number" &&
+    Number.isSafeInteger(value) &&
+    value >= min &&
+    value <= max;
+  const loiter = uav.loiter;
+  return (
+    Object.keys(uav).length === 5 &&
+    int(uav.munitions, 0, load.load) &&
+    (loiter === null ||
+      (typeof loiter === "object" &&
+        int(loiter.x, 0, state.map.width * TILE - 1) &&
+        int(loiter.y, 0, state.map.height * TILE - 1) &&
+        Object.keys(loiter).length === 2)) &&
+    int(uav.loiterStep, 0, LOITER_POINTS.length - 1) &&
+    typeof uav.returning === "boolean" &&
+    (uav.rearmUntil === null ||
+      // A rearm completes on its tick, so one in the past never exists.
+      (uav.returning &&
+        int(uav.rearmUntil, state.tick, state.tick + load.rearmTicks)))
+  );
+}

@@ -14,6 +14,8 @@ import {
   hashState,
   headquarters,
   orderTargetCheck,
+  restore,
+  serialize,
   spawnEntity,
   step,
   submitCommand,
@@ -349,5 +351,70 @@ describe("sending a UAV home early (#589)", () => {
     expect(uav.uav).toMatchObject({ returning: false, munitions: 9 });
     for (let i = 0; i < 600 && uav.order.type === "move"; i++) step(state);
     expect(uav.uav!.loiter).toEqual(point);
+  });
+});
+
+describe("a UAV in a snapshot (#589)", () => {
+  type Stage = "firing" | "flying home" | "rearming";
+  const reached: Record<Stage, (uav: Entity["uav"] & object) => boolean> = {
+    firing: (u) => u.munitions > 0 && u.munitions < LOAD.load,
+    "flying home": (u) => u.returning && u.rearmUntil === null,
+    rearming: (u) => u.rearmUntil !== null,
+  };
+
+  /** Blue's UAV firing at red's headquarters, stepped until `stage`. */
+  function midway(stage: Stage): GameState {
+    const state = battlefield();
+    const uav = place(state, "uav", 0, 30, 24);
+    uav.uav!.loiter = tileCenter(30, 24);
+    const hq = headquarters(state, 1)!;
+    hq.health = hq.maxHealth = 100000;
+    order(state, uav, { type: "attack", targetId: hq.id });
+    for (let i = 0; i < 5000 && !reached[stage](uav.uav!); i++) step(state);
+    expect(reached[stage](uav.uav!), stage).toBe(true);
+    return state;
+  }
+
+  it.each(["firing", "flying home", "rearming"] as const)(
+    "continues identically from a snapshot taken while %s",
+    (stage) => {
+      const state = midway(stage);
+      const copy = restore(serialize(state));
+      expect(hashState(copy)).toBe(hashState(state));
+      run(state, 800);
+      run(copy, 800);
+      expect(hashState(copy)).toBe(hashState(state));
+    },
+  );
+
+  it("refuses a UAV state the game cannot produce", () => {
+    const text = serialize(midway("rearming"));
+    const edited = (edit: (uav: Record<string, unknown>) => void) => {
+      const snapshot = JSON.parse(text);
+      const entity = snapshot.entities.find(
+        (e: { kind: string }) => e.kind === "uav",
+      );
+      edit(entity.uav);
+      return () => restore(JSON.stringify(snapshot));
+    };
+    expect(edited(() => {})).not.toThrow();
+    for (const edit of [
+      (u: Record<string, unknown>) => (u.munitions = LOAD.load + 1),
+      (u: Record<string, unknown>) => (u.munitions = -1),
+      (u: Record<string, unknown>) => (u.loiterStep = 12),
+      (u: Record<string, unknown>) => (u.loiter = { x: -1, y: 0 }),
+      (u: Record<string, unknown>) => (u.returning = "yes"),
+      (u: Record<string, unknown>) => (u.rearmUntil = 5),
+      (u: Record<string, unknown>) => (u.extra = 1),
+    ])
+      expect(edited(edit)).toThrow("Unsupported or invalid snapshot");
+    // A UAV state on another kind is refused too.
+    const snapshot = JSON.parse(text);
+    snapshot.entities.find(
+      (e: { kind: string }) => e.kind === "headquarters",
+    ).uav = { munitions: 1 };
+    expect(() => restore(JSON.stringify(snapshot))).toThrow(
+      "Unsupported or invalid snapshot",
+    );
   });
 });

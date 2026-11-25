@@ -11,6 +11,7 @@ import {
 } from "@bac/shared";
 import { trenchSiteCheck } from "./systems/trenches";
 import { camouflageStateValid } from "./systems/camouflage";
+import { uavStateValid } from "./systems/uav";
 import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
 import { startTerritory } from "./systems/territory";
@@ -386,6 +387,9 @@ export function restore(snapshot: string): GameState {
     // Only values the ability can produce: no cloak longer than one use, no
     // gathering past the payout, nothing on a kind that cannot hide.
     if (!camouflageStateValid(state, entity))
+      throw new Error("Unsupported or invalid snapshot");
+    // A UAV's flight state (#589), and nothing of the kind on other units.
+    if (!uavStateValid(state, entity))
       throw new Error("Unsupported or invalid snapshot");
     // Snapshots made before retaliation have no attacker memory. Present
     // values must be a safe entity ID (or null) and a tick no later than now.
