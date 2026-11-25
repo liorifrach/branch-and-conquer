@@ -52,6 +52,8 @@ import strikeDrone0 from "./drone-0.png";
 import strikeDrone1 from "./drone-1.png";
 import portraits0 from "./portraits-0.png";
 import portraits1 from "./portraits-1.png";
+import recon0 from "./recon-0.png";
+import recon1 from "./recon-1.png";
 
 /**
  * Pre-rendered 3D sprites. Sheets are baked offline by tools/sprite-baker from
@@ -397,8 +399,22 @@ export const PORTRAIT_SHEET = {
   frame: 128,
 } as const;
 
+/** The recon quadcopter (#370): 16 headings per team, like the strike drone. */
+export const RECON_SHEET = {
+  urls: { 0: recon0, 1: recon1 } as Record<PlayerId, string>,
+  texture: (owner: PlayerId) => `recon-3d-${owner}`,
+  frame: 72,
+  displaySize: 78,
+  origin: { x: 0.5, y: 0.569 },
+} as const;
+
 export function preloadSheets(scene: Phaser.Scene): void {
   for (const owner of [0, 1] as const) {
+    scene.load.spritesheet(
+      RECON_SHEET.texture(owner),
+      RECON_SHEET.urls[owner],
+      { frameWidth: RECON_SHEET.frame, frameHeight: RECON_SHEET.frame },
+    );
     scene.load.spritesheet(
       DRONE_SHEET.texture(owner),
       DRONE_SHEET.urls[owner],
