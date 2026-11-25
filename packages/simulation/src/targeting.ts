@@ -28,5 +28,9 @@ export function canTarget(
   if (attacker.tunnel?.id !== target.tunnel?.id) return false;
   const def = DEFINITIONS[attacker.kind];
   if (def.behavior === "intercept" && !isDroneTarget(target.kind)) return false;
+  // A high-flying UAV (#589) is out of reach of every weapon that does not
+  // declare `reachesHighAltitude`: only the Attack Helicopter and Iron Dome.
+  if (DEFINITIONS[target.kind].highAltitude && !def.reachesHighAltitude)
+    return false;
   return (def.targets ?? ALL_LAYERS).includes(layerOf(target.kind));
 }

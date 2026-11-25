@@ -143,8 +143,15 @@ export function armorNote(
 }
 
 const ALL_KINDS = Object.keys(DEFINITIONS) as EntityKind[];
-/** One flying and one ground kind, used to ask `canTarget` about each layer. */
-const AIR_KIND = ALL_KINDS.find((kind) => DEFINITIONS[kind].layer === "air");
+/**
+ * One flying, one high-flying (the UAV, #589) and one ground kind, used to
+ * ask `canTarget` about each.
+ */
+const AIR_KIND = ALL_KINDS.find(
+  (kind) =>
+    DEFINITIONS[kind].layer === "air" && !DEFINITIONS[kind].highAltitude,
+);
+const HIGH_KIND = ALL_KINDS.find((kind) => DEFINITIONS[kind].highAltitude);
 const GROUND_KIND = ALL_KINDS.find(
   (kind) => (DEFINITIONS[kind].layer ?? "ground") === "ground",
 );
@@ -159,9 +166,12 @@ export function targetsLabel(kind: EntityKind): string | undefined {
   if (!AIR_KIND || !GROUND_KIND) return undefined;
   const ground = canTarget({ kind }, { kind: GROUND_KIND });
   const air = canTarget({ kind }, { kind: AIR_KIND });
-  if (ground && air) return "Ground and air";
+  // Only a few weapons reach the high-flying UAV, so the row names it.
+  const high =
+    HIGH_KIND !== undefined && canTarget({ kind }, { kind: HIGH_KIND });
+  if (ground && air) return high ? "Ground, air and UAV" : "Ground and air";
   if (ground) return "Ground only";
-  if (air) return "Air only";
+  if (air) return high ? "Air and UAV" : "Air only";
   return undefined;
 }
 

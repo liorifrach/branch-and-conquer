@@ -22,7 +22,8 @@ export type EntityKind =
   | "port"
   | "gunboat"
   | "iron-dome"
-  | "refinery";
+  | "refinery"
+  | "uav";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind =
@@ -91,6 +92,18 @@ export interface UnitDefinition {
   producer?: ProducerKind;
   /** Layers this entity's weapon can hit. Defaults to both. */
   targets?: readonly Layer[];
+  /**
+   * Flies above the reach of ordinary anti-air (#589): only a weapon whose
+   * definition sets `reachesHighAltitude` can target it. Air units only.
+   */
+  highAltitude?: boolean;
+  /** Its weapon can reach a `highAltitude` flyer. Needs `air` in `targets`. */
+  reachesHighAltitude?: boolean;
+  /**
+   * A limited load (#589): `load` shots, then the unit flies home to its
+   * headquarters and rearms there for `rearmTicks` before it can fire again.
+   */
+  munitions?: { load: number; rearmTicks: number };
   /**
    * Airstrike missiles pass it by. An airstrike hits every entity on a tile
    * except the headquarters, so this is set only where that is the intended
