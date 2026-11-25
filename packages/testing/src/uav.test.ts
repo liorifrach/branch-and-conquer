@@ -38,10 +38,12 @@ describe("the UAV's altitude (#589)", () => {
   });
 
   it("leaves every other flyer reachable as before", () => {
-    // Tanks, Turrets and the Iron Dome still answer the Attack Helicopter:
-    // only the UAV flies high.
-    for (const kind of ["turret", "tank", "iron-dome"] as const)
+    // Turrets, Flak Trucks and the Iron Dome still answer the Attack
+    // Helicopter; only the Helicopter and the Iron Dome also reach the UAV.
+    for (const kind of ["turret", "flak-truck", "iron-dome"] as const)
       expect(canTarget({ kind }, { kind: "aircraft" }), kind).toBe(true);
+    expect(canTarget({ kind: "flak-truck" }, { kind: "uav" })).toBe(false);
+    expect(canTarget({ kind: "turret" }, { kind: "uav" })).toBe(false);
   });
 
   it("strikes the ground only", () => {
@@ -56,7 +58,7 @@ describe("the UAV's altitude (#589)", () => {
       validateDefinitions(withKind("tank", { highAltitude: true })),
     ).toThrow("Invalid tank.highAltitude");
     expect(() =>
-      validateDefinitions(withKind("tank", { reachesHighAltitude: true })),
+      validateDefinitions(withKind("turret", { reachesHighAltitude: true })),
     ).not.toThrow();
     expect(() =>
       validateDefinitions(

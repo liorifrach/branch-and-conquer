@@ -12,6 +12,7 @@ export {
 } from "./systems/production";
 export { harvestUnits, productionPrice } from "./production-price";
 export { step } from "./step";
+export { IDLE_ASSIST_RADIUS, IDLE_GUARD_LEASH } from "./systems/combat";
 export {
   CABLE_CAR_CAPACITY,
   canRideCableCar,
@@ -19,7 +20,12 @@ export {
 } from "./systems/cable-car";
 export { autoTargetable, orderTargetCheck } from "./target-rules";
 export { survivedAllWaves } from "./systems/survival";
-export { canTarget, isAirborne, layerOf } from "./targeting";
+export {
+  canTarget,
+  isAirborne,
+  layerOf,
+  targetLayerRefusal,
+} from "./targeting";
 export { airstrikeAvailability } from "./systems/airstrikes";
 export {
   camouflageAvailable,

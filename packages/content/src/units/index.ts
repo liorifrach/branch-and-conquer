@@ -25,6 +25,7 @@ import { ironDomeDefinition } from "./iron-dome";
 import { uavDefinition } from "./uav";
 import { rpgSoldierDefinition } from "./rpg-soldier";
 import { grenadierDefinition } from "./grenadier";
+import { flakTruckDefinition } from "./flak-truck";
 import { portDefinition } from "./port";
 import { gunboatDefinition } from "./gunboat";
 export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
@@ -47,6 +48,7 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   bulldozer: bulldozerDefinition,
   "rpg-soldier": rpgSoldierDefinition,
   grenadier: grenadierDefinition,
+  "flak-truck": flakTruckDefinition,
   port: portDefinition,
   gunboat: gunboatDefinition,
 };

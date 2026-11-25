@@ -411,6 +411,19 @@ export function restore(snapshot: string): GameState {
       entity.clearProgress < 0
     )
       throw new Error("Unsupported or invalid snapshot");
+    if (
+      Object.hasOwn(entity, "guardPost") &&
+      entity.guardPost !== undefined &&
+      (!entity.guardPost ||
+        typeof entity.guardPost !== "object" ||
+        !Number.isSafeInteger(entity.guardPost.x) ||
+        entity.guardPost.x < 0 ||
+        entity.guardPost.x > state.map.width * TILE ||
+        !Number.isSafeInteger(entity.guardPost.y) ||
+        entity.guardPost.y < 0 ||
+        entity.guardPost.y > state.map.height * TILE)
+    )
+      throw new Error("Unsupported or invalid snapshot");
   }
   for (const trench of state.trenches) {
     if (!trenchSiteCheck(state, trench.tileX, trench.tileY).ok)
