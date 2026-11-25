@@ -3,8 +3,8 @@ import type { Entity, GameState } from "@bac/shared";
 import { unitUpgradeComplete, unitUpgradeRemaining } from "@bac/simulation";
 import { UNIT_UPGRADES, unitUpgradeFor } from "@bac/content";
 
-/** A warm multiply tint: gold plating that keeps the team color readable. */
-export const UPGRADED_TINT = 0xffe7a8;
+/** A faint warm multiply tint: more would turn blue team paint teal. */
+export const UPGRADED_TINT = 0xfff7e0;
 const GOLD = 0xf2c230;
 const BAR_WIDTH = 36;
 

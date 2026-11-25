@@ -85,7 +85,39 @@ function upgradedTank(complete: boolean) {
   return { sprite, overlay, ground, draw };
 }
 
+/** Hue in degrees of a 0xRRGGBB color. */
+function hue(color: number): number {
+  const [r, g, b] = [16, 8, 0].map((shift) => (color >> shift) & 0xff);
+  const max = Math.max(r!, g!, b!);
+  const span = max - Math.min(r!, g!, b!);
+  const sector =
+    max === r
+      ? (g! - b!) / span
+      : max === g
+        ? (b! - r!) / span + 2
+        : (r! - g!) / span + 4;
+  return (sector * 60 + 360) % 360;
+}
+
+/** What a multiply tint makes of a color. */
+function tinted(color: number, tint: number): number {
+  return [16, 8, 0].reduce((out, shift) => {
+    const channel = ((color >> shift) & 0xff) * ((tint >> shift) & 0xff);
+    return out | (Math.round(channel / 0xff) << shift);
+  }, 0);
+}
+
 describe("an upgraded unit on the battlefield", () => {
+  // The team paint on the baked sprites (tools/sprite-baker/sheets.js).
+  it.each([
+    ["blue", 0x2f8fdc],
+    ["red", 0xdc4a34],
+  ])("keeps the %s team color's hue under the gold tint", (_team, paint) => {
+    expect(UPGRADED_TINT).not.toBe(0xffffff);
+    const shift = Math.abs(hue(tinted(paint, UPGRADED_TINT)) - hue(paint));
+    expect(Math.min(shift, 360 - shift)).toBeLessThan(5);
+  });
+
   it("keeps its gold tint on every frame, not only the first", () => {
     const { sprite, draw } = upgradedTank(true);
     for (let frame = 0; frame < 3; frame++) {
