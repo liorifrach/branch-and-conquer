@@ -17,6 +17,7 @@ import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
 import { bindBuildButtons } from "./build-buttons";
 import { bindSellButton } from "./sell-button";
+import { bindUnitUpgradeButtons } from "./unit-upgrade-button";
 import { bindBaseBlastButton } from "./base-blast-button";
 import { bindProductionGroups } from "./production-buttons";
 import { bindProductionDetail } from "./production-detail";
@@ -33,6 +34,8 @@ import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
 import { bindScanButton } from "./scan-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
+import { selectIdleCombatUnits } from "../input/selection";
+import { selectArmyShortcutAllowed } from "../input/action-shortcuts";
 import { bindTunnelControls } from "./tunnel-panel";
 import { bindEventFeed } from "./event-feed-panel";
 import { bindRestartConfirmation } from "./restart-confirmation";
@@ -76,6 +79,9 @@ export function bindControls(battle: BattleScene): void {
   $("pause").addEventListener("click", togglePause);
   $("home").addEventListener("click", () => battle.selectHeadquarters());
   $("select-army").addEventListener("click", () => battle.selectArmy());
+  $("select-idle-combat").addEventListener("click", () => {
+    if (selectArmyShortcutAllowed(view)) selectIdleCombatUnits();
+  });
   $("stop").addEventListener("click", () => battle.stopSelected());
   $("place-mine").addEventListener("click", () => {
     const [sentinelId] = view.selected;
@@ -86,7 +92,8 @@ export function bindControls(battle: BattleScene): void {
     )
       view.message = "Mine placement ordered.";
   });
-  $("dig-trench").addEventListener("click", toggleTrench);
+  $("dig-trench").addEventListener("click", () => toggleTrench("dig"));
+  $("fill-trench").addEventListener("click", () => toggleTrench("fill"));
   $("airstrike").addEventListener("click", toggleAirstrike);
   bindScanButton();
   $("strike-drone").addEventListener("click", toggleDrone);
@@ -95,6 +102,7 @@ export function bindControls(battle: BattleScene): void {
   bindBuildButtons();
   bindTunnelControls();
   bindSellButton();
+  bindUnitUpgradeButtons();
   bindReturnCargoButton();
   bindCamouflageButton();
   bindBaseBlastButton();
