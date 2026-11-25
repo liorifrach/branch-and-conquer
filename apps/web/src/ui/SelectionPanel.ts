@@ -16,6 +16,7 @@ import {
 } from "@bac/simulation";
 import { updateBuildButtons } from "./build-buttons";
 import { updateDroneButton } from "./drone-button";
+import { updateReconButton } from "./recon-button";
 import { updateSellButton } from "./sell-button";
 import { updateBaseBlastButton } from "./base-blast-button";
 import { updateReturnCargoButton } from "./return-cargo-button";
@@ -211,6 +212,7 @@ export class SelectionPanel {
     }
     updateBaseBlastButton();
     updateDroneButton();
+    updateReconButton(selected);
     updateBuildButtons();
     updateSellButton(selected);
     updateReturnCargoButton(selected);
@@ -222,13 +224,15 @@ export class SelectionPanel {
       onlyHqSelected;
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
+    const hasCombatUnit = selected.some(
+      (e) =>
+        !e.tunnel && isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
+    );
+    // The units that armed attack move are gone (#450): disarm as Esc would,
+    // so the next click selects instead of issuing an order to nobody.
+    if (!hasCombatUnit) view.attackMode = false;
     $<HTMLButtonElement>("attack-move").disabled =
-      !selected.some(
-        (e) =>
-          !e.tunnel && isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
-      ) ||
-      view.paused ||
-      !view.started;
+      !hasCombatUnit || view.paused || !view.started;
     $<HTMLButtonElement>("stop").disabled =
       !selected.some((e) => !e.tunnel && isUnit(e)) ||
       view.paused ||
@@ -236,10 +240,7 @@ export class SelectionPanel {
     $("attack-move").classList.toggle("active", view.attackMode);
     const patrol = $<HTMLButtonElement>("patrol");
     patrol.disabled =
-      !selected.some(
-        (e) =>
-          !e.tunnel && isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
-      ) ||
+      !hasCombatUnit ||
       !view.started ||
       view.paused ||
       view.state.outcome !== "playing";

@@ -23,7 +23,7 @@ import {
   placingTunnel,
   updateTunnelHover,
 } from "./tunnels";
-import { view, issue, observed } from "../game/session";
+import { view, issue, observed, togglePause } from "../game/session";
 import { onSilhouette } from "../art/units3d";
 import { altitudeOf } from "../art/presentation";
 import { pickAt } from "./pick";
@@ -69,6 +69,13 @@ import {
 import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
 import { settings } from "../settings";
 import { DOUBLE_PRESS_MS } from "./control-group-focus";
+import {
+  cancelRecon,
+  confirmRecon,
+  handleReconClick,
+  planningRecon,
+  undoReconWaypoint,
+} from "./recon";
 
 const EDGE_SCROLL_MARGIN = 14;
 export class BattlefieldInput {
@@ -173,8 +180,7 @@ export class BattlefieldInput {
       // count the press as the page's.
       if (control) (event.target as HTMLElement).blur();
       if (event.repeat) return;
-      if (view.started && view.state.outcome === "playing")
-        view.paused = !view.paused;
+      togglePause();
     });
     this.scene.input.keyboard!.on("keydown-E", (event: KeyboardEvent) => {
       if (event.repeat || !this.firstDelivery(event)) return;
@@ -203,6 +209,21 @@ export class BattlefieldInput {
       if (event.repeat || !this.firstDelivery(event)) return;
       returnToPreviousView(this.camera);
     });
+    // Recon route planning (#370): Enter launches, Backspace removes the
+    // last waypoint, so the whole route can be finished from the keyboard.
+    this.scene.input.keyboard!.on("keydown-ENTER", (event: KeyboardEvent) => {
+      if (!this.firstDelivery(event) || !planningRecon()) return;
+      event.preventDefault();
+      confirmRecon();
+    });
+    this.scene.input.keyboard!.on(
+      "keydown-BACKSPACE",
+      (event: KeyboardEvent) => {
+        if (!this.firstDelivery(event) || !planningRecon()) return;
+        event.preventDefault();
+        undoReconWaypoint();
+      },
+    );
     this.scene.input.keyboard!.on("keydown-ESC", (event: KeyboardEvent) => {
       // A repeated delivery must not clear a group selected just afterwards.
       if (!this.firstDelivery(event) || view.state.outcome !== "playing")
@@ -227,9 +248,15 @@ export class BattlefieldInput {
         view.message = "Strike drone cancelled.";
         return;
       }
+      if (planningRecon()) {
+        cancelRecon();
+        view.message = "Recon drone cancelled.";
+        return;
+      }
       if (placingBuilding()) {
         cancelPlacement();
         view.message = "Construction cancelled.";
+        sound("cancel");
         return;
       }
       if (targetingClearObstacle()) {
@@ -364,6 +391,7 @@ export class BattlefieldInput {
     cancelAirstrike();
     cancelTrench();
     cancelDrone();
+    cancelRecon();
     cancelPlacement();
     cancelClearObstacle();
     this.stopMiddlePan();
@@ -487,6 +515,7 @@ export class BattlefieldInput {
       handleTrenchClick(start.button, Boolean(this.box), destination) ||
       handleAirstrikeClick(start.button, Boolean(this.box), destination) ||
       handleDroneClick(start.button, Boolean(this.box), destination) ||
+      handleReconClick(start.button, Boolean(this.box), destination) ||
       handleClearClick(start.button, Boolean(this.box), destination) ||
       handlePatrolClick(start.button, Boolean(this.box), destination)
     ) {
