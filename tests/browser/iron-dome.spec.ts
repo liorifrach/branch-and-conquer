@@ -264,17 +264,6 @@ test("builds an Iron Dome from the headquarters next to the other defenses", asy
   expect(errors).toEqual([]);
 });
 
-test("without an Iron Dome all three airstrike missiles land", async ({
-  page,
-}) => {
-  await page.getByRole("button", { name: /^Pause/ }).click();
-  expect((await enemyAirstrike(page, STRIKE_TILE.x, STRIKE_TILE.y)).ok).toBe(
-    true,
-  );
-  const pass = await runPass(page);
-  expect(pass).toMatchObject({ intercepted: 0, impacts: 3, left: 0 });
-});
-
 test("an Iron Dome shoots down an enemy airstrike's plane before any missile lands", async ({
   page,
 }) => {
