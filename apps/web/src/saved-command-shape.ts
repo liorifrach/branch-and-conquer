@@ -77,6 +77,7 @@ const COMMAND_SHAPES: {
   harvest: { entityIds: "ids", depositId: "id" },
   "clear-obstacle": { entityIds: "ids", tileX: "tileX", tileY: "tileY" },
   "return-cargo": { harvesterId: "id" },
+  rearm: { entityIds: "ids" },
   stop: { entityIds: "ids" },
   "hold-position": { entityIds: "ids" },
   camouflage: { entityIds: "ids" },
