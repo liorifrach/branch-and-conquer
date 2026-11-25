@@ -64,8 +64,6 @@ function drawShieldOctagon(
 export class EntityRenderer {
   private sprites = new Map<number, Phaser.GameObjects.Image>();
   private previousShields = new Map<number, number>();
-  /** Sprites currently wearing the upgraded tint, so it is set only on change. */
-  private upgradeTinted = new Set<number>();
   private shieldBreakTick = new Map<number, number>();
   private readonly damage: DamageEffects;
   private readonly motion = globalThis.matchMedia?.(
@@ -119,7 +117,6 @@ export class EntityRenderer {
         this.cargo.remove(id);
         this.sprites.delete(id);
         this.previousShields.delete(id);
-        this.upgradeTinted.delete(id);
         this.shieldBreakTick.delete(id);
       }
     for (const entity of state.entities) {
@@ -218,22 +215,11 @@ export class EntityRenderer {
       if (entity.kind === "port") drawPortPier(ground, state, entity, x, y);
       drawHealAura(ground, state, entity, x, y, interpolation);
       drawHealerBadge(g, entity, x, renderY - (sheet ? sheet.height : 20));
-      // A bought damage upgrade: gold-tinted body, a progress bar while it
-      // installs, and a ring and badge once it is in effect.
+      // A bought damage upgrade: a progress bar while it installs, then a
+      // ring and badge. Its gold body tint is set after the damage marks.
       const look = upgradeLook(state, entity);
-      const tinted = look.phase === "upgraded";
-      if (tinted !== this.upgradeTinted.has(entity.id)) {
-        if (tinted) {
-          sprite.setTint(UPGRADED_TINT);
-          this.upgradeTinted.add(entity.id);
-        } else {
-          sprite.clearTint();
-          this.upgradeTinted.delete(entity.id);
-        }
-      }
       drawUpgradeLook(
         g,
-        ground,
         look,
         state.tick,
         x,
@@ -279,6 +265,10 @@ export class EntityRenderer {
         sprite.setTintMode(TINT_MULTIPLY);
       // A flyer burns on its lifted body, not on its ground shadow.
       this.damage.draw(sprite, entity, x, y - lift, state.tick + interpolation);
+      // That clears an undamaged unit's tint every frame, so the upgrade's
+      // gold goes on afterwards; scorching keeps priority over it.
+      if (look.phase === "upgraded" && !sprite.isTinted)
+        sprite.setTint(UPGRADED_TINT);
       // A direct hit lights the target up for a moment (#493), so it is clear
       // who is being hurt.
       const flash = flashes.get(entity.id);

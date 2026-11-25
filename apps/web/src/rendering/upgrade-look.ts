@@ -41,12 +41,12 @@ export function upgradeLook(
 
 /**
  * The upgrade's marks: a progress bar over a unit that is installing it, and
- * a gold ring on the ground plus a double-chevron badge once it is in effect.
+ * a gold ring plus a double-chevron badge once it is in effect. Both are on
+ * the overlay, since a unit's art covers anything on the ground beneath it.
  * The sprite itself is tinted by the caller (`UPGRADED_TINT`).
  */
 export function drawUpgradeLook(
   g: Phaser.GameObjects.Graphics,
-  ground: Phaser.GameObjects.Graphics,
   look: UpgradeLook,
   tick: number,
   x: number,
@@ -71,8 +71,8 @@ export function drawUpgradeLook(
     );
     return;
   }
-  ground.lineStyle(2, GOLD, 0.85);
-  ground.strokeEllipse(x, y, ringRadius * 2 + 6, ringRadius * 0.85 + 3);
+  g.lineStyle(2, GOLD, 0.85);
+  g.strokeEllipse(x, y, ringRadius * 2 + 6, ringRadius * 0.85 + 3);
   const bx = x - 11,
     by = headY + 4;
   g.fillStyle(0x0a1715, 0.85);
