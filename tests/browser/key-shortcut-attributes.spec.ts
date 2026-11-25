@@ -3,10 +3,12 @@ import { expect, test } from "@playwright/test";
 /** Buttons that must expose their key, by id, with the key they show. */
 const EXPECTED: Record<string, string> = {
   pause: "Space",
+  "replay-toggle": "Space",
   home: "H",
   "select-army": "G",
   "attack-move": "E",
   stop: "X",
+  camouflage: "V",
   "produce-soldier": "R",
   "produce-tank": "T",
   "produce-harvester": "C",
