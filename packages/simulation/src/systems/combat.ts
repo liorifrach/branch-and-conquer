@@ -17,7 +17,65 @@ import { explode } from "./splash";
 import { effectiveAttackDamage, effectiveAttackRange } from "../topography";
 import { spotted } from "./siege";
 import { shotDamage } from "../damage";
+import { isEntrenched } from "./trenches";
 import { reveal } from "./camouflage";
+
+/** Distance within which an idle combat unit assists a friendly unit taking fire (#509). */
+export const IDLE_ASSIST_RADIUS = 4 * TILE;
+/** Maximum distance an idle combat unit may step away from its guard post (#509). */
+export const IDLE_GUARD_LEASH = 3 * TILE;
+/** Recent shot window (ticks) that triggers nearby idle ally assistance (#509). */
+const IDLE_ASSIST_WINDOW_TICKS = 20;
+
+/**
+ * Finds the nearest observed, legally targetable enemy that recently shot a
+ * nearby friendly unit (within `IDLE_ASSIST_RADIUS` of `entity`) and can be
+ * engaged without stepping further than `IDLE_GUARD_LEASH` from `anchor`.
+ * Shares `autoAcquirable` with `nearestEnemy` and `retaliationTarget` so
+ * assisting an ally never bypasses weapon, fog, tunnel, camouflage or flyer rules.
+ */
+function allyUnderFireAttacker(
+  state: GameState,
+  entity: Entity,
+  anchor: Point,
+): Entity | undefined {
+  const def = DEFINITIONS[entity.kind];
+  if (distance(entity, anchor) > IDLE_GUARD_LEASH) return undefined;
+  const attackerIds = new Set<number>();
+  for (const ev of state.events) {
+    if (
+      ev.type !== "shot" ||
+      !ev.hit ||
+      ev.owner === entity.owner ||
+      ev.tick >= state.tick ||
+      state.tick - ev.tick > IDLE_ASSIST_WINDOW_TICKS ||
+      ev.hit.targetId === entity.id ||
+      DEFINITIONS[ev.hit.targetKind].speed <= 0
+    )
+      continue;
+    const victim = state.entities.find((u) => u.id === ev.hit!.targetId);
+    const victimPos = victim ?? ev.to;
+    if (victim && victim.owner !== entity.owner) continue;
+    if (distance(entity, victimPos) <= IDLE_ASSIST_RADIUS) {
+      attackerIds.add(ev.entityId);
+    }
+  }
+  if (attackerIds.size === 0) return undefined;
+  return state.entities
+    .filter(
+      (e) =>
+        attackerIds.has(e.id) &&
+        autoAcquirable(state, entity, e) &&
+        inRange(
+          anchor,
+          e,
+          effectiveAttackRange(state, entity, e, def.range) + IDLE_GUARD_LEASH,
+        ),
+    )
+    .sort(
+      (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
+    )[0];
+}
 
 export function inRange(entity: Point, target: Entity, range: number): boolean {
   return distance(entity, target) <= range + DEFINITIONS[target.kind].radius;
@@ -331,11 +389,31 @@ export function updateCombatUnit(
         orderTargetCheck(entity.kind, e.kind).ok,
     );
     if (!target) setOrder(entity, { type: "idle" });
+  } else if (entity.order.type === "idle") {
+    // Idle target priority:
+    // 1. In-range enemy (ordinary auto-acquisition)
+    // 2. Self-retaliation (#273) when hit from beyond weapon range
+    // 3. Bounded nearby-ally assist (#509) within IDLE_GUARD_LEASH of guardPost
+    target =
+      nearestEnemy(state, entity, def.range) ??
+      retaliationTarget(state, entity);
+    if (
+      !target &&
+      !def.needsSpotter &&
+      !isAirborne(entity) &&
+      !isEntrenched(state, entity)
+    ) {
+      const anchor = entity.guardPost ?? { x: entity.x, y: entity.y };
+      const attacker = allyUnderFireAttacker(state, entity, anchor);
+      if (attacker) {
+        entity.guardPost ??= { x: entity.x, y: entity.y };
+        target = attacker;
+      }
+    }
   } else if (entity.order.type !== "move")
-    // Idle, attack-moving and patrolling units answer a longer-ranged
-    // attacker once nothing is within their own reach. Move and escort orders
-    // keep the player's intent; an explicit attack order already names its
-    // target.
+    // Attack-moving and patrolling units answer a longer-ranged attacker once
+    // nothing is within their own reach. Move and escort orders keep the
+    // player's intent; an explicit attack order already names its target.
     target =
       nearestEnemy(
         state,
@@ -345,7 +423,13 @@ export function updateCombatUnit(
   if (target) engage(state, entity, target, observer);
   else {
     treatWounded(state, entity);
-    if (entity.order.type === "patrol")
+    if (entity.order.type === "idle" && entity.guardPost) {
+      const result = move(state, entity, entity.guardPost, {
+        settleInCrowd: true,
+      });
+      if (result === "arrived" || result === "unreachable")
+        delete entity.guardPost;
+    } else if (entity.order.type === "patrol")
       advancePatrol(state, entity, entity.order);
     else if (
       entity.order.type === "move" ||
