@@ -150,7 +150,34 @@ test("produces a UAV, shows its munitions and sends it to circle an area", async
       return e.uav!.returning && e.uav!.rearmUntil === null;
     })
     .toBe(true);
+  // While it flies home it is committed: the idle count and Shift+G leave it
+  // out (the second review of #593, with #595's idle selection).
+  const idleOthers = async () =>
+    (await snapshot(page)).entities.filter(
+      (e) =>
+        e.owner === 0 &&
+        e.health > 0 &&
+        e.id !== uav.id &&
+        e.order.type === "idle" &&
+        DEFINITIONS[e.kind].behavior === "combat" &&
+        e.kind !== "harvester",
+    ).length;
+  const counted = async () =>
+    Number(await page.locator("#idle-combat-count").innerText());
+  await expect.poll(counted).toBe(await idleOthers());
+  await page.keyboard.press("Shift+G");
+  expect(
+    await page.evaluate(() => window.__BAC__!.snapshot().selected),
+  ).not.toContain(uav.id);
+  // Shift+G changed the selection to the others: select the UAV again.
+  const here2 = await page.evaluate(
+    (id) => window.__BAC__!.screenPoint(id)!,
+    uav.id,
+  );
+  await page.mouse.click(here2.x, here2.y - ALTITUDE * z);
+  await expect(page.locator("#selection-title")).toHaveText("UAV");
   await page.locator("#stop").click();
+  await expect.poll(counted).toBe((await idleOthers()) + 1);
   await pause(page);
   await page.evaluate(() => window.__BAC__!.advance(8));
   const stopped = (await snapshot(page)).entities.find((e) => e.id === uav.id)!;
