@@ -323,3 +323,31 @@ before/after report on #561 measures this exact revision on the same pinned
 See [the workflow](seven-minute-workflow.md) for the end-to-end target and explicit reductions. Required browser work is built-production native controls plus disabled-WebGL recovery at 1366×768 and 1920×1080, followed by the accelerated complete match when policy selects it. Development smoke is an optional diagnostic. Production screenshots now come from the same verified hosted sessions, not an extra browser tour.
 
 Removed workloads: two recon full-AI matches, two territory experiment runs, one general four-seed random-map AI run, and three sniper screenshot-only cases per viewport. Focused functional sniper cases and fast boundary tests remain. This reduces broad integration/visual sampling; it does not provide identical coverage with fewer tests. Actual-main verification records whether tests ran fresh or were inherited from the identical tested candidate after a fresh build/equivalence proof. Historical failures are preserved.
+
+## Removed browser cases that a faster check already pins (#569)
+
+Seven browser cases and one whole spec file were removed, each only where a
+headless or unit test asserts the same rule. Two renamed titles now match what
+their cases assert.
+
+| Removed                                                                                 | Where the behaviour is still checked                                                                                                           |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `harvester-payout.spec.ts` (whole file)                                                 | `return-cargo.spec.ts` still finds the "+35" payout label in the real page                                                                     |
+| `production-queue-eta.spec.ts`: blocked exits do not promise later completion           | `tests/unit/production-queue-eta.test.ts`                                                                                                      |
+| `iron-dome.spec.ts`: one shot destroys an Aircraft and ignores ground units             | `iron-dome.test.ts` (Aircraft kill, ground ignored, reload)                                                                                    |
+| `iron-dome.spec.ts`: without a dome all three missiles land                             | `iron-dome.test.ts`: "lets every missile through when there is no dome"                                                                        |
+| `iron-dome.spec.ts`: the plane is shot down before any missile lands                    | `iron-dome.test.ts`: whole-plane kill before release, reload starts at the shot                                                                |
+| `iron-dome.spec.ts`: a missile already released when the plane is shot down still lands | `iron-dome-ordering.test.ts`; the kept staged capture "the plane shot down while a released missile is still falling" also asserts the landing |
+| `harvester-price.spec.ts`: the Almanac explains the escalating price                    | `tests/unit/harvester-price-text.test.ts`; the first case still checks the live button price                                                   |
+| `airstrike.spec.ts`: a strike queued immediately before a paused execution tick         | New headless test "applies a strike queued on the current tick on the next step, from that tick" in `packages/testing/src/airstrikes.test.ts`  |
+
+The two staged Iron Dome capture cases stay on purpose: they are the only
+real-renderer evidence of an interception. The `trenches` and `grenadier` cases
+keep every assertion; only their titles changed, because they claimed credit
+deduction, movement blocking and blast pixels that the cases never check.
+
+The removed cases summed about 139 seconds of measured case time in a local
+before-and-after run with both browser sizes. That is a local measurement, not
+CPU time or a promise about review speed. The `grenadier.spec.ts` case timed out
+on unmodified `main` in the same run, so it is a separate, existing problem that
+this change does not claim to fix.
