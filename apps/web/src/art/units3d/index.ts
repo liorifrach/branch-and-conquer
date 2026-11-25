@@ -371,15 +371,15 @@ export function preloadSheets(scene: Phaser.Scene): void {
       RECON_SHEET.urls[owner],
       { frameWidth: RECON_SHEET.frame, frameHeight: RECON_SHEET.frame },
     );
-  for (const owner of [0, 1] as const)
-    scene.load.spritesheet(
-      DRONE_SHEET.texture(owner),
-      DRONE_SHEET.urls[owner],
-      {
-        frameWidth: DRONE_SHEET.frame,
-        frameHeight: DRONE_SHEET.frame,
-      },
-    );
+    for (const owner of [0, 1] as const)
+      scene.load.spritesheet(
+        DRONE_SHEET.texture(owner),
+        DRONE_SHEET.urls[owner],
+        {
+          frameWidth: DRONE_SHEET.frame,
+          frameHeight: DRONE_SHEET.frame,
+        },
+      );
     scene.load.spritesheet(
       PORTRAIT_SHEET.texture(owner),
       PORTRAIT_SHEET.urls[owner],
