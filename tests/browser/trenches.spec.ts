@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("Sentinel digs a trench within 2 tiles, deducts credits, blocks movement, and cancels on Escape", async ({
+test("Sentinel cancels targeting on Escape, digs two connected trenches, becomes Entrenched and the manual documents it", async ({
   page,
 }) => {
   const errors: string[] = [];
