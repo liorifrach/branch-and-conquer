@@ -1,6 +1,8 @@
+import { ownSelection } from "../input/own-selection";
 import type Phaser from "phaser";
 import type { BattlefieldInput } from "../input/BattlefieldInput";
 import { observed, view } from "../game/session";
+import { tacticalMarkers } from "../game/tactical-markers";
 import { createEntityTextures, createGround } from "../art";
 import type { PreviousPosition } from "./sentinel-stride";
 import { HealthOverlay } from "./HealthOverlay";
@@ -89,9 +91,7 @@ export class BattlefieldRenderer {
     this.groundMarks.clear();
     // Scenery is part of the ground, under every mark and unit (#315).
     this.scenery.render(state);
-    view.selected = view.selected.filter((id) =>
-      state.entities.some((e) => e.id === id),
-    );
+    view.selected = ownSelection(view.selected, state.entities);
     // Smoke goes first, so team, selection and target markers stay on top.
     this.smoke.update(state);
     drawSmoke(
@@ -216,6 +216,23 @@ export class BattlefieldRenderer {
       }),
     );
     this.rally.render(g);
+    // Personal tactical flags use simulation positions, so they stay
+    // anchored to the map as the camera moves or zooms.
+    for (const marker of tacticalMarkers.markers) {
+      const x = marker.x * scale;
+      const y = marker.y * scale;
+
+      g.fillStyle(0x18251b, 0.55);
+      g.fillEllipse(x - 4, y + 9, 13, 5);
+      g.lineStyle(2.5, 0x1c281d, 1);
+      g.lineBetween(x - 4, y + 9, x - 4, y - 11);
+      g.lineStyle(1.5, 0xf6d16d, 1);
+      g.lineBetween(x - 4, y + 9, x - 4, y - 11);
+      g.fillStyle(0xf6d16d, 1);
+      g.fillTriangle(x - 4, y - 11, x + 10, y - 7, x - 4, y - 3);
+      g.lineStyle(1, 0x1c281d, 1);
+      g.strokeTriangle(x - 4, y - 11, x + 10, y - 7, x - 4, y - 3);
+    }
     if (feedback.box) {
       g.fillStyle(0xbad787, 0.12);
       g.fillRect(
