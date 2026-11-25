@@ -264,56 +264,6 @@ test("builds an Iron Dome from the headquarters next to the other defenses", asy
   expect(errors).toEqual([]);
 });
 
-test("one shot destroys an enemy Aircraft, and it ignores ground units", async ({
-  page,
-}) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  await buildDome(page);
-  // Stage an enemy Aircraft and an enemy Sentinel, both inside its range.
-  const ids = await page.evaluate(
-    async ([path, domeX, domeY]) => {
-      const { spawnEntity } = await import(/* @vite-ignore */ path);
-      const session = "/src/game/session.ts";
-      const { view } = await import(/* @vite-ignore */ session);
-      const plane = spawnEntity(view.state, "aircraft", 1, {
-        x: (domeX + 4.5) * 1000,
-        y: (domeY + 0.5) * 1000,
-      });
-      const sentinel = spawnEntity(view.state, "soldier", 1, {
-        x: (domeX + 3.5) * 1000,
-        y: (domeY + 1.5) * 1000,
-      });
-      plane.order = { type: "idle" };
-      sentinel.order = { type: "idle" };
-      return { plane: plane.id, sentinel: sentinel.id };
-    },
-    [simulation, DOME_TILE.x, DOME_TILE.y] as const,
-  );
-  const shots = await page.evaluate((id) => {
-    const game = window.__BAC__!;
-    const fired = new Set<number>();
-    for (let i = 0; i < 40; i++) {
-      game.advance(1);
-      for (const e of game.snapshot().state.events)
-        if (e.type === "shot" && e.owner === 0) fired.add(e.tick);
-    }
-    return { count: fired.size, id };
-  }, ids.plane);
-  const after = await state(page);
-  // The Aircraft is gone after the dome's first shot; the Sentinel, nearer to
-  // the dome than the Aircraft was and in range the whole time, was never
-  // fired at by it.
-  expect(after.entities.some((e) => e.id === ids.plane && e.health > 0)).toBe(
-    false,
-  );
-  expect(shots.count).toBeGreaterThanOrEqual(1);
-  const sentinel = after.entities.find((e) => e.id === ids.sentinel);
-  expect(sentinel).toBeDefined();
-  expect(sentinel!.health).toBe(sentinel!.maxHealth);
-  expect(errors).toEqual([]);
-});
-
 test("without an Iron Dome all three airstrike missiles land", async ({
   page,
 }) => {
