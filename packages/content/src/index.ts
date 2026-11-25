@@ -6,6 +6,7 @@ import {
 } from "./validation";
 import { TARGET_RULES } from "./targets";
 import { SPLASH } from "./splash";
+import { TERRITORY, validateTerritory } from "./territory";
 import { createBattlefield } from "./maps/verdant-divide";
 import { BATTLEFIELDS } from "./maps";
 import {
@@ -16,12 +17,14 @@ import {
 validateDefinitions(DEFINITIONS);
 validateTargetRules(DEFINITIONS, TARGET_RULES);
 validateSplash(DEFINITIONS, SPLASH);
+validateTerritory(TERRITORY);
 for (const [id, sites] of Object.entries(SUPPLY_SITES)) {
   const map = BATTLEFIELDS[id as keyof typeof BATTLEFIELDS].create();
   validateSupplySites(map, sites.region, sites.headquarters);
   validateSupplyCentre(sites.region, sites.centre);
 }
 export { DEFINITIONS };
+export * from "./naval";
 export {
   ANTI_TANK_DRONE_IMPACT_FRACTION,
   DRONE_INFANTRY_IMPACT,
@@ -63,9 +66,11 @@ export {
   ELEVATION_HIGH_GROUND,
 } from "@bac/shared";
 export * from "./rules";
+export { harvestPrice } from "./harvester-price";
 export * from "./airstrikes";
 export * from "./base-blast";
 export * from "./drones";
+export * from "./recon";
 export * from "./buildings";
 export * from "./healing";
 export * from "./tunnels";
@@ -76,3 +81,4 @@ export * from "./unit-upgrades";
 export * from "./damage";
 export * from "./survival";
 export * from "./supply-drops";
+export * from "./territory";

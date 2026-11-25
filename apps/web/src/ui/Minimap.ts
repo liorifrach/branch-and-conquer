@@ -1,5 +1,6 @@
 import type { Battlefield, GameState, Point } from "@bac/shared";
 import { AttackAlertDisplay } from "./attack-alert-display";
+import { minimapFraction } from "./minimap-pointer";
 import { baseBlastWarning } from "./base-blast-warning";
 import { $ } from "./dom";
 import { SupplyDropMinimap } from "./supply-drop-minimap";
@@ -12,11 +13,20 @@ import {
   TILE,
 } from "@bac/shared";
 import { BASE_BLAST_RADIUS, DEFINITIONS } from "@bac/content";
-import { chargingBaseBlasts, vantageOwner } from "@bac/simulation";
+import {
+  chargingBaseBlasts,
+  connectedTerritory,
+  vantageOwner,
+} from "@bac/simulation";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { TEAM_COLORS } from "../art/entity-textures";
 import { TILE_PIXELS } from "../rendering/metrics";
 import { SHROUD_COLOR } from "../rendering/ShroudRenderer";
+import {
+  MINIMAP_TERRITORY_ALPHA,
+  territorySignature,
+} from "../rendering/TerritoryRenderer";
+import { isReconContact } from "../rendering/recon-contacts";
 import { drawMinimapTeamMarker } from "../rendering/team-markers";
 import { settings } from "../settings";
 
@@ -86,11 +96,12 @@ export class Minimap {
   }
 
   private pointerFraction(e: PointerEvent): Point {
-    const rect = this.canvas.getBoundingClientRect();
-    return {
-      x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
-      y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height)),
-    };
+    return minimapFraction(
+      this.canvas,
+      getComputedStyle(this.canvas),
+      e.clientX,
+      e.clientY,
+    );
   }
 
   /** Converts a pointer position on the minimap to a battlefield position in screen pixels at zoom 1. */
@@ -189,7 +200,11 @@ export class Minimap {
     let obstacles = 0;
     for (let i = 0; i < state.map.terrain.length; i++)
       if (state.map.terrain[i] !== 0) obstacles++;
-    const key = `${state.tick}|${discovered}|${obstacles}|${view}`;
+    // Territory (#365) can also be staged without a tick.
+    const border = state.territory
+      ? territorySignature(state.territory.owner)
+      : 0;
+    const key = `${state.tick}|${discovered}|${obstacles}|${view}|${border}`;
     const sameMap =
       this.terrainMap?.terrain === state.map.terrain &&
       obstacles === this.terrainObstacles;
@@ -216,6 +231,25 @@ export class Minimap {
     const toMini = TILE_SIZE / TILE;
     c.drawImage(this.terrain!, 0, 0);
 
+    // Territory (#365): a team tint under everything else; the shroud below
+    // still covers unexplored ground.
+    const owner = state.territory?.owner;
+    if (owner) {
+      // Own ground cut off from the headquarters is drawn at half strength.
+      const connected = connectedTerritory(state, 0);
+      for (let y = 0; y < map.height; y++)
+        for (let x = 0; x < map.width; x++) {
+          const i = y * map.width + x;
+          const o = owner[i];
+          if (o !== 0 && o !== 1) continue;
+          const cut = o === 0 && connected[i] === 0;
+          c.globalAlpha = MINIMAP_TERRITORY_ALPHA * (cut ? 0.5 : 1);
+          c.fillStyle = TEAM_COLORS[o];
+          c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+        }
+      c.globalAlpha = 1;
+    }
+
     for (const trench of state.trenches) {
       c.fillStyle = "#4b3826";
       c.fillRect(
@@ -227,10 +261,38 @@ export class Minimap {
     }
 
     for (const deposit of map.deposits) {
-      c.fillStyle = deposit.amount > 0 ? "#d4ec8c" : "#6d7b63";
-      c.beginPath();
-      c.arc(deposit.x * toMini, deposit.y * toMini, 3, 0, Math.PI * 2);
-      c.fill();
+      if (deposit.salvage) {
+        // A salvage pile: an amber square, unlike a field's green dot or rich violet diamond.
+        const x = deposit.x * toMini,
+          y = deposit.y * toMini;
+        c.fillStyle = "#d9a441";
+        c.fillRect(x - 2.5, y - 2.5, 5, 5);
+        c.strokeStyle = "#2a2014";
+        c.lineWidth = 1;
+        c.strokeRect(x - 2.5, y - 2.5, 5, 5);
+        continue;
+      }
+      const dx = deposit.x * toMini;
+      const dy = deposit.y * toMini;
+      if (deposit.tier === "rich") {
+        // Violet diamond distinguishes rich crystal fields by both shape and color (#300).
+        c.fillStyle = deposit.amount > 0 ? "#c084fc" : "#6d7b63";
+        c.strokeStyle = "#0b1410";
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(dx, dy - 4);
+        c.lineTo(dx + 4, dy);
+        c.lineTo(dx, dy + 4);
+        c.lineTo(dx - 4, dy);
+        c.closePath();
+        c.fill();
+        c.stroke();
+      } else {
+        c.fillStyle = deposit.amount > 0 ? "#d4ec8c" : "#6d7b63";
+        c.beginPath();
+        c.arc(dx, dy, 3, 0, Math.PI * 2);
+        c.fill();
+      }
     }
 
     for (const vp of map.vantagePoints ?? []) {
@@ -279,6 +341,19 @@ export class Minimap {
       for (let x = 0; x < map.width; x++)
         if (explored[y * map.width + x] !== 1)
           c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+
+    // Recon contacts (#370): enemies a recon drone sees on unexplored ground
+    // are drawn again over the shroud, ringed, while they are seen.
+    for (const entity of state.entities) {
+      if (!isReconContact(state, entity)) continue;
+      const x = entity.x * toMini,
+        y = entity.y * toMini;
+      c.fillStyle = TEAM_COLORS[entity.owner];
+      c.fillRect(x - 2, y - 2, 4, 4);
+      c.strokeStyle = "#f4f7f2";
+      c.lineWidth = 1;
+      c.strokeRect(x - 3, y - 3, 6, 6);
+    }
 
     const camera = this.camera();
     if (camera) {

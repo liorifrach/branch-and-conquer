@@ -1,5 +1,9 @@
 import type { Entity, GameState } from "@bac/shared";
-import { constructionTotal, siegeStatus } from "@bac/simulation";
+import {
+  carriedCreditValue,
+  constructionTotal,
+  siegeStatus,
+} from "@bac/simulation";
 import { DEFINITIONS, cargoCapacity, OBSTACLE_CLEAR_TICKS } from "@bac/content";
 const SIEGE_LABELS = {
   firing: "Engaging enemy",
@@ -25,8 +29,13 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     return `Under construction · ${done}% · ${entity.kind === "tunnel-entrance" ? "protected from enemy attacks until both entrances finish" : "inactive until complete"}`;
   }
   if (entity.repair) return "Repairing · health restores over time";
-  if (DEFINITIONS[entity.kind].behavior === "defense")
-    return "Guarding · fires at enemies in range";
+  if (DEFINITIONS[entity.kind].behavior === "defense") {
+    const { targets } = DEFINITIONS[entity.kind];
+    // An air-only battery never fires at the ground, so it says what it hits.
+    return targets?.length === 1 && targets[0] === "air"
+      ? "Guarding · shoots aircraft in range"
+      : "Guarding · fires at enemies in range";
+  }
   if (entity.kind === "refinery") return "Active · accepts crystal deliveries";
   if (entity.kind === "headquarters")
     return entity.queue.length
@@ -34,13 +43,17 @@ export function describeOrder(entity: Entity, state?: GameState): string {
       : "Awaiting production orders · Right click ground to set rally";
   if (entity.order.type === "harvest") {
     const capacity = cargoCapacity(entity.kind);
+    const value = carriedCreditValue(entity);
+    const valueNote = value > entity.cargo ? ` (${value} cr)` : "";
     return entity.order.delivery || entity.cargo >= capacity
-      ? `Returning resources · ${entity.cargo}/${capacity} carried`
-      : `Harvesting · ${entity.cargo}/${capacity} carried`;
+      ? `Returning resources · ${entity.cargo}/${capacity} carried${valueNote}`
+      : `Harvesting · ${entity.cargo}/${capacity} carried${valueNote}`;
   }
   if (entity.order.type === "return-cargo") {
     const capacity = cargoCapacity(entity.kind);
-    return `Returning to headquarters · ${entity.cargo}/${capacity} carried`;
+    const value = carriedCreditValue(entity);
+    const valueNote = value > entity.cargo ? ` (${value} cr)` : "";
+    return `Returning to headquarters · ${entity.cargo}/${capacity} carried${valueNote}`;
   }
   if (entity.order.type === "clear") {
     if (entity.clearProgress > 0) {
@@ -69,7 +82,7 @@ export function describeOrder(entity: Entity, state?: GameState): string {
   if (DEFINITIONS[entity.kind].behavior === "intercept")
     return "Awaiting orders · Right-click an enemy Tank or infantry unit";
   return DEFINITIONS[entity.kind].damage > 0
-    ? "Holding position · weapons ready"
+    ? "Standing by · returns fire"
     : "Awaiting orders";
 }
 export const unitName = (entity: Entity): string =>

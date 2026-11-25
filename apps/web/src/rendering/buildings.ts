@@ -8,12 +8,7 @@ import {
   type GameState,
   type Point,
 } from "@bac/shared";
-import {
-  buildRadius,
-  DEFINITIONS,
-  REFINERY_RADIUS_TILES,
-  REPAIR_TICKS,
-} from "@bac/content";
+import { DEFINITIONS, REFINERY_RADIUS_TILES, REPAIR_TICKS } from "@bac/content";
 import {
   controlledVantagePoints,
   footprintTiles,
@@ -22,7 +17,6 @@ import {
   pointExplored,
   maxEffectiveRange,
   siteCheck,
-  tileOf,
 } from "@bac/simulation";
 import { PRESENTATION } from "../art/presentation";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
@@ -85,13 +79,8 @@ export function drawPlacementPreview(
       g.strokeCircle(deposit.x * scale, deposit.y * scale, radius);
     }
   } else {
-    const home = tileOf(hq);
-    const cx = (home.tileX + 0.5) * TILE_PIXELS,
-      cy = (home.tileY + 0.5) * TILE_PIXELS;
-    g.fillStyle(VALID, 0.05);
-    g.fillCircle(cx, cy, (buildRadius(kind) + 0.5) * TILE_PIXELS);
-    g.lineStyle(1.5, VALID, 0.55);
-    g.strokeCircle(cx, cy, (buildRadius(kind) + 0.5) * TILE_PIXELS);
+    // Territory (#365): the border itself shows where to build, so there is
+    // no headquarters radius to draw; a held Vantage Point keeps its circle.
     for (const vp of kind === "port" ? [] : controlledVantagePoints(state, 0)) {
       const vx = (vp.tileX + 0.5) * TILE_PIXELS;
       const vy = (vp.tileY + 0.5) * TILE_PIXELS;
@@ -156,6 +145,11 @@ export function drawBarrel(
   const barrel = presentation.barrel;
   if (!barrel || DEFINITIONS[building.kind].behavior !== "defense") return;
   const pivotY = y - barrel.pivotY;
+  if (barrel.baked) {
+    if (presentation.reloadRing && building.construction === 0)
+      drawReloadRing(g, reloadProgress(building, tick), x, pivotY);
+    return;
+  }
   const { length, width } = barrel;
   const end = muzzle(building.kind, x, y, building.facing)!;
   // The bright core stops one pixel short of the dark outline's end.
@@ -184,7 +178,14 @@ export function muzzle(
   y: number,
   angle: number,
 ): { x: number; y: number } | null {
-  const barrel = PRESENTATION[kind].barrel;
+  const presentation = PRESENTATION[kind];
+  // A launcher that does not turn always fires from the same point.
+  if (presentation.fixedMuzzle)
+    return {
+      x: x + presentation.fixedMuzzle.x,
+      y: y + presentation.fixedMuzzle.y,
+    };
+  const barrel = presentation.barrel;
   if (!barrel) return null;
   return {
     x: x + Math.cos(angle) * barrel.length,
@@ -207,7 +208,11 @@ export function onBarrel(
   point: Point,
 ): boolean {
   const barrel = PRESENTATION[building.kind].barrel;
-  if (!barrel || DEFINITIONS[building.kind].behavior !== "defense")
+  if (
+    !barrel ||
+    barrel.baked ||
+    DEFINITIONS[building.kind].behavior !== "defense"
+  )
     return false;
   const x = building.x * scale,
     y = building.y * scale,
