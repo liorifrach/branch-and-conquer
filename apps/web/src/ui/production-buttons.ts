@@ -14,6 +14,7 @@ import { buildConstructionButtons } from "./build-buttons";
 import { $, escapeHtml } from "./dom";
 import { groupProductionUnits } from "./production-groups";
 import { researchButton } from "./research-button";
+import { scanButton } from "./scan-button";
 
 import { activateProductionTab, type CommandTabId } from "./command-tabs";
 
@@ -88,8 +89,8 @@ export function productionButtons(): string {
     {
       id: "abilities" as const,
       label: "Abilities",
-      count: 4,
-      body: `<button id="airstrike" class="production-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true">${AIRSTRIKE_ART}</span><strong>Airstrike</strong><span class="unit-meta"><span class="unit-cost">◆ ${AIRSTRIKE_COST}</span><span class="unit-time">Strike</span></span></button><button id="strike-drone" class="production-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true">${DRONE_ART}</span><strong>Strike drone</strong><span class="unit-meta"><span id="drone-stock" class="drone-stock">${DRONE_START_STOCK} / ${DRONE_MAX_STOCK} ready</span></span><small id="drone-next" class="drone-next"></small><span class="drone-progress" aria-hidden="true"><span id="drone-progress-fill"></span></span></button><button id="recon-drone" class="production-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true">${RECON_ART}</span><strong>Recon drone</strong><span class="unit-meta"><span class="unit-cost">◆ ${RECON_COST}</span><span class="unit-time">Scout</span></span></button>${baseBlastButton()}`,
+      count: 5,
+      body: `<button id="airstrike" class="production-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true">${AIRSTRIKE_ART}</span><strong>Airstrike</strong><span class="unit-meta"><span class="unit-cost">◆ ${AIRSTRIKE_COST}</span><span class="unit-time">Strike</span></span></button><button id="strike-drone" class="production-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true">${DRONE_ART}</span><strong>Strike drone</strong><span class="unit-meta"><span id="drone-stock" class="drone-stock">${DRONE_START_STOCK} / ${DRONE_MAX_STOCK} ready</span></span><small id="drone-next" class="drone-next"></small><span class="drone-progress" aria-hidden="true"><span id="drone-progress-fill"></span></span></button><button id="recon-drone" class="production-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true">${RECON_ART}</span><strong>Recon drone</strong><span class="unit-meta"><span class="unit-cost">◆ ${RECON_COST}</span><span class="unit-time">Scout</span></span></button>${scanButton()}${baseBlastButton()}`,
     },
     {
       id: "upgrades" as const,

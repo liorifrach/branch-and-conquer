@@ -159,10 +159,7 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
   const inspectFocused = await inspectBtn.screenshot();
   expect(inspectFocused.equals(inspectUnfocused)).toBe(false);
 
-  await page.keyboard.press("Tab");
-  expect(await page.evaluate(() => document.activeElement?.id)).toBe(
-    "result-menu",
-  );
+  await tabToId(page, "result-menu");
   expect(await menuBtn.evaluate((el) => el.matches(":focus-visible"))).toBe(
     true,
   );
@@ -170,6 +167,11 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
   expect(menuFocused.equals(menuUnfocused)).toBe(false);
 
   await page.keyboard.press("Shift+Tab");
+  // Main added #watch-replay between #inspect-battlefield and #result-menu.
+  const prevId = await page.evaluate(() => document.activeElement?.id);
+  if (prevId === "watch-replay") {
+    await page.keyboard.press("Shift+Tab");
+  }
   expect(await page.evaluate(() => document.activeElement?.id)).toBe(
     "inspect-battlefield",
   );
@@ -216,4 +218,94 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
   await page.keyboard.press("Enter");
   await expect(result).toBeHidden();
   await expect(page.locator("#start-screen")).toBeVisible();
+});
+
+test("keeps populated 5/5 production queue and Select combat units clear of the docked minimap", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await expect(page.locator("#produce-soldier")).toBeEnabled();
+  await page.waitForFunction(() => window.__BAC__!.viewDrawn());
+
+  // Grant enough credits to purchase five Sentinels through native clicks.
+  await page.evaluate(async () => {
+    const session = "/src/game/session.ts";
+    const { view } = (await import(/* @vite-ignore */ session)) as {
+      view: { state: { players: Array<{ credits: number }> } };
+    };
+    view.state.players[0]!.credits = 2000;
+  });
+
+  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  await page.mouse.click(hq.x, hq.y);
+  await expect(page.locator("#selection-title")).toHaveText("Headquarters");
+
+  for (let i = 0; i < 5; i++) {
+    await page.locator("#produce-soldier").click();
+  }
+  await expect(page.locator("#queue-count")).toHaveText("5 / 5");
+
+  // Pause so queue items stay at 5/5 while checking geometry across tabs.
+  await page.getByRole("button", { name: /^Pause/ }).click();
+
+  for (const tab of [
+    "#production-group-toggle-vehicles",
+    "#production-group-toggle-abilities",
+    "#production-group-toggle-infantry",
+  ]) {
+    await page.locator(tab).click();
+    const geometry = await page.evaluate(() => {
+      const sidebar = document.querySelector<HTMLElement>(".sidebar")!;
+      const queue = document.getElementById("queue")!;
+      const army = document.getElementById("select-army")!;
+      const minimapPanel =
+        document.querySelector<HTMLElement>(".minimap-panel")!;
+      const qRect = queue.getBoundingClientRect();
+      const aRect = army.getBoundingClientRect();
+      const mRect = minimapPanel.getBoundingClientRect();
+      const hitArmy = document.elementFromPoint(
+        aRect.left + aRect.width / 2,
+        aRect.top + aRect.height / 2,
+      );
+      return {
+        sidebarOverflow: sidebar.scrollHeight - sidebar.clientHeight,
+        queueOverflow: queue.scrollHeight - queue.clientHeight,
+        queueBottom: qRect.bottom,
+        armyTop: aRect.top,
+        armyBottom: aRect.bottom,
+        minimapTop: mRect.top,
+        armyUnobscured: hitArmy !== null && army.contains(hitArmy),
+        itemCount: queue.querySelectorAll(".queue-item").length,
+      };
+    });
+
+    expect(geometry.itemCount).toBe(5);
+    expect(geometry.sidebarOverflow).toBeLessThanOrEqual(0);
+    expect(geometry.queueBottom).toBeLessThanOrEqual(geometry.armyTop + 1);
+    expect(geometry.armyBottom).toBeLessThanOrEqual(geometry.minimapTop + 1);
+    expect(geometry.armyUnobscured).toBe(true);
+
+    // Last queue item's cancel button is reachable inside the bounded queue above Select combat units.
+    const lastCancel = page.locator("#queue .queue-cancel").last();
+    await lastCancel.scrollIntoViewIfNeeded();
+    const cancelCheck = await lastCancel.evaluate((btn) => {
+      const r = btn.getBoundingClientRect();
+      const armyTop = document
+        .getElementById("select-army")!
+        .getBoundingClientRect().top;
+      const hit = document.elementFromPoint(
+        r.left + r.width / 2,
+        r.top + r.height / 2,
+      );
+      return {
+        aboveArmy: r.bottom <= armyTop + 1,
+        unobscured: hit !== null && btn.contains(hit),
+      };
+    });
+    expect(cancelCheck.aboveArmy).toBe(true);
+    expect(cancelCheck.unobscured).toBe(true);
+  }
 });

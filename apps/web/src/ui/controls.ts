@@ -27,6 +27,7 @@ import { bindSettings } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
 import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
+import { bindScanButton } from "./scan-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
 import { bindTunnelControls } from "./tunnel-panel";
 import { bindEventFeed } from "./event-feed-panel";
@@ -73,6 +74,7 @@ export function bindControls(battle: BattleScene): void {
   });
   $("dig-trench").addEventListener("click", toggleTrench);
   $("airstrike").addEventListener("click", toggleAirstrike);
+  bindScanButton();
   $("strike-drone").addEventListener("click", toggleDrone);
   $("recon-drone").addEventListener("click", toggleRecon);
   bindResearchButton();
