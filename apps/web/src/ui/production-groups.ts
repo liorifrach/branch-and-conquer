@@ -36,6 +36,8 @@ export function productionGroupOf(
   if (definition.behavior === "harvest" || kind in HEALERS) return "support";
   // Foot soldiers are Infantry by role, whatever their weapon: the RPG
   // Soldier's rockets are a cannon weapon for armor damage (#556).
+  // Healers are caught above, so the Medic (also infantry) stays in
+  // Support; keep this check after that one.
   if (isInfantry(kind)) return "infantry";
   if (
     definition.layer === "air" ||
