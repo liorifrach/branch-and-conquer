@@ -96,4 +96,27 @@ describe("fill friendly trenches", () => {
     expect(state.players[0].credits).toBe(before);
     expect(state.trenches).toHaveLength(1);
   });
+
+  it("rejects an adjacent enemy trench and an empty in-bounds tile", () => {
+    const { state, sentinel } = setup(0);
+    state.trenches[0].owner = 1;
+    const before = state.players[0].credits;
+    const command = {
+      type: "fill-trench" as const,
+      playerId: 0 as const,
+      tick: state.tick,
+      sentinelId: sentinel.id,
+      tileX: 13,
+      tileY: 13,
+    };
+    expect(validateFillTrench(state, 0, sentinel.id, 13, 13).ok).toBe(false);
+    expect(submitCommand(state, command).ok).toBe(false);
+    expect(validateFillTrench(state, 0, sentinel.id, 12, 12).ok).toBe(false);
+    expect(submitCommand(state, { ...command, tileX: 12, tileY: 12 }).ok).toBe(
+      false,
+    );
+    step(state);
+    expect(state.players[0].credits).toBe(before);
+    expect(state.trenches).toEqual([{ owner: 1, tileX: 13, tileY: 13 }]);
+  });
 });
