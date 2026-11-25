@@ -91,6 +91,7 @@ export {
   researchRemaining,
   weaponDamage,
 } from "./research";
+export { scanActive, scanCheck, scanQueued, scanRemaining } from "./scan";
 export { shotDamage } from "./damage";
 export {
   unitUpgradeBonus,

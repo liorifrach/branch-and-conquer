@@ -4,6 +4,7 @@ import {
   DEFINITIONS,
   MINE_COST,
   RECON_COST,
+  SCAN_COST,
   UNIT_UPGRADES,
   TRENCH_COST,
   UPGRADES,
@@ -38,6 +39,8 @@ export function commandCost(
       return AIRSTRIKE_COST;
     case "launch-recon":
       return RECON_COST;
+    case "scan":
+      return SCAN_COST;
     case "research":
       return UPGRADES[c.upgrade].cost;
     case "upgrade-unit":
