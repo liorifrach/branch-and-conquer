@@ -438,6 +438,11 @@
   font-style: normal;
   color: #e0c7a1;
 }
+/* How far the player is from affording the tile (#604). */
+.production-detail .credit-shortfall {
+  display: block;
+  color: #c9b48f;
+}
 .unit-symbol {
   width: 40px;
   height: 40px;
