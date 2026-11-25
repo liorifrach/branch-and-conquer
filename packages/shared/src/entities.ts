@@ -179,6 +179,7 @@ export interface QueuedOrder {
 export type Order =
   | { type: "idle" }
   | { type: "enter-tunnel"; entranceId: number }
+  | { type: "board-transport"; transportId: number }
   | { type: "move" | "attack-move"; destination: Point }
   | { type: "patrol"; origin: Point; destination: Point; returning: boolean }
   | { type: "attack"; targetId: number }
@@ -283,6 +284,13 @@ export interface Entity extends Point {
    */
   /** Present only on a UAV (#589). */
   uav?: UavState;
+  /**
+   * The Sentinels aboard a Troop Transport (#392), in boarding order. They
+   * are not in `state.entities` while aboard: they keep their stable id,
+   * owner and health, and cannot be ordered or targeted until unloaded.
+   * Present only on a transport, once it has carried someone.
+   */
+  passengers?: Entity[];
   camouflagedUntil: number;
   /** Ticks this Sentinel has stood idle beside a forest, gathering camouflage. */
   camouflageProgress: number;

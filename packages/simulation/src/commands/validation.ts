@@ -45,6 +45,7 @@ import { protectedTunnel } from "../tunnels/protection";
 import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
 import { validateRearm } from "./rearm";
+import { validateBoard } from "./transport";
 import { validateCamouflage } from "../systems/camouflage";
 import { depositKnownOpenTo } from "../systems/territory";
 import {
@@ -88,6 +89,7 @@ export function validateCommand(
     harvest: ["entityIds", "depositId"],
     "clear-obstacle": ["entityIds", "tileX", "tileY"],
     "return-cargo": ["harvesterId"],
+    board: ["entityIds", "transportId"],
     rearm: ["entityIds"],
     stop: ["entityIds"],
     sell: ["entityIds"],
@@ -183,6 +185,8 @@ export function validateCommand(
     return validateCamouflage(state, c.playerId, c.entityIds);
   if (c.type === "board-cable-car")
     return validateCableCarBoarding(state, c.playerId, c.station, c.entityIds);
+  if (c.type === "board")
+    return validateBoard(state, c.playerId, c.entityIds, c.transportId);
   if (c.type === "rearm") {
     const result = validateRearm(state, c.playerId, c.entityIds);
     return result.ok ? { ok: true } : { ok: false, reason: result.reason };
