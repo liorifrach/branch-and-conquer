@@ -26,6 +26,7 @@ import { validateTrench } from "../systems/trenches";
 import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
 import { baseBlastAvailability } from "../systems/base-blast";
 import { droneAvailability, droneTargetExplored } from "../systems/drones";
+import { reconAvailability, validRoute } from "../systems/recon";
 import { escortTarget } from "../entities";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
@@ -66,6 +67,7 @@ export function validateCommand(
     "dig-trench": ["sentinelId", "tileX", "tileY"],
     airstrike: ["headquartersId", "tileX", "tileY"],
     "launch-drone": ["headquartersId", "tileX", "tileY"],
+    "launch-recon": ["headquartersId", "route"],
     research: ["headquartersId", "upgrade"],
     "base-blast": ["headquartersId"],
     cancel: ["headquartersId", "productionId"],
@@ -120,6 +122,14 @@ export function validateCommand(
     if (!validStrikeTile(state, c.tileX, c.tileY))
       return { ok: false, reason: "Choose a tile inside the battlefield." };
     return airstrikeAvailability(state, c.playerId, c.headquartersId);
+  }
+  if (c.type === "launch-recon") {
+    if (!validRoute(state, c.route))
+      return {
+        ok: false,
+        reason: "Choose two to four waypoints inside the battlefield.",
+      };
+    return reconAvailability(state, c.playerId, c.headquartersId);
   }
   if (c.type === "launch-drone") {
     if (!validStrikeTile(state, c.tileX, c.tileY))

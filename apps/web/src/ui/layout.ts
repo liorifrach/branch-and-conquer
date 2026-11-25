@@ -1,5 +1,5 @@
 import { helpDialog } from "./help-dialog";
-import { MINE_COST, TRENCH_COST } from "@bac/content";
+import { MINE_COST, RECON_COST, TRENCH_COST } from "@bac/content";
 import { controlGroupBar } from "./ControlGroupPanel";
 import { buildingSelectionButtons } from "./build-buttons";
 import { sellButton } from "./sell-button";
@@ -8,6 +8,7 @@ import { returnCargoButton } from "./return-cargo-button";
 import { clearObstacleButton } from "./clear-obstacle-button";
 import { mainMenu } from "./main-menu";
 import { resultScreen } from "./result-screen";
+import { replayBar } from "./replay-bar";
 import { fullscreenButton } from "./fullscreen";
 import { settingsDialog } from "./settings-dialog";
 import { almanacDialog } from "./almanac";
@@ -48,6 +49,7 @@ export function mountLayout(root: HTMLElement): void {
       </div>
       ${controlGroupBar()}
       ${tutorialCard()}
+      ${replayBar()}
       <div id="paused-banner" class="paused-banner" hidden>MATCH PAUSED<span>Press Space to resume</span><span class="pause-actions"><button id="restart-match" class="text-button">Restart skirmish</button><button id="pause-settings" class="text-button">Settings</button><button id="pause-almanac" class="text-button">Almanac</button>${fullscreenButton("pause-fullscreen", "text-button")}<button id="pause-save" class="text-button" title="Save this match and return to the main menu">Save and leave</button><button id="pause-menu" class="text-button">Main menu</button></span><span id="restart-note" class="restart-note" role="status" aria-live="polite"></span></div>
     </section>
     <aside class="sidebar" aria-label="Command panel">
@@ -68,7 +70,7 @@ export function mountLayout(root: HTMLElement): void {
         ${damageStat()}
         ${classesStat()}
         <p id="selection-ability" class="selection-ability" hidden></p>
-        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button>${buildingSelectionButtons()}${returnCargoButton()}${clearObstacleButton()}${sellButton()}</div>
+        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="recon-drone" aria-pressed="false" hidden><span>Recon drone</span><span>◆ ${RECON_COST}</span></button>${buildingSelectionButtons()}${returnCargoButton()}${clearObstacleButton()}${sellButton()}</div>
       </section>
       <section class="production-panel">
         ${tunnelMarkup()}

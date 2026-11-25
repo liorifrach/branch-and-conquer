@@ -12,6 +12,7 @@ function siteHint(kind: ConstructibleKind): string {
 }
 import { buildReadiness, reachableWater, siteCheck } from "@bac/simulation";
 import { issue, view } from "../game/session";
+import { sound } from "../audio";
 import { enterTargeting, registerTargeting } from "./targeting";
 import { buildShortcutDecision } from "./action-shortcuts";
 
@@ -46,6 +47,7 @@ export function togglePlacement(kind: ConstructibleKind): void {
   if (placing === kind) {
     cancelPlacement();
     view.message = "Construction cancelled.";
+    sound("cancel");
     return;
   }
   if (!canPlaceNow()) return;
@@ -53,6 +55,7 @@ export function togglePlacement(kind: ConstructibleKind): void {
   const ready = buildReadiness(view.state, 0, kind);
   if (!ready.ok) {
     view.message = ready.reason;
+    sound("error");
     return;
   }
   enterTargeting("placement");
@@ -128,6 +131,7 @@ export function handlePlacementClick(
   if (button === 2) {
     cancelPlacement();
     view.message = "Construction cancelled.";
+    sound("cancel");
   } else if (button === 0 && !dragged) {
     if (
       issue({
