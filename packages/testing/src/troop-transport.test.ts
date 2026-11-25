@@ -6,10 +6,16 @@ import type {
   PlayerId,
   UnitDefinition,
 } from "@bac/shared";
-import { DEFINITIONS, tileCenter, validateDefinitions } from "@bac/content";
+import {
+  DEFINITIONS,
+  POPULATION_LIMIT,
+  tileCenter,
+  validateDefinitions,
+} from "@bac/content";
 import {
   createGame,
   headquarters,
+  observe,
   spawnEntity,
   step,
   submitCommand,
@@ -338,5 +344,68 @@ describe("unloading a Troop Transport (#392)", () => {
     step(state);
     expect(jeep.passengers?.length).toBeGreaterThan(0);
     expect(jeep.passengers!.length).toBeLessThan(4);
+  });
+});
+
+describe("passengers and the rest of the game (#392)", () => {
+  function loadedBlue(sentinels: number) {
+    const state = battlefield();
+    const { x, y } = base(state, 0);
+    const jeep = place(state, KIND, 0, x + 5, y);
+    const crew = Array.from({ length: sentinels }, (_, i) =>
+      place(state, "soldier", 0, x + 5, y + 2 + i),
+    );
+    board(
+      state,
+      0,
+      crew.map((e) => e.id),
+      jeep.id,
+    );
+    for (let i = 0; i < 800 && (jeep.passengers?.length ?? 0) < sentinels; i++)
+      step(state);
+    return { state, jeep };
+  }
+
+  const produceSoldier = (state: GameState) =>
+    submitCommand(state, {
+      type: "produce",
+      playerId: 0,
+      tick: state.tick,
+      headquartersId: headquarters(state, 0)!.id,
+      kind: "soldier",
+    });
+
+  it("counts Sentinels aboard against the unit limit", () => {
+    const { state, jeep } = loadedBlue(2);
+    state.players[0].credits = 100000;
+    const onField = () =>
+      state.entities.filter((e) => e.owner === 0 && e.kind !== "headquarters")
+        .length;
+    // Fill up to one short of the limit counting the two aboard.
+    const { x, y } = base(state, 0);
+    for (let i = 0; onField() + 2 < POPULATION_LIMIT - 1; i++)
+      place(state, "tank", 0, x + 6 + (i % 20), y + 8 + Math.floor(i / 20));
+    expect(produceSoldier(state)).toEqual({ ok: true });
+    state.commands = [];
+    place(state, "tank", 0, x + 30, y + 12);
+    expect(produceSoldier(state)).toEqual({
+      ok: false,
+      reason: "Unit capacity reached.",
+    });
+    // The same field without the two aboard would still have room.
+    jeep.passengers = [];
+    expect(produceSoldier(state)).toEqual({ ok: true });
+  });
+
+  it("hides who rides in an enemy transport, but not from its owner", () => {
+    const { state, jeep } = loadedBlue(2);
+    const own = observe(state, 0).entities.find((e) => e.id === jeep.id)!;
+    expect(own.passengers).toHaveLength(2);
+    // Put the transport inside red's sight so it is observed at all.
+    const seenByRed = observe(
+      { ...state, explored: [state.explored[0], state.explored[0]] },
+      1,
+    ).entities.find((e) => e.id === jeep.id);
+    expect(seenByRed?.passengers).toBeUndefined();
   });
 });
