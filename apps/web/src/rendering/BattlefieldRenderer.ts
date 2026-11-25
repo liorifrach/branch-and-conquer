@@ -8,6 +8,8 @@ import type { PreviousPosition } from "./sentinel-stride";
 import { HealthOverlay } from "./HealthOverlay";
 import { EntityRenderer } from "./EntityRenderer";
 import { EffectsRenderer } from "./EffectsRenderer";
+import { DecalRenderer } from "./DecalRenderer";
+import { WakeRenderer } from "./wakes";
 import { DeliveryEffects } from "./DeliveryEffects";
 import { SmokeTracker, drawSmoke } from "./smoke";
 import { RallyRenderer } from "./RallyRenderer";
@@ -56,6 +58,8 @@ export class BattlefieldRenderer {
   private readonly territory: TerritoryRenderer;
   private readonly alpine: AlpineTransit;
   private readonly effects = new EffectsRenderer();
+  private readonly decals = new DecalRenderer();
+  private readonly wakes = new WakeRenderer();
   private readonly deliveries: DeliveryEffects;
   private readonly smoke = new SmokeTracker();
   private readonly rally = new RallyRenderer();
@@ -93,6 +97,10 @@ export class BattlefieldRenderer {
     ).matches;
     g.clear();
     this.groundMarks.clear();
+    // Persistent battle scars & movement wakes sit on the ground under units,
+    // trenches, selection rings, and Fog of War (#523).
+    this.decals.render(state, this.groundMarks, reduced);
+    this.wakes.render(state, previousPositions, this.groundMarks, reduced);
     // Scenery is part of the ground, under every mark and unit (#315).
     this.scenery.render(state);
     view.selected = ownSelection(view.selected, state.entities);
@@ -300,6 +308,8 @@ export class BattlefieldRenderer {
     this.territory.reset();
     this.health.reset();
     this.effects.reset();
+    this.decals.reset();
+    this.wakes.reset();
     this.deliveries.reset();
     this.smoke.reset();
     this.scenery.reset();
