@@ -382,6 +382,28 @@ describe("one-shot squad ambush", () => {
     expect(gun.ambush).toBeDefined();
   });
 
+  it.each([0, 1] as const)(
+    "keeps player %i's squad armed while the zone enemy is camouflaged",
+    (owner) => {
+      const setup = fixture(owner);
+      setup.enemy.kind = "soldier";
+      setup.enemy.x = setup.center.x;
+      setup.enemy.y = setup.center.y;
+      setup.enemy.camouflagedUntil = 100;
+      arm(setup);
+      advance(setup.state, 5);
+      expect(setup.units.every((unit) => unit.ambush)).toBe(true);
+      expect(
+        observe(setup.state, owner).entities.some(
+          (entity) => entity.id === setup.enemy.id,
+        ),
+      ).toBe(false);
+      setup.enemy.camouflagedUntil = setup.state.tick;
+      step(setup.state);
+      expect(setup.units.every((unit) => !unit.ambush)).toBe(true);
+    },
+  );
+
   it("requires a live spotter for an Artillery trigger", () => {
     const setup = fixture();
     setup.state.entities = setup.state.entities.filter(

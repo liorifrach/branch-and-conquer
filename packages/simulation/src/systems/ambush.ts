@@ -162,12 +162,16 @@ export function resolveAmbushes(state: GameState): void {
 /** Old saves have no armed metadata. New identities and zones must agree. */
 export function restoreAmbushes(state: GameState): void {
   const invalid = () => new Error("Invalid ambush state in snapshot");
-  for (const player of state.players)
-    if (
-      player.nextAmbushId !== undefined &&
-      (!Number.isSafeInteger(player.nextAmbushId) || player.nextAmbushId < 1)
-    )
-      throw invalid();
+  for (const player of state.players) {
+    const next = player.nextAmbushId;
+    if (next === undefined) continue;
+    if (!Number.isSafeInteger(next) || next < 1) throw invalid();
+    // Main's migrations normalize base player fields first. The lazy Ambush
+    // counter is appended after them during play, so restore keeps that order
+    // too for the existing JSON-based state hash.
+    delete player.nextAmbushId;
+    player.nextAmbushId = next;
+  }
   const groups = new Map<string, Point>();
   for (const entity of state.entities) {
     if (!Object.hasOwn(entity, "ambush")) continue;
