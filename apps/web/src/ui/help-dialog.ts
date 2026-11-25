@@ -83,6 +83,7 @@ export function helpDialog(): string {
       <dt>Headquarters + ${BUILD_SHORTCUTS.turret}</dt><dd>Start placing a Turret; press again to cancel (same rules as its Build button)</dd>
       <dt>Headquarters + ${BUILD_SHORTCUTS["sniper-tower"]}</dt><dd>Start placing a Sniper Tower; press again to cancel (same rules as its Build button)</dd>
       <dt>Headquarters + ${BUILD_SHORTCUTS.port}</dt><dd>Start placing a Port; press again to cancel (same rules as its Build button)</dd>
+      <dt>Production queue → Cancel</dt><dd>Refunds the part of the price that is not built yet. A finished unit that is still waiting for a free exit refunds its full price, since you never received it.</dd>
       <dt>G</dt><dd>Select all combat units</dd>
       <dt>Right click ground</dt><dd>Move selected units</dd>
       <dt>Shift + right click ground</dt><dd>Queue additional movement or attack-move waypoints</dd>
