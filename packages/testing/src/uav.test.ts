@@ -420,3 +420,51 @@ describe("a UAV in a snapshot (#589)", () => {
     );
   });
 });
+
+describe("telling a player why the UAV cannot be hit (#589)", () => {
+  /** Blue's `kind` ordered to attack red's UAV, both on explored ground. */
+  function order(kind: EntityKind) {
+    const state = battlefield();
+    const uav = place(state, "uav", 1, 31, 30);
+    const unit = place(state, kind, 0, 30, 30);
+    unit.construction = 0;
+    return submitCommand(state, {
+      type: "attack",
+      playerId: 0,
+      tick: state.tick,
+      entityIds: [unit.id],
+      targetId: uav.id,
+    });
+  }
+  const tooHigh =
+    "The UAV flies too high: only Attack Helicopters and Iron Domes can reach it.";
+
+  it.each(["flak-truck", "soldier", "tank"] as const)(
+    "refuses a %s with the altitude reason, anti-air included",
+    (kind) => {
+      expect(order(kind)).toEqual({ ok: false, reason: tooHigh });
+    },
+  );
+
+  it("accepts the Attack Helicopter's order", () => {
+    expect(order("aircraft")).toEqual({ ok: true });
+  });
+
+  it("keeps the ordinary reasons for every other flyer and ground target", () => {
+    const state = battlefield();
+    const heli = place(state, "aircraft", 1, 31, 30);
+    const soldier = place(state, "soldier", 0, 30, 30);
+    expect(
+      submitCommand(state, {
+        type: "attack",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [soldier.id],
+        targetId: heli.id,
+      }),
+    ).toEqual({
+      ok: false,
+      reason: "Selected units cannot attack air targets.",
+    });
+  });
+});

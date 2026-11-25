@@ -45,6 +45,13 @@ export function targetLayerRefusal(
 ): string {
   if (attackers.some((unit) => unit.tunnel?.id !== target.tunnel?.id))
     return "Selected units cannot hit that target.";
+  // A high flyer (#589) is refused to anti-air weapons too, so the reason
+  // names the altitude and the only counters, rather than "air targets".
+  if (
+    DEFINITIONS[target.kind].highAltitude &&
+    attackers.some((unit) => !DEFINITIONS[unit.kind].reachesHighAltitude)
+  )
+    return `The ${DEFINITIONS[target.kind].name} flies too high: only Attack Helicopters and Iron Domes can reach it.`;
   return isAirborne(target)
     ? "Selected units cannot attack air targets."
     : "Selected units can only attack air targets.";
