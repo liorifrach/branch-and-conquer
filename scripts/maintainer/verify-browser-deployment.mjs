@@ -9,11 +9,12 @@ import {
 } from "node:fs";
 import { resolve, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { randomUUID, createHash } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { productionJourney } from "./production-journey.mjs";
 import { deploymentManifest } from "./deployed-assets.mjs";
 import {
   browserAssetFailure,
+  hostedCapture,
   bootstrapVerdict,
   waitForBrowserDeployment,
 } from "./browser-deployment.mjs";
@@ -388,16 +389,13 @@ export async function verifyBrowserDeployment(
         writeFileSync(
           resolve(target, "capture.json"),
           JSON.stringify(
-            {
+            hostedCapture({
               revision,
               version: build.version,
-              capturedAt: new Date().toISOString(),
-              url: baseUrl,
+              baseUrl,
               viewport: capture.viewport,
-              imageSha256: createHash("sha256").update(bytes).digest("hex"),
-              workflowUrl: "",
-              source: "verified-hosted-journey",
-            },
+              image: bytes,
+            }),
             null,
             2,
           ) + "\n",

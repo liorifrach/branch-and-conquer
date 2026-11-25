@@ -784,6 +784,7 @@ function releaseIO() {
       );
       if (
         capture.revision !== sha ||
+        capture.productionUrl !== new URL(production).href ||
         capture.source !== "verified-hosted-journey" ||
         capture.imageSha256 !== hash(image)
       )
@@ -1053,7 +1054,14 @@ try {
       await commentsFor(api, number),
       requirements,
     );
-    if (!existing) {
+    // Fresh verification of an unchanged head (for example after retention)
+    // needs a new immutable receipt when its evidence identity changed.
+    if (
+      !existing ||
+      ["buildDigest", "logDigest", "harnessDigest", "completedAt"].some(
+        (key) => existing.receipt[key] !== result[key],
+      )
+    ) {
       const { dir, work, passed, imageId, ...receipt } = result;
       void dir;
       void work;
