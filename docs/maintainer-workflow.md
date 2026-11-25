@@ -26,7 +26,7 @@ Target seven minutes from selection of a typical ready PR through verified produ
 
 For executable gameplay/UI changes, first use adequate exact-revision captures from required or focused tests at both required sizes. Open and inspect those actual images. Add only the missing states needed to answer a concrete acceptance or regression question; prefer one focused scenario that captures several relevant states. A separate generic tour, duplicate captures of the same state, a full diagnostic corpus, generated concepts and a review-image upload are not routine prerequisites. Keep useful evidence and link it when available; uploads are warranted when they explain a finding, rather than being a ceremony for every approval. Documentation/control-only changes need their required checks and focused control review, not an unrelated gameplay photo shoot. Prefer fast unit/simulation tests for pure rules. These choices do not replace required browser commands, both sizes or changed-behavior inspection.
 
-Batch routine production publication and gallery capture once at the end of the cycle, after independent actual-main verification for every merge. Publish earlier for an incident, a specific instructor request or when stopping the review batch. New cycles must service an overdue healthy-main release before allowing publication to drift indefinitely. Repair a pending pinned capture/archive without redeploying it. Healthy main may continue integrating independently verified work while release-only recovery proceeds; intentional holds and failed/unverified main still stop integration under the existing guards.
+Publish each ordinary verified merge immediately, including hosted verification and gallery archive, before selecting the next typical ready PR. The seven-minute target includes delivery to players. When a release-only failure prevents this, preserve the pinned release and record the latency exception; independently healthy main may still integrate verified work under the existing recovery rules. New cycles service an overdue healthy-main release first. Repair a pending pinned capture/archive without redeploying it. Intentional holds and failed/unverified main still stop integration under the existing guards.
 
 At close, persist `cycleMetrics` with `startedAt`, `completedAt`, PR IDs for `reviewed`, `approved`, `changesRequested`, `merged` and `deferred`, plus measured seconds for coordination, source review, required candidate checks, additional observations, actual-main checks and publication. List the concrete next actor/question for each deferral. Distinguish elapsed time from command wall time and avoid counting overlapping work twice. Compare completed cycles against the four-decision target and investigate the largest measured cost; do not claim a throughput improvement until measured. Refresh changed discussions once at close, post only new handoffs and run retention once after verification work.
 
@@ -70,7 +70,7 @@ node scripts/maintainer/run.mjs attest 123 --review-file output/maintainer/revie
 node scripts/maintainer/run.mjs merge 123
 node scripts/maintainer/run.mjs sync-main
 node scripts/maintainer/run.mjs verify-main
-# Release separately when ready; this is not a prerequisite for another merge.
+# Publish immediately for ordinary delivery; release-only recovery remains independent.
 node scripts/maintainer/run.mjs publish-main
 ```
 
