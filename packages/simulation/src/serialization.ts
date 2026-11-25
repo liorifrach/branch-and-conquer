@@ -31,6 +31,7 @@ import {
 } from "@bac/content";
 import { restoreTunnels } from "./tunnels/snapshots";
 import { restoreResearch } from "./research";
+import { restoreUnitUpgrades } from "./commands/unit-upgrade";
 import { restoreCableCar } from "./systems/cable-car";
 import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
@@ -491,6 +492,7 @@ export function restore(snapshot: string): GameState {
     throw new Error("Invalid explored tiles");
   restoreTerritory(state, tiles);
   restoreResearch(state);
+  restoreUnitUpgrades(state);
   restoreBaseBlasts(state);
   restoreDrones(state);
   restoreRecons(state);

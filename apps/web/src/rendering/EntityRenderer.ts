@@ -29,6 +29,7 @@ import { orient } from "./orientation";
 import { drawIronDomeEffects } from "./iron-dome";
 import { drawRotorWash, FallingWrecks, HelicopterRotors } from "./helicopter";
 import { drawPortPier } from "./port";
+import { drawUpgradeLook, upgradeLook, UPGRADED_TINT } from "./upgrade-look";
 
 const SHIELD_BREAK_TICKS = 10;
 /** `Phaser.TintModes` values; this module imports Phaser for types only. */
@@ -219,6 +220,19 @@ export class EntityRenderer {
       if (entity.kind === "port") drawPortPier(ground, state, entity, x, y);
       drawHealAura(ground, state, entity, x, y, interpolation);
       drawHealerBadge(g, entity, x, renderY - (sheet ? sheet.height : 20));
+      // A bought damage upgrade: a progress bar while it installs, then a
+      // ring and badge. Its gold body tint is set after the damage marks.
+      const look = upgradeLook(state, entity);
+      drawUpgradeLook(
+        g,
+        look,
+        state.tick,
+        x,
+        renderY,
+        renderY - (sheet ? sheet.height : 20),
+        PRESENTATION[entity.kind].selectionRadius,
+        reduced,
+      );
       drawBarrel(g, entity, x, renderY, state.tick);
       drawIronDomeEffects(g, entity, x, renderY, state.tick);
       drawConstruction(
@@ -256,6 +270,10 @@ export class EntityRenderer {
         sprite.setTintMode(TINT_MULTIPLY);
       // A flyer burns on its lifted body, not on its ground shadow.
       this.damage.draw(sprite, entity, x, y - lift, state.tick + interpolation);
+      // That clears an undamaged unit's tint every frame, so the upgrade's
+      // gold goes on afterwards; scorching keeps priority over it.
+      if (look.phase === "upgraded" && !sprite.isTinted)
+        sprite.setTint(UPGRADED_TINT);
       // A direct hit lights the target up for a moment (#493), so it is clear
       // who is being hurt.
       const flash = flashes.get(entity.id);

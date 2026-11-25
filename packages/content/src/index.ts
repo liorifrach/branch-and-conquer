@@ -78,6 +78,7 @@ export * from "./tunnels";
 export * from "./targets";
 export * from "./splash";
 export * from "./upgrades";
+export * from "./unit-upgrades";
 export * from "./damage";
 export * from "./survival";
 export * from "./supply-drops";

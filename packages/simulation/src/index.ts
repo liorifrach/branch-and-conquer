@@ -95,6 +95,14 @@ export {
 export { scanActive, scanCheck, scanQueued, scanRemaining } from "./scan";
 export { shotDamage } from "./damage";
 export {
+  unitUpgradeBonus,
+  unitUpgradeCheck,
+  unitUpgradeComplete,
+  unitUpgradeRemaining,
+  unitUpgradeSummary,
+  type UnitUpgradeSummary,
+} from "./commands/unit-upgrade";
+export {
   canStand,
   findPath,
   findPathToNearest,
