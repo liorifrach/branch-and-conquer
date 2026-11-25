@@ -21,8 +21,10 @@ import { medicDefinition } from "./medic";
 import { tunnelEntranceDefinition } from "./tunnel-entrance";
 import { bulldozerDefinition } from "./bulldozer";
 import { antiTankDroneDefinition } from "./anti-tank-drone";
+import { ironDomeDefinition } from "./iron-dome";
 import { rpgSoldierDefinition } from "./rpg-soldier";
 import { grenadierDefinition } from "./grenadier";
+import { flakTruckDefinition } from "./flak-truck";
 import { portDefinition } from "./port";
 import { gunboatDefinition } from "./gunboat";
 export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
@@ -38,11 +40,13 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   turret: turretDefinition,
   "sniper-tower": sniperTowerDefinition,
   medic: medicDefinition,
+  "iron-dome": ironDomeDefinition,
   refinery: refineryDefinition,
   "tunnel-entrance": tunnelEntranceDefinition,
   bulldozer: bulldozerDefinition,
   "rpg-soldier": rpgSoldierDefinition,
   grenadier: grenadierDefinition,
+  "flak-truck": flakTruckDefinition,
   port: portDefinition,
   gunboat: gunboatDefinition,
 };

@@ -1,9 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   MINE_DAMAGE,
-  BUILD_RADIUS_TILES,
-  PORT_RADIUS_TILES,
-  buildRadius,
   CONSTRUCTIBLE_KINDS,
   ANTI_TANK_DRONE_IMPACT_FRACTION,
   DRONE_INFANTRY_IMPACT,
@@ -12,11 +9,16 @@ import {
   HARVEST_AMOUNT,
   HARVEST_CAPACITY,
   HARVEST_TICKS,
+  isHarvester,
   REFINERY_RADIUS_TILES,
   TUNNEL_BUILD_TICKS_PER_TILE,
   TUNNEL_TILE_COST,
 } from "../../packages/content/src";
-import { TICKS_PER_SECOND, TILE } from "../../packages/shared/src";
+import {
+  TICKS_PER_SECOND,
+  TILE,
+  type EntityKind,
+} from "../../packages/shared/src";
 import { almanacEntries } from "../../apps/web/src/ui/almanac-data";
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Almanac" });
@@ -107,7 +109,10 @@ test("lists every troop and building with stats taken from the game data", async
         `Build time${decimal(TUNNEL_BUILD_TICKS_PER_TILE / TICKS_PER_SECOND)} s / underground block`,
       );
     } else if (def.cost > 0) {
-      expect(headline).toContain(`Cost◆ ${def.cost}`);
+      // Harvest units escalate in price (#278), so their headline is the base.
+      expect(headline).toContain(
+        `${isHarvester(kind as EntityKind) ? "Base cost" : "Cost"}◆ ${def.cost}`,
+      );
     } else {
       expect(headline).not.toContain("Cost");
     }
@@ -169,17 +174,15 @@ test("lists every troop and building with stats taken from the game data", async
     if (kind === "refinery") {
       expect(details).toContain(`Deposit radius${REFINERY_RADIUS_TILES} tiles`);
       expect(text).toContain("deposit runs dry");
-    } else if ((CONSTRUCTIBLE_KINDS as string[]).includes(kind)) {
-      // Buildings players place say how far from the headquarters they go:
-      // a Port reaches farther, to find a river bank (#312).
-      const radius = buildRadius(kind as keyof typeof DEFINITIONS);
-      expect(radius).toBe(
-        kind === "port" ? PORT_RADIUS_TILES : BUILD_RADIUS_TILES,
+    }
+    if ((CONSTRUCTIBLE_KINDS as string[]).includes(kind)) {
+      // Buildings players place say where they go: territory (#365).
+      expect(details).toContain("Build onYour connected territory");
+      expect(text).toContain(
+        "in your territory connected to your headquarters",
       );
-      expect(details).toContain(`Build radius${radius} tiles`);
-      expect(text).toContain(`within ${radius} tiles`);
     } else {
-      expect(text).not.toContain("Build radius");
+      expect(text).not.toContain("Build on");
     }
   }
 

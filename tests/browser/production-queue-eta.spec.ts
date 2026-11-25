@@ -89,12 +89,25 @@ test("blocked exits do not promise later completion", async ({ page }) => {
       (entity) => entity.owner === 0 && entity.kind === "headquarters",
     )!;
     hq.queue = [
-      { id: 1001, kind: "soldier", total: 100, remaining: 0 },
-      { id: 1002, kind: "harvester", total: 200, remaining: 200 },
+      { id: 1001, kind: "soldier", total: 100, remaining: 0, price: 90 },
+      {
+        id: 1002,
+        kind: "harvester",
+        total: 200,
+        remaining: 200,
+        price: 220,
+      },
     ];
   });
   await expect(page.locator("#queue .queue-item small")).toHaveText([
     "Exit blocked",
     "Waiting for exit",
   ]);
+  // A finished unit waiting at a blocked exit refunds its full price (#89).
+  await expect(
+    page.locator("#queue .queue-item").first().locator(".queue-cancel"),
+  ).toHaveAttribute(
+    "aria-label",
+    `Cancel Sentinel · Refund ${DEFINITIONS.soldier.cost} credits`,
+  );
 });
