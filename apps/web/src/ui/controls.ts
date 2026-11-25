@@ -17,6 +17,7 @@ import { bindBaseBlastButton } from "./base-blast-button";
 import { bindProductionGroups } from "./production-buttons";
 import { bindProductionDetail } from "./production-detail";
 import { bindReturnCargoButton } from "./return-cargo-button";
+import { bindRearmButton } from "./rearm-button";
 import { bindCamouflageButton } from "./camouflage-button";
 import { bindClearObstacleButton } from "./clear-obstacle-button";
 import { bindResultInspection } from "./result-screen";
@@ -77,6 +78,7 @@ export function bindControls(battle: BattleScene): void {
   bindTunnelControls();
   bindSellButton();
   bindReturnCargoButton();
+  bindRearmButton();
   bindCamouflageButton();
   bindBaseBlastButton();
   bindClearObstacleButton();
