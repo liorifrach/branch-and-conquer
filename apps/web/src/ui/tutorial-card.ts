@@ -132,6 +132,7 @@ export class TutorialCard {
       this.battle.startSkirmish(selectedMenuBattlefield());
     });
     $("tutorial-continue").addEventListener("click", () => {
+      this.battle.continueTutorial();
       this.dismissed = true;
       this.update();
     });
