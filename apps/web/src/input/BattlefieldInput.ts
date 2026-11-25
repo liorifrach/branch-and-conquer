@@ -439,6 +439,7 @@ export class BattlefieldInput {
         const now = performance.now();
         const isDoubleClick =
           isUnit(target) &&
+          !p.event.shiftKey &&
           previousClick !== null &&
           previousClick.id === target.id &&
           previousClick.shifted === p.event.shiftKey &&

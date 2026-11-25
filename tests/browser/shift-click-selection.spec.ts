@@ -31,6 +31,13 @@ test("Shift-click adds and removes individual friendly units", async ({
 
   await page.keyboard.down("Shift");
 
+  // Two rapid Shift-clicks must add and then remove the same unit,
+  // never triggering double-click selection of all visible Sentinels.
+  await page.mouse.dblclick(points.second.x, points.second.y, {
+    delay: 40,
+  });
+  await expect.poll(() => selected(page)).toEqual([3]);
+
   // Add two Sentinels.
   await page.mouse.click(points.second.x, points.second.y);
   await expect.poll(() => selected(page)).toEqual([3, 4]);
