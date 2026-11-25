@@ -94,13 +94,15 @@ export function restoreScan(state: GameState): void {
       throw new Error("Invalid map scan state");
     // hashState serializes objects directly. Migrations add missing fields at
     // the end, so reinsert all of them in the current createGame order
-    // (drones, nextDroneTick, upgrades, scanUntil) to keep old and new
-    // snapshots identical after restore.
-    const { drones, nextDroneTick, upgrades } = player;
+    // (camouflage, drones, nextDroneTick, upgrades, scanUntil) to keep old and
+    // new snapshots identical after restore.
+    const { camouflage, drones, nextDroneTick, upgrades } = player;
+    Reflect.deleteProperty(player, "camouflage");
     Reflect.deleteProperty(player, "drones");
     Reflect.deleteProperty(player, "nextDroneTick");
     Reflect.deleteProperty(player, "upgrades");
     Reflect.deleteProperty(player, "scanUntil");
+    player.camouflage = camouflage;
     player.drones = drones;
     player.nextDroneTick = nextDroneTick;
     player.upgrades = upgrades;

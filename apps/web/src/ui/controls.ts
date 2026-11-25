@@ -1,9 +1,10 @@
 import type { BattleScene } from "../game/BattleScene";
 import { UNIT_KINDS } from "@bac/content";
-import { view, issue } from "../game/session";
+import { view, issue, togglePause } from "../game/session";
 import { toggleAirstrike } from "../input/airstrike";
 import { toggleTrench } from "../input/trench";
 import { toggleDrone } from "../input/drone";
+import { toggleRecon } from "../input/recon";
 import { guardStaleFocus } from "../input/focused-control";
 import { toggleAttackMove } from "../input/attack-move";
 import { togglePatrol } from "../input/patrol";
@@ -16,8 +17,10 @@ import { bindBaseBlastButton } from "./base-blast-button";
 import { bindProductionGroups } from "./production-buttons";
 import { bindProductionDetail } from "./production-detail";
 import { bindReturnCargoButton } from "./return-cargo-button";
+import { bindCamouflageButton } from "./camouflage-button";
 import { bindClearObstacleButton } from "./clear-obstacle-button";
 import { bindResultInspection } from "./result-screen";
+import { bindReplay } from "./replay-bar";
 import { bindMainMenu } from "./main-menu";
 import { bindFieldManual } from "./help-dialog";
 import { bindSettings } from "./settings-dialog";
@@ -41,6 +44,7 @@ export function bindControls(battle: BattleScene): void {
   bindIdleHarvestersButton(() => battle.camera);
   bindEventFeed(() => battle.camera);
   bindResultInspection();
+  bindReplay(battle);
   bindPersonalBests();
   $("restart").addEventListener("click", () => {
     $("result-screen").hidden = true;
@@ -52,10 +56,7 @@ export function bindControls(battle: BattleScene): void {
     $("paused-banner").hidden = true;
     battle.restart();
   });
-  $("pause").addEventListener("click", () => {
-    if (view.started && view.state.outcome === "playing")
-      view.paused = !view.paused;
-  });
+  $("pause").addEventListener("click", togglePause);
   $("home").addEventListener("click", () => battle.selectHeadquarters());
   $("select-army").addEventListener("click", () => battle.selectArmy());
   $("stop").addEventListener("click", () => battle.stopSelected());
@@ -72,11 +73,13 @@ export function bindControls(battle: BattleScene): void {
   $("airstrike").addEventListener("click", toggleAirstrike);
   bindScanButton();
   $("strike-drone").addEventListener("click", toggleDrone);
+  $("recon-drone").addEventListener("click", toggleRecon);
   bindResearchButton();
   bindBuildButtons();
   bindTunnelControls();
   bindSellButton();
   bindReturnCargoButton();
+  bindCamouflageButton();
   bindBaseBlastButton();
   bindClearObstacleButton();
   $("attack-move").addEventListener("click", toggleAttackMove);
