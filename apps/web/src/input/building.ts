@@ -11,7 +11,9 @@ function siteHint(kind: ConstructibleKind): string {
 }
 import { buildReadiness, reachableWater, siteCheck } from "@bac/simulation";
 import { issue, view } from "../game/session";
+import { sound } from "../audio";
 import { enterTargeting, registerTargeting } from "./targeting";
+import { buildShortcutDecision } from "./action-shortcuts";
 
 /** Building being placed, if the player is choosing a site. */
 let placing: ConstructibleKind | undefined;
@@ -44,6 +46,7 @@ export function togglePlacement(kind: ConstructibleKind): void {
   if (placing === kind) {
     cancelPlacement();
     view.message = "Construction cancelled.";
+    sound("cancel");
     return;
   }
   if (!canPlaceNow()) return;
@@ -51,12 +54,27 @@ export function togglePlacement(kind: ConstructibleKind): void {
   const ready = buildReadiness(view.state, 0, kind);
   if (!ready.ok) {
     view.message = ready.reason;
+    sound("error");
     return;
   }
   enterTargeting("placement");
   hover = undefined;
   placing = kind;
   view.message = siteHint(kind);
+}
+
+/**
+ * Keyboard building (F, Q, Z): only while the headquarters is selected, then
+ * exactly what the Build button does, so a second press cancels and an
+ * unaffordable building shows the same reason.
+ */
+export function buildFromShortcut(kind: ConstructibleKind): void {
+  const decision = buildShortcutDecision(view);
+  if (!decision.ok) {
+    if (decision.reason) view.message = decision.reason;
+    return;
+  }
+  togglePlacement(kind);
 }
 
 /**
@@ -111,6 +129,7 @@ export function handlePlacementClick(
   if (button === 2) {
     cancelPlacement();
     view.message = "Construction cancelled.";
+    sound("cancel");
   } else if (button === 0 && !dragged) {
     if (
       issue({
