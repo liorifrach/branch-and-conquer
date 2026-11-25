@@ -1,3 +1,4 @@
+import { ownSelection } from "../input/own-selection";
 import type Phaser from "phaser";
 import type { BattlefieldInput } from "../input/BattlefieldInput";
 import { observed, view } from "../game/session";
@@ -7,6 +8,8 @@ import type { PreviousPosition } from "./sentinel-stride";
 import { HealthOverlay } from "./HealthOverlay";
 import { EntityRenderer } from "./EntityRenderer";
 import { EffectsRenderer } from "./EffectsRenderer";
+import { DecalRenderer } from "./DecalRenderer";
+import { WakeRenderer } from "./wakes";
 import { DeliveryEffects } from "./DeliveryEffects";
 import { SmokeTracker, drawSmoke } from "./smoke";
 import { RallyRenderer } from "./RallyRenderer";
@@ -31,7 +34,11 @@ import { isClearableTile } from "@bac/simulation";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { drawTunnels, drawTunnelPreview } from "./tunnels";
 import { targetingAirstrike } from "../input/airstrike";
-import { hoveredTrenchTile, targetingTrench } from "../input/trench";
+import {
+  hoveredTrenchTile,
+  targetingTrench,
+  trenchMode,
+} from "../input/trench";
 import { targetingDrone } from "../input/drone";
 import {
   drawEnemyHoverRing,
@@ -51,6 +58,8 @@ export class BattlefieldRenderer {
   private readonly territory: TerritoryRenderer;
   private readonly alpine: AlpineTransit;
   private readonly effects = new EffectsRenderer();
+  private readonly decals = new DecalRenderer();
+  private readonly wakes = new WakeRenderer();
   private readonly deliveries: DeliveryEffects;
   private readonly smoke = new SmokeTracker();
   private readonly rally = new RallyRenderer();
@@ -88,11 +97,13 @@ export class BattlefieldRenderer {
     ).matches;
     g.clear();
     this.groundMarks.clear();
+    // Persistent battle scars & movement wakes sit on the ground under units,
+    // trenches, selection rings, and Fog of War (#523).
+    this.decals.render(state, this.groundMarks, reduced);
+    this.wakes.render(state, previousPositions, this.groundMarks, reduced);
     // Scenery is part of the ground, under every mark and unit (#315).
     this.scenery.render(state);
-    view.selected = view.selected.filter((id) =>
-      state.entities.some((e) => e.id === id),
-    );
+    view.selected = ownSelection(view.selected, state.entities);
     // Smoke goes first, so team, selection and target markers stay on top.
     this.smoke.update(state);
     drawSmoke(
@@ -165,7 +176,7 @@ export class BattlefieldRenderer {
     const trenching = targetingTrench();
     if (placing) drawPlacementPreview(g, state, placing, hoveredTile());
     if (trenching !== undefined)
-      drawTrenchPreview(g, state, trenching, hoveredTrenchTile());
+      drawTrenchPreview(g, state, trenching, hoveredTrenchTile(), trenchMode());
     if (targetingClearObstacle()) {
       const hover = hoveredClearTile();
       if (hover) {
@@ -297,6 +308,8 @@ export class BattlefieldRenderer {
     this.territory.reset();
     this.health.reset();
     this.effects.reset();
+    this.decals.reset();
+    this.wakes.reset();
     this.deliveries.reset();
     this.smoke.reset();
     this.scenery.reset();
