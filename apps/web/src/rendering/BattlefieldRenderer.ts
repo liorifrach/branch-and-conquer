@@ -34,7 +34,11 @@ import { isClearableTile } from "@bac/simulation";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { drawTunnels, drawTunnelPreview } from "./tunnels";
 import { targetingAirstrike } from "../input/airstrike";
-import { hoveredTrenchTile, targetingTrench } from "../input/trench";
+import {
+  hoveredTrenchTile,
+  targetingTrench,
+  trenchMode,
+} from "../input/trench";
 import { targetingDrone } from "../input/drone";
 import {
   drawEnemyHoverRing,
@@ -172,7 +176,7 @@ export class BattlefieldRenderer {
     const trenching = targetingTrench();
     if (placing) drawPlacementPreview(g, state, placing, hoveredTile());
     if (trenching !== undefined)
-      drawTrenchPreview(g, state, trenching, hoveredTrenchTile());
+      drawTrenchPreview(g, state, trenching, hoveredTrenchTile(), trenchMode());
     if (targetingClearObstacle()) {
       const hover = hoveredClearTile();
       if (hover) {
