@@ -108,6 +108,7 @@ export function helpDialog(): string {
       <dt>1–9 twice quickly</dt><dd>Select a control group and centre the camera on it (B goes back); double-clicking its button in the group bar does the same</dd>
       <dt>WASD / arrows</dt><dd>Pan the camera</dd>
       <dt>Click / drag minimap</dt><dd>Move the camera across the battlefield. While Attack move or Patrol is armed, a click sets its destination instead</dd>
+      <dt>Double-click minimap</dt><dd>Move the camera there and zoom in to a close-up (never zooms out)</dd>
       <dt>Right click minimap</dt><dd>Order selected units (or set rally point) without moving the camera</dd>
       <dt>Mouse wheel / H</dt><dd>Zoom toward the mouse pointer / select and focus headquarters</dd>
       <dt>B</dt><dd>Return to the view you left with H or the Headquarters button</dd>
