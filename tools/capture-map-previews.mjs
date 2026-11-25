@@ -21,7 +21,9 @@ async function waitForServer(url, timeoutMs = 20000) {
     try {
       const res = await fetch(url);
       if (res.ok) return;
-    } catch {}
+    } catch {
+      // Dev server is still starting up.
+    }
     await new Promise((r) => setTimeout(r, 250));
   }
   throw new Error("Dev server did not start in time");
