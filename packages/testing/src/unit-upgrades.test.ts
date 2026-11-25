@@ -212,6 +212,19 @@ describe("buying a unit upgrade", () => {
     expect(weaponDamage(state, tank)).toBe(75);
   });
 
+  it("fires the old damage on the last installing tick, the new on the next", () => {
+    const state = battlefield();
+    const tank = unit(state, "tank", 0, 10, 10);
+    submitCommand(state, upgrade(state, 0, [tank.id]));
+    step(state);
+    const ready = tank.upgradeReadyTick!;
+    advance(state, ready - 1 - state.tick);
+    expect(state.tick).toBe(ready - 1);
+    expect(measuredShot(state, tank)).toBe(60);
+    expect(state.tick).toBe(ready);
+    expect(measuredShot(state, tank)).toBe(75);
+  });
+
   it("keeps the unit fighting while it upgrades, at its old damage", () => {
     const state = battlefield();
     const tank = unit(state, "tank", 0, 10, 10);
@@ -394,6 +407,34 @@ describe("unit upgrade commands that must change nothing", () => {
     expect(b!.upgradeReadyTick).toBeUndefined();
   });
 
+  it("rejects a unit already named in a queued order, reserving it once", () => {
+    const state = battlefield();
+    const [a, b] = [10, 12].map((y) => unit(state, "tank", 0, 10, y));
+    state.players[0].credits = 2 * TANK_COST;
+    expect(submitCommand(state, upgrade(state, 0, [a!.id])).ok).toBe(true);
+    for (const ids of [[a!.id], [b!.id, a!.id]])
+      expect(submitCommand(state, upgrade(state, 0, ids))).toEqual({
+        ok: false,
+        reason: "Tank Cannon is already ordered.",
+      });
+    // The refused orders reserved nothing, so the other Tank is affordable.
+    expect(submitCommand(state, upgrade(state, 0, [b!.id])).ok).toBe(true);
+    step(state);
+    expect(state.players[0].credits).toBe(0);
+    expect(a!.upgradeReadyTick).toBeDefined();
+    expect(b!.upgradeReadyTick).toBeDefined();
+  });
+
+  it("rejects a unit named in an order scheduled for a later tick", () => {
+    const state = battlefield();
+    const tank = unit(state, "tank", 0, 10, 10);
+    const later = { tick: state.tick + 50 };
+    submitCommand(state, upgrade(state, 0, [tank.id], "tank-cannon", later));
+    expect(submitCommand(state, upgrade(state, 0, [tank.id])).ok).toBe(false);
+    advance(state, 51);
+    expect(tank.upgradeReadyTick).toBeDefined();
+  });
+
   it("rejects a unit that is already upgrading or upgraded, with a reason", () => {
     const state = battlefield();
     const tank = unit(state, "tank", 0, 10, 10);
@@ -414,17 +455,40 @@ describe("unit upgrade commands that must change nothing", () => {
 });
 
 describe("unit upgrade orders that go stale before they run", () => {
-  it("skips and does not charge a unit that died after the order was queued", () => {
+  /** Queues one order for two Tanks, then lets `spoil` change the game. */
+  function spoiledOrder(spoil: (state: GameState, tanks: Entity[]) => void) {
     const state = battlefield();
-    const [a, b] = [10, 12].map((y) => unit(state, "tank", 0, 10, y));
+    const tanks = [10, 12].map((y) => unit(state, "tank", 0, 10, y));
+    const ids = tanks.map((t) => t.id);
+    expect(submitCommand(state, upgrade(state, 0, ids)).ok).toBe(true);
+    spoil(state, tanks);
     const credits = state.players[0].credits;
-    expect(submitCommand(state, upgrade(state, 0, [a!.id, b!.id])).ok).toBe(
-      true,
-    );
-    b!.health = 0;
     step(state);
-    expect(state.players[0].credits).toBe(credits - TANK_COST);
-    expect(a!.upgradeReadyTick).toBeDefined();
+    expect(state.players[0].credits).toBe(credits);
+    expect(tanks.map((t) => t.upgradeReadyTick)).toEqual([
+      undefined,
+      undefined,
+    ]);
+  }
+
+  it("does nothing and charges nothing when one named unit died", () => {
+    spoiledOrder((_state, tanks) => {
+      tanks[1]!.health = 0;
+    });
+  });
+
+  it("does nothing when the credits no longer cover the whole order", () => {
+    spoiledOrder((state) => {
+      state.players[0].credits = TANK_COST + 50;
+    });
+  });
+
+  it("does nothing when a queued order names a unit twice", () => {
+    // Submission refuses this; only an edited snapshot could hold it.
+    spoiledOrder((state, tanks) => {
+      const queued = state.commands[0] as unknown as { entityIds: number[] };
+      queued.entityIds = [tanks[0]!.id, tanks[0]!.id];
+    });
   });
 
   it("does nothing when every named unit is gone", () => {
@@ -470,6 +534,18 @@ describe("unit upgrade summary (what the buttons show)", () => {
       alreadyBought: 0,
     });
     expect(summary.reason).toBeUndefined();
+  });
+
+  it("leaves out units whose order is still queued", () => {
+    const state = battlefield();
+    const [a, b] = [10, 12].map((y) => unit(state, "tank", 0, 10, y));
+    submitCommand(state, upgrade(state, 0, [a!.id]));
+    expect(
+      unitUpgradeSummary(state, 0, "tank-cannon", [a!.id, b!.id]),
+    ).toMatchObject({ ids: [b!.id], cost: TANK_COST, alreadyBought: 1 });
+    expect(unitUpgradeSummary(state, 0, "tank-cannon", [a!.id]).reason).toBe(
+      "Tank Cannon is already ordered.",
+    );
   });
 
   it("explains why nothing can be bought", () => {
@@ -558,12 +634,57 @@ describe("unit upgrades and saved games", () => {
 });
 
 describe("unit upgrades and fog of war", () => {
-  it("shows an observed enemy unit's upgrade, since its look is public", () => {
+  const observed = (state: GameState, entity: Entity) =>
+    observe(state, 0).entities.find((e) => e.id === entity.id)!;
+
+  it("shows an enemy's upgrade phase but not when it was bought", () => {
+    const state = battlefield();
+    state.players[1].credits = 1000;
+    const [early, late] = [10, 12].map((y) => unit(state, "tank", 1, 30, y));
+    submitCommand(state, upgrade(state, 1, [early!.id]));
+    advance(state, 40);
+    submitCommand(state, upgrade(state, 1, [late!.id]));
+    step(state);
+    const real = early!.upgradeReadyTick;
+
+    const a = observed(state, early!);
+    const b = observed(state, late!);
+    expect(unitUpgradeComplete(state, a)).toBe(false);
+    expect(a.upgradeReadyTick).toBe(b.upgradeReadyTick);
+    expect(a.upgradeReadyTick).not.toBe(real);
+    // Looking changes nothing, and the owner still sees the real timing.
+    expect(early!.upgradeReadyTick).toBe(real);
+    expect(
+      observe(state, 1).entities.find((e) => e.id === early!.id)!
+        .upgradeReadyTick,
+    ).toBe(real);
+
+    advance(state, TANK_TICKS);
+    const done = observed(state, early!);
+    expect(unitUpgradeComplete(state, done)).toBe(true);
+    expect(done.upgradeReadyTick).toBe(observed(state, late!).upgradeReadyTick);
+    expect(weaponDamage(state, done)).toBe(75);
+  });
+
+  it("gives an observed enemy values a snapshot would accept", () => {
     const state = battlefield();
     const red = unit(state, "tank", 1, 30, 10);
     submitCommand(state, upgrade(state, 1, [red.id]));
-    step(state);
-    const seen = observe(state, 0).entities.find((e) => e.id === red.id);
-    expect(seen?.upgradeReadyTick).toBe(red.upgradeReadyTick);
+    for (const ticks of [1, TANK_TICKS]) {
+      advance(state, ticks);
+      const copy = {
+        ...state,
+        entities: state.entities.map((e) =>
+          e.id === red.id ? observed(state, red) : e,
+        ),
+      };
+      expect(() => restore(serialize(copy))).not.toThrow();
+    }
+  });
+
+  it("leaves an enemy unit without an upgrade as it is", () => {
+    const state = battlefield();
+    const red = unit(state, "tank", 1, 30, 10);
+    expect(observed(state, red).upgradeReadyTick).toBeUndefined();
   });
 });

@@ -69,14 +69,18 @@ export function unitUpgradeButtonView(
       title = check.reason;
     }
   } else {
-    // Nothing to buy: say whether the selection is done or still installing.
+    // Nothing to buy: say whether the selection is done, installing or
+    // still waiting for its queued order to run.
     const waiting = own.filter((e) => !unitUpgradeComplete(state, e));
-    note = waiting.length
+    const installing = waiting.filter((e) => e.upgradeReadyTick !== undefined);
+    note = installing.length
       ? `Installing · ${Math.ceil(
-          Math.min(...waiting.map((e) => unitUpgradeRemaining(state, e))) /
+          Math.min(...installing.map((e) => unitUpgradeRemaining(state, e))) /
             TICKS_PER_SECOND,
         )} s`
-      : "Installed";
+      : waiting.length
+        ? "Ordered"
+        : "Installed";
     title = summary.reason ?? note;
   }
   if (state.outcome !== "playing") title = "The match is over.";
@@ -85,8 +89,9 @@ export function unitUpgradeButtonView(
   return {
     hidden,
     disabled: !active || !buyable || !affordable,
+    // In a larger selection, say how many of its units the price covers.
     label:
-      buyable && summary.ids.length > 1
+      buyable && selected.length > 1
         ? `${definition.name} ${bonus} ×${summary.ids.length}`
         : `${definition.name} ${bonus}`,
     cost: buyable ? `◆ ${summary.cost}` : null,

@@ -20,7 +20,7 @@ export interface UnitUpgradeSummary {
   ids: number[];
   /** Credits the purchase would cost. */
   cost: number;
-  /** Own units of the right kind that are already upgrading or upgraded. */
+  /** Own units of the right kind already ordered, upgrading or upgraded. */
   alreadyBought: number;
   /** Why nothing can be bought; set only when `ids` is empty. */
   reason?: string;
@@ -29,13 +29,15 @@ export interface UnitUpgradeSummary {
 /**
  * Whether `owner` may start `upgrade` for entity `id` now, with a reason when
  * not. Credits are checked for the whole order, not per unit. Shared by
- * validation, execution and the buttons.
+ * validation, execution and the buttons. `includeQueued` also refuses a unit
+ * that a pending order already names; execution passes false.
  */
 export function unitUpgradeCheck(
   state: Readonly<GameState>,
   owner: PlayerId,
   upgrade: unknown,
   id: unknown,
+  includeQueued = true,
 ): CommandResult {
   if (!isUnitUpgradeKind(upgrade))
     return { ok: false, reason: "Unknown upgrade." };
@@ -56,6 +58,16 @@ export function unitUpgradeCheck(
           ? `${definition.name} is already installed.`
           : `${definition.name} is already being installed.`,
     };
+  if (
+    includeQueued &&
+    state.commands.some(
+      (c) =>
+        c.type === "upgrade-unit" &&
+        c.playerId === owner &&
+        c.entityIds.includes(entity.id),
+    )
+  )
+    return { ok: false, reason: `${definition.name} is already ordered.` };
   return { ok: true };
 }
 
@@ -100,15 +112,18 @@ export function unitUpgradeSummary(
 }
 
 /**
- * Admission rules for an upgrade order: a known upgrade, a well-formed list
- * of distinct upgradable ids, and credits for all of them. One unit that
- * cannot be upgraded rejects the whole order and nothing is spent.
+ * The rules for an upgrade order: a known upgrade, a well-formed list of
+ * distinct upgradable ids, and credits for all of them. One unit that cannot
+ * be upgraded rejects the whole order and nothing is spent. Submission counts
+ * pending orders; execution passes `includeQueued` false and applies the same
+ * rules to the game as it is then.
  */
 export function validateUnitUpgrade(
   state: Readonly<GameState>,
   owner: PlayerId,
   upgrade: unknown,
   entityIds: unknown,
+  includeQueued = true,
 ): CommandResult {
   if (!isUnitUpgradeKind(upgrade))
     return { ok: false, reason: "Unknown upgrade." };
@@ -121,38 +136,32 @@ export function validateUnitUpgrade(
   )
     return { ok: false, reason: "Select your own units to upgrade." };
   for (const id of entityIds) {
-    const check = unitUpgradeCheck(state, owner, upgrade, id);
+    const check = unitUpgradeCheck(state, owner, upgrade, id, includeQueued);
     if (!check.ok) return check;
   }
-  if (
-    availableCredits(state, owner) <
-    UNIT_UPGRADES[upgrade].cost * entityIds.length
-  )
+  const credits = includeQueued
+    ? availableCredits(state, owner)
+    : state.players[owner].credits;
+  if (credits < UNIT_UPGRADES[upgrade].cost * entityIds.length)
     return { ok: false, reason: "Not enough credits." };
   return { ok: true };
 }
 
 /**
- * Pays for the order and starts the upgrade on every named unit that is still
- * upgradable. A unit that died or was upgraded since the order was queued is
- * skipped and not charged; if the remaining units are unaffordable the order
- * does nothing.
+ * Pays for the order and starts the upgrade on every named unit, or does
+ * nothing: if any of them died or the credits no longer cover all of them
+ * since the order was queued, nothing is charged and nothing starts.
  */
 export function startUnitUpgrades(
   state: GameState,
   command: UpgradeCommand,
 ): void {
   const { playerId: owner, upgrade, entityIds } = command;
-  if (!isUnitUpgradeKind(upgrade) || !Array.isArray(entityIds)) return;
+  if (!validateUnitUpgrade(state, owner, upgrade, entityIds, false).ok) return;
   const definition = UNIT_UPGRADES[upgrade];
-  const ids = [...new Set(entityIds)].filter(
-    (id) => unitUpgradeCheck(state, owner, upgrade, id).ok,
-  );
-  const cost = definition.cost * ids.length;
-  if (!ids.length || state.players[owner].credits < cost) return;
-  state.players[owner].credits -= cost;
+  state.players[owner].credits -= definition.cost * entityIds.length;
   for (const entity of state.entities)
-    if (ids.includes(entity.id))
+    if (entityIds.includes(entity.id))
       entity.upgradeReadyTick = state.tick + definition.upgradeTicks;
 }
 
@@ -186,6 +195,29 @@ export function unitUpgradeBonus(
   return upgrade !== undefined && unitUpgradeComplete(state, entity)
     ? UNIT_UPGRADES[upgrade].damageBonus
     : 0;
+}
+
+/**
+ * `entity` as the other player may see it: whether its upgrade is installing
+ * or in effect, since that is visible on the unit, but not when it was bought
+ * or when it will finish. The stand-in ticks keep the type, the damage rules
+ * and `restore` working: the earliest legal ready tick once in effect, and
+ * "bought on the previous tick" while installing.
+ */
+export function observedUnitUpgrade(
+  state: Readonly<GameState>,
+  entity: Entity,
+): Entity {
+  const upgrade = unitUpgradeFor(entity.kind);
+  if (upgrade === undefined || entity.upgradeReadyTick === undefined)
+    return entity;
+  const { upgradeTicks } = UNIT_UPGRADES[upgrade];
+  return {
+    ...entity,
+    upgradeReadyTick: unitUpgradeComplete(state, entity)
+      ? upgradeTicks
+      : state.tick - 1 + upgradeTicks,
+  };
 }
 
 /**
