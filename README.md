@@ -87,7 +87,7 @@ Elapsed match time stays in the top bar while you scroll the command panel. The 
 
 The camera controls above the minimap show the current zoom percentage. Use **− / +** to zoom around the center of your view, or **Fit map** to see the entire battlefield. Fit map keeps the overview complete when you resize the window; moving or zooming the camera returns to normal navigation. Tab between the buttons and press Enter or Space to activate them. These controls also work while paused and while inspecting a completed match.
 
-Harvesters collect crystals and deliver them automatically. Use the command panel to produce harvesters, Sentinels, Tanks, Medics, Grenadiers, RPG soldiers and Attack Helicopters. A Medic fights weakly, but it heals the most wounded troops around it with every shot and keeps treating them between fights. A Grenadier's grenade bursts on its target and damages every enemy unit and building on the ground in the blast, never your own. The Harvester 3000 Pro Max carries three loads per trip and shrugs off rifle fire, but it is slow and expensive: worth it for far crystal fields, not next to your base. An RPG soldier's rockets hit only vehicles (Tanks, Artillery, Harvesters and Gunboats) and buildings you order it to attack, never infantry. Destroy the red headquarters to win.
+Harvesters collect crystals and deliver them automatically. Use the command panel to produce your army; the in-game **Almanac** and **Field manual** list every unit, generated from the game data, so this overview only highlights a few. A Medic fights weakly, but it heals the most wounded troops around it with every shot and keeps treating them between fights. A Grenadier's grenade bursts on its target and damages every enemy unit and building on the ground in the blast, never your own. The Harvester 3000 Pro Max carries three loads per trip and shrugs off rifle fire, but it is slow and expensive: worth it for far crystal fields, not next to your base. An RPG soldier's rockets hit only vehicles (Tanks, Artillery, Harvesters and Gunboats) and buildings you order it to attack, never infantry. Your first two harvest units (Harvesters and Heavy Harvesters, alive or queued) cost their base price; each further one costs 100 credits more, and losing, selling or cancelling one lowers the price again. Selling refunds half the base price, whatever was paid. Cancelling a queued unit refunds the part not yet built; a finished unit still waiting for a free exit refunds its full price. Destroy the red headquarters to win.
 
 **Survival** (main menu, issue #230): red keeps only its headquarters and does not harvest. After a one-minute build-up, three waves arrive one minute apart; red is credited exactly each wave's price and produces it through the ordinary production rules, then attack-moves it toward your headquarters. The top bar shows "Wave N/3" and the countdown. Destroy every wave unit to win; the red headquarters cannot be destroyed in Survival, and losing your headquarters ends the run.
 
@@ -104,14 +104,17 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | Damaged building → Repair              | Restore health over 10 s (cost scales with damage) |
 | Sell (units or buildings near base)    | Refund half the price, scaled by health and shield |
 | Headquarters → Airstrike → left click  | Call a three-missile flyover (150 credits)         |
+| Headquarters → Map scan                | Reveal the whole map for 5 s (600 credits)         |
 | Headquarters → Sentinel Weapons        | Research +3 Sentinel damage (150 credits, 30 s)    |
 | Headquarters → Base Blast (twice)      | Once per match: 200 damage in 6.5 tiles, after 4 s |
 | Headquarters selected + right click    | Set the rally point for new combat units           |
 | Patrol, then click                     | Patrol between the starting tile and destination   |
 | E, then click / X                      | Attack move / stop                                 |
-| Headquarters selected + R              | Queue a Sentinel                                   |
+| Headquarters selected + R / T / C      | Queue a Sentinel / Tank / Harvester                |
+| Headquarters selected + F / Q / Z      | Place or cancel a Turret / Sniper Tower / Port     |
 | G                                      | Select all combat units                            |
 | Shift + 1–9 / 1–9                      | Save / select a control group                      |
+| 1–9 twice quickly                      | Select a control group and centre on it            |
 | WASD or arrows / mouse wheel           | Pan / zoom                                         |
 | Click or drag the minimap              | Move the camera                                    |
 | E or Patrol, then click the minimap    | Attack-move or patrol to that point                |

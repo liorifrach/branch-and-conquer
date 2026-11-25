@@ -3,20 +3,29 @@ import {
   AIRSTRIKE_COST,
   DEFINITIONS,
   MINE_COST,
+  RECON_COST,
+  SCAN_COST,
   TRENCH_COST,
   UPGRADES,
+  isHarvester,
   repairCost,
   tunnelCost,
   tunnelRoute,
 } from "@bac/content";
+import { productionPrice } from "../production-price";
 
 /**
  * The credits a command spends once applied, 0 for one that spends none.
- * A repair's price depends on the building's damage now.
+ * A repair's price depends on the building's damage now, and a harvest
+ * unit's on how many its owner has (#278): `pendingHarvests` counts earlier
+ * harvest orders of `owner` not yet applied. Without `owner`, a `produce`
+ * is priced for the owner of its producer.
  */
 export function commandCost(
   state: Readonly<GameState>,
   c: PlayerCommand,
+  owner?: PlayerId,
+  pendingHarvests = 0,
 ): number {
   switch (c.type) {
     case "build-tunnel":
@@ -27,10 +36,19 @@ export function commandCost(
       return TRENCH_COST;
     case "airstrike":
       return AIRSTRIKE_COST;
+    case "launch-recon":
+      return RECON_COST;
+    case "scan":
+      return SCAN_COST;
     case "research":
       return UPGRADES[c.upgrade].cost;
-    case "produce":
-      return DEFINITIONS[c.kind].cost;
+    case "produce": {
+      const buyer =
+        owner ?? state.entities.find((e) => e.id === c.headquartersId)?.owner;
+      return buyer === undefined
+        ? DEFINITIONS[c.kind].cost
+        : productionPrice(state, buyer, c.kind, pendingHarvests);
+    }
     case "build":
       return DEFINITIONS[c.buildingKind].cost;
     case "repair": {
@@ -46,7 +64,14 @@ export function commandCost(
 
 export function availableCredits(state: GameState, owner: PlayerId): number {
   let credits = state.players[owner].credits;
-  for (const command of state.commands)
-    if (command.playerId === owner) credits -= commandCost(state, command);
+  // Pending harvest orders are priced in submission order: the k-th one
+  // follows k earlier ones, so it reserves the price of the next unit.
+  let pendingHarvests = 0;
+  for (const command of state.commands) {
+    if (command.playerId !== owner) continue;
+    credits -= commandCost(state, command, owner, pendingHarvests);
+    if (command.type === "produce" && isHarvester(command.kind))
+      pendingHarvests++;
+  }
   return credits;
 }

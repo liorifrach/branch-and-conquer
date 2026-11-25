@@ -1,12 +1,9 @@
 import { tacticalMarkers } from "../game/tactical-markers";
 import { view } from "../game/session";
-import { cancelAirstrike } from "../input/airstrike";
-import { cancelPlacement } from "../input/building";
-import { cancelClearObstacle } from "../input/clearing";
-import { cancelDrone } from "../input/drone";
-import { cancelTrench } from "../input/trench";
-import { cancelTunnelPlacement } from "../input/tunnels";
+import { enterTargeting, registerTargeting } from "../input/targeting";
 import { $ } from "./dom";
+
+registerTargeting("tactical-marker", () => tacticalMarkers.cancelPlacement());
 
 export function tacticalMarkerMarkup(): string {
   return `<section id="tactical-marker-panel" class="tactical-marker-panel"
@@ -37,15 +34,8 @@ export class TacticalMarkerControls {
         tacticalMarkers.cancelPlacement();
         view.message = "Marker placement cancelled.";
       } else {
-        // A marker click must never execute an armed gameplay command.
-        cancelAirstrike();
-        cancelTrench();
-        cancelDrone();
-        cancelTunnelPlacement();
-        cancelPlacement();
-        cancelClearObstacle();
-        view.attackMode = false;
-        view.patrolMode = false;
+        // The last chosen targeting mode wins.
+        enterTargeting("tactical-marker");
 
         if (tacticalMarkers.togglePlacement()) {
           view.message =

@@ -120,3 +120,108 @@ test("tactical markers can be placed, cancelled, removed and reset", async ({
 
   expect(errors).toEqual([]);
 });
+
+test("the last chosen targeting mode wins between markers, attack move and recon", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+
+  const place = page.locator("#place-tactical-marker");
+  const count = page.locator("#tactical-marker-count");
+  const attack = page.locator("#attack-move");
+  const recon = page.locator("#recon-drone");
+
+  const field = (await page.locator("#game canvas").boundingBox())!;
+  const destination = {
+    x: field.x + field.width * 0.65,
+    y: field.y + field.height * 0.43,
+  };
+
+  const orderOf = (id: number) =>
+    page.evaluate(
+      (unitId) =>
+        window
+          .__BAC__!.snapshot()
+          .state.entities.find((entity) => entity.id === unitId)?.order.type,
+      id,
+    );
+
+  // Marker -> Attack move: the attack-move order must win.
+  const first = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
+  await page.mouse.click(first.x, first.y);
+
+  await place.click();
+  await expect(place).toHaveAttribute("aria-pressed", "true");
+
+  await attack.click();
+  await expect(place).toHaveAttribute("aria-pressed", "false");
+  await expect(attack).toHaveClass(/\bactive\b/);
+
+  await page.mouse.click(destination.x, destination.y);
+
+  await expect.poll(() => orderOf(3)).toBe("attack-move");
+  await expect(count).toHaveText("0 / 5");
+
+  // Attack move -> Marker: placing a flag must not order an idle unit.
+  const second = await page.evaluate(() => window.__BAC__!.screenPoint(4)!);
+  await page.mouse.click(second.x, second.y);
+
+  const orderBefore = await orderOf(4);
+  await expect(attack).toBeEnabled();
+  await attack.click();
+  await expect(attack).toHaveClass(/\bactive\b/);
+
+  await place.click();
+  await expect(attack).not.toHaveClass(/\bactive\b/);
+  await expect(place).toHaveAttribute("aria-pressed", "true");
+
+  await page.mouse.click(destination.x, destination.y);
+
+  await expect(count).toHaveText("1 / 5");
+  expect(await orderOf(4)).toBe(orderBefore);
+
+  // Recon -> Marker: planning is cancelled without launching a drone.
+  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  await page.mouse.click(hq.x, hq.y);
+  await expect(page.locator("#selection-title")).toHaveText("Headquarters");
+
+  await expect(recon).toBeEnabled();
+  await recon.click();
+  await expect(recon).toHaveAttribute("aria-pressed", "true");
+
+  await place.click();
+  await expect(recon).toHaveAttribute("aria-pressed", "false");
+  await expect(place).toHaveAttribute("aria-pressed", "true");
+
+  await page.mouse.click(destination.x, destination.y);
+  await expect(count).toHaveText("2 / 5");
+
+  expect(
+    await page.evaluate(() => window.__BAC__!.snapshot().state.recons),
+  ).toHaveLength(0);
+
+  // Marker -> Recon: the click becomes a waypoint, not another flag.
+  await place.click();
+  await expect(place).toHaveAttribute("aria-pressed", "true");
+
+  await recon.click();
+  await expect(place).toHaveAttribute("aria-pressed", "false");
+  await expect(recon).toHaveAttribute("aria-pressed", "true");
+
+  await page.mouse.click(destination.x, destination.y);
+
+  await expect(page.locator("#message")).toContainText("Click waypoint 2");
+  await expect(count).toHaveText("2 / 5");
+
+  await page.keyboard.press("Escape");
+  await expect(recon).toHaveAttribute("aria-pressed", "false");
+
+  expect(errors).toEqual([]);
+});
