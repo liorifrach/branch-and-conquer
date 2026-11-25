@@ -9,6 +9,7 @@ import { updateInterceptor } from "./interceptor";
 import { updateDefense } from "./defense";
 import { approachCableCar } from "./cable-car";
 import { updateBulldozer } from "./clearing";
+import { updateUav } from "./uav";
 function updateHarvester(
   state: GameState,
   entity: Entity,
@@ -59,6 +60,8 @@ export function updateUnit(
 ): void {
   if (entity.order.type === "board-cable-car")
     return approachCableCar(state, entity);
+  // A UAV (#589) has its own flight, loiter and munitions rules.
+  if (entity.uav) return updateUav(state, entity, observer);
   // Only the harvester behaviour reads the territory rules (#365).
   behaviors[DEFINITIONS[entity.kind].behavior](
     state,

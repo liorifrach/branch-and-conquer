@@ -1,5 +1,6 @@
 import { enableAudio, setCategoryVolume, setVolume } from "../audio";
 import { view } from "../game/session";
+import { activatedByPointer } from "../input/focused-control";
 import {
   PAN_SPEEDS,
   onSettingsChange,
@@ -71,6 +72,12 @@ export function openPausingDialog(id: string): void {
   if (dialog.open) return;
   const pausedBefore = view.paused;
   view.paused = true;
+  // Closing a modal dialog returns focus to the control that opened it. If
+  // that control was clicked with the mouse, the next Space would activate it
+  // again (reopening this dialog) instead of pausing (#563), so release it.
+  // An opener reached with the keyboard keeps focus, as before (#74).
+  const opener = document.activeElement;
+  const releaseOpener = activatedByPointer(opener);
   // The "close" event is queued as a separate task, so a key pressed right
   // after closing could be overwritten by it. Observing the `open` attribute
   // restores the pause state before any later input is handled.
@@ -78,6 +85,9 @@ export function openPausingDialog(id: string): void {
     if (dialog.open) return;
     observer.disconnect();
     view.paused = pausedBefore;
+    if (releaseOpener && document.activeElement === opener) {
+      (opener as HTMLElement).blur();
+    }
   });
   observer.observe(dialog, { attributes: true, attributeFilter: ["open"] });
   dialog.showModal();

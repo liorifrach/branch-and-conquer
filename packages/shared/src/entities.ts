@@ -23,7 +23,8 @@ export type EntityKind =
   | "port"
   | "gunboat"
   | "iron-dome"
-  | "refinery";
+  | "refinery"
+  | "uav";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind =
@@ -95,6 +96,18 @@ export interface UnitDefinition {
   producer?: ProducerKind;
   /** Layers this entity's weapon can hit. Defaults to both. */
   targets?: readonly Layer[];
+  /**
+   * Flies above the reach of ordinary anti-air (#589): only a weapon whose
+   * definition sets `reachesHighAltitude` can target it. Air units only.
+   */
+  highAltitude?: boolean;
+  /** Its weapon can reach a `highAltitude` flyer. Needs `air` in `targets`. */
+  reachesHighAltitude?: boolean;
+  /**
+   * A limited load (#589): `load` shots, then the unit flies home to its
+   * headquarters and rearms there for `rearmTicks` before it can fire again.
+   */
+  munitions?: { load: number; rearmTicks: number };
   /**
    * Airstrike missiles pass it by. An airstrike hits every entity on a tile
    * except the headquarters, so this is set only where that is the intended
@@ -183,6 +196,23 @@ export interface Production {
   started?: boolean;
 }
 
+/**
+ * A UAV's flight state (#589). It circles `loiter` (or holds where it is
+ * while that is null), fires only at ordered targets while it has
+ * `munitions`, and flies home to rearm when they run out or it is sent.
+ */
+export interface UavState {
+  munitions: number;
+  /** The point it circles; set when a move order arrives. */
+  loiter: Point | null;
+  /** Which point of its circle it is flying to. */
+  loiterStep: number;
+  /** Flying home to its headquarters to rearm. */
+  returning: boolean;
+  /** While it waits at its headquarters, the tick its rearm completes. */
+  rearmUntil: number | null;
+}
+
 export interface PassageMove {
   group: string;
   rank: number;
@@ -238,6 +268,8 @@ export interface Entity extends Point {
    * Camouflage (#321): the unit is hidden from the enemy while the tick is
    * before this one. 0 when it has never been camouflaged or was revealed.
    */
+  /** Present only on a UAV (#589). */
+  uav?: UavState;
   camouflagedUntil: number;
   /** Ticks this Sentinel has stood idle beside a forest, gathering camouflage. */
   camouflageProgress: number;
