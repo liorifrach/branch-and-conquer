@@ -235,32 +235,36 @@ export class EffectsRenderer {
           hiddenOrigin = isHiddenOrigin(event),
           hiddenTarget = isHiddenTarget(event),
           shotAngle = Math.atan2(y - fromY, x - fromX);
-        if (hiddenOrigin && age < SHOT_LIFETIME) {
+        if (hiddenOrigin) {
           // Shot from unexplored shroud: show impact sparks at `to` only (never reveal shooter).
-          const fade = (SHOT_LIFETIME - age) / SHOT_LIFETIME;
-          drawImpactSparks(
-            g,
-            x,
-            y,
-            event.tick + event.to.x,
-            7,
-            fade,
-            4,
-            reduced,
-          );
-        } else if (hiddenTarget && age < 4) {
+          if (age < SHOT_LIFETIME) {
+            const fade = (SHOT_LIFETIME - age) / SHOT_LIFETIME;
+            drawImpactSparks(
+              g,
+              x,
+              y,
+              event.tick + event.to.x,
+              7,
+              fade,
+              4,
+              reduced,
+            );
+          }
+        } else if (hiddenTarget) {
           // Target in unexplored shroud: show brief muzzle flash at `from` only (no false impact).
-          const fade = (4 - age) / 4;
-          drawMuzzleCone(
-            g,
-            fromX,
-            fromY,
-            0,
-            heavy ? 12 : 8,
-            heavy ? 4.5 : 3,
-            fade,
-            reduced,
-          );
+          if (age < 4) {
+            const fade = (4 - age) / 4;
+            drawMuzzleCone(
+              g,
+              fromX,
+              fromY,
+              0,
+              heavy ? 12 : 8,
+              heavy ? 4.5 : 3,
+              fade,
+              reduced,
+            );
+          }
         } else if (artillery) {
           drawArtilleryShot(
             g,

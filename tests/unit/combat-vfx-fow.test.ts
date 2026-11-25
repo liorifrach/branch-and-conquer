@@ -110,6 +110,18 @@ describe("Combat VFX & DecalRenderer Fog-of-War compliance", () => {
     const decals = new DecalRenderer();
     decals.update(state);
     expect(decals.active()).toHaveLength(0);
+
+    // EffectsRenderer shows only a brief muzzle flash for age < 4 and draws nothing
+    // for age >= 4 (never falling through to heavy/artillery/tracer branches).
+    const fx = new EffectsRenderer();
+    const age0 = makeGraphics();
+    fx.render(state, age0.graphics);
+    expect(age0.calls.length).toBeGreaterThan(0);
+    expect(age0.calls.some((c) => c.method === "lineBetween")).toBe(false);
+
+    const age5 = makeGraphics();
+    fx.render({ ...state, tick: 30 }, age5.graphics);
+    expect(age5.calls).toHaveLength(0);
   });
 
   it("skips decals on unexplored tiles even if an event references them", () => {
