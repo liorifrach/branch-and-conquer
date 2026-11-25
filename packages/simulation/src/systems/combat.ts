@@ -17,6 +17,7 @@ import { explode } from "./splash";
 import { effectiveAttackDamage, effectiveAttackRange } from "../topography";
 import { spotted } from "./siege";
 import { shotDamage } from "../damage";
+import { reveal } from "./camouflage";
 
 export function inRange(entity: Point, target: Entity, range: number): boolean {
   return distance(entity, target) <= range + DEFINITIONS[target.kind].radius;
@@ -108,6 +109,8 @@ export function fireShot(
 ): void {
   const def = DEFINITIONS[attacker.kind];
   const shield = target.shield;
+  // Firing gives a camouflaged unit away (#321).
+  reveal(attacker);
   // A splash weapon (the Grenadier) hits every enemy in its blast, the
   // primary target included; every other weapon hits only its target. Both
   // apply the height difference between shooter and victim (topography).
