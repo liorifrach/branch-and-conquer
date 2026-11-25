@@ -144,3 +144,18 @@ export function countTransportPassengers(
     0,
   );
 }
+
+/** Share of its health a Sentinel keeps when its transport is destroyed. */
+export const WRECK_HEALTH_PERCENT = 50;
+
+/**
+ * A destroyed transport (#392) puts its passengers on free tiles around it
+ * with `WRECK_HEALTH_PERCENT` of their health. Those that find no free tile
+ * are lost, and counted as lost units.
+ */
+export function releaseWreckage(state: GameState, transport: Entity): void {
+  if (!transport.passengers?.length) return;
+  unloadPassengers(state, transport, WRECK_HEALTH_PERCENT);
+  state.players[transport.owner].lost += transport.passengers?.length ?? 0;
+  delete transport.passengers;
+}
