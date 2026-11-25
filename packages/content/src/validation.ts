@@ -161,6 +161,21 @@ export function validateDefinitions(
         !(definition.targets ?? layers).includes("air"))
     )
       throw new Error(`Invalid ${kind}.reachesHighAltitude`);
+    // The Troop Transport's rules (#392): only a transport carries, and its
+    // capacity is a positive whole count. It never fights.
+    if (
+      (definition.behavior === "transport") !==
+      (definition.transport !== undefined)
+    )
+      throw new Error(`Invalid ${kind}.transport`);
+    if (
+      definition.transport !== undefined &&
+      (definition.category !== "unit" ||
+        definition.damage > 0 ||
+        definition.layer === "air" ||
+        !positive(definition.transport.capacity))
+    )
+      throw new Error(`Invalid ${kind}.transport`);
     const load = definition.munitions;
     if (
       load !== undefined &&
