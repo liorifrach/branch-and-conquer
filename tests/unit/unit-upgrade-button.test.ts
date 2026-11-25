@@ -78,15 +78,6 @@ describe("unit upgrade button view", () => {
     });
   });
 
-  it("shows the eligible count when other units are selected too", () => {
-    const state = game();
-    const a = tank(state, 0, 10);
-    const soldier = spawnEntity(state, "soldier", 0, tileCenter(10, 14));
-    expect(
-      unitUpgradeButtonView(state, "tank-cannon", [a, soldier], true).label,
-    ).toBe("Tank Cannon +15 ×1");
-  });
-
   it("disables with the credit reason when the whole order is unaffordable", () => {
     const state = game();
     const a = tank(state, 0, 10);

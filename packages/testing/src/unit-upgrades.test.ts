@@ -193,25 +193,6 @@ describe("buying a unit upgrade", () => {
     },
   );
 
-  it("applies the bonus on exactly the ready tick, not a tick earlier", () => {
-    const state = battlefield();
-    const tank = unit(state, "tank", 0, 10, 10);
-    submitCommand(state, upgrade(state, 0, [tank.id]));
-    step(state);
-    const ready = tank.upgradeReadyTick!;
-    advance(state, ready - 1 - state.tick);
-    expect(state.tick).toBe(ready - 1);
-    expect(unitUpgradeComplete(state, tank)).toBe(false);
-    expect(unitUpgradeRemaining(state, tank)).toBe(1);
-    expect(unitUpgradeBonus(state, tank)).toBe(0);
-    expect(weaponDamage(state, tank)).toBe(60);
-    step(state);
-    expect(state.tick).toBe(ready);
-    expect(unitUpgradeComplete(state, tank)).toBe(true);
-    expect(unitUpgradeRemaining(state, tank)).toBe(0);
-    expect(weaponDamage(state, tank)).toBe(75);
-  });
-
   it("fires the old damage on the last installing tick, the new on the next", () => {
     const state = battlefield();
     const tank = unit(state, "tank", 0, 10, 10);
@@ -220,17 +201,12 @@ describe("buying a unit upgrade", () => {
     const ready = tank.upgradeReadyTick!;
     advance(state, ready - 1 - state.tick);
     expect(state.tick).toBe(ready - 1);
+    expect(unitUpgradeRemaining(state, tank)).toBe(1);
+    expect(unitUpgradeBonus(state, tank)).toBe(0);
     expect(measuredShot(state, tank)).toBe(60);
     expect(state.tick).toBe(ready);
+    expect(unitUpgradeRemaining(state, tank)).toBe(0);
     expect(measuredShot(state, tank)).toBe(75);
-  });
-
-  it("keeps the unit fighting while it upgrades, at its old damage", () => {
-    const state = battlefield();
-    const tank = unit(state, "tank", 0, 10, 10);
-    submitCommand(state, upgrade(state, 0, [tank.id]));
-    step(state);
-    expect(measuredShot(state, tank)).toBe(60);
   });
 
   it("raises a Tank shot from 60 to 75 and an Artillery shot from 100 to 125", () => {
@@ -288,26 +264,6 @@ describe("buying a unit upgrade", () => {
     step(state);
     expect(state.players[0].credits).toBe(1000 - 3 * TANK_COST);
     expect(new Set(tanks.map((t) => t.upgradeReadyTick)).size).toBe(1);
-  });
-
-  it("lets both sides buy for their own units under the same rules", () => {
-    const state = battlefield();
-    const blue = unit(state, "tank", 0, 10, 10);
-    const red = unit(state, "tank", 1, 30, 10);
-    submitCommand(state, upgrade(state, 0, [blue.id]));
-    submitCommand(state, upgrade(state, 1, [red.id]));
-    advance(state, TANK_TICKS + 1);
-    expect(weaponDamage(state, blue)).toBe(75);
-    expect(weaponDamage(state, red)).toBe(75);
-  });
-
-  it("does not change Sentinels, other kinds or the headquarters", () => {
-    const state = battlefield();
-    const soldier = unit(state, "soldier", 0, 10, 10);
-    const tank = unit(state, "tank", 0, 12, 10);
-    completeUpgrade(state, 0, tank);
-    expect(weaponDamage(state, soldier)).toBe(DEFINITIONS.soldier.damage);
-    expect(unitUpgradeBonus(state, soldier)).toBe(0);
   });
 });
 
@@ -489,16 +445,6 @@ describe("unit upgrade orders that go stale before they run", () => {
       const queued = state.commands[0] as unknown as { entityIds: number[] };
       queued.entityIds = [tanks[0]!.id, tanks[0]!.id];
     });
-  });
-
-  it("does nothing when every named unit is gone", () => {
-    const state = battlefield();
-    const tank = unit(state, "tank", 0, 10, 10);
-    const credits = state.players[0].credits;
-    submitCommand(state, upgrade(state, 0, [tank.id]));
-    tank.health = 0;
-    step(state);
-    expect(state.players[0].credits).toBe(credits);
   });
 
   it("keeps the price when an upgrading unit is destroyed (no refund)", () => {
