@@ -354,6 +354,7 @@ describe("RPG soldier", () => {
       "rpg-soldier": { auto: false, ordered: false },
       aircraft: { auto: false, ordered: false },
       "anti-tank-drone": { auto: false, ordered: false },
+      uav: { auto: false, ordered: false },
     };
     expect(Object.keys(TABLE).sort()).toEqual(
       (Object.keys(DEFINITIONS) as EntityKind[]).sort(),

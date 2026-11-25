@@ -24,6 +24,12 @@ export type GameCommand =
       tileY: number;
     })
   | (CommandBase & {
+      type: "fill-trench";
+      sentinelId: number;
+      tileX: number;
+      tileY: number;
+    })
+  | (CommandBase & {
       type: "airstrike";
       headquartersId: number;
       tileX: number;
@@ -57,6 +63,8 @@ export type GameCommand =
       tileY: number;
     })
   | (CommandBase & { type: "return-cargo"; harvesterId: number })
+  /** Sends UAVs home to rearm before their munitions run out (#589). */
+  | (CommandBase & { type: "rearm"; entityIds: number[] })
   | (CommandBase & { type: "stop"; entityIds: number[] })
   | (CommandBase & { type: "camouflage"; entityIds: number[] })
   | (CommandBase & {
