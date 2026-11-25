@@ -13,7 +13,7 @@ export function cameraControlsMarkup(): string {
     <output id="zoom-level" aria-label="Zoom level" aria-live="polite" aria-atomic="true">100%</output>
     <button id="zoom-in" type="button" aria-label="Zoom in" title="Zoom in around the center of the view" aria-disabled="true">+</button>
     <button id="fit-map" class="fit-map" type="button" title="Show the entire battlefield">Fit map</button>
-    <button id="follow-unit" class="follow-unit" type="button" aria-label="Follow selected unit" aria-pressed="false" aria-disabled="true" title="Keep one selected unit in view">Follow unit</button>
+    <button id="follow-unit" class="follow-unit" type="button" aria-pressed="false" aria-disabled="true" title="Keep one selected unit in view">Follow unit</button>
   </div>`;
 }
 
@@ -66,7 +66,6 @@ export class CameraControls {
     const { following, canFollow } = camera.followState();
     this.follow.setAttribute("aria-pressed", String(following));
     this.follow.setAttribute("aria-disabled", String(!canFollow));
-    this.follow.textContent = following ? "Stop follow" : "Follow unit";
     const { percent, canZoomIn, canZoomOut } = camera.zoomState();
     const label = `${percent}%`;
     if (this.level.textContent !== label) this.level.textContent = label;

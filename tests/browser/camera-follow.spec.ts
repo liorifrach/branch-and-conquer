@@ -8,6 +8,8 @@ test("camera follows a unit and cancels on navigation", async ({ page }) => {
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
 
   const follow = page.locator("#follow-unit");
+  await expect(follow).toHaveText("Follow unit");
+  await expect(follow).toHaveAccessibleName("Follow unit");
 
   // Tracking requires one selected friendly unit.
   await expect(follow).toBeDisabled();
@@ -41,6 +43,8 @@ test("camera follows a unit and cancels on navigation", async ({ page }) => {
   await expect(follow).toBeEnabled();
   await follow.click();
   await expect(follow).toHaveAttribute("aria-pressed", "true");
+  await expect(follow).toHaveText("Follow unit");
+  await expect(follow).toHaveAccessibleName("Follow unit");
 
   // Move the tracked unit to a deterministic location.
   await page.evaluate(async (id) => {
