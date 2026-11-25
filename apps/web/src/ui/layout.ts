@@ -65,6 +65,7 @@ export function mountLayout(root: HTMLElement): void {
       <div class="sidebar-header"><span class="eyebrow">BLUE COMMAND</span>${enemyHqStatusMarkup()}</div>
       <section class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><h2 id="objective-title">Break their command.</h2><p id="objective-detail">Destroy red HQ · Protect harvesters.</p></div></section>
       <button id="select-army" class="army-button">Select combat units <kbd>${SELECT_ARMY_SHORTCUT}</kbd><span id="army-count">03</span></button>
+        <button id="select-idle-combat" class="army-button" type="button" disabled title="Select idle combat units (Shift+G)">Select idle combat units <kbd>SHIFT+G</kbd><span id="idle-combat-count">00</span></button>
       <section class="selection-panel">
         <section id="tunnel-panel" aria-label="Tunnel routes and underground troops" hidden></section>
         <div class="selection-overview">
