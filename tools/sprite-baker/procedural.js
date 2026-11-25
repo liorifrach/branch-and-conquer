@@ -1229,6 +1229,248 @@ export function buildBulldozer() {
   return dozer;
 }
 
+/**
+ * The UAV (#589): a long-endurance strike drone in the MALE class. A turned
+ * fuselage with a bulged satellite-dish hump over the nose, team-painted along
+ * its back, dark panel rings, long tapered wings with upturned winglets and
+ * team-painted tips, a V-tail over a small ventral fin, a three-blade pusher
+ * propeller, a gimballed sensor turret under the chin and four small missiles
+ * on pylons under the wings (its munitions). Front is +Z; about 1 unit across
+ * the wings.
+ */
+export function buildUav() {
+  const paint = material("Uav_Paint", 0x4a7d9a, { roughness: 0.4 });
+  const hull = material("Uav_Hull", 0xc9cfd1, { roughness: 0.42 });
+  const dark = material("Uav_Dark", 0x2b3336, { roughness: 0.6 });
+  const trim = material("Uav_Trim", 0x6f7a7e, { roughness: 0.5 });
+  const metal = material("Uav_Metal", 0xa9b2b6, {
+    roughness: 0.28,
+    metalness: 0.85,
+  });
+  const glass = material("Uav_Glass", 0x0d1418, {
+    roughness: 0.05,
+    metalness: 0.6,
+  });
+  const lens = material("Uav_Lens", 0x6fd3ff, {
+    emissive: 0x2aa8e0,
+    emissiveIntensity: 0.9,
+  });
+  const warhead = material("Uav_Warhead", 0x5f5d36, { roughness: 0.48 });
+  const red = material("Uav_Red", 0xff4a2a, {
+    emissive: 0xff2a10,
+    emissiveIntensity: 1.1,
+  });
+  const green = material("Uav_Green", 0x3dff7a, {
+    emissive: 0x18e05a,
+    emissiveIntensity: 1.1,
+  });
+
+  const uav = new THREE.Group();
+  const add = (mesh, x = 0, y = 0, z = 0) => {
+    mesh.position.set(x, y, z);
+    uav.add(mesh);
+    return mesh;
+  };
+  const height = 0.13;
+
+  // Fuselage: a turned profile along Z, slim at the tail and full under the
+  // nose hump. Lathe turns around Y, so it is laid along Z afterwards.
+  const profile = [
+    [0, -0.34],
+    [0.018, -0.33],
+    [0.03, -0.27],
+    [0.042, -0.12],
+    [0.05, 0.02],
+    [0.056, 0.15],
+    [0.052, 0.24],
+    [0.04, 0.3],
+    [0.02, 0.34],
+    [0, 0.35],
+  ].map(([r, z]) => new THREE.Vector2(r, z));
+  const bodyGeometry = new THREE.LatheGeometry(profile, 28);
+  bodyGeometry.rotateX(Math.PI / 2);
+  add(new THREE.Mesh(bodyGeometry, hull), 0, height, 0).scale.set(1, 0.9, -1);
+  // Team paint along the back: a flattened strip from nose to tail.
+  const spine = add(
+    new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.46, 6, 16), paint),
+    0,
+    height + 0.035,
+    -0.01,
+  );
+  spine.rotation.x = Math.PI / 2;
+  spine.scale.set(1.4, 0.55, 1);
+  // Satellite-dish hump over the nose, and dark panel rings round the body.
+  add(
+    new THREE.Mesh(new THREE.SphereGeometry(0.06, 24, 16), hull),
+    0,
+    height + 0.03,
+    0.2,
+  ).scale.set(1, 0.75, 1.5);
+  for (const z of [-0.2, -0.06, 0.1])
+    add(
+      new THREE.Mesh(
+        new THREE.TorusGeometry(0.047 + z * 0.02, 0.0035, 6, 28),
+        dark,
+      ),
+      0,
+      height,
+      z,
+    );
+
+  // Long tapered wings, a little behind the middle, with team-painted tips
+  // and upturned winglets.
+  for (const side of [-1, 1]) {
+    const wing = plate(
+      [
+        [side * 0.04, 0.05],
+        [side * 0.46, 0.0],
+        [side * 0.47, -0.035],
+        [side * 0.04, -0.07],
+      ],
+      0.014,
+      hull,
+      0.004,
+    );
+    add(wing, 0, height + 0.02, 0);
+    const tip = plate(
+      [
+        [side * 0.4, 0.008],
+        [side * 0.47, 0.0],
+        [side * 0.475, -0.035],
+        [side * 0.4, -0.04],
+      ],
+      0.016,
+      paint,
+      0.004,
+    );
+    add(tip, 0, height + 0.019, 0);
+    const winglet = add(
+      new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.05, 0.035), trim),
+      side * 0.475,
+      height + 0.045,
+      -0.018,
+    );
+    winglet.rotation.z = -side * 0.2;
+    // Two missiles on pylons under each wing.
+    for (const offset of [0.16, 0.25]) {
+      const x = side * offset;
+      add(
+        new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.02, 0.05), trim),
+        x,
+        height + 0.005,
+        -0.01,
+      );
+      const tube = add(
+        new THREE.Mesh(
+          new THREE.CylinderGeometry(0.008, 0.008, 0.1, 10),
+          metal,
+        ),
+        x,
+        height - 0.012,
+        -0.01,
+      );
+      tube.rotation.x = Math.PI / 2;
+      const nose = add(
+        new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.022, 10), warhead),
+        x,
+        height - 0.012,
+        0.051,
+      );
+      nose.rotation.x = Math.PI / 2;
+      for (const fin of [0, 1]) {
+        const f = add(
+          new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.002, 0.014), dark),
+          x,
+          height - 0.012,
+          -0.055,
+        );
+        f.rotation.z = fin * (Math.PI / 2);
+      }
+    }
+  }
+  // Navigation lights on the wing tips.
+  add(
+    new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 8), red),
+    -0.47,
+    height + 0.03,
+    -0.015,
+  );
+  add(
+    new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 8), green),
+    0.47,
+    height + 0.03,
+    -0.015,
+  );
+
+  // V-tail over a small ventral fin.
+  for (const side of [-1, 1]) {
+    const fin = plate(
+      [
+        [0, -0.22],
+        [side * 0.16, -0.27],
+        [side * 0.165, -0.31],
+        [0, -0.3],
+      ],
+      0.01,
+      hull,
+      0.003,
+    );
+    fin.rotation.z = side * 0.75;
+    add(fin, 0, height + 0.02, 0);
+  }
+  add(
+    new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.05, 0.06), trim),
+    0,
+    height - 0.045,
+    -0.27,
+  );
+
+  // Pusher propeller: a spinner and three blades behind the tail.
+  const spinner = add(
+    new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.045, 14), metal),
+    0,
+    height,
+    -0.365,
+  );
+  spinner.rotation.x = -Math.PI / 2;
+  for (let i = 0; i < 3; i++) {
+    const blade = add(
+      new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.014, 0.01), dark),
+      0,
+      height,
+      -0.355,
+    );
+    blade.rotation.z = (i * Math.PI * 2) / 3;
+  }
+
+  // Gimballed sensor turret under the chin, with a glowing lens forward.
+  add(
+    new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.02, 12), trim),
+    0,
+    height - 0.045,
+    0.21,
+  );
+  add(
+    new THREE.Mesh(new THREE.SphereGeometry(0.03, 18, 14), dark),
+    0,
+    height - 0.07,
+    0.21,
+  );
+  add(
+    new THREE.Mesh(new THREE.CircleGeometry(0.013, 16), lens),
+    0,
+    height - 0.07,
+    0.241,
+  );
+  add(
+    new THREE.Mesh(new THREE.CircleGeometry(0.008, 12), glass),
+    0.015,
+    height - 0.062,
+    0.237,
+  );
+  return uav;
+}
+
 export const PROCEDURAL = {
   drone: buildDrone,
   artillery: buildArtillery,
@@ -1237,6 +1479,7 @@ export const PROCEDURAL = {
   bulldozer: buildBulldozer,
   turret: buildTurret,
   "sniper-tower": buildSniperTower,
+  uav: buildUav,
   "pine-0": () => buildConifer(101, 1.38, 0.52),
   "pine-1": () => buildConifer(207, 1.24, 0.55),
   "pine-2": () => buildConifer(313, 1.48, 0.48),
