@@ -34,6 +34,7 @@ import { restoreResearch } from "./research";
 import { restoreCableCar } from "./systems/cable-car";
 import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
+import { restoreScan } from "./scan";
 import { restoreNaval } from "./naval";
 import { restoreRecons } from "./systems/recon";
 import { restoreSurvival } from "./systems/survival";
@@ -499,6 +500,9 @@ export function restore(snapshot: string): GameState {
   // After the entities are checked, since a wreck's id may not be a living
   // entity's. Snapshots made before crashing wrecks (#328) have no list.
   restoreWrecks(state);
+  // Runs after the other migrations so it can put every migrated player field
+  // back in createGame order before hashState serializes the state.
+  restoreScan(state);
   return state;
 }
 
