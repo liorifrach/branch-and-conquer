@@ -35,6 +35,7 @@ import { canTarget, targetLayerRefusal } from "../targeting";
 import { repairCheck } from "../buildings/repair";
 import { canObserve, pointExplored } from "../observation";
 import { researchCheck } from "../research";
+import { scanCheck } from "../scan";
 import { validateSell } from "./sell";
 import { tunnelQuote } from "../tunnels/construction";
 import { validateTunnelEntry } from "../tunnels/transit";
@@ -70,6 +71,7 @@ export function validateCommand(
     "launch-drone": ["headquartersId", "tileX", "tileY"],
     "launch-recon": ["headquartersId", "route"],
     research: ["headquartersId", "upgrade"],
+    scan: ["headquartersId"],
     "base-blast": ["headquartersId"],
     cancel: ["headquartersId", "productionId"],
     build: ["buildingKind", "tileX", "tileY"],
@@ -150,6 +152,7 @@ export function validateCommand(
   }
   if (c.type === "research")
     return researchCheck(state, c.playerId, c.headquartersId, c.upgrade);
+  if (c.type === "scan") return scanCheck(state, c.playerId, c.headquartersId);
   if (c.type === "base-blast")
     return baseBlastAvailability(state, c.playerId, c.headquartersId);
   if (c.type === "set-rally") return validateRally(state, c);
