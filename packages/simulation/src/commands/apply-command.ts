@@ -37,6 +37,7 @@ import { protectedTunnel } from "../tunnels/protection";
 import { applyReturnCargo } from "./return-cargo";
 import { applyRearm } from "./rearm";
 import { applyBoard, applyUnload } from "./transport";
+import { countTransportPassengers } from "../systems/passengers";
 import { applyCamouflage } from "../systems/camouflage";
 import { productionPrice } from "../production-price";
 import {
@@ -107,6 +108,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       hq.queue.length >= QUEUE_LIMIT ||
       population +
         countCableCarPassengers(state, command.playerId) +
+        countTransportPassengers(state, command.playerId) +
         queuedUnits(state, command.playerId) >=
         POPULATION_LIMIT
     )

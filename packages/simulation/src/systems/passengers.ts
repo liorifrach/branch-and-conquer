@@ -133,3 +133,14 @@ export function canUnload(state: GameState, transport: Entity): boolean {
     )
   );
 }
+
+/** Passengers aboard the player's transports; they still count against the unit limit. */
+export function countTransportPassengers(
+  state: Readonly<GameState>,
+  owner: number,
+): number {
+  return state.entities.reduce(
+    (sum, e) => (e.owner === owner ? sum + (e.passengers?.length ?? 0) : sum),
+    0,
+  );
+}

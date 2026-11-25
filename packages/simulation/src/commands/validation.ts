@@ -46,6 +46,7 @@ import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
 import { validateRearm } from "./rearm";
 import { validateBoard, validateUnload } from "./transport";
+import { countTransportPassengers } from "../systems/passengers";
 import { validateCamouflage } from "../systems/camouflage";
 import { depositKnownOpenTo } from "../systems/territory";
 import {
@@ -260,6 +261,7 @@ export function validateCommand(
     if (
       state.entities.filter((e) => e.owner === c.playerId && isUnit(e)).length +
         countCableCarPassengers(state, c.playerId) +
+        countTransportPassengers(state, c.playerId) +
         queuedUnits(state, c.playerId) +
         pending.length >=
       POPULATION_LIMIT
