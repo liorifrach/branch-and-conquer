@@ -40,6 +40,7 @@ export {
   isInfantry,
   trenchReadiness,
   validateTrench,
+  validateFillTrench,
 } from "./systems/trenches";
 export {
   droneAvailability,
@@ -78,6 +79,7 @@ export {
   territoryOwner,
   updateTerritory,
 } from "./systems/territory";
+export { captureBuildings, isCapturable } from "./systems/capture";
 export { siegeStatus, spotted } from "./systems/siege";
 export {
   canObserve,
@@ -93,6 +95,14 @@ export {
 } from "./research";
 export { scanActive, scanCheck, scanQueued, scanRemaining } from "./scan";
 export { shotDamage } from "./damage";
+export {
+  unitUpgradeBonus,
+  unitUpgradeCheck,
+  unitUpgradeComplete,
+  unitUpgradeRemaining,
+  unitUpgradeSummary,
+  type UnitUpgradeSummary,
+} from "./commands/unit-upgrade";
 export {
   canStand,
   findPath,

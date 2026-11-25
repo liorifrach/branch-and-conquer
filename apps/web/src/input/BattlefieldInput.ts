@@ -24,6 +24,7 @@ import {
   updateTunnelHover,
 } from "./tunnels";
 import { view, issue, observed, togglePause } from "../game/session";
+import { tacticalMarkers } from "../game/tactical-markers";
 import { onSilhouette } from "../art/units3d";
 import { altitudeOf } from "../art/presentation";
 import { pickAt } from "./pick";
@@ -64,6 +65,7 @@ import {
   cancelTrench,
   handleTrenchClick,
   targetingTrench,
+  trenchMode,
   updateTrenchHover,
 } from "./trench";
 import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
@@ -221,6 +223,11 @@ export class BattlefieldInput {
       // A repeated delivery must not clear a group selected just afterwards.
       if (!this.firstDelivery(event) || view.state.outcome !== "playing")
         return;
+      if (tacticalMarkers.isPlacing) {
+        tacticalMarkers.cancelPlacement();
+        view.message = "Marker placement cancelled.";
+        return;
+      }
       if (targetingAirstrike()) {
         cancelAirstrike();
         view.message = "Airstrike cancelled.";
@@ -228,7 +235,10 @@ export class BattlefieldInput {
       }
       if (targetingTrench() !== undefined) {
         cancelTrench();
-        view.message = "Trench digging cancelled.";
+        view.message =
+          trenchMode() === "fill"
+            ? "Trench filling cancelled."
+            : "Trench digging cancelled.";
         return;
       }
       if (placingTunnel()) {
@@ -259,9 +269,16 @@ export class BattlefieldInput {
       }
       if (view.patrolMode) {
         view.patrolMode = false;
+        view.message = "Patrol cancelled.";
         return;
       }
-      view.attackMode = false;
+      // Like the other aiming modes, Attack move ends without touching the
+      // selection; a second Escape then clears it (#559).
+      if (view.attackMode) {
+        view.attackMode = false;
+        view.message = "Attack move cancelled.";
+        return;
+      }
       view.selected = [];
       // The selection is compared by content, which cannot tell "cleared and
       // restored" from "never cleared" (for example Escape, then recalling a
@@ -454,6 +471,16 @@ export class BattlefieldInput {
     }
     const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
     const destination = this.roundWorld(world);
+    if (tacticalMarkers.isPlacing) {
+      if (start.button === 0 && !this.box) {
+        const marker = tacticalMarkers.place(destination, view.state.map);
+        if (marker) view.message = "Tactical marker placed.";
+      } else if (start.button !== 0) {
+        tacticalMarkers.cancelPlacement();
+      }
+      this.box = null;
+      return;
+    }
     if (
       handleTunnelPlacementClick(
         start.button,
