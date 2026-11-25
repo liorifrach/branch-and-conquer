@@ -8,6 +8,11 @@ import type {
 import { DEFINITIONS, isHarvester, tileCenter } from "@bac/content";
 import { distance } from "./geometry";
 
+/** Where a new building's units gather until the player sets a rally point. */
+export function defaultRally(owner: PlayerId): Point {
+  return tileCenter(owner === 0 ? 12 : 59, owner === 0 ? 36 : 11);
+}
+
 export function spawnEntity(
   state: GameState,
   kind: EntityKind,
@@ -37,11 +42,15 @@ export function spawnEntity(
     cargo: 0,
     harvestProgress: 0,
     queue: [],
-    rally: tileCenter(owner === 0 ? 12 : 59, owner === 0 ? 36 : 11),
+    rally: defaultRally(owner),
     construction: 0,
     repair: null,
     nextRepairTick: 0,
     nextHealTick: 0,
+    camouflagedUntil: 0,
+    camouflageProgress: 0,
+    lastAttackerId: null,
+    lastAttackedTick: -1,
     clearProgress: 0,
   };
   state.entities.push(entity);
@@ -60,6 +69,8 @@ export function applyDamage(
   amount: number,
   observer?: DamageObserver,
 ): void {
+  // Any hit gives a camouflaged unit away (#321).
+  if (amount > 0) entity.camouflagedUntil = 0;
   const absorbed = Math.min(entity.shield, amount);
   entity.shield -= absorbed;
   entity.health -= amount - absorbed;
