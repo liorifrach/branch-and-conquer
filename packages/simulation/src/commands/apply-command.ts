@@ -144,6 +144,16 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     switch (command.type) {
       case "stop":
         setOrder(entity, { type: "idle" });
+        // A UAV sent home early (#589) also idles on the way, so the system
+        // cannot tell Stop from the return's own idle. Stop is the player's
+        // word to cancel it, while the empty-load return and a rearm that
+        // has begun are not the player's to cancel.
+        if (
+          entity.uav?.returning &&
+          entity.uav.rearmUntil === null &&
+          entity.uav.munitions > 0
+        )
+          entity.uav.returning = false;
         break;
       case "attack": {
         const target = state.entities.find((e) => e.id === command.targetId);
