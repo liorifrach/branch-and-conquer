@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { selectBattlefield } from "./menu-helpers";
 import { TWO_RESTART_BUDGET } from "./keyboard-match";
 import type { Point } from "../../packages/shared/src";
 import {
@@ -90,9 +91,7 @@ test("teaches six steps in order, holding the battlefield for each order", async
 }) => {
   test.setTimeout(120_000);
   await page.goto("/");
-  await page
-    .getByRole("button", { name: "New here? Play the tutorial" })
-    .click();
+  await page.getByRole("button", { name: "Learn to play" }).click();
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   // Unlimited money in the tutorial, shown as such in the top bar.
   await expect(page.locator("#credits")).toHaveText("Unlimited");
@@ -226,9 +225,7 @@ test("tutorial waits for a hidden command before revealing it", async ({
   page,
 }) => {
   await page.goto("/");
-  await page
-    .getByRole("button", { name: "New here? Play the tutorial" })
-    .click();
+  await page.getByRole("button", { name: "Learn to play" }).click();
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   await page.evaluate(async () => {
     const path = "/src/game/create-renderer.ts";
@@ -261,9 +258,7 @@ test("tutorial cues preserve keyboard focus through resizing and clear after res
   page,
 }) => {
   await page.goto("/");
-  await page
-    .getByRole("button", { name: "New here? Play the tutorial" })
-    .click();
+  await page.getByRole("button", { name: "Learn to play" }).click();
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   await page.evaluate(async () => {
     const path = "/src/game/create-renderer.ts";
@@ -305,9 +300,7 @@ test("tutorial cues preserve keyboard focus through resizing and clear after res
 
 test("the last card starts a fresh skirmish", async ({ page }) => {
   await page.goto("/");
-  await page
-    .getByRole("button", { name: "New here? Play the tutorial" })
-    .click();
+  await page.getByRole("button", { name: "Learn to play" }).click();
   await expect(card(page)).toBeVisible();
   // Finish every step at once, as if played.
   await page.evaluate(async () => {
@@ -331,9 +324,7 @@ test("ending the tutorial returns to the menu, and a skirmish starts as usual", 
   page,
 }) => {
   await page.goto("/");
-  await page
-    .getByRole("button", { name: "New here? Play the tutorial" })
-    .click();
+  await page.getByRole("button", { name: "Learn to play" }).click();
   await expect(card(page)).toBeVisible();
   await card(page).getByRole("button", { name: "End tutorial" }).click();
   await expect(page.locator("#start-screen")).toBeVisible();
@@ -350,9 +341,7 @@ test("restarting from the pause menu starts the tutorial again", async ({
   page,
 }) => {
   await page.goto("/");
-  await page
-    .getByRole("button", { name: "New here? Play the tutorial" })
-    .click();
+  await page.getByRole("button", { name: "Learn to play" }).click();
   await expectHolding(page, 1);
   const [harvester] = await ids(page, HARVESTER);
   let point = await entityPoint(page, harvester!);
@@ -377,9 +366,7 @@ test("restarting from the pause menu starts the tutorial again", async ({
 
 test("is not stranded by a full production queue", async ({ page }) => {
   await page.goto("/");
-  await page
-    .getByRole("button", { name: "New here? Play the tutorial" })
-    .click();
+  await page.getByRole("button", { name: "Learn to play" }).click();
   await expectHolding(page, 1);
   // The first card says this is a safe place to learn.
   await expect(page.locator("#tutorial-intro")).toBeVisible();
@@ -423,9 +410,7 @@ test("shows the completion card again after a dismissed run is restarted", async
   page,
 }) => {
   await page.goto("/");
-  await page
-    .getByRole("button", { name: "New here? Play the tutorial" })
-    .click();
+  await page.getByRole("button", { name: "Learn to play" }).click();
   await expectHolding(page, 1);
   // Finish every step at once, as if played, then dismiss the last card.
   const finish = () =>
@@ -468,12 +453,8 @@ test("always teaches on the default battlefield; a fresh skirmish uses the chose
 }) => {
   await page.goto("/");
   const map = async () => (await state(page)).map.id ?? "verdant-divide";
-  await page
-    .getByRole("combobox", { name: "Battlefield", exact: true })
-    .selectOption("copper-spring");
-  await page
-    .getByRole("button", { name: "New here? Play the tutorial" })
-    .click();
+  await selectBattlefield(page, "copper-spring");
+  await page.getByRole("button", { name: "Learn to play" }).click();
   await expectHolding(page, 1);
   // The lesson is the same for everyone: the default battlefield.
   expect(await map()).toBe("verdant-divide");
@@ -544,9 +525,7 @@ test("keeps tutorial-origin results out of personal bests; a fresh skirmish reco
 
   // A tutorial victory before the lessons are done: nothing is recorded.
   await page.locator("#result-menu").click();
-  await page
-    .getByRole("button", { name: "New here? Play the tutorial" })
-    .click();
+  await page.getByRole("button", { name: "Learn to play" }).click();
   await expectHolding(page, 1);
   await page.evaluate(async () => {
     const path = "/src/game/session.ts";

@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { selectBattlefield } from "./menu-helpers";
 import type { view as gameView } from "../../apps/web/src/game/session";
 import { restartFromPause } from "./match-controls";
 
@@ -862,9 +863,7 @@ test("on Copper Spring the first crate lands on its own shelf site and is captur
   // shelf, not on a Verdant Divide tile.
   await page.goto("/?seed=2026");
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
-  await page
-    .getByRole("combobox", { name: "Battlefield", exact: true })
-    .selectOption({ label: "Copper Spring" });
+  await selectBattlefield(page, "copper-spring");
   await page.getByRole("button", { name: /^Start skirmish/ }).click();
   await page.waitForFunction(
     () => window.__BAC__!.snapshot().state.map.id === "copper-spring",

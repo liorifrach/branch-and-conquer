@@ -29,14 +29,15 @@ test("Naval Warfare native economy, ship controls, actual finish and mode lifecy
   await page.goto("/");
   const difficulty = info.project.name === "large-desktop" ? "hard" : "normal";
   await page.locator(`#difficulty-${difficulty}`).click();
-  const naval = page.locator("#start-naval");
+  const naval = page.locator("#mode-naval");
   await expect(naval).toBeEnabled();
   await expect(naval).toBeInViewport();
-  await expect(
-    page.locator("#battlefield-choice option[value=tidal-reach]"),
-  ).toHaveCount(0);
-  await page.screenshot({ path: info.outputPath("naval-menu.png") });
   await naval.click();
+  await expect(page.locator("#change-map")).toBeHidden();
+  await expect(page.locator("#fixed-map-notice")).toBeVisible();
+  await expect(page.locator("#selected-map-name")).toHaveText("Tidal Reach");
+  await page.screenshot({ path: info.outputPath("naval-menu.png") });
+  await page.locator("#start").click();
   await expect(page.locator("#operation-mode")).toHaveText("NAVAL WARFARE");
   await expect(page.locator("#operation-map")).toHaveText("TIDAL REACH");
   await expect(page.locator("#objective-detail")).toContainText(
