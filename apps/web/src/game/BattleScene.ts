@@ -147,6 +147,9 @@ export class BattleScene extends Phaser.Scene {
   get holding(): boolean {
     return this.loop.holding;
   }
+  continueTutorial(): void {
+    this.loop.continueTutorial();
+  }
   /**
    * Starts the guided first match from the main menu. The tutorial always
    * plays on the default battlefield, so every new player gets the same
