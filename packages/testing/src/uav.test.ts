@@ -1,7 +1,24 @@
 import { describe, expect, it } from "vitest";
-import type { EntityKind, UnitDefinition } from "@bac/shared";
-import { DEFINITIONS, validateDefinitions } from "@bac/content";
-import { autoTargetable, canTarget, orderTargetCheck } from "@bac/simulation";
+import type {
+  Entity,
+  EntityKind,
+  GameState,
+  PlayerId,
+  UnitDefinition,
+} from "@bac/shared";
+import { DEFINITIONS, tileCenter, validateDefinitions } from "@bac/content";
+import {
+  autoTargetable,
+  canTarget,
+  createGame,
+  hashState,
+  headquarters,
+  orderTargetCheck,
+  spawnEntity,
+  step,
+  submitCommand,
+} from "@bac/simulation";
+import { exploreAll } from "./explore";
 
 const kinds = Object.keys(DEFINITIONS) as EntityKind[];
 const armed = kinds.filter((kind) => DEFINITIONS[kind].damage > 0);
@@ -71,5 +88,188 @@ describe("the UAV holds fire (#589)", () => {
       ok: false,
       reason: "The UAV strikes ground targets only.",
     });
+  });
+});
+
+const UAV = DEFINITIONS.uav;
+const LOAD = UAV.munitions!;
+
+/** Both headquarters on an explored battlefield, nothing else. */
+function battlefield(): GameState {
+  const state = createGame();
+  state.entities = state.entities.filter((e) => e.kind === "headquarters");
+  return exploreAll(state);
+}
+
+function place(
+  state: GameState,
+  kind: EntityKind,
+  owner: PlayerId,
+  tileX: number,
+  tileY: number,
+): Entity {
+  const entity = spawnEntity(state, kind, owner, tileCenter(tileX, tileY));
+  entity.order = { type: "idle" };
+  return entity;
+}
+
+const run = (state: GameState, ticks: number) => {
+  for (let i = 0; i < ticks; i++) step(state);
+};
+
+/**
+ * Counts `id`'s shots as they happen. A shot event stays in `state.events`
+ * for a while for the presentation, so each one is counted once, by tick.
+ */
+const tick = (
+  state: GameState,
+  id: number,
+  count: { shots: number; seen?: Set<number> },
+) => {
+  step(state);
+  count.seen ??= new Set();
+  for (const e of state.events)
+    if (e.type === "shot" && e.entityId === id && !count.seen.has(e.tick)) {
+      count.seen.add(e.tick);
+      count.shots++;
+    }
+};
+
+const order = (state: GameState, uav: Entity, command: object) =>
+  submitCommand(state, {
+    playerId: uav.owner,
+    tick: state.tick,
+    entityIds: [uav.id],
+    ...command,
+  } as Parameters<typeof submitCommand>[1]);
+
+describe("a UAV in flight (#589)", () => {
+  it("starts with a full load and holds fire beside an enemy", () => {
+    const state = battlefield();
+    const uav = place(state, "uav", 0, 30, 30);
+    const tank = place(state, "tank", 1, 31, 30);
+    tank.nextAttack = Number.MAX_SAFE_INTEGER;
+    expect(uav.uav?.munitions).toBe(LOAD.load);
+    const count = { shots: 0 };
+    for (let i = 0; i < 200; i++) tick(state, uav.id, count);
+    expect(count.shots).toBe(0);
+    expect(tank.health).toBe(tank.maxHealth);
+    expect(uav.uav?.munitions).toBe(LOAD.load);
+  });
+
+  it("flies to a move order's point and then circles it", () => {
+    const state = battlefield();
+    const uav = place(state, "uav", 0, 20, 30);
+    const center = tileCenter(30, 24);
+    expect(order(state, uav, { type: "move", destination: center })).toEqual({
+      ok: true,
+    });
+    for (let i = 0; i < 400 && !uav.uav?.loiter; i++) step(state);
+    expect(uav.uav?.loiter).toEqual(center);
+    expect(uav.order).toEqual({ type: "idle" });
+    const seen = new Set<string>();
+    for (let i = 0; i < 400; i++) {
+      step(state);
+      seen.add(`${uav.x},${uav.y}`);
+      expect(Math.hypot(uav.x - center.x, uav.y - center.y)).toBeLessThan(3300);
+    }
+    // It keeps moving round the circle rather than hovering.
+    expect(seen.size).toBeGreaterThan(100);
+  });
+
+  it("fires at an ordered target, one munition per shot", () => {
+    const state = battlefield();
+    const uav = place(state, "uav", 0, 30, 30);
+    const hq = headquarters(state, 1)!;
+    hq.health = hq.maxHealth = 100000;
+    expect(order(state, uav, { type: "attack", targetId: hq.id })).toEqual({
+      ok: true,
+    });
+    const count = { shots: 0 };
+    for (let i = 0; i < 600 && count.shots < 5; i++) {
+      tick(state, uav.id, count);
+      expect(uav.uav!.munitions).toBe(LOAD.load - count.shots);
+    }
+    expect(count.shots).toBe(5);
+    expect(hq.health).toBeLessThan(hq.maxHealth);
+  });
+
+  it("flies home after its last munition, rearms there and returns to its circle", () => {
+    const state = battlefield();
+    const uav = place(state, "uav", 0, 30, 24);
+    uav.uav!.loiter = tileCenter(30, 24);
+    const enemy = headquarters(state, 1)!;
+    enemy.health = enemy.maxHealth = 100000;
+    order(state, uav, { type: "attack", targetId: enemy.id });
+    const count = { shots: 0 };
+    for (let i = 0; i < 3000 && count.shots < LOAD.load; i++)
+      tick(state, uav.id, count);
+    expect(count.shots).toBe(LOAD.load);
+    expect(uav.uav).toMatchObject({ munitions: 0, returning: true });
+    // No 16th shot: it is on its way home.
+    const home = headquarters(state, 0)!;
+    for (let i = 0; i < 3000 && uav.uav!.rearmUntil === null; i++)
+      tick(state, uav.id, count);
+    expect(Math.hypot(uav.x - home.x, uav.y - home.y)).toBeLessThan(200);
+    const until = uav.uav!.rearmUntil!;
+    expect(until - state.tick).toBe(LOAD.rearmTicks - 1);
+    // Exactly the rearm time: still empty on the last tick before it ends.
+    while (state.tick < until) tick(state, uav.id, count);
+    expect(uav.uav!.munitions).toBe(0);
+    tick(state, uav.id, count);
+    expect(uav.uav).toMatchObject({
+      munitions: LOAD.load,
+      returning: false,
+      rearmUntil: null,
+    });
+    // Never a 16th shot on the way home or while rearming.
+    expect(count.shots).toBe(LOAD.load);
+    // Back to its circle.
+    for (let i = 0; i < 1500; i++) step(state);
+    const center = tileCenter(30, 24);
+    expect(Math.hypot(uav.x - center.x, uav.y - center.y)).toBeLessThan(3300);
+  });
+
+  it("keeps circling with what it has when its headquarters is gone", () => {
+    const state = battlefield();
+    const uav = place(state, "uav", 0, 30, 24);
+    uav.uav!.loiter = tileCenter(30, 24);
+    uav.uav!.munitions = 0;
+    uav.uav!.returning = true;
+    state.entities = state.entities.filter(
+      (e) => !(e.kind === "headquarters" && e.owner === 0),
+    );
+    step(state);
+    expect(uav.uav).toMatchObject({ returning: false, munitions: 0 });
+  });
+
+  it("is shot down by a helicopter and an Iron Dome, and ignored by a Turret", () => {
+    const fight = (kind: EntityKind) => {
+      const state = battlefield();
+      const uav = place(state, "uav", 0, 30, 30);
+      uav.health = uav.maxHealth;
+      const defender = place(state, kind, 1, 31, 31);
+      defender.construction = 0;
+      run(state, 300);
+      return uav.health <= 0 || !state.entities.includes(uav);
+    };
+    expect(fight("aircraft")).toBe(true);
+    expect(fight("iron-dome")).toBe(true);
+    expect(fight("turret")).toBe(false);
+    expect(fight("soldier")).toBe(false);
+  });
+
+  it("is deterministic: the same orders give the same game", () => {
+    const play = () => {
+      const state = battlefield();
+      const uav = place(state, "uav", 0, 20, 30);
+      order(state, uav, { type: "move", destination: tileCenter(40, 20) });
+      run(state, 300);
+      const hq = headquarters(state, 1)!;
+      order(state, uav, { type: "attack", targetId: hq.id });
+      run(state, 600);
+      return hashState(state);
+    };
+    expect(play()).toBe(play());
   });
 });
