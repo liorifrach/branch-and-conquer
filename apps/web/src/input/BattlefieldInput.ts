@@ -31,7 +31,12 @@ import { pickAt } from "./pick";
 import { planEnemyClick } from "./attack-orders";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
-import { selectArmy, selectedUnits, stopSelected } from "./selection";
+import {
+  selectArmy,
+  selectIdleCombatUnits,
+  selectedUnits,
+  stopSelected,
+} from "./selection";
 import { issueGroundOrder } from "./ground-order";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
@@ -348,7 +353,10 @@ export class BattlefieldInput {
     if (action.type === "produce") produceFromShortcut(action.kind);
     else if (action.type === "build") buildFromShortcut(action.kind);
     else if (action.type === "camouflage") useCamouflage();
-    else if (selectArmyShortcutAllowed(view)) selectArmy();
+    else if (selectArmyShortcutAllowed(view)) {
+      if (action.type === "select-idle-combat") selectIdleCombatUnits();
+      else selectArmy();
+    }
   }
   /** Shift+1–9 saves the selection as a group; 1–9 selects that group. */
   private controlGroupKey(event: KeyboardEvent): void {

@@ -30,6 +30,8 @@ import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
 import { bindScanButton } from "./scan-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
+import { selectIdleCombatUnits } from "../input/selection";
+import { selectArmyShortcutAllowed } from "../input/action-shortcuts";
 import { bindTunnelControls } from "./tunnel-panel";
 import { bindEventFeed } from "./event-feed-panel";
 import { bindRestartConfirmation } from "./restart-confirmation";
@@ -63,6 +65,9 @@ export function bindControls(battle: BattleScene): void {
   $("pause").addEventListener("click", togglePause);
   $("home").addEventListener("click", () => battle.selectHeadquarters());
   $("select-army").addEventListener("click", () => battle.selectArmy());
+  $("select-idle-combat").addEventListener("click", () => {
+    if (selectArmyShortcutAllowed(view)) selectIdleCombatUnits();
+  });
   $("stop").addEventListener("click", () => battle.stopSelected());
   $("place-mine").addEventListener("click", () => {
     const [sentinelId] = view.selected;
