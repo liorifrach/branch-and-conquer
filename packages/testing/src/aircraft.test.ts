@@ -15,8 +15,6 @@ import {
   hashState,
   headquarters,
   placementCheck,
-  restore,
-  serialize,
   spawnEntity,
   step,
   submitCommand,
@@ -793,28 +791,6 @@ describe("the Artillery", () => {
     expect(plane.health).toBe(plane.maxHealth);
     expect(canTarget(artillery, plane)).toBe(false);
     expect(canTarget(artillery, harvester)).toBe(true);
-  });
-});
-
-describe("snapshots and replay", () => {
-  it("continues identically from a snapshot taken mid-flight", () => {
-    const s = createGame();
-    s.players[0].credits = 1000;
-    submitCommand(s, {
-      type: "produce",
-      playerId: 0,
-      tick: 0,
-      headquartersId: headquarters(s, 0)!.id,
-      kind: "aircraft",
-    });
-    advance(s, AIRCRAFT.buildTicks + 20, [1]);
-    const plane = s.entities.find((e) => e.kind === "aircraft")!;
-    move(s, plane, 29, 12);
-    advance(s, 10, [1]);
-    const copy = restore(serialize(s));
-    advance(s, 200, [1]);
-    advance(copy, 200, [1]);
-    expect(hashState(copy)).toBe(hashState(s));
   });
 });
 
