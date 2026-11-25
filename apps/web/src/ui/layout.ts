@@ -3,6 +3,7 @@ import { MINE_COST, TRENCH_COST } from "@bac/content";
 import { controlGroupBar } from "./ControlGroupPanel";
 import { buildingSelectionButtons } from "./build-buttons";
 import { sellButton } from "./sell-button";
+import { unitUpgradeButtons } from "./unit-upgrade-button";
 import { camouflageButton } from "./camouflage-button";
 import { returnCargoButton } from "./return-cargo-button";
 import { clearObstacleButton } from "./clear-obstacle-button";
@@ -71,7 +72,7 @@ export function mountLayout(root: HTMLElement): void {
         ${damageStat()}
         ${classesStat()}
         <p id="selection-ability" class="selection-ability" hidden></p>
-        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button>${buildingSelectionButtons()}${returnCargoButton()}${clearObstacleButton()}${sellButton()}</div>
+        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="fill-trench" aria-pressed="false" hidden>Fill trench</button>${buildingSelectionButtons()}${returnCargoButton()}${clearObstacleButton()}${unitUpgradeButtons()}${sellButton()}</div>
       </section>
       <section class="production-panel">
         ${tunnelMarkup()}

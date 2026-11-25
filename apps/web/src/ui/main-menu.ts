@@ -22,6 +22,7 @@ import { bindFullscreen, fullscreenButton } from "./fullscreen";
 import { openPausingDialog } from "./settings-dialog";
 import { bindAlmanac } from "./almanac";
 import { startScreenBrand } from "./brand-logo";
+import { skirmishOpenings, chosenOpening } from "./skirmish-openings";
 import { productionBriefing } from "./unit-roster";
 import { bindSavedGame, refreshContinue } from "./saved-game-ui";
 
@@ -50,6 +51,7 @@ export function mainMenu(): string {
             <div class="menu-difficulty" role="group" aria-label="Difficulty"><span>Difficulty</span><div class="setting-choices"><button id="difficulty-normal" type="button" class="difficulty-choice" data-difficulty="normal" aria-pressed="true">Normal</button><button id="difficulty-hard" type="button" class="difficulty-choice" data-difficulty="hard" aria-pressed="false">Hard</button></div></div>
             <label class="battlefield-choice" for="battlefield-choice">Battlefield<select id="battlefield-choice">${options}</select></label>
             <div id="battlefield-seed-row" class="battlefield-seed-row" hidden><label for="battlefield-seed">Map seed</label><div class="battlefield-seed-controls"><input id="battlefield-seed" type="text" inputmode="numeric" maxlength="10" autocomplete="off" /><button id="randomize-seed" type="button" class="text-button" title="Generate a new random map seed">New seed</button></div></div>
+            ${skirmishOpenings()}
           </div>
         </div>
         <nav class="menu-actions" aria-label="Main menu">
@@ -90,14 +92,27 @@ export function bindMainMenu(battle: BattleScene): void {
     if (selected === "random") {
       const seed = parseMapSeed(seedInput.value) ?? generateRandomMapSeed();
       seedInput.value = String(seed);
-      battle.start("random", mode, seed);
+      battle.start(
+        "random",
+        mode,
+        seed,
+        mode === "skirmish" ? chosenOpening() : "standard",
+      );
     } else {
-      battle.start(selected, mode);
+      battle.start(
+        selected,
+        mode,
+        undefined,
+        mode === "skirmish" ? chosenOpening() : "standard",
+      );
     }
   };
   // Keep native keyboard navigation out of the battlefield controls.
   battlefield.addEventListener("keydown", (event) => event.stopPropagation());
   seedInput.addEventListener("keydown", (event) => event.stopPropagation());
+  document
+    .querySelector(".skirmish-openings")!
+    .addEventListener("keydown", (event) => event.stopPropagation());
   battlefield.addEventListener("change", syncSeedRow);
   randomizeSeed.addEventListener("click", () => {
     seedInput.value = String(generateRandomMapSeed());
