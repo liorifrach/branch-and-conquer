@@ -14,6 +14,7 @@ import { drawMedic } from "./units/medic";
 import { drawArtillery } from "./units/artillery";
 import { drawBulldozer } from "./units/bulldozer";
 import { drawRpgSoldier } from "./units/rpg-soldier";
+import { drawFlakTruck } from "./units/flak-truck";
 import {
   drawIronDome,
   IRON_DOME_MUZZLE,
@@ -173,6 +174,17 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     symbol: "✸",
     tracer: "grenade",
   },
+  "flak-truck": {
+    draw: drawFlakTruck,
+    textureSize: 96,
+    displaySize: 52,
+    selectionRadius: 24,
+    hitRadius: 650,
+    symbol: "◬",
+    tracer: "light",
+    damageMarks: true,
+    wreckSmoke: true,
+  },
   medic: {
     draw: drawMedic,
     textureSize: 64,
@@ -275,6 +287,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 44,
     hitRadius: 1200,
     symbol: "⚓",
+    damageMarks: true,
     wreckSmoke: true,
   },
   gunboat: {
@@ -285,6 +298,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 900,
     symbol: "≋",
     tracer: "heavy",
+    damageMarks: true,
     wreckSmoke: true,
     sideView: true,
   },

@@ -11,6 +11,7 @@ test("classifies every trainable unit into Infantry, Vehicles & Siege, or Suppor
   expect(productionGroupOf("anti-tank-drone")).toBe("vehicles");
   expect(productionGroupOf("tank")).toBe("vehicles");
   expect(productionGroupOf("artillery")).toBe("vehicles");
+  expect(productionGroupOf("flak-truck")).toBe("vehicles");
   expect(productionGroupOf("harvester")).toBe("support");
   expect(productionGroupOf("heavy-harvester")).toBe("support");
   expect(productionGroupOf("medic")).toBe("support");
@@ -22,13 +23,22 @@ test("lists infantry by role, not weapon: the RPG Soldier's rockets are a cannon
   const holding = groups.filter((g) => g.kinds.includes("rpg-soldier"));
   expect(holding.map((g) => g.id)).toEqual(["infantry"]);
 
-  // Every category keeps its members and display order.
-  expect(Object.fromEntries(groups.map((g) => [g.id, g.kinds]))).toEqual({
+  // The units categorised before #556 keep their category and display order.
+  // Units added later (the Flak Truck, for example) may join any category
+  // without changing this test.
+  const before = {
     infantry: ["soldier", "shielded-sentinel", "rpg-soldier", "grenadier"],
     vehicles: ["artillery", "tank", "anti-tank-drone", "aircraft", "bulldozer"],
     support: ["harvester", "heavy-harvester", "medic"],
     ships: ["gunboat"],
-  });
+  } as const;
+  for (const [id, kinds] of Object.entries(before)) {
+    const group = groups.find((g) => g.id === id)!;
+    expect(
+      group.kinds.filter((kind) => (kinds as readonly string[]).includes(kind)),
+      id,
+    ).toEqual(kinds);
+  }
 
   // The infantry role decides before the weapon or armor heuristics, while a
   // cannon-armed unit that is not infantry is still a vehicle.
