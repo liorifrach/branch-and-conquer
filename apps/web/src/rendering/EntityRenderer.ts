@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import type { GameState, PlayerId } from "@bac/shared";
+import { AIR_DEPTH, isReconContact, spriteDepth } from "./recon-contacts";
 import { DEFINITIONS, OBSTACLE_CLEAR_TICKS, domainOf } from "@bac/content";
 import { altitudeOf, PRESENTATION } from "../art/presentation";
 import { droneFlightPose, drawDroneShadow } from "./drone-flight";
@@ -30,13 +31,6 @@ import { drawRotorWash, FallingWrecks, HelicopterRotors } from "./helicopter";
 import { drawPortPier } from "./port";
 
 const SHIELD_BREAK_TICKS = 10;
-/** Flyers sort above the overlay layer (depth 10000), so nothing hides them. */
-const AIR_DEPTH = 20000;
-/**
- * Ships sail just below the bridge decks (depth 0, see TerrainRenderer) and
- * above the ground texture, so a ship under a bridge is hidden by its deck.
- */
-const SHIP_DEPTH = -0.25;
 /** `Phaser.TintModes` values; this module imports Phaser for types only. */
 const TINT_MULTIPLY = 0;
 const TINT_ADD = 2;
@@ -162,11 +156,11 @@ export class EntityRenderer {
         .setPosition(x, renderY - lift)
         .setDisplaySize(size, size)
         .setDepth(
-          lift > 0
-            ? AIR_DEPTH + y
-            : domainOf(entity.kind) === "water"
-              ? SHIP_DEPTH + y * 1e-6
-              : y,
+          spriteDepth(y, {
+            lift,
+            water: domainOf(entity.kind) === "water",
+            contact: isReconContact(state, entity),
+          }),
         );
       const hit = hits.get(entity.id);
       if (hit) {
@@ -446,6 +440,7 @@ export class EntityRenderer {
       this.cargo.remove(id);
     }
     this.sprites.clear();
+    this.spriteOwners.clear();
     this.rotors.reset();
     this.wrecks.reset();
     this.previousShields.clear();

@@ -26,6 +26,7 @@ import {
   MINIMAP_TERRITORY_ALPHA,
   territorySignature,
 } from "../rendering/TerritoryRenderer";
+import { isReconContact } from "../rendering/recon-contacts";
 import { drawMinimapTeamMarker } from "../rendering/team-markers";
 import { settings } from "../settings";
 
@@ -261,7 +262,7 @@ export class Minimap {
 
     for (const deposit of map.deposits) {
       if (deposit.salvage) {
-        // A salvage pile: an amber square, unlike a field's round green dot.
+        // A salvage pile: an amber square, unlike a field's green dot or rich violet diamond.
         const x = deposit.x * toMini,
           y = deposit.y * toMini;
         c.fillStyle = "#d9a441";
@@ -271,10 +272,27 @@ export class Minimap {
         c.strokeRect(x - 2.5, y - 2.5, 5, 5);
         continue;
       }
-      c.fillStyle = deposit.amount > 0 ? "#d4ec8c" : "#6d7b63";
-      c.beginPath();
-      c.arc(deposit.x * toMini, deposit.y * toMini, 3, 0, Math.PI * 2);
-      c.fill();
+      const dx = deposit.x * toMini;
+      const dy = deposit.y * toMini;
+      if (deposit.tier === "rich") {
+        // Violet diamond distinguishes rich crystal fields by both shape and color (#300).
+        c.fillStyle = deposit.amount > 0 ? "#c084fc" : "#6d7b63";
+        c.strokeStyle = "#0b1410";
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(dx, dy - 4);
+        c.lineTo(dx + 4, dy);
+        c.lineTo(dx, dy + 4);
+        c.lineTo(dx - 4, dy);
+        c.closePath();
+        c.fill();
+        c.stroke();
+      } else {
+        c.fillStyle = deposit.amount > 0 ? "#d4ec8c" : "#6d7b63";
+        c.beginPath();
+        c.arc(dx, dy, 3, 0, Math.PI * 2);
+        c.fill();
+      }
     }
 
     for (const vp of map.vantagePoints ?? []) {
@@ -323,6 +341,19 @@ export class Minimap {
       for (let x = 0; x < map.width; x++)
         if (explored[y * map.width + x] !== 1)
           c.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+
+    // Recon contacts (#370): enemies a recon drone sees on unexplored ground
+    // are drawn again over the shroud, ringed, while they are seen.
+    for (const entity of state.entities) {
+      if (!isReconContact(state, entity)) continue;
+      const x = entity.x * toMini,
+        y = entity.y * toMini;
+      c.fillStyle = TEAM_COLORS[entity.owner];
+      c.fillRect(x - 2, y - 2, 4, 4);
+      c.strokeStyle = "#f4f7f2";
+      c.lineWidth = 1;
+      c.strokeRect(x - 3, y - 3, 6, 6);
+    }
 
     const camera = this.camera();
     if (camera) {
