@@ -1,5 +1,9 @@
 import { BATTLEFIELDS, NAVAL_BATTLEFIELD } from "@bac/content";
 import type { BattlefieldId, GameMode } from "@bac/shared";
+import verdantDividePreview from "../assets/map-previews/verdant-divide.jpg";
+import copperSpringPreview from "../assets/map-previews/copper-spring.jpg";
+import alpineSpringPreview from "../assets/map-previews/alpine-spring.jpg";
+import tidalReachPreview from "../assets/map-previews/tidal-reach.jpg";
 
 export interface BattlefieldMeta {
   readonly id: BattlefieldId;
@@ -23,6 +27,7 @@ export const BATTLEFIELD_CATALOG: readonly BattlefieldMeta[] = [
     feature: "Vantage Points",
     summary: "Bridged river valley with flanking roads and hilltop beacons.",
     modes: ["skirmish", "survival"],
+    previewImage: verdantDividePreview,
   },
   {
     id: "copper-spring",
@@ -30,6 +35,7 @@ export const BATTLEFIELD_CATALOG: readonly BattlefieldMeta[] = [
     feature: "Central Lake",
     summary: "Permanent copper cliffs framing north and south choke shelves.",
     modes: ["skirmish", "survival"],
+    previewImage: copperSpringPreview,
   },
   {
     id: "alpine-spring",
@@ -37,6 +43,7 @@ export const BATTLEFIELD_CATALOG: readonly BattlefieldMeta[] = [
     feature: "Cable Car",
     summary: "Snowy mountain pass with a cable car crossing for infantry.",
     modes: ["skirmish", "survival"],
+    previewImage: alpineSpringPreview,
   },
   {
     id: "random",
@@ -52,6 +59,7 @@ export const BATTLEFIELD_CATALOG: readonly BattlefieldMeta[] = [
     feature: "Island Fleet",
     summary: "Archipelago channels built for coastal Ports and Gunboat fleets.",
     modes: ["naval"],
+    previewImage: tidalReachPreview,
   },
 ];
 
