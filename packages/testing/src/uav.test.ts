@@ -354,6 +354,40 @@ describe("sending a UAV home early (#589)", () => {
     for (let i = 0; i < 600 && uav.order.type === "move"; i++) step(state);
     expect(uav.uav!.loiter).toEqual(point);
   });
+
+  it("is called back by Stop before its rearm begins, and keeps circling", () => {
+    const state = battlefield();
+    const uav = spent(state, 14);
+    order(state, uav, { type: "rearm" });
+    run(state, 5);
+    expect(uav.uav).toMatchObject({ returning: true, rearmUntil: null });
+    order(state, uav, { type: "stop" });
+    step(state);
+    expect(uav.uav).toMatchObject({ returning: false, munitions: 14 });
+    // It no longer heads home: it flies its circle again instead.
+    const home = headquarters(state, 0)!;
+    const gap = () => Math.hypot(uav.x - home.x, uav.y - home.y);
+    run(state, 40);
+    const center = tileCenter(30, 24);
+    expect(Math.hypot(uav.x - center.x, uav.y - center.y)).toBeLessThan(3300);
+    expect(gap()).toBeGreaterThan(5000);
+    expect(uav.uav).toMatchObject({ returning: false, rearmUntil: null });
+  });
+
+  it("is not stopped out of its empty-load return or a rearm that has begun", () => {
+    const state = battlefield();
+    const empty = spent(state, 0);
+    empty.uav!.returning = true;
+    order(state, empty, { type: "stop" });
+    step(state);
+    expect(empty.uav!.returning).toBe(true);
+    const rearming = spent(state, 9);
+    rearming.uav!.returning = true;
+    rearming.uav!.rearmUntil = state.tick + 100;
+    order(state, rearming, { type: "stop" });
+    step(state);
+    expect(rearming.uav).toMatchObject({ returning: true, munitions: 9 });
+  });
 });
 
 describe("a UAV in a snapshot (#589)", () => {
