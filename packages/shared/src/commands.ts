@@ -63,6 +63,8 @@ export type GameCommand =
       tileY: number;
     })
   | (CommandBase & { type: "return-cargo"; harvesterId: number })
+  /** Sends UAVs home to rearm before their munitions run out (#589). */
+  | (CommandBase & { type: "rearm"; entityIds: number[] })
   | (CommandBase & { type: "stop"; entityIds: number[] })
   | (CommandBase & { type: "hold-position"; entityIds: number[] })
   | (CommandBase & { type: "camouflage"; entityIds: number[] })

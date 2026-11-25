@@ -5,7 +5,11 @@ import { toggleAirstrike } from "../input/airstrike";
 import { toggleTrench } from "../input/trench";
 import { toggleDrone } from "../input/drone";
 import { toggleRecon } from "../input/recon";
-import { guardStaleFocus, releasePointerFocus } from "../input/focused-control";
+import {
+  guardStaleFocus,
+  releasePointerFocus,
+  trackPointerActivation,
+} from "../input/focused-control";
 import { toggleAttackMove } from "../input/attack-move";
 import { togglePatrol } from "../input/patrol";
 import { holdSelected } from "../input/selection";
@@ -23,6 +27,7 @@ import { bindBaseBlastButton } from "./base-blast-button";
 import { bindProductionGroups } from "./production-buttons";
 import { bindProductionDetail } from "./production-detail";
 import { bindReturnCargoButton } from "./return-cargo-button";
+import { bindRearmButton } from "./rearm-button";
 import { bindCamouflageButton } from "./camouflage-button";
 import { bindClearObstacleButton } from "./clear-obstacle-button";
 import { bindResultInspection } from "./result-screen";
@@ -35,14 +40,26 @@ import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
 import { bindScanButton } from "./scan-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
+import { selectIdleCombatUnits } from "../input/selection";
+import { selectArmyShortcutAllowed } from "../input/action-shortcuts";
 import { bindTunnelControls } from "./tunnel-panel";
 import { bindEventFeed } from "./event-feed-panel";
 import { bindRestartConfirmation } from "./restart-confirmation";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
-  // Only the command panel: its production and order buttons are clicked
-  // mid-match, right before Space is pressed to pause (#483).
-  releasePointerFocus(document.querySelector<HTMLElement>("aside.sidebar")!);
+  trackPointerActivation(document);
+  // Buttons clicked mid-match, right before Space is pressed to pause: the
+  // command panel (#483), and the top bar, the battlefield's Headquarters
+  // button and the status bar (#563). Dialogs are excluded: a button inside
+  // an open modal dialog keeps focus there.
+  for (const selector of [
+    "aside.sidebar",
+    "header.topbar",
+    ".battlefield-actions",
+    "footer.statusbar",
+  ]) {
+    releasePointerFocus(document.querySelector<HTMLElement>(selector)!);
+  }
   $("download-diagnostics").addEventListener("click", () =>
     downloadDiagnostics(view.state),
   );
@@ -68,6 +85,9 @@ export function bindControls(battle: BattleScene): void {
   $("pause").addEventListener("click", togglePause);
   $("home").addEventListener("click", () => battle.selectHeadquarters());
   $("select-army").addEventListener("click", () => battle.selectArmy());
+  $("select-idle-combat").addEventListener("click", () => {
+    if (selectArmyShortcutAllowed(view)) selectIdleCombatUnits();
+  });
   $("stop").addEventListener("click", () => battle.stopSelected());
   $("hold-position").addEventListener("click", () => {
     holdSelected();
@@ -93,6 +113,7 @@ export function bindControls(battle: BattleScene): void {
   bindSellButton();
   bindUnitUpgradeButtons();
   bindReturnCargoButton();
+  bindRearmButton();
   bindCamouflageButton();
   bindBaseBlastButton();
   bindClearObstacleButton();

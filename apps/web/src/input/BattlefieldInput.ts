@@ -34,6 +34,7 @@ import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
 import {
   holdSelected,
   selectArmy,
+  selectIdleCombatUnits,
   selectedUnits,
   stopSelected,
 } from "./selection";
@@ -359,7 +360,10 @@ export class BattlefieldInput {
       produceFromShortcut(action.kind, event.shiftKey);
     else if (action.type === "build") buildFromShortcut(action.kind);
     else if (action.type === "camouflage") useCamouflage();
-    else if (selectArmyShortcutAllowed(view)) selectArmy();
+    else if (selectArmyShortcutAllowed(view)) {
+      if (action.type === "select-idle-combat") selectIdleCombatUnits();
+      else selectArmy();
+    }
   }
   /** Shift+1–9 saves the selection as a group; 1–9 selects that group. */
   private controlGroupKey(event: KeyboardEvent): void {
