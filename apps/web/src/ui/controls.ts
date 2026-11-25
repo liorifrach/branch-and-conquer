@@ -19,6 +19,7 @@ import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
 import { bindBuildButtons } from "./build-buttons";
 import { bindSellButton } from "./sell-button";
+import { bindUnitUpgradeButtons } from "./unit-upgrade-button";
 import { bindBaseBlastButton } from "./base-blast-button";
 import { bindProductionGroups } from "./production-buttons";
 import { bindProductionDetail } from "./production-detail";
@@ -82,7 +83,8 @@ export function bindControls(battle: BattleScene): void {
     )
       view.message = "Mine placement ordered.";
   });
-  $("dig-trench").addEventListener("click", toggleTrench);
+  $("dig-trench").addEventListener("click", () => toggleTrench("dig"));
+  $("fill-trench").addEventListener("click", () => toggleTrench("fill"));
   $("airstrike").addEventListener("click", toggleAirstrike);
   bindScanButton();
   $("strike-drone").addEventListener("click", toggleDrone);
@@ -91,6 +93,7 @@ export function bindControls(battle: BattleScene): void {
   bindBuildButtons();
   bindTunnelControls();
   bindSellButton();
+  bindUnitUpgradeButtons();
   bindReturnCargoButton();
   bindCamouflageButton();
   bindBaseBlastButton();
