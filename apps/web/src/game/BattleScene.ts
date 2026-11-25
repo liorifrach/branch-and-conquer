@@ -304,6 +304,7 @@ export class BattleScene extends Phaser.Scene {
         delta,
         !usesArrowKeys(document.activeElement),
       );
+    this.cameraController.updateFollow();
     this.controls.updatePlacement();
     this.battlefieldRenderer.render(
       this.loop.previousPositions,

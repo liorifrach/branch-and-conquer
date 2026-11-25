@@ -68,7 +68,6 @@ import {
   updateTrenchHover,
 } from "./trench";
 import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
-import { DOUBLE_PRESS_MS } from "./control-group-focus";
 import {
   cancelRecon,
   confirmRecon,
@@ -76,6 +75,11 @@ import {
   planningRecon,
   undoReconWaypoint,
 } from "./recon";
+import {
+  completesDoubleClick,
+  rememberUnitClick,
+  type UnitClick,
+} from "./double-click";
 
 export class BattlefieldInput {
   keys!: Record<string, Phaser.Input.Keyboard.Key>;
@@ -87,7 +91,7 @@ export class BattlefieldInput {
   } | null = null;
   box: { x: number; y: number; width: number; height: number } | null = null;
   marker: { x: number; y: number; tick: number } | null = null;
-  private lastUnitClick: { id: number; time: number } | null = null;
+  private lastUnitClick: UnitClick | null = null;
   private pointerClient: { x: number; y: number } | undefined;
   private readonly placementMatrix =
     new Phaser.GameObjects.Components.TransformMatrix();
@@ -265,6 +269,10 @@ export class BattlefieldInput {
       }
       view.attackMode = false;
       view.selected = [];
+      // The selection is compared by content, which cannot tell "cleared and
+      // restored" from "never cleared" (for example Escape, then recalling a
+      // one-unit control group). Escape ends the gesture explicitly.
+      this.lastUnitClick = null;
     });
     this.scene.input.keyboard!.on("keydown", (event: KeyboardEvent) =>
       this.controlGroupKey(event),
@@ -510,9 +518,7 @@ export class BattlefieldInput {
         const now = performance.now();
         const isDoubleClick =
           isUnit(target) &&
-          previousClick !== null &&
-          previousClick.id === target.id &&
-          now - previousClick.time <= DOUBLE_PRESS_MS;
+          completesDoubleClick(previousClick, target.id, now, view.selected);
         if (isDoubleClick) {
           const camView = this.scene.cameras.main.worldView;
           const visibleIds = view.state.entities
@@ -537,7 +543,7 @@ export class BattlefieldInput {
             ? [...new Set([...view.selected, target.id])]
             : [target.id];
           this.lastUnitClick = isUnit(target)
-            ? { id: target.id, time: now }
+            ? rememberUnitClick(target.id, now, view.selected)
             : null;
         }
         sound("order");
