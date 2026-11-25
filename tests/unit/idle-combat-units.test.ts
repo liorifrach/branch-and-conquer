@@ -38,3 +38,24 @@ test("selects only living, available, idle friendly combat units", () => {
   expect(entities.map((entity) => entity.id)).toEqual(before);
   expect(idleCombatUnits([])).toEqual([]);
 });
+
+test("counts a circling UAV but not one returning or rearming (#589)", () => {
+  const uav = createGame().entities.find(
+    (entity) => entity.owner === 0 && entity.kind === "soldier",
+  )!;
+  const state = { loiter: null, loiterStep: 0, munitions: 9 };
+  const make = (id: number, over: object): Entity =>
+    ({
+      ...uav,
+      id,
+      kind: "uav",
+      order: { type: "idle" },
+      uav: { ...state, returning: false, rearmUntil: null, ...over },
+    }) as unknown as Entity;
+  const entities = [
+    make(1, {}),
+    make(2, { returning: true }),
+    make(3, { returning: true, rearmUntil: 500 }),
+  ];
+  expect(idleCombatUnits(entities).map((entity) => entity.id)).toEqual([1]);
+});
