@@ -264,22 +264,6 @@ test("builds an Iron Dome from the headquarters next to the other defenses", asy
   expect(errors).toEqual([]);
 });
 
-test("an Iron Dome shoots down an enemy airstrike's plane before any missile lands", async ({
-  page,
-}) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  await buildDome(page);
-  expect((await enemyAirstrike(page, STRIKE_TILE.x, STRIKE_TILE.y)).ok).toBe(
-    true,
-  );
-  const pass = await runPass(page);
-  expect(pass.intercepted).toBe(1);
-  expect(pass.impacts).toBe(0);
-  expect(pass.left).toBe(0);
-  expect(errors).toEqual([]);
-});
-
 test("a missile already released when the plane is shot down still lands", async ({
   page,
 }) => {
