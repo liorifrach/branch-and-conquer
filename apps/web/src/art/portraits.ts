@@ -65,7 +65,7 @@ function drawFittedPortrait(
   }
   const bw = maxX - minX + 1;
   const bh = maxY - minY + 1;
-  const pad = 8;
+  const pad = 2;
   const avail = size - pad * 2;
   const scale = Math.min(avail / bw, avail / bh);
   const dw = Math.round(bw * scale);

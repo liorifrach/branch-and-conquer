@@ -32,11 +32,16 @@
   border-color: #7ee85a;
   color: #ffffff;
 }
-.camera-controls .fit-map {
+.camera-controls .fit-map,
+.camera-controls .follow-unit {
   flex: 0 0 auto;
   width: 26px;
   height: 26px;
   padding: 0;
+}
+.camera-controls .follow-unit[aria-pressed="true"] {
+  border-color: #b2d897;
+  background: #33553e;
 }
 .camera-controls output {
   width: 100%;
