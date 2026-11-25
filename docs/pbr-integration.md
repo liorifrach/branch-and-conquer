@@ -23,7 +23,7 @@ node tools/render-studio/bake-units.mjs
 node tools/render-studio/bake-props.mjs
 ```
 
-The bakers start local Vite servers and use Playwright Chromium/WebGL. Source textures live in ignored tools/render-studio/assets; generated images ship in apps/web/src/art. Do not use pnpm bake:sprites to reproduce the replaced PBR sheets: that is the older pipeline for the remaining roster. Raster bytes may differ between browser/GPU versions; verify geometry, framing and texture inputs as well as image appearance.
+The bakers start local Vite servers and use Playwright Chromium/WebGL. Source textures live in ignored tools/render-studio/assets; generated images ship in apps/web/src/art. `tools/sprite-baker` (`pnpm bake:sprites` and `pnpm bake:sprites --check`) explicitly excludes PBR-owned sheets (`soldier`, `tank`, `harvester`, `headquarters`, `pines`, `granite-rocks`) and rejects `--only` for them, so each shipped sheet has exactly one active bake pipeline. Raster bytes may differ between browser/GPU versions; verify geometry, framing and texture inputs as well as image appearance.
 
 ## Validation and completion
 
