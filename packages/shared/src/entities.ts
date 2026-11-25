@@ -24,7 +24,8 @@ export type EntityKind =
   | "gunboat"
   | "iron-dome"
   | "refinery"
-  | "uav";
+  | "uav"
+  | "troop-transport";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind =
@@ -72,7 +73,13 @@ export interface UnitDefinition {
   category: "unit" | "building";
   /** `defense` fires at enemies in range and never moves. */
   behavior:
-    "combat" | "harvest" | "stationary" | "defense" | "clear" | "intercept";
+    | "combat"
+    | "harvest"
+    | "stationary"
+    | "defense"
+    | "clear"
+    | "intercept"
+    | "transport";
   health: number;
   cost: number;
   buildTicks: number;
@@ -103,6 +110,12 @@ export interface UnitDefinition {
   highAltitude?: boolean;
   /** Its weapon can reach a `highAltitude` flyer. Needs `air` in `targets`. */
   reachesHighAltitude?: boolean;
+  /**
+   * Carries other units (#392): up to `capacity` Sentinels aboard, loaded and
+   * unloaded by explicit commands. Only a unit with the transport behavior
+   * may set it.
+   */
+  transport?: { capacity: number };
   /**
    * A limited load (#589): `load` shots, then the unit flies home to its
    * headquarters and rearms there for `rearmTicks` before it can fire again.

@@ -74,6 +74,7 @@ export function validateDefinitions(
         "defense",
         "clear",
         "intercept",
+        "transport",
       ].includes(definition.behavior)
     )
       throw new Error(`Invalid ${kind} definition`);

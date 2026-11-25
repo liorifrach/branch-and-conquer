@@ -10,6 +10,7 @@ import { updateDefense } from "./defense";
 import { approachCableCar } from "./cable-car";
 import { updateBulldozer } from "./clearing";
 import { updateUav } from "./uav";
+import { updateTransport } from "./transport";
 function updateHarvester(
   state: GameState,
   entity: Entity,
@@ -51,6 +52,7 @@ const behaviors: Record<
   defense: updateDefense,
   clear: updateBulldozer,
   intercept: updateInterceptor,
+  transport: updateTransport,
 };
 export function updateUnit(
   state: GameState,
