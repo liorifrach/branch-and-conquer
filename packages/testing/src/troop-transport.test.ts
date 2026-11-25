@@ -14,8 +14,11 @@ import {
 } from "@bac/content";
 import {
   createGame,
+  hashState,
   headquarters,
   observe,
+  restore,
+  serialize,
   spawnEntity,
   step,
   submitCommand,
@@ -409,3 +412,165 @@ describe("passengers and the rest of the game (#392)", () => {
     expect(seenByRed?.passengers).toBeUndefined();
   });
 });
+
+describe("a destroyed Troop Transport (#392)", () => {
+  function loaded(n: number) {
+    const state = battlefield();
+    const { x, y } = base(state, 0);
+    const jeep = place(state, KIND, 0, x + 5, y);
+    const crew = Array.from({ length: n }, (_, i) =>
+      place(state, "soldier", 0, x + 5, y + 2 + i),
+    );
+    board(
+      state,
+      0,
+      crew.map((e) => e.id),
+      jeep.id,
+    );
+    for (let i = 0; i < 800 && (jeep.passengers?.length ?? 0) < n; i++)
+      step(state);
+    return { state, jeep, crew };
+  }
+
+  it("puts its passengers on the field with half their health", () => {
+    const { state, jeep, crew } = loaded(3);
+    crew[0]!.health = 1;
+    jeep.health = 0;
+    step(state);
+    expect(state.entities).not.toContain(jeep);
+    for (const unit of crew) {
+      const out = state.entities.find((e) => e.id === unit.id)!;
+      expect(out, `Sentinel ${unit.id}`).toBeDefined();
+      expect(out.order).toEqual({ type: "idle" });
+    }
+    const healths = crew.map(
+      (u) => state.entities.find((e) => e.id === u.id)!.health,
+    );
+    expect(healths[0]).toBe(1);
+    expect(healths[1]).toBe(Math.floor(DEFINITIONS.soldier.health / 2));
+    expect(state.players[0].lost).toBe(1);
+  });
+
+  it("loses the passengers that find no free tile, and counts them", () => {
+    const { state, jeep } = loaded(4);
+    const x = Math.floor(jeep.x / 1000),
+      y = Math.floor(jeep.y / 1000);
+    for (let dy = -2; dy <= 2; dy++)
+      for (let dx = -2; dx <= 2; dx++)
+        if (dx !== 0 || dy !== 0) place(state, "tank", 0, x + dx, y + dy);
+    const lostBefore = state.players[0].lost;
+    jeep.health = 0;
+    step(state);
+    expect(state.entities.filter((e) => e.kind === "soldier")).toHaveLength(0);
+    // The transport and its four Sentinels are all lost.
+    expect(state.players[0].lost - lostBefore).toBe(5);
+  });
+});
+
+describe("a Troop Transport in a snapshot (#392)", () => {
+  function carrying(n: number) {
+    const state = battlefield();
+    const { x, y } = base(state, 0);
+    const jeep = place(state, KIND, 0, x + 5, y);
+    const crew = Array.from({ length: n }, (_, i) =>
+      place(state, "soldier", 0, x + 5, y + 2 + i),
+    );
+    board(
+      state,
+      0,
+      crew.map((e) => e.id),
+      jeep.id,
+    );
+    for (let i = 0; i < 800 && (jeep.passengers?.length ?? 0) < n; i++)
+      step(state);
+    return state;
+  }
+
+  it("keeps its passengers through a save and continues the same game", () => {
+    const state = carrying(3);
+    const copy = restore(serialize(state));
+    expect(hashState(copy)).toBe(hashState(state));
+    for (const s of [state, copy]) {
+      const jeep = s.entities.find((e) => e.kind === KIND)!;
+      unloadAll(s, jeep.id);
+      for (let i = 0; i < 60; i++) step(s);
+    }
+    expect(hashState(copy)).toBe(hashState(state));
+    expect(copy.entities.filter((e) => e.kind === "soldier")).toHaveLength(3);
+  });
+
+  it("keeps a Sentinel that was still walking to the transport", () => {
+    const state = battlefield();
+    const { x, y } = base(state, 0);
+    const jeep = place(state, KIND, 0, x + 5, y);
+    const walker = place(state, "soldier", 0, x + 5, y + 9);
+    board(state, 0, [walker.id], jeep.id);
+    for (let i = 0; i < 10; i++) step(state);
+    expect(walker.order.type).toBe("board-transport");
+    const copy = restore(serialize(state));
+    for (const s of [state, copy]) for (let i = 0; i < 400; i++) step(s);
+    expect(hashState(copy)).toBe(hashState(state));
+    expect(copy.entities.find((e) => e.kind === KIND)!.passengers).toHaveLength(
+      1,
+    );
+  });
+
+  it("refuses a snapshot with passengers the game cannot produce", () => {
+    const text = serialize(carrying(2));
+    const tamper = (change: (e: Record<string, unknown>[]) => void) => {
+      const snapshot = JSON.parse(text);
+      change(snapshot.entities);
+      return () => restore(JSON.stringify(snapshot));
+    };
+    const jeepOf = (all: Record<string, unknown>[]) =>
+      all.find((e) => e.kind === KIND) as {
+        passengers: Record<string, unknown>[];
+        owner: number;
+      };
+    expect(tamper(() => {})).not.toThrow();
+    for (const change of [
+      (all: Record<string, unknown>[]) =>
+        (jeepOf(all).passengers = [] as never),
+      (all: Record<string, unknown>[]) =>
+        (jeepOf(all).passengers = "two" as never),
+      (all: Record<string, unknown>[]) => {
+        const j = jeepOf(all);
+        while (j.passengers.length < 5)
+          j.passengers.push({
+            ...j.passengers[0]!,
+            id: 9000 + j.passengers.length,
+          });
+      },
+      (all: Record<string, unknown>[]) => {
+        const j = jeepOf(all);
+        j.passengers[1]!.id = j.passengers[0]!.id;
+      },
+      (all: Record<string, unknown>[]) => {
+        jeepOf(all).passengers[0]!.owner = 1;
+      },
+      (all: Record<string, unknown>[]) => {
+        jeepOf(all).passengers[0]!.kind = "tank";
+      },
+      (all: Record<string, unknown>[]) => {
+        jeepOf(all).passengers[0]!.id = 1;
+      },
+      (all: Record<string, unknown>[]) => {
+        jeepOf(all).passengers[0]!.order = { type: "stop" };
+      },
+      (all: Record<string, unknown>[]) => {
+        const hq = all.find((e) => e.kind === "headquarters")!;
+        hq.passengers = jeepOf(all).passengers;
+      },
+    ])
+      expect(tamper(change)).toThrow();
+  });
+});
+
+function unloadAll(state: GameState, transportId: number) {
+  submitCommand(state, {
+    type: "unload",
+    playerId: 0,
+    tick: state.tick,
+    entityIds: [transportId],
+  });
+}
