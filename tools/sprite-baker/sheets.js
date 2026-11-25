@@ -257,6 +257,19 @@ export const SHEETS = {
     shadow: 0,
     frames: directions({ procedural: "recon", fit: "footprint", size: 1 }),
   },
+  // The UAV (#589), built in code: a fixed-wing drone with a team-painted
+  // fuselage. Like the other flyers it has no ring or baked shadow; the game
+  // draws its shadow on the ground far below.
+  uav: {
+    frame: 96,
+    half: 0.66,
+    lookAt: 0.12,
+    teams: true,
+    paint: "Uav_Paint",
+    ring: 0,
+    shadow: 0,
+    frames: directions({ procedural: "uav", fit: "footprint", size: 1 }),
+  },
   // The Harvester's model as the Harvester 3000 Pro Max (#251): larger, with
   // darker armor plating, a stronger team tint and a big drill on the front.
   "heavy-harvester": {

@@ -17,6 +17,7 @@ import {
   protectedTunnel,
 } from "@bac/simulation";
 import { drawBarrel, drawConstruction, drawRepair } from "./buildings";
+import { drawLoiterCircle, drawMunitionPips } from "./uav-overlay";
 import { DamageEffects } from "./damage";
 import { activeRifleHits, drawRifleHit, recoil } from "./rifle-hit";
 import { activeHitFlashes, hitFlashTint } from "./hit-flash";
@@ -357,6 +358,8 @@ export class EntityRenderer {
           g.lineStyle(1, 0xbad787, 0.5);
           g.lineBetween(x, ringY, x, y - lift);
         }
+        // A UAV of yours shows the area it circles (#589).
+        if (entity.uav && entity.owner === 0) drawLoiterCircle(ground, entity);
         const baseRange = DEFINITIONS[entity.kind].range;
         if (baseRange > 0 && entityElevation(state, entity) > 0) {
           ground.lineStyle(1, 0xd8ec9c, 0.34);
@@ -432,6 +435,14 @@ export class EntityRenderer {
           width * Math.max(0, entity.health / entity.maxHealth),
           3,
         );
+        // A selected UAV of yours shows its munitions under the bar (#589).
+        if (entity.uav && entity.owner === 0 && selected)
+          drawMunitionPips(
+            g,
+            entity,
+            x,
+            barY + (entity.maxShield > 0 ? 8 : 5) + 1,
+          );
         if (entity.maxShield > 0) {
           g.fillStyle(0x1d3540, 0.95);
           g.fillRect(x - width / 2, barY + 4, width, 2);
