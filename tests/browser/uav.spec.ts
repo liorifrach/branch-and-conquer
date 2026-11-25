@@ -125,5 +125,39 @@ test("produces a UAV, shows its munitions and sends it to circle an area", async
   expect(
     Math.hypot(after.x - after.uav!.loiter!.x, after.y - after.uav!.loiter!.y),
   ).toBeLessThan(3300);
+
+  // Return to rearm, then Stop, before the rearm begins (the review of #593):
+  // Stop must call it back to its circle rather than only be acknowledged.
+  // Fourteen of fifteen is a staged fixture; the two clicks are native.
+  await page.evaluate(async (id) => {
+    const session = "/src/game/session.ts";
+    const { view } = (await import(/* @vite-ignore */ session)) as {
+      view: {
+        state: { entities: { id: number; uav?: { munitions: number } }[] };
+      };
+    };
+    view.state.entities.find((e) => e.id === id)!.uav!.munitions = 14;
+  }, uav.id);
+  // The panel refreshes on live frames, and the pause banner covers the
+  // buttons: click both while the game runs, well before the long flight
+  // home could end, then pause and step.
+  await resume(page);
+  await expect(page.locator("#rearm")).toBeEnabled();
+  await page.locator("#rearm").click();
+  await expect
+    .poll(async () => {
+      const e = (await snapshot(page)).entities.find((x) => x.id === uav.id)!;
+      return e.uav!.returning && e.uav!.rearmUntil === null;
+    })
+    .toBe(true);
+  await page.locator("#stop").click();
+  await pause(page);
+  await page.evaluate(() => window.__BAC__!.advance(8));
+  const stopped = (await snapshot(page)).entities.find((e) => e.id === uav.id)!;
+  expect(stopped.uav).toMatchObject({
+    returning: false,
+    rearmUntil: null,
+    munitions: 14,
+  });
   expect(errors).toEqual([]);
 });
