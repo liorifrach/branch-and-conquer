@@ -1,7 +1,9 @@
-import { DEFINITIONS } from "@bac/content";
-import type { Entity, GameState } from "@bac/shared";
+import { DEFINITIONS, tileCenter } from "@bac/content";
+import type { Entity, GameState, Point } from "@bac/shared";
+import { isGroundUnit, tileOf } from "../buildings/occupancy";
 import { distance } from "../geometry";
 import { setOrder } from "../orders";
+import { walkable } from "../pathfinding";
 import { ARRIVAL_DISTANCE, move } from "./movement";
 
 /** Only a Sentinel boards a Troop Transport (#392). */
@@ -59,4 +61,75 @@ export function approachTransport(state: GameState, unit: Entity): void {
     return;
   }
   move(state, unit, transport);
+}
+
+/** Tiles around a transport, nearest ring first, in a fixed order. */
+const UNLOAD_RINGS = 2;
+
+function pointFree(state: GameState, point: Point, unit: Entity): boolean {
+  return !state.entities.some(
+    (other) =>
+      other.id !== unit.id &&
+      other.health > 0 &&
+      isGroundUnit(other) &&
+      distance(other, point) <
+        DEFINITIONS[other.kind].radius +
+          DEFINITIONS[unit.kind].radius +
+          ARRIVAL_DISTANCE,
+  );
+}
+
+/** Walkable tile centers around the transport, nearest ring first, in a fixed order. */
+function unloadSlots(state: GameState, transport: Entity): Point[] {
+  const { tileX, tileY } = tileOf(transport);
+  const slots: Point[] = [];
+  for (let ring = 1; ring <= UNLOAD_RINGS; ring++)
+    for (let dy = -ring; dy <= ring; dy++)
+      for (let dx = -ring; dx <= ring; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
+        if (walkable(state, tileX + dx, tileY + dy))
+          slots.push(tileCenter(tileX + dx, tileY + dy));
+      }
+  return slots;
+}
+
+/**
+ * Puts the transport's passengers back on the field, in boarding order, each
+ * on the first free tile around it, and returns how many were placed. The
+ * ones that find no free tile stay aboard. `healthPercent` scales each one's
+ * health (never below 1), for a transport that was destroyed.
+ */
+export function unloadPassengers(
+  state: GameState,
+  transport: Entity,
+  healthPercent = 100,
+): number {
+  const aboard = transport.passengers ?? [];
+  const slots = unloadSlots(state, transport);
+  let placed = 0;
+  for (const unit of [...aboard]) {
+    const index = slots.findIndex((point) => pointFree(state, point, unit));
+    if (index < 0) break;
+    const [point] = slots.splice(index, 1);
+    unit.x = point!.x;
+    unit.y = point!.y;
+    unit.health = Math.max(1, Math.floor((unit.health * healthPercent) / 100));
+    setOrder(unit, { type: "idle" });
+    state.entities.push(unit);
+    aboard.splice(aboard.indexOf(unit), 1);
+    placed++;
+  }
+  if (aboard.length === 0) delete transport.passengers;
+  return placed;
+}
+
+/** Whether at least one passenger could be put down right now. */
+export function canUnload(state: GameState, transport: Entity): boolean {
+  const first = transport.passengers?.[0];
+  return (
+    !!first &&
+    unloadSlots(state, transport).some((point) =>
+      pointFree(state, point, first),
+    )
+  );
 }
