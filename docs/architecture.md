@@ -177,6 +177,14 @@ The Attack Helicopter keeps the internal kind `aircraft`, so commands and snapsh
 
 The default for an omitted `targets` is both layers, so a new armed kind would silently hit aircraft. `packages/testing/src/targeting-matrix.test.ts` therefore writes this table out for every kind, typed over `EntityKind`: adding a kind fails the typecheck until its row exists, and the test fails if any definition's layer or weapon stops matching its row. Healing is not a weapon and does not use layers: a Medic heals any wounded friendly unit in its circle, flyers included.
 
+### Watching a finished match (#148)
+
+The browser records every skirmish and Survival match it plays and offers it again from the result card ("Watch replay"). `apps/web/src/replay/record.ts` keeps, in memory and for this page visit only, the match start (seed, battlefield, mode, difficulty, build), every command the engine accepted from either side with the tick it was submitted on (player orders and the computer opponent's, recorded where each is accepted), a state hash on every 6,000th tick (5 minutes, since hashing the state takes tens of milliseconds), and the end (tick, outcome, hash). The tutorial, a match with more than 100,000 accepted commands, and a match that did not begin at tick 0 are not recorded.
+
+`Replayer` rebuilds the match with `createGame` and feeds the recorded commands back at the same ticks, running no opponent, so nothing is decided anew. It stops with a message instead of showing a different match when an order is refused, is out of sequence, a checkpoint hash differs, or the end differs from the record. The viewer runs the same `MatchLoop.tick` as live play, so the event feed, alerts and effects look the same; `view.replay` is set, `view.state` is the replay's own state and `view.paused` stays true, so every control that waits for an unpaused match refuses orders, and `issue` refuses them explicitly. The finished match is kept aside and shown again on "Back to results". Playback runs at 1x, 2x or 4x. A seek forward continues from the current tick and a seek backward starts again from tick 0, working a few milliseconds a frame without drawing, so a late seek costs the time to re-simulate the match; there are no stored snapshots. The replay shows Blue's view of the match, as the live match did.
+
+A recording is valid for the engine and content version that made it, like a snapshot. There is no replay file yet, and a match continued from a saved game has no recorded start, so it offers no replay.
+
 ### Replays and snapshots
 
 Loading an older snapshot removes both players' mines within three tiles of any
