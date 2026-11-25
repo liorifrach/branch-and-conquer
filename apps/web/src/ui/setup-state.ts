@@ -9,6 +9,7 @@ import {
 export interface ModeMeta {
   readonly id: GameMode;
   readonly name: string;
+  readonly shortName: string;
   readonly icon: string;
   readonly summary: string;
   readonly ctaLabel: string;
@@ -18,6 +19,7 @@ export const GAME_MODES: readonly ModeMeta[] = [
   {
     id: "skirmish",
     name: "Skirmish",
+    shortName: "Skirmish",
     icon: "⚔",
     summary: "Classic base vs. base battle. Destroy red headquarters.",
     ctaLabel: "Start skirmish",
@@ -25,6 +27,7 @@ export const GAME_MODES: readonly ModeMeta[] = [
   {
     id: "survival",
     name: "Survival",
+    shortName: "Survival",
     icon: "🛡",
     summary: "Hold your base against three scheduled enemy waves.",
     ctaLabel: "Start survival",
@@ -32,6 +35,7 @@ export const GAME_MODES: readonly ModeMeta[] = [
   {
     id: "naval",
     name: "Naval Warfare",
+    shortName: "Naval",
     icon: "⚓",
     summary: "Island channels · Build coastal Ports and Gunboat fleets.",
     ctaLabel: "Start naval warfare",

@@ -5,7 +5,7 @@ import { GAME_MODES, getModeMeta } from "./setup-state";
 export function modeSelectorMarkup(active: GameMode = "skirmish"): string {
   const cards = GAME_MODES.map((mode) => {
     const selected = mode.id === active;
-    return `<button id="mode-${mode.id}" type="button" class="mode-card" role="radio" data-mode="${mode.id}" aria-checked="${selected}" tabindex="${selected ? "0" : "-1"}"><span class="mode-card-top"><span class="mode-icon" aria-hidden="true">${mode.icon}</span><strong class="mode-name">${mode.name}</strong><span class="mode-check" aria-hidden="true">✓</span></span></button>`;
+    return `<button id="mode-${mode.id}" type="button" class="mode-card" role="radio" data-mode="${mode.id}" aria-label="${mode.name}" aria-checked="${selected}" tabindex="${selected ? "0" : "-1"}"><span class="mode-card-top"><span class="mode-icon" aria-hidden="true">${mode.icon}</span><strong class="mode-name">${mode.shortName}</strong><span class="mode-check" aria-hidden="true">✓</span></span></button>`;
   }).join("");
   return `<div class="setup-section">
     <div class="setup-label-row"><span id="mode-group-label" class="setup-label">Game mode</span></div>
