@@ -78,6 +78,7 @@ export {
   territoryOwner,
   updateTerritory,
 } from "./systems/territory";
+export { captureBuildings, isCapturable } from "./systems/capture";
 export { siegeStatus, spotted } from "./systems/siege";
 export {
   canObserve,
