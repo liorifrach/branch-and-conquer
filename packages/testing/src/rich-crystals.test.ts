@@ -497,4 +497,111 @@ describe("Rich distant crystal fields (#300)", () => {
       expect(state.players[owner].credits - startCredits).toBe(125);
     },
   );
+
+  it.each([0, 1] as const)(
+    "keeps two 1-crystal rich leftover pickups within the save/restore value invariant and continues identically (owner %i)",
+    (owner: PlayerId) => {
+      const seedState = emptyMatch("alpine-spring");
+      const richDeposits = seedState.map.deposits.filter(
+        (d) => depositTierOf(d) === "rich",
+      );
+      expect(richDeposits.length).toBeGreaterThanOrEqual(2);
+      const [firstRich, secondRich] = richDeposits;
+      for (const d of seedState.map.deposits) {
+        d.amount = d.id === firstRich!.id || d.id === secondRich!.id ? 1 : 0;
+      }
+      const seededHarv = spawnHarvesterAt(
+        seedState,
+        owner,
+        firstRich!.x,
+        firstRich!.y,
+      );
+      // Start from an explicitly accepted snapshot.
+      const accepted = restore(serialize(seedState));
+      const harv = accepted.entities.find((e) => e.id === seededHarv.id)!;
+
+      // Pickup 1: 1-crystal rich leftover.
+      expect(
+        submitCommand(accepted, {
+          type: "harvest",
+          playerId: owner,
+          tick: accepted.tick,
+          entityIds: [harv.id],
+          depositId: firstRich!.id,
+        }),
+      ).toEqual({ ok: true });
+      advance(accepted, HARVEST_TICKS);
+      expect(harv.cargo).toBe(1);
+      expect(carriedCreditValue(harv)).toBe(1);
+
+      // Pickup 2: reposition to the second 1-crystal rich leftover.
+      harv.x = secondRich!.x;
+      harv.y = secondRich!.y;
+      expect(
+        submitCommand(accepted, {
+          type: "harvest",
+          playerId: owner,
+          tick: accepted.tick,
+          entityIds: [harv.id],
+          depositId: secondRich!.id,
+        }),
+      ).toEqual({ ok: true });
+      advance(accepted, HARVEST_TICKS);
+      expect(harv.cargo).toBe(2);
+      expect(carriedCreditValue(harv)).toBe(2);
+      expect(carriedCreditValue(harv)).toBeLessThanOrEqual(
+        crystalCreditValue(harv.cargo, "rich"),
+      );
+
+      // Serialize/restore must accept the produced state and continue identically to the live match.
+      const restored = restore(serialize(accepted));
+      advance(accepted, 250);
+      advance(restored, 250);
+      expect(hashState(restored)).toBe(hashState(accepted));
+      expect(restored.players[owner].credits).toBe(
+        accepted.players[owner].credits,
+      );
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "conserves value and preserves snapshot bounds on odd partial salvage pickups (owner %i)",
+    (owner: PlayerId) => {
+      const state = emptyMatch("alpine-spring");
+      const hq = headquarters(state, owner)!;
+
+      // Drop a 2-crystal rich salvage pile (creditValue = 3).
+      const doomed = spawnHarvesterAt(state, owner, hq.rally.x, hq.rally.y);
+      doomed.cargo = 2;
+      doomed.cargoValue = 3;
+      doomed.health = 0;
+      step(state);
+
+      const pile = state.map.deposits.find((d) => d.salvage)!;
+      expect(pile.amount).toBe(2);
+      expect(pile.creditValue).toBe(3);
+
+      // A Harvester at 99/100 cargo (cargoValue = 148) picks up 1 crystal from the 2-crystal pile.
+      const collector = spawnHarvesterAt(state, owner, pile.x, pile.y);
+      collector.cargo = 99;
+      collector.cargoValue = 148;
+      expect(
+        submitCommand(state, {
+          type: "harvest",
+          playerId: owner,
+          tick: state.tick,
+          entityIds: [collector.id],
+          depositId: pile.id,
+        }),
+      ).toEqual({ ok: true });
+      advance(state, HARVEST_TICKS);
+
+      expect(collector.cargo).toBe(100);
+      expect(carriedCreditValue(collector)).toBe(150);
+      expect(pile.amount).toBe(1);
+      expect(pile.creditValue).toBe(1);
+      // Total credits conserved (148 + 3 = 150 + 1) and snapshot restores cleanly.
+      expect(() => restore(serialize(state))).not.toThrow();
+    },
+  );
 });

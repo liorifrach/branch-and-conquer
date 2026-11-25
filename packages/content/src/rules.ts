@@ -38,13 +38,17 @@ export function depositTierOf(
   return deposit.tier ?? "standard";
 }
 
-/** Exact integer credit value earned for mining `amount` crystals from `tier`. */
+/**
+ * Integer credit value earned for mining `amount` crystals from `tier`.
+ * Uses integer floor so summing partial pickups never exceeds the combined
+ * yield of the total cargo (`floor(a * p/100) + floor(b * p/100) <= floor((a + b) * p/100)`).
+ */
 export function crystalCreditValue(
   amount: number,
   tier: DepositTier = "standard",
 ): number {
   if (amount <= 0) return 0;
-  return Math.floor((amount * DEPOSIT_YIELD_PERCENT[tier] + 50) / 100);
+  return Math.floor((amount * DEPOSIT_YIELD_PERCENT[tier]) / 100);
 }
 
 export const POPULATION_LIMIT = 60;

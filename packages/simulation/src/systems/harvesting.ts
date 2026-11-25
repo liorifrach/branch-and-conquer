@@ -83,13 +83,13 @@ export function harvesting(
       const prevValue = carriedCreditValue(entity);
       let earned: number;
       if (deposit.creditValue !== undefined) {
+        const remaining = deposit.amount - amount;
         earned =
-          amount >= deposit.amount
+          remaining <= 0
             ? deposit.creditValue
-            : Math.floor(
-                (deposit.creditValue * amount +
-                  Math.floor(deposit.amount / 2)) /
-                  deposit.amount,
+            : Math.max(
+                Math.floor((deposit.creditValue * amount) / deposit.amount),
+                deposit.creditValue - crystalCreditValue(remaining, "rich"),
               );
         deposit.creditValue -= earned;
       } else {
