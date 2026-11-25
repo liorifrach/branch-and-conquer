@@ -316,3 +316,9 @@ Required browser commands, both sizes, accelerated real outcomes, deadlines,
 retries and recovery records are unchanged. No gameplay code changes. The local
 before/after report on #561 measures this exact revision on the same pinned
 2CPU/4GiB image; it is separate from browser, integration and publication costs.
+
+## Seven-minute maintainer path (policy 5)
+
+See [the workflow](seven-minute-workflow.md) for the end-to-end target and explicit reductions. Required browser work is built-production native controls plus disabled-WebGL recovery at 1366×768 and 1920×1080, followed by the accelerated complete match when policy selects it. Development smoke is an optional diagnostic. Production screenshots now come from the same verified hosted sessions, not an extra browser tour.
+
+Removed workloads: two recon full-AI matches, two territory experiment runs, one general four-seed random-map AI run, and three sniper screenshot-only cases per viewport. Focused functional sniper cases and fast boundary tests remain. This reduces broad integration/visual sampling; it does not provide identical coverage with fewer tests. Actual-main verification records whether tests ran fresh or were inherited from the identical tested candidate after a fresh build/equivalence proof. Historical failures are preserved.
