@@ -29,6 +29,7 @@ import {
 import { isReconContact } from "../rendering/recon-contacts";
 import { drawMinimapTeamMarker } from "../rendering/team-markers";
 import { settings } from "../settings";
+import { tacticalMarkers } from "../game/tactical-markers";
 
 /** Minimap pixels per battlefield tile. */
 const TILE_SIZE = 4;
@@ -51,6 +52,7 @@ export class Minimap {
   private lastKey = "";
   private lastDraw = 0;
   private lastTeamMarkers = false;
+  private lastTacticalRevision = -1;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -192,6 +194,8 @@ export class Minimap {
     const view = area ? `${area.x},${area.y},${area.width}` : "";
     const teamMarkers = settings().teamMarkers;
     const sameMarkers = teamMarkers === this.lastTeamMarkers;
+    const sameTacticalMarkers =
+      tacticalMarkers.revision === this.lastTacticalRevision;
     // The observed state is a fresh object each frame, so compare stable
     // parts: the terrain array, the tick and how much has been explored
     // (exploration can change without a tick, as staged in tests).
@@ -208,8 +212,10 @@ export class Minimap {
     const sameMap =
       this.terrainMap?.terrain === state.map.terrain &&
       obstacles === this.terrainObstacles;
-    if (sameMarkers && key === this.lastKey && sameMap) return;
+    if (sameTacticalMarkers && sameMarkers && key === this.lastKey && sameMap)
+      return;
     if (
+      sameTacticalMarkers &&
       sameMarkers &&
       sameMap &&
       now - this.lastDraw < 100 &&
@@ -219,6 +225,7 @@ export class Minimap {
     this.lastKey = key;
     this.lastDraw = now;
     this.lastTeamMarkers = teamMarkers;
+    this.lastTacticalRevision = tacticalMarkers.revision;
     const map = state.map,
       c = this.context;
     if (!sameMap) {
@@ -353,6 +360,28 @@ export class Minimap {
       c.strokeStyle = "#f4f7f2";
       c.lineWidth = 1;
       c.strokeRect(x - 3, y - 3, 6, 6);
+    }
+
+    // Draw personal flags after the fog overlay. Flags are player
+    // annotations; they never expose units or unexplored terrain.
+    for (const marker of tacticalMarkers.markers) {
+      const x = marker.x * toMini;
+      const y = marker.y * toMini;
+
+      c.strokeStyle = "#18251b";
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(x - 3, y + 4);
+      c.lineTo(x - 3, y - 5);
+      c.stroke();
+
+      c.fillStyle = "#f6d16d";
+      c.beginPath();
+      c.moveTo(x - 3, y - 5);
+      c.lineTo(x + 6, y - 2);
+      c.lineTo(x - 3, y + 1);
+      c.closePath();
+      c.fill();
     }
 
     const camera = this.camera();
