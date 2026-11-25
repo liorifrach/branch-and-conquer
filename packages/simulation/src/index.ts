@@ -11,6 +11,7 @@ export {
   productionHasStarted,
 } from "./systems/production";
 export { harvestUnits, productionPrice } from "./production-price";
+export { carriedCreditValue } from "./systems/harvesting";
 export { step } from "./step";
 export { IDLE_ASSIST_RADIUS, IDLE_GUARD_LEASH } from "./systems/combat";
 export {
@@ -50,10 +51,12 @@ export {
   resolveSupplyDrops,
   restoreSupplyDrop,
   supplyDropContest,
+  supplyDropKind,
   supplyDropPhase,
 } from "./systems/supply-drops";
 export type {
   SupplyDropContest,
+  SupplyDropKind,
   SupplyDropPhase,
 } from "./systems/supply-drops";
 export { supplyDropSite } from "./supply-drop-site";
