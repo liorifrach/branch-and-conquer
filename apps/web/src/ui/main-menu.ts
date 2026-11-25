@@ -1,9 +1,5 @@
 import { DEFAULT_BATTLEFIELD, NAVAL_BATTLEFIELD } from "@bac/content";
-import {
-  isDifficulty,
-  type BattlefieldId,
-  type GameMode,
-} from "@bac/shared";
+import { isDifficulty, type BattlefieldId, type GameMode } from "@bac/shared";
 import type { BattleScene } from "../game/BattleScene";
 import {
   generateRandomMapSeed,
@@ -151,10 +147,7 @@ export function bindMainMenu(battle: BattleScene): void {
 
   const modal = bindMapSelectModal(mapDialog, (battlefield: BattlefieldId) => {
     if (setup.selectBattlefield(battlefield)) {
-      if (
-        battlefield === "random" &&
-        parseMapSeed(seedInput.value) === null
-      ) {
+      if (battlefield === "random" && parseMapSeed(seedInput.value) === null) {
         setup.setSeed(mapSeedFromUrl() ?? generateRandomMapSeed());
         seedInput.value = String(setup.seed);
       }

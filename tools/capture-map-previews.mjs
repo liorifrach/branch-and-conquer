@@ -11,7 +11,16 @@ fs.mkdirSync(OUT_DIR, { recursive: true });
 
 const server = spawn(
   "pnpm",
-  ["--filter", "@bac/web", "dev", "--host", "127.0.0.1", "--port", "5179", "--strictPort"],
+  [
+    "--filter",
+    "@bac/web",
+    "dev",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "5179",
+    "--strictPort",
+  ],
   { shell: true, stdio: "ignore" },
 );
 
@@ -43,7 +52,9 @@ try {
     args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   });
 
-  const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+  const page = await browser.newPage({
+    viewport: { width: 1366, height: 768 },
+  });
   for (const { id, mode } of MAPS) {
     await page.goto("http://127.0.0.1:5179/", { waitUntil: "networkidle" });
     await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
@@ -79,7 +90,9 @@ try {
     };
     const outPath = path.join(OUT_DIR, `${id}.jpg`);
     await page.screenshot({ path: outPath, type: "jpeg", quality: 86, clip });
-    console.log(`Captured ${id}.jpg (${(fs.statSync(outPath).size / 1024).toFixed(1)} KB)`);
+    console.log(
+      `Captured ${id}.jpg (${(fs.statSync(outPath).size / 1024).toFixed(1)} KB)`,
+    );
   }
 
   await browser.close();

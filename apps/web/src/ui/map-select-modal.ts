@@ -62,7 +62,8 @@ export function bindMapSelectModal(
 ): MapModalController {
   const subtitle = dialog.querySelector<HTMLElement>("#map-select-subtitle")!;
   const grid = dialog.querySelector<HTMLElement>("#map-select-grid")!;
-  const closeBtn = dialog.querySelector<HTMLButtonElement>("#map-select-close")!;
+  const closeBtn =
+    dialog.querySelector<HTMLButtonElement>("#map-select-close")!;
   const cancelBtn =
     dialog.querySelector<HTMLButtonElement>("#map-select-cancel")!;
 
