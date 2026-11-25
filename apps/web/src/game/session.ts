@@ -15,6 +15,7 @@ export interface GameView {
   selected: number[];
   inspectingResult: boolean;
   paused: boolean;
+  tutorialCompletionHold: boolean;
   started: boolean;
   attackMode: boolean;
   patrolMode: boolean;
@@ -43,6 +44,7 @@ export const view: GameView = {
   selected: [],
   inspectingResult: false,
   paused: false,
+  tutorialCompletionHold: false,
   started: false,
   attackMode: false,
   patrolMode: false,
@@ -72,6 +74,7 @@ export function issue(command: PlayerCommand): boolean {
     view.replay ||
     !view.started ||
     view.paused ||
+    view.tutorialCompletionHold ||
     view.state.outcome !== "playing"
   )
     return false;
@@ -83,13 +86,23 @@ export function issue(command: PlayerCommand): boolean {
   // Priced before submitting: a repair's price depends on the damage now.
   const spends = commandCost(view.state, command) > 0;
   const result = submitCommand(view.state, input);
-  if (!result.ok) view.message = result.reason;
-  else {
+  if (!result.ok) {
+    view.message = result.reason;
+    sound("error");
+  } else {
     recordCommand(input);
     matchRecorder.add(view.state.tick, input);
     view.message = "Order acknowledged.";
     // The cash register for anything that spends credits; a beep otherwise.
-    sound(spends ? "purchase" : "order");
+    sound(
+      command.type === "build"
+        ? "deploy"
+        : command.type === "cancel" || command.type === "cancel-build"
+          ? "cancel"
+          : spends
+            ? "purchase"
+            : "order",
+    );
   }
   return result.ok;
 }

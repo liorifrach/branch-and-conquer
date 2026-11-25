@@ -32,7 +32,6 @@ import { drawTunnels, drawTunnelPreview } from "./tunnels";
 import { targetingAirstrike } from "../input/airstrike";
 import { hoveredTrenchTile, targetingTrench } from "../input/trench";
 import { targetingDrone } from "../input/drone";
-import { onSettingsChange, settings, type TerrainStyle } from "../settings";
 import {
   drawEnemyHoverRing,
   drawRangeRings,
@@ -40,8 +39,7 @@ import {
   rangeRings,
 } from "./range-rings";
 export class BattlefieldRenderer {
-  private ground: Phaser.GameObjects.Image;
-  private terrainStyle: TerrainStyle;
+  private ground: ReturnType<typeof createGround>;
   private readonly overlays: Phaser.GameObjects.Graphics;
   /** Drawn on the ground, under units and terrain objects (heal auras). */
   private readonly groundMarks: Phaser.GameObjects.Graphics;
@@ -61,19 +59,8 @@ export class BattlefieldRenderer {
   private readonly salvage: SalvageRenderer;
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
-    this.terrainStyle = settings().terrainStyle;
-    this.ground = createGround(
-      scene,
-      view.state.map,
-      view.state.seed,
-      this.terrainStyle,
-    );
-    this.terrain = new TerrainRenderer(
-      scene,
-      view.state.map,
-      view.state.seed,
-      this.terrainStyle,
-    );
+    this.ground = createGround(scene, view.state.map, view.state.seed);
+    this.terrain = new TerrainRenderer(scene, view.state.map, view.state.seed);
     this.alpine = new AlpineTransit(scene, view.state.map);
     this.shroud = new ShroudRenderer(scene);
     this.territory = new TerritoryRenderer(scene);
@@ -86,12 +73,6 @@ export class BattlefieldRenderer {
     this.salvage = new SalvageRenderer(scene);
     this.drones = new DroneSprites(scene);
     this.recons = new ReconSprites(scene);
-    const stop = onSettingsChange((next) => {
-      if (next.terrainStyle === this.terrainStyle) return;
-      this.terrainStyle = next.terrainStyle;
-      this.rebuildTerrain();
-    });
-    scene.events.once("shutdown", stop);
   }
   render(
     previousPositions: ReadonlyMap<number, PreviousPosition>,
@@ -138,14 +119,41 @@ export class BattlefieldRenderer {
       if (deposit.salvage) continue;
       const x = deposit.x * scale,
         y = deposit.y * scale;
+      const rich = deposit.tier === "rich";
       g.fillStyle(0x18251b, 0.8);
       g.fillRect(x - 23, y + 35, 46, 3);
-      g.fillStyle(deposit.amount > 0 ? 0xc3d78e : 0x74846c);
+      g.fillStyle(deposit.amount > 0 ? (rich ? 0xc084fc : 0xc3d78e) : 0x74846c);
       const ratio = Math.min(
         1,
         deposit.amount / (deposit.id < 3 ? 9000 : 10000),
       );
       g.fillRect(x - 23, y + 35, 46 * ratio, 3);
+      if (rich) {
+        // Distinct violet diamond emblem beside the reserve bar (non-color cue, #300).
+        const dx = x - 29,
+          dy = y + 36.5,
+          r = 4;
+        g.fillStyle(deposit.amount > 0 ? 0xc084fc : 0x74846c, 0.95);
+        g.fillPoints(
+          [
+            { x: dx, y: dy - r },
+            { x: dx + r, y: dy },
+            { x: dx, y: dy + r },
+            { x: dx - r, y: dy },
+          ] as Phaser.Math.Vector2[],
+          true,
+        );
+        g.lineStyle(1, 0x18251b, 0.9);
+        g.strokePoints(
+          [
+            { x: dx, y: dy - r },
+            { x: dx + r, y: dy },
+            { x: dx, y: dy + r },
+            { x: dx - r, y: dy },
+          ] as Phaser.Math.Vector2[],
+          true,
+        );
+      }
     }
     drawTrenches(this.groundMarks, state.trenches);
     drawMines(g, state.mines);
@@ -258,13 +266,8 @@ export class BattlefieldRenderer {
   private rebuildTerrain(): void {
     this.ground.destroy();
     this.scene.textures.remove("battlefield");
-    this.ground = createGround(
-      this.scene,
-      view.state.map,
-      view.state.seed,
-      this.terrainStyle,
-    );
-    this.terrain.reset(view.state.map, view.state.seed, this.terrainStyle);
+    this.ground = createGround(this.scene, view.state.map, view.state.seed);
+    this.terrain.reset(view.state.map, view.state.seed);
     this.terrain.render(observed());
   }
 
@@ -280,7 +283,6 @@ export class BattlefieldRenderer {
     this.smoke.reset();
     this.scenery.reset();
     this.salvage.reset();
-    this.terrainStyle = settings().terrainStyle;
     this.rebuildTerrain();
     this.alpine.reset(view.state.map);
   }
