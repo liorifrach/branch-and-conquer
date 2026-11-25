@@ -8,7 +8,6 @@ test("actual engine outcome and native result restart", async ({
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
   await page.getByRole("button", { name: "Start skirmish" }).click();
-  await page.getByRole("button", { name: /^Pause/ }).click();
   const end = await page.evaluate(() => window.__BAC__!.advance(12000));
   expect(end.advanced).toBeGreaterThan(0);
   expect(end.advanced).toBeLessThan(12000);
