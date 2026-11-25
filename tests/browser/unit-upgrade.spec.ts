@@ -15,6 +15,50 @@ async function clickEntity(page: Page, id: number): Promise<void> {
   await page.mouse.click(point!.x, point!.y);
 }
 
+/**
+ * Pans the camera up until entity `id` is drawn below the pause banner, so a
+ * paused screenshot shows the unit and its upgrade marks.
+ */
+async function clearOfBanner(page: Page, id: number): Promise<void> {
+  const target = page.viewportSize()!.height * 0.72;
+  await page.keyboard.down("w");
+  await page.waitForFunction(
+    ([id, y]) => window.__BAC__!.screenPoint(id!)!.y > y!,
+    [id, target],
+  );
+  await page.keyboard.up("w");
+}
+
+/** Records the starting frequency of every tone the game creates. */
+async function recordTones(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const w = window as unknown as { tones: number[] };
+    w.tones = [];
+    const create = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function () {
+      const oscillator = create.call(this);
+      const param = oscillator.frequency;
+      const set = param.setValueAtTime.bind(param);
+      param.setValueAtTime = (value: number, time: number) => {
+        w.tones.push(Math.round(value));
+        return set(value, time);
+      };
+      return oscillator;
+    };
+  });
+}
+
+/** The two cash-register tones every purchase plays (see audio.spec.ts). */
+const PURCHASE = [1568, 2093];
+const purchaseTones = (page: Page) =>
+  page.evaluate(
+    (purchase) =>
+      (window as unknown as { tones: number[] }).tones.filter((hz) =>
+        purchase.includes(hz),
+      ),
+    PURCHASE,
+  );
+
 /** Fog is not under test here: give the player the credits for the test. */
 async function giveCredits(page: Page, credits: number): Promise<void> {
   await page.evaluate(async (credits) => {
@@ -47,6 +91,7 @@ test("buys a damage upgrade for one Tank and one Artillery, which then deal more
   test.setTimeout(240000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  await recordTones(page);
   await page.goto("/");
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await page.getByRole("button", { name: "Start skirmish" }).click();
@@ -100,6 +145,7 @@ test("buys a damage upgrade for one Tank and one Artillery, which then deal more
   await expect(page.locator("#upgrade-tank-cannon-cost")).toHaveText("◆ 100");
   await expect(gunButton).toBeHidden();
   await expect(damageValue).toHaveText("60 / shot before armor");
+  await clearOfBanner(page, first!.id);
   await pause(page);
   await page.screenshot({
     path: `output/playwright/unit-upgrade-before-${testInfo.project.name}.png`,
@@ -108,7 +154,11 @@ test("buys a damage upgrade for one Tank and one Artillery, which then deal more
 
   // Buying charges once and starts the install; the unit keeps its old damage.
   const before = await state(page);
+  await page.evaluate(() => {
+    (window as unknown as { tones: number[] }).tones = [];
+  });
   await tankButton.click();
+  await expect.poll(() => purchaseTones(page)).toEqual(PURCHASE);
   await expect(page.locator("#message")).toHaveText(
     "Tank Cannon ordered for 1 unit.",
   );
@@ -175,6 +225,7 @@ test("buys a damage upgrade for one Tank and one Artillery, which then deal more
   await expect(page.locator("#message")).toHaveText(
     "Siege Shells ordered for 1 unit.",
   );
+  await clearOfBanner(page, guns[0]!.id);
   await pause(page);
   await settle(page);
   await page.evaluate(() => window.__BAC__!.advance(300));
