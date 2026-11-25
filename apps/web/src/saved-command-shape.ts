@@ -55,6 +55,7 @@ const COMMAND_SHAPES: {
   airstrike: { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
   "launch-drone": { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
   "launch-recon": { headquartersId: "id", route: "route" },
+  scan: { headquartersId: "id" },
   move: {
     entityIds: "ids",
     destination: "point",
