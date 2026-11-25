@@ -1,5 +1,5 @@
 import { helpDialog } from "./help-dialog";
-import { MINE_COST, RECON_COST, TRENCH_COST } from "@bac/content";
+import { MINE_COST, TRENCH_COST } from "@bac/content";
 import { controlGroupBar } from "./ControlGroupPanel";
 import { buildingSelectionButtons } from "./build-buttons";
 import { sellButton } from "./sell-button";
@@ -36,7 +36,7 @@ export function mountLayout(root: HTMLElement): void {
       <div class="population-status" aria-label="Unit population"><span class="population-label">UNITS</span><span id="population">4 / 60</span></div>
       <div class="match-clock"><span>TIME</span><span id="match-time" aria-label="Elapsed match time">00:00</span>${gameSpeedBadge()}</div>${survivalHud()}
     </div>
-    <div class="top-actions">${idleHarvestersButton()}<button id="terrain-style" class="small-button" type="button" aria-pressed="false" title="Classic terrain (click for Realistic)">Terrain: Classic</button><button id="help" class="icon-button" title="How to play" aria-label="How to play">?</button><button id="audio" class="icon-button" aria-pressed="true" aria-label="Toggle sound" title="Toggle sound">♪</button><button id="pause" class="small-button">Pause <kbd>SPACE</kbd></button></div>
+    <div class="top-actions">${idleHarvestersButton()}<button id="help" class="icon-button" title="How to play" aria-label="How to play">?</button><button id="audio" class="icon-button" aria-pressed="true" aria-label="Toggle sound" title="Toggle sound">♪</button><button id="pause" class="small-button">Pause <kbd>SPACE</kbd></button></div>
   </header>
   <main class="command-layout">
     <section class="battlefield" aria-label="Battlefield">
@@ -70,7 +70,7 @@ export function mountLayout(root: HTMLElement): void {
         ${damageStat()}
         ${classesStat()}
         <p id="selection-ability" class="selection-ability" hidden></p>
-        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="recon-drone" aria-pressed="false" hidden><span>Recon drone</span><span>◆ ${RECON_COST}</span></button>${buildingSelectionButtons()}${returnCargoButton()}${clearObstacleButton()}${sellButton()}</div>
+        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button>${buildingSelectionButtons()}${returnCargoButton()}${clearObstacleButton()}${sellButton()}</div>
       </section>
       <section class="production-panel">
         ${tunnelMarkup()}

@@ -5,6 +5,7 @@ import {
   DEFINITIONS,
   DRONE_MAX_STOCK,
   DRONE_START_STOCK,
+  RECON_COST,
   UPGRADE_KINDS,
 } from "@bac/content";
 import { PRODUCTION_SHORTCUTS } from "../input/action-shortcuts";
@@ -39,6 +40,8 @@ const GROUP_TAB_LABELS: Record<CommandTabId, string> = {
 const AIRSTRIKE_ART = `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="40" r="14" fill="none" stroke="#ff7a45" stroke-width="2" stroke-dasharray="4 3" opacity="0.85"/><circle cx="32" cy="40" r="5" fill="#ff5a36" opacity="0.45"/><path d="M32 23v8M32 49v8M15 40h8M41 40h8" stroke="#ffb35c" stroke-width="2" stroke-linecap="round"/><path d="M47 10l-10 11-17-3-4 4 13 6-6 7-6-1-3 3 8 3 3 8 3-3-1-6 7-6 6 13 4-4-3-17 11-10c1.4-1.4 1.6-3.4.5-4.5s-3.1-.9-4.5.5z" fill="#8fd0ff" stroke="#183044" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
 
 const DRONE_ART = `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#8fd0ff" stroke-width="2.5" stroke-linecap="round"><line x1="16" y1="18" x2="48" y2="46"/><line x1="48" y1="18" x2="16" y2="46"/></g><g fill="#1c2d3a" stroke="#6ec6ff" stroke-width="2"><circle cx="15" cy="17" r="7"/><circle cx="49" cy="17" r="7"/><circle cx="15" cy="47" r="7"/><circle cx="49" cy="47" r="7"/></g><g fill="#bde4ff" opacity="0.65"><ellipse cx="15" cy="17" rx="5" ry="1.8"/><ellipse cx="49" cy="17" rx="5" ry="1.8"/><ellipse cx="15" cy="47" rx="5" ry="1.8"/><ellipse cx="49" cy="47" rx="5" ry="1.8"/></g><rect x="24" y="21" width="16" height="22" rx="6" fill="#4f95cf" stroke="#d8f0ff" stroke-width="1.6"/><circle cx="32" cy="29" r="3.5" fill="#7dffea"/><path d="M29 37h6l-1.5 6h-3z" fill="#f7c844"/></svg>`;
+
+const RECON_ART = `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="36" r="18" fill="none" stroke="#6ec6ff" stroke-width="1.6" stroke-dasharray="4 3" opacity="0.65"/><circle cx="32" cy="36" r="10" fill="none" stroke="#7dffea" stroke-width="1.4" opacity="0.8"/><path d="M32 36L46 25" stroke="#7dffea" stroke-width="2" stroke-linecap="round"/><path d="M32 10l6 15 17 5-17 4-6 14-6-14-17-4 17-5 6-15z" fill="#8fd0ff" stroke="#183044" stroke-width="1.6" stroke-linejoin="round"/><circle cx="32" cy="30" r="3" fill="#7dffea"/></svg>`;
 
 /**
  * Production and HQ actions grouped into horizontal icon tabs (portrait, name,
@@ -85,8 +88,8 @@ export function productionButtons(): string {
     {
       id: "abilities" as const,
       label: "Abilities",
-      count: 3,
-      body: `<button id="airstrike" class="production-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true">${AIRSTRIKE_ART}</span><strong>Airstrike</strong><span class="unit-meta"><span class="unit-cost">◆ ${AIRSTRIKE_COST}</span><span class="unit-time">Strike</span></span></button><button id="strike-drone" class="production-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true">${DRONE_ART}</span><strong>Strike drone</strong><span class="unit-meta"><span id="drone-stock" class="drone-stock">${DRONE_START_STOCK} / ${DRONE_MAX_STOCK} ready</span></span><small id="drone-next" class="drone-next"></small><span class="drone-progress" aria-hidden="true"><span id="drone-progress-fill"></span></span></button>${baseBlastButton()}`,
+      count: 4,
+      body: `<button id="airstrike" class="production-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true">${AIRSTRIKE_ART}</span><strong>Airstrike</strong><span class="unit-meta"><span class="unit-cost">◆ ${AIRSTRIKE_COST}</span><span class="unit-time">Strike</span></span></button><button id="strike-drone" class="production-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true">${DRONE_ART}</span><strong>Strike drone</strong><span class="unit-meta"><span id="drone-stock" class="drone-stock">${DRONE_START_STOCK} / ${DRONE_MAX_STOCK} ready</span></span><small id="drone-next" class="drone-next"></small><span class="drone-progress" aria-hidden="true"><span id="drone-progress-fill"></span></span></button><button id="recon-drone" class="production-button" aria-pressed="false" hidden><span class="unit-symbol" aria-hidden="true">${RECON_ART}</span><strong>Recon drone</strong><span class="unit-meta"><span class="unit-cost">◆ ${RECON_COST}</span><span class="unit-time">Scout</span></span></button>${baseBlastButton()}`,
     },
     {
       id: "upgrades" as const,
