@@ -99,7 +99,7 @@ describe("fill friendly trenches", () => {
 
   it("rejects an adjacent enemy trench and an empty in-bounds tile", () => {
     const { state, sentinel } = setup(0);
-    state.trenches[0].owner = 1;
+    state.trenches = [{ owner: 1, tileX: 13, tileY: 13 }];
     const before = state.players[0].credits;
     const command = {
       type: "fill-trench" as const,

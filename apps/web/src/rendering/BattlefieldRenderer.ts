@@ -16,9 +16,12 @@ import { SalvageRenderer } from "./salvage";
 import { drawAirstrikes } from "./airstrikes";
 import { drawBaseBlasts } from "./base-blast";
 import { DroneSprites } from "./drones";
+import { ReconSprites } from "./recons";
+import { planningRecon } from "../input/recon";
 import { TerrainRenderer } from "./TerrainRenderer";
 import { AlpineTransit } from "./AlpineTransit";
 import { ShroudRenderer } from "./ShroudRenderer";
+import { TerritoryRenderer } from "./TerritoryRenderer";
 import { SceneryRenderer, drawnScenery, scenerySmoke } from "./scenery";
 import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
@@ -33,7 +36,6 @@ import {
   trenchMode,
 } from "../input/trench";
 import { targetingDrone } from "../input/drone";
-import { onSettingsChange, settings, type TerrainStyle } from "../settings";
 import {
   drawEnemyHoverRing,
   drawRangeRings,
@@ -41,8 +43,7 @@ import {
   rangeRings,
 } from "./range-rings";
 export class BattlefieldRenderer {
-  private ground: Phaser.GameObjects.Image;
-  private terrainStyle: TerrainStyle;
+  private ground: ReturnType<typeof createGround>;
   private readonly overlays: Phaser.GameObjects.Graphics;
   /** Drawn on the ground, under units and terrain objects (heal auras). */
   private readonly groundMarks: Phaser.GameObjects.Graphics;
@@ -50,31 +51,23 @@ export class BattlefieldRenderer {
   private readonly health: HealthOverlay;
   private readonly terrain: TerrainRenderer;
   private readonly shroud: ShroudRenderer;
+  private readonly territory: TerritoryRenderer;
   private readonly alpine: AlpineTransit;
   private readonly effects = new EffectsRenderer();
   private readonly deliveries: DeliveryEffects;
   private readonly smoke = new SmokeTracker();
   private readonly rally = new RallyRenderer();
   private readonly drones: DroneSprites;
+  private readonly recons: ReconSprites;
   private readonly scenery: SceneryRenderer;
   private readonly salvage: SalvageRenderer;
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
-    this.terrainStyle = settings().terrainStyle;
-    this.ground = createGround(
-      scene,
-      view.state.map,
-      view.state.seed,
-      this.terrainStyle,
-    );
-    this.terrain = new TerrainRenderer(
-      scene,
-      view.state.map,
-      view.state.seed,
-      this.terrainStyle,
-    );
+    this.ground = createGround(scene, view.state.map, view.state.seed);
+    this.terrain = new TerrainRenderer(scene, view.state.map, view.state.seed);
     this.alpine = new AlpineTransit(scene, view.state.map);
     this.shroud = new ShroudRenderer(scene);
+    this.territory = new TerritoryRenderer(scene);
     this.overlays = scene.add.graphics().setDepth(10000);
     this.groundMarks = scene.add.graphics().setDepth(-0.5);
     this.scenery = new SceneryRenderer(scene);
@@ -83,12 +76,7 @@ export class BattlefieldRenderer {
     this.health = new HealthOverlay(scene);
     this.salvage = new SalvageRenderer(scene);
     this.drones = new DroneSprites(scene);
-    const stop = onSettingsChange((next) => {
-      if (next.terrainStyle === this.terrainStyle) return;
-      this.terrainStyle = next.terrainStyle;
-      this.rebuildTerrain();
-    });
-    scene.events.once("shutdown", stop);
+    this.recons = new ReconSprites(scene);
   }
   render(
     previousPositions: ReadonlyMap<number, PreviousPosition>,
@@ -127,6 +115,7 @@ export class BattlefieldRenderer {
       reduced,
     );
     this.terrain.render(state);
+    this.territory.render(state);
     this.alpine.render(state, interpolation, reduced);
     this.shroud.render(state);
     this.salvage.render(state, this.groundMarks, g);
@@ -174,6 +163,7 @@ export class BattlefieldRenderer {
             !!placing ||
             targetingAirstrike() ||
             targetingDrone() ||
+            planningRecon() ||
             trenching !== undefined,
           position: (e) => {
             const previous = previousPositions.get(e.id) ?? e;
@@ -188,7 +178,11 @@ export class BattlefieldRenderer {
     drawEnemyHoverRing(
       g,
       enemyHoverRangeRing(feedback.hoveredEnemy(), {
-        hidden: !!placing || targetingAirstrike() || targetingDrone(),
+        hidden:
+          !!placing ||
+          targetingAirstrike() ||
+          targetingDrone() ||
+          planningRecon(),
         position: (e) => {
           const previous = previousPositions.get(e.id) ?? e;
           return {
@@ -244,31 +238,28 @@ export class BattlefieldRenderer {
       window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     );
     this.drones.render(g, state, interpolation);
+    this.recons.render(g, state, interpolation);
   }
   private rebuildTerrain(): void {
     this.ground.destroy();
     this.scene.textures.remove("battlefield");
-    this.ground = createGround(
-      this.scene,
-      view.state.map,
-      view.state.seed,
-      this.terrainStyle,
-    );
-    this.terrain.reset(view.state.map, view.state.seed, this.terrainStyle);
+    this.ground = createGround(this.scene, view.state.map, view.state.seed);
+    this.terrain.reset(view.state.map, view.state.seed);
     this.terrain.render(observed());
   }
 
   reset(): void {
     this.entities.reset();
     this.drones.reset();
+    this.recons.reset();
     this.shroud.reset();
+    this.territory.reset();
     this.health.reset();
     this.effects.reset();
     this.deliveries.reset();
     this.smoke.reset();
     this.scenery.reset();
     this.salvage.reset();
-    this.terrainStyle = settings().terrainStyle;
     this.rebuildTerrain();
     this.alpine.reset(view.state.map);
   }

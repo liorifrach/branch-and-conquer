@@ -42,6 +42,12 @@ function selectedSentinel(): Entity | undefined {
   );
 }
 
+const TRENCH_PROMPT =
+  "Click an open tile within 2 tiles to dig a trench. Escape or right click cancels.";
+const TRENCH_CANCELLED = "Trench digging cancelled.";
+const fillPrompt = () =>
+  `Click an adjacent friendly trench to fill it for a ${Math.floor(TRENCH_COST / 2)}-credit refund. Escape or right click cancels.`;
+
 /** Active Sentinel ID while aiming a trench, or undefined when not targeting. */
 export function targetingTrench(): number | undefined {
   if (
@@ -51,6 +57,11 @@ export function targetingTrench(): number | undefined {
   ) {
     diggingSentinel = undefined;
     trenchHover = undefined;
+    // The selection changed or the Sentinel died (#507): stop asking for a
+    // tile, but keep any newer message, such as the match result.
+    if (view.message === TRENCH_PROMPT || view.message === fillPrompt())
+      view.message =
+        mode === "fill" ? "Trench filling cancelled." : TRENCH_CANCELLED;
   }
   return diggingSentinel;
 }
@@ -89,10 +100,7 @@ export function toggleTrench(nextMode: "dig" | "fill" = "dig"): void {
   enterTargeting("trench");
   diggingSentinel = sentinel.id;
   mode = nextMode;
-  view.message =
-    nextMode === "fill"
-      ? `Click an adjacent friendly trench to fill it for a ${Math.floor(TRENCH_COST / 2)}-credit refund. Escape or right click cancels.`
-      : "Click an open tile within 2 tiles to dig a trench. Escape or right click cancels.";
+  view.message = nextMode === "fill" ? fillPrompt() : TRENCH_PROMPT;
 }
 
 export function handleTrenchClick(

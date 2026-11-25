@@ -232,7 +232,12 @@ function checkBounds(state: GameState): string | null {
     // A rally point only has to be a point. A new entity gets a fixed default
     // (`createEntity`, built for the 72x48 map) that lies outside the smaller
     // battlefields, and the engine checks the ones a player sets.
-    if (!inside(entity) || !isPoint(entity.rally)) return "entity position";
+    if (
+      !inside(entity) ||
+      !isPoint(entity.rally) ||
+      (entity.guardPost !== undefined && !inside(entity.guardPost))
+    )
+      return "entity position";
     if (
       !Array.isArray(entity.path) ||
       entity.path.length > state.map.width * state.map.height ||
