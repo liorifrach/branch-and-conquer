@@ -145,6 +145,44 @@ export function countTransportPassengers(
   );
 }
 
+/**
+ * Rejects a snapshot whose transports carry anyone the game cannot produce
+ * (#392): passengers only on a transport, at most its capacity, each a living
+ * idle Sentinel of the transport's owner with a unique id that is not also on
+ * the field, and nothing nested inside a passenger.
+ */
+export function restoreTransports(state: GameState): void {
+  const invalid = () => new Error("Invalid transport passengers in snapshot");
+  const ids = new Set(state.entities.map((e) => e?.id));
+  for (const entity of state.entities) {
+    if (!entity || !Object.hasOwn(entity, "passengers")) continue;
+    const aboard = entity.passengers;
+    if (
+      !Array.isArray(aboard) ||
+      aboard.length < 1 ||
+      aboard.length > seatsOf(entity)
+    )
+      throw invalid();
+    for (const unit of aboard) {
+      if (
+        !unit ||
+        typeof unit !== "object" ||
+        !canBoard(unit) ||
+        unit.owner !== entity.owner ||
+        unit.order?.type !== "idle" ||
+        unit.passengers !== undefined ||
+        unit.uav !== undefined ||
+        !Number.isSafeInteger(unit.id) ||
+        unit.id < 1 ||
+        unit.id >= state.nextId ||
+        ids.has(unit.id)
+      )
+        throw invalid();
+      ids.add(unit.id);
+    }
+  }
+}
+
 /** Share of its health a Sentinel keeps when its transport is destroyed. */
 export const WRECK_HEALTH_PERCENT = 50;
 
