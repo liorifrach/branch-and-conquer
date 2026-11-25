@@ -18,6 +18,10 @@ A typical ready PR should take about **420 seconds from maintainer selection to 
 - Two 9,000-tick recon AI matches, two paired territory experiment workloads and one four-seed 600-tick general AI workload are deleted. Focused recon budgeting/legality, territory boundaries, map topology, snapshot rejection, replay and complete-match coverage remain. `pnpm experiment:territory` remains an explicit measurement.
 - The full candidate suite is not repeated for an actual-main tree/build proven equivalent. Actual-main evidence explicitly records inherited checks and their origin, rather than claiming fresh tests.
 
+## Container resources
+
+Use four CPUs per sequential verification container on the existing ten-CPU engine, with the existing 4 GiB memory limit, image, network separation and filesystem/credential isolation. A matched local rehearsal of the combined browser path took 87 seconds at two CPUs and 53 seconds at four (three bootstrap attempts in each, including a preview startup miss). This is one workload observation, not a cross-machine guarantee. It adds no service or spending.
+
 ## Measurement and exceptions
 
 Record candidate verification, focused observations, review/gate wait, actual-main build/equivalence, deployment/hosted verification and archive separately. Count failed harness attempts and coordination in elapsed time. Record the real first-selection-to-live duration; do not present summed test commands as end-to-end latency. Before this change, successful candidate checks had a 277-second median, actual-main checks 274 seconds and publication 207 seconds, with additional feature/review work. The seven-minute target is unverified until a representative PR completes the new path. Update this document with measured results and limits.

@@ -1,4 +1,7 @@
-import { expect } from "@playwright/test";
+import { expect as assertions } from "@playwright/test";
+
+// The standalone hosted driver must retain the runner's existing assertion ceiling.
+const expect = assertions.configure({ timeout: 10000 });
 
 // The local built-bundle gate and hosted verifier use the same player controls.
 export async function productionJourney(

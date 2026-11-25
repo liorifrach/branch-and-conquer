@@ -200,7 +200,7 @@ test("the doubled 600-second boundary passes, but 601 seconds and old-policy rec
   assert.ok(matchingReceipt(pr, tree, [comment(timed(600))]));
   assert.equal(matchingReceipt(pr, tree, [comment(timed(601))]), null);
   assert.equal(
-    matchingReceipt(pr, tree, [comment({ ...receipt, policyVersion: 3 })]),
+    matchingReceipt(pr, tree, [comment({ ...receipt, policyVersion: 4 })]),
     null,
   );
 });

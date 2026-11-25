@@ -178,7 +178,7 @@ function container(work, command, network, log) {
     "--cap-drop=ALL",
     "--security-opt=no-new-privileges",
     "--pids-limit=512",
-    "--cpus=2",
+    "--cpus=4",
     "--memory=4g",
     "--shm-size=1g",
     "--env",
