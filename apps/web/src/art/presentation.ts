@@ -287,6 +287,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 44,
     hitRadius: 1200,
     symbol: "⚓",
+    damageMarks: true,
     wreckSmoke: true,
   },
   gunboat: {
@@ -297,6 +298,7 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 900,
     symbol: "≋",
     tracer: "heavy",
+    damageMarks: true,
     wreckSmoke: true,
     sideView: true,
   },

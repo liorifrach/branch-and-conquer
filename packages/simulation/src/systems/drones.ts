@@ -26,6 +26,7 @@ import { occupiesTile } from "../buildings/occupancy";
 import { weaponDamage } from "../research";
 import { validStrikeTile } from "./airstrikes";
 import { isExplored } from "./vision";
+import { reveal } from "./camouflage";
 import { protectedTunnel } from "../tunnels/protection";
 
 /**
@@ -172,13 +173,13 @@ export function droneBlastCanHit(
 }
 
 /**
- * Whether `entity` can shoot low-flying Strike Drones down right now.
- * Unlike high-altitude air units (`Aircraft`, `Anti-Tank Drone`), Strike Drones
- * are low-altitude projectile strikes intercepted by surface rapid-fire weapons
- * (`DRONE_INTERCEPT_WEAPONS`: Flak Trucks, Turrets, Sentinels, Shielded
- * Sentinels, Medics), while cannons and ground-attack Aircraft cannot (#159, #429).
+ * Whether `entity` can shoot a drone down right now: strike drones here,
+ * recon drones in recon.ts. Unlike high-altitude air units (`Aircraft`,
+ * `Anti-Tank Drone`), low-altitude drones are intercepted by surface
+ * rapid-fire weapons (`DRONE_INTERCEPT_WEAPONS`: Flak Trucks, Turrets,
+ * Sentinels, Shielded Sentinels, Medics) (#159, #429).
  */
-function interceptor(state: GameState, entity: Entity): boolean {
+export function interceptor(state: GameState, entity: Entity): boolean {
   const definition = DEFINITIONS[entity.kind];
   return (
     entity.health > 0 &&
@@ -270,6 +271,8 @@ export function resolveDrones(
         dy = drone.y - entity.y;
       if (dx * dx + dy * dy > range * range) continue;
       entity.facing = Math.atan2(dy, dx);
+      // Firing at a drone gives a camouflaged unit away, like any shot (#321).
+      reveal(entity);
       entity.nextAttack = state.tick + DEFINITIONS[entity.kind].cooldown;
       drone.health -= weaponDamage(state, entity);
       state.events.push({
