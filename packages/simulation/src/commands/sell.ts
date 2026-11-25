@@ -28,8 +28,7 @@ export interface SellSummary {
 /**
  * Credits returned for selling `entity`: a fixed share of its price, scaled
  * by the health and shield it has left. A producer (a Port) also returns what
- * Cancel would for every unit in its queue, so a sale never loses what was
- * paid for production (#518).
+ * Cancel would for every queued unit (#518).
  */
 export function sellRefund(entity: Entity): number {
   const def = DEFINITIONS[entity.kind];
