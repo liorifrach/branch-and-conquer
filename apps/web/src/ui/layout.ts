@@ -6,6 +6,7 @@ import { sellButton } from "./sell-button";
 import { unitUpgradeButtons } from "./unit-upgrade-button";
 import { camouflageButton } from "./camouflage-button";
 import { returnCargoButton } from "./return-cargo-button";
+import { rearmButton } from "./rearm-button";
 import { clearObstacleButton } from "./clear-obstacle-button";
 import { mainMenu } from "./main-menu";
 import { resultScreen } from "./result-screen";
@@ -72,7 +73,7 @@ export function mountLayout(root: HTMLElement): void {
         ${damageStat()}
         ${classesStat()}
         <p id="selection-ability" class="selection-ability" hidden></p>
-        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="fill-trench" aria-pressed="false" hidden>Fill trench</button>${buildingSelectionButtons()}${returnCargoButton()}${clearObstacleButton()}${unitUpgradeButtons()}${sellButton()}</div>
+        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="fill-trench" aria-pressed="false" hidden>Fill trench</button>${buildingSelectionButtons()}${returnCargoButton()}${rearmButton()}${clearObstacleButton()}${unitUpgradeButtons()}${sellButton()}</div>
       </section>
       <section class="production-panel">
         ${tunnelMarkup()}
@@ -82,6 +83,7 @@ export function mountLayout(root: HTMLElement): void {
         <div id="queue" class="queue"><p class="empty-queue">Queue a unit to reinforce your base.</p></div>
       </section>
       <button id="select-army" class="army-button">Select combat units <kbd>${SELECT_ARMY_SHORTCUT}</kbd><span id="army-count">03</span></button>
+      <button id="select-idle-combat" class="army-button" type="button" disabled title="Select idle combat units (Shift+G)">Select idle combat units <kbd>SHIFT+G</kbd><span id="idle-combat-count">00</span></button>
       <div class="minimap-panel">${tacticalMarkerMarkup()}<span id="base-blast-alert" role="status" aria-atomic="true"></span><span id="supply-alert" role="status" aria-atomic="true" aria-live="polite" data-state="" data-phase=""></span><span id="attack-alert" role="status" aria-atomic="true"></span><div class="camera-guide">WASD <span>Pan</span> · SCROLL <span>Zoom</span></div><div class="minimap-dock"><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the battlefield; unexplored ground is dark. Click or drag to move the camera."></canvas>${cameraControlsMarkup()}</div></div>
     </aside>
   </main>
