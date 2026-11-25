@@ -47,7 +47,10 @@ export class MatchLoop {
   tutorial: Tutorial | null = null;
   private readonly damageObserver: DamageObserver = {
     owner: 0,
-    hit: (victim) => attackAlerts.record(victim, view.state.tick),
+    hit: (victim) => {
+      attackAlerts.record(victim, view.state.tick);
+      eventFeed.attack(victim, view.state.tick);
+    },
   };
   previousPositions = new Map<number, PreviousPosition>();
   /** Whether a tutorial step holds the battlefield still for an order. */
