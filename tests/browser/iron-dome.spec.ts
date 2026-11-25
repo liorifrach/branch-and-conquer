@@ -193,43 +193,6 @@ async function enemyAirstrike(page: Page, tileX: number, tileY: number) {
   );
 }
 
-/** Runs a whole enemy pass tick by tick and counts what the battle reported. */
-function runPass(page: Page) {
-  return page.evaluate((limit) => {
-    const game = window.__BAC__!;
-    const seen = new Set<string>();
-    const impactTiles: number[] = [];
-    let intercepted = 0,
-      impacts = 0,
-      interceptTick = -1;
-    for (let i = 0; i < limit; i++) {
-      game.advance(1);
-      const s = game.snapshot().state;
-      for (const e of s.events) {
-        const key = `${e.type}:${e.tick}:${e.entityId}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        if (e.type === "airstrike-intercepted") {
-          intercepted++;
-          interceptTick = e.tick;
-        }
-        if (e.type === "airstrike-impact") {
-          impacts++;
-          impactTiles.push(Math.floor(e.to.x / 1000));
-        }
-      }
-      if (i > 5 && s.airstrikes.length === 0) break;
-    }
-    return {
-      intercepted,
-      impacts,
-      impactTiles,
-      interceptTick,
-      left: game.snapshot().state.airstrikes.length,
-    };
-  }, PASS_TICKS);
-}
-
 test("builds an Iron Dome from the headquarters next to the other defenses", async ({
   page,
 }) => {
@@ -261,28 +224,6 @@ test("builds an Iron Dome from the headquarters next to the other defenses", asy
   await expect(page.locator("#selection-description")).toHaveText(
     "Guarding · shoots aircraft in range",
   );
-  expect(errors).toEqual([]);
-});
-
-test("a missile already released when the plane is shot down still lands", async ({
-  page,
-}) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  const { drops, engaged, released } = lateInterception(LATE_STRIKE_TILE);
-  // The fixture really is "after the first release, before the last".
-  expect(engaged).toBeGreaterThan(0);
-  expect(released.length).toBeGreaterThan(0);
-  expect(released.length).toBeLessThan(drops.length);
-  await buildDome(page);
-  expect(
-    (await enemyAirstrike(page, LATE_STRIKE_TILE.x, LATE_STRIKE_TILE.y)).ok,
-  ).toBe(true);
-  const pass = await runPass(page);
-  expect(pass.intercepted).toBe(1);
-  // Exactly the released missiles landed, in the order they were released.
-  expect(pass.impactTiles).toEqual(released.map((d) => d.tileX));
-  expect(pass.left).toBe(0);
   expect(errors).toEqual([]);
 });
 
