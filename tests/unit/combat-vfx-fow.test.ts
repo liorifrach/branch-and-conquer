@@ -20,9 +20,12 @@ import {
 } from "../../apps/web/src/rendering/DecalRenderer";
 import { EffectsRenderer } from "../../apps/web/src/rendering/EffectsRenderer";
 import {
+  GUNBOAT_STERN_OFFSET_X,
+  GUNBOAT_STERN_OFFSET_Y,
   MAX_WAKES,
   WAKE_LIFETIME,
   WakeRenderer,
+  gunboatSternPoint,
 } from "../../apps/web/src/rendering/wakes";
 import type { PreviousPosition } from "../../apps/web/src/rendering/sentinel-stride";
 
@@ -318,5 +321,42 @@ describe("WakeRenderer FoW/Live-Sight safety and surface differentiation", () =>
     state.tick = 12 + WAKE_LIFETIME + 2;
     wakes.update({ ...state, entities: [] }, prev, false);
     expect(wakes.active()).toHaveLength(0);
+  });
+
+  it("places Gunboat stern wakes behind the 144px PBR hull and suppresses them under reduced motion", () => {
+    const east = gunboatSternPoint(10_000, 10_000, 0);
+    expect(10_000 - east.x).toBeCloseTo(GUNBOAT_STERN_OFFSET_X, 5);
+    expect(east.y).toBeCloseTo(10_000, 5);
+
+    const south = gunboatSternPoint(10_000, 10_000, Math.PI / 2);
+    expect(south.x).toBeCloseTo(10_000, 5);
+    expect(10_000 - south.y).toBeCloseTo(GUNBOAT_STERN_OFFSET_Y, 5);
+
+    const state = exploredState(1);
+    state.entities = [];
+    const gunboat = spawnEntity(state, "gunboat", 0, tileCenter(14, 12));
+    state.map.terrain[12 * state.map.width + 14] = TERRAIN_LAKE;
+    const wakes = new WakeRenderer();
+    const prev = new Map<number, PreviousPosition>();
+
+    wakes.update(state, prev, false);
+    for (let t = 2; t <= 7; t++) {
+      prev.set(gunboat.id, { x: gunboat.x, y: gunboat.y });
+      gunboat.x += 60;
+      state.tick = t;
+      wakes.update(state, prev, false);
+    }
+    const fresh = wakes.active().find((w) => w.kind === "water")!;
+    expect(fresh).toBeDefined();
+    // Fresh wake apex must be clear behind the moving Gunboat's stern transom
+    expect(gunboat.x - fresh.x).toBeGreaterThanOrEqual(GUNBOAT_STERN_OFFSET_X);
+
+    const normal = makeGraphics();
+    wakes.render(state, prev, normal.graphics, false);
+    expect(normal.calls.some((c) => c.method === "lineBetween")).toBe(true);
+
+    const reduced = makeGraphics();
+    wakes.render(state, prev, reduced.graphics, true);
+    expect(reduced.calls).toHaveLength(0);
   });
 });

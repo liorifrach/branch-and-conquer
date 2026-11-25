@@ -13,6 +13,26 @@ import { WORLD_TO_SCREEN as scale } from "./metrics";
 export const MAX_WAKES = 96;
 /** Lifetime of each wake puff / foam chevron in simulation ticks. */
 export const WAKE_LIFETIME = 18;
+/**
+ * World-unit stern emitter offsets for the 144px 42° PBR Gunboat hull
+ * (`z = -1.32` at `34.6 px/unit` -> ~45.7px horizontal, ~30.6px vertical).
+ * Placing the apex slightly past the transom guarantees fresh V-wake foam
+ * renders outside the opaque hull on every heading without drawing over it.
+ */
+export const GUNBOAT_STERN_OFFSET_X = 1450;
+export const GUNBOAT_STERN_OFFSET_Y = 1050;
+
+/** Computes the stern foam emission point in world units behind a Gunboat. */
+export function gunboatSternPoint(
+  x: number,
+  y: number,
+  heading: number,
+): { x: number; y: number } {
+  return {
+    x: x - Math.cos(heading) * GUNBOAT_STERN_OFFSET_X,
+    y: y - Math.sin(heading) * GUNBOAT_STERN_OFFSET_Y,
+  };
+}
 
 const DUST_VEHICLES = new Set<EntityKind>([
   "tank",
@@ -94,10 +114,11 @@ export class WakeRenderer {
         const heading = Math.atan2(dy, dx);
 
         if (e.kind === "gunboat" && terrain === TERRAIN_LAKE) {
+          const stern = gunboatSternPoint(e.x, e.y, heading);
           this.wakes.push({
             kind: "water",
-            x: e.x - Math.cos(heading) * 320,
-            y: e.y - Math.sin(heading) * 320,
+            x: stern.x,
+            y: stern.y,
             heading,
             tick: state.tick,
             color: 0xdff4fc,
@@ -150,20 +171,34 @@ export class WakeRenderer {
       const y = w.y * scale;
 
       if (w.kind === "water") {
-        // V-shaped stern foam chevron expanding behind the Gunboat
-        const spread = 4 + progress * 11;
-        const back = 5 + progress * 8;
+        // V-shaped stern foam chevron expanding cleanly behind the Gunboat hull
+        const waterAlpha = (1 - progress) * 0.62;
+        const spread = 8 + progress * 15;
+        const back = 10 + progress * 12;
         const cos = Math.cos(w.heading);
         const sin = Math.sin(w.heading);
         const perpX = -sin;
         const perpY = cos;
         const leftX = x - cos * back + perpX * spread;
-        const leftY = y - sin * back + perpY * spread * 0.68;
+        const leftY = y - sin * back + perpY * spread * 0.72;
         const rightX = x - cos * back - perpX * spread;
-        const rightY = y - sin * back - perpY * spread * 0.68;
-        ground.lineStyle(1.6, w.color, alpha);
+        const rightY = y - sin * back - perpY * spread * 0.72;
+        ground.lineStyle(2.2, w.color, waterAlpha);
         ground.lineBetween(x, y, leftX, leftY);
         ground.lineBetween(x, y, rightX, rightY);
+        ground.lineStyle(1.1, 0xffffff, waterAlpha * 0.65);
+        ground.lineBetween(
+          x,
+          y,
+          x - cos * (back * 0.7) + perpX * (spread * 0.55),
+          y - sin * (back * 0.7) + perpY * (spread * 0.55) * 0.72,
+        );
+        ground.lineBetween(
+          x,
+          y,
+          x - cos * (back * 0.7) - perpX * (spread * 0.55),
+          y - sin * (back * 0.7) - perpY * (spread * 0.55) * 0.72,
+        );
       } else {
         // Subtle dual-tread earthen dust puff that never obscures units
         const r = 3.5 + progress * 5.5;
