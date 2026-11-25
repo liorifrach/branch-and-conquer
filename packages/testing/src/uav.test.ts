@@ -273,3 +273,81 @@ describe("a UAV in flight (#589)", () => {
     expect(play()).toBe(play());
   });
 });
+
+describe("sending a UAV home early (#589)", () => {
+  /** A UAV of blue's that has fired some of its load, circling a point. */
+  function spent(state: GameState, munitions = 9): Entity {
+    const uav = place(state, "uav", 0, 30, 24);
+    uav.uav!.loiter = tileCenter(30, 24);
+    uav.uav!.munitions = munitions;
+    return uav;
+  }
+
+  it("refuses what cannot rearm, with a reason", () => {
+    const state = battlefield();
+    const full = place(state, "uav", 0, 30, 24);
+    const red = place(state, "uav", 1, 40, 20);
+    red.uav!.munitions = 3;
+    const tank = place(state, "tank", 0, 20, 30);
+    const rearm = (entityIds: unknown) =>
+      submitCommand(state, {
+        type: "rearm",
+        playerId: 0,
+        tick: state.tick,
+        entityIds,
+      } as Parameters<typeof submitCommand>[1]);
+    expect(rearm([full.id])).toEqual({
+      ok: false,
+      reason: "The UAV is fully armed.",
+    });
+    expect(rearm([red.id])).toEqual({ ok: false, reason: "Select your UAV." });
+    expect(rearm([tank.id])).toEqual({ ok: false, reason: "Select your UAV." });
+    expect(rearm([])).toEqual({ ok: false, reason: "Select your UAV." });
+    const half = spent(state);
+    expect(rearm([half.id])).toEqual({ ok: true });
+    step(state);
+    expect(rearm([half.id])).toEqual({
+      ok: false,
+      reason: "The UAV is already rearming.",
+    });
+    state.entities = state.entities.filter(
+      (e) => !(e.kind === "headquarters" && e.owner === 0),
+    );
+    const other = spent(state);
+    expect(rearm([other.id])).toEqual({
+      ok: false,
+      reason: "No headquarters to rearm at.",
+    });
+  });
+
+  it("flies home, refills to a full load and returns to its circle", () => {
+    const state = battlefield();
+    const uav = spent(state);
+    order(state, uav, { type: "rearm" });
+    step(state);
+    expect(uav.uav).toMatchObject({ returning: true, munitions: 9 });
+    for (let i = 0; i < 4000 && uav.uav!.returning; i++) step(state);
+    expect(uav.uav).toMatchObject({
+      returning: false,
+      munitions: LOAD.load,
+      rearmUntil: null,
+    });
+    for (let i = 0; i < 1500; i++) step(state);
+    const center = tileCenter(30, 24);
+    expect(Math.hypot(uav.x - center.x, uav.y - center.y)).toBeLessThan(3300);
+  });
+
+  it("is called back by a new order before its rearm begins", () => {
+    const state = battlefield();
+    const uav = spent(state);
+    order(state, uav, { type: "rearm" });
+    run(state, 5);
+    expect(uav.uav!.returning).toBe(true);
+    const point = tileCenter(36, 24);
+    order(state, uav, { type: "move", destination: point });
+    step(state);
+    expect(uav.uav).toMatchObject({ returning: false, munitions: 9 });
+    for (let i = 0; i < 600 && uav.order.type === "move"; i++) step(state);
+    expect(uav.uav!.loiter).toEqual(point);
+  });
+});

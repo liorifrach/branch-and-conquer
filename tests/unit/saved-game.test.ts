@@ -159,6 +159,12 @@ const SAMPLES: GameCommand[] = [
     tileY: 5,
   },
   {
+    type: "rearm",
+    playerId: 0,
+    tick: 100,
+    entityIds: [3],
+  },
+  {
     type: "launch-drone",
     playerId: 0,
     tick: 100,

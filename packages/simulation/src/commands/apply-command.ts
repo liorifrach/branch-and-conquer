@@ -33,6 +33,7 @@ import { orderTunnelEntry } from "../tunnels/transit";
 import { sameBattlefield } from "../layers";
 import { protectedTunnel } from "../tunnels/protection";
 import { applyReturnCargo } from "./return-cargo";
+import { applyRearm } from "./rearm";
 import { applyCamouflage } from "../systems/camouflage";
 import { productionPrice } from "../production-price";
 import {
@@ -67,6 +68,8 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     return applyCamouflage(state, command.playerId, command.entityIds);
   if (command.type === "board-cable-car")
     return applyCableCarBoarding(state, command);
+  if (command.type === "rearm")
+    return applyRearm(state, command.playerId, command.entityIds);
   if (command.type === "return-cargo")
     return applyReturnCargo(state, command.playerId, command.harvesterId);
   if (command.type === "produce" || command.type === "cancel") {
