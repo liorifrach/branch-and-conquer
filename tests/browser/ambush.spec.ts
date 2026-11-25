@@ -100,6 +100,8 @@ const resume = (page: Page) =>
 
 /** Unmasked captures retain the native paused-state controls. */
 async function capture(page: Page, info: TestInfo, name: string) {
+  await expect(page.locator("#paused-banner")).toBeVisible();
+  await expect(page.locator("#pause")).toContainText("Resume");
   await page.screenshot({ path: info.outputPath(name) });
 }
 
