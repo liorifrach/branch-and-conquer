@@ -4,6 +4,7 @@ import { isGroundUnit } from "../buildings/occupancy";
 import { headquarters } from "../entities";
 import { event } from "../events";
 import { startCrash } from "./crashes";
+import { carriedCreditValue } from "./harvesting";
 import { survivedAllWaves } from "./survival";
 export function resolveOutcome(state: GameState): void {
   const destroyed = state.entities.filter((e) => e.health <= 0);
@@ -53,11 +54,13 @@ function dropSalvage(state: GameState, entity: Entity): void {
   // a field already uses is skipped: a harvest order names one deposit only.
   let id = state.nextId++;
   while (state.map.deposits.some((d) => d.id === id)) id = state.nextId++;
+  const value = carriedCreditValue(entity);
   state.map.deposits.push({
     id,
     x: Math.round(entity.x),
     y: Math.round(entity.y),
     amount: entity.cargo,
     salvage: true,
+    ...(value > entity.cargo ? { creditValue: value } : {}),
   });
 }

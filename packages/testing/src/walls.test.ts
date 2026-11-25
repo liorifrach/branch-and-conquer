@@ -19,6 +19,7 @@ import {
 import { TERRAIN_BRIDGE, TERRAIN_WATER } from "../../content/src/maps/terrain";
 import { exploreAll } from "./explore";
 import { advance } from "./index";
+import { ownCorridor } from "./territory-helpers";
 
 const WALL = DEFINITIONS.wall;
 
@@ -96,6 +97,38 @@ describe("defensive walls", () => {
       state.players[owner].credits = WALL.cost - 1;
       expect(build(state, owner, x + dx * 5, y).ok).toBe(false);
       expect(state.players[owner].credits).toBe(WALL.cost - 1);
+    },
+  );
+
+  test.each([0, 1] as const)(
+    "player %i can build only on connected territory away from the base",
+    (owner) => {
+      const state = field();
+      const { tileX, tileY: y } = tileOf(headquarters(state, owner)!);
+      const x = tileX + (owner === 0 ? 20 : -20);
+      state.explored[owner].fill(1);
+      const denied = {
+        ok: false,
+        reason: "Build on your territory, connected to your headquarters.",
+      };
+      const credits = state.players[owner].credits;
+      const site = y * state.map.width + x;
+
+      state.territory!.owner[site] = -1;
+      expect(build(state, owner, x, y)).toEqual(denied);
+      state.territory!.owner[site] = owner === 0 ? 1 : 0;
+      expect(build(state, owner, x, y)).toEqual(denied);
+      state.territory!.owner[site] = owner;
+      expect(build(state, owner, x, y)).toEqual(denied);
+      expect(state.players[owner].credits).toBe(credits);
+
+      ownCorridor(state, owner, x, y);
+      expect(build(state, owner, x, y)).toEqual({ ok: true });
+      step(state);
+      expect(state.players[owner].credits).toBe(credits - WALL.cost);
+      expect(state.entities).toContainEqual(
+        expect.objectContaining({ kind: "wall", owner, ...tileCenter(x, y) }),
+      );
     },
   );
 
