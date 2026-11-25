@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import type { Point } from "@bac/shared";
-import { headquarters } from "@bac/simulation";
+import { headquarters, isUnit } from "@bac/simulation";
 import { view } from "../game/session";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "../rendering/metrics";
 import { PAN_SPEED_FACTORS, settings } from "../settings";
@@ -20,6 +20,61 @@ const ARROW_KEYS: readonly string[] = ["LEFT", "RIGHT", "UP", "DOWN"];
 export class BattlefieldCamera {
   private lastCenter: Point | null = null;
   private fittingMap = false;
+  private followedUnitId: number | null = null;
+
+  private eligibleUnit() {
+    if (!Array.isArray(view.selected) || view.selected.length !== 1)
+      return null;
+    return (
+      view.state.entities.find(
+        (entity) =>
+          entity.id === view.selected[0] &&
+          entity.owner === 0 &&
+          entity.health > 0 &&
+          !entity.tunnel &&
+          isUnit(entity),
+      ) ?? null
+    );
+  }
+
+  followState(): { following: boolean; canFollow: boolean } {
+    const unit = this.eligibleUnit();
+    const canFollow =
+      view.started && view.state.outcome === "playing" && !!unit;
+    if (
+      this.followedUnitId !== null &&
+      (!canFollow || unit?.id !== this.followedUnitId)
+    ) {
+      this.followedUnitId = null;
+    }
+    return { following: this.followedUnitId !== null, canFollow };
+  }
+
+  toggleFollow(): void {
+    if (this.followState().following) {
+      this.followedUnitId = null;
+      return;
+    }
+    if (!this.followState().canFollow) return;
+    this.followedUnitId = this.eligibleUnit()!.id;
+    this.updateFollow();
+  }
+
+  updateFollow(): void {
+    if (!this.followState().following) return;
+    const unit = this.eligibleUnit();
+    if (!unit) return;
+    this.fittingMap = false;
+    this.centerWithoutCancelling({
+      x: unit.x * scale,
+      y: unit.y * scale,
+    });
+  }
+
+  private centerWithoutCancelling(point: Point): void {
+    this.fittingMap = false;
+    this.camera.centerOn(point.x, point.y);
+  }
   private readonly bookmark = new ViewBookmark();
   constructor(private readonly scene: Phaser.Scene) {}
 
@@ -34,12 +89,12 @@ export class BattlefieldCamera {
     };
   }
 
-  /** Zoom that shows the entire battlefield with a minimal margin. */
+  /** Zoom that shows the entire battlefield cleanly (tiny 1px/side safety epsilon for exact fit). */
   private fitZoom(): number {
     const map = this.mapPixels;
     return Math.min(
-      this.camera.width / (map.width + 24),
-      this.camera.height / (map.height + 24),
+      this.camera.width / (map.width + 2),
+      this.camera.height / (map.height + 2),
     );
   }
 
@@ -47,12 +102,12 @@ export class BattlefieldCamera {
     return Math.min(MIN_ZOOM, this.fitZoom());
   }
 
-  /** Bounds that let the map be centered at the current zoom without exposing large empty margins. */
+  /** Bounds that clamp strictly to map edges during Pan/Zoom and center cleanly in Fit Map. */
   private updateBounds(): void {
     const map = this.mapPixels,
       zoom = this.camera.zoom;
-    const padX = Math.max(16, (this.camera.width / zoom - map.width) / 2);
-    const padY = Math.max(16, (this.camera.height / zoom - map.height) / 2);
+    const padX = Math.max(0, (this.camera.width / zoom - map.width) / 2);
+    const padY = Math.max(0, (this.camera.height / zoom - map.height) / 2);
     this.camera.setBounds(
       -padX,
       -padY,
@@ -63,6 +118,7 @@ export class BattlefieldCamera {
 
   /** Starting view: close to the player's headquarters at a readable unit size. */
   reset(): void {
+    this.followedUnitId = null;
     this.bookmark.clear();
     const startZoom = Math.min(
       DEFAULT_ZOOM,
@@ -92,7 +148,8 @@ export class BattlefieldCamera {
       Math.max(this.minZoom(), Math.min(MAX_ZOOM, this.camera.zoom)),
     );
     this.updateBounds();
-    this.centerOnScreenPoint(center);
+    this.centerWithoutCancelling(center);
+    this.updateFollow();
   }
 
   zoomBy(factor: number, pointer?: Point): void {
@@ -113,11 +170,13 @@ export class BattlefieldCamera {
     const center = zoomAnchorCenter(this.center(), offset, camera.zoom, zoom);
     camera.setZoom(zoom);
     this.updateBounds();
-    this.centerOnScreenPoint(center);
+    this.centerWithoutCancelling(center);
+    this.updateFollow();
   }
 
   /** Whole-map overview, maintained on resize until the next manual navigation. */
   fitMap(): void {
+    this.followedUnitId = null;
     const map = this.mapPixels;
     this.camera.setZoom(Math.min(MAX_ZOOM, this.fitZoom()));
     this.updateBounds();
@@ -160,8 +219,8 @@ export class BattlefieldCamera {
   }
 
   centerOnScreenPoint(point: Point): void {
-    this.fittingMap = false;
-    this.camera.centerOn(point.x, point.y);
+    this.followedUnitId = null;
+    this.centerWithoutCancelling(point);
   }
 
   /** Centers on a simulation-space position. */
@@ -226,7 +285,10 @@ export class BattlefieldCamera {
       camera = this.camera;
     const down = (key: (typeof PAN_KEYS)[number]) =>
       keys[key]!.isDown && (arrows || !ARROW_KEYS.includes(key));
-    if (this.fittingMap && PAN_KEYS.some(down)) this.fittingMap = false;
+    if (PAN_KEYS.some(down)) {
+      this.fittingMap = false;
+      this.followedUnitId = null;
+    }
     if (down("A") || down("LEFT")) camera.scrollX -= speed;
     if (down("D") || down("RIGHT")) camera.scrollX += speed;
     if (down("W") || down("UP")) camera.scrollY -= speed;

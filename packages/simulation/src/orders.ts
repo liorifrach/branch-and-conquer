@@ -9,10 +9,12 @@ export function setOrder(
   clearWaypoints = true,
 ): void {
   entity.order = order;
+  delete entity.passageMove;
   entity.path = [];
   entity.pathGoal = "";
   entity.blockedTicks = 0;
   entity.clearProgress = 0;
+  delete entity.guardPost;
   if (clearWaypoints) entity.waypoints = [];
 }
 
