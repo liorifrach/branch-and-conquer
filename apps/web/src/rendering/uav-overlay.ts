@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import type { Entity } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
+import { WORLD_TO_SCREEN } from "./metrics";
 
 type Graphics = Phaser.GameObjects.Graphics;
 
@@ -48,4 +49,43 @@ export function drawMunitionPips(
     g.fillStyle(pip.loaded ? loaded : 0x3a4a44, pip.loaded ? 1 : 0.9);
     g.fillRect(x + pip.x, top, PIP_SIZE, PIP_SIZE);
   }
+}
+
+/** The loiter circle's radius in world units, matching the simulation's. */
+export const LOITER_RADIUS = 3000;
+/** How many dashes the drawn circle has. */
+export const LOITER_DASHES = 24;
+
+/**
+ * The arcs of the dashed loiter circle as [start, end] angles in radians:
+ * `dashes` dashes, each half of its share of the circle.
+ */
+export function loiterDashes(dashes = LOITER_DASHES): [number, number][] {
+  const step = (Math.PI * 2) / dashes;
+  return Array.from({ length: dashes }, (_, i) => [
+    i * step,
+    i * step + step / 2,
+  ]);
+}
+
+/**
+ * A selected UAV's watch area (#589): a dashed circle on the ground round
+ * the point it circles, with a small mark at the centre. Nothing is drawn
+ * before it has an area to circle.
+ */
+export function drawLoiterCircle(ground: Graphics, uav: Entity): void {
+  const center = uav.uav?.loiter;
+  if (!center) return;
+  const x = center.x * WORLD_TO_SCREEN,
+    y = center.y * WORLD_TO_SCREEN,
+    radius = LOITER_RADIUS * WORLD_TO_SCREEN;
+  ground.lineStyle(1.5, 0xbad787, 0.5);
+  for (const [start, end] of loiterDashes()) {
+    ground.beginPath();
+    ground.arc(x, y, radius, start, end);
+    ground.strokePath();
+  }
+  ground.lineStyle(1.5, 0xbad787, 0.7);
+  ground.lineBetween(x - 4, y, x + 4, y);
+  ground.lineBetween(x, y - 4, x, y + 4);
 }
