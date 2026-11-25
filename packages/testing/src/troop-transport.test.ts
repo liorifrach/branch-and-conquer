@@ -243,3 +243,100 @@ describe("boarding a Troop Transport (#392)", () => {
     expect(state.entities).toContain(crew[0]);
   });
 });
+
+describe("unloading a Troop Transport (#392)", () => {
+  const unload = (state: GameState, owner: PlayerId, ids: number[]) =>
+    submitCommand(state, {
+      type: "unload",
+      playerId: owner,
+      tick: state.tick,
+      entityIds: ids,
+    });
+
+  /** A transport with `n` Sentinels aboard, on open ground beside the base. */
+  function loaded(n: number, owner: PlayerId = 0) {
+    const state = battlefield();
+    const { x, y } = base(state, owner);
+    const sign = owner === 0 ? 1 : -1;
+    const jeep = place(state, KIND, owner, x + sign * 5, y);
+    const crew = Array.from({ length: n }, (_, i) =>
+      place(state, "soldier", owner, x + sign * 5, y + sign * (2 + i)),
+    );
+    board(
+      state,
+      owner,
+      crew.map((e) => e.id),
+      jeep.id,
+    );
+    for (let i = 0; i < 800 && (jeep.passengers?.length ?? 0) < n; i++)
+      step(state);
+    return { state, jeep, crew };
+  }
+
+  it.each([0, 1] as const)(
+    "puts every Sentinel back on free tiles around it, idle (owner %i)",
+    (owner) => {
+      const { state, jeep, crew } = loaded(4, owner);
+      crew[1]!.health = 50;
+      expect(unload(state, owner, [jeep.id])).toEqual({ ok: true });
+      step(state);
+      expect(jeep.passengers).toBeUndefined();
+      const out = crew.map((e) => state.entities.find((s) => s.id === e.id)!);
+      expect(out.every(Boolean)).toBe(true);
+      expect(out[1]!.health).toBe(50);
+      expect(out.every((e) => e.owner === owner)).toBe(true);
+      expect(out.every((e) => e.order.type === "idle")).toBe(true);
+      const spots = new Set(out.map((e) => `${e.x},${e.y}`));
+      expect(spots.size).toBe(4);
+      for (const e of out)
+        expect(Math.hypot(e.x - jeep.x, e.y - jeep.y)).toBeLessThan(3000);
+    },
+  );
+
+  it("refuses with a reason when nobody is aboard, it is not yours, or there is no room", () => {
+    const empty = loaded(0);
+    expect(unload(empty.state, 0, [empty.jeep.id])).toEqual({
+      ok: false,
+      reason: "Nobody is aboard.",
+    });
+    expect(unload(empty.state, 1, [empty.jeep.id])).toEqual({
+      ok: false,
+      reason: "Select your Troop Transport.",
+    });
+    expect(unload(empty.state, 0, [])).toEqual({
+      ok: false,
+      reason: "Select your Troop Transport.",
+    });
+    const { state, jeep } = loaded(2);
+    // Fill every tile within two of the transport with idle Tanks.
+    const { x, y } = {
+      x: Math.floor(jeep.x / 1000),
+      y: Math.floor(jeep.y / 1000),
+    };
+    for (let dy = -2; dy <= 2; dy++)
+      for (let dx = -2; dx <= 2; dx++)
+        if (dx !== 0 || dy !== 0) place(state, "tank", 0, x + dx, y + dy);
+    expect(unload(state, 0, [jeep.id])).toEqual({
+      ok: false,
+      reason: "No free tile to unload on.",
+    });
+    expect(jeep.passengers).toHaveLength(2);
+  });
+
+  it("unloads as many as fit and keeps the rest aboard", () => {
+    const { state, jeep } = loaded(4);
+    const { x, y } = {
+      x: Math.floor(jeep.x / 1000),
+      y: Math.floor(jeep.y / 1000),
+    };
+    // Block all but the first free tile by filling the outer ring and most of the inner.
+    for (let dy = -2; dy <= 2; dy++)
+      for (let dx = -2; dx <= 2; dx++)
+        if ((dx !== 0 || dy !== 0) && !(dx === -1 && dy === -1))
+          place(state, "tank", 0, x + dx, y + dy);
+    expect(unload(state, 0, [jeep.id])).toEqual({ ok: true });
+    step(state);
+    expect(jeep.passengers?.length).toBeGreaterThan(0);
+    expect(jeep.passengers!.length).toBeLessThan(4);
+  });
+});
