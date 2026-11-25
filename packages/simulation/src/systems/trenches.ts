@@ -179,6 +179,21 @@ function evaluateTrench(
     )
   )
     return { ok: false, reason: "A trench is already queued there." } as const;
+  // The mine's tile is its Sentinel's tile when the command runs, so a pending
+  // mine of the owner's own blocks a dig there, as a queued dig blocks a mine
+  // (systems/mines.ts). Only the owner's commands are read: the opponent's
+  // queued mines stay hidden (#581).
+  if (
+    queued &&
+    state.commands.some((c) => {
+      if (c.playerId !== owner || c.type !== "place-mine") return false;
+      const placer = findSentinel(state, owner, c.sentinelId);
+      if (!placer) return false;
+      const at = tileOf(placer);
+      return at.tileX === x && at.tileY === y;
+    })
+  )
+    return { ok: false, reason: "A mine is queued on this tile." } as const;
   if (
     state.mines.some((m) => m.owner === owner && m.tileX === x && m.tileY === y)
   )
