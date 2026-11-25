@@ -129,3 +129,117 @@ describe("a Troop Transport on the field (#392)", () => {
     expect(enemy.health).toBe(enemy.maxHealth);
   });
 });
+
+/** The headquarters tile of `owner`, for placing things on open ground. */
+function base(state: GameState, owner: PlayerId) {
+  const hq = headquarters(state, owner)!;
+  return { x: Math.floor(hq.x / 1000), y: Math.floor(hq.y / 1000) };
+}
+
+const board = (
+  state: GameState,
+  owner: PlayerId,
+  entityIds: number[],
+  transportId: number,
+) =>
+  submitCommand(state, {
+    type: "board",
+    playerId: owner,
+    tick: state.tick,
+    entityIds,
+    transportId,
+  });
+
+describe("boarding a Troop Transport (#392)", () => {
+  function setup(sentinels: number) {
+    const state = battlefield();
+    const { x, y } = base(state, 0);
+    const jeep = place(state, KIND, 0, x + 5, y);
+    const crew = Array.from({ length: sentinels }, (_, i) =>
+      place(state, "soldier", 0, x + 5 + (i % 2), y + 2 + Math.floor(i / 2)),
+    );
+    return { state, jeep, crew };
+  }
+
+  it("takes Sentinels off the field and keeps their ids, owner and health", () => {
+    const { state, jeep, crew } = setup(2);
+    crew[0]!.health = 60;
+    const ids = crew.map((e) => e.id);
+    expect(board(state, 0, ids, jeep.id)).toEqual({ ok: true });
+    for (let i = 0; i < 400 && jeep.passengers?.length !== 2; i++) step(state);
+    expect(jeep.passengers?.map((e) => e.id).sort()).toEqual([...ids].sort());
+    expect(jeep.passengers![0]).toMatchObject({ owner: 0, health: 60 });
+    for (const id of ids)
+      expect(state.entities.some((e) => e.id === id)).toBe(false);
+  });
+
+  it("refuses an order to a Sentinel that is already aboard", () => {
+    const { state, jeep, crew } = setup(1);
+    board(state, 0, [crew[0]!.id], jeep.id);
+    for (let i = 0; i < 400 && !jeep.passengers?.length; i++) step(state);
+    const result = submitCommand(state, {
+      type: "move",
+      playerId: 0,
+      tick: state.tick,
+      entityIds: [crew[0]!.id],
+      destination: tileCenter(40, 40),
+    });
+    expect(result.ok).toBe(false);
+  });
+
+  it("holds four and sends the fifth away with a reason", () => {
+    const { state, jeep, crew } = setup(5);
+    const ids = crew.map((e) => e.id);
+    expect(board(state, 0, ids, jeep.id)).toEqual({ ok: true });
+    for (let i = 0; i < 800; i++) step(state);
+    expect(jeep.passengers).toHaveLength(4);
+    const left = crew.filter((e) => state.entities.includes(e));
+    expect(left).toHaveLength(1);
+    expect(left[0]!.order).toEqual({ type: "idle" });
+    expect(board(state, 0, [left[0]!.id], jeep.id)).toEqual({
+      ok: false,
+      reason: "The Troop Transport is full.",
+    });
+  });
+
+  it("refuses what cannot board, with a reason", () => {
+    const { state, jeep, crew } = setup(1);
+    const { x, y } = base(state, 0);
+    const tank = place(state, "tank", 0, x + 8, y + 3);
+    const enemy = place(state, "soldier", 1, x + 9, y + 3);
+    const rival = place(state, KIND, 1, x + 9, y);
+    const own = crew[0]!.id;
+    expect(board(state, 0, [tank.id], jeep.id)).toEqual({
+      ok: false,
+      reason: "Only Sentinels can board.",
+    });
+    expect(board(state, 0, [enemy.id], jeep.id)).toEqual({
+      ok: false,
+      reason: "Only Sentinels can board.",
+    });
+    expect(board(state, 0, [own, own], jeep.id)).toEqual({
+      ok: false,
+      reason: "Only Sentinels can board.",
+    });
+    expect(board(state, 0, [], jeep.id)).toEqual({
+      ok: false,
+      reason: "Select your Sentinels.",
+    });
+    for (const transportId of [rival.id, tank.id, 99999])
+      expect(board(state, 0, [own], transportId)).toEqual({
+        ok: false,
+        reason: "Select your Troop Transport.",
+      });
+  });
+
+  it("drops the order when the transport is destroyed before they arrive", () => {
+    const { state, jeep, crew } = setup(1);
+    board(state, 0, [crew[0]!.id], jeep.id);
+    step(state);
+    jeep.health = 0;
+    step(state);
+    step(state);
+    expect(crew[0]!.order).toEqual({ type: "idle" });
+    expect(state.entities).toContain(crew[0]);
+  });
+});
