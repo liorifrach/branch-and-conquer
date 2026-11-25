@@ -245,6 +245,18 @@ export const SHEETS = {
     shadow: 0,
     frames: directions({ procedural: "drone", fit: "footprint", size: 1 }),
   },
+  // The recon quadcopter (#370), built in code (procedural.js). Like the
+  // strike drone, no ring or shadow: the game draws its shadow below it.
+  recon: {
+    frame: 72,
+    half: 0.62,
+    lookAt: 0.15,
+    teams: true,
+    paint: "Recon_Paint",
+    ring: 0,
+    shadow: 0,
+    frames: directions({ procedural: "recon", fit: "footprint", size: 1 }),
+  },
   // The Harvester's model as the Harvester 3000 Pro Max (#251): larger, with
   // darker armor plating, a stronger team tint and a big drill on the front.
   "heavy-harvester": {
@@ -403,42 +415,6 @@ export const SHEETS = {
       mesh: `rock_moss_set_01_rock0${index + 1}`,
       fit: "footprint",
       size: [0.86, 0.82, 0.92, 0.89, 0.77, 0.9][index],
-      yaw,
-    })),
-  },
-  // Procedural 3D botanical conifers and woodland scrub matching Vertical Slice v5.
-  pines: {
-    frame: 160,
-    half: 0.88,
-    lookAt: 0.55,
-    teams: false,
-    ring: 0,
-    shadow: 42,
-    featherShadow: true,
-    outline: false,
-    frames: [
-      { procedural: "pine-0", fit: "height", size: 1.34, yaw: 0.25 },
-      { procedural: "pine-1", fit: "height", size: 1.22, yaw: 1.4 },
-      { procedural: "pine-2", fit: "height", size: 1.44, yaw: 2.5 },
-      { procedural: "pine-3", fit: "height", size: 1.14, yaw: 3.9 },
-      { procedural: "scrub-0", fit: "footprint", size: 0.76, yaw: 0.8 },
-      { procedural: "scrub-1", fit: "footprint", size: 0.72, yaw: 2.1 },
-    ],
-  },
-  // Fractured grey-granite geological rock outcrops matching Vertical Slice v5.
-  "granite-rocks": {
-    frame: 192,
-    half: 0.76,
-    lookAt: 0.28,
-    teams: false,
-    ring: 0,
-    shadow: 56,
-    featherShadow: true,
-    outline: false,
-    frames: [0.3, 1.2, 2.1, 0.8, 1.8, 2.7].map((yaw, index) => ({
-      procedural: `granite-${index}`,
-      fit: "footprint",
-      size: [0.96, 0.9, 1.02, 0.86, 0.98, 0.88][index],
       yaw,
     })),
   },

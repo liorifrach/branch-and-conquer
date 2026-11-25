@@ -5,6 +5,13 @@ import { drawAlpineSurface } from "./alpine-surface";
 import { drawSurface } from "./battlefield-surface";
 import { drawTerrainFeatures } from "./terrain-features";
 import { TILE_PIXELS } from "../rendering/metrics";
+/** Owned ground display objects (playable map image + optional wilderness skirt). */
+export interface GroundLayer {
+  readonly image: Phaser.GameObjects.Image;
+  readonly skirt?: Phaser.GameObjects.TileSprite;
+  destroy(): void;
+}
+
 /**
  * The ground texture: grass, the service road and the base pads. Rocks and
  * crystals stand on it as separate sprites (rendering/TerrainRenderer.ts).
@@ -13,7 +20,7 @@ export function createGround(
   scene: Phaser.Scene,
   map: Battlefield,
   seed: number,
-): Phaser.GameObjects.Image {
+): GroundLayer {
   const width = map.width * TILE_PIXELS;
   const height = map.height * TILE_PIXELS;
   const renderer = scene.game.renderer;
@@ -40,9 +47,10 @@ export function createGround(
   scene.textures.addCanvas("battlefield", canvas);
   // Seamless out-of-bounds wilderness skirt behind the playable battlefield so Fit Map
   // on wide viewports never exposes empty black/dark renderer voids.
+  let skirt: Phaser.GameObjects.TileSprite | undefined;
   if (scene.textures.exists("pbr-grass-lush")) {
     const margin = 1600;
-    scene.add
+    skirt = scene.add
       .tileSprite(
         -margin,
         -margin,
@@ -55,9 +63,17 @@ export function createGround(
       .setTint(0x7c8e62)
       .setDepth(-2);
   }
-  return scene.add
+  const image = scene.add
     .image(0, 0, "battlefield")
     .setOrigin(0)
     .setDisplaySize(width, height)
     .setDepth(-1);
+  return {
+    image,
+    skirt,
+    destroy() {
+      image.destroy();
+      skirt?.destroy();
+    },
+  };
 }
