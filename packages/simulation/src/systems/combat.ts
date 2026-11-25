@@ -18,6 +18,7 @@ import { effectiveAttackDamage, effectiveAttackRange } from "../topography";
 import { spotted } from "./siege";
 import { shotDamage } from "../damage";
 import { isEntrenched } from "./trenches";
+import { reveal } from "./camouflage";
 
 /** Distance within which an idle combat unit assists a friendly unit taking fire (#509). */
 export const IDLE_ASSIST_RADIUS = 4 * TILE;
@@ -31,7 +32,7 @@ const IDLE_ASSIST_WINDOW_TICKS = 20;
  * nearby friendly unit (within `IDLE_ASSIST_RADIUS` of `entity`) and can be
  * engaged without stepping further than `IDLE_GUARD_LEASH` from `anchor`.
  * Shares `autoAcquirable` with `nearestEnemy` and `retaliationTarget` so
- * assisting an ally never bypasses weapon, fog, tunnel or flyer rules.
+ * assisting an ally never bypasses weapon, fog, tunnel, camouflage or flyer rules.
  */
 function allyUnderFireAttacker(
   state: GameState,
@@ -166,6 +167,8 @@ export function fireShot(
 ): void {
   const def = DEFINITIONS[attacker.kind];
   const shield = target.shield;
+  // Firing gives a camouflaged unit away (#321).
+  reveal(attacker);
   // A splash weapon (the Grenadier) hits every enemy in its blast, the
   // primary target included; every other weapon hits only its target. Both
   // apply the height difference between shooter and victim (topography).
