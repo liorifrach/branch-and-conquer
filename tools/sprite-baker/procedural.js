@@ -593,8 +593,127 @@ export function buildBulldozer() {
   return dozer;
 }
 
+/**
+ * The UAV (#589): a long-endurance fixed-wing drone. A slim team-painted
+ * fuselage with a bulged nose, long straight high wings with dark tips, a
+ * V-tail, a three-blade pusher propeller at the tail, a sensor ball under the
+ * nose and two small munitions racks under the wings. Front is +Z; about 1
+ * unit across the wings.
+ */
+export function buildUav() {
+  const paint = material("Uav_Paint", 0x4a7d9a, { roughness: 0.4 });
+  const light = material("Uav_Light", 0xd3d9da, { roughness: 0.45 });
+  const dark = material("Uav_Dark", 0x2b3336, { roughness: 0.6 });
+  const glass = material("Uav_Glass", 0x0d1418, {
+    roughness: 0.05,
+    metalness: 0.6,
+  });
+  const lens = material("Uav_Lens", 0x6fd3ff, {
+    emissive: 0x2aa8e0,
+    emissiveIntensity: 0.8,
+  });
+  const uav = new THREE.Group();
+  const add = (mesh, x = 0, y = 0, z = 0) => {
+    mesh.position.set(x, y, z);
+    uav.add(mesh);
+    return mesh;
+  };
+  const height = 0.12;
+
+  // Fuselage: a capsule along Z, team-painted, with a lighter bulged nose.
+  const body = add(
+    new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.5, 8, 20), paint),
+    0,
+    height,
+    0,
+  );
+  body.rotation.x = Math.PI / 2;
+  add(
+    new THREE.Mesh(new THREE.SphereGeometry(0.06, 20, 14), light),
+    0,
+    height + 0.005,
+    0.27,
+  );
+
+  // Long straight wings, slightly behind the middle, with dark tips.
+  add(
+    new THREE.Mesh(new THREE.BoxGeometry(1, 0.012, 0.09), light),
+    0,
+    height + 0.035,
+    -0.02,
+  );
+  for (const side of [-1, 1])
+    add(
+      new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.014, 0.092), dark),
+      side * 0.47,
+      height + 0.035,
+      -0.02,
+    );
+
+  // V-tail: two fins at the tail, splayed outwards.
+  for (const side of [-1, 1]) {
+    const fin = add(
+      new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.01, 0.07), light),
+      side * 0.07,
+      height + 0.05,
+      -0.29,
+    );
+    fin.rotation.z = side * 0.6;
+  }
+
+  // Pusher propeller: a hub and three blades behind the tail.
+  add(
+    new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.05, 12), dark),
+    0,
+    height,
+    -0.34,
+  ).rotation.x = -Math.PI / 2;
+  for (let i = 0; i < 3; i++) {
+    const blade = add(
+      new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.012, 0.018), dark),
+      0,
+      height,
+      -0.36,
+    );
+    blade.rotation.z = (i * Math.PI * 2) / 3;
+  }
+
+  // Sensor ball under the nose, with a glowing lens facing forward.
+  add(
+    new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 12), dark),
+    0,
+    height - 0.05,
+    0.2,
+  );
+  add(
+    new THREE.Mesh(new THREE.CircleGeometry(0.016, 16), lens),
+    0,
+    height - 0.05,
+    0.236,
+  );
+  add(
+    new THREE.Mesh(new THREE.SphereGeometry(0.02, 12, 8), glass),
+    0,
+    height + 0.04,
+    0.2,
+  );
+
+  // Munitions racks: a slim store under each wing.
+  for (const side of [-1, 1]) {
+    const store = add(
+      new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.09, 4, 10), dark),
+      side * 0.2,
+      height + 0.005,
+      -0.01,
+    );
+    store.rotation.x = Math.PI / 2;
+  }
+  return uav;
+}
+
 export const PROCEDURAL = {
   drone: buildDrone,
   recon: buildRecon,
   bulldozer: buildBulldozer,
+  uav: buildUav,
 };

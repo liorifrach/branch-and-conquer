@@ -33,6 +33,8 @@ import strikeDrone0 from "./drone-0.png";
 import strikeDrone1 from "./drone-1.png";
 import recon0 from "./recon-0.png";
 import recon1 from "./recon-1.png";
+import uav0 from "./uav-0.png";
+import uav1 from "./uav-1.png";
 import bulldozer0 from "./bulldozer-0.png";
 import bulldozer1 from "./bulldozer-1.png";
 import shieldedSentinel0 from "./shielded-sentinel-0.png";
@@ -116,6 +118,17 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     displaySize: 84,
     origin: { x: 0.5, y: 0.619 },
     height: 22,
+    silhouette: true,
+  },
+  // The UAV (#589), drawn high above its ground shadow like every flyer.
+  uav: {
+    urls: { 0: uav0, 1: uav1 },
+    frame: 96,
+    directional: true,
+    standing: false,
+    displaySize: 76,
+    origin: { x: 0.5, y: 0.552 },
+    height: 18,
     silhouette: true,
   },
   "shielded-sentinel": {
