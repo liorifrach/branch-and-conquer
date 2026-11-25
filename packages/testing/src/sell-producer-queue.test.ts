@@ -22,6 +22,7 @@ import {
   sellMessage,
 } from "../../../apps/web/src/ui/sell-text";
 import { exploreAll } from "./explore";
+import { ownEverything } from "./territory-helpers";
 
 // Selling a producer refunds its production queue like Cancel would (#518).
 
@@ -37,6 +38,9 @@ function field(): GameState {
 
 /** A finished Port of `owner` on the legal site nearest its headquarters. */
 function finishedPort(state: GameState, owner: PlayerId): Entity {
+  // Territory (#365): a Port and a sale need the owner's connected territory,
+  // and no bank lies in the starting territory on this map.
+  ownEverything(state, owner);
   const hq = headquarters(state, owner)!;
   const hx = Math.floor(hq.x / TILE);
   const hy = Math.floor(hq.y / TILE);
