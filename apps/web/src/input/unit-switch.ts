@@ -59,17 +59,16 @@ function compareByPositionThenId(a: Entity, b: Entity): number {
  *   entity id, and snapshots that order for consecutive presses so `Shift+N`
  *   reliably undoes an overshoot even while units are moving.
  * - Automatically skips units that are destroyed or enter a tunnel between
- *   presses.
+ *   presses—including when the currently selected unit dies and `view.selected`
+ *   is emptied by the renderer.
  */
 export class UnitSwitcher {
   private cycleOrder: number[] = [];
   private lastId: number | null = null;
-  private lastIndex = -1;
 
   reset(): void {
     this.cycleOrder = [];
     this.lastId = null;
-    this.lastIndex = -1;
   }
 
   switchUnit(
@@ -91,11 +90,12 @@ export class UnitSwitcher {
     const pool =
       visible.length > 0 ? visible : [...all].sort(compareByPositionThenId);
 
+    const lastGone = this.lastId !== null && !byId.has(this.lastId);
     const continuing =
       this.cycleOrder.length > 0 &&
       this.lastId !== null &&
-      selected.length === 1 &&
-      selected[0] === this.lastId;
+      ((selected.length === 1 && selected[0] === this.lastId) ||
+        (selected.length === 0 && lastGone));
 
     let order: number[];
     let nextIndex: number;
@@ -117,16 +117,18 @@ export class UnitSwitcher {
             ? (currentIdx + 1) % order.length
             : (currentIdx - 1 + order.length) % order.length;
       } else {
-        // The previously switched unit was destroyed or tunneled: step from
-        // its former position in the ring.
-        const fallback = Math.min(
-          Math.max(this.lastIndex, 0),
-          order.length - 1,
-        );
+        // The previously switched-to unit died or entered a tunnel: count how
+        // many surviving units preceded it in the ring so next/previous step
+        // directly to its surviving neighbor.
+        const prevPos = this.cycleOrder.indexOf(this.lastId!);
+        let survivingBefore = 0;
+        for (let i = 0; i < prevPos; i++) {
+          if (byId.has(this.cycleOrder[i]!)) survivingBefore++;
+        }
         nextIndex =
           direction === "next"
-            ? fallback % order.length
-            : (fallback - 1 + order.length) % order.length;
+            ? survivingBefore % order.length
+            : (survivingBefore - 1 + order.length) % order.length;
       }
     } else {
       order = pool.map((u) => u.id);
@@ -145,7 +147,6 @@ export class UnitSwitcher {
     const chosen = byId.get(order[nextIndex]!)!;
     this.cycleOrder = order;
     this.lastId = chosen.id;
-    this.lastIndex = nextIndex;
 
     return {
       entity: chosen,

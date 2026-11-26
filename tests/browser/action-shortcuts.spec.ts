@@ -6,6 +6,7 @@ import {
   focusBody,
   openGame,
   ui,
+  viewFlags,
 } from "./keyboard-match";
 
 const SENTINEL_COST = DEFINITIONS.soldier.cost;
@@ -175,6 +176,36 @@ test("N and Shift+N cycle single combat units, keep guards, and appear in the Fi
   expect(second).not.toBe(first);
 
   // Shift+N steps back to the previous unit (undoes overshoot).
+  await page.keyboard.press("Shift+KeyN");
+  await expect.poll(() => selected(page)).toEqual([first]);
+
+  // While Attack move is armed (E), N and Shift+N leave selection and mode unchanged;
+  // cancelling Attack move with Escape preserves the selection and lets cycling resume.
+  await page.keyboard.press("KeyE");
+  await expect.poll(async () => (await viewFlags(page)).attackMode).toBe(true);
+  await page.keyboard.press("KeyN");
+  await page.keyboard.press("Shift+KeyN");
+  await page.waitForTimeout(80);
+  expect(await selected(page)).toEqual([first]);
+  expect((await viewFlags(page)).attackMode).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await viewFlags(page)).attackMode).toBe(false);
+  expect(await selected(page)).toEqual([first]);
+  await page.keyboard.press("KeyN");
+  await expect.poll(() => selected(page)).toEqual([second]);
+
+  // While Patrol is armed, N and Shift+N also leave selection and mode unchanged.
+  const patrolButton = page.locator("#patrol");
+  await patrolButton.click();
+  await expect(patrolButton).toHaveAttribute("aria-pressed", "true");
+  await focusBody(page);
+  await page.keyboard.press("KeyN");
+  await page.keyboard.press("Shift+KeyN");
+  await page.waitForTimeout(80);
+  expect(await selected(page)).toEqual([second]);
+  await expect(patrolButton).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(patrolButton).toHaveAttribute("aria-pressed", "false");
   await page.keyboard.press("Shift+KeyN");
   await expect.poll(() => selected(page)).toEqual([first]);
 

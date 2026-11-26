@@ -159,6 +159,40 @@ describe("single-unit quick-switch (#468)", () => {
     expect(c.id).toBe(903);
   });
 
+  test("continues from the dead unit's position when the currently selected unit dies and selected becomes []", () => {
+    // 4 units a, b, c, d: switch to b, kill b, and pass [] as BattlefieldRenderer does.
+    for (const [direction, expectedIdx] of [
+      ["next", 2], // c
+      ["previous", 0], // a
+    ] as const) {
+      const { state, a, b, c } = setupCombatUnits();
+      const d = { ...c, id: 904, x: 400 };
+      state.entities.push(d);
+      const units = [a, b, c, d];
+      const switcher = new UnitSwitcher();
+
+      const r1 = switcher.switchUnit(state, [], ALL_VISIBLE, "next")!;
+      expect(r1.entity.id).toBe(a.id);
+      const r2 = switcher.switchUnit(
+        state,
+        [r1.entity.id],
+        ALL_VISIBLE,
+        "next",
+      )!;
+      expect(r2.entity.id).toBe(b.id);
+
+      // Kill the currently selected unit b; the renderer empties view.selected to [].
+      state.entities = state.entities.filter((e) => e.id !== b.id);
+      const afterDeath = switcher.switchUnit(
+        state,
+        [],
+        ALL_VISIBLE,
+        direction,
+      )!;
+      expect(afterDeath.entity.id).toBe(units[expectedIdx]!.id);
+    }
+  });
+
   test("skips destroyed units cleanly and returns null when no combat units remain", () => {
     const { state, a, b, c } = setupCombatUnits();
     const switcher = new UnitSwitcher();

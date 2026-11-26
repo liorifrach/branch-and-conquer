@@ -27,6 +27,9 @@ export const BUILD_SHORTCUTS: Partial<Record<ConstructibleKind, string>> = {
 /** Letter for the Select combat units button. */
 export const SELECT_ARMY_SHORTCUT = "G";
 
+/** Letter for the Camouflage button: V for "vanish" (#321). */
+export const CAMOUFLAGE_SHORTCUT = "V";
+
 /** Letter for switching control to the next/previous single combat unit (#468). */
 export const SWITCH_UNIT_SHORTCUT = "N";
 
@@ -34,6 +37,8 @@ export type ShortcutAction =
   | { type: "produce"; kind: UnitKind }
   | { type: "build"; kind: ConstructibleKind }
   | { type: "select-army" }
+  | { type: "select-idle-combat" }
+  | { type: "camouflage" }
   | { type: "switch-unit"; direction: "next" | "previous" };
 
 const ACTIONS = new Map<string, ShortcutAction>([
@@ -50,6 +55,7 @@ const ACTIONS = new Map<string, ShortcutAction>([
     ],
   ),
   [`Key${SELECT_ARMY_SHORTCUT}`, { type: "select-army" }],
+  [`Key${CAMOUFLAGE_SHORTCUT}`, { type: "camouflage" }],
 ]);
 
 /** Where typing belongs to the page rather than to battlefield shortcuts. */
@@ -81,7 +87,10 @@ export function shortcutAction(event: ShortcutKeyEvent): ShortcutAction | null {
     };
   }
   const action = ACTIONS.get(event.code);
-  return action ?? null;
+  if (!action) return null;
+  if (action.type === "select-army" && event.shiftKey)
+    return { type: "select-idle-combat" };
+  return action;
 }
 
 export interface ShortcutContext {
