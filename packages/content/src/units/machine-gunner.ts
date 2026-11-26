@@ -7,13 +7,15 @@ import type { UnitDefinition } from "@bac/shared";
 // heavy armor, and a Tank (3500) outranges it, so flanks and vehicles are its
 // answer. Tuned in equal-cost headless fights (see the PR): three set-up
 // gunners (450) beat a five-Sentinel rush (450) and lose to a Tank push, to
-// Sentinels when advancing, and when caught redeploying.
+// Sentinels when advancing, and when caught redeploying. At 120 health a Tank
+// shell kills one in two hits instead of three, which keeps the Tank push a
+// clear loss for the gunners.
 export const machineGunnerDefinition: UnitDefinition = {
   name: "Machine Gunner",
   description: "Rapid fire, but only once set up",
   category: "unit",
   behavior: "combat",
-  health: 140,
+  health: 120,
   cost: 150,
   buildTicks: 120,
   speed: 70,

@@ -321,8 +321,8 @@ describe("the Machine Gunner is infantry for the Drone (#253)", () => {
       expect(attack(gunner)).toEqual({ ok: true });
       step(state);
       advance(state, 15);
-      // ceil(140 × 0.75) = 105
-      expect(gunner.health).toBe(gunner.maxHealth - 105);
+      // ceil(120 × 0.75) = 90
+      expect(gunner.health).toBe(gunner.maxHealth - 90);
       expect(state.entities.some((e) => e.id === drone.id)).toBe(false);
     },
   );
@@ -337,8 +337,8 @@ describe("the Machine Gunner is infantry for the Drone (#253)", () => {
       step(state);
       advance(state, 15);
       expect(target.health).toBe(27); // ceil(110 × 0.75) = 83
-      // ceil(140 × 0.5) = 70
-      expect(gunner.health).toBe(gunner.maxHealth - 70);
+      // ceil(120 × 0.5) = 60
+      expect(gunner.health).toBe(gunner.maxHealth - 60);
     },
   );
 });

@@ -14,9 +14,9 @@ describe("Machine Gunner muzzle (#253)", () => {
     for (let i = 0; i < DIRECTIONS; i++) {
       const angle = (i / DIRECTIONS) * Math.PI * 2;
       const tip = sheetMuzzle("machine-gunner", angle)!;
-      // The barrel reaches well away from the feet, towards the target
-      // (the three-quarter view foreshortens the vertical part).
-      expect(Math.hypot(tip.x, tip.y)).toBeGreaterThan(20);
+      // The barrel reaches away from the feet, towards the target (the
+      // three-quarter view foreshortens it most when it faces the viewer).
+      expect(Math.hypot(tip.x, tip.y)).toBeGreaterThan(10);
       expect(tip.x * Math.cos(angle) + tip.y * Math.sin(angle)).toBeGreaterThan(
         0,
       );

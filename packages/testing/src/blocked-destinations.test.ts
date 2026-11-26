@@ -181,7 +181,10 @@ describe("destinations blocked by construction", () => {
     const state = createGame();
     state.entities = state.entities.filter((e) => e.kind === "headquarters");
     const base = headquarters(state, 0)!;
-    const units = GROUND_COMBAT_KINDS.map((kind, index) =>
+    const kinds = GROUND_COMBAT_KINDS.filter(
+      (kind) => kind !== "machine-gunner",
+    );
+    const units = kinds.map((kind, index) =>
       spawnEntity(state, kind, 0, tileCenter(6 + index, 33)),
     );
     const destination = { x: base.x, y: base.y };

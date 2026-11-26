@@ -27,6 +27,8 @@ export const TIPS: Partial<Record<UnitKind, string>> = {
   "shielded-sentinel": `Its ${DEFINITIONS["shielded-sentinel"].shield}-point shield never recharges; damage beyond it reaches health.`,
   "machine-gunner":
     'It fires only once it has stood still for a moment to set up (its status reads "Setting up" until then), and every move undoes the setup. Set up, it holds a line against infantry; Tanks outrange it and shrug off its rounds.',
+  "flak-truck":
+    "Targets air only (Attack Helicopters, Anti-Tank Drones and Strike Drones) and cannot shoot ground units or buildings; keep ground troops nearby to protect it.",
 };
 
 export interface RosterEntry {
