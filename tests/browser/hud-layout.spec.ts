@@ -248,64 +248,148 @@ test("keeps populated 5/5 production queue and Select combat units clear of the 
   }
   await expect(page.locator("#queue-count")).toHaveText("5 / 5");
 
-  // Pause so queue items stay at 5/5 while checking geometry across tabs.
+  // Pause so queue items stay at 5/5 while checking geometry across selections and tabs.
   await page.getByRole("button", { name: /^Pause/ }).click();
 
-  for (const tab of [
-    "#production-group-toggle-vehicles",
-    "#production-group-toggle-abilities",
-    "#production-group-toggle-infantry",
-  ]) {
-    await page.locator(tab).click();
-    const geometry = await page.evaluate(() => {
-      const sidebar = document.querySelector<HTMLElement>(".sidebar")!;
-      const queue = document.getElementById("queue")!;
-      const army = document.getElementById("select-army")!;
-      const minimapPanel =
-        document.querySelector<HTMLElement>(".minimap-panel")!;
-      const qRect = queue.getBoundingClientRect();
-      const aRect = army.getBoundingClientRect();
-      const mRect = minimapPanel.getBoundingClientRect();
-      const hitArmy = document.elementFromPoint(
-        aRect.left + aRect.width / 2,
-        aRect.top + aRect.height / 2,
-      );
-      return {
-        sidebarOverflow: sidebar.scrollHeight - sidebar.clientHeight,
-        queueOverflow: queue.scrollHeight - queue.clientHeight,
-        queueBottom: qRect.bottom,
-        armyTop: aRect.top,
-        armyBottom: aRect.bottom,
-        minimapTop: mRect.top,
-        armyUnobscured: hitArmy !== null && army.contains(hitArmy),
-        itemCount: queue.querySelectorAll(".queue-item").length,
+  const sentinelId = await page.evaluate(async () => {
+    const session = "/src/game/session.ts";
+    const { view } = (await import(/* @vite-ignore */ session)) as {
+      view: {
+        state: {
+          entities: Array<{ id: number; owner: number; kind: string }>;
+        };
       };
-    });
+    };
+    return (
+      view.state.entities.find((e) => e.owner === 0 && e.kind === "soldier")
+        ?.id ?? null
+    );
+  });
+  expect(sentinelId).not.toBeNull();
 
-    expect(geometry.itemCount).toBe(5);
-    expect(geometry.sidebarOverflow).toBeLessThanOrEqual(0);
-    expect(geometry.queueBottom).toBeLessThanOrEqual(geometry.armyTop + 1);
-    expect(geometry.armyBottom).toBeLessThanOrEqual(geometry.minimapTop + 1);
-    expect(geometry.armyUnobscured).toBe(true);
+  const selections: Array<{
+    label: string;
+    entityId: number;
+    expectedTitle: string;
+  }> = [
+    { label: "hq", entityId: 1, expectedTitle: "Headquarters" },
+    { label: "sentinel", entityId: sentinelId!, expectedTitle: "Sentinel" },
+  ];
 
-    // Last queue item's cancel button is reachable inside the bounded queue above Select combat units.
-    const lastCancel = page.locator("#queue .queue-cancel").last();
-    await lastCancel.scrollIntoViewIfNeeded();
-    const cancelCheck = await lastCancel.evaluate((btn) => {
-      const r = btn.getBoundingClientRect();
-      const armyTop = document
-        .getElementById("select-army")!
-        .getBoundingClientRect().top;
-      const hit = document.elementFromPoint(
-        r.left + r.width / 2,
-        r.top + r.height / 2,
-      );
-      return {
-        aboveArmy: r.bottom <= armyTop + 1,
-        unobscured: hit !== null && btn.contains(hit),
-      };
-    });
-    expect(cancelCheck.aboveArmy).toBe(true);
-    expect(cancelCheck.unobscured).toBe(true);
+  for (const selection of selections) {
+    if (selection.label === "sentinel") {
+      await page.getByRole("button", { name: /^Resume/ }).click();
+    }
+    const target = await page.evaluate(
+      (id) => window.__BAC__!.screenPoint(id)!,
+      selection.entityId,
+    );
+    await page.mouse.click(target.x, target.y);
+    await expect(page.locator("#selection-title")).toHaveText(
+      selection.expectedTitle,
+    );
+    if (selection.label === "sentinel") {
+      await expect(page.locator("#attack-move")).toBeVisible();
+      await page.getByRole("button", { name: /^Pause/ }).click();
+    }
+
+    for (const tab of [
+      "#production-group-toggle-vehicles",
+      "#production-group-toggle-abilities",
+      "#production-group-toggle-buildings",
+      "#production-group-toggle-infantry",
+    ]) {
+      await page.locator(tab).click();
+      const geometry = await page.evaluate(() => {
+        const sidebar = document.querySelector<HTMLElement>(".sidebar")!;
+        const activeGrid = document.querySelector<HTMLElement>(
+          ".production-group:not([hidden]) > .production-group-grid:not([hidden])",
+        )!;
+        const queue = document.getElementById("queue")!;
+        const army = document.getElementById("select-army")!;
+        const idle = document.getElementById("select-idle-combat");
+        const follow = document.getElementById("follow-unit")!;
+        const minimapPanel =
+          document.querySelector<HTMLElement>(".minimap-panel")!;
+        const qRect = queue.getBoundingClientRect();
+        const aRect = army.getBoundingClientRect();
+        const mRect = minimapPanel.getBoundingClientRect();
+        const fRect = follow.getBoundingClientRect();
+        const hitArmy = document.elementFromPoint(
+          aRect.left + aRect.width / 2,
+          aRect.top + aRect.height / 2,
+        );
+        const hitFollow = document.elementFromPoint(
+          fRect.left + fRect.width / 2,
+          fRect.top + fRect.height / 2,
+        );
+        let idleUnobscured = true;
+        if (idle && !idle.hidden && idle.getBoundingClientRect().height > 0) {
+          const iRect = idle.getBoundingClientRect();
+          const hitIdle = document.elementFromPoint(
+            iRect.left + iRect.width / 2,
+            iRect.top + iRect.height / 2,
+          );
+          idleUnobscured = hitIdle !== null && idle.contains(hitIdle);
+        }
+        return {
+          sidebarOverflow: sidebar.scrollHeight - sidebar.clientHeight,
+          gridHeight: activeGrid.clientHeight,
+          queueHeight: queue.clientHeight,
+          queueBottom: qRect.bottom,
+          armyTop: aRect.top,
+          armyBottom: aRect.bottom,
+          minimapTop: mRect.top,
+          armyUnobscured: hitArmy !== null && army.contains(hitArmy),
+          idleUnobscured,
+          followUnobscured: hitFollow !== null && follow.contains(hitFollow),
+          itemCount: queue.querySelectorAll(".queue-item").length,
+        };
+      });
+
+      expect(geometry.itemCount).toBe(5);
+      expect(geometry.sidebarOverflow).toBeLessThanOrEqual(0);
+      expect(geometry.gridHeight).toBeGreaterThanOrEqual(76);
+      expect(geometry.queueHeight).toBeGreaterThanOrEqual(48);
+      expect(geometry.queueBottom).toBeLessThanOrEqual(geometry.armyTop + 1);
+      expect(geometry.armyBottom).toBeLessThanOrEqual(geometry.minimapTop + 1);
+      expect(geometry.armyUnobscured).toBe(true);
+      expect(geometry.idleUnobscured).toBe(true);
+      expect(geometry.followUnobscured).toBe(true);
+
+      if (
+        selection.label === "sentinel" &&
+        tab === "#production-group-toggle-vehicles"
+      ) {
+        await page.screenshot({
+          path: test.info().outputPath("sentinel-vehicles-queue-5of5.png"),
+          animations: "disabled",
+        });
+      }
+
+      // First and last queue item cancel buttons are reachable inside the bounded queue.
+      for (const cancel of [
+        page.locator("#queue .queue-cancel").first(),
+        page.locator("#queue .queue-cancel").last(),
+      ]) {
+        await cancel.scrollIntoViewIfNeeded();
+        const cancelCheck = await cancel.evaluate((btn) => {
+          const r = btn.getBoundingClientRect();
+          const armyTop = document
+            .getElementById("select-army")!
+            .getBoundingClientRect().top;
+          const hit = document.elementFromPoint(
+            r.left + r.width / 2,
+            r.top + r.height / 2,
+          );
+          return {
+            aboveArmy: r.bottom <= armyTop + 1,
+            unobscured: hit !== null && btn.contains(hit),
+          };
+        });
+        expect(cancelCheck.aboveArmy).toBe(true);
+        expect(cancelCheck.unobscured).toBe(true);
+      }
+    }
   }
 });

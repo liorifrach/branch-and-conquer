@@ -368,4 +368,69 @@ describe("camera follow mode", () => {
     view.selected = [trackedUnit().id, 1];
     expect(controller.followState().canFollow).toBe(false);
   });
+
+  it("releases unit follow on middle-mouse screen-delta drag so updateFollow does not snap back", () => {
+    const { raw, controller } = setup(400, 300);
+    const unit = trackedUnit();
+    view.selected = [unit.id];
+    controller.toggleFollow();
+    expect(controller.followState().following).toBe(true);
+    controller.updateFollow();
+
+    controller.panByScreenDelta(-100, -35);
+    const pannedX = raw.scrollX;
+    const pannedY = raw.scrollY;
+    expect(controller.followState().following).toBe(false);
+
+    controller.updateFollow();
+    expect(raw.scrollX).toBe(pannedX);
+    expect(raw.scrollY).toBe(pannedY);
+  });
+});
+
+describe("minimap close-up (#602)", () => {
+  it("centres on the point and zooms in from the whole-map view to the starting zoom", () => {
+    const { raw, controller } = setup();
+    controller.reset();
+    const start = raw.zoom;
+    controller.fitMap();
+    expect(raw.zoom).toBeLessThan(start);
+    const point = { x: 900, y: 600 };
+    controller.closeUpOnScreenPoint(point);
+    expect(raw.zoom).toBe(start);
+    expect(controller.center()).toEqual(point);
+  });
+
+  it("never zooms out: a closer view the player chose is kept", () => {
+    const { raw, controller } = setup();
+    controller.reset();
+    for (let i = 0; i < 20; i++) controller.zoomBy(1.1);
+    expect(raw.zoom).toBe(1.6);
+    controller.closeUpOnScreenPoint({ x: 1200, y: 800 });
+    expect(raw.zoom).toBe(1.6);
+    expect(controller.center()).toEqual({ x: 1200, y: 800 });
+  });
+
+  it("uses the starting view's zoom in a narrow viewport too", () => {
+    const { raw, controller } = setup(400, 600);
+    controller.reset();
+    const start = raw.zoom;
+    expect(start).toBeLessThan(1);
+    controller.fitMap();
+    controller.closeUpOnScreenPoint({ x: 900, y: 600 });
+    expect(raw.zoom).toBe(start);
+  });
+
+  it("ends the whole-map fit, so a resize keeps the close-up", () => {
+    const { raw, controller } = setup();
+    controller.reset();
+    const start = raw.zoom;
+    controller.fitMap();
+    controller.closeUpOnScreenPoint({ x: 900, y: 600 });
+    controller.remember();
+    raw.width = 900;
+    raw.height = 560;
+    controller.resize();
+    expect(raw.zoom).toBe(start);
+  });
 });
