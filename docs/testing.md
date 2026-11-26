@@ -373,3 +373,19 @@ before-and-after run with both browser sizes. That is a local measurement, not
 CPU time or a promise about review speed. The `grenadier.spec.ts` case timed out
 on unmodified `main` in the same run, so it is a separate, existing problem that
 this change does not claim to fix.
+
+### Bounded mixed-army building-edge fixture
+
+The retained building-edge suite tests every current ground-combat kind with
+its per-kind three-unit cases. Its separate mixed-army case uses the original
+eight-unit composition explicitly, preserving the same unique-tile, adjacency
+and idle assertions. Adding a recruit no longer silently changes that case's
+army size. This intentionally stops the mixed case from sampling every future
+kind in one growing army; it does not remove the per-kind coverage.
+
+An isolated ninth-existing-Sentinel comparison on verified main `6ee62c31`
+reproduced the HQ-edge failure independently of a new unit. Partial crowd fix
+#628 makes that ninth unit idle later, but the 240-tick and distinct-tile
+criteria still fail. That gameplay limitation remains open on #228; bounding
+this fixture is not a movement fix or a passing claim for the nine-unit case.
+The executing 16-unit and two-wave crowd regressions remain unchanged.
