@@ -23,6 +23,7 @@ export type EntityKind =
   | "flak-truck"
   | "port"
   | "gunboat"
+  | "machine-gunner"
   | "iron-dome"
   | "refinery"
   | "uav"
@@ -130,6 +131,14 @@ export interface UnitDefinition {
    */
   evadesAirstrikes?: boolean;
   /**
+   * Shoots drones down although its weapon class is not one that tracks
+   * them (`DRONE_INTERCEPT_WEAPONS`, rifles): set for an anti-air defense
+   * such as the Iron Dome (#474), whose cannon class only sets its damage
+   * against armor. It applies to every drone that the shared `interceptor()`
+   * checks: strike drones and recon drones (#406).
+   */
+  interceptsDrones?: boolean;
+  /**
    * A long-range weapon whose range exceeds its sight: it fires only at
    * enemies that one of its owner's units or buildings currently sees.
    */
@@ -167,6 +176,12 @@ export interface UnitDefinition {
    * behavior may set it; others carry nothing. Defaults to HARVEST_CAPACITY.
    */
   cargoCapacity?: number;
+  /**
+   * A weapon that fires only while set up: the unit must have stood still for
+   * this many ticks since it last moved (`Entity.movedAt`). Absent means it
+   * fires on the move like any other weapon.
+   */
+  setupTicks?: number;
   /** Armor class that scales incoming shots. */
   armor: ArmorClass;
   /** Weapon class of each shot. Pieces without a conventional shot use null. */
@@ -257,7 +272,19 @@ export interface Entity extends Point {
   path: Point[];
   pathGoal: string;
   blockedTicks: number;
+  /**
+   * Re-plans around units within the crowd settling distance of the current
+   * move or attack-move order's destination that brought the unit no closer
+   * (#228), and the closest distance it had reached when the count started.
+   * Omitted until the first such re-plan, including in older snapshots.
+   */
+  crowdStall?: { replans: number; closest: number };
   nextAttack: number;
+  /**
+   * The tick the unit last moved, kept only for kinds with `setupTicks`: its
+   * weapon fires once `setupTicks` have passed since then.
+   */
+  movedAt?: number;
   facing: number;
   cargo: number;
   /**

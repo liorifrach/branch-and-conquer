@@ -41,11 +41,13 @@ import {
   trenchMode,
 } from "../input/trench";
 import { targetingDrone } from "../input/drone";
+import { settings } from "../settings";
 import {
   drawEnemyHoverRing,
   drawRangeRings,
   enemyHoverRangeRing,
   rangeRings,
+  rangeRingsHidden,
 } from "./range-rings";
 export class BattlefieldRenderer {
   private ground: ReturnType<typeof createGround>;
@@ -192,17 +194,23 @@ export class BattlefieldRenderer {
         g.strokeRect(px + 1, py + 1, TILE_PIXELS - 2, TILE_PIXELS - 2);
       }
     }
+    const showAttackRangeRings = settings().showAttackRangeRings;
     drawRangeRings(
       g,
       rangeRings(
         state.entities.filter((e) => view.selected.includes(e.id)),
         {
-          hidden:
+          // Each ring kind keeps its own mode predicate: friendly rings also
+          // hide while trench aiming, while an observed enemy's hover ring
+          // does not (#181).
+          hidden: rangeRingsHidden(
+            showAttackRangeRings,
             !!placing ||
-            targetingAirstrike() ||
-            targetingDrone() ||
-            planningRecon() ||
-            trenching !== undefined,
+              targetingAirstrike() ||
+              targetingDrone() ||
+              planningRecon() ||
+              trenching !== undefined,
+          ),
           position: (e) => {
             const previous = previousPositions.get(e.id) ?? e;
             return {
@@ -216,11 +224,13 @@ export class BattlefieldRenderer {
     drawEnemyHoverRing(
       g,
       enemyHoverRangeRing(feedback.hoveredEnemy(), {
-        hidden:
+        hidden: rangeRingsHidden(
+          showAttackRangeRings,
           !!placing ||
-          targetingAirstrike() ||
-          targetingDrone() ||
-          planningRecon(),
+            targetingAirstrike() ||
+            targetingDrone() ||
+            planningRecon(),
+        ),
         position: (e) => {
           const previous = previousPositions.get(e.id) ?? e;
           return {

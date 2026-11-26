@@ -437,6 +437,21 @@ export function restore(snapshot: string): GameState {
       entity.lastAttackedTick > state.tick
     )
       throw new Error("Unsupported or invalid snapshot");
+    // A weapon that needs setting up (#253) stores when its unit last moved:
+    // a past tick, and only on such kinds. Older snapshots have none, so the
+    // unit sets up again from the restored tick. This loop also covers cable
+    // car passengers, who are outside `state.entities` during the ride; the
+    // unload resets the tick anyway, so a ride never counts as setting up.
+    if (DEFINITIONS[entity.kind].setupTicks) {
+      if (!Object.hasOwn(entity, "movedAt")) entity.movedAt = state.tick;
+      else if (
+        !Number.isSafeInteger(entity.movedAt) ||
+        entity.movedAt! < 0 ||
+        entity.movedAt! > state.tick
+      )
+        throw new Error("Unsupported or invalid snapshot");
+    } else if (Object.hasOwn(entity, "movedAt"))
+      throw new Error("Unsupported or invalid snapshot");
     if (!Object.hasOwn(entity, "clearProgress")) entity.clearProgress = 0;
     else if (
       !Number.isSafeInteger(entity.clearProgress) ||
@@ -464,6 +479,19 @@ export function restore(snapshot: string): GameState {
         !Number.isSafeInteger(entity.guardPost.y) ||
         entity.guardPost.y < 0 ||
         entity.guardPost.y > state.map.height * TILE)
+    )
+      throw new Error("Unsupported or invalid snapshot");
+    // Older snapshots omit `crowdStall` (#228); a present one must hold
+    // non-negative integers.
+    if (
+      Object.hasOwn(entity, "crowdStall") &&
+      entity.crowdStall !== undefined &&
+      (!entity.crowdStall ||
+        typeof entity.crowdStall !== "object" ||
+        !Number.isSafeInteger(entity.crowdStall.replans) ||
+        entity.crowdStall.replans < 0 ||
+        !Number.isSafeInteger(entity.crowdStall.closest) ||
+        entity.crowdStall.closest < 0)
     )
       throw new Error("Unsupported or invalid snapshot");
   }
