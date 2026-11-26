@@ -42,7 +42,7 @@ import { issueGroundOrder } from "./ground-order";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
 import { handlePatrolClick } from "./patrol";
-import { wheelZoomFactor } from "./wheel-zoom";
+import { applyWheel } from "../camera/wheel-zoom";
 import {
   goToHeadquarters,
   jumpToGroup,
@@ -359,20 +359,12 @@ export class BattlefieldInput {
       }
       this.pointerUp(p);
     });
-    this.scene.input.on(
-      "wheel",
-      (p: Phaser.Input.Pointer, _objects: unknown, _dx: number, dy: number) => {
-        if (!dy || p.event.target !== this.scene.game.canvas) return;
-        // A trackpad's small deltas zoom by part of a step (#606).
-        const event = p.event as WheelEvent;
-        const factor = wheelZoomFactor({
-          deltaY: dy,
-          deltaMode: event.deltaMode,
-          ctrlKey: event.ctrlKey,
-        });
-        if (factor !== 1) this.camera.zoomBy(factor, p);
-      },
-    );
+    this.scene.input.on("wheel", (p: Phaser.Input.Pointer) => {
+      if (p.event.target !== this.scene.game.canvas) return;
+      const event = p.event as WheelEvent;
+      // Browsers report a trackpad pinch as a wheel event with Ctrl set (#606).
+      applyWheel(this.camera, event, event.ctrlKey ? p : undefined);
+    });
   }
   /**
    * True only the first time Phaser delivers this event to a guarded handler.
