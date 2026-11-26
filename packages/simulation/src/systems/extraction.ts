@@ -1,4 +1,4 @@
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, crystalCreditValue, depositTierOf } from "@bac/content";
 import {
   TILE,
   type Entity,
@@ -85,4 +85,32 @@ export function extractorField(
   extractor: Entity,
 ): ResourceDeposit | undefined {
   return state.map.deposits.find((d) => d.id === extractor.extractsDepositId);
+}
+
+/**
+ * One tick of an extractor: it counts down its construction, then every
+ * `intervalTicks` moves up to `amount` crystals from its field to its
+ * owner's credits and gathered total, at the field's tier. Units and
+ * buildings act in id order, so it shares its field with Harvesters first
+ * come, first served.
+ */
+export function updateExtractor(state: GameState, extractor: Entity): void {
+  if (extractor.construction > 0) {
+    extractor.construction--;
+    return;
+  }
+  const field = extractorField(state, extractor);
+  if (!field || field.amount <= 0) {
+    extractor.harvestProgress = 0;
+    return;
+  }
+  const { amount, intervalTicks } = rules();
+  extractor.harvestProgress++;
+  if (extractor.harvestProgress < intervalTicks) return;
+  extractor.harvestProgress = 0;
+  const taken = Math.min(amount, field.amount);
+  const earned = crystalCreditValue(taken, depositTierOf(field));
+  field.amount -= taken;
+  state.players[extractor.owner].credits += earned;
+  state.players[extractor.owner].gathered += earned;
 }

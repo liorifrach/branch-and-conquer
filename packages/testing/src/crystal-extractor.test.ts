@@ -5,8 +5,20 @@ import type {
   PlayerId,
   UnitDefinition,
 } from "@bac/shared";
-import { DEFINITIONS, validateDefinitions } from "@bac/content";
-import { createGame, siteCheck, step, submitCommand } from "@bac/simulation";
+import {
+  DEFINITIONS,
+  HARVEST_TICKS,
+  crystalCreditValue,
+  validateDefinitions,
+} from "@bac/content";
+import {
+  createGame,
+  hashState,
+  siteCheck,
+  spawnEntity,
+  step,
+  submitCommand,
+} from "@bac/simulation";
 import { TILE } from "@bac/shared";
 import { ownEverything } from "./territory-helpers";
 
@@ -147,6 +159,98 @@ describe("placing a Crystal Extractor (#350)", () => {
       ok: false,
       reason: "Build the Crystal Extractor within 2 tiles of a crystal field.",
     });
+  });
+});
+
+describe("a Crystal Extractor at work (#350)", () => {
+  it.each([0, 1] as const)(
+    "turns exactly what its field loses into credits and gathered (owner %i)",
+    (owner) => {
+      const { state, field, extractor } = built(owner, owner === 0 ? 2 : 3);
+      const player = state.players[owner];
+      const start = {
+        amount: field.amount,
+        credits: player.credits,
+        gathered: player.gathered,
+      };
+      for (let i = 0; i < RULES.intervalTicks * 5; i++) step(state);
+      const taken = start.amount - field.amount;
+      expect(taken).toBe(RULES.amount * 5);
+      const earned = crystalCreditValue(taken, field.tier ?? "standard");
+      expect(player.credits - start.credits).toBe(earned);
+      expect(player.gathered - start.gathered).toBe(earned);
+      expect(extractor.extractsDepositId).toBe(field.id);
+    },
+  );
+
+  it("pays a rich field's bonus", () => {
+    const { state, field } = built(0, 2);
+    field.tier = "rich";
+    const credits = state.players[0].credits;
+    for (let i = 0; i < RULES.intervalTicks; i++) step(state);
+    expect(state.players[0].credits - credits).toBe(
+      crystalCreditValue(RULES.amount, "rich"),
+    );
+  });
+
+  it("takes the last crystals, then stands depleted without moving to another field", () => {
+    const { state, field, extractor } = built(0, 2);
+    field.amount = 7;
+    const credits = state.players[0].credits;
+    for (let i = 0; i < RULES.intervalTicks * 3; i++) step(state);
+    expect(field.amount).toBe(0);
+    expect(state.players[0].credits - credits).toBe(
+      crystalCreditValue(7, field.tier ?? "standard"),
+    );
+    expect(extractor.extractsDepositId).toBe(field.id);
+    expect(state.entities).toContain(extractor);
+  });
+
+  it("mines nothing while under construction, and finishes depleted if its field ran out", () => {
+    const state = match(0);
+    const { field, tileX, tileY } = siteBy(state, 0, 2);
+    build(state, 0, tileX, tileY);
+    step(state);
+    const extractor = extractors(state)[0]!;
+    const amount = field.amount;
+    for (let i = 0; i < RULES.intervalTicks * 2; i++) step(state);
+    expect(extractor.construction).toBeGreaterThan(0);
+    expect(field.amount).toBe(amount);
+    field.amount = 0;
+    while (extractor.construction > 0) step(state);
+    const credits = state.players[0].credits;
+    for (let i = 0; i < RULES.intervalTicks * 2; i++) step(state);
+    expect(state.players[0].credits).toBe(credits);
+  });
+
+  it("shares its field with a Harvester first come, first served, in id order", () => {
+    const { state, field, extractor } = built(0, 2);
+    // A Harvester (a higher id) at the field, about to take a load on the
+    // same tick as the extractor, with only one load left.
+    const harvester = spawnEntity(state, "harvester", 0, {
+      x: field.x,
+      y: field.y + 600,
+    });
+    harvester.order = { type: "harvest", depositId: field.id };
+    harvester.harvestProgress = HARVEST_TICKS - 1;
+    extractor.harvestProgress = RULES.intervalTicks - 1;
+    field.amount = RULES.amount;
+    const credits = state.players[0].credits;
+    step(state);
+    expect(field.amount).toBe(0);
+    expect(state.players[0].credits - credits).toBe(
+      crystalCreditValue(RULES.amount, field.tier ?? "standard"),
+    );
+    expect(harvester.cargo).toBe(0);
+  });
+
+  it("replays to the same state", () => {
+    const run = () => {
+      const { state } = built(0, 2);
+      for (let i = 0; i < 400; i++) step(state);
+      return hashState(state);
+    };
+    expect(run()).toBe(run());
   });
 });
 

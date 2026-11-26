@@ -11,6 +11,7 @@ import { approachCableCar } from "./cable-car";
 import { updateBulldozer } from "./clearing";
 import { updateUav } from "./uav";
 import { updateTransport } from "./transport";
+import { updateExtractor } from "./extraction";
 import { approachTransport } from "./passengers";
 function updateHarvester(
   state: GameState,
@@ -54,8 +55,7 @@ const behaviors: Record<
   clear: updateBulldozer,
   intercept: updateInterceptor,
   transport: updateTransport,
-  // A Crystal Extractor (#350) only counts down its construction so far.
-  extract: updateStationary,
+  extract: updateExtractor,
 };
 export function updateUnit(
   state: GameState,
