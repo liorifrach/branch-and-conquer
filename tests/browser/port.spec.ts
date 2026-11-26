@@ -125,7 +125,10 @@ test("build a Port on a river bank, train a Gunboat there, and it sails on the w
   // Zoom out so the headquarters and the bank are both on screen.
   const center = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.move(center.x, center.y);
+  const zoomLevel = page.getByLabel("Zoom level");
+  await expect(zoomLevel).toHaveText("100%");
   for (let step = 0; step < 7; step++) await page.mouse.wheel(0, 200);
+  await expect(zoomLevel).toHaveText("51%");
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   await frames(page);
 
