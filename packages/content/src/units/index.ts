@@ -25,6 +25,7 @@ import { antiTankDroneDefinition } from "./anti-tank-drone";
 import { ironDomeDefinition } from "./iron-dome";
 import { uavDefinition } from "./uav";
 import { troopTransportDefinition } from "./troop-transport";
+import { attackDogDefinition } from "./attack-dog";
 import { rpgSoldierDefinition } from "./rpg-soldier";
 import { grenadierDefinition } from "./grenadier";
 import { flakTruckDefinition } from "./flak-truck";
@@ -55,6 +56,7 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   "flak-truck": flakTruckDefinition,
   port: portDefinition,
   gunboat: gunboatDefinition,
+  "attack-dog": attackDogDefinition,
 };
 
 export const UNIT_KINDS = (Object.keys(DEFINITIONS) as EntityKind[]).filter(

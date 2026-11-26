@@ -26,7 +26,8 @@ export type EntityKind =
   | "iron-dome"
   | "refinery"
   | "uav"
-  | "troop-transport";
+  | "troop-transport"
+  | "attack-dog";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind =
@@ -118,6 +119,12 @@ export interface UnitDefinition {
    * may set it.
    */
   transport?: { capacity: number };
+  /**
+   * Its hits pin enemy infantry (#423): the target cannot move for `ticks`
+   * but keeps firing, and then no pinning weapon can pin it again for
+   * `immunityTicks`.
+   */
+  pin?: { ticks: number; immunityTicks: number };
   /**
    * A limited load (#589): `load` shots, then the unit flies home to its
    * headquarters and rearms there for `rearmTicks` before it can fire again.

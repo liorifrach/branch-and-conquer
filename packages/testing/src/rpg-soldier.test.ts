@@ -335,6 +335,8 @@ describe("RPG soldier", () => {
     const TABLE: Record<EntityKind, { auto: boolean; ordered: boolean }> = {
       "tunnel-entrance": { auto: false, ordered: true },
       tank: { auto: true, ordered: true },
+      // A dog is not a vehicle: rockets never hit it (#423).
+      "attack-dog": { auto: false, ordered: false },
       artillery: { auto: true, ordered: true },
       "flak-truck": { auto: true, ordered: true },
       harvester: { auto: true, ordered: true },

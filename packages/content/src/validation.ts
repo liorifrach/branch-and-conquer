@@ -176,6 +176,17 @@ export function validateDefinitions(
         !positive(definition.transport.capacity))
     )
       throw new Error(`Invalid ${kind}.transport`);
+    // A pin (#423): only a weapon that hits ground units can pin, for whole
+    // positive tick counts.
+    if (
+      definition.pin !== undefined &&
+      (definition.category !== "unit" ||
+        definition.damage <= 0 ||
+        !(definition.targets ?? layers).includes("ground") ||
+        !positive(definition.pin.ticks) ||
+        !positive(definition.pin.immunityTicks))
+    )
+      throw new Error(`Invalid ${kind}.pin`);
     const load = definition.munitions;
     if (
       load !== undefined &&
