@@ -201,3 +201,59 @@ test("sets, uses, cancels and clears the infantry and vehicle rally points on th
   expect(near(await produce(page, "soldier", "infantry"), fallback)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test("sets a vehicle rally point from the minimap without moving the camera, and a right click cancels", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await selectHeadquarters(page);
+  const base = await hq(page);
+  const home = tileOf(base);
+  const target = await openTile(page, { x: home.x + 8, y: home.y - 2 }, [
+    tileOf(base.rally),
+  ]);
+  const minimap = page.locator("#minimap");
+  const { width, height } = (await snapshot(page)).map;
+  // The drawing fills the minimap's content box, inside its border.
+  const drawing = await minimap.evaluate((c) => {
+    const r = c.getBoundingClientRect(),
+      css = getComputedStyle(c);
+    return {
+      width:
+        r.width -
+        parseFloat(css.borderLeftWidth) -
+        parseFloat(css.borderRightWidth),
+      height:
+        r.height -
+        parseFloat(css.borderTopWidth) -
+        parseFloat(css.borderBottomWidth),
+    };
+  });
+  const position = {
+    x: ((target.x + 0.5) / width) * drawing.width,
+    y: ((target.y + 0.5) / height) * drawing.height,
+  };
+  const aim = page.locator("#rally-vehicles");
+
+  // A right click on the minimap while aiming cancels and changes nothing.
+  await aim.click();
+  await minimap.click({ button: "right", position });
+  await expect(aim).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("#message")).toHaveText(
+    "Vehicle rally point cancelled.",
+  );
+  const unmoved = await hq(page);
+  expect(unmoved.rally).toEqual(base.rally);
+  expect(unmoved.rallyOverrides).toBeUndefined();
+
+  // A left click sets the point where it lands, and the camera stays put.
+  const camera = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  await aim.click();
+  await minimap.click({ position });
+  await expect(page.locator("#rally-vehicles-state")).toHaveText("Own point");
+  expect(tileOf((await hq(page)).rallyOverrides!.vehicles!)).toEqual(target);
+  const after = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  expect(Math.hypot(after.x - camera.x, after.y - camera.y)).toBeLessThan(4);
+  expect(errors).toEqual([]);
+});
