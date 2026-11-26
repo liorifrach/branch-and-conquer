@@ -29,6 +29,42 @@ const EXISTING_COVERAGE = 0x87c9ef;
 const COVERAGE_DASHES = 32;
 const COVERAGE_DASH_STEP = (Math.PI * 2) / COVERAGE_DASHES;
 
+/** The Observation Tower's reveal ring (#351): amber dots, not a weapon ring. */
+const SIGHT = 0xf5d36b;
+const SIGHT_DOTS = 72;
+
+let drawnSight: { tileX: number; tileY: number; radius: number } | undefined;
+
+/** The reveal ring the last frame's tower preview drew, in world units. */
+export function drawnSightPreview():
+  { tileX: number; tileY: number; radius: number } | undefined {
+  return drawnSight;
+}
+
+/**
+ * Where an Observation Tower would explore once built: a faint disc under a
+ * ring of round dots, unlike the solid weapon-range circle and the dashed
+ * coverage of existing defenses.
+ */
+function drawSightRing(
+  g: Graphics,
+  tileX: number,
+  tileY: number,
+  vision: number,
+): void {
+  const x = (tileX + 0.5) * TILE_PIXELS,
+    y = (tileY + 0.5) * TILE_PIXELS,
+    radius = vision * scale;
+  g.fillStyle(SIGHT, 0.06);
+  g.fillCircle(x, y, radius);
+  g.fillStyle(SIGHT, 0.85);
+  for (let i = 0; i < SIGHT_DOTS; i++) {
+    const a = (i / SIGHT_DOTS) * Math.PI * 2;
+    g.fillCircle(x + Math.cos(a) * radius, y + Math.sin(a) * radius, 2);
+  }
+  drawnSight = { tileX, tileY, radius: vision };
+}
+
 function drawExistingCoverage(g: Graphics, state: GameState): void {
   g.lineStyle(1.5, EXISTING_COVERAGE, 0.68);
   for (const entity of state.entities) {
@@ -66,6 +102,7 @@ export function drawPlacementPreview(
   kind: ConstructibleKind,
   hover: { tileX: number; tileY: number } | undefined,
 ): void {
+  drawnSight = undefined;
   const hq = headquarters(state, 0);
   if (!hq) return;
   drawExistingCoverage(g, state);
@@ -93,6 +130,8 @@ export function drawPlacementPreview(
   if (!hover) return;
   const ok = siteCheck(state, 0, kind, hover.tileX, hover.tileY).ok;
   const color = ok ? VALID : INVALID;
+  if (kind === "observation-tower")
+    drawSightRing(g, hover.tileX, hover.tileY, DEFINITIONS[kind].vision);
   for (const { x, y } of footprintTiles(kind, hover.tileX, hover.tileY)) {
     g.fillStyle(color, 0.28);
     g.fillRect(

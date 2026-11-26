@@ -41,6 +41,8 @@ export function describeOrder(entity: Entity, state?: GameState): string {
       : "Guarding · fires at enemies in range";
   }
   if (entity.kind === "refinery") return "Active · accepts crystal deliveries";
+  if (entity.kind === "observation-tower")
+    return `Watching · reveals ${DEFINITIONS[entity.kind].vision / 1000} tiles around it`;
   if (entity.kind === "headquarters")
     return entity.queue.length
       ? "Production active · Right click ground to set rally"

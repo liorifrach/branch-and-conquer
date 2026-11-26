@@ -6,6 +6,8 @@ import { DEFINITIONS } from "@bac/content";
 function siteHint(kind: ConstructibleKind): string {
   if (kind === "refinery")
     return "Choose explored ground near active crystals. Escape or right click cancels.";
+  if (kind === "observation-tower")
+    return "Choose a site in your territory; the dotted ring shows what it will reveal once built. Escape or right click cancels.";
   return kind === "port"
     ? "Choose a site for the Port on a river bank. Escape or right click cancels."
     : `Choose a site for the ${DEFINITIONS[kind].name} near your headquarters. Escape or right click cancels.`;
