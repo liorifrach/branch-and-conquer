@@ -241,8 +241,9 @@ three extra-map AI-mine repetitions and the nonexecuting 16+16-crowd TODO. Toget
 with the generic victory removed in the first step, this retires 86 old executed
 cases from the 2118-case baseline. Three tiny kind-validation, immutable-table
 and diagnostic-metadata guards are extracted from the larger deleted cases,
-for a net reduction of 83 executed cases. The known 16+16 enclosure limitation is still
-unresolved; deleting its empty TODO is not a bug fix.
+for a net reduction of 83 executed cases. The known 16+16 enclosure limitation was still
+unresolved then; deleting its empty TODO was not a bug fix. #228 later added
+executing 16-unit and 16 + 16 crowd scenarios with its fix.
 
 Removed groups include fixed-winner Tank/aircraft/Helicopter/Iron Dome and
 Heavy Harvester balance trials; a frozen copy of every unit's old statistics;
