@@ -11,6 +11,7 @@ import {
 import { DEFINITIONS, REFINERY_RADIUS_TILES, REPAIR_TICKS } from "@bac/content";
 import {
   controlledVantagePoints,
+  extractorClaim,
   footprintTiles,
   headquarters,
   isBuilding,
@@ -54,6 +55,13 @@ function drawExistingCoverage(g: Graphics, state: GameState): void {
   }
 }
 
+let drawnClaim: number | undefined;
+
+/** The crystal field the last frame's extractor preview ringed (#350). */
+export function drawnExtractorClaim(): number | undefined {
+  return drawnClaim;
+}
+
 /**
  * Placement preview: the build range around the relevant landmarks, the footprint
  * under the pointer (green when legal, red otherwise) and the building's
@@ -66,6 +74,7 @@ export function drawPlacementPreview(
   kind: ConstructibleKind,
   hover: { tileX: number; tileY: number } | undefined,
 ): void {
+  drawnClaim = undefined;
   const hq = headquarters(state, 0);
   if (!hq) return;
   drawExistingCoverage(g, state);
@@ -93,6 +102,23 @@ export function drawPlacementPreview(
   if (!hover) return;
   const ok = siteCheck(state, 0, kind, hover.tileX, hover.tileY).ok;
   const color = ok ? VALID : INVALID;
+  // A Crystal Extractor (#350): ring the field this site would claim.
+  if (kind === "crystal-extractor" && ok) {
+    const claim = extractorClaim(state, 0, hover.tileX, hover.tileY);
+    const field =
+      claim.ok && state.map.deposits.find((d) => d.id === claim.depositId);
+    if (field) {
+      drawnClaim = field.id;
+      g.lineStyle(2.5, VALID, 0.95);
+      g.strokeCircle(field.x * scale, field.y * scale, TILE_PIXELS * 0.9);
+      g.lineBetween(
+        (hover.tileX + 0.5) * TILE_PIXELS,
+        (hover.tileY + 0.5) * TILE_PIXELS,
+        field.x * scale,
+        field.y * scale,
+      );
+    }
+  }
   for (const { x, y } of footprintTiles(kind, hover.tileX, hover.tileY)) {
     g.fillStyle(color, 0.28);
     g.fillRect(

@@ -2,6 +2,7 @@ import { TICKS_PER_SECOND, type Entity, type GameState } from "@bac/shared";
 import {
   carriedCreditValue,
   constructionTotal,
+  extractorField,
   siegeStatus,
 } from "@bac/simulation";
 import { DEFINITIONS, cargoCapacity, OBSTACLE_CLEAR_TICKS } from "@bac/content";
@@ -41,6 +42,12 @@ export function describeOrder(entity: Entity, state?: GameState): string {
       : "Guarding · fires at enemies in range";
   }
   if (entity.kind === "refinery") return "Active · accepts crystal deliveries";
+  if (entity.kind === "crystal-extractor") {
+    const field = state && extractorField(state, entity);
+    return field && field.amount > 0
+      ? `Extracting · ${field.amount.toLocaleString("en-US")} crystals left`
+      : "Depleted · its crystal field is empty";
+  }
   if (entity.kind === "headquarters")
     return entity.queue.length
       ? "Production active · Right click ground to set rally"

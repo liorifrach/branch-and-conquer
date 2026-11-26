@@ -172,3 +172,5 @@ export {
   passesThrough,
 } from "./systems/movement";
 export { FLYER_SPACING } from "./systems/flight";
+
+export { extractorClaim, extractorField } from "./systems/extraction";
