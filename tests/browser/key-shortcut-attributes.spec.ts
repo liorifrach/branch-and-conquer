@@ -6,6 +6,7 @@ const EXPECTED: Record<string, string> = {
   "replay-toggle": "Space",
   home: "H",
   "select-army": "G",
+  "select-idle-combat": "Shift+G",
   "attack-move": "E",
   stop: "X",
   camouflage: "V",
