@@ -9,7 +9,7 @@ export const crystalExtractorDefinition: UnitDefinition = {
   category: "building",
   behavior: "extract",
   health: 400,
-  cost: 600,
+  cost: 500,
   buildTicks: 300,
   speed: 0,
   radius: 450,
@@ -20,6 +20,8 @@ export const crystalExtractorDefinition: UnitDefinition = {
   armor: "structure",
   weapon: null,
   vision: 2500,
-  // 10 crystals every 3 s from a field within 2 tiles.
-  extractor: { amount: 10, intervalTicks: 60, rangeTiles: 2 },
+  // 10 crystals every 2 s from a field within 2 tiles. With its price, on a
+  // far field it out-earns a Heavy Harvester for each credit; beside the
+  // base it does not (see extractor-payback.test.ts).
+  extractor: { amount: 10, intervalTicks: 40, rangeTiles: 2 },
 };

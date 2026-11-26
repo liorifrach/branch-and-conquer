@@ -91,7 +91,7 @@ describe("the Crystal Extractor's definition (#350)", () => {
   it("is a building that mines a field in reach, and refuses rules that make no sense", () => {
     expect(EXTRACTOR.category).toBe("building");
     expect(EXTRACTOR.behavior).toBe("extract");
-    expect(RULES).toEqual({ amount: 10, intervalTicks: 60, rangeTiles: 2 });
+    expect(RULES).toEqual({ amount: 10, intervalTicks: 40, rangeTiles: 2 });
     expect(() => validateDefinitions(DEFINITIONS)).not.toThrow();
     for (const extractor of [
       { amount: 0, intervalTicks: 60, rangeTiles: 2 },
