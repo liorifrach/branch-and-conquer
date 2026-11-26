@@ -126,9 +126,14 @@ export function updateBuildButtons(): void {
     view.started && !view.paused && view.state.outcome === "playing";
   let placing = placingBuilding();
   // #558: choosing a site belongs to its Build button. Once that button is
-  // hidden (the headquarters is no longer the whole selection, or the
-  // building is not available in this mode), placement ends as Escape would.
-  if (placing && (!hasHq || !availableInMode(placing, view.state.mode))) {
+  // hidden (headquarters lost, Buildings tab hidden, or the building is not
+  // available in this mode), placement ends as Escape would.
+  const buildingsTabHidden =
+    document.getElementById("production-group-body-buildings")?.hidden ?? false;
+  if (
+    placing &&
+    (!hasHq || buildingsTabHidden || !availableInMode(placing, view.state.mode))
+  ) {
     cancelPlacement();
     view.message = "Construction cancelled.";
     placing = undefined;
