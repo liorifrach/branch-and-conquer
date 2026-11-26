@@ -5,7 +5,10 @@ import {
   DEFINITIONS,
   POPULATION_LIMIT,
 } from "@bac/content";
-import { countCableCarPassengers } from "@bac/simulation";
+import {
+  countCableCarPassengers,
+  countTransportPassengers,
+} from "@bac/simulation";
 import { crystalIncome } from "../game/crystal-income";
 import { observed, view } from "../game/session";
 import { updateEnemyHqStatus } from "./enemy-hq-status";
@@ -52,7 +55,11 @@ export class MatchPanel {
     $("match-time").textContent = formatMatchTime(state.tick);
     updateEnemyHqStatus(observed());
     updateSurvivalHud(state);
-    const population = units.length + countCableCarPassengers(state, 0);
+    // Riders still count against the limit, as production counts them.
+    const population =
+      units.length +
+      countCableCarPassengers(state, 0) +
+      countTransportPassengers(state, 0);
     $("population").textContent = `${population} / ${POPULATION_LIMIT}`;
     $("army-count").textContent = String(
       units.filter((e) => DEFINITIONS[e.kind].behavior === "combat").length,

@@ -4,6 +4,7 @@ import { drawShieldedSentinel } from "./units/shielded-sentinel";
 import { drawSoldier } from "./units/soldier";
 import { drawAircraft } from "./units/aircraft";
 import { drawUav } from "./units/uav";
+import { drawTroopTransport } from "./units/troop-transport";
 import { drawHarvester } from "./units/harvester";
 import { drawAntiTankDrone } from "./units/anti-tank-drone";
 import { drawTank } from "./units/tank";
@@ -154,6 +155,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     altitude: 64,
     tracer: "rocket",
     damageMarks: true,
+  },
+  "troop-transport": {
+    draw: drawTroopTransport,
+    textureSize: 96,
+    displaySize: 64,
+    selectionRadius: 24,
+    hitRadius: 550,
+    symbol: "▣",
   },
   artillery: {
     draw: drawArtillery,

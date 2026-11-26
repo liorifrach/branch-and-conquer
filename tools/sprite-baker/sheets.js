@@ -270,6 +270,22 @@ export const SHEETS = {
     shadow: 0,
     frames: directions({ procedural: "uav", fit: "footprint", size: 1 }),
   },
+  // The Troop Transport (#392), built in code: an open military jeep with a
+  // team-painted hood. Like the Bulldozer it has a ring and a baked shadow.
+  "troop-transport": {
+    frame: 96,
+    half: 0.7,
+    lookAt: 0.14,
+    teams: true,
+    paint: "Jeep_Paint",
+    ring: 22,
+    shadow: 24,
+    frames: directions({
+      procedural: "troop-transport",
+      fit: "footprint",
+      size: 1,
+    }),
+  },
   // The Harvester's model as the Harvester 3000 Pro Max (#251): larger, with
   // darker armor plating, a stronger team tint and a big drill on the front.
   "heavy-harvester": {
