@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
 // Dragging the battlefield to pan (#557) at both sizes: a middle-button
-// drag moves the camera with the pointer and never selects or orders
-// anything. A pan ends when the pointer leaves the battlefield, and a
-// plain left drag still box-selects.
+// drag, or Alt + a left drag for trackpads, moves the camera with the
+// pointer and never selects or orders anything. A pan ends when the
+// pointer leaves the battlefield, and a plain left drag still box-selects.
 
 const snapshot = (page: Page) =>
   page.evaluate(() => {
@@ -53,6 +53,7 @@ test.beforeEach(async ({ page }) => {
 
 for (const [name, button, alt] of [
   ["a middle-button drag", "middle", false],
+  ["Alt + a left drag", "left", true],
 ] as const)
   test(`${name} pans the camera with the pointer and selects nothing`, async ({
     page,

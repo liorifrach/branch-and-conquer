@@ -103,7 +103,12 @@ export class BattlefieldInput {
   marker: { x: number; y: number; tick: number } | null = null;
   private lastUnitClick: UnitClick | null = null;
   private pointerClient: { x: number; y: number } | undefined;
-  private middlePan: { x: number; y: number } | null = null;
+  /**
+   * A drag that pans the camera: the middle button, or Alt + the primary
+   * button for trackpads (#557). `buttons` is the held-button mask that
+   * keeps it going.
+   */
+  private middlePan: { x: number; y: number; buttons: number } | null = null;
   private readonly placementMatrix =
     new Phaser.GameObjects.Components.TransformMatrix();
   /**
@@ -320,9 +325,10 @@ export class BattlefieldInput {
       const canPan =
         view.inspectingResult ||
         (view.started && !view.paused && view.state.outcome === "playing");
-      if (p.button === 1) {
+      const altDrag = p.button === 0 && (p.event as MouseEvent).altKey;
+      if (p.button === 1 || altDrag) {
         if (!canPan) return;
-        this.middlePan = { x: p.x, y: p.y };
+        this.middlePan = { x: p.x, y: p.y, buttons: altDrag ? 1 : 4 };
         this.scene.game.canvas.style.cursor = "grabbing";
         return;
       }
@@ -338,7 +344,7 @@ export class BattlefieldInput {
     });
     this.scene.input.on("pointermove", (p: Phaser.Input.Pointer) => {
       if (this.middlePan) {
-        if (!(p.buttons & 4)) {
+        if (!(p.buttons & this.middlePan.buttons)) {
           this.stopMiddlePan();
           return;
         }
@@ -346,7 +352,7 @@ export class BattlefieldInput {
           p.x - this.middlePan.x,
           p.y - this.middlePan.y,
         );
-        this.middlePan = { x: p.x, y: p.y };
+        this.middlePan = { ...this.middlePan, x: p.x, y: p.y };
         return;
       }
       const start = this.pointerStart;
@@ -365,7 +371,7 @@ export class BattlefieldInput {
       };
     });
     this.scene.input.on("pointerup", (p: Phaser.Input.Pointer) => {
-      if (p.button === 1 && this.middlePan) {
+      if (this.middlePan && (p.button === 1 || p.button === 0)) {
         this.stopMiddlePan();
         return;
       }
