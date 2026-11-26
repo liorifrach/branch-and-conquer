@@ -112,6 +112,19 @@
   color: #c8d8e4;
   border-color: #5b829688;
 }
+.upgrade-badge {
+  margin-left: auto;
+  margin-right: 6px;
+  padding: 1px 5px;
+  border-radius: 2px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: #ffe399;
+  background: #2f2612e0;
+  border: 1px solid #d4a64499;
+  white-space: nowrap;
+}
 #portrait-placeholder {
   font-size: 24px;
   color: #5d73566b;
@@ -183,6 +196,7 @@
 }
 #place-mine,
 #dig-trench,
+#fill-trench,
 #airstrike,
 #strike-drone,
 #map-scan,
@@ -364,8 +378,8 @@
   font-size: 11px;
   line-height: 1;
 }
-/* Three tiles per row: a category of up to three units (the infantry with the
-   Grenadier) takes one row, so the queue stays inside the panel at 1366x768. */
+/* Three tiles per row. The expanded Infantry category (four units with the
+   RPG Soldier, #556) takes two rows and the queue still fits at 1366x768. */
 .production-group-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -437,6 +451,11 @@
   display: block;
   font-style: normal;
   color: #e0c7a1;
+}
+/* How far the player is from affording the tile (#604). */
+.production-detail .credit-shortfall {
+  display: block;
+  color: #c9b48f;
 }
 .unit-symbol {
   width: 40px;

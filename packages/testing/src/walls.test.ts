@@ -7,6 +7,7 @@ import {
   findPath,
   hashState,
   headquarters,
+  isCoreTile,
   navigable,
   restore,
   serialize,
@@ -228,8 +229,21 @@ describe("defensive walls", () => {
 
   test("an explored wall can take normal damage and be destroyed without firing back", () => {
     const state = field();
-    const wall = spawnEntity(state, "wall", 0, tileCenter(19, 20));
-    const tank = spawnEntity(state, "tank", 1, tileCenter(22, 20));
+    const home = tileOf(headquarters(state, 0)!);
+    const wallX = home.tileX + 4;
+    const wallY = home.tileY;
+    // A legal wall on HQ core territory stays hostile even under Tank pressure.
+    expect(isCoreTile(state, wallX, wallY)).toBe(true);
+    expect(build(state, 0, wallX, wallY)).toEqual({ ok: true });
+    advance(state, BUILD_COOLDOWN_TICKS + 1);
+    const wall = state.entities.find((entity) => entity.kind === "wall")!;
+    expect(wall).toMatchObject({
+      owner: 0,
+      construction: 0,
+      health: WALL.health,
+    });
+    state.explored[1].fill(0);
+    const tank = spawnEntity(state, "tank", 1, tileCenter(wallX + 3, wallY));
     const attack = {
       type: "attack",
       playerId: 1,
@@ -245,9 +259,41 @@ describe("defensive walls", () => {
     expect(wall.health).toBeLessThan(WALL.health);
     expect(wall.health).toBeGreaterThan(0);
     expect(tank.health).toBe(tank.maxHealth);
-    advance(state, 400);
+    expect(walkable(state, wallX, wallY)).toBe(false);
+    for (let tick = 0; tick < 400 && wall.health > 0; tick++) {
+      step(state);
+      expect(wall.owner).toBe(0);
+    }
+    expect(wall.health).toBeLessThanOrEqual(0);
     expect(state.entities.some((entity) => entity.id === wall.id)).toBe(false);
-    expect(walkable(state, 19, 20)).toBe(true);
+    expect(walkable(state, wallX, wallY)).toBe(true);
+    expect(tank.health).toBe(tank.maxHealth);
+  });
+
+  test("a captured wall stays intact and stops being a hostile target", () => {
+    const state = exploreAll(field());
+    const wall = spawnEntity(state, "wall", 0, tileCenter(19, 20));
+    const tank = spawnEntity(state, "tank", 1, tileCenter(22, 20));
+    const attack = {
+      type: "attack",
+      playerId: 1,
+      tick: state.tick,
+      entityIds: [tank.id],
+      targetId: wall.id,
+    } as const;
+    expect(wall.owner).toBe(0);
+    expect(submitCommand(state, attack)).toEqual({ ok: true });
+    for (let tick = 0; tick < 400 && wall.owner === 0; tick++) step(state);
+    expect(wall.owner).toBe(1);
+    expect(state.entities.find((entity) => entity.id === wall.id)).toBe(wall);
+    expect(wall.health).toBeGreaterThan(0);
+    expect(walkable(state, 19, 20)).toBe(false);
+    const healthAfterCapture = wall.health;
+    expect(submitCommand(state, { ...attack, tick: state.tick }).ok).toBe(
+      false,
+    );
+    advance(state, 400);
+    expect(wall.health).toBe(healthAfterCapture);
     expect(tank.health).toBe(tank.maxHealth);
   });
 });
