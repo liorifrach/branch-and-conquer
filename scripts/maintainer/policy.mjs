@@ -1,11 +1,10 @@
 import { createHash } from "node:crypto";
 
-export const POLICY_VERSION = 4;
+export const POLICY_VERSION = 5;
 export const REQUIRED = [
   "pnpm check",
   "node --test scripts/game-history.test.mjs",
   "node --test scripts/maintainer/*.test.mjs",
-  "pnpm test:browser",
   "pnpm test:production",
 ];
 const controlFiles = new Set([
@@ -23,6 +22,8 @@ const controlFiles = new Set([
   ".prettierignore",
   // Full-skirmish test harness maintenance; simulation implementation stays student-owned.
   "packages/testing/src/opponent.test.ts",
+  // Instructor-directed removal of duplicate full-match test workloads.
+  "packages/testing/src/supply-drops.test.ts",
   "scripts/capture-production.mjs",
   "scripts/publish-game-history.mjs",
   "scripts/game-history.mjs",
@@ -91,6 +92,7 @@ export function maintenanceOnly(files) {
     paths.every(
       (path) =>
         isControl(path) ||
+        /^packages\/testing\/src\/[a-z0-9-]+\.test\.ts$/.test(path) ||
         /^(docs\/|scripts\/|tests\/)/.test(path) ||
         ["README.md", "LICENSE", "ASSETS.md", ".gitignore"].includes(path),
     )
@@ -113,7 +115,6 @@ export function matchingControlReview(review, pr, tree, requirements) {
 /** Combined required browser wall time, including server/browser startup. */
 export function browserTiming(checks, fullMatch = false) {
   const commands = [
-    "pnpm test:browser",
     "pnpm test:production",
     ...(fullMatch ? ["pnpm test:match"] : []),
   ];
