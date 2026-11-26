@@ -1,5 +1,5 @@
 import { DEFINITIONS } from "@bac/content";
-import type { EntityKind } from "@bac/shared";
+import type { EntityKind, Layer } from "@bac/shared";
 
 /**
  * How one existing defense's reach is drawn during placement (#176): a ring
@@ -38,13 +38,25 @@ export const AIR_ONLY_COVERAGE: CoverageStyle = Object.freeze({
 });
 
 /**
- * The coverage style for a defense, chosen by what its weapon can hit
- * (`targets`, which defaults to both layers), never by its name, so a later
- * air-only defense gets the same treatment.
+ * The style for a weapon that can hit `targets` (undefined means both
+ * layers). Violet is drawn only for a weapon that can hit the air and not
+ * the ground, so it always promises anti-air protection and nothing else;
+ * every other combination keeps the ground style.
  */
-export function coverageStyle(kind: EntityKind): CoverageStyle {
-  const targets = DEFINITIONS[kind].targets;
-  return targets !== undefined && !targets.includes("ground")
+export function styleForTargets(
+  targets: readonly Layer[] | undefined,
+): CoverageStyle {
+  return targets !== undefined &&
+    targets.includes("air") &&
+    !targets.includes("ground")
     ? AIR_ONLY_COVERAGE
     : GROUND_COVERAGE;
+}
+
+/**
+ * The coverage style for a defense, chosen by what its weapon can hit,
+ * never by its name, so a later air-only defense gets the same treatment.
+ */
+export function coverageStyle(kind: EntityKind): CoverageStyle {
+  return styleForTargets(DEFINITIONS[kind].targets);
 }

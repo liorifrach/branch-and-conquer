@@ -5,6 +5,7 @@ import {
   AIR_ONLY_COVERAGE,
   GROUND_COVERAGE,
   coverageStyle,
+  styleForTargets,
 } from "../../apps/web/src/rendering/coverage-style";
 
 const defenses = (Object.keys(DEFINITIONS) as EntityKind[]).filter(
@@ -21,14 +22,24 @@ test("defenses that can hit the ground keep the blue dashed ring", () => {
     expect(coverageStyle(kind), kind).toBe(GROUND_COVERAGE);
 });
 
-test("every defense is styled by what it can hit, not by its name", () => {
-  for (const kind of defenses) {
-    const targets = DEFINITIONS[kind].targets;
-    const airOnly = targets !== undefined && !targets.includes("ground");
+test("violet means exactly: can hit the air and not the ground", () => {
+  expect(styleForTargets(["air"])).toBe(AIR_ONLY_COVERAGE);
+  expect(styleForTargets(["ground"])).toBe(GROUND_COVERAGE);
+  expect(styleForTargets(["ground", "air"])).toBe(GROUND_COVERAGE);
+  expect(styleForTargets(["air", "ground"])).toBe(GROUND_COVERAGE);
+  // Both layers by default; a weapon that can hit nothing promises no air cover.
+  expect(styleForTargets(undefined)).toBe(GROUND_COVERAGE);
+  expect(styleForTargets([])).toBe(GROUND_COVERAGE);
+});
+
+test("every current defense follows that rule, and only the Iron Dome is violet", () => {
+  for (const kind of defenses)
     expect(coverageStyle(kind), kind).toBe(
-      airOnly ? AIR_ONLY_COVERAGE : GROUND_COVERAGE,
+      styleForTargets(DEFINITIONS[kind].targets),
     );
-  }
+  expect(
+    defenses.filter((kind) => coverageStyle(kind) === AIR_ONLY_COVERAGE),
+  ).toEqual(["iron-dome"]);
 });
 
 test("the two styles differ in both colour and pattern", () => {

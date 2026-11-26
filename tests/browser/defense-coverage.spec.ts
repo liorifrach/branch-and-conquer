@@ -118,8 +118,8 @@ function ringGeometry(
 }
 
 /**
- * Counts pixels that became pale blue inside a thin annulus around the staged
- * turret, relative to a baseline captured before placement. The terrain there
+ * Counts pixels that became pale blue (or violet) inside a thin annulus around
+ * the staged defense, relative to a baseline screenshot. The terrain there
  * already contains blue crystals, so an absolute colour count would be
  * misleading; only the overlay's own contribution is measured. The proposed
  * footprint and range are green/red and never satisfy the blue test.
@@ -171,7 +171,21 @@ async function addedCoveragePixels(
           )
             continue;
           const i = (y * after.width + x) * 4;
-          if (blue(after.pixels, i) && !blue(before.pixels, i)) count++;
+          if (!blue(after.pixels, i)) continue;
+          // Count only what the overlay itself paints: skip pixels within
+          // 2 px of a matching pixel already in the baseline, where a ring
+          // crosses an existing line of that colour (such as the light-blue
+          // territory outline drawn during placement) and blends with it.
+          let existing = false;
+          for (let dy = -2; dy <= 2 && !existing; dy++)
+            for (let dx = -2; dx <= 2 && !existing; dx++) {
+              const nx = x + dx,
+                ny = y + dy;
+              if (nx < 0 || ny < 0 || nx >= after.width || ny >= after.height)
+                continue;
+              existing = blue(before.pixels, (ny * after.width + nx) * 4);
+            }
+          if (!existing) count++;
         }
       }
       return count;
@@ -229,6 +243,8 @@ test("existing defense coverage appears, updates and leaves with placement", asy
   const build = page.getByRole("button", { name: /Build Sniper Tower/ });
   const hq = await screenPoint(page, 1);
   await page.mouse.click(hq.x, hq.y);
+  // Build buttons live in the headquarters' Buildings tab.
+  await page.locator("#production-group-toggle-buildings").click();
   await build.click();
   await page.mouse.move(site.x, site.y);
   await expect(page.locator("#message")).toHaveText(
@@ -305,20 +321,23 @@ test("an air-only Iron Dome's coverage is drawn in its own style, not as ground 
     MatchLoop.prototype.advance = () => true;
   });
 
+  // Staged unfinished: an unfinished defense draws no ring, so the baseline
+  // below can be taken during placement. It then already holds everything
+  // else placement draws (such as the territory outline, which is light
+  // blue), and only the dome's own ring is measured.
   const domeId = await stageDefense(page, "iron-dome");
+  await patchTurret(page, domeId, { construction: 1 });
   await settle(page);
   const [centre, zoomLevel] = await Promise.all([
     screenPoint(page, domeId),
     zoom(page),
   ]);
   const ring = { range: IRON_DOME_RANGE };
-  const baseline = await page.screenshot({
-    clip: ringGeometry(centre, zoomLevel, IRON_DOME_RANGE).clip,
-  });
 
   // Place a Turret (a ground defense) while the dome is the only defense.
   const hq = await screenPoint(page, 1);
   await page.mouse.click(hq.x, hq.y);
+  await page.locator("#production-group-toggle-buildings").click();
   const build = page.getByRole("button", { name: /Build Turret/ });
   await build.click();
   const site = {
@@ -333,6 +352,11 @@ test("an air-only Iron Dome's coverage is drawn in its own style, not as ground 
   await expect(page.locator("#message")).toHaveText(
     "Left click to build the Turret.",
   );
+  await settle(page);
+  const baseline = await page.screenshot({
+    clip: ringGeometry(centre, zoomLevel, IRON_DOME_RANGE).clip,
+  });
+  await patchTurret(page, domeId, { construction: 0 });
   await settle(page);
   expect(
     await addedCoveragePixels(page, baseline, centre, zoomLevel, {
