@@ -17,7 +17,7 @@ import {
   isUnitKind,
   producerKindOf,
 } from "@bac/content";
-import { validateRally } from "./rally";
+import { validateClearRally, validateRally } from "./rally";
 import { isProducer, queuedUnits } from "./producers";
 import { availableCredits } from "./available-credits";
 import { productionPrice } from "../production-price";
@@ -81,7 +81,8 @@ export function validateCommand(
     build: ["buildingKind", "tileX", "tileY"],
     "cancel-build": ["buildingId"],
     repair: ["buildingId"],
-    "set-rally": ["headquartersId", "destination"],
+    "set-rally": ["headquartersId", "destination", "category"],
+    "clear-rally": ["headquartersId", "category"],
     move: ["entityIds", "destination", "queued"],
     "attack-move": ["entityIds", "destination", "queued"],
     patrol: ["entityIds", "destination"],
@@ -163,6 +164,7 @@ export function validateCommand(
   if (c.type === "base-blast")
     return baseBlastAvailability(state, c.playerId, c.headquartersId);
   if (c.type === "set-rally") return validateRally(state, c);
+  if (c.type === "clear-rally") return validateClearRally(state, c);
   if (c.type === "build")
     return placementCheck(state, c.playerId, c.buildingKind, c.tileX, c.tileY);
   if (c.type === "cancel-build")

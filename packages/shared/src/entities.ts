@@ -273,6 +273,11 @@ export interface Entity extends Point {
   harvestProgress: number;
   queue: Production[];
   rally: Point;
+  /**
+   * Per-category rally points (#544) that override `rally` for the units of
+   * that category. Present only on a headquarters with at least one set.
+   */
+  rallyOverrides?: Partial<Record<RallyCategory, Point>>;
   /** Construction ticks left; a building is inactive until this reaches 0. */
   construction: number;
   /**

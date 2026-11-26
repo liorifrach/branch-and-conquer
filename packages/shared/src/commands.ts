@@ -1,5 +1,10 @@
 import type { PlayerId, Point } from "./world";
-import type { ConstructibleKind, UnitKind, UnitUpgradeKind } from "./entities";
+import type {
+  ConstructibleKind,
+  RallyCategory,
+  UnitKind,
+  UnitUpgradeKind,
+} from "./entities";
 import type { TunnelTile } from "./tunnels";
 import type { CableCarStation, UpgradeKind } from "./state";
 
@@ -113,6 +118,14 @@ export type GameCommand =
       type: "set-rally";
       headquartersId: number;
       destination: Point;
+      /** Set only this category's rally point (#544), not the default. */
+      category?: RallyCategory;
+    })
+  | (CommandBase & {
+      /** Drops a category's rally point (#544): it uses the default again. */
+      type: "clear-rally";
+      headquartersId: number;
+      category: RallyCategory;
     });
 
 export type CommandResult = { ok: true } | { ok: false; reason: string };
