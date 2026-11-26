@@ -5,7 +5,7 @@ import {
   canAttack,
   DEFINITIONS,
   POPULATION_LIMIT,
-  producerKindOf,
+  producerSupports,
   QUEUE_LIMIT,
 } from "@bac/content";
 import { escortTarget } from "../entities";
@@ -97,7 +97,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     }
     if (!availableInMode(command.kind, state.mode)) return;
     const def = DEFINITIONS[command.kind];
-    if (producerKindOf(command.kind) !== hq.kind) return;
+    if (!producerSupports(command.kind, hq.kind, state.mode)) return;
     const population = state.entities.filter(
       (e) => e.owner === command.playerId && isUnit(e),
     ).length;

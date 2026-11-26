@@ -449,6 +449,12 @@
 .production-group[data-group="ships"] .production-group-toggle {
   grid-column: 1 / -1;
 }
+.production-groups[data-producer="naval-port"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.production-groups[data-producer="naval-port"] .production-group-toggle {
+  grid-column: auto;
+}
 .production-group-toggle:hover {
   border-color: #84b56d;
   background: linear-gradient(180deg, #354132 0%, #222a20 100%);

@@ -12,7 +12,7 @@ import { move, occupiedTiles } from "./movement";
 import { carriedCreditValue } from "./harvesting";
 
 type HarvestOrder = Extract<Order, { type: "harvest" | "return-cargo" }>;
-type Depot = Entity & { kind: "headquarters" | "refinery" };
+type Depot = Entity & { kind: "headquarters" | "refinery" | "port" };
 
 function canDeliver(point: Point, depot: Depot): boolean {
   const dx = Math.abs(point.x - depot.x);
@@ -84,6 +84,7 @@ export function deliverCargo(
   const depots = state.entities.filter(
     (candidate): candidate is Depot =>
       (candidate.kind === "headquarters" ||
+        (state.mode === "naval" && candidate.kind === "port") ||
         (order.type === "harvest" && candidate.kind === "refinery")) &&
       candidate.owner === entity.owner &&
       candidate.health > 0 &&

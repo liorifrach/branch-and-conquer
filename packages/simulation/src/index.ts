@@ -172,3 +172,4 @@ export {
   passesThrough,
 } from "./systems/movement";
 export { FLYER_SPACING } from "./systems/flight";
+export { canUnload } from "./systems/passengers";

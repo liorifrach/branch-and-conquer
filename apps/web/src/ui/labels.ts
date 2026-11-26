@@ -4,7 +4,13 @@ import {
   constructionTotal,
   siegeStatus,
 } from "@bac/simulation";
-import { DEFINITIONS, cargoCapacity, OBSTACLE_CLEAR_TICKS } from "@bac/content";
+import {
+  DEFINITIONS,
+  cargoCapacity,
+  OBSTACLE_CLEAR_TICKS,
+  transportAvailableInMode,
+  domainOf,
+} from "@bac/content";
 const SIEGE_LABELS = {
   firing: "Engaging enemy",
   "needs-spotter": "Holding fire · needs a spotter",
@@ -32,7 +38,15 @@ export function describeOrder(entity: Entity, state?: GameState): string {
   if (entity.kind === "wall") return "Passive barrier · blocks ground units";
   if (entity.uav) return describeUav(entity, state);
   const seats = DEFINITIONS[entity.kind].transport?.capacity;
-  if (seats) return describeTransport(entity, seats);
+  if (seats && transportAvailableInMode(entity.kind, state?.mode)) {
+    if (domainOf(entity.kind) === "water")
+      return entity.owner === 0
+        ? `Sentinels aboard ${entity.passengers?.length ?? 0}/${seats} · Unload near shore`
+        : "Enemy vessel · Passengers concealed";
+    return describeTransport(entity, seats);
+  }
+  if (entity.kind === "port" && state?.mode === "naval")
+    return "Naval base · Trains Harvesters and accepts crystals";
   if (DEFINITIONS[entity.kind].behavior === "defense") {
     const { targets } = DEFINITIONS[entity.kind];
     // An air-only battery never fires at the ground, so it says what it hits.

@@ -300,7 +300,7 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
       kind === "refinery"
         ? note
         : kind === "port"
-          ? "Build it on open ground that touches water, a river bank in your territory connected to your headquarters and on ground you have explored. It trains ships, which sail only on water and under bridges, and only on the water joined to the Port: a ship cannot leave its lake or canal, and the placement hint says how many water tiles its ships can reach."
+          ? "Build it on explored, owned ground touching water. Normally the ground must connect to headquarters. In Naval Warfare, Sentinels can secure a disconnected island coast; its Port also trains Harvesters and receives their crystals. Ships sail only on the water joined to the Port, and the placement hint shows that water's size."
           : `Build it on open ground in your territory connected to your headquarters, keeping ${HEADQUARTERS_CLEARANCE_TILES} tiles clear around the headquarters so units can leave it.`;
   }
 

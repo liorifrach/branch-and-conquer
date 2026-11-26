@@ -1,6 +1,11 @@
 import Phaser from "phaser";
 import { TILE, type Point } from "@bac/shared";
-import { canAttack, DEFINITIONS, isHarvester } from "@bac/content";
+import {
+  canAttack,
+  DEFINITIONS,
+  isHarvester,
+  transportAvailableInMode,
+} from "@bac/content";
 import { distance, isBuilding, isClearableTile, isUnit } from "@bac/simulation";
 import {
   buildFromShortcut,
@@ -680,7 +685,7 @@ export class BattlefieldInput {
       start.button === 2 &&
       !view.attackMode &&
       target?.owner === 0 &&
-      DEFINITIONS[target.kind].transport &&
+      transportAvailableInMode(target.kind, view.state.mode) &&
       units.some((e) => e.kind === "soldier")
     ) {
       issue({
