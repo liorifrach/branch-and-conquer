@@ -64,6 +64,8 @@ export function rulesetId(
   // Verdant Divide when the catalog or art for another map changes.
   contentText ??= JSON.stringify(content, (key, value: unknown) => {
     switch (key) {
+      case "OPENINGS":
+      case "OPENING_BUDGET":
       case "BATTLEFIELDS":
       case "DEFAULT_BATTLEFIELD":
       case "COPPER_MESA":
@@ -143,8 +145,12 @@ export function parseRecords(raw: unknown): MatchRecord[] {
 
 /** The record of a finished match, read from its final state. */
 export function recordOf(state: GameState): MatchRecord | undefined {
-  // Survival matches are not skirmish records (issue #230).
-  if (state.outcome === "playing" || state.mode === "survival")
+  // Each mode has different victory pacing. Only ordinary skirmishes share records.
+  if (
+    state.outcome === "playing" ||
+    state.mode === "survival" ||
+    state.mode === "naval"
+  )
     return undefined;
   const side = ({ gathered, produced, lost }: SideRecord) => ({
     gathered,
@@ -154,7 +160,11 @@ export function recordOf(state: GameState): MatchRecord | undefined {
   return {
     outcome: state.outcome,
     tick: state.tick,
-    ruleset: rulesetId(state.map),
+    ruleset:
+      rulesetId(state.map) +
+      (state.opening && state.opening !== "standard"
+        ? `:opening-${state.opening}-${fingerprint(JSON.stringify(content.OPENINGS[state.opening]))}`
+        : ""),
     you: side(state.players[0]),
     red: side(state.players[1]),
   };

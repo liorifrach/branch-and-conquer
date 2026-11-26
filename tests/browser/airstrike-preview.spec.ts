@@ -167,7 +167,7 @@ async function minZoom(page: Page) {
 
 /**
  * Zooms out with native wheel steps until the camera's fit-to-map zoom limit,
- * one step at a time: each step must reach the exact expected zoom (0.9 times
+ * one step at a time: each step must reach the exact expected zoom (the wheel factor times
  * the previous one, clamped to the limit) before the next is sent, and no step
  * is sent once the limit is reached.
  */

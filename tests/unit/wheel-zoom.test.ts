@@ -88,20 +88,43 @@ describe("sideways scroll", () => {
 });
 
 describe("applying a wheel event to the camera", () => {
-  const camera = () => ({ zoomBy: vi.fn(), panBy: vi.fn() });
+  const camera = () => ({ zoomBy: vi.fn(), panByScreenDelta: vi.fn() });
 
   it("zooms around the center of the view, not the pointer", () => {
     const c = camera();
     applyWheel(c, wheel(100));
     expect(c.zoomBy).toHaveBeenCalledTimes(1);
     expect(c.zoomBy).toHaveBeenCalledWith(wheelZoomFactor(wheel(100)));
-    expect(c.panBy).not.toHaveBeenCalled();
+    expect(c.panByScreenDelta).not.toHaveBeenCalled();
   });
 
   it("moves the view sideways for a sideways scroll, without zooming", () => {
     const c = camera();
     applyWheel(c, wheel(5, 90));
-    expect(c.panBy).toHaveBeenCalledWith(wheelPanPixels(wheel(5, 90)));
+    expect(c.panByScreenDelta).toHaveBeenCalledWith(
+      -wheelPanPixels(wheel(5, 90)),
+      0,
+    );
     expect(c.zoomBy).not.toHaveBeenCalled();
+  });
+
+  it("zooms a pinch proportionally around the pointer even with sideways drift", () => {
+    const c = camera();
+    const pointer = { x: 160, y: 120 };
+    applyWheel(c, wheel(-5, 12), pointer);
+    applyWheel(c, wheel(5, 12), pointer);
+    expect(c.zoomBy).toHaveBeenNthCalledWith(1, Math.sqrt(1.1), pointer);
+    expect(c.zoomBy).toHaveBeenNthCalledWith(2, Math.sqrt(0.9), pointer);
+    expect(c.panByScreenDelta).not.toHaveBeenCalled();
+  });
+
+  it("caps large pinches and ignores pinches without a usable vertical delta", () => {
+    const c = camera();
+    const pointer = { x: 160, y: 120 };
+    applyWheel(c, wheel(-100), pointer);
+    applyWheel(c, wheel(0, 20), pointer);
+    applyWheel(c, wheel(Number.NaN), pointer);
+    expect(c.zoomBy).toHaveBeenCalledExactlyOnceWith(1.1, pointer);
+    expect(c.panByScreenDelta).not.toHaveBeenCalled();
   });
 });

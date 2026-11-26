@@ -51,8 +51,6 @@ test("horizontal wheel scrolling stops at both map edges when zoomed in", async 
     .toBeGreaterThan(startScale);
 
   const { scale } = await transform(page);
-  const zoom = scale / 0.04; // One 1000-unit tile is 40 px at zoom 1.
-  const edgePadding = 16 * zoom;
   const mapWidth = await page.evaluate(
     () => window.__BAC__!.snapshot().state.map.width * 1000,
   );
@@ -60,39 +58,39 @@ test("horizontal wheel scrolling stops at both map edges when zoomed in", async 
   const mini = (await minimap.boundingBox())!;
 
   const edges = [
-    { direction: -1, mapEdgeX: 0, canvasEdgeX: canvas.x, minimapX: 2 },
+    { direction: -1, mapEdgeX: 0, canvasEdgeX: canvas.x, minimapX: 10 },
     {
       direction: 1,
       mapEdgeX: mapWidth,
       canvasEdgeX: canvas.x + canvas.width,
-      minimapX: mini.width - 2,
+      minimapX: mini.width - 10,
     },
   ];
   for (const { direction, mapEdgeX, canvasEdgeX, minimapX } of edges) {
-    const visiblePadding = async () => {
+    const edgeOffset = async () => {
       const { origin, world, scale } = await transform(page);
       const mapEdge = origin.x + (mapEdgeX - world.x) * scale;
       return direction * (canvasEdgeX - mapEdge);
     };
     await minimap.click({ position: { x: minimapX, y: mini.height / 2 } });
     await page.mouse.move(middle.x, middle.y);
-    await expect.poll(visiblePadding).toBeCloseTo(edgePadding, 0);
+    await expect.poll(edgeOffset).toBeCloseTo(0, 0);
 
     await page.mouse.wheel(-direction * 80, 0);
-    await expect.poll(visiblePadding).toBeCloseTo(edgePadding - 40, 0);
+    await expect.poll(edgeOffset).toBeCloseTo(-40, 0);
 
     // Reach the edge, then keep scrolling outward.
     for (let i = 0; i < 4; i++) await page.mouse.wheel(direction * 80, 0);
-    await expect.poll(visiblePadding).toBeCloseTo(edgePadding, 0);
+    await expect.poll(edgeOffset).toBeCloseTo(0, 0);
     expect((await transform(page)).scale).toBeCloseTo(scale, 7);
 
     // A single inward step moves the view immediately after the overscroll.
     await page.mouse.wheel(-direction * 80, 0);
-    await expect.poll(visiblePadding).toBeCloseTo(edgePadding - 40, 0);
+    await expect.poll(edgeOffset).toBeCloseTo(-40, 0);
   }
 });
 
-test("clock stays in the header and wheel zoom follows the mouse across the battlefield", async ({
+test("clock stays in the header and wheel zoom stays centered across the battlefield", async ({
   page,
 }, info) => {
   test.setTimeout(120000);
@@ -179,7 +177,9 @@ test("clock stays in the header and wheel zoom follows the mouse across the batt
   expect((await worldAt(page, middle)).x).toBeGreaterThan(centerBefore.x);
 
   // A corner is reachable through the minimap at close zoom; H still returns home.
-  await minimap.click({ position: { x: mini.width - 2, y: mini.height - 2 } });
+  await minimap.click({
+    position: { x: mini.width - 10, y: mini.height - 10 },
+  });
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   const cornerTransform = await transform(page);
   const map = await page.evaluate(() => window.__BAC__!.snapshot().state.map);
@@ -207,6 +207,7 @@ test("clock stays in the header and wheel zoom follows the mouse across the batt
   // Zooming out at the left camera bound may move the world under the mouse.
   // The wheel handler must update the preview and the native click together.
   await page.mouse.click(home.x, home.y);
+  await page.locator("#production-group-toggle-buildings").click();
   await page.locator("#build-turret").click();
   const beforePlacement = await transform(page);
   // Tile (13, 39): open ground 5 tiles east of the blue headquarters (8, 37)
