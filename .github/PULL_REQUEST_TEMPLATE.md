@@ -12,7 +12,7 @@ Describe important decisions, affected systems and shared contracts, and depende
 
 List the checks you ran and their results. Include relevant scenarios, gameplay observations, screenshots, or measurements. State any validation you could not complete.
 
-For changes affecting the UI (directly or via new units, buildings, abilities, upgrades, resources, or modes): confirm compliance with `docs/ui-design-system.md` (existing tokens/components, no actions under HQ, scroll-free desktop layout), verify at `1366×768` and `1920×1080`, and attach screenshots for visible changes.
+For changes affecting the UI (directly or via new units, buildings, abilities, upgrades, resources, or modes): note alignment with `docs/ui-design-system.md` where applicable, verify at `1366×768` and `1920×1080`, and attach screenshots for visible changes.
 
 ## AI-generated code review
 
