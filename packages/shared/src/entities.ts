@@ -24,7 +24,8 @@ export type EntityKind =
   | "gunboat"
   | "iron-dome"
   | "refinery"
-  | "uav";
+  | "uav"
+  | "troop-transport";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind =
@@ -72,7 +73,13 @@ export interface UnitDefinition {
   category: "unit" | "building";
   /** `defense` fires at enemies in range and never moves. */
   behavior:
-    "combat" | "harvest" | "stationary" | "defense" | "clear" | "intercept";
+    | "combat"
+    | "harvest"
+    | "stationary"
+    | "defense"
+    | "clear"
+    | "intercept"
+    | "transport";
   health: number;
   cost: number;
   buildTicks: number;
@@ -103,6 +110,12 @@ export interface UnitDefinition {
   highAltitude?: boolean;
   /** Its weapon can reach a `highAltitude` flyer. Needs `air` in `targets`. */
   reachesHighAltitude?: boolean;
+  /**
+   * Carries other units (#392): up to `capacity` Sentinels aboard, loaded and
+   * unloaded by explicit commands. Only a unit with the transport behavior
+   * may set it.
+   */
+  transport?: { capacity: number };
   /**
    * A limited load (#589): `load` shots, then the unit flies home to its
    * headquarters and rearms there for `rearmTicks` before it can fire again.
@@ -167,6 +180,7 @@ export type Order =
   | { type: "idle" }
   | { type: "hold-position" }
   | { type: "enter-tunnel"; entranceId: number }
+  | { type: "board-transport"; transportId: number }
   | { type: "move" | "attack-move"; destination: Point }
   | { type: "patrol"; origin: Point; destination: Point; returning: boolean }
   | { type: "attack"; targetId: number }
@@ -271,6 +285,13 @@ export interface Entity extends Point {
    */
   /** Present only on a UAV (#589). */
   uav?: UavState;
+  /**
+   * The Sentinels aboard a Troop Transport (#392), in boarding order. They
+   * are not in `state.entities` while aboard: they keep their stable id,
+   * owner and health, and cannot be ordered or targeted until unloaded.
+   * Present only on a transport, once it has carried someone.
+   */
+  passengers?: Entity[];
   camouflagedUntil: number;
   /** Ticks this Sentinel has stood idle beside a forest, gathering camouflage. */
   camouflageProgress: number;

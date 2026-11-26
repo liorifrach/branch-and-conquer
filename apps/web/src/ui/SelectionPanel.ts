@@ -21,6 +21,7 @@ import { updateUnitUpgradeButtons } from "./unit-upgrade-button";
 import { updateBaseBlastButton } from "./base-blast-button";
 import { updateReturnCargoButton } from "./return-cargo-button";
 import { updateRearmButton } from "./rearm-button";
+import { updateUnloadButton } from "./unload-button";
 import { updateCamouflageButton } from "./camouflage-button";
 import { updateClearObstacleButton } from "./clear-obstacle-button";
 import { placingBuilding } from "../input/building";
@@ -261,6 +262,7 @@ export class SelectionPanel {
     updateUnitUpgradeButtons(selected);
     updateReturnCargoButton(selected);
     updateRearmButton(selected);
+    updateUnloadButton(selected);
     updateCamouflageButton(selected);
     updateClearObstacleButton(selected);
     $("portrait").hidden = !first;

@@ -35,6 +35,7 @@ import { restoreTunnels } from "./tunnels/snapshots";
 import { restoreResearch } from "./research";
 import { restoreUnitUpgrades } from "./commands/unit-upgrade";
 import { restoreCableCar } from "./systems/cable-car";
+import { restoreTransports } from "./systems/passengers";
 import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
 import { restoreScan } from "./scan";
@@ -326,7 +327,13 @@ export function restore(snapshot: string): GameState {
     (mine) => !inVantageBuildRadius(state, mine.tileX, mine.tileY),
   );
   restoreCableCar(state);
-  const passengers = state.cableCar?.journey?.passengers ?? [];
+  restoreTransports(state);
+  // Riders of the cable car and Sentinels aboard a transport are entities
+  // too: they get the same checks as everything on the field.
+  const passengers = [
+    ...(state.cableCar?.journey?.passengers ?? []),
+    ...state.entities.flatMap((e) => e.passengers ?? []),
+  ];
   // Version 1 snapshots made before building placement lack construction state.
   for (const entity of [...state.entities, ...passengers]) {
     if (

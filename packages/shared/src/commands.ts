@@ -64,6 +64,14 @@ export type GameCommand =
       tileY: number;
     })
   | (CommandBase & { type: "return-cargo"; harvesterId: number })
+  /** Sends Sentinels to board a Troop Transport (#392). */
+  | (CommandBase & {
+      type: "board";
+      entityIds: number[];
+      transportId: number;
+    })
+  /** Puts every Sentinel aboard a Troop Transport back on the field (#392). */
+  | (CommandBase & { type: "unload"; entityIds: number[] })
   /** Sends UAVs home to rearm before their munitions run out (#589). */
   | (CommandBase & { type: "rearm"; entityIds: number[] })
   | (CommandBase & { type: "stop"; entityIds: number[] })

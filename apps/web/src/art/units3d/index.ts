@@ -20,6 +20,8 @@ import helicopter0 from "./attack-helicopter-0.png";
 import helicopter1 from "./attack-helicopter-1.png";
 import uav0 from "./uav-0.png";
 import uav1 from "./uav-1.png";
+import troopTransport0 from "./troop-transport-0.png";
+import troopTransport1 from "./troop-transport-1.png";
 import tank1 from "./tank-1.png";
 import medic0 from "./medic-0.png";
 import medic1 from "./medic-1.png";
@@ -123,6 +125,17 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     displaySize: 88,
     origin: { x: 0.5, y: 0.725 },
     height: 44,
+  },
+  // The Troop Transport (#392): a ground jeep, drawn like the other vehicles.
+  "troop-transport": {
+    urls: { 0: troopTransport0, 1: troopTransport1 },
+    frame: 96,
+    directional: true,
+    standing: false,
+    displaySize: 84,
+    origin: { x: 0.5, y: 0.557 },
+    height: 22,
+    silhouette: true,
   },
   "shielded-sentinel": {
     urls: { 0: shieldedSentinel0, 1: shieldedSentinel1 },

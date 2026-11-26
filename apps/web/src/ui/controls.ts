@@ -29,6 +29,7 @@ import { bindProductionGroups } from "./production-buttons";
 import { bindProductionDetail } from "./production-detail";
 import { bindReturnCargoButton } from "./return-cargo-button";
 import { bindRearmButton } from "./rearm-button";
+import { bindUnloadButton } from "./unload-button";
 import { bindCamouflageButton } from "./camouflage-button";
 import { bindClearObstacleButton } from "./clear-obstacle-button";
 import { bindResultInspection } from "./result-screen";
@@ -116,6 +117,7 @@ export function bindControls(battle: BattleScene): void {
   bindUnitUpgradeButtons();
   bindReturnCargoButton();
   bindRearmButton();
+  bindUnloadButton();
   bindCamouflageButton();
   bindBaseBlastButton();
   bindClearObstacleButton();

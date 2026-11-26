@@ -1199,11 +1199,110 @@ export function buildUav() {
   return uav;
 }
 
+/**
+ * The Troop Transport (#392): an open-topped military jeep. A team-painted
+ * body and hood with a dark chassis, four wheels with a spare on the back, a
+ * windshield and a roll bar behind the cab, and an open bed with two benches
+ * for the four Sentinels. Front is +Z; about 1 unit long.
+ */
+export function buildTroopTransport() {
+  const paint = material("Jeep_Paint", 0x4a7d9a, { roughness: 0.45 });
+  const olive = material("Jeep_Olive", 0x5f6b45, { roughness: 0.7 });
+  const dark = material("Jeep_Dark", 0x232a2c, { roughness: 0.75 });
+  const rubber = material("Jeep_Rubber", 0x14181a, { roughness: 0.9 });
+  const steel = material("Jeep_Steel", 0x8d979a, {
+    roughness: 0.4,
+    metalness: 0.5,
+  });
+  const glass = material("Jeep_Glass", 0x8fc4d6, {
+    roughness: 0.08,
+    metalness: 0.2,
+    transparent: true,
+    opacity: 0.7,
+  });
+  const jeep = new THREE.Group();
+  const add = (mesh, x = 0, y = 0, z = 0) => {
+    mesh.position.set(x, y, z);
+    jeep.add(mesh);
+    return mesh;
+  };
+  const box = (w, h, d, mat, x, y, z) =>
+    add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat), x, y, z);
+
+  // Chassis and floor.
+  box(0.4, 0.04, 0.86, dark, 0, 0.09, 0);
+  // Hood and front fenders in team paint, with a dark grille.
+  box(0.34, 0.1, 0.3, paint, 0, 0.17, 0.28);
+  box(0.4, 0.035, 0.22, paint, 0, 0.23, 0.3);
+  box(0.3, 0.07, 0.015, dark, 0, 0.17, 0.44);
+  // Cab sides and the open bed's side walls, olive.
+  for (const side of [-1, 1]) {
+    box(0.025, 0.1, 0.62, olive, side * 0.2, 0.18, -0.12);
+    box(0.025, 0.13, 0.17, olive, side * 0.2, 0.195, 0.1);
+  }
+  box(0.4, 0.1, 0.025, olive, 0, 0.18, -0.43);
+  // Windshield, tilted back, with a dark frame.
+  const shield = box(0.34, 0.1, 0.012, glass, 0, 0.3, 0.14);
+  shield.rotation.x = -0.35;
+  box(0.36, 0.014, 0.02, dark, 0, 0.35, 0.125);
+  // Two benches for four Sentinels, facing in.
+  for (const z of [-0.05, -0.28])
+    for (const side of [-1, 1])
+      box(0.07, 0.06, 0.18, dark, side * 0.13, 0.15, z);
+  // Roll bar behind the cab.
+  for (const side of [-1, 1])
+    box(0.014, 0.17, 0.014, steel, side * 0.17, 0.27, 0.0);
+  box(0.36, 0.014, 0.014, steel, 0, 0.355, 0.0);
+  // Team stripe across the hood.
+  box(0.1, 0.004, 0.3, olive, 0, 0.2515, 0.3);
+  // Wheels and a spare on the tailgate.
+  for (const side of [-1, 1])
+    for (const z of [0.28, -0.27]) {
+      const wheel = add(
+        new THREE.Mesh(
+          new THREE.CylinderGeometry(0.075, 0.075, 0.06, 22),
+          rubber,
+        ),
+        side * 0.235,
+        0.075,
+        z,
+      );
+      wheel.rotation.z = Math.PI / 2;
+      const hub = add(
+        new THREE.Mesh(
+          new THREE.CylinderGeometry(0.035, 0.035, 0.064, 14),
+          steel,
+        ),
+        side * 0.236,
+        0.075,
+        z,
+      );
+      hub.rotation.z = Math.PI / 2;
+    }
+  const spare = add(
+    new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 20), rubber),
+    0,
+    0.2,
+    -0.47,
+  );
+  spare.rotation.x = Math.PI / 2;
+  // Headlights.
+  for (const side of [-1, 1])
+    add(
+      new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 8), steel),
+      side * 0.12,
+      0.2,
+      0.445,
+    );
+  return jeep;
+}
+
 export const PROCEDURAL = {
   drone: buildDrone,
   recon: buildRecon,
   bulldozer: buildBulldozer,
   uav: buildUav,
+  "troop-transport": buildTroopTransport,
   "pine-0": () => buildConifer(101, 1.38, 0.52),
   "pine-1": () => buildConifer(207, 1.24, 0.55),
   "pine-2": () => buildConifer(313, 1.48, 0.48),
