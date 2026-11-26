@@ -67,6 +67,8 @@ test("builds a Storm Beacon, shows both players its clock and calls a storm", as
   // Build through the headquarters' Build button.
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
+  // Buildings are listed in the production panel's Buildings tab.
+  await page.locator("#production-group-toggle-buildings").click();
   await page.getByRole("button", { name: /Build Storm Beacon/ }).click();
   const { tileX, tileY } = beaconSite(await state(page));
   const site = await tilePoint(page, tileX, tileY);
