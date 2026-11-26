@@ -39,7 +39,8 @@ describe("UI design system standards", () => {
       const has3d =
         units3d.includes(`"${kind}"`) || units3d.includes(`${kind}:`);
       const has2d =
-        presentation.includes(`"${kind}":`) || presentation.includes(`${kind}:`);
+        presentation.includes(`"${kind}":`) ||
+        presentation.includes(`${kind}:`);
       expect(
         has3d || has2d,
         `missing portrait/sprite entry for "${kind}" in units3d/index.ts or presentation.ts`,
