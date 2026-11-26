@@ -8,6 +8,7 @@ import {
 } from "../../packages/simulation/src/index";
 import {
   BUILD_SHORTCUTS,
+  CAMOUFLAGE_SHORTCUT,
   CLEAR_OBSTACLE_SHORTCUT,
   KeyPressGuard,
   PRODUCTION_SHORTCUTS,
@@ -38,6 +39,7 @@ function key(
     ctrlKey: false,
     metaKey: false,
     altKey: false,
+    shiftKey: false,
     target,
     ...rest,
   };
@@ -59,6 +61,17 @@ function running() {
 }
 
 describe("shortcut keys", () => {
+  test("V camouflages selected Sentinels (#321), with the usual key rules", () => {
+    expect(CAMOUFLAGE_SHORTCUT).toBe("V");
+    expect(shortcutAction(key("KeyV"))).toEqual({ type: "camouflage" });
+    expect(shortcutAction(key("KeyV", { ctrlKey: true }))).toBeNull();
+    expect(shortcutAction(key("KeyV", { insideTextEntry: true }))).toBeNull();
+    // V is not taken by any other shortcut.
+    expect(Object.values(PRODUCTION_SHORTCUTS)).not.toContain("V");
+    expect(Object.values(BUILD_SHORTCUTS)).not.toContain("V");
+    expect(SELECT_ARMY_SHORTCUT).not.toBe("V");
+  });
+
   test("production keys and G select army by physical key", () => {
     expect(PRODUCTION_SHORTCUTS.soldier).toBe("R");
     expect(PRODUCTION_SHORTCUTS.tank).toBe("T");
@@ -78,6 +91,20 @@ describe("shortcut keys", () => {
       kind: "harvester",
     });
     expect(shortcutAction(key("KeyG"))).toEqual({ type: "select-army" });
+    expect(shortcutAction(key("KeyG", { shiftKey: true }))).toEqual({
+      type: "select-idle-combat",
+    });
+    expect(
+      shortcutAction(
+        key("KeyG", {
+          shiftKey: true,
+          insideTextEntry: true,
+        }),
+      ),
+    ).toBeNull();
+    expect(
+      shortcutAction(key("KeyG", { shiftKey: true, ctrlKey: true })),
+    ).toBeNull();
     expect(shortcutAction(key("KeyY"))).toBeNull();
     expect(shortcutAction(key("Digit1"))).toBeNull();
   });
@@ -415,6 +442,7 @@ describe("C is shared by Harvester production and Clear obstacle (#453)", () => 
       "KeyQ",
       "KeyZ",
       "KeyG",
+      "KeyV",
       "KeyY",
       "Digit1",
     ])
