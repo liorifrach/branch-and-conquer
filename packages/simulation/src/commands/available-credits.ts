@@ -78,11 +78,19 @@ export function availableCredits(state: GameState, owner: PlayerId): number {
   // Pending harvest orders are priced in submission order: the k-th one
   // follows k earlier ones, so it reserves the price of the next unit.
   let pendingHarvests = 0;
+  const pendingStimIds: number[] = [];
   for (const command of state.commands) {
     if (command.playerId !== owner) continue;
+    if (command.type === "combat-stim") {
+      pendingStimIds.push(...command.entityIds);
+      continue;
+    }
     credits -= commandCost(state, command, owner, pendingHarvests);
     if (command.type === "produce" && isHarvester(command.kind))
       pendingHarvests++;
   }
+  // Price all queued boosts together so each eligible unit is reserved once.
+  if (pendingStimIds.length)
+    credits -= stimPrice(stimTargets(state, owner, pendingStimIds));
   return credits;
 }

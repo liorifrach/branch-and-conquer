@@ -48,6 +48,52 @@ test("Dig trench gets the click where the floating Stim button was", async ({
   expect(boosted).toBeDefined();
 });
 
+test("a box-selection drag starting on the Stim button does not buy Stim", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+
+  const sentinel = await page.evaluate(() => {
+    const game = window.__BAC__!;
+    const { state } = game.snapshot();
+    const unit = state.entities.find(
+      (e) => e.owner === 0 && e.kind === "soldier",
+    )!;
+    return {
+      id: unit.id,
+      point: game.screenPoint(unit.id)!,
+      credits: state.players[0].credits,
+    };
+  });
+  const { x, y } = sentinel.point;
+  await page.mouse.click(x, y);
+  await expect(page.locator("#dig-trench")).toBeVisible();
+
+  // Start inside the chip and drag a selection box to the right of the unit.
+  await page.mouse.move(x + 40, y - 52);
+  await page.mouse.down();
+  await page.mouse.move(x + 155, y + 55, { steps: 6 });
+  await page.mouse.up();
+
+  const after = await page.evaluate((id) => {
+    const game = window.__BAC__!;
+    game.advance(2);
+    const { state, selected } = game.snapshot();
+    return {
+      credits: state.players[0].credits,
+      boosted: state.entities.find((e) => e.id === id)?.stimUntil !== undefined,
+      selected: selected.includes(id),
+    };
+  }, sentinel.id);
+  expect(after).toEqual({
+    credits: sentinel.credits,
+    boosted: false,
+    selected: false,
+  });
+});
+
 // Combat Stim (#349): the button above a selected squad, its click, and K.
 test("Combat Stim: the button above the squad boosts it once, and K explains a fully boosted squad", async ({
   page,

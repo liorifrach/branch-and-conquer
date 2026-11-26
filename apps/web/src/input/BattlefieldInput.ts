@@ -99,6 +99,7 @@ export class BattlefieldInput {
     y: number;
     world: Point;
     button: number;
+    onStimButton: boolean;
   } | null = null;
   box: { x: number; y: number; width: number; height: number } | null = null;
   marker: { x: number; y: number; tick: number } | null = null;
@@ -323,18 +324,14 @@ export class BattlefieldInput {
       if (!view.started || view.paused || view.state.outcome !== "playing")
         return;
       const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
-      // The Combat Stim button above the squad (#349) takes a left click; any
-      // other click hides it.
-      if (p.button === 0 && stimButtonHit(world.x, world.y)) {
-        stimSelected();
-        return;
-      }
-      closeStimButton();
+      const onStimButton = p.button === 0 && stimButtonHit(world.x, world.y);
+      if (!onStimButton) closeStimButton();
       this.pointerStart = {
         x: p.x,
         y: p.y,
         world: { x: world.x, y: world.y },
         button: p.button,
+        onStimButton,
       };
     });
     this.scene.input.on("pointermove", (p: Phaser.Input.Pointer) => {
@@ -357,6 +354,7 @@ export class BattlefieldInput {
         Math.hypot(p.x - start.x, p.y - start.y) < 5
       )
         return;
+      if (start.onStimButton && !this.box) closeStimButton();
       const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
       this.box = {
         x: Math.min(start.world.x, world.x),
@@ -557,6 +555,14 @@ export class BattlefieldInput {
       return;
     }
     const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
+    if (start.onStimButton) {
+      // A press on the chip can still turn into a box-selection drag.
+      if (!this.box && stimButtonHit(world.x, world.y)) {
+        stimSelected();
+        return;
+      }
+      closeStimButton();
+    }
     const destination = this.roundWorld(world);
     if (tacticalMarkers.isPlacing) {
       if (start.button === 0 && !this.box) {

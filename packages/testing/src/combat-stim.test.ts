@@ -163,6 +163,19 @@ describe("who a Combat Stim boosts", () => {
     expect(stim(s, 0, [a.id]).ok).toBe(false);
   });
 
+  it("reserves each unit's cost once across overlapping queued boosts", () => {
+    const s = field(3 * STIM_PRICES.soldier!);
+    const a = place(s, "soldier", 0, 10, 10);
+    const b = place(s, "soldier", 0, 11, 10);
+    const c = place(s, "soldier", 0, 12, 10);
+    expect(stim(s, 0, [a.id]).ok).toBe(true);
+    expect(stim(s, 0, [a.id, b.id]).ok).toBe(true);
+    expect(stim(s, 0, [c.id]).ok).toBe(true);
+    step(s);
+    expect([a, b, c].every((unit) => isStimmed(s, unit))).toBe(true);
+    expect(s.players[0].credits).toBe(0);
+  });
+
   it("is all or nothing: a squad the player cannot pay for in full is not boosted", () => {
     const s = field(STIM_PRICES.soldier! + STIM_PRICES.tank! - 1);
     const a = place(s, "soldier", 0, 10, 10);
