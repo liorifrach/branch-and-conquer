@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { step, submitCommand } from "@bac/simulation";
+import { observe, step, submitCommand } from "@bac/simulation";
 import { TILE } from "@bac/shared";
-import { match, setRally } from "./category-rally-helpers";
+import { hqOf, match, setRally } from "./category-rally-helpers";
 
 // Per-category rally points (#544) in the rest of the game.
 
@@ -23,5 +23,20 @@ describe("building on a category's rally point (#544)", () => {
       ok: false,
       reason: "Move the rally point before building here.",
     });
+  });
+});
+
+describe("category rally points in views and snapshots (#544)", () => {
+  it("hides the enemy's points but shows the player's own", () => {
+    const { state, infantry } = match(0);
+    setRally(state, 0, infantry, "infantry");
+    step(state);
+    const id = hqOf(state, 0).id;
+    expect(
+      observe(state, 0).entities.find((e) => e.id === id)?.rallyOverrides,
+    ).toEqual({ infantry });
+    const seen = observe(state, 1).entities.find((e) => e.id === id);
+    expect(seen).toBeDefined();
+    expect(seen!.rallyOverrides).toBeUndefined();
   });
 });
