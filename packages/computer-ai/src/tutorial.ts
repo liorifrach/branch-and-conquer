@@ -9,6 +9,7 @@ import {
   airstrikeDrops,
   CONSTRUCTIBLE_KINDS,
   DEFINITIONS,
+  TARGET_RULES,
   UNIT_KINDS,
 } from "@bac/content";
 import {
@@ -44,7 +45,11 @@ export const TUTORIAL_KINDS = {
   unit: cheapest(
     UNIT_KINDS.filter(
       (k) =>
-        DEFINITIONS[k].behavior === "combat" && DEFINITIONS[k].weapon !== null,
+        DEFINITIONS[k].behavior === "combat" &&
+        DEFINITIONS[k].weapon !== null &&
+        // The lesson's attack needs a weapon that hits any enemy, so not a
+        // specialist such as the RPG Soldier or the Attack Dog (#423).
+        !TARGET_RULES[k],
     ),
   ),
   building: cheapest(
