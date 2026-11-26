@@ -23,6 +23,13 @@ export { countTransportPassengers } from "./systems/passengers";
 export { autoTargetable, orderTargetCheck } from "./target-rules";
 export { survivedAllWaves } from "./systems/survival";
 export {
+  createLaboratory,
+  LABORATORY_COMMANDS,
+  laboratoryResult,
+  validateLaboratorySetup,
+} from "./laboratory";
+export type { LaboratoryResult, LaboratorySide } from "./laboratory";
+export {
   canTarget,
   isAirborne,
   layerOf,

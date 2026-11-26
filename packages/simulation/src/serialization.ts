@@ -42,6 +42,7 @@ import { restoreScan } from "./scan";
 import { restoreNaval } from "./naval";
 import { restoreRecons } from "./systems/recon";
 import { restoreSurvival } from "./systems/survival";
+import { restoreLaboratory } from "./laboratory";
 import { restoreSupplyDrop } from "./systems/supply-drops";
 import { restoreWrecks } from "./systems/crashes";
 import { inVantageBuildRadius } from "./topography";
@@ -509,6 +510,7 @@ export function restore(snapshot: string): GameState {
   restoreDrones(state);
   restoreRecons(state);
   restoreSurvival(state);
+  restoreLaboratory(state);
   if (
     Object.hasOwn(state, "opening") &&
     (!isOpeningKind(state.opening) || state.mode !== undefined)
