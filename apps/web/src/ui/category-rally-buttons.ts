@@ -16,8 +16,8 @@ import { $ } from "./dom";
 export function categoryRallyButtons(): string {
   return RALLY_CATEGORIES.map(
     (category) =>
-      `<button id="rally-${category}" type="button" aria-pressed="false" hidden><span>${RALLY_LABELS[category]} rally</span><span id="rally-${category}-state"></span></button>` +
-      `<button id="clear-rally-${category}" type="button" hidden>Clear ${RALLY_LABELS[category].toLowerCase()} rally</button>`,
+      `<button id="rally-${category}" class="production-button" type="button" aria-pressed="false" hidden><strong>${RALLY_LABELS[category]} rally</strong><span class="unit-meta"><span id="rally-${category}-state" class="unit-time"></span></span></button>` +
+      `<button id="clear-rally-${category}" class="production-button" type="button" hidden><strong>Clear ${RALLY_LABELS[category].toLowerCase()} rally</strong></button>`,
   ).join("");
 }
 

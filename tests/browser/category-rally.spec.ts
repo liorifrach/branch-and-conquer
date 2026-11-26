@@ -92,9 +92,12 @@ const tileOf = (p: { x: number; y: number }) => ({
   y: Math.floor(p.y / 1000),
 });
 
+/** Selects the headquarters and opens its Abilities tab, where the rally buttons are. */
 async function selectHeadquarters(page: Page) {
   const at = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(at.x, at.y);
+  const tab = page.locator("#production-group-toggle-abilities");
+  if ((await tab.getAttribute("aria-expanded")) !== "true") await tab.click();
   await expect(page.locator("#rally-infantry")).toBeVisible();
 }
 

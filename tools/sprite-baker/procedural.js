@@ -222,6 +222,278 @@ export function buildDrone() {
   return drone;
 }
 
+function buildArtillery() {
+  const paint = material("Unit_Paint", 0x3b82c4, { roughness: 0.45 });
+  const armor = material("Unit_Armor", 0x3c463e, { roughness: 0.6 });
+  const dark = material("Unit_Dark", 0x1f2421, { roughness: 0.75 });
+  const steel = material("Unit_Steel", 0x9aa4aa, {
+    roughness: 0.35,
+    metalness: 0.7,
+  });
+  const g = new THREE.Group();
+  const add = (mesh, x = 0, y = 0, z = 0) => {
+    mesh.position.set(x, y, z);
+    g.add(mesh);
+    return mesh;
+  };
+  // Tracks
+  for (const sx of [-0.36, 0.36]) {
+    add(
+      new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.22, 1.15), dark),
+      sx,
+      0.11,
+      0,
+    );
+    for (const wz of [-0.42, -0.14, 0.14, 0.42]) {
+      const wheel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.09, 0.09, 0.22, 16),
+        steel,
+      );
+      wheel.rotation.z = Math.PI / 2;
+      add(wheel, sx, 0.1, wz);
+    }
+  }
+  // Hull & rear casemate
+  add(
+    new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.22, 1.05), armor),
+    0,
+    0.24,
+    0,
+  );
+  add(
+    new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 0.42), paint),
+    0,
+    0.36,
+    0.22,
+  );
+  add(
+    new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.32, 0.52), paint),
+    0,
+    0.48,
+    -0.18,
+  );
+  add(
+    new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.38), armor),
+    0,
+    0.66,
+    -0.18,
+  );
+  // Elevated long howitzer barrel
+  const barrelGroup = new THREE.Group();
+  barrelGroup.position.set(0, 0.52, -0.02);
+  barrelGroup.rotation.x = -0.48;
+  const cradle = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.36), armor);
+  cradle.position.z = 0.14;
+  barrelGroup.add(cradle);
+  const tube = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.052, 0.068, 1.05, 20),
+    steel,
+  );
+  tube.rotation.x = Math.PI / 2;
+  tube.position.z = 0.58;
+  barrelGroup.add(tube);
+  const brake = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.11, 0.16), dark);
+  brake.position.z = 1.12;
+  barrelGroup.add(brake);
+  g.add(barrelGroup);
+  return g;
+}
+
+function buildAircraft() {
+  const paint = material("Unit_Paint", 0x3b82c4, { roughness: 0.38 });
+  const body = material("Unit_Armor", 0x5c676d, {
+    roughness: 0.45,
+    metalness: 0.35,
+  });
+  const dark = material("Unit_Dark", 0x22282d, { roughness: 0.6 });
+  const glass = material("Unit_Glass", 0x162b38, {
+    roughness: 0.08,
+    metalness: 0.7,
+  });
+  const g = new THREE.Group();
+  const add = (mesh, x = 0, y = 0, z = 0) => {
+    mesh.position.set(x, y, z);
+    g.add(mesh);
+    return mesh;
+  };
+  // Fuselage + nose cone
+  const fuse = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12, 0.14, 0.92, 20),
+    body,
+  );
+  fuse.rotation.x = Math.PI / 2;
+  add(fuse, 0, 0.24, -0.02);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.36, 20), paint);
+  nose.rotation.x = Math.PI / 2;
+  add(nose, 0, 0.24, 0.62);
+  // Cockpit canopy
+  const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 14), glass);
+  canopy.scale.set(0.85, 0.72, 2.1);
+  add(canopy, 0, 0.33, 0.26);
+  // Swept main wings
+  add(
+    plate(
+      [
+        [0, 0.22],
+        [0.72, -0.22],
+        [0.72, -0.36],
+        [0.14, -0.26],
+        [-0.14, -0.26],
+        [-0.72, -0.36],
+        [-0.72, -0.22],
+      ],
+      0.045,
+      paint,
+    ),
+    0,
+    0.22,
+    0,
+  );
+  // Twin vertical tail fins & exhaust nozzles
+  for (const sx of [-0.14, 0.14]) {
+    const fin = plate(
+      [
+        [0, 0],
+        [0.24, 0],
+        [0.14, 0.24],
+        [0.02, 0.24],
+      ],
+      0.024,
+      paint,
+      0.004,
+    );
+    fin.rotation.set(0, sx > 0 ? -Math.PI / 2 : Math.PI / 2, Math.PI / 2);
+    add(fin, sx, 0.28, -0.44);
+    const nozzle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.06, 0.075, 0.14, 16),
+      dark,
+    );
+    nozzle.rotation.x = Math.PI / 2;
+    add(nozzle, sx * 0.65, 0.23, -0.52);
+  }
+  // Underwing missiles
+  for (const sx of [-0.38, 0.38]) {
+    const missile = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.028, 0.028, 0.34, 12),
+      dark,
+    );
+    missile.rotation.x = Math.PI / 2;
+    add(missile, sx, 0.16, -0.05);
+  }
+  return g;
+}
+
+function buildTurret() {
+  const paint = material("Unit_Paint", 0x3b82c4, { roughness: 0.45 });
+  const concrete = material("Unit_Concrete", 0x5c635c, { roughness: 0.82 });
+  const dark = material("Unit_Dark", 0x222826, { roughness: 0.65 });
+  const steel = material("Unit_Steel", 0x9aa4aa, {
+    roughness: 0.32,
+    metalness: 0.72,
+  });
+  const g = new THREE.Group();
+  const add = (mesh, x = 0, y = 0, z = 0) => {
+    mesh.position.set(x, y, z);
+    g.add(mesh);
+    return mesh;
+  };
+  // Octagonal bunker base
+  add(
+    new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.62, 0.28, 8), concrete),
+    0,
+    0.14,
+    0,
+  );
+  add(
+    new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.12, 16), dark),
+    0,
+    0.32,
+    0,
+  );
+  // Armored turret head
+  add(
+    new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.3, 0.56), paint),
+    0,
+    0.52,
+    -0.02,
+  );
+  add(
+    new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.42), dark),
+    0,
+    0.69,
+    -0.02,
+  );
+  // Twin autocannon barrels
+  for (const sx of [-0.11, 0.11]) {
+    const barrel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.036, 0.044, 0.68, 16),
+      steel,
+    );
+    barrel.rotation.x = Math.PI / 2;
+    add(barrel, sx, 0.52, 0.48);
+  }
+  return g;
+}
+
+function buildSniperTower() {
+  const paint = material("Unit_Paint", 0x3b82c4, { roughness: 0.45 });
+  const concrete = material("Unit_Concrete", 0x565e56, { roughness: 0.8 });
+  const dark = material("Unit_Dark", 0x222725, { roughness: 0.65 });
+  const steel = material("Unit_Steel", 0xa2acb2, {
+    roughness: 0.3,
+    metalness: 0.78,
+  });
+  const g = new THREE.Group();
+  const add = (mesh, x = 0, y = 0, z = 0) => {
+    mesh.position.set(x, y, z);
+    g.add(mesh);
+    return mesh;
+  };
+  // Concrete plinth + 4 steel support legs
+  add(
+    new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.14, 0.76), concrete),
+    0,
+    0.07,
+    0,
+  );
+  for (const sx of [-0.26, 0.26]) {
+    for (const sz of [-0.26, 0.26]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.74, 0.07), dark);
+      leg.rotation.z = sx * 0.22;
+      leg.rotation.x = -sz * 0.22;
+      add(leg, sx * 0.88, 0.48, sz * 0.88);
+    }
+  }
+  // Elevated armored nest
+  add(
+    new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.12, 0.62), dark),
+    0,
+    0.86,
+    0,
+  );
+  add(
+    new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.24, 0.56), paint),
+    0,
+    1.02,
+    0,
+  );
+  add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.6), dark), 0, 1.16, 0);
+  // Long sniper rail barrel + scope
+  const barrel = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.028, 0.038, 0.96, 16),
+    steel,
+  );
+  barrel.rotation.x = Math.PI / 2;
+  add(barrel, 0, 1.04, 0.6);
+  const scope = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.032, 0.032, 0.28, 12),
+    dark,
+  );
+  scope.rotation.x = Math.PI / 2;
+  add(scope, 0, 1.12, 0.34);
+  return g;
+}
+
 /** Deterministic PRNG for reproducible 3D foliage and granite geometry. */
 function makeRng(seed) {
   let s = seed >>> 0;
@@ -1299,8 +1571,12 @@ export function buildTroopTransport() {
 
 export const PROCEDURAL = {
   drone: buildDrone,
+  artillery: buildArtillery,
+  aircraft: buildAircraft,
   recon: buildRecon,
   bulldozer: buildBulldozer,
+  turret: buildTurret,
+  "sniper-tower": buildSniperTower,
   uav: buildUav,
   "troop-transport": buildTroopTransport,
   "pine-0": () => buildConifer(101, 1.38, 0.52),
