@@ -31,12 +31,18 @@ import { pickAt } from "./pick";
 import { planEnemyClick } from "./attack-orders";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
-import { selectArmy, selectedUnits, stopSelected } from "./selection";
+import {
+  selectArmy,
+  selectIdleCombatUnits,
+  selectedUnits,
+  stopSelected,
+} from "./selection";
 import { toggleSelectedUnit } from "./selection-toggle";
 import { issueGroundOrder } from "./ground-order";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
 import { handlePatrolClick } from "./patrol";
+import { wheelZoomFactor } from "./wheel-zoom";
 import {
   goToHeadquarters,
   jumpToGroup,
@@ -66,6 +72,7 @@ import {
   cancelTrench,
   handleTrenchClick,
   targetingTrench,
+  trenchMode,
   updateTrenchHover,
 } from "./trench";
 import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
@@ -235,7 +242,10 @@ export class BattlefieldInput {
       }
       if (targetingTrench() !== undefined) {
         cancelTrench();
-        view.message = "Trench digging cancelled.";
+        view.message =
+          trenchMode() === "fill"
+            ? "Trench filling cancelled."
+            : "Trench digging cancelled.";
         return;
       }
       if (placingTunnel()) {
@@ -266,9 +276,16 @@ export class BattlefieldInput {
       }
       if (view.patrolMode) {
         view.patrolMode = false;
+        view.message = "Patrol cancelled.";
         return;
       }
-      view.attackMode = false;
+      // Like the other aiming modes, Attack move ends without touching the
+      // selection; a second Escape then clears it (#559).
+      if (view.attackMode) {
+        view.attackMode = false;
+        view.message = "Attack move cancelled.";
+        return;
+      }
       view.selected = [];
       // The selection is compared by content, which cannot tell "cleared and
       // restored" from "never cleared" (for example Escape, then recalling a
@@ -315,7 +332,14 @@ export class BattlefieldInput {
       "wheel",
       (p: Phaser.Input.Pointer, _objects: unknown, _dx: number, dy: number) => {
         if (!dy || p.event.target !== this.scene.game.canvas) return;
-        this.camera.zoomBy(dy > 0 ? 0.9 : 1.1, p);
+        // A trackpad's small deltas zoom by part of a step (#606).
+        const event = p.event as WheelEvent;
+        const factor = wheelZoomFactor({
+          deltaY: dy,
+          deltaMode: event.deltaMode,
+          ctrlKey: event.ctrlKey,
+        });
+        if (factor !== 1) this.camera.zoomBy(factor, p);
       },
     );
   }
@@ -338,7 +362,10 @@ export class BattlefieldInput {
     if (action.type === "produce") produceFromShortcut(action.kind);
     else if (action.type === "build") buildFromShortcut(action.kind);
     else if (action.type === "camouflage") useCamouflage();
-    else if (selectArmyShortcutAllowed(view)) selectArmy();
+    else if (selectArmyShortcutAllowed(view)) {
+      if (action.type === "select-idle-combat") selectIdleCombatUnits();
+      else selectArmy();
+    }
   }
   /** Shift+1–9 saves the selection as a group; 1–9 selects that group. */
   private controlGroupKey(event: KeyboardEvent): void {

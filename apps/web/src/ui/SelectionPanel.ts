@@ -20,12 +20,13 @@ import { updateSellButton } from "./sell-button";
 import { updateUnitUpgradeButtons } from "./unit-upgrade-button";
 import { updateBaseBlastButton } from "./base-blast-button";
 import { updateReturnCargoButton } from "./return-cargo-button";
+import { updateRearmButton } from "./rearm-button";
 import { updateCamouflageButton } from "./camouflage-button";
 import { updateClearObstacleButton } from "./clear-obstacle-button";
 import { placingBuilding } from "../input/building";
 import { targetingAirstrike } from "../input/airstrike";
-import { targetingTrench } from "../input/trench";
-import { view } from "../game/session";
+import { targetingTrench, trenchMode } from "../input/trench";
+import { observed, view } from "../game/session";
 import { describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
 import { drawPortrait } from "../art/portraits";
@@ -34,6 +35,7 @@ import { updateResearchButton } from "./research-button";
 import { updateScanButton } from "./scan-button";
 import { updateDamageStat } from "./selection-damage";
 import { updateClassesStat } from "./selection-classes";
+import { visualUpgradeFor } from "../rendering/upgrade-look";
 export class SelectionPanel {
   private portraitKey = "";
   private statsKind?: Entity["kind"];
@@ -138,14 +140,37 @@ export class SelectionPanel {
       : "—";
     $("shield-fill").style.width =
       `${hasShield ? (shield / maxShield) * 100 : 0}%`;
-    // Redrawn whenever the selected kind or owner changes, and after the
-    // selection empties (restart, for example), from the current artwork.
-    const key = first ? `${first.kind}-${first.owner}` : "";
+    // Redrawn whenever the selected kind, owner, or observed upgrade state changes,
+    // and after the selection empties (restart, for example), from the current artwork.
+    const obs = observed();
+    const firstUpgrade = first
+      ? visualUpgradeFor(obs, first.kind, first.owner)
+      : null;
+    const upgradeBadge = $("selection-upgrade");
+    const showUpgradeBadge = selected.length === 1 && firstUpgrade !== null;
+    upgradeBadge.hidden = !showUpgradeBadge;
+    if (showUpgradeBadge && firstUpgrade) {
+      if (upgradeBadge.textContent !== firstUpgrade.label) {
+        upgradeBadge.textContent = firstUpgrade.label;
+      }
+    }
+    const key = first
+      ? `${first.kind}-${first.owner}-${firstUpgrade ? "up" : "base"}`
+      : "";
     if (!first) this.portraitKey = "";
     else if (key !== this.portraitKey) {
       const portrait = $<HTMLCanvasElement>("portrait");
-      if (drawPortrait(this.scene, first.kind, first.owner, portrait)) {
-        portrait.dataset.portrait = key;
+      if (
+        drawPortrait(
+          this.scene,
+          first.kind,
+          first.owner,
+          portrait,
+          firstUpgrade !== null,
+        )
+      ) {
+        portrait.dataset.portrait = `${first.kind}-${first.owner}`;
+        portrait.dataset.upgraded = firstUpgrade !== null ? "true" : "false";
         this.portraitKey = key;
       }
     }
@@ -172,15 +197,24 @@ export class SelectionPanel {
     const trench = $<HTMLButtonElement>("dig-trench");
     trench.hidden = mine.hidden;
     const trenching = targetingTrench() !== undefined;
-    trench.setAttribute("aria-pressed", String(trenching));
-    trench.classList.toggle("active", trenching);
+    const digging = trenching && trenchMode() === "dig";
+    const filling = trenching && trenchMode() === "fill";
+    const fill = $<HTMLButtonElement>("fill-trench");
+    fill.hidden = mine.hidden;
+    fill.disabled =
+      !view.started || view.paused || view.state.outcome !== "playing";
+    fill.setAttribute("aria-pressed", String(filling));
+    fill.classList.toggle("active", filling);
+    fill.title = "Fill an adjacent friendly trench and recover half its cost.";
+    trench.setAttribute("aria-pressed", String(digging));
+    trench.classList.toggle("active", digging);
     if (!trench.hidden && first) {
       const ready = trenchReadiness(view.state, 0, first.id);
       trench.disabled =
         !view.started ||
         view.paused ||
         view.state.outcome !== "playing" ||
-        (!trenching && !ready.ok);
+        (!digging && !ready.ok);
       trench.title = view.paused
         ? "Resume the match to dig a trench."
         : ready.ok
@@ -218,6 +252,7 @@ export class SelectionPanel {
     updateSellButton(selected);
     updateUnitUpgradeButtons(selected);
     updateReturnCargoButton(selected);
+    updateRearmButton(selected);
     updateCamouflageButton(selected);
     updateClearObstacleButton(selected);
     $("portrait").hidden = !first;

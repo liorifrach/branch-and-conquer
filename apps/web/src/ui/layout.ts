@@ -14,6 +14,7 @@ import { sellButton } from "./sell-button";
 import { unitUpgradeButtons } from "./unit-upgrade-button";
 import { camouflageButton } from "./camouflage-button";
 import { returnCargoButton } from "./return-cargo-button";
+import { rearmButton } from "./rearm-button";
 import { clearObstacleButton } from "./clear-obstacle-button";
 import { mainMenu } from "./main-menu";
 import { resultScreen } from "./result-screen";
@@ -64,12 +65,13 @@ export function mountLayout(root: HTMLElement): void {
       <div class="sidebar-header"><span class="eyebrow">BLUE COMMAND</span>${enemyHqStatusMarkup()}</div>
       <section class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><h2 id="objective-title">Break their command.</h2><p id="objective-detail">Destroy red HQ · Protect harvesters.</p></div></section>
       <button id="select-army" class="army-button">Select combat units <kbd>${SELECT_ARMY_SHORTCUT}</kbd><span id="army-count">03</span></button>
+        <button id="select-idle-combat" class="army-button" type="button" disabled title="Select idle combat units (Shift+G)">Select idle combat units <kbd>SHIFT+G</kbd><span id="idle-combat-count">00</span></button>
       <section class="selection-panel">
         <section id="tunnel-panel" aria-label="Tunnel routes and underground troops" hidden></section>
         <div class="selection-overview">
           <div class="portrait-wrap"><canvas id="portrait" hidden></canvas><span id="portrait-placeholder">⌖</span><span id="selection-terrain" class="terrain-badge" hidden></span><span class="portrait-team">BLUE</span></div>
           <div class="selection-meta">
-            <div class="selection-title"><h1 id="selection-title">Your forces</h1><span id="selection-count">00</span></div>
+            <div class="selection-title"><h1 id="selection-title">Your forces</h1><span id="selection-upgrade" class="upgrade-badge" hidden></span><span id="selection-count">00</span></div>
             <p id="selection-description">Select a unit on the battlefield, or return to your headquarters.</p>
             <div class="selection-health"><span id="health-label">NO SELECTION</span><span id="health-value">—</span></div>
             <div class="health-track"><span id="health-fill"></span></div>
@@ -80,7 +82,7 @@ export function mountLayout(root: HTMLElement): void {
         ${damageStat()}
         ${classesStat()}
         <p id="selection-ability" class="selection-ability" hidden></p>
-        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="airstrike" aria-pressed="false" hidden><span>Airstrike</span><span>◆ ${AIRSTRIKE_COST}</span></button><button id="strike-drone" aria-pressed="false" hidden><span>Strike drone</span><span id="drone-stock" class="drone-stock">${DRONE_START_STOCK} / ${DRONE_MAX_STOCK} ready</span><small id="drone-next" class="drone-next"></small><span class="drone-progress" aria-hidden="true"><span id="drone-progress-fill"></span></span></button>${scanButton()}<button id="recon-drone" aria-pressed="false" hidden><span>Recon drone</span><span>◆ ${RECON_COST}</span></button>${researchButton()}${baseBlastButton()}${buildButtons()}${returnCargoButton()}${clearObstacleButton()}${unitUpgradeButtons()}${sellButton()}</div>
+        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="fill-trench" aria-pressed="false" hidden>Fill trench</button><button id="airstrike" aria-pressed="false" hidden><span>Airstrike</span><span>◆ ${AIRSTRIKE_COST}</span></button><button id="strike-drone" aria-pressed="false" hidden><span>Strike drone</span><span id="drone-stock" class="drone-stock">${DRONE_START_STOCK} / ${DRONE_MAX_STOCK} ready</span><small id="drone-next" class="drone-next"></small><span class="drone-progress" aria-hidden="true"><span id="drone-progress-fill"></span></span></button>${scanButton()}<button id="recon-drone" aria-pressed="false" hidden><span>Recon drone</span><span>◆ ${RECON_COST}</span></button>${researchButton()}${baseBlastButton()}${buildButtons()}${returnCargoButton()}${rearmButton()}${clearObstacleButton()}${unitUpgradeButtons()}${sellButton()}</div>
       </section>
       <section class="production-panel">
         ${tunnelMarkup()}
