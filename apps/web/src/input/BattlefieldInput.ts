@@ -50,8 +50,8 @@ import {
 } from "./view-return";
 import {
   KeyPressGuard,
+  battlefieldShortcut,
   selectArmyShortcutAllowed,
-  shortcutAction,
 } from "./action-shortcuts";
 import { produceFromShortcut } from "./production";
 import { useCamouflage } from "../ui/camouflage-button";
@@ -198,11 +198,6 @@ export class BattlefieldInput {
     this.scene.input.keyboard!.on("keydown-E", (event: KeyboardEvent) => {
       if (event.repeat || !this.firstDelivery(event)) return;
       if (view.state.outcome === "playing") toggleAttackMove();
-    });
-    this.scene.input.keyboard!.on("keydown-C", (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.repeat || !this.firstDelivery(event)) return;
-      if (view.state.outcome === "playing") toggleClearObstacle();
     });
     this.scene.input.keyboard!.on("keydown-X", (event: KeyboardEvent) => {
       if (event.repeat || !this.firstDelivery(event)) return;
@@ -380,17 +375,25 @@ export class BattlefieldInput {
   }
   /**
    * With the headquarters selected, R/T/C queue units and F/Q/Z start (or
-   * cancel) building placement; G selects combat units; V camouflages
-   * selected Sentinels. Each calls the same function as its button, once per
-   * press.
+   * cancel) building placement; with other selections C toggles a Bulldozer's
+   * Clear obstacle; G selects combat units; V camouflages selected Sentinels.
+   * The action is resolved from the selection before the press is consumed,
+   * because C has two meanings and the guard accepts each press only once
+   * (#453). Each calls the same function as its button, once per press.
    */
   private actionShortcutKey(event: KeyboardEvent): void {
-    const action = shortcutAction(event);
+    const action = battlefieldShortcut(event, {
+      state: view.state,
+      selected: view.selected,
+      clearingObstacle: targetingClearObstacle(),
+    });
     if (!action || !this.keyGuard.acceptsPress(event)) return;
     if (action.type === "produce") produceFromShortcut(action.kind);
     else if (action.type === "build") buildFromShortcut(action.kind);
     else if (action.type === "camouflage") useCamouflage();
-    else if (selectArmyShortcutAllowed(view)) {
+    else if (action.type === "clear-obstacle") {
+      if (view.state.outcome === "playing") toggleClearObstacle();
+    } else if (selectArmyShortcutAllowed(view)) {
       if (action.type === "select-idle-combat") selectIdleCombatUnits();
       else selectArmy();
     }
