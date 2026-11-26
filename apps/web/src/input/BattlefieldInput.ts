@@ -77,6 +77,11 @@ import {
 } from "./trench";
 import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
 import {
+  abandonCategoryRally,
+  cancelCategoryRally,
+  handleCategoryRallyClick,
+} from "./category-rally";
+import {
   cancelRecon,
   confirmRecon,
   handleReconClick,
@@ -263,6 +268,7 @@ export class BattlefieldInput {
         view.message = "Recon drone cancelled.";
         return;
       }
+      if (abandonCategoryRally()) return;
       if (placingBuilding()) {
         cancelPlacement();
         view.message = "Construction cancelled.";
@@ -398,6 +404,7 @@ export class BattlefieldInput {
     cancelTrench();
     cancelDrone();
     cancelRecon();
+    cancelCategoryRally();
     cancelPlacement();
     cancelClearObstacle();
     this.pointerStart = null;
@@ -508,6 +515,7 @@ export class BattlefieldInput {
       handleTrenchClick(start.button, Boolean(this.box), destination) ||
       handleAirstrikeClick(start.button, Boolean(this.box), destination) ||
       handleDroneClick(start.button, Boolean(this.box), destination) ||
+      handleCategoryRallyClick(start.button, Boolean(this.box), destination) ||
       handleReconClick(start.button, Boolean(this.box), destination) ||
       handleClearClick(start.button, Boolean(this.box), destination) ||
       handlePatrolClick(start.button, Boolean(this.box), destination)
