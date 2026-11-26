@@ -172,10 +172,21 @@ export function restoreLaboratory(state: GameState): void {
     Object.keys(laboratory).length !== 1
   )
     throw new Error("Invalid combat laboratory snapshot");
+  let setup: LaboratorySetup;
   try {
-    validateLaboratorySetup(laboratory.setup);
+    setup = validateLaboratorySetup(laboratory.setup);
   } catch {
     throw new Error("Invalid combat laboratory snapshot");
+  }
+  // A fixed squad can lose units, but cannot gain units or exchange kinds.
+  // Consume one starting slot per survivor; this also enforces the squad cap.
+  for (const owner of [0, 1] as const) {
+    const remaining = [...setup.squads[owner]];
+    for (const entity of state.entities.filter((e) => e.owner === owner)) {
+      const slot = remaining.indexOf(entity.kind as UnitKind);
+      if (slot < 0) throw new Error("Invalid combat laboratory snapshot");
+      remaining.splice(slot, 1);
+    }
   }
   if (
     state.entities.some((e) => !isLaboratoryKind(e.kind)) ||
