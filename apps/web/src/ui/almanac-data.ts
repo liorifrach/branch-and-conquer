@@ -95,6 +95,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "The Harvester 3000 Pro Max, a Heavy Harvester. It carries three loads per trip, so it makes fewer of the slow trips to a far crystal field, and its heavy armor shrugs off rifle fire. It is slower and much more expensive, and it fills up no faster than a Harvester, so close to your base a regular Harvester earns as much for far less.",
   headquarters:
     "Your base. Produces every unit and receives crystal deliveries. If it falls, the match is lost.",
+  "observation-tower":
+    "Eyes, not guns. It reveals a wide circle around it once built, so a raid on your Harvesters or base is seen well before it arrives. It cannot fight back, so put it where your army can answer what it spots. What it has revealed stays revealed after it falls.",
   refinery:
     "A forward drop-off for your Harvesters. Build near crystals to shorten their trips and escort them if the expansion is exposed.",
   turret:
