@@ -615,6 +615,22 @@ export class BattlefieldInput {
       });
       return;
     }
+    // Right click on your own Troop Transport sends the selected Sentinels
+    // aboard (#392).
+    if (
+      start.button === 2 &&
+      !view.attackMode &&
+      target?.owner === 0 &&
+      DEFINITIONS[target.kind].transport &&
+      units.some((e) => e.kind === "soldier")
+    ) {
+      issue({
+        type: "board",
+        entityIds: units.filter((e) => e.kind === "soldier").map((e) => e.id),
+        transportId: target.id,
+      });
+      return;
+    }
     if (
       start.button === 2 &&
       !view.attackMode &&
