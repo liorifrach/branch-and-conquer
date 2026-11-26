@@ -69,7 +69,7 @@ export {
   chargingBaseBlasts,
 } from "./systems/base-blast";
 export { serialize, restore, hashState } from "./serialization";
-export { isExplored, revealVision, seesTile } from "./systems/vision";
+export { isExplored, revealVision, seesTile, visionOf } from "./systems/vision";
 export {
   captureRate,
   connectedTerritory,
