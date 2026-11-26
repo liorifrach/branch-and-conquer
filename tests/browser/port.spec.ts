@@ -93,11 +93,14 @@ test("build a Port on a river bank, train a Gunboat there, and it sails on the w
   );
 
   // The nearest bank, found from the map alone.
-  const { width, terrain, entities } = await snapshot(page).then((s) => ({
-    width: s.map.width,
-    terrain: s.map.terrain as number[],
-    entities: s.entities as unknown as Entity[],
-  }));
+  const { width, height, terrain, entities } = await snapshot(page).then(
+    (s) => ({
+      width: s.map.width,
+      height: s.map.height,
+      terrain: s.map.terrain as number[],
+      entities: s.entities as unknown as Entity[],
+    }),
+  );
   const hq = entities.find((e) => e.owner === 0 && e.kind === "headquarters")!;
   const home = { x: Math.floor(hq.x / 1000), y: Math.floor(hq.y / 1000) };
   const banks: { x: number; y: number; reach: number }[] = [];
@@ -110,7 +113,17 @@ test("build a Port on a river bank, train a Gunboat there, and it sails on the w
       [-1, 0],
       [0, 1],
       [0, -1],
-    ].some(([dx, dy]) => terrain[(y + dy!) * width + x + dx!] === 2);
+    ].some(([dx, dy]) => {
+      const neighborX = x + dx!;
+      const neighborY = y + dy!;
+      return (
+        neighborX >= 0 &&
+        neighborX < width &&
+        neighborY >= 0 &&
+        neighborY < height &&
+        terrain[neighborY * width + neighborX] === 2
+      );
+    });
     if (wet) banks.push({ x, y, reach: Math.hypot(x - home.x, y - home.y) });
   }
   const site = banks
@@ -214,6 +227,7 @@ test("build a Port on a river bank, train a Gunboat there, and it sails on the w
   // The other way: hover Sentinel at the headquarters (the sidebar scrolls
   // to it), then recall the Port. At 1366x768 the pointer then rests inside
   // the Port's grid without a pointer move, and main kept saying Sentinel.
+  await page.locator("#production-group-toggle-infantry").click();
   await page.locator("#produce-soldier").hover();
   await expect(detail).toContainText(DEFINITIONS.soldier.name);
   await page.keyboard.press("Digit2");
