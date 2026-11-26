@@ -230,6 +230,14 @@
   overflow-y: auto;
   scrollbar-width: thin;
 }
+#scattered-airstrike-actions[hidden] {
+  display: none;
+}
+#scattered-airstrike-count {
+  grid-column: 1 / -1;
+  color: #ffcf86;
+  font-weight: 700;
+}
 .order-actions:empty {
   margin: 0;
 }

@@ -103,6 +103,7 @@ export interface Trench {
 }
 
 export interface AirstrikeFlight {
+  targets?: { tileX: number; tileY: number }[];
   owner: PlayerId;
   headquartersId: number;
   tileX: number;

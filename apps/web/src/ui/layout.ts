@@ -74,7 +74,8 @@ export function mountLayout(root: HTMLElement): void {
         ${damageStat()}
         ${classesStat()}
         <p id="selection-ability" class="selection-ability" hidden></p>
-        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="fill-trench" aria-pressed="false" hidden>Fill trench</button>${buildingSelectionButtons()}${returnCargoButton()}${rearmButton()}${unloadButton()}${clearObstacleButton()}${unitUpgradeButtons()}${sellButton()}</div>
+        <div id="scattered-airstrike-actions" class="order-actions" hidden><span id="scattered-airstrike-count"></span> <button id="confirm-scattered-airstrike">Confirm strike</button> <button id="cancel-scattered-airstrike">Cancel targeting</button></div>
+        <div id="selection-order-actions" class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="fill-trench" aria-pressed="false" hidden>Fill trench</button>${buildingSelectionButtons()}${returnCargoButton()}${rearmButton()}${unloadButton()}${clearObstacleButton()}${unitUpgradeButtons()}${sellButton()}</div>
       </section>
       <section class="production-panel">
         ${tunnelMarkup()}

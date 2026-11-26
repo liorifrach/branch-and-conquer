@@ -1,3 +1,4 @@
+import { validScatteredTargets } from "./systems/airstrikes";
 import {
   DEFAULT_DIFFICULTY,
   ELEVATION_VALLEY,
@@ -256,6 +257,11 @@ export function restore(snapshot: string): GameState {
   if (!Array.isArray(state.airstrikes))
     throw new Error("Invalid pending airstrikes");
   for (const strike of state.airstrikes) {
+    if (
+      strike?.targets !== undefined &&
+      !validScatteredTargets(state, strike.targets)
+    )
+      throw new Error("Invalid scattered airstrike targets");
     // `downedAge` is absent until an Iron Dome shoots the plane down and in
     // older snapshots. A present value must be a real age of this pass, not
     // one from the future.
