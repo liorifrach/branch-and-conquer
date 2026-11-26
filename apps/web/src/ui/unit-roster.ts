@@ -16,6 +16,8 @@ import { groupProductionUnits } from "./production-groups";
  */
 export const TIPS: Partial<Record<UnitKind, string>> = {
   tank: "It costs more and takes longer to build than a Sentinel, but hits harder.",
+  "attack-dog":
+    "Its bite pins enemy infantry for 3 seconds: they keep firing but cannot move, and no dog can pin them again for 8 seconds. It never bites vehicles or buildings.",
   "rpg-soldier":
     "Its rockets hit enemy Tanks, Artillery and Harvesters, and buildings you order it to attack, but never infantry. Right-clicking enemy infantry with RPG soldiers selected sends them along with the rest of your selection without firing at it.",
   grenadier:

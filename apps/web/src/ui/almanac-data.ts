@@ -83,6 +83,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "A mobile siege gun that can hit the enemy base from friendly territory. Right-click an enemy to prioritize it during the long reload cycle.",
   medic:
     "Keeps your ground squad alive. It shoots ground enemies from behind the Sentinels, and every shot heals the most wounded troops in its circle. Between fights—or when raided from the air—it keeps treating the wounded.",
+  "attack-dog":
+    "A cheap, fast, fragile dog that bites enemy infantry. A bite does little damage but pins the soldier for 3 seconds: it cannot move, though it keeps firing. Then no dog can pin that soldier again for 8 seconds. Send it at a dangerous infantry unit so your troops can focus it down or slip past; it never bites vehicles or buildings.",
   "rpg-soldier":
     "Hunts vehicles. Its rockets hit only Tanks, Flak Trucks, Artillery and Harvesters by themselves, and buildings when you order it, but it never fires at infantry, so keep Sentinels around it. It outranges a Tank yet reloads slowly: a Tank that charges it, or infantry, still wins.",
   grenadier:
