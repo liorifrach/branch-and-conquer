@@ -59,6 +59,7 @@ test("Naval Warfare native economy, ship controls, actual finish and mode lifecy
   await expect(page.locator("#message")).toContainText(
     "unavailable in Naval Warfare",
   );
+  await page.locator("#production-group-toggle-buildings").click();
   await page.locator("#build-port").click();
   const bank = await tilePoint(page, 18, 20);
   await page.mouse.move(bank.x, bank.y);

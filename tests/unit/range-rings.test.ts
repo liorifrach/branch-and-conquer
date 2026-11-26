@@ -1,9 +1,14 @@
 import { describe, expect, test } from "vitest";
-import type { Entity, EntityKind } from "../../packages/shared/src/index";
+import {
+  TILE,
+  type Entity,
+  type EntityKind,
+} from "../../packages/shared/src/index";
 import { DEFINITIONS } from "../../packages/content/src/index";
-import { createGame } from "../../packages/simulation/src/index";
+import { createGame, spawnEntity } from "../../packages/simulation/src/index";
 import {
   enemyHoverRangeRing,
+  highGroundRangeRadius,
   rangeRings,
   rangeRingsHidden,
 } from "../../apps/web/src/rendering/range-rings";
@@ -245,5 +250,19 @@ describe("enemy hover range preview", () => {
         hidden: true,
       }),
     ).toBeNull();
+  });
+});
+
+describe("high-ground attack range circle", () => {
+  test("the setting shows the boosted circle when on and hides it when off", () => {
+    const state = createGame();
+    const overlook = state.map.vantagePoints![0]!;
+    const soldier = spawnEntity(state, "soldier", 0, overlook);
+    const baseRange = DEFINITIONS.soldier.range;
+    expect(highGroundRangeRadius(state, soldier, true)).toBe(5 * TILE);
+    expect(highGroundRangeRadius(state, soldier, true)!).toBeGreaterThan(
+      baseRange,
+    );
+    expect(highGroundRangeRadius(state, soldier, false)).toBeNull();
   });
 });

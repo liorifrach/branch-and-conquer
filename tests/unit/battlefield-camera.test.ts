@@ -221,6 +221,38 @@ describe("whole-map camera overview", () => {
     controller.zoomBy(0.9);
     expect(controller.center()).toEqual(center);
   });
+
+  it("pans by screen delta scaled by zoom and clamps within map bounds", () => {
+    const { raw, controller } = setup();
+    controller.reset();
+    controller.zoomBy(1.5);
+    const startX = raw.scrollX;
+    const startY = raw.scrollY;
+    // Dragging pointer left/up pulls the battlefield right/down (positive scroll).
+    controller.panByScreenDelta(-60, -30);
+    expect(raw.scrollX).toBeCloseTo(startX + 60 / raw.zoom, 5);
+    expect(raw.scrollY).toBeCloseTo(startY + 30 / raw.zoom, 5);
+    // Extreme drag stays clamped within camera bounds.
+    controller.panByScreenDelta(100_000, 100_000);
+    expect(raw.scrollX).toBe(raw.clampX(-100_000));
+    expect(raw.scrollY).toBe(raw.clampY(-100_000));
+  });
+
+  it("supports edge-scroll panning when no movement keys are held", () => {
+    const idleKeys = Object.fromEntries(
+      ["A", "D", "W", "S", "LEFT", "RIGHT", "UP", "DOWN"].map((k) => [
+        k,
+        { isDown: false },
+      ]),
+    ) as unknown as Record<string, Phaser.Input.Keyboard.Key>;
+    const { raw, controller } = setup();
+    controller.reset();
+    const startX = raw.scrollX;
+    const startY = raw.scrollY;
+    controller.pan(idleKeys, 16, true, { x: 1, y: -1 });
+    expect(raw.scrollX).toBeGreaterThan(startX);
+    expect(raw.scrollY).toBeLessThan(startY);
+  });
 });
 
 describe("camera follow mode", () => {
@@ -335,6 +367,24 @@ describe("camera follow mode", () => {
 
     view.selected = [trackedUnit().id, 1];
     expect(controller.followState().canFollow).toBe(false);
+  });
+
+  it("releases unit follow on middle-mouse screen-delta drag so updateFollow does not snap back", () => {
+    const { raw, controller } = setup(400, 300);
+    const unit = trackedUnit();
+    view.selected = [unit.id];
+    controller.toggleFollow();
+    expect(controller.followState().following).toBe(true);
+    controller.updateFollow();
+
+    controller.panByScreenDelta(-100, -35);
+    const pannedX = raw.scrollX;
+    const pannedY = raw.scrollY;
+    expect(controller.followState().following).toBe(false);
+
+    controller.updateFollow();
+    expect(raw.scrollX).toBe(pannedX);
+    expect(raw.scrollY).toBe(pannedY);
   });
 });
 
