@@ -37,6 +37,7 @@ import {
   selectedUnits,
   stopSelected,
 } from "./selection";
+import { toggleSelectedUnit } from "./selection-toggle";
 import { issueGroundOrder } from "./ground-order";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
@@ -604,6 +605,7 @@ export class BattlefieldInput {
         const now = performance.now();
         const isDoubleClick =
           isUnit(target) &&
+          !p.event.shiftKey &&
           completesDoubleClick(previousClick, target.id, now, view.selected);
         if (isDoubleClick) {
           const camView = this.scene.cameras.main.worldView;
@@ -626,11 +628,14 @@ export class BattlefieldInput {
               : [target.id];
         } else {
           view.selected = p.event.shiftKey
-            ? [...new Set([...view.selected, target.id])]
+            ? isUnit(target)
+              ? toggleSelectedUnit(view.selected, target.id)
+              : [...new Set([...view.selected, target.id])]
             : [target.id];
-          this.lastUnitClick = isUnit(target)
-            ? rememberUnitClick(target.id, now, view.selected)
-            : null;
+          this.lastUnitClick =
+            isUnit(target) && !p.event.shiftKey
+              ? rememberUnitClick(target.id, now, view.selected)
+              : null;
         }
         sound("order");
       } else {
@@ -666,6 +671,22 @@ export class BattlefieldInput {
         type: "enter-tunnel",
         entityIds: units.map((e) => e.id),
         entranceId: target.id,
+      });
+      return;
+    }
+    // Right click on your own Troop Transport sends the selected Sentinels
+    // aboard (#392).
+    if (
+      start.button === 2 &&
+      !view.attackMode &&
+      target?.owner === 0 &&
+      DEFINITIONS[target.kind].transport &&
+      units.some((e) => e.kind === "soldier")
+    ) {
+      issue({
+        type: "board",
+        entityIds: units.filter((e) => e.kind === "soldier").map((e) => e.id),
+        transportId: target.id,
       });
       return;
     }
