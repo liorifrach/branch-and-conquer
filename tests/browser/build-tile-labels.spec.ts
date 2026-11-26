@@ -1,0 +1,105 @@
+import { expect, test } from "@playwright/test";
+import {
+  CONSTRUCTIBLE_KINDS,
+  DEFINITIONS,
+} from "../../packages/content/src/index";
+
+// #663: in the Buildings tab the "Build …" titles ran nearly edge to edge, so
+// neighbouring titles read as one line ("Build Iron Dome Build Refinery"), and
+// the build time was too small to read. The tab already says what the tiles
+// do, so each tile shows only the building's name, keeps clear space inside
+// its own tile, and uses a readable cost and time size, at both desktop sizes.
+
+/** Clear space each title keeps from its tile's left and right edges. */
+const MIN_SIDE_CLEARANCE = 8;
+/** Smallest readable size for the cost and time footer. */
+const MIN_META_FONT_PX = 11;
+
+test("build tiles keep titles apart and cost/time readable (#663)", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+  await page.locator("#production-group-toggle-buildings").click();
+  await expect(page.locator("#build-iron-dome")).toBeVisible();
+
+  const tiles = await page.evaluate(() =>
+    [
+      ...document.querySelectorAll<HTMLElement>(".build-button:not([hidden])"),
+    ].map((button) => {
+      const box = (r: DOMRect) => ({
+        left: r.left,
+        right: r.right,
+        top: r.top,
+        bottom: r.bottom,
+      });
+      const title = button.querySelector("strong")!;
+      // Measure the painted name: the last text node, not hidden helpers.
+      const name = [...title.childNodes].filter(
+        (node) => node.nodeType === Node.TEXT_NODE,
+      );
+      const range = document.createRange();
+      range.selectNodeContents(name[name.length - 1]!);
+      const lineHeight = parseFloat(getComputedStyle(title).lineHeight);
+      const cost = button.querySelector<HTMLElement>(".unit-cost")!;
+      const time = button.querySelector<HTMLElement>(".unit-time")!;
+      return {
+        id: button.id,
+        visible: name[name.length - 1]!.textContent,
+        // The verb is hidden from sight only; it stays in the accessible name.
+        spoken: title.textContent,
+        tile: box(button.getBoundingClientRect()),
+        text: box(range.getBoundingClientRect()),
+        lines: Math.round(range.getBoundingClientRect().height / lineHeight),
+        meta: box(button.querySelector(".unit-meta")!.getBoundingClientRect()),
+        cost: box(cost.getBoundingClientRect()),
+        time: box(time.getBoundingClientRect()),
+        costPx: parseFloat(getComputedStyle(cost).fontSize),
+        timePx: parseFloat(getComputedStyle(time).fontSize),
+      };
+    }),
+  );
+  expect(tiles.map((t) => t.id)).toContain("build-iron-dome");
+  expect(tiles.map((t) => t.id)).toContain("build-refinery");
+
+  // Both rows are shown whole: no cost/time hidden below the grid's scroll edge.
+  const grid = await page.evaluate(() => {
+    const body = document.getElementById("production-group-body-buildings")!;
+    return {
+      visibleBottom:
+        body.getBoundingClientRect().top + body.clientTop + body.clientHeight,
+      hidden: body.scrollHeight - body.clientHeight,
+    };
+  });
+  expect(grid.hidden).toBeLessThanOrEqual(0);
+  for (const t of tiles)
+    expect(t.meta.bottom, t.id).toBeLessThanOrEqual(grid.visibleBottom + 0.5);
+
+  for (const t of tiles) {
+    const kind = t.id.replace(
+      /^build-/,
+      "",
+    ) as (typeof CONSTRUCTIBLE_KINDS)[number];
+    expect(t.visible, t.id).toBe(DEFINITIONS[kind].name);
+    expect(t.spoken, t.id).toBe(`Build ${DEFINITIONS[kind].name}`);
+    // The title stays well inside its own tile, at most two lines, above the footer.
+    expect(t.text.left - t.tile.left, t.id).toBeGreaterThanOrEqual(
+      MIN_SIDE_CLEARANCE,
+    );
+    expect(t.tile.right - t.text.right, t.id).toBeGreaterThanOrEqual(
+      MIN_SIDE_CLEARANCE,
+    );
+    expect(t.lines, t.id).toBeLessThanOrEqual(2);
+    expect(t.text.top, t.id).toBeGreaterThanOrEqual(t.tile.top);
+    expect(t.text.bottom, t.id).toBeLessThanOrEqual(t.meta.top + 0.5);
+
+    // Cost and time are readable, inside the tile and never on top of each other.
+    expect(t.costPx, t.id).toBeGreaterThanOrEqual(MIN_META_FONT_PX);
+    expect(t.timePx, t.id).toBeGreaterThanOrEqual(MIN_META_FONT_PX);
+    expect(t.cost.left, t.id).toBeGreaterThanOrEqual(t.tile.left);
+    expect(t.time.right, t.id).toBeLessThanOrEqual(t.tile.right);
+    expect(t.cost.right, t.id).toBeLessThanOrEqual(t.time.left);
+    expect(t.meta.bottom, t.id).toBeLessThanOrEqual(t.tile.bottom);
+  }
+});
