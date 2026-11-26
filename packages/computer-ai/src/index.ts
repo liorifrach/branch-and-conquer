@@ -53,6 +53,7 @@ export {
 import { supplyDropCommands } from "./supply-drops";
 import { navyPlan } from "./navy";
 import { frontierPlan } from "./frontier";
+import { planWatchtower } from "./watchtower";
 import {
   planDefense,
   desiredTankCount,
@@ -94,6 +95,7 @@ export {
   observedAirThreats,
   planAirDefense,
 } from "./anti-air";
+export { WATCHTOWER_FROM_TICK, planWatchtower } from "./watchtower";
 export { chooseNextUnit, planHeadquartersProduction } from "./production";
 export {
   FIRST_PRESSURE,
@@ -314,6 +316,20 @@ function normalCommands(
       fighters.length,
       portFirst,
       remainingCredits,
+    ),
+  );
+  // One Observation Tower (#351) toward the enemy once the economy runs,
+  // never alongside another construction ordered this tick or a Port.
+  result.push(
+    ...planWatchtower(
+      seen,
+      playerId,
+      hq,
+      enemy,
+      harvesters.length,
+      fighters.length,
+      remainingCredits,
+      portFirst || result.some((c) => c.type === "build"),
     ),
   );
   const groundEnemies = enemies.filter((e) => !isAirborne(e));
