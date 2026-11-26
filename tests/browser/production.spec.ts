@@ -45,6 +45,10 @@ test("the built game renders and accepts native selection, orders and production
     expect(build.revision).toBe(process.env.BAC_EXPECTED_REVISION);
   await page.goto("/");
   await productionJourney(page);
+  // The shared journey ends paused. Loading may legitimately finish after
+  // that pause, so resume through the real control before checking playback.
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  await expect(page.locator("#paused-banner")).toBeHidden();
   await expect
     .poll(() =>
       page.evaluate(
