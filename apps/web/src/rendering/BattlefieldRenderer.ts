@@ -6,6 +6,7 @@ import { tacticalMarkers } from "../game/tactical-markers";
 import { createEntityTextures, createGround } from "../art";
 import type { PreviousPosition } from "./sentinel-stride";
 import { HealthOverlay } from "./HealthOverlay";
+import { PinOverlay } from "./pins";
 import { EntityRenderer } from "./EntityRenderer";
 import { EffectsRenderer } from "./EffectsRenderer";
 import { DecalRenderer } from "./DecalRenderer";
@@ -53,6 +54,7 @@ export class BattlefieldRenderer {
   private readonly groundMarks: Phaser.GameObjects.Graphics;
   readonly entities: EntityRenderer;
   private readonly health: HealthOverlay;
+  private readonly pins: PinOverlay;
   private readonly terrain: TerrainRenderer;
   private readonly shroud: ShroudRenderer;
   private readonly territory: TerritoryRenderer;
@@ -80,6 +82,7 @@ export class BattlefieldRenderer {
     this.entities = new EntityRenderer(scene);
     this.deliveries = new DeliveryEffects(scene);
     this.health = new HealthOverlay(scene);
+    this.pins = new PinOverlay(scene);
     this.salvage = new SalvageRenderer(scene);
     this.drones = new DroneSprites(scene);
     this.recons = new ReconSprites(scene);
@@ -279,6 +282,7 @@ export class BattlefieldRenderer {
       );
     }
     this.health.render(state, previousPositions, interpolation, g);
+    this.pins.render(state, previousPositions, interpolation, g);
     this.effects.render(state, g, interpolation);
     this.deliveries.render(state, g, interpolation);
     drawAirstrikes(g, state, interpolation);
@@ -307,6 +311,7 @@ export class BattlefieldRenderer {
     this.shroud.reset();
     this.territory.reset();
     this.health.reset();
+    this.pins.reset();
     this.effects.reset();
     this.decals.reset();
     this.wakes.reset();

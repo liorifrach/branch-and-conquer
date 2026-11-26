@@ -5,6 +5,7 @@ import { view } from "../game/session";
 import { drawnAirstrikeAim } from "../rendering/airstrikes";
 import { drawnDamage, type DrawnDamage } from "../rendering/damage";
 import { drawnSmoke, type DrawnSmoke } from "../rendering/smoke";
+import { drawnPins, type DrawnPin } from "../rendering/pins";
 import { $ } from "../ui/dom";
 declare global {
   interface Window {
@@ -27,6 +28,8 @@ declare global {
       damaged: () => DrawnDamage[];
       /** Smoke sources drawn in the last rendered frame, in world units. */
       smoke: () => DrawnSmoke[];
+      /** Units drawn with an Attack Dog's pin marker in the last frame (#423). */
+      pins: () => DrawnPin[];
     };
   }
 }
@@ -81,6 +84,7 @@ export function installObservations(battle: BattleScene): void {
     airstrikeAim: () => drawnAirstrikeAim().map((tile) => ({ ...tile })),
     damaged: () => drawnDamage().map((drawn) => ({ ...drawn })),
     smoke: () => drawnSmoke().map((source) => ({ ...source })),
+    pins: () => drawnPins().map((pin) => ({ ...pin })),
     screenPoint: (id: number) => {
       const e = view.state.entities.find((e) => e.id === id);
       if (!e || !battle?.cameras?.main) return null;
