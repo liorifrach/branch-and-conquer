@@ -46,6 +46,12 @@ export type ConstructibleKind = Exclude<
   "headquarters" | "tunnel-entrance"
 >;
 
+/**
+ * A production category with its own optional rally point (#544). Units
+ * outside both categories always use the headquarters' default rally.
+ */
+export type RallyCategory = "infantry" | "vehicles";
+
 /** The layer an entity occupies. Ground is the default. */
 export type Layer = "ground" | "air";
 

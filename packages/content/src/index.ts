@@ -76,6 +76,7 @@ export * from "./buildings";
 export * from "./healing";
 export * from "./tunnels";
 export * from "./targets";
+export * from "./rally-categories";
 export * from "./splash";
 export * from "./upgrades";
 export * from "./unit-upgrades";
