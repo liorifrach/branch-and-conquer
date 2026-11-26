@@ -46,3 +46,42 @@ export function pinOnHit(
   target.pinnedUntil = state.tick + pin.ticks;
   target.pinImmuneUntil = state.tick + pin.ticks + pin.immunityTicks;
 }
+
+/** The longest pin and pin-plus-immunity any weapon gives. */
+function longestPin(): { pinned: number; immune: number } {
+  let pinned = 0,
+    immune = 0;
+  for (const def of Object.values(DEFINITIONS))
+    if (def.pin) {
+      pinned = Math.max(pinned, def.pin.ticks);
+      immune = Math.max(immune, def.pin.ticks + def.pin.immunityTicks);
+    }
+  return { pinned, immune };
+}
+
+/**
+ * Rejects a snapshot whose pins (#423) no bite could have made: only on
+ * infantry, whole ticks, no further ahead than the longest pin and
+ * immunity, and a pin never outlasting its immunity.
+ */
+export function restorePins(state: GameState, entities: Entity[]): void {
+  const invalid = () => new Error("Invalid pin in snapshot");
+  const longest = longestPin();
+  const tick = (value: unknown, ahead: number) =>
+    Number.isSafeInteger(value) &&
+    (value as number) >= 0 &&
+    (value as number) <= state.tick + ahead;
+  for (const entity of entities) {
+    const pinned = Object.hasOwn(entity, "pinnedUntil"),
+      immune = Object.hasOwn(entity, "pinImmuneUntil");
+    if (!pinned && !immune) continue;
+    if (
+      !isInfantry(entity.kind) ||
+      pinned !== immune ||
+      !tick(entity.pinnedUntil, longest.pinned) ||
+      !tick(entity.pinImmuneUntil, longest.immune) ||
+      entity.pinnedUntil! > entity.pinImmuneUntil!
+    )
+      throw invalid();
+  }
+}

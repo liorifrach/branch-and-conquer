@@ -17,6 +17,8 @@ import {
 import {
   createGame,
   hashState,
+  restore,
+  serialize,
   spawnEntity,
   step,
   submitCommand,
@@ -215,5 +217,59 @@ describe("an Attack Dog's bite (#423)", () => {
       return hashState(state);
     };
     expect(run()).toBe(run());
+  });
+});
+
+describe("a pin in a snapshot (#423)", () => {
+  it("continues mid-pin exactly as if the match never stopped", () => {
+    const { state, dog, soldier } = duel(1);
+    dog.health = 10_000;
+    untilPinned(state, soldier);
+    for (let i = 0; i < 20; i++) step(state);
+    const copy = restore(serialize(state));
+    expect(hashState(copy)).toBe(hashState(state));
+    for (let i = 0; i < 120; i++) {
+      step(state);
+      step(copy);
+    }
+    expect(hashState(copy)).toBe(hashState(state));
+  });
+
+  it("rejects pins no bite could have made", () => {
+    const { state, dog, soldier } = duel(0);
+    dog.health = 10_000;
+    untilPinned(state, soldier);
+    const text = serialize(state);
+    const tamper = (change: (e: Record<string, unknown>) => void) => () => {
+      const snapshot = JSON.parse(text);
+      const target = snapshot.entities.find(
+        (e: { id: number }) => e.id === soldier.id,
+      );
+      change(target);
+      return restore(JSON.stringify(snapshot));
+    };
+    expect(tamper(() => {})).not.toThrow();
+    const tick = state.tick;
+    for (const change of [
+      (e: Record<string, unknown>) => (e.pinnedUntil = tick + 61),
+      (e: Record<string, unknown>) => (e.pinImmuneUntil = tick + 221),
+      (e: Record<string, unknown>) => (e.pinnedUntil = -1),
+      (e: Record<string, unknown>) => (e.pinnedUntil = 1.5),
+      (e: Record<string, unknown>) => (e.pinnedUntil = "soon"),
+      (e: Record<string, unknown>) => delete e.pinImmuneUntil,
+      (e: Record<string, unknown>) =>
+        (e.pinnedUntil = (e.pinImmuneUntil as number) + 1),
+      (e: Record<string, unknown>) => (e.kind = "tank"),
+    ])
+      expect(tamper(change)).toThrow();
+    // A pin on a dog itself: dogs are not infantry.
+    const onDog = () => {
+      const snapshot = JSON.parse(text);
+      const d = snapshot.entities.find((e: { id: number }) => e.id === dog.id);
+      d.pinnedUntil = tick;
+      d.pinImmuneUntil = tick;
+      return restore(JSON.stringify(snapshot));
+    };
+    expect(onDog).toThrow("Invalid pin in snapshot");
   });
 });
