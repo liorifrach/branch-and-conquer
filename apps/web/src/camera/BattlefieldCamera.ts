@@ -120,13 +120,33 @@ export class BattlefieldCamera {
   reset(): void {
     this.followedUnitId = null;
     this.bookmark.clear();
-    const startZoom = Math.min(
+    this.camera.setZoom(this.readableZoom());
+    this.updateBounds();
+    this.focusHeadquarters();
+  }
+
+  /** The starting view's zoom: tiles at their natural size, or enough of them across a narrow viewport. */
+  private readableZoom(): number {
+    const zoom = Math.min(
       DEFAULT_ZOOM,
       this.camera.width / (MIN_VISIBLE_TILES * TILE_PIXELS),
     );
-    this.camera.setZoom(Math.max(this.minZoom(), startZoom));
+    return Math.max(this.minZoom(), zoom);
+  }
+
+  /**
+   * Centres on a battlefield point (screen pixels at zoom 1) and zooms in to
+   * at least the starting view's readable zoom (#602). It never zooms out, so
+   * a closer view the player chose is kept.
+   */
+  closeUpOnScreenPoint(point: Point): void {
+    const zoom = Math.min(
+      MAX_ZOOM,
+      Math.max(this.camera.zoom, this.readableZoom()),
+    );
+    this.camera.setZoom(zoom);
     this.updateBounds();
-    this.focusHeadquarters();
+    this.centerOnScreenPoint(point);
   }
 
   /**
@@ -278,6 +298,7 @@ export class BattlefieldCamera {
   panByScreenDelta(dx: number, dy: number): void {
     if (!dx && !dy) return;
     this.fittingMap = false;
+    this.followedUnitId = null;
     const camera = this.camera;
     camera.scrollX = camera.clampX(camera.scrollX - dx / camera.zoom);
     camera.scrollY = camera.clampY(camera.scrollY - dy / camera.zoom);

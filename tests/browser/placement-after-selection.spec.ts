@@ -127,3 +127,46 @@ test("placement stays armed while the headquarters stays selected, and still bui
   await expect(message).toHaveText("Turret under construction.");
   expect(errors).toEqual([]);
 });
+
+test("hiding the Buildings tab cancels Turret placement and blocks purchase, while keeping it open still builds (#558)", async ({
+  page,
+}) => {
+  test.setTimeout(KEYBOARD_TEST_BUDGET);
+  const errors = await start(page);
+  const message = page.locator("#message");
+
+  await page.locator("#production-group-toggle-buildings").click();
+  await page.locator("#build-turret").click();
+  await expect(message).toContainText("Choose a site for the Turret");
+  await expect(page.locator("#build-turret")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  // Switching to Infantry hides #build-turret and cancels armed placement.
+  await page.locator("#production-group-toggle-infantry").click();
+  await expect(page.locator("#build-turret")).toBeHidden();
+  await expect(message).toHaveText("Construction cancelled.");
+
+  const before = await credits(page);
+  const site = await tilePoint(page, 13, 37);
+  await page.mouse.move(site.x, site.y);
+  await page.mouse.click(site.x, site.y);
+  await page.evaluate(() => window.__BAC__!.advance(2));
+  expect(await blueTurrets(page)).toBe(0);
+  expect(await credits(page)).toBeGreaterThanOrEqual(before);
+
+  // Positive control: keeping the Buildings tab open lets placement build.
+  await page.locator("#production-group-toggle-buildings").click();
+  await expect(page.locator("#build-turret")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await page.locator("#build-turret").click();
+  await expect(message).toContainText("Choose a site for the Turret");
+  await page.mouse.move(site.x, site.y);
+  await page.mouse.click(site.x, site.y);
+  await expect.poll(() => blueTurrets(page)).toBe(1);
+  await expect(message).toHaveText("Turret under construction.");
+  expect(errors).toEqual([]);
+});

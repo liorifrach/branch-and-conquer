@@ -41,6 +41,7 @@ import { issueGroundOrder } from "./ground-order";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
 import { handlePatrolClick } from "./patrol";
+import { wheelZoomFactor } from "./wheel-zoom";
 import {
   goToHeadquarters,
   jumpToGroup,
@@ -366,7 +367,14 @@ export class BattlefieldInput {
       "wheel",
       (p: Phaser.Input.Pointer, _objects: unknown, _dx: number, dy: number) => {
         if (!dy || p.event.target !== this.scene.game.canvas) return;
-        this.camera.zoomBy(dy > 0 ? 0.9 : 1.1, p);
+        // A trackpad's small deltas zoom by part of a step (#606).
+        const event = p.event as WheelEvent;
+        const factor = wheelZoomFactor({
+          deltaY: dy,
+          deltaMode: event.deltaMode,
+          ctrlKey: event.ctrlKey,
+        });
+        if (factor !== 1) this.camera.zoomBy(factor, p);
       },
     );
   }

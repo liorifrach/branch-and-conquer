@@ -1,3 +1,5 @@
+import { cancelPlacement, placingBuilding } from "../input/building";
+import { view } from "../game/session";
 import { $ } from "./dom";
 import type { ProductionGroupId } from "./production-groups";
 
@@ -17,6 +19,15 @@ export function activateProductionTab(
     const bodyId = toggle.getAttribute("aria-controls");
     toggle.setAttribute("aria-expanded", String(isTarget));
     if (bodyId) $(bodyId).hidden = !isTarget;
+  }
+  // #558: switching away from the Buildings tab hides the active Build button,
+  // so cancel armed building placement just as Escape would.
+  if (
+    placingBuilding() &&
+    document.getElementById("production-group-body-buildings")?.hidden
+  ) {
+    cancelPlacement();
+    view.message = "Construction cancelled.";
   }
 }
 

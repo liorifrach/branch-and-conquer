@@ -30,6 +30,9 @@ function idleText(credits: number): string {
   return `${PROMPT}${blocked.map(name).join(", ")}: Not enough credits.`;
 }
 
+const escapeRegExp = (text: string) =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 /** Enabled tiles in displayed group order. */
 const affordable = (credits: number) =>
   HQ_KINDS.filter((k) => DEFINITIONS[k].cost <= credits);
@@ -235,7 +238,17 @@ test("the detail line follows the pointer and explains blocked units", async ({
   // A disabled tile still shows its details, with the reason, and the
   // reason stays on the tile for assistive technology.
   await page.locator("#produce-soldier").hover({ force: true });
-  await expect(detail).toHaveText(`${describe("soldier")}Not enough credits.`);
+  // The line also says how many credits are missing (#604); a wait estimate
+  // follows only once crystals have been delivered.
+  const missing = DEFINITIONS.soldier.cost - left;
+  await expect(detail).toHaveText(
+    new RegExp(
+      `^${escapeRegExp(describe("soldier"))}Not enough credits\\.${missing} more credits? needed`,
+    ),
+  );
+  await expect(page.locator("#production-detail .credit-shortfall")).toHaveText(
+    new RegExp(`^${missing} more credits? needed`),
+  );
   await expect(page.locator("#production-detail em")).toHaveText(
     "Not enough credits.",
   );

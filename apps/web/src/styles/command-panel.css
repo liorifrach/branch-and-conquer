@@ -147,6 +147,19 @@
   color: #c8d8e4;
   border-color: #5b829688;
 }
+.upgrade-badge {
+  margin-left: auto;
+  margin-right: 6px;
+  padding: 1px 5px;
+  border-radius: 2px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: #ffe399;
+  background: #2f2612e0;
+  border: 1px solid #d4a64499;
+  white-space: nowrap;
+}
 #portrait-placeholder {
   font-size: 30px;
   color: #7c967288;
@@ -213,6 +226,9 @@
   grid-template-columns: 1fr 1fr;
   gap: 5px;
   margin: 7px 0 0;
+  max-height: 152px;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 .order-actions:empty {
   margin: 0;
@@ -229,9 +245,6 @@
   font-size: 11.5px;
   font-weight: 600;
 }
-.order-actions #place-mine,
-.order-actions #dig-trench,
-.order-actions #fill-trench,
 .order-actions #cancel-build,
 .order-actions #repair,
 .order-actions #return-cargo,
@@ -336,8 +349,9 @@
   font-weight: 500;
 }
 .production-panel {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   margin-top: 8px;
@@ -345,6 +359,7 @@
   border-top: 1px solid #444f40;
 }
 .section-heading {
+  flex-shrink: 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -364,8 +379,11 @@
   color: #9cb092;
 }
 .production-groups {
+  flex: 0 1 auto;
+  min-height: 0;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 4px;
 }
 .production-group {
@@ -488,10 +506,15 @@
   background: #0f210acc;
   color: #9eff75;
 }
-/* Three tiles per row inside the active tab panel. */
+/* Three tiles per row inside the active tab panel; extra rows scroll internally. */
 .production-group-grid {
   grid-column: 1 / -1;
   grid-row: 2;
+  min-height: 0;
+  max-height: 204px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  align-content: start;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
@@ -607,6 +630,11 @@
   font-style: normal;
   color: #e6c67c;
 }
+/* How far the player is from affording the tile (#604). */
+.production-detail .credit-shortfall {
+  display: block;
+  color: #c9b48f;
+}
 .unit-symbol {
   position: absolute;
   inset: 1px 1px 17px 1px;
@@ -659,8 +687,8 @@
   color: #a6b89b;
 }
 .queue {
-  flex: 1 1 auto;
-  min-height: 30px;
+  flex: 1 0 60px;
+  min-height: 60px;
   margin-top: 4px;
   overflow-y: auto;
   scrollbar-width: thin;
