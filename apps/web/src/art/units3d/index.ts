@@ -51,6 +51,8 @@ import ironDome0 from "./iron-dome-0.png";
 import ironDome1 from "./iron-dome-1.png";
 import refinery0 from "./refinery-0.png";
 import refinery1 from "./refinery-1.png";
+import observationTower0 from "./observation-tower-0.png";
+import observationTower1 from "./observation-tower-1.png";
 import terrain from "./terrain.png";
 import mossRocks from "./moss-rocks.png";
 import graniteRocks from "./granite-rocks.png";
@@ -286,6 +288,17 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     displaySize: 124,
     origin: { x: 0.5, y: 0.614 },
     height: 56,
+    silhouette: true,
+  },
+  // The Observation Tower (#351): a watchtower baked from a model in code.
+  "observation-tower": {
+    urls: { 0: observationTower0, 1: observationTower1 },
+    frame: 160,
+    directional: false,
+    standing: false,
+    displaySize: 112,
+    origin: { x: 0.5, y: 0.681 },
+    height: 70,
     silhouette: true,
   },
   refinery: {
