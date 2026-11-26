@@ -17,7 +17,6 @@ export function formatCharge(ticks: number): string {
 }
 
 /** What a beacon is doing, for its header chip and selection panel. */
-/** What a beacon is doing, for its header chip and selection panel. */
 export function beaconStatus(beacon: {
   construction: number;
   charge?: number;
@@ -31,19 +30,35 @@ export function beaconStatus(beacon: {
     : "Storm ready";
 }
 
+/** The same status in a few characters, for the compact header chip. */
+function shortStatus(beacon: {
+  construction: number;
+  charge?: number;
+}): string {
+  if (beacon.construction > 0) {
+    const total = DEFINITIONS["storm-beacon"].buildTicks;
+    return `${Math.floor(((total - beacon.construction) / total) * 100)}%`;
+  }
+  return (beacon.charge ?? 0) > 0 ? formatCharge(beacon.charge ?? 0) : "Ready";
+}
+
 /**
  * Header chips for each side's Storm Beacon. Both players see both clocks,
  * a deliberate fog exception: they come from `stormClocks`, which carries
  * only the owner and the countdown, never the beacon's id or position.
+ * `text` is the full wording (accessible name and tooltip); `short` is what
+ * the chip shows, so both clocks fit the 1366-wide header.
  */
 export function stormChips(state: Readonly<GameState>): {
   owner: PlayerId;
   text: string;
+  short: string;
   ready: boolean;
 }[] {
   return stormClocks(state).map((clock) => ({
     owner: clock.owner,
     text: `${clock.owner === 0 ? "Your" : "Enemy"} storm · ${beaconStatus(clock)}`,
+    short: `${clock.owner === 0 ? "You" : "Enemy"} · ${shortStatus(clock)}`,
     ready: clock.construction === 0 && clock.charge === 0,
   }));
 }
@@ -69,7 +84,16 @@ export function updateStormStatus(selected: Entity[]): void {
       ...chips.map((chip) => {
         const element = document.createElement("span");
         element.className = `storm-chip owner-${chip.owner}${chip.ready ? " ready" : ""}`;
-        element.textContent = `ϟ ${chip.text}`;
+        element.title = chip.text;
+        // The short label is what sighted players read; the full wording is
+        // kept, visually hidden, for screen readers and text queries.
+        const visible = document.createElement("span");
+        visible.setAttribute("aria-hidden", "true");
+        visible.textContent = `ϟ ${chip.short}`;
+        const full = document.createElement("span");
+        full.className = "storm-chip-full";
+        full.textContent = chip.text;
+        element.replaceChildren(visible, full);
         return element;
       }),
     );

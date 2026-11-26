@@ -19,6 +19,7 @@ import { drawSupplyDrop } from "./supply-drop";
 import { SalvageRenderer } from "./salvage";
 import { drawAirstrikes } from "./airstrikes";
 import { drawStorms } from "./storms";
+import { RainOverlay } from "./rain";
 import { drawBaseBlasts } from "./base-blast";
 import { DroneSprites } from "./drones";
 import { ReconSprites } from "./recons";
@@ -42,11 +43,13 @@ import {
   trenchMode,
 } from "../input/trench";
 import { targetingDrone } from "../input/drone";
+import { settings } from "../settings";
 import {
   drawEnemyHoverRing,
   drawRangeRings,
   enemyHoverRangeRing,
   rangeRings,
+  rangeRingsHidden,
 } from "./range-rings";
 export class BattlefieldRenderer {
   private ground: ReturnType<typeof createGround>;
@@ -65,6 +68,7 @@ export class BattlefieldRenderer {
   private readonly deliveries: DeliveryEffects;
   private readonly smoke = new SmokeTracker();
   private readonly rally = new RallyRenderer();
+  private readonly rain: RainOverlay;
   private readonly drones: DroneSprites;
   private readonly recons: ReconSprites;
   private readonly scenery: SceneryRenderer;
@@ -82,6 +86,7 @@ export class BattlefieldRenderer {
     this.entities = new EntityRenderer(scene);
     this.deliveries = new DeliveryEffects(scene);
     this.health = new HealthOverlay(scene);
+    this.rain = new RainOverlay(scene);
     this.salvage = new SalvageRenderer(scene);
     this.drones = new DroneSprites(scene);
     this.recons = new ReconSprites(scene);
@@ -191,18 +196,24 @@ export class BattlefieldRenderer {
         g.strokeRect(px + 1, py + 1, TILE_PIXELS - 2, TILE_PIXELS - 2);
       }
     }
+    const showAttackRangeRings = settings().showAttackRangeRings;
     drawRangeRings(
       g,
       rangeRings(
         state.entities.filter((e) => view.selected.includes(e.id)),
         {
-          hidden:
+          // Each ring kind keeps its own mode predicate: friendly rings also
+          // hide while trench aiming, while an observed enemy's hover ring
+          // does not (#181).
+          hidden: rangeRingsHidden(
+            showAttackRangeRings,
             !!placing ||
-            targetingAirstrike() ||
-            targetingDrone() ||
-            planningRecon() ||
-            trenching !== undefined ||
-            targetingStorm(),
+              targetingAirstrike() ||
+              targetingDrone() ||
+              planningRecon() ||
+              trenching !== undefined ||
+              targetingStorm(),
+          ),
           position: (e) => {
             const previous = previousPositions.get(e.id) ?? e;
             return {
@@ -216,11 +227,13 @@ export class BattlefieldRenderer {
     drawEnemyHoverRing(
       g,
       enemyHoverRangeRing(feedback.hoveredEnemy(), {
-        hidden:
+        hidden: rangeRingsHidden(
+          showAttackRangeRings,
           !!placing ||
-          targetingAirstrike() ||
-          targetingDrone() ||
-          planningRecon(),
+            targetingAirstrike() ||
+            targetingDrone() ||
+            planningRecon(),
+        ),
         position: (e) => {
           const previous = previousPositions.get(e.id) ?? e;
           return {
@@ -286,6 +299,7 @@ export class BattlefieldRenderer {
     this.deliveries.render(state, g, interpolation);
     drawAirstrikes(g, state, interpolation);
     drawStorms(g, state);
+    this.rain.render(state, state.tick + interpolation);
     drawBaseBlasts(
       g,
       this.groundMarks,
@@ -320,5 +334,6 @@ export class BattlefieldRenderer {
     this.salvage.reset();
     this.rebuildTerrain();
     this.alpine.reset(view.state.map);
+    this.rain.reset();
   }
 }

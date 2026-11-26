@@ -91,6 +91,45 @@ test("builds a Storm Beacon, shows both players its clock and calls a storm", as
   );
   await page.evaluate(() => window.__BAC__!.advance(1));
   await expect(status).toContainText("Your storm · Storm ready");
+
+  // Both public clocks at once: the enemy's beacon is charging too. Staged as
+  // a copy of ours at the mirrored site; only the header is measured here.
+  await stage(
+    page,
+    `const s = session.view.state;
+     const own = s.entities.find((e) => e.kind === "storm-beacon");
+     s.entities.push({
+       ...structuredClone(own),
+       id: s.nextId++,
+       owner: 1,
+       x: s.map.width * 1000 - own.x,
+       y: s.map.height * 1000 - own.y,
+       charge: 2400,
+     });`,
+  );
+  await page.evaluate(() => window.__BAC__!.advance(1));
+  await expect(status).toContainText("Enemy storm · Charging");
+  await expect(page.locator("#storm-status .storm-chip")).toHaveCount(2);
+  // The header still fits the supported viewport: no horizontal page
+  // scroll, the brand and Pause stay on screen, and focusing a control
+  // does not scroll the page sideways.
+  await page.locator("#pause").focus();
+  const fit = await page.evaluate(() => {
+    const box = (selector: string) =>
+      document.querySelector(selector)!.getBoundingClientRect();
+    return {
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
+      scrollX: window.scrollX,
+      brandLeft: box("header").left,
+      pauseRight: box("#pause").right,
+      width: window.innerWidth,
+    };
+  });
+  expect(fit.overflow).toBeLessThanOrEqual(0);
+  expect(fit.scrollX).toBe(0);
+  expect(fit.brandLeft).toBeGreaterThanOrEqual(0);
+  expect(fit.pauseRight).toBeLessThanOrEqual(fit.width);
+  await page.screenshot({ path: info.outputPath("two-clocks.png") });
   await page.getByRole("button", { name: /^Resume/ }).click();
 
   // Select the beacon, aim, cancel with Escape, then call it on a Sentinel.
