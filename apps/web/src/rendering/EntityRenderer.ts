@@ -35,7 +35,12 @@ import {
   drawHoldAnchor,
   drawSelectedOrderOverlay,
 } from "./order-overlays";
-import { drawUpgradeLook, upgradeLook, UPGRADED_TINT } from "./upgrade-look";
+import {
+  drawUpgradeLook,
+  upgradeLook,
+  UPGRADED_TINT,
+  visualUpgradeFor,
+} from "./upgrade-look";
 
 const SHIELD_BREAK_TICKS = 10;
 /** `Phaser.TintModes` values; this module imports Phaser for types only. */
@@ -135,19 +140,24 @@ export class EntityRenderer {
       }
       // Pre-rendered 3D sprites use one frame per direction instead of rotating.
       const sheet = entitySheet(entity.kind);
+      const upgraded =
+        visualUpgradeFor(state, entity.kind, entity.owner) !== null;
+      const desiredTexture = spriteTexture(entity.kind, entity.owner, upgraded);
       let sprite = this.sprites.get(entity.id);
       if (!sprite) {
-        sprite = this.scene.add.image(
-          0,
-          0,
-          spriteTexture(entity.kind, entity.owner),
-        );
+        sprite = this.scene.add.image(0, 0, desiredTexture);
         if (sheet) sprite.setOrigin(sheet.origin.x, sheet.origin.y);
         this.sprites.set(entity.id, sprite);
         this.spriteOwners.set(entity.id, entity.owner);
-      } else if (this.spriteOwners.get(entity.id) !== entity.owner) {
-        // A captured building keeps its sprite but takes its new owner's colour.
-        sprite.setTexture(spriteTexture(entity.kind, entity.owner));
+      } else if (
+        this.spriteOwners.get(entity.id) !== entity.owner ||
+        (sheet &&
+          sprite.texture?.key !== desiredTexture &&
+          typeof sprite.setTexture === "function" &&
+          (!this.scene.textures || this.scene.textures.exists(desiredTexture)))
+      ) {
+        // Live seamless swap for upgrades and captured buildings, preserving facing/stride frame.
+        sprite.setTexture(desiredTexture, sprite.frame?.name);
         this.spriteOwners.set(entity.id, entity.owner);
       }
       const previous = previousPositions.get(entity.id) ?? entity;

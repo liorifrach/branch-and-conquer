@@ -20,6 +20,7 @@ import {
 } from "./rockets";
 import { drawRocketShot, ROCKET_LAUNCH_HEIGHT } from "./rocket-shot";
 import { drawGrenadeShot } from "./grenade-shot";
+import { visualUpgradeFor } from "./upgrade-look";
 import {
   drawDestructionFireball,
   drawImpactSparks,
@@ -352,14 +353,30 @@ export class EffectsRenderer {
             // Hitscan rifles reach the target on the damage tick. The fading
             // trail is a follow-through (#493): a dark edge so it shows on any
             // ground, the side's colour, and a bright core, paired with a
-            // directional muzzle cone and crisp impact sparks.
+            // directional muzzle cone and crisp impact sparks. Check upgrade
+            // status at `event.tick` so shots fired before completion do not
+            // change retroactively.
+            const shooterKind = shooter ?? event.hit?.shooterKind;
+            const upgradedShot =
+              shooterKind !== undefined &&
+              visualUpgradeFor(state, shooterKind, event.owner, event.tick) !==
+                null;
             if (age < RIFLE_TRACER_TICKS) {
               const fade = 1 - age / RIFLE_TRACER_TICKS;
               g.lineStyle(4.5, 0x18251b, 0.4 * fade);
               g.lineBetween(fromX, fromY, x, y - 10);
-              g.lineStyle(2.5, beamColor, fade);
+              const outerColor = upgradedShot
+                ? event.owner === 0
+                  ? 0x7ce8ff
+                  : 0xffaa6b
+                : beamColor;
+              g.lineStyle(upgradedShot ? 3.0 : 2.5, outerColor, fade);
               g.lineBetween(fromX, fromY, x, y - 10);
-              g.lineStyle(1, 0xfffbe8, fade);
+              g.lineStyle(
+                upgradedShot ? 1.5 : 1,
+                upgradedShot ? 0xfff0a3 : 0xfffbe8,
+                fade,
+              );
               g.lineBetween(fromX, fromY, x, y - 10);
               if (age < 3) {
                 const flash = 1 - age / 3;
