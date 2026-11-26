@@ -212,6 +212,59 @@ describe("combat laboratory rules", () => {
 });
 
 describe("combat laboratory repeatability", () => {
+  it.each([0, 1] as const)(
+    "rejects extra allowed units for owner %i",
+    (owner) => {
+      const state = createLaboratory({
+        squads: [squad("soldier", 8), squad("soldier", 8)],
+      });
+      spawnEntity(state, "tank", owner, tileCenter(10, 10));
+      expect(() => restore(serialize(state))).toThrow(
+        "Invalid combat laboratory snapshot",
+      );
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "rejects impossible surviving composition for owner %i",
+    (owner) => {
+      const state = createLaboratory({
+        squads: [
+          ["soldier", "tank"],
+          ["soldier", "tank"],
+        ],
+      });
+      state.entities = state.entities.filter(
+        (e) => !(e.owner === owner && e.kind === "soldier"),
+      );
+      spawnEntity(state, "tank", owner, tileCenter(10, 10));
+      expect(() => restore(serialize(state))).toThrow(
+        "Invalid combat laboratory snapshot",
+      );
+    },
+  );
+
+  it("preserves losses, damage, cooldowns and orders across continuation", () => {
+    const state = createLaboratory({
+      squads: [squad("soldier", 3), squad("soldier", 3)],
+    });
+    for (const owner of [0, 1] as const) {
+      const [lost, survivor] = units(state, owner);
+      lost!.health = 0;
+      survivor!.health -= 5;
+      survivor!.nextAttack = 10;
+    }
+    playLaboratory(state, 1);
+    expect(state.entities).toHaveLength(4);
+    expect(state.entities.some((e) => e.nextAttack > state.tick)).toBe(true);
+    expect(state.entities.some((e) => e.order.type !== "idle")).toBe(true);
+    const copy = restore(serialize(state));
+    expect(hashState(copy)).toBe(hashState(state));
+    playLaboratory(state);
+    playLaboratory(copy);
+    expect(hashState(copy)).toBe(hashState(state));
+  });
+
   const setup = {
     squads: [
       ["tank", "soldier", "soldier", "grenadier"],
