@@ -1,7 +1,55 @@
 import { expect, test } from "@playwright/test";
 import { resolve } from "node:path";
-// Combat Stim (#349): the button above a selected squad, its click, and V.
-test("Combat Stim: the button above the squad boosts it once, and V explains a fully boosted squad", async ({
+
+test("Dig trench gets the click where the floating Stim button was", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+
+  const sentinel = await page.evaluate(() => {
+    const game = window.__BAC__!;
+    const unit = game
+      .snapshot()
+      .state.entities.find((e) => e.owner === 0 && e.kind === "soldier")!;
+    return { id: unit.id, point: game.screenPoint(unit.id)! };
+  });
+  await page.mouse.click(sentinel.point.x, sentinel.point.y);
+  const dig = page.locator("#dig-trench");
+  await expect(dig).toBeEnabled();
+  // One tile east and north, inside the chip's horizontal span and 38–64 px
+  // above the Sentinel. Offset north of the tile center to hit the chip.
+  const target = {
+    x: sentinel.point.x + 40,
+    y: sentinel.point.y - 52,
+  };
+  const credits = Number(await page.locator("#credits").textContent());
+  await dig.click();
+  await expect(dig).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.click(target.x, target.y);
+  await expect(page.locator("#message")).toHaveText("Trench dug.");
+  await expect(dig).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("#credits")).toHaveText(String(credits - 60));
+  const state = await page.evaluate(() => window.__BAC__!.snapshot().state);
+  expect(state.trenches).toHaveLength(1);
+  expect(state.entities.find((e) => e.id === sentinel.id)?.stimUntil).toBe(
+    undefined,
+  );
+
+  await page.keyboard.press("k");
+  await expect(page.locator("#credits")).toHaveText(String(credits - 60 - 30));
+  const boosted = await page.evaluate(
+    (id) =>
+      window.__BAC__!.snapshot().state.entities.find((e) => e.id === id)
+        ?.stimUntil,
+    sentinel.id,
+  );
+  expect(boosted).toBeDefined();
+});
+
+// Combat Stim (#349): the button above a selected squad, its click, and K.
+test("Combat Stim: the button above the squad boosts it once, and K explains a fully boosted squad", async ({
   page,
 }, info) => {
   await page.goto("/");
@@ -91,8 +139,8 @@ test("Combat Stim: the button above the squad boosts it once, and V explains a f
   await page
     .locator("#game")
     .screenshot({ path: info.outputPath("stim-boosted.png") });
-  // V on a fully boosted squad says why.
-  await page.keyboard.press("v");
+  // K on a fully boosted squad says why.
+  await page.keyboard.press("k");
   await expect(page.locator("#message")).toContainText(
     "No selected unit can be boosted now.",
   );

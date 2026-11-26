@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import type { GameState } from "@bac/shared";
+import { COMBAT_STIM_SHORTCUT } from "../input/action-shortcuts";
 import {
   refreshStimButton,
   setStimButtonRect,
@@ -36,7 +37,7 @@ export class StimOverlay {
     let text: string;
     if (open) {
       const { count, price } = stimOffer(view.state);
-      text = `Stim · ${count} · ◆${price} · V`;
+      text = `Stim · ${count} · ◆${price} · ${COMBAT_STIM_SHORTCUT}`;
     } else text = `${seconds}s`;
     const label = (this.label ??= this.scene.add
       .text(0, 0, "", {

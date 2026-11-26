@@ -20,7 +20,11 @@ export function cancelClearObstacle(): void {
   hover = null;
 }
 
-registerTargeting("clear-obstacle", cancelClearObstacle);
+registerTargeting(
+  "clear-obstacle",
+  cancelClearObstacle,
+  targetingClearObstacle,
+);
 
 export function updateClearHover(world: Point | undefined): void {
   if (!active || !world) {
@@ -69,6 +73,7 @@ export function handleClearClick(
   const bulldozers = selectedBulldozers();
   if (!bulldozers.length) {
     cancelClearObstacle();
+    view.message = "Clear obstacle cancelled.";
     return true;
   }
   const tileX = Math.floor(destination.x / TILE);

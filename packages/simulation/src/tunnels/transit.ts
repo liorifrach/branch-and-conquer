@@ -27,6 +27,7 @@ import { isGroundUnit } from "../buildings/occupancy";
 import { canTraverseElevation } from "../topography";
 import { canObserve } from "../observation";
 import { weaponCooldown } from "../systems/combat-stim";
+import { reveal } from "../systems/camouflage";
 
 export function tunnelOpen(
   state: Readonly<GameState>,
@@ -237,6 +238,8 @@ export function updateTunnelUnit(
     )[0];
   if (target) {
     if (e.nextAttack <= state.tick) {
+      // Firing gives a camouflaged unit away, inside a tunnel too (#321).
+      reveal(e);
       applyDamage(target, shotDamage(state, e, target), observer);
       e.nextAttack = state.tick + weaponCooldown(state, e);
       event(state, "shot", e, target);

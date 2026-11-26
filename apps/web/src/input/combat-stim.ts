@@ -8,9 +8,10 @@ import {
 } from "@bac/simulation";
 import { TICKS_PER_SECOND } from "@bac/shared";
 import { issue, view } from "../game/session";
+import { hasActiveTargeting } from "./targeting";
 
 /**
- * Combat Stim (#349) for the player's selection: the V key, and the small
+ * Combat Stim (#349) for the player's selection: a shortcut and a small
  * button drawn on the battlefield above the selected squad. The button shows
  * after a new selection that has units to boost and hides on the next click
  * anywhere, or once nothing in the selection can be boosted.
@@ -74,7 +75,7 @@ export function refreshStimButton(state: Readonly<GameState> = view.state): {
     open = stimOffer(state).count > 0;
   }
   if (open && stimOffer(state).count === 0) open = false;
-  return { open };
+  return { open: open && !hasActiveTargeting() };
 }
 
 /** The renderer reports where it drew the button, for clicks. */
@@ -88,11 +89,12 @@ export function closeStimButton(): void {
   rect = null;
 }
 
-/** Whether a click at battlefield render pixels lands on the button. */
+/** Whether a click lands on the button while targeting is inactive. */
 export function stimButtonHit(x: number, y: number): boolean {
   return (
     !!rect &&
     open &&
+    !hasActiveTargeting() &&
     x >= rect.x &&
     x <= rect.x + rect.width &&
     y >= rect.y &&
@@ -100,7 +102,7 @@ export function stimButtonHit(x: number, y: number): boolean {
   );
 }
 
-/** Boosts the selected squad (the button or V), saying why when it cannot. */
+/** Boosts the selected squad, saying why when it cannot. */
 export function stimSelected(): void {
   const ids = squad(view.state).map((e) => e.id);
   if (!ids.length) {
