@@ -55,6 +55,7 @@ import { navyPlan } from "./navy";
 import { frontierPlan } from "./frontier";
 import {
   planDefense,
+  desiredDogCount,
   desiredTankCount,
   enemyCombatants,
   scoutedApproach,
@@ -94,6 +95,7 @@ export {
   observedAirThreats,
   planAirDefense,
 } from "./anti-air";
+export { desiredDogCount } from "./adaptation";
 export { chooseNextUnit, planHeadquartersProduction } from "./production";
 export {
   FIRST_PRESSURE,
@@ -257,6 +259,9 @@ function normalCommands(
   const needFlak = flaks < desiredFlakCount(fighters.length, airThreats.length);
   const tanks =
     fighters.filter((e) => e.kind === "tank").length + queued("tank");
+  const dogs =
+    fighters.filter((e) => e.kind === "attack-dog").length +
+    queued("attack-dog");
   // Once the economy runs, every fourth fighter is a tank; the opponent
   // saves credits for it instead of buying Sentinels in the meantime. Two
   // harvesters' income barely covers nonstop Sentinel production, so
@@ -283,7 +288,10 @@ function normalCommands(
               ? "tank"
               : wantsHelicopter
                 ? "aircraft"
-                : "soldier";
+                : // Dogs (#423) take some of the Sentinels' places.
+                  dogs < desiredDogCount(fighters.length, enemies)
+                  ? "attack-dog"
+                  : "soldier";
   // While it saves for a port or its first ship, ground units wait (a
   // Harvester or urgent anti-air Flak Truck never does); a helicopter is an HQ
   // unit, so it waits too.

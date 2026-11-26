@@ -5,7 +5,7 @@ import {
   type GameState,
   type PlayerId,
 } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
+import { DEFINITIONS, isInfantry } from "@bac/content";
 import {
   distance,
   findPath,
@@ -43,6 +43,20 @@ export function desiredTankCount(
     (entity) => DEFINITIONS[entity.kind].armor === "heavy",
   ).length;
   return Math.max(standard, Math.min(heavy, Math.ceil(fighters / 2)));
+}
+
+/**
+ * Attack Dogs (#423) answer enemy infantry: once the army has six fighters,
+ * one dog for every three observed enemy foot soldiers, at most two. Never
+ * before infantry is seen, so an all-vehicle enemy draws no dogs.
+ */
+export function desiredDogCount(
+  fighters: number,
+  observedEnemies: readonly Entity[],
+): number {
+  if (fighters < 6) return 0;
+  const infantry = observedEnemies.filter((e) => isInfantry(e.kind)).length;
+  return Math.min(2, Math.floor(infantry / 3));
 }
 
 type ThreatenedAsset = { kind: "base" | "harvester"; asset: Entity };
