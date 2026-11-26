@@ -1,5 +1,11 @@
 # Asset attribution
 
+- Sentinel Jet Ski and Warship: original procedural geometry in
+  `tools/render-studio/naval-3d.js`, baked with the roster's 42° lighting into
+  two team sheets per unit. Original project code and generated sprites, MIT;
+  no external model or texture inputs. Rebuild with
+  `node tools/render-studio/bake-roster.mjs jet-ski,warship`.
+
 - Entity sprites, battlefield texture, crystal artwork, UI marks, and generated audio: original project code, MIT license. No Command & Conquer/Red Alert assets are used.
 - Verdant Divide ground (`apps/web/src/art/verdant-meadow.jpg`): offline Three.js render from original project geometry and the Poly Haven CC0 textures listed in `tools/render-studio/texture-sources.json`. Rebuilt by `node tools/render-studio/bake-verdant.mjs`; this replaces the earlier ImageGen meadow.
 - Copper Spring sand and cliffs (`apps/web/src/art/copper-spring/`): [Sand 01](https://polyhaven.com/a/sand_01) by Rob Tuytel and [Cliff Side](https://polyhaven.com/a/cliff_side) by Dario Barresi, James Ray Cock, and Jenelle van Heerden, from Poly Haven under [CC0](https://polyhaven.com/license). The game draws the ramps, strata, spring, and palms.

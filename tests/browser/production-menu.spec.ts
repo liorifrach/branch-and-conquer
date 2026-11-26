@@ -85,6 +85,51 @@ async function settled(page: Page) {
   );
 }
 
+test("production scrolling viewport and queue position stay fixed across category sizes and queued orders", async ({
+  page,
+}) => {
+  await start(page);
+  const sidebar = page.locator(".sidebar");
+  let reference: { height: number; queueY: number } | undefined;
+  for (const group of [
+    "infantry",
+    "vehicles",
+    "support",
+    "buildings",
+    "abilities",
+    "upgrades",
+    "infantry",
+  ] as const) {
+    await page.locator(`#production-group-toggle-${group}`).click();
+    await page.mouse.move(100, 100);
+    await settled(page);
+    const body = page.locator(`#production-group-body-${group}`);
+    const box = (await body.boundingBox())!;
+    const queue = (await page.locator(".queue-heading").boundingBox())!;
+    reference ??= { height: box.height, queueY: queue.y };
+    expect(box.height).toBeCloseTo(reference.height, 0);
+    expect(queue.y).toBeCloseTo(reference.queueY, 0);
+    expect(
+      await sidebar.evaluate((e) => e.scrollHeight <= e.clientHeight),
+    ).toBe(true);
+    expect(await body.evaluate((e) => getComputedStyle(e).overflowY)).toBe(
+      "auto",
+    );
+  }
+  await page.locator("#produce-soldier").click();
+  await expect(page.locator(".queue-item")).toHaveCount(1);
+  await holdFrontOfQueue(page, 1);
+  await page.mouse.move(100, 100);
+  await settled(page);
+  expect((await page.locator(".queue-heading").boundingBox())!.y).toBeCloseTo(
+    reference!.queueY,
+    0,
+  );
+  await page.screenshot({
+    path: test.info().outputPath("stable-production-viewport.png"),
+  });
+});
+
 test("production categories start with only Infantry expanded, fit without scrolling, and toggle cleanly", async ({
   page,
 }) => {

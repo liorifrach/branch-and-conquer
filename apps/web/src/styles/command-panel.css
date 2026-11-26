@@ -379,7 +379,7 @@
   color: #9cb092;
 }
 .production-groups {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   min-height: 0;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -511,7 +511,7 @@
   grid-column: 1 / -1;
   grid-row: 2;
   min-height: 0;
-  max-height: 204px;
+  height: 204px;
   overflow-y: auto;
   scrollbar-width: thin;
   align-content: start;

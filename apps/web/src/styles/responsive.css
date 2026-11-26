@@ -45,7 +45,7 @@
     height: 36px;
   }
   .production-group-grid {
-    max-height: 224px;
+    height: 224px;
   }
   .production-button {
     height: 102px;
@@ -203,7 +203,7 @@
     font-size: 9.5px;
   }
   .production-group-grid {
-    max-height: 160px;
+    height: 160px;
     gap: 3px;
     padding: 3px;
   }
