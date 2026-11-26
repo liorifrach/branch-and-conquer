@@ -78,6 +78,7 @@ test("buys a Troop Transport, boards a Sentinel with a right click and unloads i
     )[0]!;
   await focus(page, jeep);
   await resume(page);
+  const population = (await page.locator("#population").textContent())!;
 
   // Select the nearest Sentinel by a click, then right click the transport.
   const soldierAt = await point(page, crew.id);
@@ -93,6 +94,10 @@ test("buys a Troop Transport, boards a Sentinel with a right click and unloads i
     .toBe(1);
   await pause(page);
   const aboard = await snapshot(page);
+  await resume(page);
+  // Riding frees no population slot: the counter keeps counting the squad.
+  await expect(page.locator("#population")).toHaveText(population);
+  await pause(page);
   expect(aboard.entities.some((e) => e.id === crew.id)).toBe(false);
   expect(
     aboard.entities.find((e) => e.id === jeep.id)!.passengers![0]!.id,
@@ -112,6 +117,9 @@ test("buys a Troop Transport, boards a Sentinel with a right click and unloads i
   await unload.click();
   await pause(page);
   await advance(page, 2);
+  await resume(page);
+  await expect(page.locator("#population")).toHaveText(population);
+  await pause(page);
   const after = await snapshot(page);
   const out = after.entities.find((e) => e.id === crew.id)!;
   expect(out).toBeDefined();
