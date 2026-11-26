@@ -30,6 +30,10 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     return `Under construction · ${done}% · ${entity.kind === "tunnel-entrance" ? "protected from enemy attacks until both entrances finish" : "inactive until complete"}`;
   }
   if (entity.repair) return "Repairing · health restores over time";
+  if (entity.kind === "storm-beacon")
+    return (entity.charge ?? 0) > 0
+      ? `Charging the storm · ready in ${Math.ceil((entity.charge ?? 0) / TICKS_PER_SECOND)} s`
+      : "Storm ready · Call storm to strike anywhere";
   if (entity.kind === "wall") return "Passive barrier · blocks ground units";
   if (entity.uav) return describeUav(entity, state);
   const seats = DEFINITIONS[entity.kind].transport?.capacity;

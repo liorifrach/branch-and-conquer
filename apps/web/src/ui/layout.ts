@@ -17,6 +17,7 @@ import { settingsDialog } from "./settings-dialog";
 import { almanacDialog } from "./almanac";
 import { gameSpeedBadge } from "./game-speed";
 import { enemyHqStatusMarkup } from "./enemy-hq-status";
+import { stormButton } from "./storm-status";
 import { damageStat } from "./selection-damage";
 import { classesStat } from "./selection-classes";
 import { SELECT_ARMY_SHORTCUT } from "../input/action-shortcuts";
@@ -41,6 +42,7 @@ export function mountLayout(root: HTMLElement): void {
       <div class="match-clock"><span>TIME</span><span id="match-time" aria-label="Elapsed match time">00:00</span>${gameSpeedBadge()}</div>${survivalHud()}
       <div id="weather" class="weather" title="Rain slows every ground unit. Showers follow a fixed cycle, the same for both sides."></div>
       <span id="weather-announcement" class="weather-announcement" role="status" aria-atomic="true"></span>
+      <div id="storm-status" class="storm-status" role="status" aria-label="Storm Beacons" hidden></div>
     </div>
     <div class="top-actions">${idleHarvestersButton()}<button id="help" class="icon-button" title="How to play" aria-label="How to play">?</button><button id="audio" class="icon-button" aria-pressed="true" aria-label="Toggle sound" title="Toggle sound">♪</button><button id="pause" class="small-button">Pause <kbd>SPACE</kbd></button></div>
   </header>
@@ -76,7 +78,7 @@ export function mountLayout(root: HTMLElement): void {
         ${damageStat()}
         ${classesStat()}
         <p id="selection-ability" class="selection-ability" hidden></p>
-        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="fill-trench" aria-pressed="false" hidden>Fill trench</button>${buildingSelectionButtons()}${returnCargoButton()}${rearmButton()}${unloadButton()}${clearObstacleButton()}${unitUpgradeButtons()}${sellButton()}</div>
+        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="fill-trench" aria-pressed="false" hidden>Fill trench</button>${buildingSelectionButtons()}${stormButton()}${returnCargoButton()}${rearmButton()}${unloadButton()}${clearObstacleButton()}${unitUpgradeButtons()}${sellButton()}</div>
       </section>
       <section class="production-panel">
         ${tunnelMarkup()}

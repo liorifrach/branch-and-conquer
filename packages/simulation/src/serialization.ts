@@ -22,6 +22,8 @@ import {
   DEFINITIONS,
   airstrikeDuration,
   HARVESTER_PRICE_STEP,
+  STORM_CHARGE_TICKS,
+  STORM_WARNING_TICKS,
   crystalCreditValue,
   isBattlefieldId,
   isDepositTier,
@@ -255,6 +257,27 @@ export function restore(snapshot: string): GameState {
   if (!Object.hasOwn(state, "airstrikes")) state.airstrikes = [];
   if (!Array.isArray(state.airstrikes))
     throw new Error("Invalid pending airstrikes");
+  // Version 1 snapshots made before Storm Beacons have no storm list.
+  if (!Object.hasOwn(state, "storms")) state.storms = [];
+  if (
+    !Array.isArray(state.storms) ||
+    !state.storms.every(
+      (s) =>
+        s &&
+        (s.owner === 0 || s.owner === 1) &&
+        Number.isSafeInteger(s.beaconId) &&
+        Number.isSafeInteger(s.tileX) &&
+        s.tileX >= 0 &&
+        s.tileX < state.map.width &&
+        Number.isSafeInteger(s.tileY) &&
+        s.tileY >= 0 &&
+        s.tileY < state.map.height &&
+        Number.isSafeInteger(s.impactTick) &&
+        s.impactTick >= state.tick &&
+        s.impactTick <= state.tick + STORM_WARNING_TICKS,
+    )
+  )
+    throw new Error("Invalid pending storms");
   for (const strike of state.airstrikes) {
     // `downedAge` is absent until an Iron Dome shoots the plane down and in
     // older snapshots. A present value must be a real age of this pass, not
@@ -498,6 +521,18 @@ export function restore(snapshot: string): GameState {
   for (const trench of state.trenches) {
     if (!trenchSiteCheck(state, trench.tileX, trench.tileY).ok)
       throw new Error("Invalid trench site");
+  }
+  for (const entity of state.entities) {
+    // Only Storm Beacons charge; their charge is a tick count in range.
+    const beacon = entity.kind === "storm-beacon";
+    if (
+      beacon
+        ? !Number.isSafeInteger(entity.charge) ||
+          entity.charge! < 0 ||
+          entity.charge! > STORM_CHARGE_TICKS
+        : Object.hasOwn(entity, "charge")
+    )
+      throw new Error("Invalid Storm Beacon charge");
   }
   restoreProductionIds(state);
   restoreTunnels(state);

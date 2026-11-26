@@ -30,6 +30,12 @@ export {
 } from "./targeting";
 export { airstrikeAvailability } from "./systems/airstrikes";
 export {
+  stormAvailability,
+  stormBeacons,
+  stormClocks,
+  stormTiles,
+} from "./systems/storms";
+export {
   camouflageAvailable,
   isCamouflaged,
   isSentinel,

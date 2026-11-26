@@ -26,6 +26,7 @@ export type EntityKind =
   | "machine-gunner"
   | "iron-dome"
   | "refinery"
+  | "storm-beacon"
   | "uav"
   | "troop-transport";
 
@@ -38,7 +39,8 @@ export type BuildingKind =
   | "port"
   | "iron-dome"
   | "tunnel-entrance"
-  | "refinery";
+  | "refinery"
+  | "storm-beacon";
 
 /** Mobile kinds produced at a headquarters or a port (see `producer`). */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;
@@ -74,12 +76,16 @@ export interface UnitDefinition {
   name: string;
   description: string;
   category: "unit" | "building";
-  /** `defense` fires at enemies in range and never moves. */
+  /**
+   * `defense` fires at enemies in range and never moves; `beacon` charges a
+   * storm its owner can call anywhere on the map.
+   */
   behavior:
     | "combat"
     | "harvest"
     | "stationary"
     | "defense"
+    | "beacon"
     | "clear"
     | "intercept"
     | "transport";
@@ -307,6 +313,11 @@ export interface Entity extends Point {
   nextRepairTick: number;
   /** First tick at which a healer's pulse may heal this unit again. */
   nextHealTick: number;
+  /**
+   * Storm Beacons only: ticks left until the next storm can be called. It
+   * starts counting once construction completes and is 0 when ready.
+   */
+  charge?: number;
   /**
    * Camouflage (#321): the unit is hidden from the enemy while the tick is
    * before this one. 0 when it has never been camouflaged or was revealed.
