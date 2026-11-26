@@ -114,3 +114,33 @@ export function updateExtractor(state: GameState, extractor: Entity): void {
   state.players[extractor.owner].credits += earned;
   state.players[extractor.owner].gathered += earned;
 }
+
+/**
+ * Rejects a snapshot whose extractor claims (#350) the game could not have
+ * made: a claim only on a Crystal Extractor, every extractor with one, each
+ * naming a map crystal field (not a salvage pile), and no field claimed
+ * twice.
+ */
+export function restoreExtractorClaims(state: GameState): void {
+  const invalid = () => new Error("Invalid crystal extractor in snapshot");
+  const fields = new Set(
+    state.map.deposits.filter((d) => !d.salvage).map((d) => d.id),
+  );
+  const claimed = new Set<number>();
+  for (const entity of state.entities) {
+    if (!entity || typeof entity !== "object") continue;
+    const extractor = entity.kind === "crystal-extractor";
+    const has = Object.hasOwn(entity, "extractsDepositId");
+    if (!extractor && !has) continue;
+    const id = entity.extractsDepositId;
+    if (
+      !extractor ||
+      !has ||
+      !Number.isSafeInteger(id) ||
+      !fields.has(id!) ||
+      claimed.has(id!)
+    )
+      throw invalid();
+    claimed.add(id!);
+  }
+}

@@ -14,6 +14,8 @@ import {
 import {
   createGame,
   hashState,
+  restore,
+  serialize,
   siteCheck,
   spawnEntity,
   step,
@@ -283,5 +285,46 @@ describe("selling, losing and rebuilding a Crystal Extractor (#350)", () => {
       true,
     );
     expect(field.amount).toBeGreaterThan(0);
+  });
+});
+
+describe("a Crystal Extractor in a snapshot (#350)", () => {
+  it("keeps mining after a restore exactly as before", () => {
+    const { state } = built(1, 3);
+    for (let i = 0; i < 90; i++) step(state);
+    const copy = restore(serialize(state));
+    for (let i = 0; i < 200; i++) {
+      step(state);
+      step(copy);
+    }
+    expect(hashState(copy)).toBe(hashState(state));
+  });
+
+  it("rejects claims the game could not have made", () => {
+    const { state, extractor } = built(0, 2);
+    const text = serialize(state);
+    const tamper = (change: (s: GameState) => void) => () => {
+      const copy = JSON.parse(text) as GameState;
+      change(copy);
+      return restore(JSON.stringify(copy));
+    };
+    const own = (s: GameState) =>
+      s.entities.find((e) => e.id === extractor.id)!;
+    expect(tamper(() => {})).not.toThrow();
+    const otherField = state.map.deposits.find(
+      (d) => !d.salvage && d.id !== extractor.extractsDepositId,
+    )!;
+    for (const change of [
+      (s: GameState) => delete own(s).extractsDepositId,
+      (s: GameState) => (own(s).extractsDepositId = 9999),
+      (s: GameState) => (own(s).extractsDepositId = 1.5),
+      // A second extractor on the same field.
+      (s: GameState) => s.entities.push({ ...own(s), id: s.nextId++ }),
+      // A claim on something that is not an extractor.
+      (s: GameState) =>
+        (s.entities.find((e) => e.kind === "headquarters")!.extractsDepositId =
+          otherField.id),
+    ])
+      expect(tamper(change)).toThrow("Invalid crystal extractor in snapshot");
   });
 });
