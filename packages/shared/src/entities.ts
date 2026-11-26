@@ -257,6 +257,13 @@ export interface Entity extends Point {
   path: Point[];
   pathGoal: string;
   blockedTicks: number;
+  /**
+   * Re-plans around units within the crowd settling distance of the current
+   * move or attack-move order's destination that brought the unit no closer
+   * (#228), and the closest distance it had reached when the count started.
+   * Omitted until the first such re-plan, including in older snapshots.
+   */
+  crowdStall?: { replans: number; closest: number };
   nextAttack: number;
   facing: number;
   cargo: number;
