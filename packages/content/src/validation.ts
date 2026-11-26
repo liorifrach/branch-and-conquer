@@ -176,6 +176,15 @@ export function validateDefinitions(
         !positive(definition.transport.capacity))
     )
       throw new Error(`Invalid ${kind}.transport`);
+    // A construction sight (#351) only on a building, shorter than its
+    // finished sight.
+    if (
+      definition.constructionVision !== undefined &&
+      (definition.category !== "building" ||
+        !positive(definition.constructionVision) ||
+        definition.constructionVision >= definition.vision)
+    )
+      throw new Error(`Invalid ${kind}.constructionVision`);
     const load = definition.munitions;
     if (
       load !== undefined &&

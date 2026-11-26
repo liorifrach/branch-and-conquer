@@ -26,7 +26,8 @@ export type EntityKind =
   | "iron-dome"
   | "refinery"
   | "uav"
-  | "troop-transport";
+  | "troop-transport"
+  | "observation-tower";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind =
@@ -37,7 +38,8 @@ export type BuildingKind =
   | "port"
   | "iron-dome"
   | "tunnel-entrance"
-  | "refinery";
+  | "refinery"
+  | "observation-tower";
 
 /** Mobile kinds produced at a headquarters or a port (see `producer`). */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;
@@ -118,6 +120,12 @@ export interface UnitDefinition {
    * may set it.
    */
   transport?: { capacity: number };
+  /**
+   * A building's sight while under construction (#351), when it differs
+   * from `vision`: the Observation Tower sees its wide circle only once
+   * finished.
+   */
+  constructionVision?: number;
   /**
    * A limited load (#589): `load` shots, then the unit flies home to its
    * headquarters and rearms there for `rearmTicks` before it can fire again.
