@@ -51,6 +51,7 @@ export {
   reconRoute,
 } from "./recon-route";
 import { supplyDropCommands } from "./supply-drops";
+import { withGarrisonPlan } from "./garrisons";
 import { navyPlan } from "./navy";
 import { frontierPlan } from "./frontier";
 import {
@@ -474,7 +475,10 @@ export class SkirmishOpponent implements OpponentStrategy {
     // After an enemy blast, fighters go home until the next attack wave.
     result.push(...regroupAfterBlast(seen, playerId));
     if (difficulty === "normal")
-      return [...result, ...normalCommands(state, seen, playerId, hq)];
+      return withGarrisonPlan(seen, playerId, [
+        ...result,
+        ...normalCommands(state, seen, playerId, hq),
+      ]);
 
     const enemyHq = headquarters(seen, other(playerId));
     const enemy: Point = enemyHq ?? mirroredStart(seen, hq);
@@ -656,7 +660,7 @@ export class SkirmishOpponent implements OpponentStrategy {
     }
     result.push(...droneCommands(seen, playerId, hq, base));
     result.push(...reconCommands(seen, playerId, hq, enemy, base, result));
-    return result;
+    return withGarrisonPlan(seen, playerId, result);
   }
 }
 export { SurvivalOpponent } from "./survival";

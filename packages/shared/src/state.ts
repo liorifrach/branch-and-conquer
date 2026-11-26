@@ -230,6 +230,8 @@ export interface TerritoryState {
 }
 
 export interface GameState {
+  /** Absent in old snapshots: those games keep their original, shelter-free map. */
+  garrisons?: import("./garrisons").Garrison[];
   tunnels: TunnelConnection[];
   cableCar?: CableCarState;
   airstrikes: AirstrikeFlight[];

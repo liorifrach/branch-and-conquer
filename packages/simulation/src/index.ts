@@ -172,3 +172,10 @@ export {
   passesThrough,
 } from "./systems/movement";
 export { FLYER_SPACING } from "./systems/flight";
+export {
+  garrisonAt,
+  garrisonOf,
+  countGarrisonOccupants,
+} from "./garrisons/state";
+export { validateGarrisonEntry, validateGarrisonExit } from "./garrisons/entry";
+export { canAttackGarrison } from "./garrisons/combat";

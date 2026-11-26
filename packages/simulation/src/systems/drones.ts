@@ -22,6 +22,8 @@ import {
   tileCenter,
 } from "@bac/content";
 import { applyDamage } from "../entities";
+import { garrisonCovers } from "../garrisons/state";
+import { damageGarrison } from "../garrisons/damage";
 import { occupiesTile } from "../buildings/occupancy";
 import { weaponDamage } from "../research";
 import { validStrikeTile } from "./airstrikes";
@@ -209,6 +211,18 @@ function explode(
   tileY: number,
   observer?: DamageObserver,
 ): void {
+  for (const building of state.garrisons ?? []) {
+    let damage = garrisonCovers(building, tileX, tileY)
+      ? DRONE_CENTER_DAMAGE
+      : 0;
+    for (let dy = -DRONE_BLAST_TILES; dy <= DRONE_BLAST_TILES && !damage; dy++)
+      for (let dx = -DRONE_BLAST_TILES; dx <= DRONE_BLAST_TILES; dx++)
+        if (garrisonCovers(building, tileX + dx, tileY + dy)) {
+          damage = DRONE_EDGE_DAMAGE;
+          break;
+        }
+    if (damage) damageGarrison(state, building, damage);
+  }
   for (const target of state.entities) {
     if (
       !droneBlastCanHit(target) ||

@@ -180,6 +180,8 @@ export interface QueuedOrder {
 
 export type Order =
   | { type: "idle" }
+  | { type: "enter-garrison"; garrisonId: number }
+  | { type: "attack-garrison"; garrisonId: number }
   | { type: "enter-tunnel"; entranceId: number }
   | { type: "board-transport"; transportId: number }
   | { type: "move" | "attack-move"; destination: Point }

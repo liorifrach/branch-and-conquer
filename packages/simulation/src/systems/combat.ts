@@ -24,6 +24,12 @@ import { spotted } from "./siege";
 import { shotDamage } from "../damage";
 import { isEntrenched } from "./trenches";
 import { reveal } from "./camouflage";
+import {
+  attackGarrison,
+  nearestEnemyGarrison,
+  updateGarrisonAttack,
+} from "../garrisons/combat";
+import { weaponSplash } from "../garrisons/weapon-splash";
 
 /** Distance within which an idle combat unit assists a friendly unit taking fire (#509). */
 export const IDLE_ASSIST_RADIUS = 4 * TILE;
@@ -214,7 +220,15 @@ export function fireShot(
   // The splash belongs to the main weapon; a secondary anti-air gun's shot
   // at a flyer does not splash.
   if (def.splash && !(def.airDamagePercent !== undefined && isAirborne(target)))
-    splashShot(state, attacker, target, def.splash, observer);
+    weaponSplash(
+      state,
+      attacker,
+      target,
+      layerOf(target.kind),
+      def.splash,
+      { entityId: target.id },
+      observer,
+    );
 }
 
 /**
@@ -245,41 +259,6 @@ export function splashTargets(
     )
     .sort((a, b) => distance(a, target) - distance(b, target) || a.id - b.id)
     .slice(0, splash.maxTargets);
-}
-
-/**
- * Splash damage: a share of a direct shot against that victim, so armor,
- * shields and the height between shooter and victim apply as for a direct hit.
- */
-function splashShot(
-  state: GameState,
-  attacker: Entity,
-  target: Entity,
-  splash: { percent: number; tileRadius: number; maxTargets: number },
-  observer?: DamageObserver,
-): void {
-  for (const victim of splashTargets(state, attacker, target, splash)) {
-    const direct = effectiveAttackDamage(
-      state,
-      attacker,
-      victim,
-      shotDamage(state, attacker, victim),
-    );
-    applyDamage(
-      victim,
-      Math.max(1, Math.floor((direct * splash.percent + 50) / 100)),
-      observer,
-    );
-    // From the impact point to the neighbor, so the effect spreads outwards.
-    state.events.push({
-      tick: state.tick,
-      type: "splash-hit",
-      entityId: attacker.id,
-      from: { x: target.x, y: target.y },
-      to: { x: victim.x, y: victim.y },
-      owner: attacker.owner,
-    });
-  }
 }
 
 /**
@@ -357,6 +336,8 @@ export function updateCombatUnit(
   entity: Entity,
   observer?: DamageObserver,
 ): void {
+  if (entity.order.type === "attack-garrison")
+    return updateGarrisonAttack(state, entity, observer);
   const def = DEFINITIONS[entity.kind];
   // An air duel comes first (#328): a unit with `prioritizesAirThreats`
   // fights an enemy flyer that can shoot it, whatever its order, except a
@@ -440,6 +421,14 @@ export function updateCombatUnit(
   ) {
     passing = target.id;
     target = nearestEnemy(state, entity, def.range);
+  }
+  if (
+    !target &&
+    entity.order.type !== "move" &&
+    entity.order.type !== "attack"
+  ) {
+    const shell = nearestEnemyGarrison(state, entity, def.range);
+    if (shell && attackGarrison(state, entity, shell, observer)) return;
   }
   const approach = target && engage(state, entity, target, observer);
   if (target && approach === "unreachable") {

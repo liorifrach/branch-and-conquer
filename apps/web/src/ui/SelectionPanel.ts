@@ -43,6 +43,8 @@ export class SelectionPanel {
   private statsKind?: Entity["kind"];
   constructor(private readonly scene: Phaser.Scene) {}
   update(selected: Entity[]): void {
+    const team = document.querySelector<HTMLElement>(".portrait-team");
+    if (team) team.textContent = "BLUE";
     const first = selected[0];
     $("selection-title").textContent =
       selected.length > 1
@@ -160,7 +162,10 @@ export class SelectionPanel {
       ? `${first.kind}-${first.owner}-${firstUpgrade ? "up" : "base"}`
       : "";
     if (!first) this.portraitKey = "";
-    else if (key !== this.portraitKey) {
+    else if (
+      key !== this.portraitKey ||
+      $("portrait").dataset.portrait === "garrison"
+    ) {
       const portrait = $<HTMLCanvasElement>("portrait");
       if (
         drawPortrait(

@@ -85,3 +85,4 @@ export * from "./survival";
 export * from "./supply-drops";
 export * from "./openings";
 export * from "./territory";
+export * from "./garrisons";

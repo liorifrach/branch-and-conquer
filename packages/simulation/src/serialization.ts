@@ -36,6 +36,8 @@ import { restoreResearch } from "./research";
 import { restoreUnitUpgrades } from "./commands/unit-upgrade";
 import { restoreCableCar } from "./systems/cable-car";
 import { restoreTransports } from "./systems/passengers";
+import { restoreGarrisons } from "./garrisons/snapshots";
+import { garrisonOccupants } from "./garrisons/state";
 import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
 import { restoreScan } from "./scan";
@@ -328,11 +330,13 @@ export function restore(snapshot: string): GameState {
   );
   restoreCableCar(state);
   restoreTransports(state);
+  restoreGarrisons(state);
   // Riders of the cable car and Sentinels aboard a transport are entities
   // too: they get the same checks as everything on the field.
   const passengers = [
     ...(state.cableCar?.journey?.passengers ?? []),
     ...state.entities.flatMap((e) => e.passengers ?? []),
+    ...garrisonOccupants(state),
   ];
   // Version 1 snapshots made before building placement lack construction state.
   for (const entity of [...state.entities, ...passengers]) {
