@@ -300,6 +300,13 @@ export interface Entity extends Point {
    * Present only on a transport, once it has carried someone.
    */
   passengers?: Entity[];
+  /**
+   * Pinned by an Attack Dog's bite (#423): the unit does not move before
+   * this tick, though it keeps its orders and keeps firing.
+   */
+  pinnedUntil?: number;
+  /** No pinning weapon can pin this unit again before this tick (#423). */
+  pinImmuneUntil?: number;
   camouflagedUntil: number;
   /** Ticks this Sentinel has stood idle beside a forest, gathering camouflage. */
   camouflageProgress: number;

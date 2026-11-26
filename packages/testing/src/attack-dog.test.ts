@@ -1,12 +1,27 @@
 import { describe, expect, it } from "vitest";
-import type { EntityKind, UnitDefinition } from "@bac/shared";
+import type {
+  Entity,
+  EntityKind,
+  GameState,
+  PlayerId,
+  UnitDefinition,
+} from "@bac/shared";
 import {
   DEFINITIONS,
   TARGET_RULES,
   UNIT_KINDS,
   isInfantry,
+  tileCenter,
   validateDefinitions,
 } from "@bac/content";
+import {
+  createGame,
+  hashState,
+  spawnEntity,
+  step,
+  submitCommand,
+} from "@bac/simulation";
+import { exploreAll } from "./explore";
 
 // The Attack Dog (#423): a cheap, fast, fragile unit whose bite pins enemy
 // infantry for a short, fixed time.
@@ -52,5 +67,153 @@ describe("the Attack Dog's definition (#423)", () => {
         withKind("turret", { pin: { ticks: 60, immunityTicks: 160 } }),
       ),
     ).toThrow("Invalid turret.pin");
+  });
+});
+
+/** Both headquarters on an explored battlefield, nothing else. */
+function battlefield(): GameState {
+  const state = createGame();
+  state.entities = state.entities.filter((e) => e.kind === "headquarters");
+  return exploreAll(state);
+}
+
+function place(
+  state: GameState,
+  kind: EntityKind,
+  owner: PlayerId,
+  tileX: number,
+  tileY: number,
+): Entity {
+  const entity = spawnEntity(state, kind, owner, tileCenter(tileX, tileY));
+  entity.order = { type: "idle" };
+  return entity;
+}
+
+/** A dog of `owner` one tile from an enemy Sentinel in open ground mid-map. */
+function duel(owner: PlayerId) {
+  const state = battlefield();
+  const enemy = (1 - owner) as PlayerId;
+  const soldier = place(state, "soldier", enemy, 36, 24);
+  const dog = place(state, "attack-dog", owner, 37, 24);
+  dog.order = { type: "attack", targetId: soldier.id };
+  return { state, dog, soldier };
+}
+
+/** Steps until `target` is pinned, returning the tick the bite landed on. */
+function untilPinned(state: GameState, target: Entity): number {
+  for (let i = 0; i < 400; i++) {
+    const tick = state.tick;
+    step(state);
+    if ((target.pinnedUntil ?? 0) > tick) return tick;
+  }
+  throw new Error("never pinned");
+}
+
+describe("an Attack Dog's bite (#423)", () => {
+  it.each([0, 1] as const)(
+    "pins enemy infantry for 3 s while it keeps firing, then lets it walk on (owner %i)",
+    (owner) => {
+      const { state, dog, soldier } = duel(owner);
+      dog.health = 10_000; // Outlast the Sentinel's return fire.
+      const bitten = untilPinned(state, soldier);
+      const pin = DOG.pin!;
+      expect(soldier.pinnedUntil).toBe(bitten + pin.ticks);
+      expect(soldier.pinImmuneUntil).toBe(
+        bitten + pin.ticks + pin.immunityTicks,
+      );
+      expect(soldier.health).toBeLessThan(soldier.maxHealth);
+      // It keeps firing back while pinned.
+      const dogHealth = dog.health;
+      for (let i = 0; i < 20; i++) step(state);
+      expect(dog.health).toBeLessThan(dogHealth);
+      // Ordered away, it holds its ground but keeps the order.
+      soldier.order = { type: "move", destination: tileCenter(30, 24) };
+      const at = { x: soldier.x, y: soldier.y };
+      while (state.tick < soldier.pinnedUntil!) {
+        step(state);
+        expect({ x: soldier.x, y: soldier.y }).toEqual(at);
+      }
+      expect(soldier.order.type).toBe("move");
+      dog.order = { type: "idle" };
+      dog.nextAttack = 1_000_000;
+      for (let i = 0; i < 20; i++) step(state);
+      expect(soldier.x).toBeLessThan(at.x);
+    },
+  );
+
+  it("cannot pin the same soldier again until its immunity ends, whichever dog bites", () => {
+    const { state, dog, soldier } = duel(0);
+    dog.health = 10_000;
+    soldier.nextAttack = 1_000_000;
+    const second = place(state, "attack-dog", 0, 36, 25);
+    second.order = { type: "attack", targetId: soldier.id };
+    second.health = 10_000;
+    const bitten = untilPinned(state, soldier);
+    const immuneUntil = soldier.pinImmuneUntil!;
+    // Bites keep landing through the pin and the immunity, without a re-pin.
+    const before = soldier.health;
+    while (state.tick < immuneUntil - 1) {
+      step(state);
+      expect(soldier.pinImmuneUntil).toBe(immuneUntil);
+      soldier.health = soldier.maxHealth;
+    }
+    expect(before).toBeLessThan(soldier.maxHealth);
+    expect(soldier.pinnedUntil).toBe(bitten + DOG.pin!.ticks);
+    // Once immunity ends, the next bite pins it again.
+    // A soldier that keeps losing health would die first; keep it alive.
+    const again = untilPinned(state, soldier);
+    expect(again).toBeGreaterThanOrEqual(immuneUntil);
+  });
+
+  it("pins once when two dogs bite on the same tick", () => {
+    const state = battlefield();
+    const centre = tileCenter(36, 24);
+    const soldier = spawnEntity(state, "soldier", 1, centre);
+    soldier.order = { type: "idle" };
+    soldier.nextAttack = 1_000_000;
+    // Both already within reach, on opposite sides, ready on the same tick.
+    const dogs = [-300, 300].map((dx) => {
+      const dog = spawnEntity(state, "attack-dog", 0, {
+        x: centre.x + dx,
+        y: centre.y,
+      });
+      dog.order = { type: "attack", targetId: soldier.id };
+      return dog;
+    });
+    const bitten = untilPinned(state, soldier);
+    expect(dogs[0]!.nextAttack).toBe(dogs[1]!.nextAttack);
+    expect(soldier.health).toBe(soldier.maxHealth - 2 * DOG.damage);
+    expect(soldier.pinnedUntil).toBe(bitten + DOG.pin!.ticks);
+    expect(soldier.pinImmuneUntil).toBe(
+      bitten + DOG.pin!.ticks + DOG.pin!.immunityTicks,
+    );
+  });
+
+  it("never pins vehicles, and cannot be ordered at them", () => {
+    const state = battlefield();
+    const tank = place(state, "tank", 1, 36, 24);
+    tank.nextAttack = 1_000_000;
+    const dog = place(state, "attack-dog", 0, 37, 24);
+    expect(
+      submitCommand(state, {
+        type: "attack",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [dog.id],
+        targetId: tank.id,
+      }),
+    ).toEqual({ ok: false, reason: "Attack Dogs can only bite infantry." });
+    for (let i = 0; i < 200; i++) step(state);
+    expect(tank.health).toBe(tank.maxHealth);
+    expect(tank.pinnedUntil).toBeUndefined();
+  });
+
+  it("replays to the same state", () => {
+    const run = () => {
+      const { state } = duel(0);
+      for (let i = 0; i < 300; i++) step(state);
+      return hashState(state);
+    };
+    expect(run()).toBe(run());
   });
 });
