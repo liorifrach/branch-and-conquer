@@ -29,7 +29,10 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     return `Under construction · ${done}% · ${entity.kind === "tunnel-entrance" ? "protected from enemy attacks until both entrances finish" : "inactive until complete"}`;
   }
   if (entity.repair) return "Repairing · health restores over time";
+  if (entity.kind === "wall") return "Passive barrier · blocks ground units";
   if (entity.uav) return describeUav(entity, state);
+  const seats = DEFINITIONS[entity.kind].transport?.capacity;
+  if (seats) return describeTransport(entity, seats);
   if (DEFINITIONS[entity.kind].behavior === "defense") {
     const { targets } = DEFINITIONS[entity.kind];
     // An air-only battery never fires at the ground, so it says what it hits.
@@ -88,6 +91,14 @@ export function describeOrder(entity: Entity, state?: GameState): string {
 }
 export const unitName = (entity: Entity): string =>
   DEFINITIONS[entity.kind].name;
+
+/** A Troop Transport's load and what the player can do with it (#392). */
+function describeTransport(entity: Entity, seats: number): string {
+  const aboard = entity.passengers?.length ?? 0;
+  const moving =
+    entity.order.type === "move" || entity.order.type === "attack-move";
+  return `${moving ? "Driving" : "Ready"} · Sentinels aboard ${aboard}/${seats} · right click it with Sentinels selected to board · Unload puts them down`;
+}
 
 /**
  * A UAV's state (#589): where it is in its loiter, strike and rearm cycle,

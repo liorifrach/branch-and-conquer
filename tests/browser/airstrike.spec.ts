@@ -22,11 +22,10 @@ test("aims from headquarters, cancels for free and flies a three-missile pass", 
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await page.getByRole("button", { name: "Start skirmish" }).click();
   const airstrike = page.getByRole("button", { name: /Airstrike/ });
-  const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   const target = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
   await page.mouse.click(target.x, target.y);
   await expect(airstrike).toBeHidden();
-  await page.mouse.click(hq.x, hq.y);
+  await page.locator("#production-group-toggle-abilities").click();
   await expect(airstrike).toBeEnabled();
   const before = await page.evaluate(() => window.__BAC__!.snapshot().state);
   await airstrike.click();

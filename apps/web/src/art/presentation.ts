@@ -4,12 +4,14 @@ import { drawShieldedSentinel } from "./units/shielded-sentinel";
 import { drawSoldier } from "./units/soldier";
 import { drawAircraft } from "./units/aircraft";
 import { drawUav } from "./units/uav";
+import { drawTroopTransport } from "./units/troop-transport";
 import { drawHarvester } from "./units/harvester";
 import { drawAntiTankDrone } from "./units/anti-tank-drone";
 import { drawTank } from "./units/tank";
 import { drawHeadquarters } from "./units/headquarters";
 import { drawTurret } from "./units/turret";
 import { drawSniperTower } from "./units/sniper-tower";
+import { drawWall } from "./units/wall";
 import { drawRefinery } from "./units/refinery";
 import { drawMedic } from "./units/medic";
 import { drawArtillery } from "./units/artillery";
@@ -155,6 +157,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     tracer: "rocket",
     damageMarks: true,
   },
+  "troop-transport": {
+    draw: drawTroopTransport,
+    textureSize: 96,
+    displaySize: 64,
+    selectionRadius: 24,
+    hitRadius: 550,
+    symbol: "▣",
+  },
   artillery: {
     draw: drawArtillery,
     textureSize: 96,
@@ -277,6 +287,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     tracer: "heavy",
     damageMarks: true,
     wreckSmoke: true,
+  },
+  wall: {
+    draw: drawWall,
+    textureSize: 64,
+    displaySize: 44,
+    selectionRadius: 20,
+    hitRadius: 500,
+    symbol: "▰",
+    damageMarks: true,
   },
   "iron-dome": {
     draw: drawIronDome,

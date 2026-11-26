@@ -6,6 +6,7 @@ import {
   airstrikeAvailability,
   entityElevation,
   hasVantageBonus,
+  headquarters,
   isEntrenched,
   isUnit,
   trenchReadiness,
@@ -21,6 +22,7 @@ import { updateUnitUpgradeButtons } from "./unit-upgrade-button";
 import { updateBaseBlastButton } from "./base-blast-button";
 import { updateReturnCargoButton } from "./return-cargo-button";
 import { updateRearmButton } from "./rearm-button";
+import { updateUnloadButton } from "./unload-button";
 import { updateCamouflageButton } from "./camouflage-button";
 import { updateClearObstacleButton } from "./clear-obstacle-button";
 import { placingBuilding } from "../input/building";
@@ -194,6 +196,7 @@ export class SelectionPanel {
           : result.reason;
       mine.setAttribute("aria-description", mine.title);
     }
+    const hq = headquarters(view.state, 0);
     const trench = $<HTMLButtonElement>("dig-trench");
     trench.hidden = mine.hidden;
     const trenching = targetingTrench() !== undefined;
@@ -223,18 +226,18 @@ export class SelectionPanel {
       trench.setAttribute("aria-description", trench.title);
     }
     const airstrike = $<HTMLButtonElement>("airstrike");
-    airstrike.hidden = selected.length !== 1 || first?.kind !== "headquarters";
+    airstrike.hidden = !hq;
     const targeting = targetingAirstrike();
     const placement = placingBuilding();
     updateControlHint(selected, targeting, placement);
     updateScanButton(selected);
-    updateResearchButton(selected);
+    updateResearchButton();
     updateDamageStat(selected);
     updateClassesStat(selected);
     airstrike.setAttribute("aria-pressed", String(targeting));
     airstrike.classList.toggle("active", targeting);
-    if (!airstrike.hidden && first) {
-      const ready = airstrikeAvailability(view.state, 0, first.id);
+    if (!airstrike.hidden && hq) {
+      const ready = airstrikeAvailability(view.state, 0, hq.id);
       airstrike.disabled =
         !view.started ||
         view.paused ||
@@ -245,16 +248,21 @@ export class SelectionPanel {
         : ready.reason;
       airstrike.setAttribute("aria-description", airstrike.title);
     }
-    updateBaseBlastButton(selected);
-    updateDroneButton(selected);
+    updateBaseBlastButton();
+    updateDroneButton();
     updateReconButton(selected);
-    updateBuildButtons(selected);
+    updateBuildButtons();
     updateSellButton(selected);
     updateUnitUpgradeButtons(selected);
     updateReturnCargoButton(selected);
     updateRearmButton(selected);
+    updateUnloadButton(selected);
     updateCamouflageButton(selected);
     updateClearObstacleButton(selected);
+    const onlyHqSelected =
+      selected.length === 1 && first?.kind === "headquarters";
+    document.querySelector<HTMLElement>(".order-actions")!.hidden =
+      onlyHqSelected;
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
     const hasCombatUnit = selected.some(

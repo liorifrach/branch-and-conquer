@@ -77,6 +77,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
   "flak-truck":
     "Your mobile anti-air escort. Fast enough to travel with ground armies and long-ranged enough to shut down Attack Helicopters, Anti-Tank Drones and Strike Drones. It hits air targets only and has light armor, so ground units and RPG Soldiers can eliminate it to open your force to air raids.",
   uav: "A high-flying watcher with a strike: send it to an area and it circles there, revealing what it overflies. It never fires by itself: right-click a ground target and it spends one of its 15 munitions per shot. When they run out it flies home, rearms at your headquarters and returns to its circle; Return to rearm sends it early. Only Attack Helicopters and Iron Domes can reach it.",
+  "troop-transport":
+    "A fast, fragile, unarmed jeep that carries up to four Sentinels across the map. Right-click it with Sentinels selected and they walk aboard; select it and press Unload to put them down on free tiles around it. It never fights, and if it is destroyed its Sentinels come out with half their health, or are lost if there is no room.",
   artillery:
     "A mobile siege gun that can hit the enemy base from friendly territory. Right-click an enemy to prioritize it during the long reload cycle.",
   medic:
@@ -101,6 +103,7 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "The answer to the air. One shot destroys an Attack Helicopter, and it shoots down an enemy airstrike's plane, so the plane drops no more missiles (any already falling still land). The plane arrives from the enemy's side, so place it toward that approach: it protects what lies behind it. It cannot hit anything on the ground, so pair it with a Turret or Sentinels.",
   "sniper-tower":
     "A lookout that covers far more ground than a Turret. It picks off lone raiders before they get close, which suits guarding Harvesters, but its long reload leaves an opening: a group that rushes it between shots destroys it.",
+  wall: "A passive, destructible barrier occupying one tile. Adjacent segments can redirect ground units while leaving a route open. Aircraft can fly over them.",
 };
 
 const seconds = (ticks: number) => {

@@ -7,6 +7,7 @@ import {
 
 test("classifies every trainable unit into Infantry, Vehicles & Siege, or Support & Economy", () => {
   expect(productionGroupOf("soldier")).toBe("infantry");
+  expect(productionGroupOf("rpg-soldier")).toBe("infantry");
   expect(productionGroupOf("shielded-sentinel")).toBe("infantry");
   expect(productionGroupOf("anti-tank-drone")).toBe("vehicles");
   expect(productionGroupOf("tank")).toBe("vehicles");

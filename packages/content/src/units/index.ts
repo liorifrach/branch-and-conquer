@@ -16,6 +16,7 @@ import { harvesterDefinition } from "./harvester";
 import { heavyHarvesterDefinition } from "./heavy-harvester";
 import { turretDefinition } from "./turret";
 import { sniperTowerDefinition } from "./sniper-tower";
+import { wallDefinition } from "./wall";
 import { refineryDefinition } from "./refinery";
 import { medicDefinition } from "./medic";
 import { tunnelEntranceDefinition } from "./tunnel-entrance";
@@ -23,6 +24,7 @@ import { bulldozerDefinition } from "./bulldozer";
 import { antiTankDroneDefinition } from "./anti-tank-drone";
 import { ironDomeDefinition } from "./iron-dome";
 import { uavDefinition } from "./uav";
+import { troopTransportDefinition } from "./troop-transport";
 import { rpgSoldierDefinition } from "./rpg-soldier";
 import { grenadierDefinition } from "./grenadier";
 import { flakTruckDefinition } from "./flak-truck";
@@ -40,9 +42,11 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   "heavy-harvester": heavyHarvesterDefinition,
   turret: turretDefinition,
   "sniper-tower": sniperTowerDefinition,
+  wall: wallDefinition,
   medic: medicDefinition,
   "iron-dome": ironDomeDefinition,
   uav: uavDefinition,
+  "troop-transport": troopTransportDefinition,
   refinery: refineryDefinition,
   "tunnel-entrance": tunnelEntranceDefinition,
   bulldozer: bulldozerDefinition,

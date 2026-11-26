@@ -19,6 +19,7 @@ export {
   canRideCableCar,
   countCableCarPassengers,
 } from "./systems/cable-car";
+export { countTransportPassengers } from "./systems/passengers";
 export { autoTargetable, orderTargetCheck } from "./target-rules";
 export { survivedAllWaves } from "./systems/survival";
 export {
