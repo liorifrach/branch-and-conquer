@@ -86,6 +86,23 @@ test("a full event feed leaves headquarters access clear in the lower-left", asy
   expect(returned.y).toBeLessThan(battlefield.y + battlefield.height);
   await page.mouse.click(returned.x, returned.y);
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
+  // Main's expandable history must still accept pointer input inside the
+  // relocated container, whose heading and gaps pass through to the canvas.
+  const history = page.locator("#event-history");
+  await history.locator("summary").click();
+  await expect(page.locator("#event-history-details")).toHaveAttribute(
+    "open",
+    "",
+  );
+  await expect(history.locator("ol button")).toHaveCount(4);
+  await page.locator("#event-history-filter").selectOption("economy");
+  await expect(page.locator("#event-history-empty")).toBeVisible();
+  await page.locator("#event-history-filter").selectOption("all");
+  await expect(history.locator("ol button")).toHaveCount(4);
+  await history.locator("ol button").first().click();
+  await expect(page.locator("#message")).toHaveText(
+    "Press B to return to your previous view.",
+  );
   await page.screenshot({ path: info.outputPath("event-feed-upper-left.png") });
   expect(errors).toEqual([]);
 });
