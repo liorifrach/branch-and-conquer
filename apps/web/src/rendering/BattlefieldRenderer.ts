@@ -1,7 +1,7 @@
 import { ownSelection } from "../input/own-selection";
 import type Phaser from "phaser";
 import type { BattlefieldInput } from "../input/BattlefieldInput";
-import { observed, view } from "../game/session";
+import { drawnMap, observed, view } from "../game/session";
 import { tacticalMarkers } from "../game/tactical-markers";
 import { createEntityTextures, createGround } from "../art";
 import type { PreviousPosition } from "./sentinel-stride";
@@ -69,8 +69,12 @@ export class BattlefieldRenderer {
   private readonly salvage: SalvageRenderer;
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
-    this.ground = createGround(scene, view.state.map, view.state.seed);
-    this.terrain = new TerrainRenderer(scene, view.state.map, view.state.seed);
+    this.ground = createGround(scene, drawnMap(view.state), view.state.seed);
+    this.terrain = new TerrainRenderer(
+      scene,
+      drawnMap(view.state),
+      view.state.seed,
+    );
     this.alpine = new AlpineTransit(scene, view.state.map);
     this.shroud = new ShroudRenderer(scene);
     this.territory = new TerritoryRenderer(scene);
@@ -295,8 +299,12 @@ export class BattlefieldRenderer {
   private rebuildTerrain(): void {
     this.ground.destroy();
     this.scene.textures.remove("battlefield");
-    this.ground = createGround(this.scene, view.state.map, view.state.seed);
-    this.terrain.reset(view.state.map, view.state.seed);
+    this.ground = createGround(
+      this.scene,
+      drawnMap(view.state),
+      view.state.seed,
+    );
+    this.terrain.reset(drawnMap(view.state), view.state.seed);
     this.terrain.render(observed());
   }
 

@@ -15,6 +15,7 @@ import { replayBar } from "./replay-bar";
 import { fullscreenButton } from "./fullscreen";
 import { settingsDialog } from "./settings-dialog";
 import { almanacDialog } from "./almanac";
+import { laboratoryDialog } from "./laboratory";
 import { gameSpeedBadge } from "./game-speed";
 import { enemyHqStatusMarkup } from "./enemy-hq-status";
 import { damageStat } from "./selection-damage";
@@ -94,5 +95,6 @@ export function mountLayout(root: HTMLElement): void {
   ${helpDialog()}
   ${settingsDialog()}
   ${almanacDialog()}
+  ${laboratoryDialog()}
 `;
 }

@@ -131,6 +131,8 @@ Only the setup is stored (`state.laboratory`). Credit values, survivors and elap
 
 One arena and one policy do not establish overall balance. Mirror squads also expose #343: within a tick, units update in entity order and blue's squad is created first, so the later side tends to fire first. `pnpm lab` runs a fight from the command line.
 
+In the browser, **Combat laboratory** on the main menu opens a squad picker (`ui/laboratory.ts`, with its rules in `ui/laboratory-draft.ts`). `BattleScene.startLaboratory` keeps the setup, so Play again becomes **Rerun** and starts the identical fight. `MatchLoop` runs `LaboratoryPolicy` for blue and then red on every tick, exactly as `playLaboratory` does, so the fight on screen has the same state hash as the headless one. The player watches: `issue` refuses orders, and `observed()` shows both squads over the whole arena. That changes only what is drawn; each squad's policy still decides through `observe`. The arena is drawn from its own open terrain (`drawnMap`) instead of Verdant Divide's painted backdrop. A laboratory fight is never recorded as a match, saved, or offered as a replay.
+
 ## Navigation
 
 The skirmish menu chooses among Verdant Divide (72×48), Copper Spring (40×28) and Alpine Spring (40×28). Copper Spring uses open tiles for its raised shelves and ramps. Rock blocks the steep faces and water blocks the center. Elevation is visual and follows the map’s existing movement and combat rules.
