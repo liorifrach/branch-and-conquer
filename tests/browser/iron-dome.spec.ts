@@ -108,6 +108,7 @@ async function selectHeadquarters(page: Page) {
       timeout: 2000,
     });
   }).toPass({ timeout: 20_000 });
+  await page.locator("#production-group-toggle-buildings").click();
 }
 
 const state = (page: Page) =>
