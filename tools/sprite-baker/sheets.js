@@ -286,6 +286,21 @@ export const SHEETS = {
       size: 1,
     }),
   },
+  // The Attack Dog (#423): a small animal, framed like the infantry.
+  "attack-dog": {
+    frame: 96,
+    half: 0.5,
+    lookAt: 0.2,
+    teams: true,
+    paint: "Dog_Paint",
+    ring: 16,
+    shadow: 18,
+    frames: directions({
+      procedural: "attack-dog",
+      fit: "footprint",
+      size: 0.75,
+    }),
+  },
   // The Harvester's model as the Harvester 3000 Pro Max (#251): larger, with
   // darker armor plating, a stronger team tint and a big drill on the front.
   "heavy-harvester": {
