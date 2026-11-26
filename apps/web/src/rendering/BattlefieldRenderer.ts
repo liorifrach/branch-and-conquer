@@ -18,6 +18,7 @@ import { drawTrenchPreview, drawTrenches } from "./trenches";
 import { drawSupplyDrop } from "./supply-drop";
 import { SalvageRenderer } from "./salvage";
 import { drawAirstrikes } from "./airstrikes";
+import { RainOverlay } from "./rain";
 import { drawBaseBlasts } from "./base-blast";
 import { DroneSprites } from "./drones";
 import { ReconSprites } from "./recons";
@@ -65,6 +66,7 @@ export class BattlefieldRenderer {
   private readonly deliveries: DeliveryEffects;
   private readonly smoke = new SmokeTracker();
   private readonly rally = new RallyRenderer();
+  private readonly rain: RainOverlay;
   private readonly drones: DroneSprites;
   private readonly recons: ReconSprites;
   private readonly scenery: SceneryRenderer;
@@ -82,6 +84,7 @@ export class BattlefieldRenderer {
     this.entities = new EntityRenderer(scene);
     this.deliveries = new DeliveryEffects(scene);
     this.health = new HealthOverlay(scene);
+    this.rain = new RainOverlay(scene);
     this.salvage = new SalvageRenderer(scene);
     this.drones = new DroneSprites(scene);
     this.recons = new ReconSprites(scene);
@@ -292,6 +295,7 @@ export class BattlefieldRenderer {
     this.effects.render(state, g, interpolation);
     this.deliveries.render(state, g, interpolation);
     drawAirstrikes(g, state, interpolation);
+    this.rain.render(state, state.tick + interpolation);
     drawBaseBlasts(
       g,
       this.groundMarks,
@@ -326,5 +330,6 @@ export class BattlefieldRenderer {
     this.salvage.reset();
     this.rebuildTerrain();
     this.alpine.reset(view.state.map);
+    this.rain.reset();
   }
 }
