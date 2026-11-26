@@ -18,6 +18,8 @@ import {
   headquarters,
   observe,
   restore,
+  sellCheck,
+  sellSummary,
   serialize,
   spawnEntity,
   step,
@@ -465,6 +467,110 @@ describe("a destroyed Troop Transport (#392)", () => {
     // The transport and its four Sentinels are all lost.
     expect(state.players[0].lost - lostBefore).toBe(5);
   });
+});
+
+describe("selling a Troop Transport (#392)", () => {
+  const sell = (state: GameState, owner: PlayerId, ids: number[]) =>
+    submitCommand(state, {
+      type: "sell",
+      playerId: owner,
+      tick: state.tick,
+      entityIds: ids,
+    });
+
+  /** A transport on the owner's ground with `n` Sentinels aboard. */
+  function loaded(n: number, owner: PlayerId) {
+    const state = battlefield();
+    const { x, y } = base(state, owner);
+    const sign = owner === 0 ? 1 : -1;
+    const jeep = place(state, KIND, owner, x + sign * 5, y);
+    const crew = Array.from({ length: n }, (_, i) =>
+      place(state, "soldier", owner, x + sign * 5, y + sign * (2 + i)),
+    );
+    board(
+      state,
+      owner,
+      crew.map((e) => e.id),
+      jeep.id,
+    );
+    for (let i = 0; i < 800 && (jeep.passengers?.length ?? 0) < n; i++)
+      step(state);
+    return { state, jeep, crew };
+  }
+
+  it.each([0, 1] as const)(
+    "refuses to sell it while anyone is aboard, and keeps the squad (owner %i)",
+    (owner) => {
+      const { state, jeep, crew } = loaded(2, owner);
+      const credits = state.players[owner].credits;
+      const reason = "Unload passengers before selling.";
+      expect(sellCheck(state, owner, jeep.id)).toEqual({ ok: false, reason });
+      expect(sell(state, owner, [jeep.id])).toEqual({ ok: false, reason });
+      expect(sellSummary(state, owner, [jeep.id])).toMatchObject({
+        ids: [],
+        refund: 0,
+        reason,
+      });
+      step(state);
+      expect(state.entities).toContain(jeep);
+      expect(jeep.passengers?.map((p) => p.id)).toEqual(crew.map((c) => c.id));
+      expect(state.players[owner].credits).toBe(credits);
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "checks again when the sale runs, so a squad that boarded after it was queued is kept (owner %i)",
+    (owner) => {
+      const { state, jeep } = loaded(0, owner);
+      expect(sell(state, owner, [jeep.id])).toEqual({ ok: true });
+      // The sale is queued; a Sentinel boards before it is applied.
+      const rider = place(
+        state,
+        "soldier",
+        owner,
+        jeep.x / 1000,
+        jeep.y / 1000,
+      );
+      jeep.passengers = [rider];
+      state.entities = state.entities.filter((e) => e !== rider);
+      const credits = state.players[owner].credits;
+      step(state);
+      expect(state.entities).toContain(jeep);
+      expect(jeep.passengers).toEqual([rider]);
+      expect(state.players[owner].credits).toBe(credits);
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "still sells an empty one, and after unloading, for its refund (owner %i)",
+    (owner) => {
+      const empty = loaded(0, owner);
+      expect(sellCheck(empty.state, owner, empty.jeep.id)).toEqual({
+        ok: true,
+      });
+      const before = empty.state.players[owner].credits;
+      expect(sell(empty.state, owner, [empty.jeep.id])).toEqual({ ok: true });
+      step(empty.state);
+      expect(empty.state.entities).not.toContain(empty.jeep);
+      expect(empty.state.players[owner].credits).toBeGreaterThan(before);
+
+      const { state, jeep, crew } = loaded(2, owner);
+      expect(
+        submitCommand(state, {
+          type: "unload",
+          playerId: owner,
+          tick: state.tick,
+          entityIds: [jeep.id],
+        }),
+      ).toEqual({ ok: true });
+      step(state);
+      expect(sell(state, owner, [jeep.id])).toEqual({ ok: true });
+      step(state);
+      expect(state.entities).not.toContain(jeep);
+      for (const unit of crew)
+        expect(state.entities.some((e) => e.id === unit.id)).toBe(true);
+    },
+  );
 });
 
 describe("a Troop Transport in a snapshot (#392)", () => {
