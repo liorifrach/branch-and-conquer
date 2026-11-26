@@ -273,3 +273,90 @@ describe("a pin in a snapshot (#423)", () => {
     expect(onDog).toThrow("Invalid pin in snapshot");
   });
 });
+
+describe("a pin ends when its unit leaves the field (#423)", () => {
+  it.each([0, 1] as const)(
+    "is released by boarding a Troop Transport, keeps its immunity, and the unloaded Sentinel walks (owner %i)",
+    (owner) => {
+      const state = battlefield();
+      const soldier = place(state, "soldier", owner, 36, 24);
+      // Right beside it, so the pinned Sentinel can board without a step.
+      const jeep = spawnEntity(state, "troop-transport", owner, {
+        x: soldier.x + 450,
+        y: soldier.y,
+      });
+      jeep.order = { type: "idle" };
+      const pin = DOG.pin!;
+      soldier.pinnedUntil = state.tick + pin.ticks;
+      soldier.pinImmuneUntil = state.tick + pin.ticks + pin.immunityTicks;
+      const immuneUntil = soldier.pinImmuneUntil;
+      const order = (command: Record<string, unknown>) =>
+        submitCommand(state, {
+          playerId: owner,
+          tick: state.tick,
+          ...command,
+        } as never);
+      expect(
+        order({ type: "board", entityIds: [soldier.id], transportId: jeep.id }),
+      ).toEqual({ ok: true });
+      for (let i = 0; i < 5 && !jeep.passengers?.length; i++) step(state);
+      expect(jeep.passengers?.map((p) => p.id)).toEqual([soldier.id]);
+      expect(order({ type: "unload", entityIds: [jeep.id] })).toEqual({
+        ok: true,
+      });
+      step(state);
+      const out = state.entities.find((e) => e.id === soldier.id)!;
+      expect(out).toBeDefined();
+      // Well before the original pin would have ended.
+      expect(state.tick).toBeLessThan(pin.ticks);
+      expect((out.pinnedUntil ?? 0) > state.tick).toBe(false);
+      expect(out.pinImmuneUntil).toBe(immuneUntil);
+      const at = { x: out.x, y: out.y };
+      out.order = { type: "move", destination: tileCenter(30, 24) };
+      for (let i = 0; i < 10; i++) step(state);
+      expect(out.x).toBeLessThan(at.x);
+      // The fields still form a valid pair in a snapshot.
+      expect(() => restore(serialize(state))).not.toThrow();
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "is released by boarding the cable car (owner %i)",
+    (owner) => {
+      // The Alpine Spring cable car fixture, its stations at tiles (10, 7)
+      // and (28, 8), with a lake between them.
+      const state = createGame();
+      state.entities = state.entities.filter((e) => e.kind === "headquarters");
+      state.map.terrain.fill(0);
+      const stations = [tileCenter(10, 7), tileCenter(28, 8)] as const;
+      state.map.cableCar = { stations: [...stations] };
+      for (let y = 6; y <= 9; y++)
+        for (let x = 11; x <= 27; x++)
+          state.map.terrain[y * state.map.width + x] = 2;
+      exploreAll(state);
+      // A pinned Sentinel standing on the station's own platform tile.
+      const rider = spawnEntity(state, "soldier", owner, stations[0]);
+      rider.order = { type: "idle" };
+      const pin = DOG.pin!;
+      rider.pinnedUntil = state.tick + pin.ticks;
+      rider.pinImmuneUntil = state.tick + pin.ticks + pin.immunityTicks;
+      expect(
+        submitCommand(state, {
+          type: "board-cable-car",
+          playerId: owner,
+          tick: state.tick,
+          station: 0,
+          entityIds: [rider.id],
+        }),
+      ).toEqual({ ok: true });
+      for (let i = 0; i < 10 && !state.cableCar?.journey; i++) step(state);
+      const aboard = state.cableCar?.journey?.passengers.find(
+        (p) => p.id === rider.id,
+      );
+      expect(aboard).toBeDefined();
+      expect(state.tick).toBeLessThan(pin.ticks);
+      expect(aboard!.pinnedUntil).toBeLessThanOrEqual(state.tick);
+      expect(aboard!.pinImmuneUntil).toBe(pin.ticks + pin.immunityTicks);
+    },
+  );
+});

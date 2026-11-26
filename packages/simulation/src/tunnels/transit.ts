@@ -6,6 +6,7 @@ import {
   type PlayerId,
   type TunnelConnection,
 } from "@bac/shared";
+import { releasePin } from "../systems/pin";
 import {
   DEFINITIONS,
   TUNNEL_SPEED_PERCENT,
@@ -209,6 +210,8 @@ export function updateTunnelUnit(
     )
       return;
     e.tunnel = { id: t.id, entry, progress };
+    // Going underground leaves the field and ends a dog's pin (#423).
+    releasePin(state, e);
     e.path = [];
     Object.assign(e, tunnelPoint(t.route, progress));
     return;
