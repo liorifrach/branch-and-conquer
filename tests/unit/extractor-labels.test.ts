@@ -14,6 +14,16 @@ test("a Crystal Extractor says how many crystals are left, or that its field is 
   expect(describeOrder(extractor, state)).toBe(
     "Extracting · 1,240 crystals left",
   );
+  // Its field's tile, explored and now held by the enemy (#365).
+  state.explored[0]!.fill(1);
+  const tile =
+    Math.floor(field.y / 1000) * state.map.width + Math.floor(field.x / 1000);
+  const holder = state.territory!.owner[tile];
+  state.territory!.owner[tile] = 1;
+  expect(describeOrder(extractor, state)).toBe(
+    "Paused · its crystal field is in enemy territory",
+  );
+  state.territory!.owner[tile] = holder!;
   field.amount = 0;
   expect(describeOrder(extractor, state)).toBe(
     "Depleted · its crystal field is empty",

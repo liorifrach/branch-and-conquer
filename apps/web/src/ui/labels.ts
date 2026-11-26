@@ -2,6 +2,7 @@ import { TICKS_PER_SECOND, type Entity, type GameState } from "@bac/shared";
 import {
   carriedCreditValue,
   constructionTotal,
+  depositKnownOpenTo,
   extractorField,
   siegeStatus,
 } from "@bac/simulation";
@@ -44,9 +45,12 @@ export function describeOrder(entity: Entity, state?: GameState): string {
   if (entity.kind === "refinery") return "Active · accepts crystal deliveries";
   if (entity.kind === "crystal-extractor") {
     const field = state && extractorField(state, entity);
-    return field && field.amount > 0
+    if (!field || field.amount <= 0)
+      return "Depleted · its crystal field is empty";
+    // Territory (#365): judged from exploration, like a Harvester's order.
+    return depositKnownOpenTo(state, entity.owner, field)
       ? `Extracting · ${field.amount.toLocaleString("en-US")} crystals left`
-      : "Depleted · its crystal field is empty";
+      : "Paused · its crystal field is in enemy territory";
   }
   if (entity.kind === "headquarters")
     return entity.queue.length

@@ -73,6 +73,7 @@ export { isExplored, revealVision, seesTile } from "./systems/vision";
 export {
   captureRate,
   connectedTerritory,
+  depositKnownOpenTo,
   depositOpenTo,
   isCoreTile,
   isOwnable,
