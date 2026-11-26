@@ -147,6 +147,19 @@
   color: #c8d8e4;
   border-color: #5b829688;
 }
+.upgrade-badge {
+  margin-left: auto;
+  margin-right: 6px;
+  padding: 1px 5px;
+  border-radius: 2px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: #ffe399;
+  background: #2f2612e0;
+  border: 1px solid #d4a64499;
+  white-space: nowrap;
+}
 #portrait-placeholder {
   font-size: 30px;
   color: #7c967288;
