@@ -1,0 +1,88 @@
+import { DEFINITIONS } from "@bac/content";
+import {
+  TILE,
+  type Entity,
+  type GameState,
+  type PlayerId,
+  type ResourceDeposit,
+} from "@bac/shared";
+import { pointExplored } from "../observation";
+
+/**
+ * Crystal Extractors (#350). An extractor claims one crystal field when it is
+ * placed, and once built takes a fixed load from it at a fixed interval,
+ * crediting exactly what the field lost. One field never has two
+ * extractors: the claim lasts as long as the extractor stands, under
+ * construction or not, and ends when it is sold or destroyed.
+ */
+
+/** The extractor rules of the one kind that has them. */
+const rules = () => DEFINITIONS["crystal-extractor"].extractor!;
+
+/** The ids of the fields living extractors (any owner) have claimed. */
+function claimedFields(state: Readonly<GameState>): Set<number> {
+  return new Set(
+    state.entities.flatMap((e) =>
+      e.kind === "crystal-extractor" &&
+      e.health > 0 &&
+      e.extractsDepositId !== undefined
+        ? [e.extractsDepositId]
+        : [],
+    ),
+  );
+}
+
+/** The map's crystal fields within reach of a site, nearest first. */
+function fieldsNear(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+  tileX: number,
+  tileY: number,
+): ResourceDeposit[] {
+  const reach = rules().rangeTiles;
+  const gap = (d: ResourceDeposit) =>
+    Math.hypot(tileX - Math.floor(d.x / TILE), tileY - Math.floor(d.y / TILE));
+  return state.map.deposits
+    .filter(
+      (d) =>
+        !d.salvage &&
+        d.amount > 0 &&
+        pointExplored(state, owner, d) &&
+        gap(d) <= reach,
+    )
+    .sort((a, b) => gap(a) - gap(b) || a.id - b.id);
+}
+
+/**
+ * The field an extractor placed at the site would claim: the nearest
+ * unclaimed one in reach (ties by id), or why there is none.
+ */
+export function extractorClaim(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+  tileX: number,
+  tileY: number,
+): { ok: true; depositId: number } | { ok: false; reason: string } {
+  const near = fieldsNear(state, owner, tileX, tileY);
+  if (near.length === 0)
+    return {
+      ok: false,
+      reason: `Build the Crystal Extractor within ${rules().rangeTiles} tiles of a crystal field.`,
+    };
+  const claimed = claimedFields(state);
+  const free = near.find((d) => !claimed.has(d.id));
+  return free
+    ? { ok: true, depositId: free.id }
+    : {
+        ok: false,
+        reason: "Another Crystal Extractor already mines that field.",
+      };
+}
+
+/** The field `extractor` mines, while it still has crystals. */
+export function extractorField(
+  state: Readonly<GameState>,
+  extractor: Entity,
+): ResourceDeposit | undefined {
+  return state.map.deposits.find((d) => d.id === extractor.extractsDepositId);
+}

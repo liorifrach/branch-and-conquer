@@ -302,6 +302,11 @@ export interface Entity extends Point {
    * Present only on a transport, once it has carried someone.
    */
   passengers?: Entity[];
+  /**
+   * The crystal field a Crystal Extractor claimed when it was placed (#350).
+   * No other extractor may claim it while this one stands.
+   */
+  extractsDepositId?: number;
   camouflagedUntil: number;
   /** Ticks this Sentinel has stood idle beside a forest, gathering camouflage. */
   camouflageProgress: number;

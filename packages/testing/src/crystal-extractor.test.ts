@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
-import type { EntityKind, UnitDefinition } from "@bac/shared";
+import type {
+  EntityKind,
+  GameState,
+  PlayerId,
+  UnitDefinition,
+} from "@bac/shared";
 import { DEFINITIONS, validateDefinitions } from "@bac/content";
+import { createGame, siteCheck, step, submitCommand } from "@bac/simulation";
+import { TILE } from "@bac/shared";
+import { ownEverything } from "./territory-helpers";
 
 // The Crystal Extractor (#350): a building that mines one crystal field by
 // itself, claiming it so no second extractor can.
@@ -12,6 +20,58 @@ const withKind = (kind: EntityKind, change: Partial<UnitDefinition>) => ({
   ...DEFINITIONS,
   [kind]: { ...DEFINITIONS[kind], ...change },
 });
+
+/** An explored match where `owner` owns the ground and can afford anything. */
+function match(owner: PlayerId = 0) {
+  const state = createGame();
+  state.entities = state.entities.filter((e) => e.kind === "headquarters");
+  state.explored[owner]!.fill(1);
+  ownEverything(state, owner);
+  state.players[owner].credits = 100_000;
+  return state;
+}
+
+/** A legal extractor site next to field `index`, and that field. */
+function siteBy(state: GameState, owner: PlayerId, index: number) {
+  const field = state.map.deposits.filter((d) => !d.salvage)[index]!;
+  const fx = Math.floor(field.x / TILE),
+    fy = Math.floor(field.y / TILE);
+  for (let r = 1; r <= RULES.rangeTiles; r++)
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++)
+        if (siteCheck(state, owner, "crystal-extractor", fx + dx, fy + dy).ok)
+          return { field, tileX: fx + dx, tileY: fy + dy };
+  throw new Error("no site");
+}
+
+const build = (
+  state: GameState,
+  owner: PlayerId,
+  tileX: number,
+  tileY: number,
+) =>
+  submitCommand(state, {
+    type: "build",
+    playerId: owner,
+    tick: state.tick,
+    buildingKind: "crystal-extractor",
+    tileX,
+    tileY,
+  });
+
+const extractors = (state: GameState) =>
+  state.entities.filter((e) => e.kind === "crystal-extractor");
+
+/** Builds an extractor by field `index` and steps until it is finished. */
+function built(owner: PlayerId = 0, index = 0) {
+  const state = match(owner);
+  const { field, tileX, tileY } = siteBy(state, owner, index);
+  expect(build(state, owner, tileX, tileY)).toEqual({ ok: true });
+  step(state);
+  const extractor = extractors(state)[0]!;
+  while (extractor.construction > 0) step(state);
+  return { state, field, extractor, tileX, tileY };
+}
 
 describe("the Crystal Extractor's definition (#350)", () => {
   it("is a building that mines a field in reach, and refuses rules that make no sense", () => {
@@ -35,5 +95,89 @@ describe("the Crystal Extractor's definition (#350)", () => {
     expect(() =>
       validateDefinitions(withKind("refinery", { extractor: RULES })),
     ).toThrow("Invalid refinery.extractor");
+  });
+});
+
+describe("placing a Crystal Extractor (#350)", () => {
+  it.each([0, 1] as const)(
+    "claims the nearest free field when placed and refuses a second on it (owner %i)",
+    (owner) => {
+      const state = match(owner);
+      const { field, tileX, tileY } = siteBy(state, owner, owner === 0 ? 2 : 3);
+      expect(build(state, owner, tileX, tileY)).toEqual({ ok: true });
+      step(state);
+      const [first] = extractors(state);
+      expect(first!.extractsDepositId).toBe(field.id);
+      expect(first!.construction).toBeGreaterThan(0);
+      // Still under construction, the field is already taken.
+      state.players[owner].nextBuildTick = state.tick;
+      const fx = Math.floor(field.x / TILE),
+        fy = Math.floor(field.y / TILE);
+      const refusals = new Set<string>();
+      for (let dy = -2; dy <= 2; dy++)
+        for (let dx = -2; dx <= 2; dx++) {
+          const check = siteCheck(
+            state,
+            owner,
+            "crystal-extractor",
+            fx + dx,
+            fy + dy,
+          );
+          if (!check.ok) refusals.add(check.reason);
+        }
+      expect(refusals).toContain(
+        "Another Crystal Extractor already mines that field.",
+      );
+    },
+  );
+
+  it("refuses a site with no crystal field in reach", () => {
+    const state = match(0);
+    const hqTile = state.entities.find(
+      (e) => e.kind === "headquarters" && e.owner === 0,
+    )!;
+    const far = siteCheck(
+      state,
+      0,
+      "crystal-extractor",
+      Math.floor(hqTile.x / TILE) + 4,
+      Math.floor(hqTile.y / TILE) - 6,
+    );
+    expect(far).toEqual({
+      ok: false,
+      reason: "Build the Crystal Extractor within 2 tiles of a crystal field.",
+    });
+  });
+});
+
+describe("selling, losing and rebuilding a Crystal Extractor (#350)", () => {
+  it("releases its field when sold, so a new one can claim it", () => {
+    const { state, field, extractor, tileX, tileY } = built(0, 2);
+    expect(
+      submitCommand(state, {
+        type: "sell",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [extractor.id],
+      }),
+    ).toEqual({ ok: true });
+    step(state);
+    expect(extractors(state)).toHaveLength(0);
+    state.players[0].nextBuildTick = state.tick;
+    expect(build(state, 0, tileX, tileY)).toEqual({ ok: true });
+    step(state);
+    expect(extractors(state)[0]!.extractsDepositId).toBe(field.id);
+  });
+
+  it("releases its field when destroyed", () => {
+    const { state, field, extractor, tileX, tileY } = built(0, 2);
+    extractor.health = 0;
+    step(state);
+    expect(extractors(state)).toHaveLength(0);
+    state.players[0].nextBuildTick = state.tick;
+    expect(siteCheck(state, 0, "crystal-extractor", tileX, tileY).ok).toBe(
+      true,
+    );
+    expect(field.amount).toBeGreaterThan(0);
   });
 });

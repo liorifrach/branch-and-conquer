@@ -1,4 +1,5 @@
 import { availableInMode } from "@bac/content";
+import { extractorClaim } from "../systems/extraction";
 import {
   TERRAIN_RAMP,
   TICKS_PER_SECOND,
@@ -149,6 +150,11 @@ export function siteCheck(
         ok: false,
         reason: "Build the Refinery near an active crystal deposit.",
       };
+  }
+  // A Crystal Extractor needs a free crystal field in reach (#350).
+  if (kind === "crystal-extractor") {
+    const claim = extractorClaim(state, owner, tileX, tileY);
+    if (!claim.ok) return claim;
   }
   // Water and rock never belong to anyone (#365); say why the site is
   // refused instead of pointing at territory.
