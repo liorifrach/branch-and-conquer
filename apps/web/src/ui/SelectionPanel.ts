@@ -27,7 +27,7 @@ import { placingBuilding } from "../input/building";
 import { targetingAirstrike } from "../input/airstrike";
 import { targetingTrench, trenchMode } from "../input/trench";
 import { cancelLineDeploy, targetingLineDeploy } from "../input/line-deploy";
-import { view } from "../game/session";
+import { observed, view } from "../game/session";
 import { describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
 import { drawPortrait } from "../art/portraits";
@@ -36,6 +36,7 @@ import { updateResearchButton } from "./research-button";
 import { updateScanButton } from "./scan-button";
 import { updateDamageStat } from "./selection-damage";
 import { updateClassesStat } from "./selection-classes";
+import { visualUpgradeFor } from "../rendering/upgrade-look";
 export class SelectionPanel {
   private portraitKey = "";
   private statsKind?: Entity["kind"];
@@ -147,14 +148,37 @@ export class SelectionPanel {
       : "—";
     $("shield-fill").style.width =
       `${hasShield ? (shield / maxShield) * 100 : 0}%`;
-    // Redrawn whenever the selected kind or owner changes, and after the
-    // selection empties (restart, for example), from the current artwork.
-    const key = first ? `${first.kind}-${first.owner}` : "";
+    // Redrawn whenever the selected kind, owner, or observed upgrade state changes,
+    // and after the selection empties (restart, for example), from the current artwork.
+    const obs = observed();
+    const firstUpgrade = first
+      ? visualUpgradeFor(obs, first.kind, first.owner)
+      : null;
+    const upgradeBadge = $("selection-upgrade");
+    const showUpgradeBadge = selected.length === 1 && firstUpgrade !== null;
+    upgradeBadge.hidden = !showUpgradeBadge;
+    if (showUpgradeBadge && firstUpgrade) {
+      if (upgradeBadge.textContent !== firstUpgrade.label) {
+        upgradeBadge.textContent = firstUpgrade.label;
+      }
+    }
+    const key = first
+      ? `${first.kind}-${first.owner}-${firstUpgrade ? "up" : "base"}`
+      : "";
     if (!first) this.portraitKey = "";
     else if (key !== this.portraitKey) {
       const portrait = $<HTMLCanvasElement>("portrait");
-      if (drawPortrait(this.scene, first.kind, first.owner, portrait)) {
-        portrait.dataset.portrait = key;
+      if (
+        drawPortrait(
+          this.scene,
+          first.kind,
+          first.owner,
+          portrait,
+          firstUpgrade !== null,
+        )
+      ) {
+        portrait.dataset.portrait = `${first.kind}-${first.owner}`;
+        portrait.dataset.upgraded = firstUpgrade !== null ? "true" : "false";
         this.portraitKey = key;
       }
     }
