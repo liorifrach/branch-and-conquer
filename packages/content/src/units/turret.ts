@@ -15,4 +15,7 @@ export const turretDefinition: UnitDefinition = {
   vision: 5500,
   shield: 0,
   armor: "structure",
+  // Baseline base defense hits both ground and air (#429), with shorter range
+  // and lower anti-air DPS than the dedicated mobile Flak Truck.
+  targets: ["ground", "air"],
 };

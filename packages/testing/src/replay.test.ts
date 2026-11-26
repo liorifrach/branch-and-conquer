@@ -113,7 +113,9 @@ describe("replay scenarios", () => {
               ),
             }),
           ),
-        ).toThrow("Invalid movement state");
+        ).toThrow(
+          `Invalid movement state for entity ${soldier.id} (soldier): path[1]`,
+        );
       });
     },
   );

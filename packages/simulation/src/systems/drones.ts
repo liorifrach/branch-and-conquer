@@ -26,6 +26,7 @@ import { occupiesTile } from "../buildings/occupancy";
 import { weaponDamage } from "../research";
 import { validStrikeTile } from "./airstrikes";
 import { isExplored } from "./vision";
+import { reveal } from "./camouflage";
 import { protectedTunnel } from "../tunnels/protection";
 
 /**
@@ -172,6 +173,33 @@ export function droneBlastCanHit(
 }
 
 /**
+ * Whether `entity` can shoot a drone down right now: strike drones here,
+ * recon drones in recon.ts. Unlike high-altitude air units (`Aircraft`,
+ * `Anti-Tank Drone`), low-altitude drones are intercepted by surface
+ * rapid-fire weapons (`DRONE_INTERCEPT_WEAPONS`: Flak Trucks, Turrets,
+ * Sentinels, Shielded Sentinels, Medics) (#159, #429).
+ */
+export function interceptor(state: GameState, entity: Entity): boolean {
+  const definition = DEFINITIONS[entity.kind];
+  return (
+    entity.health > 0 &&
+    !entity.tunnel &&
+    entity.construction === 0 &&
+    (definition.behavior === "combat" || definition.behavior === "defense") &&
+    definition.weapon !== undefined &&
+    entity.weapon !== undefined &&
+    // The weapon class alone decides, not `targets`: a rifle tracks a small,
+    // low drone even where it cannot reach an Attack Helicopter (#328), whose
+    // rifle-armed ground-only pieces (Sentinels, Medics) still stop a drone.
+    DRONE_INTERCEPT_WEAPONS.includes(definition.weapon.class) &&
+    // Ground-attack aircraft fly above the strike drone and only aim downward.
+    (definition.layer ?? "ground") === "ground" &&
+    weaponDamage(state, entity) > 0 &&
+    entity.weapon.nextAttack <= state.tick
+  );
+}
+
+/**
  * The blast: every entity in the area is hit once, except headquarters and
  * pieces that evade airstrikes.
  */
@@ -228,22 +256,7 @@ export function resolveDrones(
   state.drones = state.drones.filter((drone) => {
     for (const entity of state.entities) {
       if (drone.health <= 0) break;
-      const definition = DEFINITIONS[entity.kind];
-      const weapon = definition.weapon;
-      const reload = entity.weapon;
-      if (
-        entity.owner === drone.owner ||
-        entity.health <= 0 ||
-        !!entity.tunnel ||
-        entity.construction !== 0 ||
-        (definition.behavior !== "combat" &&
-          definition.behavior !== "defense") ||
-        !weapon ||
-        !reload ||
-        !DRONE_INTERCEPT_WEAPONS.includes(weapon.class) ||
-        reload.nextAttack > state.tick
-      )
-        continue;
+      if (entity.owner === drone.owner || !interceptor(state, entity)) continue;
       // Like any shot, only at what the shooter's side can observe.
       if (
         !isExplored(
@@ -254,15 +267,16 @@ export function resolveDrones(
         )
       )
         continue;
-      const { range, cooldown } = weapon;
+      const range = DEFINITIONS[entity.kind].weapon!.range;
       const dx = drone.x - entity.x,
         dy = drone.y - entity.y;
       if (dx * dx + dy * dy > range * range) continue;
-      const damage = weaponDamage(state, entity);
-      if (damage <= 0) continue;
       entity.facing = Math.atan2(dy, dx);
-      reload.nextAttack = state.tick + cooldown;
-      drone.health -= damage;
+      // Firing at a drone gives a camouflaged unit away, like any shot (#321).
+      reveal(entity);
+      entity.weapon!.nextAttack =
+        state.tick + DEFINITIONS[entity.kind].weapon!.cooldown;
+      drone.health -= weaponDamage(state, entity);
       state.events.push({
         tick: state.tick,
         type: "intercept",

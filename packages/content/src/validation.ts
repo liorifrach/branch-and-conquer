@@ -70,6 +70,7 @@ export function validateDefinitions(
         "defense",
         "clear",
         "intercept",
+        "transport",
       ].includes(definition.behavior)
     )
       throw new Error(`Invalid ${kind} definition`);
@@ -116,42 +117,79 @@ export function validateDefinitions(
       throw new Error(`Invalid ${kind}.targets`);
     // Optional rules of the Attack Helicopter (#328): each value a positive
     // integer, a splash share at most 100%, and only on a weapon.
-    const positive = (value: unknown) =>
-      typeof value === "number" && Number.isSafeInteger(value) && value > 0;
     const { splash, crash } = definition;
     if (
       splash !== undefined &&
-      ((definition.weapon?.damage ?? 0) <= 0 ||
-        !positive(splash.percent) ||
+      (!weapon ||
+        !positiveInteger(splash.percent) ||
         splash.percent > 100 ||
-        !positive(splash.tileRadius) ||
-        !positive(splash.maxTargets))
+        !positiveInteger(splash.tileRadius) ||
+        !positiveInteger(splash.maxTargets))
     )
       throw new Error(`Invalid ${kind}.splash`);
     if (
       crash !== undefined &&
       (definition.category !== "unit" ||
-        !positive(crash.ticks) ||
-        !positive(crash.damage) ||
-        !positive(crash.tileRadius))
+        !positiveInteger(crash.ticks) ||
+        !positiveInteger(crash.damage) ||
+        !positiveInteger(crash.tileRadius))
     )
       throw new Error(`Invalid ${kind}.crash`);
     const air = definition.airDamagePercent;
     if (
       air !== undefined &&
-      (!positive(air) ||
+      (!positiveInteger(air) ||
         air > 100 ||
-        (definition.weapon?.damage ?? 0) <= 0 ||
+        !weapon ||
         !(definition.targets ?? layers).includes("air"))
     )
       throw new Error(`Invalid ${kind}.airDamagePercent`);
     if (
       definition.prioritizesAirThreats !== undefined &&
       (typeof definition.prioritizesAirThreats !== "boolean" ||
-        (definition.weapon?.damage ?? 0) <= 0 ||
+        !weapon ||
         !(definition.targets ?? layers).includes("air"))
     )
       throw new Error(`Invalid ${kind}.prioritizesAirThreats`);
+    // The UAV's rules (#589): only a flyer flies high, only an air-capable
+    // weapon reaches it, and a munitions load is a positive whole count.
+    if (
+      definition.highAltitude !== undefined &&
+      (typeof definition.highAltitude !== "boolean" ||
+        definition.layer !== "air")
+    )
+      throw new Error(`Invalid ${kind}.highAltitude`);
+    if (
+      definition.reachesHighAltitude !== undefined &&
+      (typeof definition.reachesHighAltitude !== "boolean" ||
+        !weapon ||
+        !(definition.targets ?? layers).includes("air"))
+    )
+      throw new Error(`Invalid ${kind}.reachesHighAltitude`);
+    // The Troop Transport's rules (#392): only a transport carries, and its
+    // capacity is a positive whole count. It never fights.
+    if (
+      (definition.behavior === "transport") !==
+      (definition.transport !== undefined)
+    )
+      throw new Error(`Invalid ${kind}.transport`);
+    if (
+      definition.transport !== undefined &&
+      (definition.category !== "unit" ||
+        weapon ||
+        definition.layer === "air" ||
+        !positiveInteger(definition.transport.capacity))
+    )
+      throw new Error(`Invalid ${kind}.transport`);
+    const load = definition.munitions;
+    if (
+      load !== undefined &&
+      (definition.category !== "unit" ||
+        !weapon ||
+        !positiveInteger(load.load) ||
+        !positiveInteger(load.rearmTicks))
+    )
+      throw new Error(`Invalid ${kind}.munitions`);
     if (
       definition.evadesAirstrikes !== undefined &&
       typeof definition.evadesAirstrikes !== "boolean"
@@ -207,8 +245,8 @@ function validateDamageTable(table: typeof DAMAGE_PERCENT): void {
     }
 }
 
-function positiveInteger(value: number): boolean {
-  return Number.isSafeInteger(value) && value > 0;
+function positiveInteger(value: unknown): boolean {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 }
 
 /**

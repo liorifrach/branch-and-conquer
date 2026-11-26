@@ -12,8 +12,7 @@ export const soldierDefinition: UnitDefinition = {
   weapon: { class: "rifle", damage: 13, range: 3000, cooldown: 15 },
   vision: 5000,
   shield: 0,
-  // Rifles cannot bring down the Attack Helicopter: only Tanks, Turrets
-  // and dedicated anti-air answer it.
-  targets: ["ground"],
   armor: "light",
+  // Ground-only frontline infantry (#328, #429); escort with Flak Trucks against air.
+  targets: ["ground"],
 };

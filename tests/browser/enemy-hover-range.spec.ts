@@ -100,7 +100,7 @@ test("enemy Tank upper hull is hoverable beyond its ground hit radius", async ({
       y: hq.y + 4000,
       facing: Math.PI,
       order: { type: "idle" as const },
-      path: [],
+      movement: { path: [], pathGoal: "", blockedTicks: 0 },
       health: 450,
       maxHealth: 450,
     };

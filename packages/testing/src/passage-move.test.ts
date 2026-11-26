@@ -202,8 +202,9 @@ describe("mixed movement through a narrow passage", () => {
     advance(state, 125);
     expect(group.some(farSide)).toBe(true);
     expect(group.every(farSide)).toBe(false);
-    const resumed = restore(serialize(state));
     expect(group.some((unit) => unit.movement!.path.length > 0)).toBe(true);
+    group[0]!.weapon!.nextAttack = state.tick + 9;
+    const resumed = restore(serialize(state));
     const legacy = restore(
       JSON.stringify({
         ...state,

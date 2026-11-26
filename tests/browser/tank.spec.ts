@@ -185,8 +185,7 @@ async function standOnOpenGround(
           // spawnEntity's starting facing, not the template's: red's first
           // Sentinel may be out scouting and facing any direction.
           facing: template.owner === 0 ? 0 : Math.PI,
-          pathGoal: "",
-          blockedTicks: 0,
+          movement: { path: [], pathGoal: "", blockedTicks: 0 },
         };
         s.entities.push(entity);
       }
