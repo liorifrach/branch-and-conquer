@@ -19,12 +19,22 @@ export type EntityKind =
   | "bulldozer"
   | "rpg-soldier"
   | "grenadier"
+  | "flak-truck"
   | "port"
-  | "gunboat";
+  | "gunboat"
+  | "iron-dome"
+  | "refinery"
+  | "uav";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind =
-  "headquarters" | "turret" | "sniper-tower" | "port" | "tunnel-entrance";
+  | "headquarters"
+  | "turret"
+  | "sniper-tower"
+  | "port"
+  | "iron-dome"
+  | "tunnel-entrance"
+  | "refinery";
 
 /** Mobile kinds produced at a headquarters or a port (see `producer`). */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;
@@ -37,6 +47,9 @@ export type ConstructibleKind = Exclude<
 
 /** The layer an entity occupies. Ground is the default. */
 export type Layer = "ground" | "air";
+
+/** A damage upgrade bought for individual units (see `UNIT_UPGRADES`). */
+export type UnitUpgradeKind = "tank-cannon" | "siege-shells";
 
 /**
  * Where a mobile unit can move. Ground units walk on open and bridge tiles;
@@ -84,6 +97,18 @@ export interface UnitDefinition {
   /** Layers this entity's weapon can hit. Defaults to both. */
   targets?: readonly Layer[];
   /**
+   * Flies above the reach of ordinary anti-air (#589): only a weapon whose
+   * definition sets `reachesHighAltitude` can target it. Air units only.
+   */
+  highAltitude?: boolean;
+  /** Its weapon can reach a `highAltitude` flyer. Needs `air` in `targets`. */
+  reachesHighAltitude?: boolean;
+  /**
+   * A limited load (#589): `load` shots, then the unit flies home to its
+   * headquarters and rearms there for `rearmTicks` before it can fire again.
+   */
+  munitions?: { load: number; rearmTicks: number };
+  /**
    * Airstrike missiles pass it by. An airstrike hits every entity on a tile
    * except the headquarters, so this is set only where that is the intended
    * rule (the Aircraft); a flyer without it, like the Anti-Tank Drone, is hit.
@@ -94,6 +119,34 @@ export interface UnitDefinition {
    * enemies that one of its owner's units or buildings currently sees.
    */
   needsSpotter?: boolean;
+  /**
+   * Each shot also hits up to `maxTargets` other enemies on the target's
+   * layer within `tileRadius` tiles of the target, nearest first, for
+   * `percent` of the damage a direct shot would deal each of them.
+   *
+   * This is the Attack Helicopter's rocket splash: a few nearby victims for a
+   * share of the damage. It is separate from the Grenadier's blast (`SPLASH`
+   * in content), which hits every enemy in a radius for full damage. No kind
+   * uses both.
+   */
+  splash?: { percent: number; tileRadius: number; maxTargets: number };
+  /**
+   * A secondary gun for flyers: against a target in the air a shot deals
+   * this percent of its damage and never splashes (the splash belongs to the
+   * main weapon, which is for the ground). Needs `air` in `targets`.
+   */
+  airDamagePercent?: number;
+  /**
+   * Fights an enemy flyer that can shoot it, within its sight, before
+   * anything else its order asks, except a plain move. The order is kept, so
+   * it resumes once the threat is gone.
+   */
+  prioritizesAirThreats?: boolean;
+  /**
+   * When this unit is destroyed it falls for `ticks` and then deals `damage`
+   * to every ground entity, of either side, within `tileRadius` tiles.
+   */
+  crash?: { ticks: number; damage: number; tileRadius: number };
   /**
    * Crystals a harvesting unit carries per trip. Only units with the harvest
    * behavior may set it; others carry nothing. Defaults to HARVEST_CAPACITY.
@@ -122,8 +175,11 @@ export type Order =
       station: CableCarStation;
       destination: Point;
     }
-  | { type: "return-cargo"; depositId: number | null }
-  | { type: "harvest"; depositId: number | null }
+  | {
+      type: "harvest" | "return-cargo";
+      depositId: number | null;
+      delivery?: { buildingId: number; destination: Point };
+    }
   | { type: "clear"; tileX: number; tileY: number };
 
 export interface Production {
@@ -131,6 +187,42 @@ export interface Production {
   kind: UnitKind;
   remaining: number;
   total: number;
+  /**
+   * Credits charged when the order was accepted; a cancel refunds the unbuilt
+   * share. Harvest units can cost more than their definition (#278).
+   */
+  price: number;
+  /** Duration is fixed on first production tick. Absent in older snapshots. */
+  started?: boolean;
+}
+
+/**
+ * A UAV's flight state (#589). It circles `loiter` (or holds where it is
+ * while that is null), fires only at ordered targets while it has
+ * `munitions`, and flies home to rearm when they run out or it is sent.
+ */
+export interface UavState {
+  munitions: number;
+  /** The point it circles; set when a move order arrives. */
+  loiter: Point | null;
+  /** Which point of its circle it is flying to. */
+  loiterStep: number;
+  /** Flying home to its headquarters to rearm. */
+  returning: boolean;
+  /** While it waits at its headquarters, the tick its rearm completes. */
+  rearmUntil: number | null;
+}
+
+export interface PassageMove {
+  group: string;
+  rank: number;
+  entry: Point;
+  exit: Point;
+  rally: Point;
+  goal: Point;
+  phase: "entry" | "exit" | "rally" | "ready" | "advance";
+  bestDistance: number | null;
+  progressTick: number;
 }
 
 export interface Entity extends Point {
@@ -145,12 +237,19 @@ export interface Entity extends Point {
   maxShield: number;
   order: Order;
   waypoints?: QueuedOrder[];
+  passageMove?: PassageMove;
   path: Point[];
   pathGoal: string;
   blockedTicks: number;
   nextAttack: number;
   facing: number;
   cargo: number;
+  /**
+   * Credit value of currently carried crystals (#300), accumulated at harvest
+   * time so switching fields mid-load never reprices earlier crystals.
+   * Omitted in legacy snapshots, which default to `cargo` (1 credit/crystal).
+   */
+  cargoValue?: number;
   harvestProgress: number;
   queue: Production[];
   rally: Point;
@@ -165,6 +264,33 @@ export interface Entity extends Point {
   nextRepairTick: number;
   /** First tick at which a healer's pulse may heal this unit again. */
   nextHealTick: number;
+  /**
+   * Camouflage (#321): the unit is hidden from the enemy while the tick is
+   * before this one. 0 when it has never been camouflaged or was revealed.
+   */
+  /** Present only on a UAV (#589). */
+  uav?: UavState;
+  camouflagedUntil: number;
+  /** Ticks this Sentinel has stood idle beside a forest, gathering camouflage. */
+  camouflageProgress: number;
+  /**
+   * The enemy whose weapon shot last damaged this entity, and the tick of
+   * that shot (`null` and -1 before the first hit). Idle and attack-moving
+   * combat units use it to answer attackers beyond their own weapon range.
+   */
+  lastAttackerId: number | null;
+  lastAttackedTick: number;
   /** Ticks accumulated toward clearing the current obstacle tile. */
   clearProgress: number;
+  /**
+   * The tick at which this unit's bought damage upgrade takes effect; absent
+   * until one is bought. Before that tick the unit is still upgrading.
+   */
+  upgradeReadyTick?: number;
+  /**
+   * Original idle position recorded when an idle combat unit steps forward
+   * to engage a nearby enemy within its guard radius (#509). Cleared once it
+   * returns to post or receives any new order. Absent in older snapshots.
+   */
+  guardPost?: Point;
 }

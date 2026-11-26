@@ -1,78 +1,61 @@
-import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
+import type { Entity, GameState } from "@bac/shared";
 import {
+  TERRITORY,
+  type TerritoryRules,
   cargoCapacity,
-  FOOTPRINT,
+  crystalCreditValue,
+  depositTierOf,
   HARVEST_AMOUNT,
   HARVEST_TICKS,
 } from "@bac/content";
 import { headquarters } from "../entities";
+import { event } from "../events";
 import { setOrder } from "../orders";
 import { distance } from "../geometry";
-import { event } from "../events";
-import { move, moveIntoArea } from "./movement";
-import { isBuilding } from "../buildings/occupancy";
-
-/** Harvesters within this distance of the headquarters' center unload. */
-const DELIVERY_RANGE = 2600;
+import { move } from "./movement";
+import { deliverCargo } from "./crystal-delivery";
+import { depositKnownOpenTo, depositOpenTo } from "./territory";
 
 /**
- * Whether a Harvester can unload: within DELIVERY_RANGE, or standing on a
- * tile beside the headquarters footprint, corners included. Pathing toward
- * the headquarters can end on a diagonal corner tile (about 2828 from the
- * center), which the range alone misses, so Harvesters arriving there used
- * to wait forever (#88).
- *
- * "Beside" is measured from the Harvester's center to the footprint's edge,
- * at most one tile. A Harvester pressed against a unit on the next tile
- * stays outside that reach, so cargo never jumps across an occupied gap.
+ * Credit value of the crystals currently carried by `entity`.
+ * Legacy snapshots without `cargoValue` default to 1 credit per crystal (`cargo`).
  */
-function canDeliver(entity: Point, hq: Entity): boolean {
-  if (distance(entity, hq) <= DELIVERY_RANGE) return true;
-  if (!isBuilding(hq)) return false;
-  const halfWidth = (FOOTPRINT[hq.kind] + 0.5) * TILE;
-  const gapX = Math.max(0, Math.abs(entity.x - hq.x) - halfWidth);
-  const gapY = Math.max(0, Math.abs(entity.y - hq.y) - halfWidth);
-  return Math.hypot(gapX, gapY) <= TILE;
+export function carriedCreditValue(
+  entity: Pick<Entity, "cargo" | "cargoValue">,
+): number {
+  return entity.cargoValue ?? entity.cargo;
 }
 
-function deliver(state: GameState, entity: Entity, hq: Entity): boolean {
-  if (!canDeliver(entity, hq)) {
-    moveIntoArea(state, entity, `unload:${hq.id}`, (point) =>
-      canDeliver(point, hq),
-    );
-    return false;
-  }
-  const amount = entity.cargo;
-  state.players[entity.owner].credits += amount;
-  state.players[entity.owner].gathered += amount;
-  entity.cargo = 0;
-  entity.pathGoal = "";
-  event(
-    state,
-    { type: "delivered", amount, receiverKind: hq.kind },
-    entity,
-    hq,
-  );
-  return true;
-}
-
-export function harvesting(state: GameState, entity: Entity): void {
+export function harvesting(
+  state: GameState,
+  entity: Entity,
+  territory: TerritoryRules = TERRITORY,
+): void {
   const order = entity.order;
   if (order.type !== "harvest" && order.type !== "return-cargo") return;
-  const hq = headquarters(state, entity.owner);
-  if (!hq) return;
   if (order.type === "return-cargo") {
-    if (hq.health > 0 && entity.cargo > 0 && !deliver(state, entity, hq))
+    const hq = headquarters(state, entity.owner);
+    if (
+      hq &&
+      hq.health > 0 &&
+      entity.cargo > 0 &&
+      !deliverCargo(state, entity, order)
+    )
       return;
     setOrder(entity, { type: "harvest", depositId: order.depositId });
     return;
   }
+  // Unseen ownership cannot steer a remote route. Once explored, avoid enemy
+  // ground; the real pickup rule below still applies before discovery.
+  const open = (d: (typeof state.map.deposits)[number]) =>
+    d.amount > 0 && depositKnownOpenTo(state, entity.owner, d, territory);
   let deposit = state.map.deposits.find(
-    (d) => d.id === order.depositId && d.amount > 0,
+    (d) => d.id === order.depositId && open(d),
   );
   if (!deposit) {
+    // Salvage piles are only collected on an explicit order.
     deposit = state.map.deposits
-      .filter((d) => d.amount > 0)
+      .filter((d) => !d.salvage && open(d))
       .sort(
         (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
       )[0];
@@ -80,12 +63,16 @@ export function harvesting(state: GameState, entity: Entity): void {
   }
   const capacity = cargoCapacity(entity.kind);
   if (entity.cargo >= capacity || (!deposit && entity.cargo > 0)) {
-    deliver(state, entity, hq);
+    deliverCargo(state, entity, order);
     return;
   }
   if (!deposit) return;
   if (distance(entity, deposit) <= 1000) {
     entity.path = [];
+    if (!depositOpenTo(state, entity.owner, deposit, territory)) {
+      entity.harvestProgress = 0;
+      return;
+    }
     entity.harvestProgress++;
     if (entity.harvestProgress >= HARVEST_TICKS) {
       const amount = Math.min(
@@ -93,7 +80,23 @@ export function harvesting(state: GameState, entity: Entity): void {
         deposit.amount,
         capacity - entity.cargo,
       );
+      const prevValue = carriedCreditValue(entity);
+      let earned: number;
+      if (deposit.creditValue !== undefined) {
+        const remaining = deposit.amount - amount;
+        earned =
+          remaining <= 0
+            ? deposit.creditValue
+            : Math.max(
+                Math.floor((deposit.creditValue * amount) / deposit.amount),
+                deposit.creditValue - crystalCreditValue(remaining, "rich"),
+              );
+        deposit.creditValue -= earned;
+      } else {
+        earned = crystalCreditValue(amount, depositTierOf(deposit));
+      }
       entity.cargo += amount;
+      entity.cargoValue = prevValue + earned;
       deposit.amount -= amount;
       entity.harvestProgress = 0;
       event(state, "crystal-pickup", entity, deposit);

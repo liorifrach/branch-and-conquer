@@ -242,6 +242,7 @@ test("native tunnel quote, construction and automatic Sentinel travel to the oth
   await page.screenshot({ path: info.outputPath("underground-travel.png") });
   // Native Shift-selection retains the traveller while adding a surface unit.
   await page.getByRole("button", { name: /^Resume/ }).click();
+  await expect(page.locator("#paused-banner")).toBeHidden();
   await clickEntity(page, 4, true);
   await expect
     .poll(async () => (await snapshot(page)).selected)
@@ -500,7 +501,11 @@ test("native Base Blast spares a controlled underground encounter while hitting 
   expect(s.entities.find((e) => e.id === ids.tank)!.health).toBe(
     ids.tankHealth - 200,
   );
-  expect(s.entities.some((e) => e.id === ids.flyer)).toBe(false);
+  // The Attack Helicopter (#328) has more health than one blast: it takes the
+  // same 200 damage as the Tank and survives with the rest.
+  const flyer = s.entities.find((e) => e.id === ids.flyer);
+  expect(flyer).toBeDefined();
+  expect(flyer!.health).toBe(flyer!.maxHealth - 200);
   expect(
     t.entrances.map((id) => s.entities.find((e) => e.id === id)!.health),
   ).toEqual([350, 350]);

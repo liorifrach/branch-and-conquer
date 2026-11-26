@@ -7,18 +7,42 @@ import {
   TERRAIN_MUD,
   TILE,
   isDifficulty,
+  isOpeningKind,
   type GameState,
 } from "@bac/shared";
+import { trenchSiteCheck } from "./systems/trenches";
+import { camouflageStateValid } from "./systems/camouflage";
+import { uavStateValid } from "./systems/uav";
 import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
-import { DEFINITIONS } from "@bac/content";
+import { startTerritory } from "./systems/territory";
+import {
+  BASE_PRICE_HARVESTERS,
+  CAMOUFLAGE_STOCK_LIMIT,
+  DEFINITIONS,
+  airstrikeDuration,
+  HARVESTER_PRICE_STEP,
+  crystalCreditValue,
+  isBattlefieldId,
+  isDepositTier,
+  isHarvester,
+  isUnitKind,
+  POPULATION_LIMIT,
+  TERRITORY,
+  TRENCH_LIMIT,
+} from "@bac/content";
 import { restoreTunnels } from "./tunnels/snapshots";
 import { restoreResearch } from "./research";
+import { restoreUnitUpgrades } from "./commands/unit-upgrade";
 import { restoreCableCar } from "./systems/cable-car";
 import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
+import { restoreScan } from "./scan";
+import { restoreNaval } from "./naval";
+import { restoreRecons } from "./systems/recon";
 import { restoreSurvival } from "./systems/survival";
 import { restoreSupplyDrop } from "./systems/supply-drops";
+import { restoreWrecks } from "./systems/crashes";
 import { inVantageBuildRadius } from "./topography";
 
 export function serialize(state: GameState): string {
@@ -40,6 +64,12 @@ function restoreProductionIds(state: GameState): void {
     if (!Array.isArray(entity.queue)) throw invalid();
     for (const item of entity.queue) {
       if (!item || typeof item !== "object") throw invalid();
+      if (
+        Object.hasOwn(item, "started") &&
+        (typeof item.started !== "boolean" ||
+          (!item.started && item.remaining !== item.total))
+      )
+        throw new Error("Invalid production start state in snapshot");
       if (legacy) {
         if (Object.hasOwn(item, "id")) throw invalid();
         item.id = state.nextProductionId++;
@@ -64,15 +94,121 @@ function restoreProductionIds(state: GameState): void {
   }
 }
 
+/**
+ * Salvage piles (#136) are the only deposits a match adds to its map. A pile
+ * must be marked exactly `true`, hold a positive whole amount, lie on the map
+ * and carry an id that the entity counter has already issued and that no other
+ * deposit uses, so a harvest order can never mean two deposits and a later
+ * `nextId++` can never issue the same id again. Crystal fields are unchanged.
+ */
+function restoreSalvagePiles(state: GameState): void {
+  const deposits: unknown = state.map.deposits;
+  if (!Array.isArray(deposits)) throw new Error("Invalid salvage pile");
+  for (const deposit of state.map.deposits) {
+    if (!deposit || typeof deposit !== "object")
+      throw new Error("Invalid salvage pile");
+    if (!Object.hasOwn(deposit, "salvage")) continue;
+    if (
+      deposit.salvage !== true ||
+      !Number.isSafeInteger(deposit.amount) ||
+      deposit.amount <= 0 ||
+      !Number.isSafeInteger(state.nextId) ||
+      !Number.isSafeInteger(deposit.id) ||
+      deposit.id <= 0 ||
+      deposit.id >= state.nextId ||
+      state.map.deposits.filter((d) => d.id === deposit.id).length !== 1 ||
+      !Number.isFinite(deposit.x) ||
+      !Number.isFinite(deposit.y) ||
+      deposit.x < 0 ||
+      deposit.y < 0 ||
+      deposit.x >= state.map.width * TILE ||
+      deposit.y >= state.map.height * TILE
+    )
+      throw new Error("Invalid salvage pile");
+  }
+}
+
+/**
+ * Snapshots made before #278 store no price: every item was charged its base
+ * cost then. A present price must be one the rules could have charged.
+ */
+function restoreProductionPrices(state: GameState): void {
+  const items = state.entities.flatMap((entity) => entity.queue);
+  const priced = items.filter((item) => Object.hasOwn(item, "price")).length;
+  const invalid = () => new Error("Invalid production price in snapshot");
+  if (priced > 0 && priced < items.length) throw invalid();
+  for (const item of items) {
+    if (!isUnitKind(item.kind))
+      throw new Error("Invalid production kind in snapshot");
+    const cost = DEFINITIONS[item.kind].cost;
+    if (priced === 0) {
+      item.price = cost;
+      continue;
+    }
+    const surcharge = item.price - cost;
+    if (
+      !Number.isSafeInteger(item.price) ||
+      surcharge < 0 ||
+      (isHarvester(item.kind)
+        ? surcharge % HARVESTER_PRICE_STEP !== 0 ||
+          // At most POPULATION_LIMIT - 1 harvest units exist before an order.
+          surcharge / HARVESTER_PRICE_STEP >
+            POPULATION_LIMIT - BASE_PRICE_HARVESTERS
+        : surcharge !== 0)
+    )
+      throw invalid();
+  }
+}
+
 export function restore(snapshot: string): GameState {
   const state = JSON.parse(snapshot) as GameState;
   if (
     state.version !== 1 ||
     !Array.isArray(state.entities) ||
     !Array.isArray(state.commands) ||
-    !Number.isSafeInteger(state.tick)
+    !Number.isSafeInteger(state.tick) ||
+    !state.map ||
+    typeof state.map !== "object" ||
+    !Number.isSafeInteger(state.map.width) ||
+    state.map.width <= 0 ||
+    !Number.isSafeInteger(state.map.height) ||
+    state.map.height <= 0 ||
+    !Array.isArray(state.map.terrain) ||
+    state.map.terrain.length !== state.map.width * state.map.height ||
+    !state.map.terrain.every(
+      (tile) => Number.isSafeInteger(tile) && tile >= 0 && tile <= TERRAIN_MUD,
+    ) ||
+    !Array.isArray(state.map.deposits)
   )
     throw new Error("Unsupported or invalid snapshot");
+  if (Object.hasOwn(state.map, "id") && !isBattlefieldId(state.map.id))
+    throw new Error("Invalid battlefield in snapshot");
+  if (
+    Object.hasOwn(state.map, "generatorVersion") &&
+    (!Number.isSafeInteger(state.map.generatorVersion) ||
+      (state.map.generatorVersion as number) < 1)
+  )
+    throw new Error("Invalid map generator version in snapshot");
+  for (const deposit of state.map.deposits) {
+    if (
+      deposit &&
+      typeof deposit === "object" &&
+      Object.hasOwn(deposit, "tier") &&
+      deposit.tier !== undefined &&
+      !isDepositTier(deposit.tier)
+    )
+      throw new Error("Invalid deposit tier in snapshot");
+    if (
+      deposit &&
+      typeof deposit === "object" &&
+      Object.hasOwn(deposit, "creditValue") &&
+      deposit.creditValue !== undefined &&
+      (!Number.isSafeInteger(deposit.creditValue) ||
+        deposit.creditValue < deposit.amount ||
+        deposit.creditValue > crystalCreditValue(deposit.amount, "rich"))
+    )
+      throw new Error("Invalid salvage credit value in snapshot");
+  }
   // Version 1 snapshots made before opponent difficulty existed default to Normal.
   // A present value must be a valid difficulty; anything else is corrupt.
   if (!Object.hasOwn(state, "difficulty"))
@@ -91,9 +227,50 @@ export function restore(snapshot: string): GameState {
   // Version 1 snapshots made before mine placement have no mine list.
   if (!Object.hasOwn(state, "mines")) state.mines = [];
   if (!Array.isArray(state.mines)) throw new Error("Invalid mine list");
+  if (!Object.hasOwn(state, "trenches")) state.trenches = [];
+  if (!Array.isArray(state.trenches)) throw new Error("Invalid trench list");
+  const trenchCounts = [0, 0];
+  const trenchTiles = new Set<number>();
+  for (const trench of state.trenches) {
+    if (
+      !trench ||
+      typeof trench !== "object" ||
+      (trench.owner !== 0 && trench.owner !== 1) ||
+      !Number.isSafeInteger(trench.tileX) ||
+      !Number.isSafeInteger(trench.tileY) ||
+      trench.tileX < 0 ||
+      trench.tileY < 0 ||
+      trench.tileX >= state.map.width ||
+      trench.tileY >= state.map.height
+    )
+      throw new Error("Invalid trench list");
+    const key = trench.tileY * state.map.width + trench.tileX;
+    if (trenchTiles.has(key)) throw new Error("Invalid trench list");
+    trenchTiles.add(key);
+    trenchCounts[trench.owner]!++;
+    if (trenchCounts[trench.owner]! > TRENCH_LIMIT)
+      throw new Error("Invalid trench list");
+  }
   if (!Object.hasOwn(state, "airstrikes")) state.airstrikes = [];
   if (!Array.isArray(state.airstrikes))
     throw new Error("Invalid pending airstrikes");
+  for (const strike of state.airstrikes) {
+    // `downedAge` is absent until an Iron Dome shoots the plane down and in
+    // older snapshots. A present value must be a real age of this pass, not
+    // one from the future.
+    if (
+      strike &&
+      typeof strike === "object" &&
+      Object.hasOwn(strike, "downedAge") &&
+      !(
+        Number.isSafeInteger(strike.downedAge) &&
+        strike.downedAge! >= 1 &&
+        strike.downedAge! <= airstrikeDuration(state.map.width) &&
+        strike.downedAge! <= state.tick - strike.startTick
+      )
+    )
+      throw new Error("Invalid airstrike interception");
+  }
   if (
     !Object.hasOwn(state.map, "elevation") ||
     state.map.elevation === undefined
@@ -143,6 +320,7 @@ export function restore(snapshot: string): GameState {
       state.map.vantagePoints.length
   )
     throw new Error("Invalid vantage points");
+  restoreSalvagePiles(state);
   // Older saves allowed hidden mines inside this public construction zone.
   state.mines = state.mines.filter(
     (mine) => !inVantageBuildRadius(state, mine.tileX, mine.tileY),
@@ -179,6 +357,33 @@ export function restore(snapshot: string): GameState {
     )
       throw new Error("Invalid unit waypoints");
     entity.waypoints ??= [];
+    if (Object.hasOwn(entity, "passageMove")) {
+      const plan = entity.passageMove;
+      const valid =
+        plan &&
+        entity.order?.type === "move" &&
+        (entity.kind === "soldier" || entity.kind === "tank") &&
+        typeof plan.group === "string" &&
+        Number.isInteger(plan.rank) &&
+        plan.rank >= 0 &&
+        ["entry", "exit", "rally", "ready", "advance"].includes(plan.phase) &&
+        Number.isSafeInteger(plan.progressTick) &&
+        plan.progressTick >= 0 &&
+        plan.progressTick <= state.tick &&
+        (plan.bestDistance === null ||
+          (Number.isFinite(plan.bestDistance) && plan.bestDistance >= 0)) &&
+        [plan.entry, plan.exit, plan.rally, plan.goal].every(
+          (point) =>
+            point &&
+            Number.isSafeInteger(point.x) &&
+            Number.isSafeInteger(point.y) &&
+            point.x >= 0 &&
+            point.x < state.map.width * TILE &&
+            point.y >= 0 &&
+            point.y < state.map.height * TILE,
+        );
+      if (!valid) throw new Error("Invalid passage move");
+    }
     const shield = DEFINITIONS[entity.kind].shield;
     if (!Object.hasOwn(entity, "maxShield")) entity.maxShield = shield;
     if (!Object.hasOwn(entity, "shield")) entity.shield = shield;
@@ -198,16 +403,80 @@ export function restore(snapshot: string): GameState {
       entity.nextHealTick < 0
     )
       throw new Error("Unsupported or invalid snapshot");
+    // Snapshots made before camouflage (#321) have neither field.
+    for (const field of ["camouflagedUntil", "camouflageProgress"] as const) {
+      if (!Object.hasOwn(entity, field)) entity[field] = 0;
+      else if (!Number.isSafeInteger(entity[field]) || entity[field] < 0)
+        throw new Error("Unsupported or invalid snapshot");
+    }
+    // Only values the ability can produce: no cloak longer than one use, no
+    // gathering past the payout, nothing on a kind that cannot hide.
+    if (!camouflageStateValid(state, entity))
+      throw new Error("Unsupported or invalid snapshot");
+    // A UAV's flight state (#589), and nothing of the kind on other units.
+    if (!uavStateValid(state, entity))
+      throw new Error("Unsupported or invalid snapshot");
+    // Snapshots made before retaliation have no attacker memory. Present
+    // values must be a safe entity ID (or null) and a tick no later than now.
+    if (!Object.hasOwn(entity, "lastAttackerId")) entity.lastAttackerId = null;
+    if (!Object.hasOwn(entity, "lastAttackedTick"))
+      entity.lastAttackedTick = -1;
+    if (
+      (entity.lastAttackerId !== null &&
+        (!Number.isSafeInteger(entity.lastAttackerId) ||
+          entity.lastAttackerId <= 0)) ||
+      !Number.isSafeInteger(entity.lastAttackedTick) ||
+      entity.lastAttackedTick < -1 ||
+      entity.lastAttackedTick > state.tick
+    )
+      throw new Error("Unsupported or invalid snapshot");
     if (!Object.hasOwn(entity, "clearProgress")) entity.clearProgress = 0;
     else if (
       !Number.isSafeInteger(entity.clearProgress) ||
       entity.clearProgress < 0
     )
       throw new Error("Unsupported or invalid snapshot");
+    // Older snapshots omit `cargoValue` (defaulting to `cargo` at 1:1).
+    // A present value must be a valid integer between standard and rich yield.
+    if (
+      Object.hasOwn(entity, "cargoValue") &&
+      entity.cargoValue !== undefined &&
+      (!Number.isSafeInteger(entity.cargoValue) ||
+        entity.cargoValue < entity.cargo ||
+        entity.cargoValue > crystalCreditValue(entity.cargo, "rich"))
+    )
+      throw new Error("Unsupported or invalid snapshot");
+    if (
+      Object.hasOwn(entity, "guardPost") &&
+      entity.guardPost !== undefined &&
+      (!entity.guardPost ||
+        typeof entity.guardPost !== "object" ||
+        !Number.isSafeInteger(entity.guardPost.x) ||
+        entity.guardPost.x < 0 ||
+        entity.guardPost.x > state.map.width * TILE ||
+        !Number.isSafeInteger(entity.guardPost.y) ||
+        entity.guardPost.y < 0 ||
+        entity.guardPost.y > state.map.height * TILE)
+    )
+      throw new Error("Unsupported or invalid snapshot");
+  }
+  for (const trench of state.trenches) {
+    if (!trenchSiteCheck(state, trench.tileX, trench.tileY).ok)
+      throw new Error("Invalid trench site");
   }
   restoreProductionIds(state);
   restoreTunnels(state);
-  for (const player of state.players) player.nextBuildTick ??= 0;
+  restoreProductionPrices(state);
+  for (const player of state.players) {
+    player.nextBuildTick ??= 0;
+    if (!Object.hasOwn(player, "camouflage")) player.camouflage = 0;
+    else if (
+      !Number.isSafeInteger(player.camouflage) ||
+      player.camouflage < 0 ||
+      player.camouflage > CAMOUFLAGE_STOCK_LIMIT
+    )
+      throw new Error("Unsupported or invalid snapshot");
+  }
   // Version 1 snapshots made before fog of war have no exploration: start
   // from what each player's entities can see now.
   if (!Object.hasOwn(state, "explored")) {
@@ -226,12 +495,51 @@ export function restore(snapshot: string): GameState {
     )
   )
     throw new Error("Invalid explored tiles");
+  restoreTerritory(state, tiles);
   restoreResearch(state);
+  restoreUnitUpgrades(state);
   restoreBaseBlasts(state);
   restoreDrones(state);
+  restoreRecons(state);
   restoreSurvival(state);
+  if (
+    Object.hasOwn(state, "opening") &&
+    (!isOpeningKind(state.opening) || state.mode !== undefined)
+  )
+    throw new Error("Invalid Skirmish opening in snapshot");
   restoreSupplyDrop(state);
+  restoreNaval(state);
+  // After the entities are checked, since a wreck's id may not be a living
+  // entity's. Snapshots made before crashing wrecks (#328) have no list.
+  restoreWrecks(state);
+  // Runs after the other migrations so it can put every migrated player field
+  // back in createGame order before hashState serializes the state.
+  restoreScan(state);
   return state;
+}
+
+/**
+ * Snapshots made before territory (#365) start from the starting territory;
+ * otherwise both per-tile arrays must match the map, owners must be -1, 0 or
+ * 1, and progress must be a whole number below the enemy threshold.
+ */
+function restoreTerritory(state: GameState, tiles: number): void {
+  if (!Object.hasOwn(state, "territory") || state.territory === undefined) {
+    state.territory = startTerritory(state);
+    return;
+  }
+  const { owner, progress } = state.territory;
+  if (
+    !Array.isArray(owner) ||
+    !Array.isArray(progress) ||
+    owner.length !== tiles ||
+    progress.length !== tiles ||
+    !owner.every((o) => o === -1 || o === 0 || o === 1) ||
+    !progress.every(
+      (p) => Number.isSafeInteger(p) && Math.abs(p) < TERRITORY.enemyThreshold,
+    )
+  )
+    throw new Error("Invalid territory");
 }
 
 export function hashState(state: GameState): string {

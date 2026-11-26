@@ -1,5 +1,9 @@
-import type { Entity, GameState } from "@bac/shared";
-import { constructionTotal, siegeStatus } from "@bac/simulation";
+import { TICKS_PER_SECOND, type Entity, type GameState } from "@bac/shared";
+import {
+  carriedCreditValue,
+  constructionTotal,
+  siegeStatus,
+} from "@bac/simulation";
 import { DEFINITIONS, cargoCapacity, OBSTACLE_CLEAR_TICKS } from "@bac/content";
 const SIEGE_LABELS = {
   firing: "Engaging enemy",
@@ -25,20 +29,33 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     return `Under construction · ${done}% · ${entity.kind === "tunnel-entrance" ? "protected from enemy attacks until both entrances finish" : "inactive until complete"}`;
   }
   if (entity.repair) return "Repairing · health restores over time";
-  if (DEFINITIONS[entity.kind].behavior === "defense")
-    return "Guarding · fires at enemies in range";
+  if (entity.uav) return describeUav(entity, state);
+  if (DEFINITIONS[entity.kind].behavior === "defense") {
+    const { targets } = DEFINITIONS[entity.kind];
+    // An air-only battery never fires at the ground, so it says what it hits.
+    return targets?.length === 1 && targets[0] === "air"
+      ? "Guarding · shoots aircraft in range"
+      : "Guarding · fires at enemies in range";
+  }
+  if (entity.kind === "refinery") return "Active · accepts crystal deliveries";
   if (entity.kind === "headquarters")
     return entity.queue.length
       ? "Production active · Right click ground to set rally"
       : "Awaiting production orders · Right click ground to set rally";
   if (entity.order.type === "harvest") {
     const capacity = cargoCapacity(entity.kind);
-    return entity.cargo >= capacity
-      ? `Returning resources · ${entity.cargo}/${capacity} carried`
-      : `Harvesting · ${entity.cargo}/${capacity} carried`;
+    const value = carriedCreditValue(entity);
+    const valueNote = value > entity.cargo ? ` (${value} cr)` : "";
+    return entity.order.delivery || entity.cargo >= capacity
+      ? `Returning resources · ${entity.cargo}/${capacity} carried${valueNote}`
+      : `Harvesting · ${entity.cargo}/${capacity} carried${valueNote}`;
   }
-  if (entity.order.type === "return-cargo")
-    return `Returning to headquarters · ${entity.cargo} carried`;
+  if (entity.order.type === "return-cargo") {
+    const capacity = cargoCapacity(entity.kind);
+    const value = carriedCreditValue(entity);
+    const valueNote = value > entity.cargo ? ` (${value} cr)` : "";
+    return `Returning to headquarters · ${entity.cargo}/${capacity} carried${valueNote}`;
+  }
   if (entity.order.type === "clear") {
     if (entity.clearProgress > 0) {
       const done = Math.min(
@@ -66,8 +83,32 @@ export function describeOrder(entity: Entity, state?: GameState): string {
   if (DEFINITIONS[entity.kind].behavior === "intercept")
     return "Awaiting orders · Right-click an enemy Tank or infantry unit";
   return DEFINITIONS[entity.kind].damage > 0
-    ? "Holding position · weapons ready"
+    ? "Standing by · returns fire"
     : "Awaiting orders";
 }
 export const unitName = (entity: Entity): string =>
   DEFINITIONS[entity.kind].name;
+
+/**
+ * A UAV's state (#589): where it is in its loiter, strike and rearm cycle,
+ * with the munitions it has left.
+ */
+function describeUav(entity: Entity, state?: GameState): string {
+  const uav = entity.uav!;
+  const load = DEFINITIONS[entity.kind].munitions!.load;
+  const munitions = `Munitions ${uav.munitions}/${load}`;
+  if (uav.rearmUntil !== null) {
+    const left = state
+      ? Math.max(0, Math.ceil((uav.rearmUntil - state.tick) / TICKS_PER_SECOND))
+      : undefined;
+    return left === undefined
+      ? `Rearming · ${munitions}`
+      : `Rearming · ${left}s · ${munitions}`;
+  }
+  if (uav.returning) return `Returning to rearm · ${munitions}`;
+  if (entity.order.type === "attack") return `Striking · ${munitions}`;
+  if (entity.order.type !== "idle") return `Flying to position · ${munitions}`;
+  return uav.loiter
+    ? `Circling · ${munitions} · Right click a ground target to strike`
+    : `Holding · ${munitions} · Right click to send it to an area`;
+}

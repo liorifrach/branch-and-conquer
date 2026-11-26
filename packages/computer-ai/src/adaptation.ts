@@ -37,6 +37,8 @@ export function desiredTankCount(
 ): number {
   const standard = Math.floor(fighters / 4);
   if (fighters < 3) return standard;
+  // Heavy armor calls for Tanks; flyers are answered by Flak Trucks (#429) and
+  // helicopters (#328) rather than ground-only Tanks.
   const heavy = observedEnemies.filter(
     (entity) => DEFINITIONS[entity.kind].armor === "heavy",
   ).length;

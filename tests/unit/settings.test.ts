@@ -32,11 +32,13 @@ test("valid preferences survive saving and a fresh load, with legacy sound migra
   const value = {
     sound: true,
     volume: 35,
+    musicVolume: 20,
+    combatVolume: 0,
+    interfaceVolume: 75,
     panSpeed: "fast" as const,
     gameSpeed: "slow" as const,
     showControlHints: false,
     teamMarkers: true,
-    terrainStyle: "realistic" as const,
   };
   saveSettings(value, store);
   expect(loadSettings(store)).toEqual(value);
@@ -52,6 +54,40 @@ test.each([
 ])("volume %s becomes %s", (volume, expected) => {
   expect(parseSettings({ volume }).volume).toBe(expected);
 });
+test("settings saved before category volumes keep their values and gain the defaults", () => {
+  const saved = {
+    sound: false,
+    volume: 35,
+    panSpeed: "slow",
+    showControlHints: false,
+  };
+  expect(parseSettings(saved)).toEqual({
+    // Other settings added since (game speed, team markers)
+    // get their defaults too.
+    ...DEFAULT_SETTINGS,
+    ...saved,
+    musicVolume: DEFAULT_SETTINGS.musicVolume,
+    combatVolume: DEFAULT_SETTINGS.combatVolume,
+    interfaceVolume: DEFAULT_SETTINGS.interfaceVolume,
+  });
+});
+test("effects default to full level so existing sounds are unchanged; music sits below them", () => {
+  expect(DEFAULT_SETTINGS.combatVolume).toBe(100);
+  expect(DEFAULT_SETTINGS.interfaceVolume).toBe(100);
+  expect(DEFAULT_SETTINGS.musicVolume).toBeLessThan(100);
+});
+test.each(["musicVolume", "combatVolume", "interfaceVolume"] as const)(
+  "%s is clamped, rounded, and falls back on bad values independently",
+  (key) => {
+    expect(parseSettings({ [key]: -5 })[key]).toBe(0);
+    expect(parseSettings({ [key]: 101 })[key]).toBe(100);
+    expect(parseSettings({ [key]: 34.6 })[key]).toBe(35);
+    expect(parseSettings({ [key]: "5", volume: 40 })).toEqual({
+      ...DEFAULT_SETTINGS,
+      volume: 40,
+    });
+  },
+);
 test("wrong field types do not override defaults or the legacy sound choice", () => {
   expect(
     parseSettings(
@@ -97,5 +133,47 @@ test.each(["slow", "normal", "fast"] as const)(
   (gameSpeed) => {
     expect(parseSettings({ gameSpeed }).gameSpeed).toBe(gameSpeed);
     expect(GAME_SPEED_FACTORS[gameSpeed]).toBeGreaterThan(0);
+  },
+);
+
+// Old style choices are retired; other preferences must survive the transition.
+test.each(["classic", "realistic"])(
+  "loads retired terrain style %s without resetting other preferences",
+  (terrainStyle) => {
+    const values = new Map([
+      [
+        SETTINGS_KEY,
+        JSON.stringify({
+          terrainStyle,
+          sound: false,
+          volume: 35,
+          panSpeed: "fast",
+          gameSpeed: "slow",
+          showControlHints: false,
+          teamMarkers: true,
+        }),
+      ],
+    ]);
+    const store = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        values.set(key, value);
+      },
+    };
+    const migrated = loadSettings(store);
+    expect(migrated).toEqual({
+      ...DEFAULT_SETTINGS,
+      sound: false,
+      volume: 35,
+      panSpeed: "fast",
+      gameSpeed: "slow",
+      showControlHints: false,
+      teamMarkers: true,
+    });
+    saveSettings(migrated, store);
+    expect(JSON.parse(values.get(SETTINGS_KEY)!)).not.toHaveProperty(
+      "terrainStyle",
+    );
+    expect(loadSettings(store)).toEqual(migrated);
   },
 );

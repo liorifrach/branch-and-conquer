@@ -107,6 +107,68 @@ export function validateDefinitions(
         (definition.damage > 0 && definition.targets.length === 0))
     )
       throw new Error(`Invalid ${kind}.targets`);
+    // Optional rules of the Attack Helicopter (#328): each value a positive
+    // integer, a splash share at most 100%, and only on a weapon.
+    const positive = (value: unknown) =>
+      typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+    const { splash, crash } = definition;
+    if (
+      splash !== undefined &&
+      (definition.damage <= 0 ||
+        !positive(splash.percent) ||
+        splash.percent > 100 ||
+        !positive(splash.tileRadius) ||
+        !positive(splash.maxTargets))
+    )
+      throw new Error(`Invalid ${kind}.splash`);
+    if (
+      crash !== undefined &&
+      (definition.category !== "unit" ||
+        !positive(crash.ticks) ||
+        !positive(crash.damage) ||
+        !positive(crash.tileRadius))
+    )
+      throw new Error(`Invalid ${kind}.crash`);
+    const air = definition.airDamagePercent;
+    if (
+      air !== undefined &&
+      (!positive(air) ||
+        air > 100 ||
+        definition.damage <= 0 ||
+        !(definition.targets ?? layers).includes("air"))
+    )
+      throw new Error(`Invalid ${kind}.airDamagePercent`);
+    if (
+      definition.prioritizesAirThreats !== undefined &&
+      (typeof definition.prioritizesAirThreats !== "boolean" ||
+        definition.damage <= 0 ||
+        !(definition.targets ?? layers).includes("air"))
+    )
+      throw new Error(`Invalid ${kind}.prioritizesAirThreats`);
+    // The UAV's rules (#589): only a flyer flies high, only an air-capable
+    // weapon reaches it, and a munitions load is a positive whole count.
+    if (
+      definition.highAltitude !== undefined &&
+      (typeof definition.highAltitude !== "boolean" ||
+        definition.layer !== "air")
+    )
+      throw new Error(`Invalid ${kind}.highAltitude`);
+    if (
+      definition.reachesHighAltitude !== undefined &&
+      (typeof definition.reachesHighAltitude !== "boolean" ||
+        definition.damage <= 0 ||
+        !(definition.targets ?? layers).includes("air"))
+    )
+      throw new Error(`Invalid ${kind}.reachesHighAltitude`);
+    const load = definition.munitions;
+    if (
+      load !== undefined &&
+      (definition.category !== "unit" ||
+        definition.damage <= 0 ||
+        !positive(load.load) ||
+        !positive(load.rearmTicks))
+    )
+      throw new Error(`Invalid ${kind}.munitions`);
     if (
       definition.evadesAirstrikes !== undefined &&
       typeof definition.evadesAirstrikes !== "boolean"

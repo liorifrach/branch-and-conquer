@@ -16,4 +16,6 @@ export const soldierDefinition: UnitDefinition = {
   shield: 0,
   armor: "light",
   weapon: "rifle",
+  // Ground-only frontline infantry (#328, #429); escort with Flak Trucks against air.
+  targets: ["ground"],
 };
