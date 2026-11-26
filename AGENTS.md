@@ -25,10 +25,10 @@ Help students build an amazing game with as few bugs as possible. They can add f
 
 ## UI and design standards
 
-- Before planning or implementing any feature that directly or indirectly affects the interface — including new units, buildings, abilities, upgrades, resources, or game modes — read `docs/ui-design-system.md` and align the design with it.
+- For changes that directly or indirectly affect the interface — including new units, buildings, abilities, upgrades, resources, or game modes — consult `docs/ui-design-system.md` for the current layout conventions and reusable components.
 - Reuse existing UI components and CSS design tokens from `apps/web/src/styles/base.css` (`.production-button`, `.production-group`, `.topbar-telemetry`, `drawPortrait`, `brand-logo.ts`, `settings-dialog.ts`) rather than introducing bespoke one-off controls.
-- Keep all base-wide buildings, abilities, and upgrades in their centralized command panel tabs with uniform square tiles and portraits/SVG artwork; never add action buttons under Headquarters (`.order-actions` stays hidden when only HQ is selected) and avoid duplicate controls.
-- Preserve scroll-free desktop layouts at `1366×768` and `1920×1080` for both the Start Screen and Command Panel, and run `tests/unit/ui-standards.test.ts` and `tests/browser/ui-standards.spec.ts` alongside screenshot verification for UI changes.
+- Keep base-wide buildings, abilities, and upgrades in their centralized command panel tabs with uniform square tiles and portraits/SVG artwork; keep `.order-actions` hidden when only HQ is selected and avoid duplicate controls.
+- Preserve usable, scroll-free outer desktop layouts at `1366×768` and `1920×1080` for the Start Screen and Command Panel (relying on bounded internal scrolling when a sub-list overflows), and inspect screenshots alongside relevant existing browser tests (`tests/browser/hud-layout.spec.ts`, `tests/browser/production-menu.spec.ts`, `tests/browser/dialog-layout.spec.ts`) for UI changes.
 
 ## Validation and review
 
