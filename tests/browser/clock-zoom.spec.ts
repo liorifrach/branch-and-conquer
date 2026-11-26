@@ -31,6 +31,67 @@ async function worldAt(page: Page, point: { x: number; y: number }) {
   };
 }
 
+test("horizontal wheel scrolling stops at both map edges when zoomed in", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+
+  const canvas = (await page.locator("#game canvas").boundingBox())!;
+  const middle = {
+    x: canvas.x + canvas.width / 2,
+    y: canvas.y + canvas.height / 2,
+  };
+  await page.mouse.move(middle.x, middle.y);
+  const startScale = (await transform(page)).scale;
+  await page.mouse.wheel(0, -200);
+  await expect
+    .poll(async () => (await transform(page)).scale)
+    .toBeGreaterThan(startScale);
+
+  const { scale } = await transform(page);
+  const zoom = scale / 0.04; // One 1000-unit tile is 40 px at zoom 1.
+  const edgePadding = 16 * zoom;
+  const mapWidth = await page.evaluate(
+    () => window.__BAC__!.snapshot().state.map.width * 1000,
+  );
+  const minimap = page.locator("#minimap");
+  const mini = (await minimap.boundingBox())!;
+
+  const edges = [
+    { direction: -1, mapEdgeX: 0, canvasEdgeX: canvas.x, minimapX: 2 },
+    {
+      direction: 1,
+      mapEdgeX: mapWidth,
+      canvasEdgeX: canvas.x + canvas.width,
+      minimapX: mini.width - 2,
+    },
+  ];
+  for (const { direction, mapEdgeX, canvasEdgeX, minimapX } of edges) {
+    const visiblePadding = async () => {
+      const { origin, world, scale } = await transform(page);
+      const mapEdge = origin.x + (mapEdgeX - world.x) * scale;
+      return direction * (canvasEdgeX - mapEdge);
+    };
+    await minimap.click({ position: { x: minimapX, y: mini.height / 2 } });
+    await page.mouse.move(middle.x, middle.y);
+    await expect.poll(visiblePadding).toBeCloseTo(edgePadding, 0);
+
+    await page.mouse.wheel(-direction * 80, 0);
+    await expect.poll(visiblePadding).toBeCloseTo(edgePadding - 40, 0);
+
+    // Reach the edge, then keep scrolling outward.
+    for (let i = 0; i < 4; i++) await page.mouse.wheel(direction * 80, 0);
+    await expect.poll(visiblePadding).toBeCloseTo(edgePadding, 0);
+    expect((await transform(page)).scale).toBeCloseTo(scale, 7);
+
+    // A single inward step moves the view immediately after the overscroll.
+    await page.mouse.wheel(-direction * 80, 0);
+    await expect.poll(visiblePadding).toBeCloseTo(edgePadding - 40, 0);
+  }
+});
+
 test("clock stays in the header and wheel zoom follows the mouse across the battlefield", async ({
   page,
 }, info) => {
