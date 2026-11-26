@@ -32,6 +32,7 @@ The tool starts a local Vite server for this folder, opens `index.html` in headl
 | `recon`             | `recon-0.png`, `recon-1.png`                         | 16 directions, 72 px; a model built in code (`procedural.js`)             |
 | `uav`               | `uav-0.png`, `uav-1.png`                             | 16 directions, 96 px; a model built in code (`procedural.js`)             |
 | `troop-transport`   | `troop-transport-0.png`, `troop-transport-1.png`     | 16 directions, 96 px; a model built in code (`procedural.js`)             |
+| `observation-tower` | `observation-tower-0.png`, `observation-tower-1.png` | 1 view, 160 px; a model built in code (`procedural.js`)                   |
 | `headquarters`      | `headquarters-0.png`, `headquarters-1.png`           | 1 frame, 368 px, built in code (`compound.js`)                            |
 | `gunboat`           | `gunboat-0.png`, `gunboat-1.png`                     | 16 directions, 96 px                                                      |
 | `port`              | `port-0.png`, `port-1.png`                           | 1 frame, 256 px                                                           |
