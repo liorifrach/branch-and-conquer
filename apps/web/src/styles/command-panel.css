@@ -45,7 +45,12 @@
   color: #b7c6ad;
 }
 .selection-panel {
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-width: thin;
   margin-top: 6px;
   padding: 8px;
   border: 1px solid #4a5546;
@@ -54,6 +59,9 @@
   box-shadow:
     inset 0 1px 0 #ffffff14,
     0 2px 6px #00000059;
+}
+.selection-panel > :not(.order-actions) {
+  flex-shrink: 0;
 }
 .selection-hero {
   display: grid;
@@ -222,6 +230,8 @@
   margin-top: 3px;
 }
 .order-actions {
+  flex: 0 1 auto;
+  min-height: 24px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 5px;
@@ -349,7 +359,8 @@
   font-weight: 500;
 }
 .production-panel {
-  flex: 1 1 0;
+  /* Reserve the fixed roster and the queue before shrinking unit actions. */
+  flex: 1 0 auto;
   min-height: 0;
   overflow: hidden;
   display: flex;

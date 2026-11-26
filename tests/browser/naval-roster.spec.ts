@@ -83,6 +83,16 @@ test("Naval Port trains a Sentinel Jet Ski and Warship through native controls, 
       await page.evaluate((id) => window.__BAC__!.screenPoint(id)!, ship.id),
     );
     await expect(page.locator("#selection-title")).toHaveText(name);
+    const production = (await page.locator(".production-panel").boundingBox())!;
+    const queue = (await page.locator("#queue").boundingBox())!;
+    expect(queue.y + queue.height).toBeLessThanOrEqual(
+      production.y + production.height + 1,
+    );
+    expect(
+      await page
+        .locator(".sidebar")
+        .evaluate((e) => e.scrollHeight <= e.clientHeight),
+    ).toBe(true);
     const target = await tilePoint(page, destination[0], destination[1]);
     await page.mouse.click(target.x, target.y, { button: "right" });
     await page.getByRole("button", { name: /^Pause/ }).click();
