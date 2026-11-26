@@ -43,6 +43,41 @@ describe("range rings", () => {
     expect(rangeRingsHidden(true, true)).toBe(true);
   });
 
+  test("trench aiming hides friendly rings but keeps main's enemy hover ring", () => {
+    const own = entity("soldier", 1000, 1000);
+    const enemy = entity("tank", 2000, 2000, { owner: 1 });
+    const expectedEnemy = {
+      range: DEFINITIONS.tank.range,
+      x: 2000,
+      y: 2000,
+    };
+    // BattlefieldRenderer passes each ring kind its own mode predicate:
+    // trench aiming is part of the friendly predicate only.
+    const trenching = true;
+    const sharedModes = false; // placing, airstrike, drone and recon planning
+    expect(
+      rangeRings([own], {
+        hidden: rangeRingsHidden(true, sharedModes || trenching),
+      }),
+    ).toEqual([]);
+    expect(
+      enemyHoverRangeRing(enemy, {
+        hidden: rangeRingsHidden(true, sharedModes),
+      }),
+    ).toEqual(expectedEnemy);
+    // With the setting off, neither ring is drawn in trench mode either.
+    expect(
+      rangeRings([own], {
+        hidden: rangeRingsHidden(false, sharedModes || trenching),
+      }),
+    ).toEqual([]);
+    expect(
+      enemyHoverRangeRing(enemy, {
+        hidden: rangeRingsHidden(false, sharedModes),
+      }),
+    ).toBeNull();
+  });
+
   test("a single Sentinel shows one ring of its definition range, centered on it", () => {
     expect(rangeRings([entity("soldier", 5000, 7000)], shown)).toEqual([
       { range: DEFINITIONS.soldier.range, x: 5000, y: 7000 },

@@ -4,7 +4,6 @@
  */
 export type PanSpeed = "slow" | "normal" | "fast";
 export type GameSpeed = "slow" | "normal" | "fast";
-export type TerrainStyle = "classic" | "realistic";
 
 export interface Settings {
   sound: boolean;
@@ -20,15 +19,14 @@ export interface Settings {
   gameSpeed: GameSpeed;
   showControlHints: boolean;
   teamMarkers: boolean;
+  /** Whether the game draws attack range rings (#181). */
   showAttackRangeRings: boolean;
-  terrainStyle: TerrainStyle;
 }
 
 export type VolumeSetting =
   "volume" | "musicVolume" | "combatVolume" | "interfaceVolume";
 
 export const PAN_SPEEDS: readonly PanSpeed[] = ["slow", "normal", "fast"];
-export const TERRAIN_STYLES: readonly TerrainStyle[] = ["classic", "realistic"];
 
 /** Camera pan in world pixels per millisecond at zoom 1. */
 export const PAN_SPEED_FACTORS: Record<PanSpeed, number> = {
@@ -61,7 +59,6 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   showControlHints: true,
   teamMarkers: false,
   showAttackRangeRings: true,
-  terrainStyle: "classic",
 };
 
 export const SETTINGS_KEY = "bac-settings";
@@ -103,11 +100,6 @@ export function parseSettings(
     typeof value.showAttackRangeRings === "boolean"
       ? value.showAttackRangeRings
       : DEFAULT_SETTINGS.showAttackRangeRings;
-  const terrainStyle = TERRAIN_STYLES.includes(
-    value.terrainStyle as TerrainStyle,
-  )
-    ? (value.terrainStyle as TerrainStyle)
-    : DEFAULT_SETTINGS.terrainStyle;
   return {
     sound,
     volume: percent("volume"),
@@ -119,7 +111,6 @@ export function parseSettings(
     showControlHints,
     teamMarkers,
     showAttackRangeRings,
-    terrainStyle,
   };
 }
 
