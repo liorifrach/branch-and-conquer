@@ -1,4 +1,9 @@
-import { DEFINITIONS, crystalCreditValue, depositTierOf } from "@bac/content";
+import {
+  DEFINITIONS,
+  crystalCreditValue,
+  depositTierOf,
+  type TerritoryRules,
+} from "@bac/content";
 import {
   TILE,
   type Entity,
@@ -7,6 +12,7 @@ import {
   type ResourceDeposit,
 } from "@bac/shared";
 import { pointExplored } from "../observation";
+import { depositKnownOpenTo, depositOpenTo } from "./territory";
 
 /**
  * Crystal Extractors (#350). An extractor claims one crystal field when it is
@@ -63,11 +69,19 @@ export function extractorClaim(
   tileX: number,
   tileY: number,
 ): { ok: true; depositId: number } | { ok: false; reason: string } {
-  const near = fieldsNear(state, owner, tileX, tileY);
-  if (near.length === 0)
+  const inReach = fieldsNear(state, owner, tileX, tileY);
+  if (inReach.length === 0)
     return {
       ok: false,
       reason: `Build the Crystal Extractor within ${rules().rangeTiles} tiles of a crystal field.`,
+    };
+  // Territory (#365): an extractor follows the Harvesters' deposit rights,
+  // judged from what the player has explored, never hidden ownership.
+  const near = inReach.filter((d) => depositKnownOpenTo(state, owner, d));
+  if (near.length === 0)
+    return {
+      ok: false,
+      reason: "That crystal field is in enemy territory.",
     };
   const claimed = claimedFields(state);
   const free = near.find((d) => !claimed.has(d.id));
@@ -94,13 +108,24 @@ export function extractorField(
  * buildings act in id order, so it shares its field with Harvesters first
  * come, first served.
  */
-export function updateExtractor(state: GameState, extractor: Entity): void {
+export function updateExtractor(
+  state: GameState,
+  extractor: Entity,
+  _observer?: unknown,
+  territory?: TerritoryRules,
+): void {
   if (extractor.construction > 0) {
     extractor.construction--;
     return;
   }
   const field = extractorField(state, extractor);
-  if (!field || field.amount <= 0) {
+  // A field in enemy territory pauses it, as it stops a Harvester (#365):
+  // nothing is taken or credited, and it resumes once the field is open.
+  if (
+    !field ||
+    field.amount <= 0 ||
+    !depositOpenTo(state, extractor.owner, field, territory)
+  ) {
     extractor.harvestProgress = 0;
     return;
   }
