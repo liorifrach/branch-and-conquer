@@ -136,7 +136,10 @@ test("an old entry's direct hashed bootstrap references remain bounded delivery 
     async (attempt) => (attempt === 1 ? verdict : good),
     { ...options, record: async (row) => recorded.push(row) },
   );
-  assert.deepEqual(recorded.map((row) => row.passed), [false, true, true]);
+  assert.deepEqual(
+    recorded.map((row) => row.passed),
+    [false, true, true],
+  );
 });
 
 test("verified HTML and unrelated mismatches cannot excuse unknown bootstrap code", () => {
