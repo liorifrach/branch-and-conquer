@@ -170,6 +170,26 @@ The local publisher validates the merged `main` build again, publishes that exac
 
 Screenshots, traces, and browser reports are local artifacts under `output/playwright/`, `test-results/`, and `playwright-report/`. Attach useful evidence to your PR; these directories are excluded from version control. Curated documentation images belong in `docs/images/`.
 
+## Skirmish opening diagnostics
+
+Compare Standard, Economy and Armored Defense with the same battlefield,
+seed, duration and opponent difficulty:
+
+```sh
+pnpm exec tsx packages/testing/src/opening-diagnostics.ts verdant-divide 2026 120 normal
+```
+
+The report runs the existing opponent for both sides. It records each side's
+starting credits, first resource delivery, first completed production and
+first observed enemy entity. Milestones use the state tick after completion
+and are `null` if not reached. An enemy already observed at the start is
+recorded at tick zero. The final battlefield reveal does not count as contact.
+
+These are opening-tempo observations for the specified inputs, not a balance
+verdict or a performance benchmark. Use a whole duration from 0 to 600 seconds
+and an unsigned 32-bit decimal seed. Naval Warfare maps are outside this tool's
+Skirmish scope.
+
 ## Performance work
 
 `pnpm benchmark` begins with approximately 200 mobile units and runs 1,000 simulation ticks with active combat. Its JSON output includes elapsed time, runtime version, remaining unit count, and state hash. Combat reduces the population during the workload.
