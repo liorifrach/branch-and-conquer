@@ -75,6 +75,7 @@ export function validateDefinitions(
         "clear",
         "intercept",
         "transport",
+        "extract",
       ].includes(definition.behavior)
     )
       throw new Error(`Invalid ${kind} definition`);
@@ -176,6 +177,22 @@ export function validateDefinitions(
         !positive(definition.transport.capacity))
     )
       throw new Error(`Invalid ${kind}.transport`);
+    // A Crystal Extractor's rules (#350): only an extractor mines by
+    // itself, a whole load at whole intervals, from a building.
+    if (
+      (definition.behavior === "extract") !==
+      (definition.extractor !== undefined)
+    )
+      throw new Error(`Invalid ${kind}.extractor`);
+    if (
+      definition.extractor !== undefined &&
+      (definition.category !== "building" ||
+        definition.damage > 0 ||
+        !positive(definition.extractor.amount) ||
+        !positive(definition.extractor.intervalTicks) ||
+        !positive(definition.extractor.rangeTiles))
+    )
+      throw new Error(`Invalid ${kind}.extractor`);
     const load = definition.munitions;
     if (
       load !== undefined &&

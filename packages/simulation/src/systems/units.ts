@@ -54,6 +54,8 @@ const behaviors: Record<
   clear: updateBulldozer,
   intercept: updateInterceptor,
   transport: updateTransport,
+  // A Crystal Extractor (#350) only counts down its construction so far.
+  extract: updateStationary,
 };
 export function updateUnit(
   state: GameState,

@@ -26,7 +26,8 @@ export type EntityKind =
   | "iron-dome"
   | "refinery"
   | "uav"
-  | "troop-transport";
+  | "troop-transport"
+  | "crystal-extractor";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind =
@@ -37,7 +38,8 @@ export type BuildingKind =
   | "port"
   | "iron-dome"
   | "tunnel-entrance"
-  | "refinery";
+  | "refinery"
+  | "crystal-extractor";
 
 /** Mobile kinds produced at a headquarters or a port (see `producer`). */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;
@@ -81,7 +83,8 @@ export interface UnitDefinition {
     | "defense"
     | "clear"
     | "intercept"
-    | "transport";
+    | "transport"
+    | "extract";
   health: number;
   cost: number;
   buildTicks: number;
@@ -118,6 +121,12 @@ export interface UnitDefinition {
    * may set it.
    */
   transport?: { capacity: number };
+  /**
+   * A stationary extractor (#350): once built it takes `amount` crystals
+   * every `intervalTicks` from the crystal field it claimed, which lies
+   * within `rangeTiles` of its tile. Only the extract behavior sets it.
+   */
+  extractor?: { amount: number; intervalTicks: number; rangeTiles: number };
   /**
    * A limited load (#589): `load` shots, then the unit flies home to its
    * headquarters and rearms there for `rearmTicks` before it can fire again.
