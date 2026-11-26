@@ -102,3 +102,42 @@ export function applyClearRally(
   delete hq.rallyOverrides[command.category];
   if (Object.keys(hq.rallyOverrides).length === 0) delete hq.rallyOverrides;
 }
+
+/**
+ * Rejects a snapshot whose per-category rally points (#544) the game could
+ * not have set: only on a headquarters, at least one, each a known category
+ * holding an integer point on the battlefield.
+ */
+export function restoreRallyOverrides(state: GameState): void {
+  const invalid = () => new Error("Invalid rally points in snapshot");
+  const width = state.map.width * TILE,
+    height = state.map.height * TILE;
+  for (const entity of state.entities) {
+    if (!entity || !Object.hasOwn(entity, "rallyOverrides")) continue;
+    const overrides: unknown = entity.rallyOverrides;
+    if (
+      entity.kind !== "headquarters" ||
+      !overrides ||
+      typeof overrides !== "object" ||
+      Array.isArray(overrides)
+    )
+      throw invalid();
+    const entries = Object.entries(overrides);
+    if (entries.length === 0) throw invalid();
+    for (const [category, point] of entries) {
+      const p = point as Partial<Point> | null;
+      if (
+        !isCategory(category) ||
+        !p ||
+        typeof p !== "object" ||
+        !Number.isSafeInteger(p.x) ||
+        !Number.isSafeInteger(p.y) ||
+        p.x! < 0 ||
+        p.y! < 0 ||
+        p.x! >= width ||
+        p.y! >= height
+      )
+        throw invalid();
+    }
+  }
+}
