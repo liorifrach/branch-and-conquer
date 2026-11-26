@@ -298,6 +298,7 @@ export class BattlefieldCamera {
   panByScreenDelta(dx: number, dy: number): void {
     if (!dx && !dy) return;
     this.fittingMap = false;
+    this.followedUnitId = null;
     const camera = this.camera;
     camera.scrollX = camera.clampX(camera.scrollX - dx / camera.zoom);
     camera.scrollY = camera.clampY(camera.scrollY - dy / camera.zoom);

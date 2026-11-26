@@ -368,6 +368,24 @@ describe("camera follow mode", () => {
     view.selected = [trackedUnit().id, 1];
     expect(controller.followState().canFollow).toBe(false);
   });
+
+  it("releases unit follow on middle-mouse screen-delta drag so updateFollow does not snap back", () => {
+    const { raw, controller } = setup(400, 300);
+    const unit = trackedUnit();
+    view.selected = [unit.id];
+    controller.toggleFollow();
+    expect(controller.followState().following).toBe(true);
+    controller.updateFollow();
+
+    controller.panByScreenDelta(-100, -35);
+    const pannedX = raw.scrollX;
+    const pannedY = raw.scrollY;
+    expect(controller.followState().following).toBe(false);
+
+    controller.updateFollow();
+    expect(raw.scrollX).toBe(pannedX);
+    expect(raw.scrollY).toBe(pannedY);
+  });
 });
 
 describe("minimap close-up (#602)", () => {
