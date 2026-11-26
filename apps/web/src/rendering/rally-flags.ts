@@ -1,5 +1,5 @@
 import { RALLY_CATEGORIES } from "@bac/content";
-import type { Entity, Point, RallyCategory } from "@bac/shared";
+import type { Entity, GameState, Point, RallyCategory } from "@bac/shared";
 
 /** One rally flag to draw: the default point or a category's own (#544). */
 export interface RallyFlag {
@@ -29,6 +29,17 @@ export function rallyFlags(hq: Entity): RallyFlag[] {
     if (point) flags.push({ category, point, ...STYLE[category] });
   }
   return flags;
+}
+
+/**
+ * The minimap's flags: the player's own set category points (#544). They are
+ * plans the player placed on explored ground, so they reveal nothing.
+ */
+export function minimapRallyFlags(state: Readonly<GameState>): RallyFlag[] {
+  const hq = state.entities.find(
+    (e) => e.kind === "headquarters" && e.owner === 0,
+  );
+  return hq ? rallyFlags(hq).filter((f) => f.category !== "default") : [];
 }
 
 /** The flag's cloth as polygon corners, relative to the top of its pole. */

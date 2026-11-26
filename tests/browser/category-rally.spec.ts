@@ -205,6 +205,7 @@ test("sets, uses, cancels and clears the infantry and vehicle rally points on th
 test("sets a vehicle rally point from the minimap without moving the camera, and a right click cancels", async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await selectHeadquarters(page);
@@ -255,5 +256,32 @@ test("sets a vehicle rally point from the minimap without moving the camera, and
   expect(tileOf((await hq(page)).rallyOverrides!.vehicles!)).toEqual(target);
   const after = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   expect(Math.hypot(after.x - camera.x, after.y - camera.y)).toBeLessThan(4);
+  // The minimap shows the orange vehicle flag at the point.
+  await expect
+    .poll(() =>
+      minimap.evaluate(
+        (canvas, t) => {
+          const c = (canvas as HTMLCanvasElement).getContext("2d")!;
+          const s = (canvas as HTMLCanvasElement).width / t.width;
+          const data = c.getImageData(
+            Math.max(0, (t.x + 0.5) * s - 6),
+            Math.max(0, (t.y + 0.5) * s - 10),
+            14,
+            14,
+          ).data;
+          let orange = 0;
+          for (let i = 0; i < data.length; i += 4)
+            if (
+              data[i]! > 220 &&
+              Math.abs(data[i + 1]! - 0xa2) < 20 &&
+              data[i + 2]! < 100
+            )
+              orange++;
+          return orange;
+        },
+        { ...target, width },
+      ),
+    )
+    .toBeGreaterThan(5);
   expect(errors).toEqual([]);
 });
