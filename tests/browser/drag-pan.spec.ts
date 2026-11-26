@@ -79,6 +79,15 @@ for (const [name, button, alt] of [
     expect(errors).toEqual([]);
   });
 
+test("the Field manual and camera guide explain the pan drag", async ({
+  page,
+}) => {
+  await expect(page.locator(".camera-guide")).toContainText("ALT+DRAG");
+  await expect(page.locator("#help-dialog")).toContainText(
+    "Middle drag / Alt + drag",
+  );
+});
+
 test("a pan ends when the pointer leaves the battlefield, and a plain drag still box-selects", async ({
   page,
 }) => {
