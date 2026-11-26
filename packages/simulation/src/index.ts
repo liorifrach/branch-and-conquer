@@ -11,15 +11,23 @@ export {
   productionHasStarted,
 } from "./systems/production";
 export { harvestUnits, productionPrice } from "./production-price";
+export { carriedCreditValue } from "./systems/harvesting";
 export { step } from "./step";
+export { IDLE_ASSIST_RADIUS, IDLE_GUARD_LEASH } from "./systems/combat";
 export {
   CABLE_CAR_CAPACITY,
   canRideCableCar,
   countCableCarPassengers,
 } from "./systems/cable-car";
+export { countTransportPassengers } from "./systems/passengers";
 export { autoTargetable, orderTargetCheck } from "./target-rules";
 export { survivedAllWaves } from "./systems/survival";
-export { canTarget, isAirborne, layerOf } from "./targeting";
+export {
+  canTarget,
+  isAirborne,
+  layerOf,
+  targetLayerRefusal,
+} from "./targeting";
 export { airstrikeAvailability } from "./systems/airstrikes";
 export {
   camouflageAvailable,
@@ -33,6 +41,7 @@ export {
   isInfantry,
   trenchReadiness,
   validateTrench,
+  validateFillTrench,
 } from "./systems/trenches";
 export {
   droneAvailability,
@@ -44,10 +53,12 @@ export {
   resolveSupplyDrops,
   restoreSupplyDrop,
   supplyDropContest,
+  supplyDropKind,
   supplyDropPhase,
 } from "./systems/supply-drops";
 export type {
   SupplyDropContest,
+  SupplyDropKind,
   SupplyDropPhase,
 } from "./systems/supply-drops";
 export { supplyDropSite } from "./supply-drop-site";
@@ -69,6 +80,7 @@ export {
   territoryOwner,
   updateTerritory,
 } from "./systems/territory";
+export { captureBuildings, isCapturable } from "./systems/capture";
 export { siegeStatus, spotted } from "./systems/siege";
 export {
   canObserve,
@@ -82,7 +94,16 @@ export {
   researchRemaining,
   weaponDamage,
 } from "./research";
+export { scanActive, scanCheck, scanQueued, scanRemaining } from "./scan";
 export { shotDamage } from "./damage";
+export {
+  unitUpgradeBonus,
+  unitUpgradeCheck,
+  unitUpgradeComplete,
+  unitUpgradeRemaining,
+  unitUpgradeSummary,
+  type UnitUpgradeSummary,
+} from "./commands/unit-upgrade";
 export {
   canStand,
   findPath,

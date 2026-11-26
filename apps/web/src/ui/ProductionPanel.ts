@@ -7,6 +7,7 @@ import {
   type Entity,
 } from "@bac/shared";
 import {
+  availableCredits,
   productionDuration,
   productionHasStarted,
   productionPrice,
@@ -22,6 +23,8 @@ import {
 import { view } from "../game/session";
 import { $ } from "./dom";
 import { updateProductionDetail } from "./production-detail";
+import { NOT_ENOUGH_CREDITS, shortfallText } from "./credit-shortfall";
+import { crystalIncome } from "../game/crystal-income";
 import { productionQueueStatuses } from "./production-queue-eta";
 import { productionGroupOf } from "./production-groups";
 function createQueueRow(id: number) {
@@ -65,6 +68,8 @@ export class ProductionPanel {
       ? "Port production"
       : "Base production";
     const reasons: Record<string, string> = {};
+    const shortfalls: Record<string, string> = {};
+    const credits = availableCredits(state, 0);
     // Orders sent but not applied yet already count toward the next price.
     const pendingHarvests = state.commands.filter(
       (c) => c.type === "produce" && c.playerId === 0 && isHarvester(c.kind),
@@ -110,8 +115,11 @@ export class ProductionPanel {
       );
       // The detail line speaks only for the tiles shown: ships at a port,
       // everything else at the headquarters (#347).
-      if (!button.hidden && (productionGroupOf(kind) === "ships") === atPort)
+      if (!button.hidden && (productionGroupOf(kind) === "ships") === atPort) {
         reasons[kind] = reason;
+        if (reason === NOT_ENOUGH_CREDITS)
+          shortfalls[kind] = shortfallText(price - credits, crystalIncome.rate);
+      }
       const feedback = $(`unavailable-${kind}`);
       feedback.textContent = reason;
       feedback.hidden = !reason;
@@ -125,7 +133,7 @@ export class ProductionPanel {
           section.querySelectorAll(".production-button:not([hidden])").length,
         );
     }
-    updateProductionDetail(reasons);
+    updateProductionDetail(reasons, shortfalls);
     $("queue-count").textContent = `${hq?.queue.length ?? 0} / ${QUEUE_LIMIT}`;
     this.updateQueue(
       (hq?.queue ?? []).map((item) => {

@@ -24,17 +24,25 @@ import {
   updateTunnelHover,
 } from "./tunnels";
 import { view, issue, observed, togglePause } from "../game/session";
+import { tacticalMarkers } from "../game/tactical-markers";
 import { onSilhouette } from "../art/units3d";
 import { altitudeOf } from "../art/presentation";
 import { pickAt } from "./pick";
 import { planEnemyClick } from "./attack-orders";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
-import { selectArmy, selectedUnits, stopSelected } from "./selection";
+import {
+  selectArmy,
+  selectIdleCombatUnits,
+  selectedUnits,
+  stopSelected,
+} from "./selection";
+import { toggleSelectedUnit } from "./selection-toggle";
 import { issueGroundOrder } from "./ground-order";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
 import { handlePatrolClick } from "./patrol";
+import { wheelZoomFactor } from "./wheel-zoom";
 import {
   goToHeadquarters,
   jumpToGroup,
@@ -64,10 +72,10 @@ import {
   cancelTrench,
   handleTrenchClick,
   targetingTrench,
+  trenchMode,
   updateTrenchHover,
 } from "./trench";
 import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
-import { DOUBLE_PRESS_MS } from "./control-group-focus";
 import {
   cancelRecon,
   confirmRecon,
@@ -75,6 +83,11 @@ import {
   planningRecon,
   undoReconWaypoint,
 } from "./recon";
+import {
+  completesDoubleClick,
+  rememberUnitClick,
+  type UnitClick,
+} from "./double-click";
 
 export class BattlefieldInput {
   keys!: Record<string, Phaser.Input.Keyboard.Key>;
@@ -86,7 +99,7 @@ export class BattlefieldInput {
   } | null = null;
   box: { x: number; y: number; width: number; height: number } | null = null;
   marker: { x: number; y: number; tick: number } | null = null;
-  private lastUnitClick: { id: number; time: number } | null = null;
+  private lastUnitClick: UnitClick | null = null;
   private pointerClient: { x: number; y: number } | undefined;
   private readonly placementMatrix =
     new Phaser.GameObjects.Components.TransformMatrix();
@@ -217,6 +230,11 @@ export class BattlefieldInput {
       // A repeated delivery must not clear a group selected just afterwards.
       if (!this.firstDelivery(event) || view.state.outcome !== "playing")
         return;
+      if (tacticalMarkers.isPlacing) {
+        tacticalMarkers.cancelPlacement();
+        view.message = "Marker placement cancelled.";
+        return;
+      }
       if (targetingAirstrike()) {
         cancelAirstrike();
         view.message = "Airstrike cancelled.";
@@ -224,7 +242,10 @@ export class BattlefieldInput {
       }
       if (targetingTrench() !== undefined) {
         cancelTrench();
-        view.message = "Trench digging cancelled.";
+        view.message =
+          trenchMode() === "fill"
+            ? "Trench filling cancelled."
+            : "Trench digging cancelled.";
         return;
       }
       if (placingTunnel()) {
@@ -255,10 +276,21 @@ export class BattlefieldInput {
       }
       if (view.patrolMode) {
         view.patrolMode = false;
+        view.message = "Patrol cancelled.";
         return;
       }
-      view.attackMode = false;
+      // Like the other aiming modes, Attack move ends without touching the
+      // selection; a second Escape then clears it (#559).
+      if (view.attackMode) {
+        view.attackMode = false;
+        view.message = "Attack move cancelled.";
+        return;
+      }
       view.selected = [];
+      // The selection is compared by content, which cannot tell "cleared and
+      // restored" from "never cleared" (for example Escape, then recalling a
+      // one-unit control group). Escape ends the gesture explicitly.
+      this.lastUnitClick = null;
     });
     this.scene.input.keyboard!.on("keydown", (event: KeyboardEvent) =>
       this.controlGroupKey(event),
@@ -300,7 +332,14 @@ export class BattlefieldInput {
       "wheel",
       (p: Phaser.Input.Pointer, _objects: unknown, _dx: number, dy: number) => {
         if (!dy || p.event.target !== this.scene.game.canvas) return;
-        this.camera.zoomBy(dy > 0 ? 0.9 : 1.1, p);
+        // A trackpad's small deltas zoom by part of a step (#606).
+        const event = p.event as WheelEvent;
+        const factor = wheelZoomFactor({
+          deltaY: dy,
+          deltaMode: event.deltaMode,
+          ctrlKey: event.ctrlKey,
+        });
+        if (factor !== 1) this.camera.zoomBy(factor, p);
       },
     );
   }
@@ -323,7 +362,10 @@ export class BattlefieldInput {
     if (action.type === "produce") produceFromShortcut(action.kind);
     else if (action.type === "build") buildFromShortcut(action.kind);
     else if (action.type === "camouflage") useCamouflage();
-    else if (selectArmyShortcutAllowed(view)) selectArmy();
+    else if (selectArmyShortcutAllowed(view)) {
+      if (action.type === "select-idle-combat") selectIdleCombatUnits();
+      else selectArmy();
+    }
   }
   /** Shift+1–9 saves the selection as a group; 1–9 selects that group. */
   private controlGroupKey(event: KeyboardEvent): void {
@@ -446,6 +488,16 @@ export class BattlefieldInput {
     }
     const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
     const destination = this.roundWorld(world);
+    if (tacticalMarkers.isPlacing) {
+      if (start.button === 0 && !this.box) {
+        const marker = tacticalMarkers.place(destination, view.state.map);
+        if (marker) view.message = "Tactical marker placed.";
+      } else if (start.button !== 0) {
+        tacticalMarkers.cancelPlacement();
+      }
+      this.box = null;
+      return;
+    }
     if (
       handleTunnelPlacementClick(
         start.button,
@@ -494,9 +546,8 @@ export class BattlefieldInput {
         const now = performance.now();
         const isDoubleClick =
           isUnit(target) &&
-          previousClick !== null &&
-          previousClick.id === target.id &&
-          now - previousClick.time <= DOUBLE_PRESS_MS;
+          !p.event.shiftKey &&
+          completesDoubleClick(previousClick, target.id, now, view.selected);
         if (isDoubleClick) {
           const camView = this.scene.cameras.main.worldView;
           const visibleIds = view.state.entities
@@ -518,11 +569,14 @@ export class BattlefieldInput {
               : [target.id];
         } else {
           view.selected = p.event.shiftKey
-            ? [...new Set([...view.selected, target.id])]
+            ? isUnit(target)
+              ? toggleSelectedUnit(view.selected, target.id)
+              : [...new Set([...view.selected, target.id])]
             : [target.id];
-          this.lastUnitClick = isUnit(target)
-            ? { id: target.id, time: now }
-            : null;
+          this.lastUnitClick =
+            isUnit(target) && !p.event.shiftKey
+              ? rememberUnitClick(target.id, now, view.selected)
+              : null;
         }
         sound("order");
       } else {
@@ -558,6 +612,22 @@ export class BattlefieldInput {
         type: "enter-tunnel",
         entityIds: units.map((e) => e.id),
         entranceId: target.id,
+      });
+      return;
+    }
+    // Right click on your own Troop Transport sends the selected Sentinels
+    // aboard (#392).
+    if (
+      start.button === 2 &&
+      !view.attackMode &&
+      target?.owner === 0 &&
+      DEFINITIONS[target.kind].transport &&
+      units.some((e) => e.kind === "soldier")
+    ) {
+      issue({
+        type: "board",
+        entityIds: units.filter((e) => e.kind === "soldier").map((e) => e.id),
+        transportId: target.id,
       });
       return;
     }

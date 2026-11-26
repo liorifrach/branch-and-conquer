@@ -222,6 +222,370 @@ export function buildDrone() {
   return drone;
 }
 
+/** Deterministic PRNG for reproducible 3D foliage and granite geometry. */
+function makeRng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+let cachedBoughTex = null;
+function getPineBoughTexture() {
+  if (cachedBoughTex) return cachedBoughTex;
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const c = canvas.getContext("2d");
+  const rng = makeRng(7711);
+
+  c.strokeStyle = "#3a291a";
+  c.lineWidth = 5;
+  c.lineCap = "round";
+  c.beginPath();
+  c.moveTo(size * 0.5, size * 0.96);
+  c.lineTo(size * 0.5, size * 0.14);
+  c.stroke();
+
+  const twigs = [
+    [0.5, 0.82, 0.14, 0.54],
+    [0.5, 0.82, 0.86, 0.54],
+    [0.5, 0.64, 0.12, 0.38],
+    [0.5, 0.64, 0.88, 0.38],
+    [0.5, 0.46, 0.2, 0.22],
+    [0.5, 0.46, 0.8, 0.22],
+    [0.5, 0.28, 0.32, 0.11],
+    [0.5, 0.28, 0.68, 0.11],
+    [0.5, 0.92, 0.5, 0.08],
+  ];
+  const colors = ["#1a2d15", "#243b1b", "#2f4a21", "#3e5b27", "#4f6d2e"];
+  for (const [x0, y0, x1, y1] of twigs) {
+    const steps = 26;
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const baseAng = Math.atan2(dy, dx);
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const px = (x0 + dx * t) * size;
+      const py = (y0 + dy * t) * size;
+      for (let n = 0; n < 8; n++) {
+        const side = n % 2 === 0 ? 1 : -1;
+        const ang = baseAng + side * (0.28 + rng() * 0.72);
+        const len = (16 + rng() * 20) * (1 - t * 0.42);
+        const colIdx = Math.min(
+          colors.length - 1,
+          Math.floor(t * 2.2 + rng() * 3.1),
+        );
+        c.strokeStyle = colors[colIdx];
+        c.lineWidth = 1.6 + rng() * 1.4;
+        c.beginPath();
+        c.moveTo(px, py);
+        c.lineTo(px + Math.cos(ang) * len, py + Math.sin(ang) * len);
+        c.stroke();
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  cachedBoughTex = tex;
+  return tex;
+}
+
+/**
+ * Multi-tier botanical conifer pine built from alpha-cutout needle-bough cards
+ * matching the approved Visual Vertical Slice v5 foliage standard.
+ */
+function buildConifer(seed, height, baseRadius) {
+  const rng = makeRng(seed);
+  const group = new THREE.Group();
+  const boughTex = getPineBoughTexture();
+
+  const barkMat = new THREE.MeshStandardMaterial({
+    color: 0x3b2a1c,
+    roughness: 0.95,
+  });
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.025, 0.075, height * 0.88, 7),
+    barkMat,
+  );
+  trunk.position.y = height * 0.44;
+  group.add(trunk);
+
+  const boughGeo = new THREE.PlaneGeometry(1, 1);
+  boughGeo.translate(0, 0.46, 0);
+
+  const hueShift = (rng() - 0.5) * 0.03;
+  const tiers = 9;
+  for (let tier = 0; tier < tiers; tier++) {
+    const t = tier / (tiers - 1);
+    const y = height * (0.14 + t * 0.8);
+    const tierR =
+      baseRadius * Math.pow(1 - t * 0.84, 0.88) * (0.88 + rng() * 0.24);
+    const count = Math.max(4, Math.round(8 - t * 3.5));
+    const phase = rng() * Math.PI * 2;
+    const tone = new THREE.Color().setHSL(
+      0.24 + hueShift + (rng() - 0.5) * 0.015,
+      0.35 + t * 0.08,
+      0.3 + t * 0.16,
+    );
+    const mat = new THREE.MeshStandardMaterial({
+      map: boughTex,
+      color: tone,
+      alphaTest: 0.42,
+      side: THREE.DoubleSide,
+      roughness: 0.92,
+    });
+
+    for (let b = 0; b < count; b++) {
+      const ang = phase + (b / count) * Math.PI * 2 + (rng() - 0.5) * 0.35;
+      const card = new THREE.Mesh(boughGeo, mat);
+      const len = tierR * (0.95 + rng() * 0.32);
+      card.scale.set(len * 0.88, len * 1.05, 1);
+      card.position.set(
+        Math.sin(ang) * 0.03,
+        y + (rng() - 0.5) * 0.03,
+        Math.cos(ang) * 0.03,
+      );
+      card.rotation.order = "YXZ";
+      card.rotation.y = ang;
+      card.rotation.x = 1.12 - t * 0.48 + (rng() - 0.5) * 0.18;
+      card.rotation.z = (rng() - 0.5) * 0.22;
+      group.add(card);
+    }
+  }
+
+  const topMat = new THREE.MeshStandardMaterial({
+    map: boughTex,
+    color: 0x678340,
+    alphaTest: 0.42,
+    side: THREE.DoubleSide,
+    roughness: 0.9,
+  });
+  for (let i = 0; i < 3; i++) {
+    const spire = new THREE.Mesh(boughGeo, topMat);
+    spire.scale.set(baseRadius * 0.44, height * 0.26, 1);
+    spire.position.y = height * 0.82;
+    spire.rotation.y = (i * Math.PI) / 3;
+    group.add(spire);
+  }
+
+  group.rotation.z = (rng() - 0.5) * 0.05;
+  group.rotation.x = (rng() - 0.5) * 0.04;
+  return group;
+}
+
+/** Low woodland scrub bush built from alpha-card foliage tufts. */
+function buildScrub(seed) {
+  const rng = makeRng(seed);
+  const group = new THREE.Group();
+  const boughTex = getPineBoughTexture();
+  const boughGeo = new THREE.PlaneGeometry(1, 1);
+  boughGeo.translate(0, 0.46, 0);
+  const mat = new THREE.MeshStandardMaterial({
+    map: boughTex,
+    color: 0x4b632d,
+    alphaTest: 0.42,
+    side: THREE.DoubleSide,
+    roughness: 0.94,
+  });
+  for (let i = 0; i < 10; i++) {
+    const ang = (i / 10) * Math.PI * 2 + rng() * 0.5;
+    const card = new THREE.Mesh(boughGeo, mat);
+    const sc = 0.28 + rng() * 0.18;
+    card.scale.set(sc * 1.1, sc, 1);
+    card.position.set(Math.cos(ang) * 0.08, 0.04, Math.sin(ang) * 0.08);
+    card.rotation.order = "YXZ";
+    card.rotation.y = ang;
+    card.rotation.x = 0.72 + rng() * 0.45;
+    group.add(card);
+  }
+  return group;
+}
+
+let cachedGraniteMaps = null;
+function getGraniteTextures() {
+  if (cachedGraniteMaps) return cachedGraniteMaps;
+  const size = 256;
+  const rng = makeRng(5531);
+
+  const albCanvas = document.createElement("canvas");
+  albCanvas.width = size;
+  albCanvas.height = size;
+  const ac = albCanvas.getContext("2d");
+
+  const bumpCanvas = document.createElement("canvas");
+  bumpCanvas.width = size;
+  bumpCanvas.height = size;
+  const bc = bumpCanvas.getContext("2d");
+
+  ac.fillStyle = "#5c5d56";
+  ac.fillRect(0, 0, size, size);
+  bc.fillStyle = "#808080";
+  bc.fillRect(0, 0, size, size);
+
+  // Layered fractured granite mineral grain & horizontal strata streaks
+  for (let i = 0; i < 2400; i++) {
+    const x = rng() * size;
+    const y = rng() * size;
+    const w = 3 + rng() * 20;
+    const h = 1.5 + rng() * 5;
+    const lum = Math.floor(54 + rng() * 88);
+    const warm = Math.floor((rng() - 0.5) * 12);
+    ac.fillStyle = `rgb(${lum + warm},${lum + warm - 1},${lum - 5})`;
+    ac.fillRect(x, y, w, h);
+    const bv = Math.floor(65 + rng() * 125);
+    bc.fillStyle = `rgb(${bv},${bv},${bv})`;
+    bc.fillRect(x, y, w, h);
+  }
+  // Crisp dark geological fractures & cleavage cracks
+  for (let i = 0; i < 42; i++) {
+    const lw = 1.2 + rng() * 2.2;
+    const sx = rng() * size;
+    const sy = rng() * size;
+    const ex = sx + (rng() - 0.5) * 110;
+    const ey = sy + (rng() - 0.5) * 42;
+    ac.strokeStyle = "rgba(26, 28, 25, 0.78)";
+    ac.lineWidth = lw;
+    ac.beginPath();
+    ac.moveTo(sx, sy);
+    ac.lineTo(ex, ey);
+    ac.stroke();
+
+    bc.strokeStyle = "#181818";
+    bc.lineWidth = lw + 0.6;
+    bc.beginPath();
+    bc.moveTo(sx, sy);
+    bc.lineTo(ex, ey);
+    bc.stroke();
+  }
+  // Subtle mineral lichen & sunlit granite crystal flecks
+  for (let i = 0; i < 180; i++) {
+    const x = rng() * size;
+    const y = rng() * size;
+    ac.fillStyle =
+      rng() < 0.35 ? "rgba(86, 102, 54, 0.42)" : "rgba(176, 174, 162, 0.36)";
+    ac.fillRect(x, y, 2 + rng() * 5, 1.5 + rng() * 3);
+  }
+
+  const map = new THREE.CanvasTexture(albCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(2, 2);
+
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+  bumpMap.repeat.set(2, 2);
+
+  cachedGraniteMaps = { map, bumpMap };
+  return cachedGraniteMaps;
+}
+
+/**
+ * Angular fractured grey-granite geological formation with stepped strata,
+ * cleavage facets, and subtle olive-moss on upper shelves (matches v5).
+ */
+function buildGraniteRock(seed, width, height, depth) {
+  const rng = makeRng(seed);
+  const group = new THREE.Group();
+  const { map, bumpMap } = getGraniteTextures();
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xd4d4cc,
+    map,
+    bumpMap,
+    bumpScale: 0.085,
+    roughness: 0.94,
+    metalness: 0.04,
+    vertexColors: true,
+  });
+
+  const planes = Array.from({ length: 7 }, () => {
+    const theta = rng() * Math.PI * 2;
+    const phi = 0.25 + rng() * 1.15;
+    return {
+      nx: Math.sin(phi) * Math.cos(theta),
+      ny: Math.cos(phi),
+      nz: Math.sin(phi) * Math.sin(theta),
+      dist: 0.52 + rng() * 0.34,
+    };
+  });
+
+  const buildSlab = (sx, sy, sz, ox, oy, oz, rotY, subSeed) => {
+    const srng = makeRng(subSeed);
+    const geo = new THREE.SphereGeometry(1, 32, 24);
+    const pos = geo.attributes.position;
+    const colors = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      let x = pos.getX(i);
+      let y = pos.getY(i);
+      let z = pos.getZ(i);
+      for (const p of planes) {
+        const d = x * p.nx + y * p.ny + z * p.nz;
+        if (d > p.dist) {
+          const excess = (d - p.dist) * 0.72;
+          x -= p.nx * excess;
+          y -= p.ny * excess;
+          z -= p.nz * excess;
+        }
+      }
+      const strata = Math.sin(y * 9.5 + x * 2.1 + subSeed) * 0.055;
+      const ridge = Math.abs(Math.sin(x * 5.2 + z * 4.7 + subSeed)) * 0.09;
+      x *= sx * (0.94 + ridge + strata);
+      y *= sy * (0.92 + Math.abs(strata));
+      z *= sz * (0.94 + ridge - strata * 0.5);
+      if (y < -sy * 0.35) y = -sy * 0.35 + (y + sy * 0.35) * 0.25;
+      pos.setXYZ(i, x, y, z);
+
+      const upness = Math.max(0, y / Math.max(0.15, sy));
+      const moss =
+        upness > 0.45 ? (upness - 0.45) * 0.52 * (0.6 + srng() * 0.4) : 0;
+      const lit = 1.05 + upness * 0.26 + (ridge - 0.04) * 1.1;
+      colors[i * 3] = lit * (1.0 - moss * 0.3);
+      colors[i * 3 + 1] = lit * (1.01 + moss * 0.08);
+      colors[i * 3 + 2] = lit * (0.96 - moss * 0.4);
+    }
+    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(ox, oy, oz);
+    mesh.rotation.set((srng() - 0.5) * 0.14, rotY, (srng() - 0.5) * 0.14);
+    group.add(mesh);
+  };
+
+  buildSlab(
+    width * 0.52,
+    height * 0.55,
+    depth * 0.5,
+    0,
+    height * 0.12,
+    0,
+    rng() * Math.PI,
+    seed + 11,
+  );
+  buildSlab(
+    width * 0.34,
+    height * 0.38,
+    depth * 0.36,
+    width * 0.34 * (rng() > 0.5 ? 1 : -1),
+    height * 0.02,
+    depth * 0.22,
+    rng() * Math.PI,
+    seed + 37,
+  );
+  buildSlab(
+    width * 0.26,
+    height * 0.28,
+    depth * 0.28,
+    -width * 0.3,
+    -height * 0.04,
+    -depth * 0.22,
+    rng() * Math.PI,
+    seed + 71,
+  );
+  return group;
+}
+
 /**
  * A recon quadcopter (#370): a rounded team-painted shell over a dark
  * chassis, four carbon arms in an X with metal motor pods, two-blade rotors
@@ -593,8 +957,362 @@ export function buildBulldozer() {
   return dozer;
 }
 
+/**
+ * The UAV (#589): a long-endurance strike drone in the MALE class. A turned
+ * fuselage with a bulged satellite-dish hump over the nose, team-painted along
+ * its back, dark panel rings, long tapered wings with upturned winglets and
+ * team-painted tips, a V-tail over a small ventral fin, a three-blade pusher
+ * propeller, a gimballed sensor turret under the chin and four small missiles
+ * on pylons under the wings (its munitions). Front is +Z; about 1 unit across
+ * the wings.
+ */
+export function buildUav() {
+  const paint = material("Uav_Paint", 0x4a7d9a, { roughness: 0.4 });
+  const hull = material("Uav_Hull", 0xc9cfd1, { roughness: 0.42 });
+  const dark = material("Uav_Dark", 0x2b3336, { roughness: 0.6 });
+  const trim = material("Uav_Trim", 0x6f7a7e, { roughness: 0.5 });
+  const metal = material("Uav_Metal", 0xa9b2b6, {
+    roughness: 0.28,
+    metalness: 0.85,
+  });
+  const glass = material("Uav_Glass", 0x0d1418, {
+    roughness: 0.05,
+    metalness: 0.6,
+  });
+  const lens = material("Uav_Lens", 0x6fd3ff, {
+    emissive: 0x2aa8e0,
+    emissiveIntensity: 0.9,
+  });
+  const warhead = material("Uav_Warhead", 0x5f5d36, { roughness: 0.48 });
+  const red = material("Uav_Red", 0xff4a2a, {
+    emissive: 0xff2a10,
+    emissiveIntensity: 1.1,
+  });
+  const green = material("Uav_Green", 0x3dff7a, {
+    emissive: 0x18e05a,
+    emissiveIntensity: 1.1,
+  });
+
+  const uav = new THREE.Group();
+  const add = (mesh, x = 0, y = 0, z = 0) => {
+    mesh.position.set(x, y, z);
+    uav.add(mesh);
+    return mesh;
+  };
+  const height = 0.13;
+
+  // Fuselage: a turned profile along Z, slim at the tail and full under the
+  // nose hump. Lathe turns around Y, so it is laid along Z afterwards.
+  const profile = [
+    [0, -0.34],
+    [0.018, -0.33],
+    [0.03, -0.27],
+    [0.042, -0.12],
+    [0.05, 0.02],
+    [0.056, 0.15],
+    [0.052, 0.24],
+    [0.04, 0.3],
+    [0.02, 0.34],
+    [0, 0.35],
+  ].map(([r, z]) => new THREE.Vector2(r, z));
+  const bodyGeometry = new THREE.LatheGeometry(profile, 28);
+  bodyGeometry.rotateX(Math.PI / 2);
+  add(new THREE.Mesh(bodyGeometry, hull), 0, height, 0).scale.set(1, 0.9, -1);
+  // Team paint along the back: a flattened strip from nose to tail.
+  const spine = add(
+    new THREE.Mesh(new THREE.CapsuleGeometry(0.026, 0.46, 6, 16), paint),
+    0,
+    height + 0.035,
+    -0.01,
+  );
+  spine.rotation.x = Math.PI / 2;
+  spine.scale.set(1.4, 0.55, 1);
+  // Satellite-dish hump over the nose, and dark panel rings round the body.
+  add(
+    new THREE.Mesh(new THREE.SphereGeometry(0.06, 24, 16), hull),
+    0,
+    height + 0.03,
+    0.2,
+  ).scale.set(1, 0.75, 1.5);
+  for (const z of [-0.2, -0.06, 0.1])
+    add(
+      new THREE.Mesh(
+        new THREE.TorusGeometry(0.047 + z * 0.02, 0.0035, 6, 28),
+        dark,
+      ),
+      0,
+      height,
+      z,
+    );
+
+  // Long tapered wings, a little behind the middle, with team-painted tips
+  // and upturned winglets.
+  for (const side of [-1, 1]) {
+    const wing = plate(
+      [
+        [side * 0.04, 0.05],
+        [side * 0.46, 0.0],
+        [side * 0.47, -0.035],
+        [side * 0.04, -0.07],
+      ],
+      0.014,
+      hull,
+      0.004,
+    );
+    add(wing, 0, height + 0.02, 0);
+    const tip = plate(
+      [
+        [side * 0.4, 0.008],
+        [side * 0.47, 0.0],
+        [side * 0.475, -0.035],
+        [side * 0.4, -0.04],
+      ],
+      0.016,
+      paint,
+      0.004,
+    );
+    add(tip, 0, height + 0.019, 0);
+    const winglet = add(
+      new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.05, 0.035), trim),
+      side * 0.475,
+      height + 0.045,
+      -0.018,
+    );
+    winglet.rotation.z = -side * 0.2;
+    // Two missiles on pylons under each wing.
+    for (const offset of [0.16, 0.25]) {
+      const x = side * offset;
+      add(
+        new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.02, 0.05), trim),
+        x,
+        height + 0.005,
+        -0.01,
+      );
+      const tube = add(
+        new THREE.Mesh(
+          new THREE.CylinderGeometry(0.008, 0.008, 0.1, 10),
+          metal,
+        ),
+        x,
+        height - 0.012,
+        -0.01,
+      );
+      tube.rotation.x = Math.PI / 2;
+      const nose = add(
+        new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.022, 10), warhead),
+        x,
+        height - 0.012,
+        0.051,
+      );
+      nose.rotation.x = Math.PI / 2;
+      for (const fin of [0, 1]) {
+        const f = add(
+          new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.002, 0.014), dark),
+          x,
+          height - 0.012,
+          -0.055,
+        );
+        f.rotation.z = fin * (Math.PI / 2);
+      }
+    }
+  }
+  // Navigation lights on the wing tips.
+  add(
+    new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 8), red),
+    -0.47,
+    height + 0.03,
+    -0.015,
+  );
+  add(
+    new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 8), green),
+    0.47,
+    height + 0.03,
+    -0.015,
+  );
+
+  // V-tail over a small ventral fin.
+  for (const side of [-1, 1]) {
+    const fin = plate(
+      [
+        [0, -0.22],
+        [side * 0.16, -0.27],
+        [side * 0.165, -0.31],
+        [0, -0.3],
+      ],
+      0.01,
+      hull,
+      0.003,
+    );
+    fin.rotation.z = side * 0.75;
+    add(fin, 0, height + 0.02, 0);
+  }
+  add(
+    new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.05, 0.06), trim),
+    0,
+    height - 0.045,
+    -0.27,
+  );
+
+  // Pusher propeller: a spinner and three blades behind the tail.
+  const spinner = add(
+    new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.045, 14), metal),
+    0,
+    height,
+    -0.365,
+  );
+  spinner.rotation.x = -Math.PI / 2;
+  for (let i = 0; i < 3; i++) {
+    const blade = add(
+      new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.014, 0.01), dark),
+      0,
+      height,
+      -0.355,
+    );
+    blade.rotation.z = (i * Math.PI * 2) / 3;
+  }
+
+  // Gimballed sensor turret under the chin, with a glowing lens forward.
+  add(
+    new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.02, 12), trim),
+    0,
+    height - 0.045,
+    0.21,
+  );
+  add(
+    new THREE.Mesh(new THREE.SphereGeometry(0.03, 18, 14), dark),
+    0,
+    height - 0.07,
+    0.21,
+  );
+  add(
+    new THREE.Mesh(new THREE.CircleGeometry(0.013, 16), lens),
+    0,
+    height - 0.07,
+    0.241,
+  );
+  add(
+    new THREE.Mesh(new THREE.CircleGeometry(0.008, 12), glass),
+    0.015,
+    height - 0.062,
+    0.237,
+  );
+  return uav;
+}
+
+/**
+ * The Troop Transport (#392): an open-topped military jeep. A team-painted
+ * body and hood with a dark chassis, four wheels with a spare on the back, a
+ * windshield and a roll bar behind the cab, and an open bed with two benches
+ * for the four Sentinels. Front is +Z; about 1 unit long.
+ */
+export function buildTroopTransport() {
+  const paint = material("Jeep_Paint", 0x4a7d9a, { roughness: 0.45 });
+  const olive = material("Jeep_Olive", 0x5f6b45, { roughness: 0.7 });
+  const dark = material("Jeep_Dark", 0x232a2c, { roughness: 0.75 });
+  const rubber = material("Jeep_Rubber", 0x14181a, { roughness: 0.9 });
+  const steel = material("Jeep_Steel", 0x8d979a, {
+    roughness: 0.4,
+    metalness: 0.5,
+  });
+  const glass = material("Jeep_Glass", 0x8fc4d6, {
+    roughness: 0.08,
+    metalness: 0.2,
+    transparent: true,
+    opacity: 0.7,
+  });
+  const jeep = new THREE.Group();
+  const add = (mesh, x = 0, y = 0, z = 0) => {
+    mesh.position.set(x, y, z);
+    jeep.add(mesh);
+    return mesh;
+  };
+  const box = (w, h, d, mat, x, y, z) =>
+    add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat), x, y, z);
+
+  // Chassis and floor.
+  box(0.4, 0.04, 0.86, dark, 0, 0.09, 0);
+  // Hood and front fenders in team paint, with a dark grille.
+  box(0.34, 0.1, 0.3, paint, 0, 0.17, 0.28);
+  box(0.4, 0.035, 0.22, paint, 0, 0.23, 0.3);
+  box(0.3, 0.07, 0.015, dark, 0, 0.17, 0.44);
+  // Cab sides and the open bed's side walls, olive.
+  for (const side of [-1, 1]) {
+    box(0.025, 0.1, 0.62, olive, side * 0.2, 0.18, -0.12);
+    box(0.025, 0.13, 0.17, olive, side * 0.2, 0.195, 0.1);
+  }
+  box(0.4, 0.1, 0.025, olive, 0, 0.18, -0.43);
+  // Windshield, tilted back, with a dark frame.
+  const shield = box(0.34, 0.1, 0.012, glass, 0, 0.3, 0.14);
+  shield.rotation.x = -0.35;
+  box(0.36, 0.014, 0.02, dark, 0, 0.35, 0.125);
+  // Two benches for four Sentinels, facing in.
+  for (const z of [-0.05, -0.28])
+    for (const side of [-1, 1])
+      box(0.07, 0.06, 0.18, dark, side * 0.13, 0.15, z);
+  // Roll bar behind the cab.
+  for (const side of [-1, 1])
+    box(0.014, 0.17, 0.014, steel, side * 0.17, 0.27, 0.0);
+  box(0.36, 0.014, 0.014, steel, 0, 0.355, 0.0);
+  // Team stripe across the hood.
+  box(0.1, 0.004, 0.3, olive, 0, 0.2515, 0.3);
+  // Wheels and a spare on the tailgate.
+  for (const side of [-1, 1])
+    for (const z of [0.28, -0.27]) {
+      const wheel = add(
+        new THREE.Mesh(
+          new THREE.CylinderGeometry(0.075, 0.075, 0.06, 22),
+          rubber,
+        ),
+        side * 0.235,
+        0.075,
+        z,
+      );
+      wheel.rotation.z = Math.PI / 2;
+      const hub = add(
+        new THREE.Mesh(
+          new THREE.CylinderGeometry(0.035, 0.035, 0.064, 14),
+          steel,
+        ),
+        side * 0.236,
+        0.075,
+        z,
+      );
+      hub.rotation.z = Math.PI / 2;
+    }
+  const spare = add(
+    new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 20), rubber),
+    0,
+    0.2,
+    -0.47,
+  );
+  spare.rotation.x = Math.PI / 2;
+  // Headlights.
+  for (const side of [-1, 1])
+    add(
+      new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 8), steel),
+      side * 0.12,
+      0.2,
+      0.445,
+    );
+  return jeep;
+}
+
 export const PROCEDURAL = {
   drone: buildDrone,
   recon: buildRecon,
   bulldozer: buildBulldozer,
+  uav: buildUav,
+  "troop-transport": buildTroopTransport,
+  "pine-0": () => buildConifer(101, 1.38, 0.52),
+  "pine-1": () => buildConifer(207, 1.24, 0.55),
+  "pine-2": () => buildConifer(313, 1.48, 0.48),
+  "pine-3": () => buildConifer(419, 1.14, 0.53),
+  "scrub-0": () => buildScrub(521),
+  "scrub-1": () => buildScrub(631),
+  "granite-0": () => buildGraniteRock(701, 1.0, 0.52, 0.78),
+  "granite-1": () => buildGraniteRock(719, 0.94, 0.48, 0.84),
+  "granite-2": () => buildGraniteRock(733, 1.06, 0.56, 0.76),
+  "granite-3": () => buildGraniteRock(751, 0.88, 0.44, 0.74),
+  "granite-4": () => buildGraniteRock(769, 1.02, 0.5, 0.86),
+  "granite-5": () => buildGraniteRock(787, 0.92, 0.46, 0.72),
 };
