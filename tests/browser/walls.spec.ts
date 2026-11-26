@@ -42,6 +42,7 @@ test("buy adjacent Defensive Walls, reject an occupied site, and select each seg
   const points = [await tilePoint(page, 13, 37), await tilePoint(page, 13, 38)];
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
+  await page.locator("#production-group-toggle-buildings").click();
 
   for (const [index, point] of points.entries()) {
     await build.click();
