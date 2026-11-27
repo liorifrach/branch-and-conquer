@@ -389,6 +389,8 @@ export function restore(snapshot: string): GameState {
         s.tileY >= 0 &&
         s.tileY < state.map.height &&
         Number.isSafeInteger(s.startTick) &&
+        // Laid by a command, so never before the match began.
+        s.startTick >= 0 &&
         s.startTick <= state.tick &&
         // An entry whose cooldown ends on this tick leaves at its start.
         s.startTick + SMOKE_SCREEN_COOLDOWN_TICKS >= state.tick,

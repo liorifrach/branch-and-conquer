@@ -51,4 +51,13 @@ describe("the Smoke Screen state (#630)", () => {
         "Invalid smoke screens",
       );
   });
+
+  it("rejects a cloud laid before the match began, even early on", () => {
+    const state = createGame();
+    state.tick = 10;
+    state.smokeScreens = [{ owner: 0, tileX: 10, tileY: 10, startTick: -1 }];
+    expect(() => restore(serialize(state))).toThrow("Invalid smoke screens");
+    state.smokeScreens = [{ owner: 0, tileX: 10, tileY: 10, startTick: 0 }];
+    expect(restore(serialize(state)).smokeScreens).toHaveLength(1);
+  });
 });
