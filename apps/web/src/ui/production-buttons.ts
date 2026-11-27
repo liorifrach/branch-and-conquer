@@ -94,7 +94,7 @@ export function productionButtons(): string {
     {
       id: "abilities" as const,
       label: "Abilities",
-      count: 7,
+      count: 8,
       body: `<div id="scattered-airstrike-actions" hidden>
         <span id="scattered-airstrike-count" role="status"></span>
         <button id="confirm-scattered-airstrike" type="button">Confirm strike</button>
