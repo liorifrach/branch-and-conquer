@@ -1,3 +1,4 @@
+import { ambushCheck } from "../systems/ambush";
 import { availableInMode, SCATTERED_AIRSTRIKE_COST } from "@bac/content";
 import {
   validateGarrisonEntry,
@@ -21,9 +22,10 @@ import {
   isDroneTarget,
   isHarvester,
   isUnitKind,
+  canMove,
   producerKindOf,
 } from "@bac/content";
-import { validateRally } from "./rally";
+import { validateClearRally, validateRally } from "./rally";
 import { isProducer, queuedUnits } from "./producers";
 import { hasScout, SCOUT_LIMIT_REASON } from "./scout-production";
 import { availableCredits } from "./available-credits";
@@ -38,7 +40,7 @@ import {
 import { baseBlastAvailability } from "../systems/base-blast";
 import { droneAvailability, droneTargetExplored } from "../systems/drones";
 import { reconAvailability, validRoute } from "../systems/recon";
-import { escortTarget } from "../entities";
+import { canHoldPosition, escortTarget } from "../entities";
 import { LABORATORY_COMMANDS } from "../laboratory";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
@@ -80,6 +82,8 @@ export function validateCommand(
   const fields: Record<string, string[]> = {
     "build-tunnel": ["start", "end"],
     "enter-tunnel": ["entityIds", "entranceId"],
+    "set-ambush": ["entityIds", "center"],
+    "cancel-ambush": ["entityIds"],
     produce: ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
     "dig-trench": ["sentinelId", "tileX", "tileY"],
@@ -96,7 +100,8 @@ export function validateCommand(
     build: ["buildingKind", "tileX", "tileY"],
     "cancel-build": ["buildingId"],
     repair: ["buildingId"],
-    "set-rally": ["headquartersId", "destination"],
+    "set-rally": ["headquartersId", "destination", "category"],
+    "clear-rally": ["headquartersId", "category"],
     move: ["entityIds", "destination", "queued"],
     "attack-move": ["entityIds", "destination", "queued"],
     patrol: ["entityIds", "destination"],
@@ -112,6 +117,7 @@ export function validateCommand(
     unload: ["entityIds"],
     rearm: ["entityIds"],
     stop: ["entityIds"],
+    "hold-position": ["entityIds"],
     sell: ["entityIds"],
     "upgrade-unit": ["upgrade", "entityIds"],
     camouflage: ["entityIds"],
@@ -157,6 +163,14 @@ export function validateCommand(
     return validateGarrisonAttack(state, c.playerId, c.entityIds, c.garrisonId);
   if (c.type === "exit-garrison")
     return validateGarrisonExit(state, c.playerId, c.garrisonId);
+  if (c.type === "set-ambush" || c.type === "cancel-ambush")
+    return ambushCheck(
+      state,
+      c.playerId,
+      c.entityIds,
+      c.type === "set-ambush" ? c.center : undefined,
+      c.type === "cancel-ambush",
+    );
   if (c.type === "build-tunnel")
     return tunnelQuote(state, c.playerId, c.start, c.end);
   if (c.type === "enter-tunnel")
@@ -211,6 +225,7 @@ export function validateCommand(
   if (c.type === "base-blast")
     return baseBlastAvailability(state, c.playerId, c.headquartersId);
   if (c.type === "set-rally") return validateRally(state, c);
+  if (c.type === "clear-rally") return validateClearRally(state, c);
   if (c.type === "build")
     return placementCheck(state, c.playerId, c.buildingKind, c.tileX, c.tileY);
   if (c.type === "cancel-build")
@@ -332,6 +347,7 @@ export function validateCommand(
       "escort",
       "harvest",
       "stop",
+      "hold-position",
       "patrol",
     ].includes(c.type as string)
   )
@@ -346,12 +362,17 @@ export function validateCommand(
   const units = c.entityIds.map((id) =>
     state.entities.find((e) => e.id === id),
   );
-  if (units.some((e) => !e || e.owner !== c.playerId || !isUnit(e)))
+  if (units.some((e) => !e || e.owner !== c.playerId || !canMove(e.kind)))
     return { ok: false, reason: "Orders require your own units." };
   if (units.some((e) => e?.tunnel))
     return {
       ok: false,
       reason: "Underground units automatically continue to the opposite exit.",
+    };
+  if (c.type === "hold-position" && !units.some((e) => e && canHoldPosition(e)))
+    return {
+      ok: false,
+      reason: "Select combat units (excluding UAVs) to hold position.",
     };
   if (
     c.type === "escort" &&

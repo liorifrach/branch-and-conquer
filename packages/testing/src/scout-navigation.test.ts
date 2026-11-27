@@ -148,7 +148,7 @@ describe("autonomous Scout navigation", () => {
     state.explored[0][20 * width + 16] = 0;
     const scout = scoutingUnit(state, 0, tileCenter(28, 20));
     const blocker = spawnEntity(state, "tank", 1, tileCenter(30, 20));
-    blocker.nextAttack = 1_000_000;
+    blocker.weapon!.nextAttack = 1_000_000;
 
     step(state);
     expect(scout.order).toEqual({ type: "move", destination: east });
@@ -174,7 +174,7 @@ describe("autonomous Scout navigation", () => {
     expect(scout.order).toEqual({ type: "move", destination });
     expect(state.explored[0][20 * state.map.width + 38]).toBe(0);
     step(state);
-    expect(scout.path.at(-1)).toEqual(destination);
+    expect(scout.movement?.path.at(-1)).toEqual(destination);
   });
 
   it("honors a direct stop order instead of restarting the automatic route", () => {
@@ -200,7 +200,7 @@ describe("autonomous Scout navigation", () => {
     state.explored[0].fill(1);
     const scout = spawnEntity(state, "scout", 0, tileCenter(28, 20));
     const enemy = spawnEntity(state, "tank", 1, tileCenter(29, 20));
-    enemy.nextAttack = 1_000_000;
+    enemy.weapon!.nextAttack = 1_000_000;
     expect(
       submitCommand(state, {
         type: "attack",

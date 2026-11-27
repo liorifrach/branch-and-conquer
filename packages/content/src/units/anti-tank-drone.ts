@@ -39,17 +39,12 @@ export const antiTankDroneDefinition: UnitDefinition = {
   category: "unit",
   layer: "air",
   armor: "light",
-  weapon: null,
   behavior: "intercept",
   health: 90,
   cost: 500,
   buildTicks: Math.ceil(tankDefinition.buildTicks / 2),
-  speed: 240,
+  movement: { speed: 240 },
   vision: 5000,
   radius: 180,
-  // Impact damage is calculated from the target’s maximum health.
-  damage: 0,
-  range: 180,
-  cooldown: 1,
   shield: 0,
 };

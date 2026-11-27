@@ -7,7 +7,12 @@ import {
   isSetUp,
   siegeStatus,
 } from "@bac/simulation";
-import { DEFINITIONS, cargoCapacity, OBSTACLE_CLEAR_TICKS } from "@bac/content";
+import {
+  DEFINITIONS,
+  cargoCapacity,
+  hasWeapon,
+  OBSTACLE_CLEAR_TICKS,
+} from "@bac/content";
 const SIEGE_LABELS = {
   firing: "Engaging enemy",
   "needs-spotter": "Holding fire · needs a spotter",
@@ -18,6 +23,8 @@ const SIEGE_LABELS = {
  * order also says why it is or is not firing.
  */
 export function describeOrder(entity: Entity, state?: GameState): string {
+  if (entity.owner === 0 && entity.ambush)
+    return "Ambush armed · holding position and fire";
   if (entity.order.type === "enter-garrison")
     return "Approaching strongpoint · collapse kills occupants";
   if (entity.order.type === "attack-garrison")
@@ -26,6 +33,10 @@ export function describeOrder(entity: Entity, state?: GameState): string {
       : "Attacking strongpoint shell";
   if (entity.tunnel)
     return "Underground · moves at 80% speed · fights en route · exits automatically";
+  // Pinned by an Attack Dog (#423): held in place, still firing.
+  const pinned = state ? (entity.pinnedUntil ?? 0) - state.tick : 0;
+  if (pinned > 0)
+    return `Pinned by an Attack Dog · ${Math.ceil(pinned / TICKS_PER_SECOND)}s · cannot move, still fires`;
   if (entity.order.type === "enter-tunnel")
     return "Approaching shared tunnel · travels to the opposite exit";
   if (entity.kind === "tunnel-entrance" && entity.construction === 0)
@@ -54,6 +65,8 @@ export function describeOrder(entity: Entity, state?: GameState): string {
       : "Guarding · fires at enemies in range";
   }
   if (entity.kind === "refinery") return "Active · accepts crystal deliveries";
+  if (entity.kind === "observation-tower")
+    return `Watching · reveals ${DEFINITIONS[entity.kind].vision / 1000} tiles around it`;
   if (entity.kind === "crystal-extractor") {
     const field = state && extractorField(state, entity);
     if (!field || field.amount <= 0)
@@ -103,6 +116,8 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     return entity.order.returning
       ? "Patrolling · returning"
       : "Patrolling · outbound";
+  if (entity.order.type === "hold-position")
+    return "Holding position · fires in range";
   if (entity.order.type === "move") return "Moving to destination";
   if (entity.order.type === "board-cable-car") return "Boarding the cable car";
   // A weapon that needs setting up (#253) says so while it cannot fire yet.
@@ -110,7 +125,7 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     return "Setting up · holds fire until set";
   if (DEFINITIONS[entity.kind].behavior === "intercept")
     return "Awaiting orders · Right-click an enemy Tank or infantry unit";
-  return DEFINITIONS[entity.kind].damage > 0
+  return hasWeapon(entity.kind)
     ? "Standing by · returns fire"
     : "Awaiting orders";
 }

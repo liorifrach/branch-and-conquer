@@ -14,12 +14,14 @@ import { drawTurret } from "./units/turret";
 import { drawSniperTower } from "./units/sniper-tower";
 import { drawWall } from "./units/wall";
 import { drawRefinery } from "./units/refinery";
+import { drawObservationTower } from "./units/observation-tower";
 import { drawCrystalExtractor } from "./units/crystal-extractor";
 import { drawMedic } from "./units/medic";
 import { drawArtillery } from "./units/artillery";
 import { drawStormBeacon } from "./units/storm-beacon";
 import { drawBulldozer } from "./units/bulldozer";
 import { drawRpgSoldier } from "./units/rpg-soldier";
+import { drawAttackDog } from "./units/attack-dog";
 import { drawFlakTruck } from "./units/flak-truck";
 import {
   drawIronDome,
@@ -199,6 +201,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     wreckSmoke: true,
     sideView: true,
   },
+  "attack-dog": {
+    draw: drawAttackDog,
+    textureSize: 64,
+    displaySize: 44,
+    selectionRadius: 17,
+    hitRadius: 450,
+    symbol: "◗",
+  },
   // Drawn from its baked sheet; the Sentinel drawing is the fallback.
   "machine-gunner": {
     draw: drawSoldier,
@@ -287,6 +297,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     symbol: "⌖",
     damageMarks: true,
     wreckSmoke: true,
+  },
+  "observation-tower": {
+    draw: drawObservationTower,
+    textureSize: 96,
+    displaySize: 70,
+    selectionRadius: 24,
+    hitRadius: 600,
+    symbol: "◉",
   },
   "crystal-extractor": {
     draw: drawCrystalExtractor,

@@ -228,7 +228,7 @@ test("the bundled original decodes intact and every weapon profile renders", asy
   expect(result.finite).toBe(true);
   expect(result.peak).toBeGreaterThan(0.01);
   const soundingKinds =
-    Object.values(DEFINITIONS).filter((definition) => definition.damage > 0)
+    Object.values(DEFINITIONS).filter((definition) => definition.weapon)
       .length + 1;
   expect(Object.keys(result.summaries)).toHaveLength(soundingKinds);
   for (const voice of Object.values(result.summaries)) {

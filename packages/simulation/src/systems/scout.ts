@@ -24,7 +24,7 @@ function tileIndex(point: Point, width: number): number {
 function remainingRouteDistance(entity: Entity, destination: Point): number {
   let previous: Point = entity;
   let remaining = 0;
-  for (const waypoint of entity.path) {
+  for (const waypoint of entity.movement?.path ?? []) {
     remaining += distance(previous, waypoint);
     previous = waypoint;
   }
