@@ -118,7 +118,7 @@ export {
   weaponDamage,
 } from "./research";
 export { scanActive, scanCheck, scanQueued, scanRemaining } from "./scan";
-export { shotDamage } from "./damage";
+export { armorArc, shotDamage, type ArmorArc } from "./damage";
 export {
   unitUpgradeBonus,
   unitUpgradeCheck,
