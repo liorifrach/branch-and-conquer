@@ -19,6 +19,13 @@ const STYLE: Record<
   vehicles: { color: 0xf0a24a, shape: "banner" },
 };
 
+/** A category's flag colour and shape, shared with the panel buttons. */
+export function rallyFlagStyle(
+  category: RallyFlag["category"],
+): Pick<RallyFlag, "color" | "shape"> {
+  return STYLE[category];
+}
+
 /** The flags of a headquarters: its default rally, then each set category. */
 export function rallyFlags(hq: Entity): RallyFlag[] {
   const flags: RallyFlag[] = [
