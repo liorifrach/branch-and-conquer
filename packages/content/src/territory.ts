@@ -94,6 +94,7 @@ const positive = (n: number) => Number.isSafeInteger(n) && n > 0;
 export const WORKER_BEHAVIORS: readonly string[] = [
   "harvest",
   "clear",
+  "bridge",
   "transport",
 ];
 

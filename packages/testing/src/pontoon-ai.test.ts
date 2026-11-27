@@ -10,7 +10,7 @@ import { findPontoonSite, planPontoons } from "@bac/computer-ai";
 
 function aiRiverState() {
   const state = createGame(88);
-  state.tick = 400;
+  state.tick = 1200;
   state.explored[1].fill(1);
   for (let y = 14; y <= 24; y++) {
     for (let x = 14; x <= 24; x++) {

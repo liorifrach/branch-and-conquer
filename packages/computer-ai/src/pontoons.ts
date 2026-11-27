@@ -65,7 +65,8 @@ export function planPontoons(
   creditsLeft: number,
   idleFighters: readonly Entity[],
 ): GameCommand[] {
-  if (seen.mode === "naval" || seen.tick < 200) return [];
+  if (seen.mode === "naval" || seen.tick < 1200 || seen.tick % 20 !== 0)
+    return [];
   if (playerPontoonCount(seen, playerId) >= MAX_ACTIVE_PONTOONS_PER_PLAYER)
     return [];
   const base = { playerId, tick: seen.tick };
@@ -74,11 +75,26 @@ export function planPontoons(
       e.owner === playerId && e.health > 0 && e.kind === "pontoon-bridgelayer",
   );
   const queued = hq.queue.some((q) => q.kind === "pontoon-bridgelayer");
+  const idleBuilder = builders.find((b) => b.order.type === "idle");
+  const unitCost = DEFINITIONS["pontoon-bridgelayer"].cost;
+  const canDeploy = Boolean(idleBuilder && creditsLeft >= PONTOON_COST);
+  const canProduce =
+    builders.length === 0 &&
+    !queued &&
+    hq.queue.length < 4 &&
+    creditsLeft >= unitCost + PONTOON_COST &&
+    seen.entities.filter(
+      (e) =>
+        e.owner === playerId &&
+        e.health > 0 &&
+        DEFINITIONS[e.kind].behavior === "combat",
+    ).length >= 4;
+  if (!canDeploy && !canProduce) return [];
+
   const site = findPontoonSite(seen, playerId, hq, enemy);
   if (!site) return [];
 
-  const idleBuilder = builders.find((b) => b.order.type === "idle");
-  if (idleBuilder && creditsLeft >= PONTOON_COST) {
+  if (canDeploy && idleBuilder) {
     const commands: GameCommand[] = [
       {
         ...base,
@@ -100,27 +116,12 @@ export function planPontoons(
     return commands;
   }
 
-  const unitCost = DEFINITIONS["pontoon-bridgelayer"].cost;
-  if (
-    builders.length === 0 &&
-    !queued &&
-    hq.queue.length < 4 &&
-    creditsLeft >= unitCost + PONTOON_COST &&
-    seen.entities.filter(
-      (e) =>
-        e.owner === playerId &&
-        e.health > 0 &&
-        DEFINITIONS[e.kind].behavior === "combat",
-    ).length >= 4
-  ) {
-    return [
-      {
-        ...base,
-        type: "produce",
-        headquartersId: hq.id,
-        kind: "pontoon-bridgelayer",
-      },
-    ];
-  }
-  return [];
+  return [
+    {
+      ...base,
+      type: "produce",
+      headquartersId: hq.id,
+      kind: "pontoon-bridgelayer",
+    },
+  ];
 }
