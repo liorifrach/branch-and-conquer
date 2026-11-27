@@ -167,6 +167,7 @@ export class ProductionPanel {
 
   private updateQueue(items: Production[], disabled: boolean): void {
     const queue = $("queue");
+    queue.classList.toggle("is-empty", !items.length);
     const ids = new Set(items.map((item) => item.id));
     for (const [id, row] of this.rows) {
       if (!ids.has(id)) {

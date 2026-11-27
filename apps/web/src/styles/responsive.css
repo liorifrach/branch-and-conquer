@@ -54,8 +54,9 @@
     margin-top: 10px;
   }
   .queue {
-    flex: 1 100 88px;
-    min-height: 48px;
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: 120px;
     margin-top: 6px;
   }
   .minimap {
@@ -237,8 +238,9 @@
     margin-top: 3px;
   }
   .queue {
-    flex: 1 100 54px;
-    min-height: 48px;
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: 78px;
     margin-top: 2px;
   }
   .queue-item {

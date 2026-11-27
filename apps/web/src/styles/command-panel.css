@@ -790,13 +790,15 @@
   color: #a6b89b;
 }
 .queue {
-  /* The queue's spare reservation gives way before the production grid, so
-     the grid keeps whole rows (cost and time visible); 48px always stays (#663). */
-  flex: 1 100 60px;
-  min-height: 48px;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 92px;
   margin-top: 4px;
   overflow-y: auto;
   scrollbar-width: thin;
+}
+.sidebar .queue.is-empty {
+  display: none;
 }
 .empty-queue {
   font-size: 10px;
