@@ -2,6 +2,7 @@ import { TICKS_PER_SECOND, type Entity, type GameState } from "@bac/shared";
 import {
   carriedCreditValue,
   constructionTotal,
+  isSetUp,
   siegeStatus,
 } from "@bac/simulation";
 import { DEFINITIONS, cargoCapacity, OBSTACLE_CLEAR_TICKS } from "@bac/content";
@@ -33,6 +34,10 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     return `Under construction · ${done}% · ${entity.kind === "tunnel-entrance" ? "protected from enemy attacks until both entrances finish" : "inactive until complete"}`;
   }
   if (entity.repair) return "Repairing · health restores over time";
+  if (entity.kind === "storm-beacon")
+    return (entity.charge ?? 0) > 0
+      ? `Charging the storm · ready in ${Math.ceil((entity.charge ?? 0) / TICKS_PER_SECOND)} s`
+      : "Storm ready · Call storm to strike anywhere";
   if (entity.kind === "wall") return "Passive barrier · blocks ground units";
   if (entity.uav) return describeUav(entity, state);
   const seats = DEFINITIONS[entity.kind].transport?.capacity;
@@ -87,6 +92,9 @@ export function describeOrder(entity: Entity, state?: GameState): string {
       : "Patrolling · outbound";
   if (entity.order.type === "move") return "Moving to destination";
   if (entity.order.type === "board-cable-car") return "Boarding the cable car";
+  // A weapon that needs setting up (#253) says so while it cannot fire yet.
+  if (state && DEFINITIONS[entity.kind].setupTicks && !isSetUp(state, entity))
+    return "Setting up · holds fire until set";
   if (DEFINITIONS[entity.kind].behavior === "intercept")
     return "Awaiting orders · Right-click an enemy Tank or infantry unit";
   return DEFINITIONS[entity.kind].damage > 0
