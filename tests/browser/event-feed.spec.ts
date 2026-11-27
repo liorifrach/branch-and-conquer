@@ -76,6 +76,28 @@ async function killEnemySentinel(page: Page, id: number): Promise<void> {
   }, id);
 }
 
+test("the live Events feed collapses by pointer and reopens by keyboard", async ({
+  page,
+}, info) => {
+  await start(page);
+  await page.locator("#produce-soldier").click();
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await advance(page, 120);
+
+  const summary = page.locator("#event-feed-heading");
+  const list = page.locator("#event-feed-list");
+  const event = list.locator('button[data-kind="unit-produced"]');
+  await expect(event).toBeVisible();
+  await summary.click();
+  await expect(summary).toBeVisible();
+  await expect(list).toBeHidden();
+  await page.screenshot({ path: info.outputPath("events-collapsed.png") });
+
+  await summary.press("Space");
+  await expect(event).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Resume/ })).toBeVisible();
+});
+
 test("a research line appears on the exact tick, and clicking it jumps the camera to the headquarters", async ({
   page,
 }) => {
