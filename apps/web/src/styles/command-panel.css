@@ -403,6 +403,13 @@
   gap: 8px;
   margin-bottom: 6px;
 }
+.production-heading-actions {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
 .batch-toggle {
   display: inline-flex;
   border: 1px solid #455c54;
