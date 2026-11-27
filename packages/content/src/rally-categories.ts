@@ -12,7 +12,7 @@ export const RALLY_CATEGORIES: readonly RallyCategory[] = [
  * soldiers the infantry one, ground combat vehicles (Tank, Artillery, Flak
  * Truck) the vehicles one. Aircraft, the UAV and interceptors fly to the
  * default rally, and units the headquarters never sends to a rally point
- * (Harvesters, the Bulldozer, the Troop Transport, ships) and buildings
+ * (Harvesters, the Bulldozer, the Troop Transport, the Scout, ships) and buildings
  * have none.
  *
  * The Attack Dog (#423) is bought on the Infantry tab and runs with the foot
@@ -21,7 +21,12 @@ export const RALLY_CATEGORIES: readonly RallyCategory[] = [
  */
 export function rallyCategoryOf(kind: EntityKind): RallyCategory | null {
   const def = DEFINITIONS[kind];
-  if (def.category !== "unit" || def.layer === "air" || def.domain === "water")
+  if (
+    def.category !== "unit" ||
+    def.behavior === "scout" ||
+    def.layer === "air" ||
+    def.domain === "water"
+  )
     return null;
   if (isInfantry(kind) || kind === "attack-dog") return "infantry";
   return def.behavior === "combat" ? "vehicles" : null;

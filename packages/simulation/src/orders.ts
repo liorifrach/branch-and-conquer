@@ -10,6 +10,7 @@ export function setOrder(
 ): void {
   delete entity.ambush;
   entity.order = order;
+  delete entity.scoutNavigation;
   delete entity.passageMove;
   if (entity.movement) {
     entity.movement.path = [];
