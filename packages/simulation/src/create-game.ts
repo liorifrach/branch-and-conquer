@@ -22,6 +22,7 @@ import {
 import { spawnEntity } from "./entities";
 import { revealVision, unexplored } from "./systems/vision";
 import { startTerritory } from "./systems/territory";
+import { createGarrisons } from "./garrisons/state";
 
 /**
  * A new match on the chosen battlefield. In Survival (issue #230) red keeps
@@ -83,6 +84,7 @@ export function createGame(
     mines: [],
     trenches: [],
     airstrikes: [],
+    storms: [],
     wrecks: [],
     tunnels: [],
     drones: [],
@@ -119,6 +121,7 @@ export function createGame(
       );
   }
   state.territory = startTerritory(state);
+  state.garrisons = createGarrisons(state);
   revealVision(state);
   return state;
 }

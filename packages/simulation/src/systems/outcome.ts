@@ -7,6 +7,7 @@ import { startCrash } from "./crashes";
 import { carriedCreditValue } from "./harvesting";
 import { survivedAllWaves } from "./survival";
 import { releaseWreckage } from "./passengers";
+import { laboratoryOutcome } from "../laboratory";
 export function resolveOutcome(state: GameState): void {
   const destroyed = state.entities.filter((e) => e.health <= 0);
   for (const entity of destroyed) {
@@ -32,6 +33,12 @@ export function resolveOutcome(state: GameState): void {
   state.map.deposits = state.map.deposits.filter(
     (d) => !d.salvage || d.amount > 0,
   );
+  // A laboratory has no headquarters: its squads decide the fight (#629).
+  if (state.mode === "laboratory") {
+    state.outcome = laboratoryOutcome(state);
+    if (state.outcome !== "playing") state.commands = [];
+    return;
+  }
   const blue = !!headquarters(state, 0),
     red = !!headquarters(state, 1);
   if (!blue || !red) {

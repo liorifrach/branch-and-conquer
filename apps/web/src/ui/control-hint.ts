@@ -1,3 +1,4 @@
+import { targetingScatteredAirstrike } from "../input/airstrike";
 import type { ConstructibleKind, Entity } from "@bac/shared";
 import { DEFINITIONS, hasWeapon, isHarvester } from "@bac/content";
 import { canRideCableCar, isUnit } from "@bac/simulation";
@@ -44,6 +45,8 @@ function nextAction(
     return "Underground troops fight en route and exit automatically.";
   if (selected.length === 1 && selected[0]?.kind === "tunnel-entrance")
     return "Right-click this entrance with Sentinels or Medics to travel. The enemy can use it too. E enables an attack on an enemy entrance.";
+  if (targetingScatteredAirstrike())
+    return "Mark three tiles, then confirm the strike. Esc cancels.";
   if (airstrike) return "Click the center of the airstrike. Esc cancels.";
   if (targetingDrone())
     return "Click explored ground to target the strike drone. Esc cancels.";
@@ -56,7 +59,9 @@ function nextAction(
   if (placement)
     return placement === "refinery"
       ? "Click explored ground near active crystals to build. Esc cancels."
-      : "Click open ground near headquarters to build. Esc cancels.";
+      : placement === "crystal-extractor"
+        ? "Click a site next to a free crystal field to build. Esc cancels."
+        : "Click open ground near headquarters to build. Esc cancels.";
   if (targetingClearObstacle())
     return "Click a rock obstacle to clear it. Esc cancels.";
   if (view.patrolMode)

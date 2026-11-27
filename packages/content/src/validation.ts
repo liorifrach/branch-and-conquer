@@ -68,9 +68,11 @@ export function validateDefinitions(
         "harvest",
         "stationary",
         "defense",
+        "beacon",
         "clear",
         "intercept",
         "transport",
+        "extract",
       ].includes(definition.behavior)
     )
       throw new Error(`Invalid ${kind} definition`);
@@ -90,6 +92,13 @@ export function validateDefinitions(
         definition.buildTicks <= 0)
     )
       throw new Error(`Invalid ${kind} defense`);
+    if (
+      definition.behavior === "beacon" &&
+      (definition.category !== "building" ||
+        weapon !== undefined ||
+        definition.buildTicks <= 0)
+    )
+      throw new Error(`Invalid ${kind} beacon`);
     if (
       (definition.behavior === "combat" && !weapon) ||
       (weapon !== undefined &&
@@ -181,6 +190,22 @@ export function validateDefinitions(
         !positiveInteger(definition.transport.capacity))
     )
       throw new Error(`Invalid ${kind}.transport`);
+    // A Crystal Extractor's rules (#350): only an extractor mines by
+    // itself, a whole load at whole intervals, from a building.
+    if (
+      (definition.behavior === "extract") !==
+      (definition.extractor !== undefined)
+    )
+      throw new Error(`Invalid ${kind}.extractor`);
+    if (
+      definition.extractor !== undefined &&
+      (definition.category !== "building" ||
+        weapon !== undefined ||
+        !positiveInteger(definition.extractor.amount) ||
+        !positiveInteger(definition.extractor.intervalTicks) ||
+        !positiveInteger(definition.extractor.rangeTiles))
+    )
+      throw new Error(`Invalid ${kind}.extractor`);
     const load = definition.munitions;
     if (
       load !== undefined &&
@@ -208,6 +233,15 @@ export function validateDefinitions(
         `Invalid ${kind}.vision: must see any unit its weapon can reach`,
       );
     validateCargo(kind, definition);
+    if (
+      definition.setupTicks !== undefined &&
+      (!Number.isSafeInteger(definition.setupTicks) ||
+        definition.setupTicks < 1 ||
+        !weapon)
+    )
+      throw new Error(
+        `Invalid ${kind}.setupTicks: expected a positive integer on a weapon`,
+      );
   }
 }
 

@@ -70,6 +70,7 @@ export {
 export * from "./rules";
 export { harvestPrice } from "./harvester-price";
 export * from "./airstrikes";
+export * from "./storm";
 export * from "./weather";
 export * from "./scan";
 export * from "./base-blast";
@@ -84,6 +85,8 @@ export * from "./upgrades";
 export * from "./unit-upgrades";
 export * from "./damage";
 export * from "./survival";
+export * from "./laboratory";
 export * from "./supply-drops";
 export * from "./openings";
 export * from "./territory";
+export * from "./garrisons";

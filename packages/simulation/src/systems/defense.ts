@@ -3,6 +3,7 @@ import type { Entity, GameState } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
 import { fireShot, inRange, nearestEnemy } from "./combat";
 import { effectiveAttackRange } from "../topography";
+import { attackGarrison, nearestEnemyGarrison } from "../garrisons/combat";
 
 /**
  * Stationary defenses: inactive while under construction, then fire at the
@@ -21,8 +22,12 @@ export function updateDefense(
   const weaponState = building.weapon;
   if (!weapon || !weaponState) return;
   const target = nearestEnemy(state, building, weapon.range);
+  if (!target) {
+    const shell = nearestEnemyGarrison(state, building, weapon.range);
+    if (shell) attackGarrison(state, building, shell, observer);
+    return;
+  }
   if (
-    !target ||
     !inRange(
       building,
       target,

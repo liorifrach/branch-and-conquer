@@ -15,6 +15,7 @@ export function setOrder(
     entity.movement.pathGoal = "";
     entity.movement.blockedTicks = 0;
   }
+  delete entity.crowdStall;
   entity.clearProgress = 0;
   delete entity.guardPost;
   if (clearWaypoints) entity.waypoints = [];

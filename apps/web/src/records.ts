@@ -85,7 +85,7 @@ function recordContentHash(): number {
   // Same gameplay values before/after the movement and weapon migration.
   // Continue hashing the map suffix from the old seed so existing records
   // stay comparable, including different random-map generator versions.
-  contentHash = hash === 0xc6a8b577 ? 0x4ee073dd : hash;
+  contentHash = hash === 0xc8481063 ? 0xa5000172 : hash;
   return contentHash;
 }
 
@@ -165,7 +165,8 @@ export function recordOf(state: GameState): MatchRecord | undefined {
   if (
     state.outcome === "playing" ||
     state.mode === "survival" ||
-    state.mode === "naval"
+    state.mode === "naval" ||
+    state.mode === "laboratory"
   )
     return undefined;
   const side = ({ gathered, produced, lost }: SideRecord) => ({

@@ -99,17 +99,20 @@ export function rulesFingerprint(): string {
 }
 
 /**
- * The capability migration changed the JSON layout of the same 24 unit
+ * The capability migration changed the JSON layout of the same 27 unit
  * definitions. Only this exact before/after rules pair can share old slots.
  * Changes to balance, maps or the roster still invalidate the slot.
  */
 export function savedRulesMatch(saved: string, current: string): boolean {
-  return saved === current || (saved === "bcf6b9cd" && current === "c2e09adf");
+  return saved === current || (saved === "0a9d0c0c" && current === "413a7097");
 }
 
 /** Whether a match in this state can be saved at all. */
 export function canSave(state: GameState, practice: boolean): boolean {
-  return !practice && state.outcome === "playing";
+  // A laboratory fight is rerun from its setup, not saved (#629).
+  return (
+    !practice && state.outcome === "playing" && state.mode !== "laboratory"
+  );
 }
 
 /**

@@ -9,6 +9,17 @@ export interface CommandBase {
 }
 
 export type GameCommand =
+  | (CommandBase & {
+      type: "enter-garrison";
+      entityIds: number[];
+      garrisonId: number;
+    })
+  | (CommandBase & {
+      type: "attack-garrison";
+      entityIds: number[];
+      garrisonId: number;
+    })
+  | (CommandBase & { type: "exit-garrison"; garrisonId: number })
   | (CommandBase & { type: "build-tunnel"; start: TunnelTile; end: TunnelTile })
   | (CommandBase & {
       type: "enter-tunnel";
@@ -32,6 +43,17 @@ export type GameCommand =
   | (CommandBase & {
       type: "airstrike";
       headquartersId: number;
+      tileX: number;
+      tileY: number;
+    })
+  | (CommandBase & {
+      type: "scattered-airstrike";
+      headquartersId: number;
+      targets: { tileX: number; tileY: number }[];
+    })
+  | (CommandBase & {
+      type: "storm-strike";
+      beaconId: number;
       tileX: number;
       tileY: number;
     })
