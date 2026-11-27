@@ -200,7 +200,8 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 450,
     symbol: "◗",
   },
-  // The Engineer (#142), drawn like a Sentinel until it has its own art.
+  // The Engineer (#142): drawn from its baked sheet, the Sentinel drawing
+  // is the fallback.
   engineer: {
     draw: drawSoldier,
     textureSize: 64,
