@@ -28,7 +28,8 @@ export type EntityKind =
   | "refinery"
   | "storm-beacon"
   | "uav"
-  | "troop-transport";
+  | "troop-transport"
+  | "crystal-extractor";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind =
@@ -40,7 +41,8 @@ export type BuildingKind =
   | "iron-dome"
   | "tunnel-entrance"
   | "refinery"
-  | "storm-beacon";
+  | "storm-beacon"
+  | "crystal-extractor";
 
 /** Mobile kinds produced at a headquarters or a port (see `producer`). */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;
@@ -72,6 +74,17 @@ export type WeaponClass = "rifle" | "cannon" | "explosive";
 /** How a piece's armor reduces or amplifies incoming shots. */
 export type ArmorClass = "light" | "heavy" | "structure";
 
+export interface MovementCapability {
+  speed: number;
+}
+
+export interface WeaponCapability {
+  class: WeaponClass;
+  damage: number;
+  range: number;
+  cooldown: number;
+}
+
 export interface UnitDefinition {
   name: string;
   description: string;
@@ -88,15 +101,14 @@ export interface UnitDefinition {
     | "beacon"
     | "clear"
     | "intercept"
-    | "transport";
+    | "transport"
+    | "extract";
   health: number;
   cost: number;
   buildTicks: number;
-  speed: number;
+  movement?: MovementCapability;
   radius: number;
-  damage: number;
-  range: number;
-  cooldown: number;
+  weapon?: WeaponCapability;
   /**
    * How far this entity reveals the battlefield for its owner, in world
    * units. At least its weapon range, so it never needs to shoot at
@@ -125,6 +137,12 @@ export interface UnitDefinition {
    * may set it.
    */
   transport?: { capacity: number };
+  /**
+   * A stationary extractor (#350): once built it takes `amount` crystals
+   * every `intervalTicks` from the crystal field it claimed, which lies
+   * within `rangeTiles` of its tile. Only the extract behavior sets it.
+   */
+  extractor?: { amount: number; intervalTicks: number; rangeTiles: number };
   /**
    * A limited load (#589): `load` shots, then the unit flies home to its
    * headquarters and rearms there for `rearmTicks` before it can fire again.
@@ -190,8 +208,6 @@ export interface UnitDefinition {
   setupTicks?: number;
   /** Armor class that scales incoming shots. */
   armor: ArmorClass;
-  /** Weapon class of each shot. Pieces without a conventional shot use null. */
-  weapon: WeaponClass | null;
 }
 
 export interface QueuedOrder {
@@ -201,6 +217,8 @@ export interface QueuedOrder {
 
 export type Order =
   | { type: "idle" }
+  | { type: "enter-garrison"; garrisonId: number }
+  | { type: "attack-garrison"; garrisonId: number }
   | { type: "enter-tunnel"; entranceId: number }
   | { type: "board-transport"; transportId: number }
   | { type: "move" | "attack-move"; destination: Point }
@@ -275,9 +293,8 @@ export interface Entity extends Point {
   order: Order;
   waypoints?: QueuedOrder[];
   passageMove?: PassageMove;
-  path: Point[];
-  pathGoal: string;
-  blockedTicks: number;
+  movement?: { path: Point[]; pathGoal: string; blockedTicks: number };
+  weapon?: { nextAttack: number };
   /**
    * Re-plans around units within the crowd settling distance of the current
    * move or attack-move order's destination that brought the unit no closer
@@ -285,7 +302,6 @@ export interface Entity extends Point {
    * Omitted until the first such re-plan, including in older snapshots.
    */
   crowdStall?: { replans: number; closest: number };
-  nextAttack: number;
   /**
    * The tick the unit last moved, kept only for kinds with `setupTicks`: its
    * weapon fires once `setupTicks` have passed since then.
@@ -331,6 +347,11 @@ export interface Entity extends Point {
    * Present only on a transport, once it has carried someone.
    */
   passengers?: Entity[];
+  /**
+   * The crystal field a Crystal Extractor claimed when it was placed (#350).
+   * No other extractor may claim it while this one stands.
+   */
+  extractsDepositId?: number;
   camouflagedUntil: number;
   /** Ticks this Sentinel has stood idle beside a forest, gathering camouflage. */
   camouflageProgress: number;

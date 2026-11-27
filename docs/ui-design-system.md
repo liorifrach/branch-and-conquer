@@ -54,7 +54,7 @@ Prefer existing CSS custom properties from `:root` in `apps/web/src/styles/base.
 - Two-column desktop card (`.start-card-wide`, `width: min(760px, 92vw)`):
   - Full brand lockup (`startScreenBrand()`) + `Take the field.` header.
   - **Left column:** 3-step mission briefing, Difficulty selector, Battlefield selector.
-  - **Right column:** Primary `Start skirmish ↗` CTA, mode actions (`Naval Warfare`, `Survival`, `Tutorial`), and a compact 2×2 utility grid (`Settings`, `How to play`, `Almanac`, `Full screen`).
+  - **Right column:** Primary `Start skirmish ↗` CTA, mode actions (`Naval Warfare`, `Survival`, `Combat laboratory`, `Tutorial`), and a compact 2×2 utility grid (`Settings`, `How to play`, `Almanac`, `Full screen`).
 - Fits without scrolling at `1366×768` and `1920×1080`; very small viewports may scroll rather than clipping controls.
 
 ### Command Panel (`.sidebar`, `apps/web/src/styles/command-panel.css`)
@@ -97,6 +97,8 @@ Before creating new markup or CSS, reuse these existing building blocks:
 - `apps/web/src/styles/header.css` — `.topbar-telemetry`, `.small-button`, `.icon-button`.
 
 If a new component is required, build it using the tokens in `apps/web/src/styles/base.css` and document it here.
+
+- `apps/web/src/ui/laboratory.ts` + `styles/laboratory.css` — combat laboratory squad picker: a `<dialog>` with two recessed `.laboratory-side` columns (blue/red), removable `.laboratory-squad` chips and `.small-button` add buttons with `--gold-cost` prices; single primary `Fight` CTA.
 
 ## 7. Verification & Visual Review
 

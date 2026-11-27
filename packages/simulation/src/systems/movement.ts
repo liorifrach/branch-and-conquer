@@ -55,7 +55,8 @@ export function passesThrough(mover: Entity, other: Entity): boolean {
   )
     return false;
   return (
-    isHarvester(other.kind) || mover.blockedTicks >= HARVESTER_UNSTICK_TICKS
+    isHarvester(other.kind) ||
+    (mover.movement?.blockedTicks ?? 0) >= HARVESTER_UNSTICK_TICKS
   );
 }
 
@@ -139,7 +140,7 @@ function crowdExit(
 function stepBlocked(state: GameState, entity: Entity, target: Point): boolean {
   const length = distance(entity, target);
   if (length === 0) return false;
-  const speed = Math.min(DEFINITIONS[entity.kind].speed, length);
+  const speed = Math.min(DEFINITIONS[entity.kind].movement?.speed ?? 0, length);
   const x = entity.x + Math.round(((target.x - entity.x) / length) * speed);
   const y = entity.y + Math.round(((target.y - entity.y) / length) * speed);
   const domain = domainOf(entity.kind);
@@ -239,7 +240,7 @@ export function walkingPast(
   targetId: number,
 ): boolean {
   return (
-    entity.pathGoal.endsWith(passingTag(targetId)) &&
+    entity.movement?.pathGoal.endsWith(passingTag(targetId)) === true &&
     (state.tick + entity.id) % REPLAN_TICKS !== 0
   );
 }
@@ -263,8 +264,11 @@ function navigate(
   state: GameState,
   entity: Entity,
   goal: MovementGoal,
-  speedLimit = DEFINITIONS[entity.kind].speed,
+  speedLimit?: number,
 ): MovementResult {
+  const movement = DEFINITIONS[entity.kind].movement;
+  const route = entity.movement;
+  if (!movement || !route) return "unreachable";
   const accepts =
     goal.kind === "area"
       ? goal.accepts
@@ -276,15 +280,15 @@ function navigate(
     const destination =
       goal.kind === "point" ? goal.destination : goal.preferredApproach;
     if (accepts(entity) || (destination && fly(state, entity, destination))) {
-      entity.path = [];
-      entity.pathGoal = "";
+      route.path = [];
+      route.pathGoal = "";
       return "arrived";
     }
     return destination ? "moving" : "unreachable";
   }
   if (accepts(entity)) {
-    entity.path = [];
-    entity.pathGoal = "";
+    route.path = [];
+    route.pathGoal = "";
     return "arrived";
   }
   const domain = domainOf(entity.kind);
@@ -293,23 +297,23 @@ function navigate(
       ? goal.key
       : `${Math.floor(goal.destination.x / TILE)},${Math.floor(goal.destination.y / TILE)}` +
         (goal.passing === undefined ? "" : passingTag(goal.passing));
-  const last = entity.path.at(-1);
+  const last = route.path.at(-1);
   // Keep pursuing moving goals, but stagger retries for disconnected areas.
   if (
     goal.kind === "area" &&
     !last &&
-    entity.pathGoal === key &&
+    route.pathGoal === key &&
     (state.tick + entity.id) % REPLAN_TICKS !== 0
   )
     return "unreachable";
 
   if (
-    entity.pathGoal !== key ||
+    route.pathGoal !== key ||
     !last ||
     (goal.kind === "area" && !accepts(last)) ||
-    entity.blockedTicks >= REPLAN_TICKS
+    route.blockedTicks >= REPLAN_TICKS
   ) {
-    const crowded = entity.blockedTicks >= REPLAN_TICKS;
+    const crowded = route.blockedTicks >= REPLAN_TICKS;
     const remaining =
       goal.kind === "point" ? distance(entity, goal.destination) : Infinity;
     if (
@@ -371,17 +375,17 @@ function navigate(
         path = around;
       }
     }
-    entity.path = path;
-    entity.pathGoal = key;
-    entity.blockedTicks = 0;
+    route.path = path;
+    route.pathGoal = key;
+    route.blockedTicks = 0;
   }
-  let target = entity.path[0];
+  let target = route.path[0];
   if (!target) return "unreachable";
   const curTileX = Math.floor(entity.x / TILE);
   const curTileY = Math.floor(entity.y / TILE);
   if (
     goal.kind === "point" &&
-    entity.path.length === 1 &&
+    route.path.length === 1 &&
     canStand(
       state,
       domain,
@@ -403,6 +407,7 @@ function navigate(
   const tileX = Math.floor(entity.x / TILE);
   const tileY = Math.floor(entity.y / TILE);
   const tile = state.map.terrain[tileY * state.map.width + tileX] ?? 0;
+  const baseSpeed = speedLimit ?? movement.speed;
   // Terrain and rain (content/src/weather.ts) both slow ground units only;
   // ships and flyers ignore them. Both percentages apply to the speed limit
   // (a group's shared pace through a passage, or the unit's own speed), and
@@ -413,10 +418,10 @@ function navigate(
       ? Math.max(
           1,
           Math.round(
-            (speedLimit * terrainSpeedPercent(tile) * rainPercent) / 10000,
+            (baseSpeed * terrainSpeedPercent(tile) * rainPercent) / 10000,
           ),
         )
-      : speedLimit;
+      : baseSpeed;
   const stepSpeed =
     domain === "water"
       ? terrainSpeed
@@ -462,12 +467,12 @@ function navigate(
     // Clear of the units it slipped through: walk around them again.
     if (
       isHarvester(entity.kind) &&
-      entity.blockedTicks >= HARVESTER_UNSTICK_TICKS &&
+      route.blockedTicks >= HARVESTER_UNSTICK_TICKS &&
       !state.entities.some(
         (e) => !isHarvester(e.kind) && overlaps(chosen!.x, chosen!.y, e),
       )
     )
-      entity.blockedTicks = 0;
+      route.blockedTicks = 0;
   } else {
     // Deterministic sidesteps and backoff let head-on traffic yield without
     // physics timing. The side tried first alternates with the unit's place
@@ -491,7 +496,7 @@ function navigate(
         break;
       }
     }
-    entity.blockedTicks++;
+    route.blockedTicks++;
     // #183: another unit already stands on the destination and an idle unit
     // blocks the way, so settle here instead of stepping back and forth
     // forever. Both checks use `blocks`, the same rule as the step itself,
@@ -510,7 +515,7 @@ function navigate(
     if (
       goal.kind === "point" &&
       goal.settleInCrowd &&
-      entity.blockedTicks >= REPLAN_TICKS &&
+      route.blockedTicks >= REPLAN_TICKS &&
       standable(step.x, step.y)
     ) {
       const remaining = distance(entity, goal.destination);
@@ -527,8 +532,8 @@ function navigate(
         (entity.crowdStall?.replans ?? 0) >= WALLED_IN_REPLANS &&
         state.entities.some((e) => blocks(step.x, step.y, e));
       if (occupiedArrival || stalledArrival) {
-        entity.path = [];
-        entity.pathGoal = "";
+        route.path = [];
+        route.pathGoal = "";
         return "arrived";
       }
     }
@@ -540,15 +545,15 @@ function navigate(
     if (DEFINITIONS[entity.kind].setupTicks) entity.movedAt = state.tick;
   }
   if (accepts(entity)) {
-    entity.path = [];
-    entity.pathGoal = "";
+    route.path = [];
+    route.pathGoal = "";
     return "arrived";
   }
   // An area route must enter the actual action range at its final waypoint.
   if (
-    (goal.kind === "point" || entity.path.length > 1) &&
+    (goal.kind === "point" || route.path.length > 1) &&
     distance(entity, target) < ARRIVAL_DISTANCE
   )
-    entity.path.shift();
+    route.path.shift();
   return direct ? "moving" : "blocked";
 }
