@@ -24,6 +24,8 @@ export type EntityKind =
   | "flak-truck"
   | "port"
   | "gunboat"
+  | "jet-ski"
+  | "warship"
   | "machine-gunner"
   | "iron-dome"
   | "refinery"
