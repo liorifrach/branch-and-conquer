@@ -254,10 +254,20 @@ export function observe(
     trenches: state.trenches.filter(
       (t) => t.owner === player || isExplored(view, player, t.tileX, t.tileY),
     ),
+    ...(state.pontoons
+      ? {
+          pontoons: state.pontoons.filter(
+            (p) =>
+              p.owner === player ||
+              p.tiles.some((t) => isExplored(view, player, t.tileX, t.tileY)),
+          ),
+        }
+      : {}),
     commands: state.commands.filter((c) => c.playerId === player),
     events: state.events.flatMap((e) => {
       if (e.owner === player) return [e];
-      if (e.type === "ambush-triggered") return [];
+      if (e.type === "ambush-triggered" || e.type === "pontoon-blocked")
+        return [];
       if (concealed(e)) return [];
       // Which unit the other side healed is kept only while the player can
       // observe that unit, as for a remembered attacker, so no hidden unit's
