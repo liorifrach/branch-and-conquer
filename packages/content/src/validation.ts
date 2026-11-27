@@ -202,6 +202,15 @@ export function validateDefinitions(
         !positiveInteger(definition.pin.immunityTicks))
     )
       throw new Error(`Invalid ${kind}.pin`);
+    // A construction sight (#351) only on a building, shorter than its
+    // finished sight.
+    if (
+      definition.constructionVision !== undefined &&
+      (definition.category !== "building" ||
+        !positiveInteger(definition.constructionVision) ||
+        definition.constructionVision >= definition.vision)
+    )
+      throw new Error(`Invalid ${kind}.constructionVision`);
     // A Crystal Extractor's rules (#350): only an extractor mines by
     // itself, a whole load at whole intervals, from a building.
     if (

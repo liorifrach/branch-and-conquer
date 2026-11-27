@@ -18,6 +18,7 @@ import { turretDefinition } from "./turret";
 import { sniperTowerDefinition } from "./sniper-tower";
 import { wallDefinition } from "./wall";
 import { refineryDefinition } from "./refinery";
+import { observationTowerDefinition } from "./observation-tower";
 import { crystalExtractorDefinition } from "./crystal-extractor";
 import { medicDefinition } from "./medic";
 import { stormBeaconDefinition } from "./storm-beacon";
@@ -62,6 +63,7 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   port: portDefinition,
   gunboat: gunboatDefinition,
   "attack-dog": attackDogDefinition,
+  "observation-tower": observationTowerDefinition,
   "crystal-extractor": crystalExtractorDefinition,
 };
 

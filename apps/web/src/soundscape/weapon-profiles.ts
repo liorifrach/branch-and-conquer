@@ -61,6 +61,7 @@ export const WEAPON_PROFILES: Readonly<
   refinery: null,
   "storm-beacon": null,
   "crystal-extractor": null,
+  "observation-tower": null,
   "tunnel-entrance": null,
   "anti-tank-drone": null,
   wall: null,

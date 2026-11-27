@@ -30,6 +30,7 @@ export type EntityKind =
   | "uav"
   | "troop-transport"
   | "attack-dog"
+  | "observation-tower"
   | "crystal-extractor";
 
 /** Stationary kinds that occupy tiles and block movement. */
@@ -43,6 +44,7 @@ export type BuildingKind =
   | "tunnel-entrance"
   | "refinery"
   | "storm-beacon"
+  | "observation-tower"
   | "crystal-extractor";
 
 /** Mobile kinds produced at a headquarters or a port (see `producer`). */
@@ -150,6 +152,12 @@ export interface UnitDefinition {
    * `immunityTicks`.
    */
   pin?: { ticks: number; immunityTicks: number };
+  /**
+   * A building's sight while under construction (#351), when it differs
+   * from `vision`: the Observation Tower sees its wide circle only once
+   * finished.
+   */
+  constructionVision?: number;
   /**
    * A stationary extractor (#350): once built it takes `amount` crystals
    * every `intervalTicks` from the crystal field it claimed, which lies

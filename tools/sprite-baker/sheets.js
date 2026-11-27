@@ -286,6 +286,24 @@ export const SHEETS = {
       size: 1,
     }),
   },
+  // The Observation Tower (#351): a watchtower built in code, one view.
+  "observation-tower": {
+    frame: 160,
+    half: 0.95,
+    lookAt: 0.6,
+    teams: true,
+    paint: "Watch_Paint",
+    ring: 0,
+    shadow: 34,
+    frames: [
+      {
+        procedural: "observation-tower",
+        fit: "footprint",
+        size: 0.75,
+        yaw: 0.6,
+      },
+    ],
+  },
   // The Crystal Extractor (#350): a drilling rig built in code, one view.
   "crystal-extractor": {
     frame: 128,

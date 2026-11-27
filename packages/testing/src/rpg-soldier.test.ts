@@ -345,6 +345,7 @@ describe("RPG soldier", () => {
       bulldozer: { auto: true, ordered: true },
       gunboat: { auto: true, ordered: true },
       refinery: { auto: false, ordered: true },
+      "observation-tower": { auto: false, ordered: true },
       "crystal-extractor": { auto: false, ordered: true },
       port: { auto: false, ordered: true },
       wall: { auto: false, ordered: true },

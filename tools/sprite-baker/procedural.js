@@ -1570,6 +1570,75 @@ export function buildTroopTransport() {
 }
 
 /**
+ * The Observation Tower (#351): a tall, slim lattice watchtower on a
+ * concrete pad, an enclosed lookout cabin with dark windows and a lens on a
+ * mount, under a pitched roof in team paint. No guns.
+ */
+export function buildObservationTower() {
+  const paint = material("Watch_Paint", 0x4a7d9a, { roughness: 0.5 });
+  const steel = material("Watch_Steel", 0x6b7478, {
+    roughness: 0.45,
+    metalness: 0.5,
+  });
+  const dark = material("Watch_Dark", 0x2b3235, { roughness: 0.7 });
+  const concrete = material("Watch_Concrete", 0x8d8a80, { roughness: 0.9 });
+  const glass = material("Watch_Glass", 0x1b2628, {
+    roughness: 0.1,
+    metalness: 0.3,
+  });
+  const lens = material("Watch_Lens", 0xbfe7ff, {
+    roughness: 0.05,
+    emissive: 0x2a5d7a,
+  });
+  const tower = new THREE.Group();
+  const add = (mesh, x = 0, y = 0, z = 0) => {
+    mesh.position.set(x, y, z);
+    tower.add(mesh);
+    return mesh;
+  };
+  const box = (w, h, d, mat, x, y, z) =>
+    add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat), x, y, z);
+  box(0.62, 0.05, 0.62, concrete, 0, 0.025, 0);
+  // Four splayed legs and three rings of braces.
+  for (const [sx, sz] of [
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+  ]) {
+    const leg = box(0.035, 1.0, 0.035, steel, sx * 0.17, 0.52, sz * 0.17);
+    leg.rotation.z = sx * -0.09;
+    leg.rotation.x = sz * 0.09;
+  }
+  for (const [y, half] of [
+    [0.25, 0.21],
+    [0.55, 0.17],
+    [0.85, 0.13],
+  ])
+    for (const side of [-1, 1]) {
+      box(half * 2, 0.02, 0.02, dark, 0, y, side * half);
+      box(0.02, 0.02, half * 2, dark, side * half, y, 0);
+    }
+  // Lookout cabin with a window band and a lens facing out.
+  box(0.36, 0.2, 0.36, steel, 0, 1.12, 0);
+  box(0.37, 0.07, 0.37, glass, 0, 1.15, 0);
+  add(
+    new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.08, 14), lens),
+    0,
+    1.15,
+    0.2,
+  ).rotation.x = Math.PI / 2;
+  // Pitched roof in team paint.
+  const roof = add(
+    new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.18, 4), paint),
+    0,
+    1.31,
+    0,
+  );
+  roof.rotation.y = Math.PI / 4;
+  return tower;
+}
+/**
  * The Crystal Extractor (#350): a squat drilling rig on a team-painted base
  * plate, a steel housing, a lattice derrick with its drill bit down, and a
  * hopper heaped with green crystals. About one tile wide.
@@ -1705,6 +1774,7 @@ export const PROCEDURAL = {
   "sniper-tower": buildSniperTower,
   uav: buildUav,
   "troop-transport": buildTroopTransport,
+  "observation-tower": buildObservationTower,
   "crystal-extractor": buildCrystalExtractor,
   "attack-dog": buildAttackDog,
   "pine-0": () => buildConifer(101, 1.38, 0.52),
