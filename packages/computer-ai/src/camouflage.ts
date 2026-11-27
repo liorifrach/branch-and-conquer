@@ -16,6 +16,7 @@ import {
   camouflageAvailable,
   canTarget,
   distance,
+  effectiveAttackRange,
   findPath,
   isCamouflaged,
   isSentinel,
@@ -187,9 +188,11 @@ export function planCamouflageGathering(
  * Spending (#600): at most one charge per decision, on up to
  * CAMOUFLAGE_UNITS_PER_USE attacking Sentinels (an attack-move or a raid's
  * attack) not already hidden, nearest the enemy first. Only on the way
- * in: the edge of the nearest seen enemy it can shoot is beyond its weapon
- * range but within CAMOUFLAGE_APPROACH of it, and no seen enemy unit is within
- * CAMOUFLAGE_REVEAL_DISTANCE, which would reveal it at once. Defenders at home never spend.
+ * in: the edge of the nearest seen enemy it can shoot is beyond the range
+ * combat would give it against that enemy (with elevation and vantage
+ * bonuses) but within CAMOUFLAGE_APPROACH of it, and no seen enemy unit is
+ * within CAMOUFLAGE_REVEAL_DISTANCE, which would reveal it at once.
+ * Defenders at home never spend.
  */
 export function planCamouflageSpending(
   seen: Readonly<GameState>,
@@ -211,7 +214,9 @@ export function planCamouflageSpending(
     )
       continue;
     const range = DEFINITIONS[unit.kind].weapon?.range ?? 0;
-    let nearest = Infinity;
+    // How far each target it can shoot lies beyond the reach combat gives
+    // it: to the target's edge, with elevation and vantage bonuses.
+    let gap = Infinity;
     let revealed = false;
     for (const enemy of enemies) {
       const d = distance(enemy, unit);
@@ -221,15 +226,18 @@ export function planCamouflageSpending(
         d <= CAMOUFLAGE_REVEAL_DISTANCE
       )
         revealed = true;
-      // Weapon range reaches a target's edge, as in combat.
       if (canTarget(unit, enemy))
-        nearest = Math.min(nearest, d - DEFINITIONS[enemy.kind].radius);
+        gap = Math.min(
+          gap,
+          d -
+            DEFINITIONS[enemy.kind].radius -
+            effectiveAttackRange(seen, unit, enemy, range),
+        );
     }
     // Already in range it is fighting, and its first shot is gone: the
     // cloak pays only on the way in.
-    if (revealed || nearest <= range || nearest > range + CAMOUFLAGE_APPROACH)
-      continue;
-    approaching.push({ unit, distance: nearest });
+    if (revealed || gap <= 0 || gap > CAMOUFLAGE_APPROACH) continue;
+    approaching.push({ unit, distance: gap });
   }
   const hidden = approaching
     .sort((a, b) => a.distance - b.distance || a.unit.id - b.unit.id)

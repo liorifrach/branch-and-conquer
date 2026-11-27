@@ -1,7 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { CAMOUFLAGE_REVEAL_DISTANCE, DEFINITIONS } from "@bac/content";
-import { CAMOUFLAGE_APPROACH, planCamouflageSpending } from "@bac/computer-ai";
-import { distance, spawnEntity, step, submitCommand } from "@bac/simulation";
+import {
+  CAMOUFLAGE_REVEAL_DISTANCE,
+  DEFINITIONS,
+  tileCenter,
+} from "@bac/content";
+import {
+  CAMOUFLAGE_APPROACH,
+  SkirmishOpponent,
+  planCamouflageSpending,
+} from "@bac/computer-ai";
+import {
+  createGame,
+  distance,
+  effectiveAttackRange,
+  spawnEntity,
+  step,
+  submitCommand,
+} from "@bac/simulation";
 import { TILE, type Entity, type GameState, type PlayerId } from "@bac/shared";
 import { OWNERS, home, other, view } from "./opponent-camouflage-helpers";
 
@@ -171,6 +186,44 @@ describe("a concealed approach in a short controlled scenario (#600)", () => {
       expect(hidden.ours).toBeLessThan(hidden.theirs);
       const open = opening(owner, 0);
       expect(open.theirs).toBeLessThanOrEqual(open.ours);
+    },
+  );
+});
+
+describe("spending against the range combat really gives (#600)", () => {
+  it.each(OWNERS)(
+    "keeps its charge for a Sentinel already firing downhill beyond its base range (owner %i)",
+    (owner) => {
+      // The case from review on PR 680: on Verdant Divide a Sentinel at
+      // (62, 2) attacking a Wall at (58, 1) reaches it from about 3,673
+      // to its edge, beyond the base 3,000 but inside 4,000 downhill.
+      const state = createGame(2026, "verdant-divide", "skirmish", "hard");
+      state.entities = state.entities.filter((e) => e.kind === "headquarters");
+      state.explored[owner]!.fill(1);
+      const { width, height } = state.map;
+      const at = (x: number, y: number) =>
+        owner === 1
+          ? tileCenter(x, y)
+          : tileCenter(width - 1 - x, height - 1 - y);
+      const wall = spawnEntity(state, "wall", other(owner), at(58, 1));
+      const sentinel = spawnEntity(state, "soldier", owner, at(62, 2));
+      sentinel.order = { type: "attack", targetId: wall.id } as Entity["order"];
+      state.players[owner].camouflage = 5;
+      const edge = distance(sentinel, wall) - DEFINITIONS.wall.radius;
+      expect(edge).toBeGreaterThan(RANGE);
+      expect(edge).toBeLessThanOrEqual(
+        effectiveAttackRange(state, sentinel, wall, RANGE),
+      );
+      for (let i = 0; i < 10; i++) step(state);
+      expect(wall.health).toBeLessThan(wall.maxHealth);
+      expect(spend(state, owner)).toEqual([]);
+      // Nor through the whole opponent, shot after shot.
+      const opponent = new SkirmishOpponent();
+      for (let i = 0; i < 60; i++) {
+        const commands = opponent.commands(state, owner);
+        expect(commands.filter((c) => c.type === "camouflage")).toEqual([]);
+        step(state);
+      }
     },
   );
 });
