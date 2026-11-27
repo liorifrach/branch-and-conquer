@@ -8,6 +8,7 @@ import type {
 import { HARVEST_CAPACITY } from "../rules";
 import { headquartersDefinition } from "./headquarters";
 import { soldierDefinition } from "./soldier";
+import { scoutDefinition } from "./scout";
 import { artilleryDefinition } from "./artillery";
 import { tankDefinition } from "./tank";
 import { shieldedSentinelDefinition } from "./shielded-sentinel";
@@ -38,6 +39,7 @@ import { gunboatDefinition } from "./gunboat";
 export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   headquarters: headquartersDefinition,
   soldier: soldierDefinition,
+  scout: scoutDefinition,
   artillery: artilleryDefinition,
   tank: tankDefinition,
   "anti-tank-drone": antiTankDroneDefinition,
