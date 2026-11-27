@@ -7,6 +7,10 @@ import { drawnDamage, type DrawnDamage } from "../rendering/damage";
 import { drawnSmoke, type DrawnSmoke } from "../rendering/smoke";
 import { drawnPins, type DrawnPin } from "../rendering/pins";
 import { drawnHulls, type DrawnHull } from "../rendering/hull-markers";
+import {
+  drawnSmokeScreens,
+  type DrawnSmokeScreen,
+} from "../rendering/smoke-screens";
 import { drawnSightPreview } from "../rendering/buildings";
 import { drawnExtractorClaim } from "../rendering/buildings";
 import { $ } from "../ui/dom";
@@ -35,6 +39,8 @@ declare global {
       pins: () => DrawnPin[];
       /** Units drawn with a chassis-front marker in the last frame (#633). */
       hulls: () => DrawnHull[];
+      /** Smoke Screens drawn in the last frame (#630). */
+      smokeScreens: () => DrawnSmokeScreen[];
       /** The Observation Tower reveal ring the last preview frame drew (#351). */
       sightPreview: () =>
         { tileX: number; tileY: number; radius: number } | undefined;
@@ -96,6 +102,7 @@ export function installObservations(battle: BattleScene): void {
     smoke: () => drawnSmoke().map((source) => ({ ...source })),
     pins: () => drawnPins().map((pin) => ({ ...pin })),
     hulls: () => drawnHulls().map((hull) => ({ ...hull })),
+    smokeScreens: () => drawnSmokeScreens().map((cloud) => ({ ...cloud })),
     sightPreview: () => {
       const ring = drawnSightPreview();
       return ring && { ...ring };
