@@ -125,6 +125,7 @@ export function helpDialog(): string {
       <dt>B</dt><dd>Return to the view you left with H or the Headquarters button</dd>
       <dt>Camera controls above the minimap</dt><dd>Use minus and plus to zoom around the center of your view; the percentage shows the current zoom. Fit map shows the whole battlefield and keeps it fitted when you resize, until you move or zoom again. Tab between these buttons and press Enter or Space to use them, including while paused or inspecting the final battlefield.</dd>
       <dt>Space / Escape</dt><dd>Pause / clear selection</dd>
+      <dt>Music and combat sounds</dt><dd><a href="https://opengameart.org/content/the-final-battle" target="_blank" rel="noopener noreferrer">The Final Battle</a> by skrjablin (CC0) loops during the match at its original source level, including its brief loop pause. Combat does not change its volume. Each armed unit has its own firing sound. Settings adjusts Music, Combat sounds, and Interface sounds separately; the header sound button mutes all three. Music keeps playing in Settings so you can preview its level.</dd>
       ${unitRosterHtml()}
       </dl>
     </section>
