@@ -6,6 +6,7 @@ import {
 } from "@bac/shared";
 import type { PlayerId } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
+import { garrisonOccupants } from "../garrisons/state";
 
 /** A fresh, fully unexplored tile list for each player. */
 export function unexplored(map: Battlefield): [number[], number[]] {
@@ -45,7 +46,7 @@ export function seesTile(
  */
 export function revealVision(state: GameState): void {
   const { width, height } = state.map;
-  for (const entity of state.entities) {
+  for (const entity of [...state.entities, ...garrisonOccupants(state)]) {
     if (entity.health <= 0 || entity.tunnel) continue;
     const explored = state.explored[entity.owner];
     const vision = DEFINITIONS[entity.kind].vision,

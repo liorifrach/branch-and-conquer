@@ -11,6 +11,7 @@ import { $ } from "./dom";
 import { bindFullscreen, fullscreenButton } from "./fullscreen";
 import { openPausingDialog } from "./settings-dialog";
 import { bindAlmanac } from "./almanac";
+import { bindLaboratory } from "./laboratory";
 import { startScreenBrand } from "./brand-logo";
 import { skirmishOpenings, chosenOpening } from "./skirmish-openings";
 import { bindSavedGame, refreshContinue } from "./saved-game-ui";
@@ -86,7 +87,10 @@ export function mainMenu(): string {
           </div>
         </div>
         <div class="menu-utility-bar">
-          <button id="start-tutorial" type="button" class="secondary-button learn-button" disabled>Learn to play</button>
+          <div class="menu-utility-actions">
+            <button id="start-laboratory" type="button" class="secondary-button" disabled title="Compare two small squads under the real combat rules.">Combat laboratory</button>
+            <button id="start-tutorial" type="button" class="secondary-button learn-button" disabled>Learn to play</button>
+          </div>
           <div class="menu-utility-actions">
             <button id="menu-settings" type="button" class="secondary-button">Settings</button>
             <button id="menu-help" type="button" class="secondary-button">How to play</button>
@@ -249,6 +253,7 @@ export function bindMainMenu(battle: BattleScene): void {
     openPausingDialog("settings-dialog"),
   );
   bindAlmanac(battle);
+  bindLaboratory(battle);
   $("pause-settings").addEventListener("click", () =>
     openPausingDialog("settings-dialog"),
   );

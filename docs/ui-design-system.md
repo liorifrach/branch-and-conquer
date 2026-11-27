@@ -55,7 +55,7 @@ Prefer existing CSS custom properties from `:root` in `apps/web/src/styles/base.
   - Full brand lockup (`startScreenBrand()`) + `Take the field.` header.
   - **Left column (Selected Battlefield):** Single real in-game map preview (or live procedural `<canvas>` for Random Map), feature tag, concise summary, and prominent `Change map` button opening the dedicated `<dialog id="map-select-dialog">` modal (or fixed-map notice in Naval Warfare). Random Map seed controls appear directly below the preview when selected.
   - **Right column (Match Setup):** Conditional `Continue saved match` banner, 3 compact Game Mode radio cards (`Skirmish`, `Survival`, `Naval Warfare`), Difficulty segmented control with real AI behavior descriptions (locked with explanation in `Survival`), live configuration summary, and a single dynamic primary CTA (`Start skirmish ↗` / `Start survival ↗` / `Start naval warfare ↗`).
-  - **Secondary utility footer:** `Learn to play` (Tutorial) alongside `Settings`, `How to play`, `Almanac`, and `Full screen`.
+  - **Secondary utility footer:** `Combat laboratory` and `Learn to play` (Tutorial) alongside `Settings`, `How to play`, `Almanac`, and `Full screen`.
 - Fits without scrolling at `1366×768` and `1920×1080`; very small viewports may scroll rather than clipping controls.
 
 ### Command Panel (`.sidebar`, `apps/web/src/styles/command-panel.css`)
@@ -94,6 +94,8 @@ Before creating new markup or CSS, reuse these existing building blocks:
 - `apps/web/src/styles/header.css` — `.topbar-telemetry`, `.small-button`, `.icon-button`.
 
 If a new component is required, build it using the tokens in `apps/web/src/styles/base.css` and document it here.
+
+- `apps/web/src/ui/laboratory.ts` + `styles/laboratory.css` — combat laboratory squad picker: a `<dialog>` with two recessed `.laboratory-side` columns (blue/red), removable `.laboratory-squad` chips and `.small-button` add buttons with `--gold-cost` prices; single primary `Fight` CTA.
 
 ## 7. Verification & Visual Review
 

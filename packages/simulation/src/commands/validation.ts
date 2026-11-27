@@ -1,4 +1,10 @@
-import { availableInMode } from "@bac/content";
+import { availableInMode, SCATTERED_AIRSTRIKE_COST } from "@bac/content";
+import {
+  validateGarrisonEntry,
+  validateGarrisonExit,
+} from "../garrisons/entry";
+import { validateGarrisonAttack } from "../garrisons/combat";
+import { countGarrisonOccupants } from "../garrisons/state";
 import { orderTargetCheck } from "../target-rules";
 import {
   TILE,
@@ -23,11 +29,16 @@ import { availableCredits } from "./available-credits";
 import { productionPrice } from "../production-price";
 import { validateMine } from "../systems/mines";
 import { validateTrench, validateFillTrench } from "../systems/trenches";
-import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
+import {
+  airstrikeAvailability,
+  validScatteredTargets,
+  validStrikeTile,
+} from "../systems/airstrikes";
 import { baseBlastAvailability } from "../systems/base-blast";
 import { droneAvailability, droneTargetExplored } from "../systems/drones";
 import { reconAvailability, validRoute } from "../systems/recon";
 import { escortTarget } from "../entities";
+import { LABORATORY_COMMANDS } from "../laboratory";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
@@ -72,6 +83,7 @@ export function validateCommand(
     "place-mine": ["sentinelId"],
     "dig-trench": ["sentinelId", "tileX", "tileY"],
     "fill-trench": ["sentinelId", "tileX", "tileY"],
+    "scattered-airstrike": ["headquartersId", "targets"],
     airstrike: ["headquartersId", "tileX", "tileY"],
     "storm-strike": ["beaconId", "tileX", "tileY"],
     "launch-drone": ["headquartersId", "tileX", "tileY"],
@@ -93,6 +105,9 @@ export function validateCommand(
     "clear-obstacle": ["entityIds", "tileX", "tileY"],
     "return-cargo": ["harvesterId"],
     board: ["entityIds", "transportId"],
+    "enter-garrison": ["entityIds", "garrisonId"],
+    "attack-garrison": ["entityIds", "garrisonId"],
+    "exit-garrison": ["garrisonId"],
     unload: ["entityIds"],
     rearm: ["entityIds"],
     stop: ["entityIds"],
@@ -127,10 +142,38 @@ export function validateCommand(
     return { ok: false, reason: "Invalid player or command tick." };
   if (state.commands.length >= 512)
     return { ok: false, reason: "Command queue is full." };
+  if (
+    state.mode === "laboratory" &&
+    !LABORATORY_COMMANDS.has(c.type as GameCommand["type"])
+  )
+    return {
+      ok: false,
+      reason: "The combat laboratory only takes movement and attack orders.",
+    };
+  if (c.type === "enter-garrison")
+    return validateGarrisonEntry(state, c.playerId, c.entityIds, c.garrisonId);
+  if (c.type === "attack-garrison")
+    return validateGarrisonAttack(state, c.playerId, c.entityIds, c.garrisonId);
+  if (c.type === "exit-garrison")
+    return validateGarrisonExit(state, c.playerId, c.garrisonId);
   if (c.type === "build-tunnel")
     return tunnelQuote(state, c.playerId, c.start, c.end);
   if (c.type === "enter-tunnel")
     return validateTunnelEntry(state, c.playerId, c.entityIds, c.entranceId);
+  if (c.type === "scattered-airstrike") {
+    if (!validScatteredTargets(state, c.targets))
+      return {
+        ok: false,
+        reason: "Choose three distinct tiles within a 7×7 area.",
+      };
+    return airstrikeAvailability(
+      state,
+      c.playerId,
+      c.headquartersId,
+      true,
+      SCATTERED_AIRSTRIKE_COST,
+    );
+  }
   if (c.type === "airstrike") {
     if (!validStrikeTile(state, c.tileX, c.tileY))
       return { ok: false, reason: "Choose a tile inside the battlefield." };
@@ -266,6 +309,7 @@ export function validateCommand(
       state.entities.filter((e) => e.owner === c.playerId && isUnit(e)).length +
         countCableCarPassengers(state, c.playerId) +
         countTransportPassengers(state, c.playerId) +
+        countGarrisonOccupants(state, c.playerId) +
         queuedUnits(state, c.playerId) +
         pending.length >=
       POPULATION_LIMIT

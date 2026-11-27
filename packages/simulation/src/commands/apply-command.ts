@@ -1,4 +1,7 @@
 import { availableInMode } from "@bac/content";
+import { applyGarrisonEntry, exitGarrison } from "../garrisons/entry";
+import { applyGarrisonAttack } from "../garrisons/combat";
+import { countGarrisonOccupants } from "../garrisons/state";
 import { orderTargetCheck } from "../target-rules";
 import { type Entity, type GameCommand, type GameState } from "@bac/shared";
 import {
@@ -47,6 +50,12 @@ import {
 } from "../systems/cable-car";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
+  if (command.type === "enter-garrison")
+    return applyGarrisonEntry(state, command);
+  if (command.type === "attack-garrison")
+    return applyGarrisonAttack(state, command);
+  if (command.type === "exit-garrison")
+    return exitGarrison(state, command.playerId, command.garrisonId);
   if (command.type === "build-tunnel")
     return buildTunnel(state, command.playerId, command.start, command.end);
   if (command.type === "enter-tunnel")
@@ -60,7 +69,8 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     return placeMine(state, command.playerId, command.sentinelId);
   if (command.type === "dig-trench") return digTrench(state, command);
   if (command.type === "fill-trench") return fillTrench(state, command);
-  if (command.type === "airstrike") return scheduleAirstrike(state, command);
+  if (command.type === "airstrike" || command.type === "scattered-airstrike")
+    return scheduleAirstrike(state, command);
   if (command.type === "storm-strike") return scheduleStorm(state, command);
   if (command.type === "launch-drone") return launchDrone(state, command);
   if (command.type === "launch-recon") return launchRecon(state, command);
@@ -111,6 +121,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       population +
         countCableCarPassengers(state, command.playerId) +
         countTransportPassengers(state, command.playerId) +
+        countGarrisonOccupants(state, command.playerId) +
         queuedUnits(state, command.playerId) >=
         POPULATION_LIMIT
     )

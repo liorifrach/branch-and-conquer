@@ -149,7 +149,8 @@ export function recordOf(state: GameState): MatchRecord | undefined {
   if (
     state.outcome === "playing" ||
     state.mode === "survival" ||
-    state.mode === "naval"
+    state.mode === "naval" ||
+    state.mode === "laboratory"
   )
     return undefined;
   const side = ({ gathered, produced, lost }: SideRecord) => ({

@@ -18,6 +18,7 @@ const MODE_NAMES: Record<GameMode, string> = {
   skirmish: "Skirmish",
   survival: "Survival",
   naval: "Naval Warfare",
+  laboratory: "Combat Laboratory",
 };
 const DIFFICULTY_NAMES: Record<Difficulty, string> = {
   normal: "Normal",
