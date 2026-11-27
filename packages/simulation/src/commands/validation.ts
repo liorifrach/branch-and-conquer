@@ -27,6 +27,7 @@ import {
 } from "@bac/content";
 import { validateClearRally, validateRally } from "./rally";
 import { isProducer, queuedUnits } from "./producers";
+import { hasScout, SCOUT_LIMIT_REASON } from "./scout-production";
 import { availableCredits } from "./available-credits";
 import { productionPrice } from "../production-price";
 import { validateMine } from "../systems/mines";
@@ -41,6 +42,7 @@ import { droneAvailability, droneTargetExplored } from "../systems/drones";
 import { reconAvailability, validRoute } from "../systems/recon";
 import { canHoldPosition, escortTarget } from "../entities";
 import { LABORATORY_COMMANDS } from "../laboratory";
+import { validateCapture } from "../systems/engineering";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
@@ -113,6 +115,7 @@ export function validateCommand(
     "return-cargo": ["harvesterId"],
     board: ["entityIds", "transportId"],
     "enter-garrison": ["entityIds", "garrisonId"],
+    capture: ["entityIds", "buildingId"],
     "attack-garrison": ["entityIds", "garrisonId"],
     "exit-garrison": ["garrisonId"],
     unload: ["entityIds"],
@@ -158,6 +161,8 @@ export function validateCommand(
       ok: false,
       reason: "The combat laboratory only takes movement and attack orders.",
     };
+  if (c.type === "capture")
+    return validateCapture(state, c.playerId, c.entityIds, c.buildingId);
   if (c.type === "enter-garrison")
     return validateGarrisonEntry(state, c.playerId, c.entityIds, c.garrisonId);
   if (c.type === "attack-garrison")
@@ -316,6 +321,12 @@ export function validateCommand(
     const pending = state.commands.filter(
       (cmd) => cmd.type === "produce" && cmd.playerId === c.playerId,
     );
+    if (
+      c.kind === "scout" &&
+      (hasScout(state, c.playerId) ||
+        pending.some((cmd) => cmd.type === "produce" && cmd.kind === "scout"))
+    )
+      return { ok: false, reason: SCOUT_LIMIT_REASON };
     const pendingHere = pending.filter(
       (cmd) => cmd.type === "produce" && cmd.headquartersId === hq.id,
     );

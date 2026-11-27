@@ -10,6 +10,7 @@ import {
   tileCenter,
 } from "@bac/content";
 import { distance } from "../geometry";
+import { observe } from "../observation";
 import { canStand, findPath, findPathTo, mirroredFor } from "../pathfinding";
 import { isGroundUnit, isUnit } from "../buildings/occupancy";
 import { canTraverseElevation, elevationAdjustedSpeed } from "../topography";
@@ -171,6 +172,8 @@ export interface MoveOptions {
    * always stands on their destination.
    */
   settleInCrowd?: boolean;
+  /** Plan using the mover's observation, while still colliding with the world. */
+  observedPath?: boolean;
   speedLimit?: number;
   /**
    * The id of an enemy the unit could not reach and is walking past (#467).
@@ -185,6 +188,7 @@ type MovementGoal =
       kind: "point";
       destination: Point;
       settleInCrowd: boolean;
+      observedPath?: boolean;
       passing?: number;
     }
   | {
@@ -224,6 +228,7 @@ export function move(
       kind: "point",
       destination,
       settleInCrowd: options.settleInCrowd ?? false,
+      observedPath: options.observedPath,
       passing: options.passing,
     },
     options.speedLimit,
@@ -319,6 +324,10 @@ function navigate(
     route.blockedTicks >= REPLAN_TICKS
   ) {
     const crowded = route.blockedTicks >= REPLAN_TICKS;
+    const planningState =
+      goal.kind === "point" && goal.observedPath
+        ? observe(state, entity.owner)
+        : state;
     const remaining =
       goal.kind === "point" ? distance(entity, goal.destination) : Infinity;
     if (
@@ -340,12 +349,14 @@ function navigate(
       goal.kind === "point" ? goal.destination : goal.preferredApproach;
     const occupied =
       crowded || (goal.kind === "area" && !point)
-        ? occupiedTiles(state, entity)
+        ? occupiedTiles(planningState, entity)
         : undefined;
     const plan = (from: Point): Point[] => {
-      let path = point ? findPath(state, from, point, occupied, entity) : [];
+      let path = point
+        ? findPath(planningState, from, point, occupied, entity)
+        : [];
       if (point && occupied && !path.length)
-        path = findPath(state, from, point, undefined, entity);
+        path = findPath(planningState, from, point, undefined, entity);
       if (goal.kind === "area") {
         const end = path.at(-1);
         if (!end || !goal.accepts(end)) {
@@ -365,8 +376,11 @@ function navigate(
     // then, when the new path's first step is blocked at once, plan from the
     // free tile beside it instead and step onto that tile first.
     const exit =
-      crowded && occupied && path[0] && stepBlocked(state, entity, path[0])
-        ? crowdExit(state, entity, occupied)
+      crowded &&
+      occupied &&
+      path[0] &&
+      stepBlocked(planningState, entity, path[0])
+        ? crowdExit(planningState, entity, occupied)
         : null;
     if (exit) {
       // The owner keeps the search's mirrored tie-breaking for Red (#343).

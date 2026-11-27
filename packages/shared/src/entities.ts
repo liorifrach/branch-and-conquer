@@ -5,6 +5,7 @@ import type { CableCarStation } from "./state";
 export type EntityKind =
   | "headquarters"
   | "soldier"
+  | "scout"
   | "artillery"
   | "tank"
   | "anti-tank-drone"
@@ -24,6 +25,8 @@ export type EntityKind =
   | "flak-truck"
   | "port"
   | "gunboat"
+  | "jet-ski"
+  | "warship"
   | "machine-gunner"
   | "iron-dome"
   | "refinery"
@@ -32,7 +35,8 @@ export type EntityKind =
   | "troop-transport"
   | "attack-dog"
   | "observation-tower"
-  | "crystal-extractor";
+  | "crystal-extractor"
+  | "engineer";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind =
@@ -105,6 +109,7 @@ export interface UnitDefinition {
    */
   behavior:
     | "combat"
+    | "scout"
     | "harvest"
     | "stationary"
     | "defense"
@@ -113,7 +118,8 @@ export interface UnitDefinition {
     | "bridge"
     | "intercept"
     | "transport"
-    | "extract";
+    | "extract"
+    | "capture";
   health: number;
   cost: number;
   buildTicks: number;
@@ -243,6 +249,7 @@ export type Order =
   | { type: "hold-position" }
   | { type: "enter-garrison"; garrisonId: number }
   | { type: "attack-garrison"; garrisonId: number }
+  | { type: "capture"; buildingId: number }
   | { type: "enter-tunnel"; entranceId: number }
   | { type: "board-transport"; transportId: number }
   | { type: "move" | "attack-move"; destination: Point }
@@ -321,6 +328,12 @@ export interface Entity extends Point {
   maxShield: number;
   order: Order;
   waypoints?: QueuedOrder[];
+  /** An automatic Scout move or a paused search for another destination. */
+  scoutNavigation?: {
+    progress?: { remaining: number; tick: number };
+    retryAt?: number;
+    skipped?: { tile: number; until: number };
+  };
   passageMove?: PassageMove;
   movement?: { path: Point[]; pathGoal: string; blockedTicks: number };
   weapon?: { nextAttack: number };

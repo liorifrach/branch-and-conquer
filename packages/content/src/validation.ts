@@ -65,6 +65,7 @@ export function validateDefinitions(
       !["unit", "building"].includes(definition.category) ||
       ![
         "combat",
+        "scout",
         "harvest",
         "stationary",
         "defense",
@@ -74,6 +75,7 @@ export function validateDefinitions(
         "intercept",
         "transport",
         "extract",
+        "capture",
       ].includes(definition.behavior)
     )
       throw new Error(`Invalid ${kind} definition`);
@@ -86,6 +88,11 @@ export function validateDefinitions(
       (definition.category === "building" && movement !== undefined)
     )
       throw new Error(`Invalid ${kind} movement/production`);
+    if (
+      definition.behavior === "scout" &&
+      (definition.category !== "unit" || weapon !== undefined)
+    )
+      throw new Error(`Invalid ${kind} scout`);
     if (
       definition.behavior === "defense" &&
       (definition.category !== "building" ||
@@ -176,6 +183,15 @@ export function validateDefinitions(
         !(definition.targets ?? layers).includes("air"))
     )
       throw new Error(`Invalid ${kind}.reachesHighAltitude`);
+    // The Engineer (#142): only an unarmed unit captures buildings.
+    if (
+      definition.behavior === "capture" &&
+      (definition.category !== "unit" ||
+        weapon ||
+        definition.layer === "air" ||
+        definition.movement === undefined)
+    )
+      throw new Error(`Invalid ${kind}.behavior`);
     // The Troop Transport's rules (#392): only a transport carries, and its
     // capacity is a positive whole count. It never fights.
     if (

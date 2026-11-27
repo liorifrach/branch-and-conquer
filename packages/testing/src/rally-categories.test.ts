@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { RALLY_CATEGORIES, UNIT_KINDS, rallyCategoryOf } from "@bac/content";
+import {
+  RALLY_CATEGORIES,
+  UNIT_KINDS,
+  isInfantry,
+  rallyCategoryOf,
+} from "@bac/content";
 import type { RallyCategory, UnitKind } from "@bac/shared";
 
 // Per-category rally points (#544): which units use which point.
@@ -15,12 +20,15 @@ describe("rally categories (#544)", () => {
       "machine-gunner": "infantry",
       // Not infantry for combat, but it gathers with the foot soldiers (#423).
       "attack-dog": "infantry",
+      // Infantry, so it gathers with the foot soldiers (#142).
+      engineer: "infantry",
       tank: "vehicles",
       artillery: "vehicles",
       "flak-truck": "vehicles",
       aircraft: null,
       uav: null,
       "anti-tank-drone": null,
+      scout: null,
       harvester: null,
       "heavy-harvester": null,
       bulldozer: null,
@@ -29,6 +37,7 @@ describe("rally categories (#544)", () => {
     };
     for (const kind of UNIT_KINDS)
       expect(rallyCategoryOf(kind), kind).toBe(expected[kind] ?? null);
+    expect(isInfantry("scout")).toBe(true);
     expect(rallyCategoryOf("headquarters")).toBeNull();
     expect(RALLY_CATEGORIES).toEqual(["infantry", "vehicles"]);
   });

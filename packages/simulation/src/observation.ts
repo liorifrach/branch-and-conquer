@@ -203,6 +203,10 @@ export function observe(
         visible = { ...visible };
         delete visible.passageMove;
       }
+      if (e.owner !== player && e.scoutNavigation) {
+        visible = { ...visible };
+        delete visible.scoutNavigation;
+      }
       // Where the enemy gathers each category (#544) is its own plan.
       if (e.owner !== player && e.rallyOverrides) {
         visible = { ...visible };

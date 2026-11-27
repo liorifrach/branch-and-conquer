@@ -15,6 +15,7 @@ import {
 } from "@bac/content";
 import { canHoldPosition, escortTarget } from "../entities";
 import { producerOf, queuedUnits } from "./producers";
+import { hasScout } from "./scout-production";
 import { setOrder } from "../orders";
 import { applyMoveOrders } from "./move-orders";
 import { applyPatrol } from "./patrol";
@@ -51,9 +52,12 @@ import {
   countCableCarPassengers,
 } from "../systems/cable-car";
 
+import { applyCapture } from "../systems/engineering";
+
 export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "set-ambush" || command.type === "cancel-ambush")
     return applyAmbush(state, command);
+  if (command.type === "capture") return applyCapture(state, command);
   if (command.type === "enter-garrison")
     return applyGarrisonEntry(state, command);
   if (command.type === "attack-garrison")
@@ -113,6 +117,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       return;
     }
     if (!availableInMode(command.kind, state.mode)) return;
+    if (command.kind === "scout" && hasScout(state, command.playerId)) return;
     const def = DEFINITIONS[command.kind];
     if (producerKindOf(command.kind) !== hq.kind) return;
     const population = state.entities.filter(

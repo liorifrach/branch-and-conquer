@@ -60,10 +60,13 @@ export const TERRITORY: TerritoryRules = {
   restrictEnemyDeposits: true,
   presence: {
     soldier: INFANTRY,
+    scout: INFANTRY,
     "shielded-sentinel": INFANTRY,
     grenadier: INFANTRY,
     "rpg-soldier": INFANTRY,
     "attack-dog": INFANTRY,
+    // A foot soldier like the rest, though unarmed (#142).
+    engineer: INFANTRY,
     medic: INFANTRY,
     "machine-gunner": INFANTRY,
     tank: VEHICLE,

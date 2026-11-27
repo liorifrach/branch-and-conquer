@@ -2,6 +2,7 @@ import type { EntityKind } from "@bac/shared";
 import { drawTunnelEntrance } from "./units/tunnel-entrance";
 import { drawShieldedSentinel } from "./units/shielded-sentinel";
 import { drawSoldier } from "./units/soldier";
+import { drawScout } from "./units/scout";
 import { drawAircraft } from "./units/aircraft";
 import { drawUav } from "./units/uav";
 import { drawTroopTransport } from "./units/troop-transport";
@@ -29,6 +30,7 @@ import {
 } from "./units/iron-dome";
 import { drawPort } from "./units/port";
 import { drawGunboat } from "./units/gunboat";
+import { drawJetSki, drawWarship } from "./units/naval";
 
 export const IRON_DOME_DISPLAY_SIZE = 64;
 /** Screen pixels from a centered sprite's position to a point in its texture. */
@@ -122,6 +124,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 500,
     symbol: "↗",
   },
+  scout: {
+    draw: drawScout,
+    textureSize: 64,
+    displaySize: 48,
+    selectionRadius: 19,
+    hitRadius: 500,
+    symbol: "⌖",
+  },
   tank: {
     draw: drawTank,
     textureSize: 96,
@@ -199,6 +209,16 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 17,
     hitRadius: 450,
     symbol: "◗",
+  },
+  // The Engineer (#142): drawn from its baked sheet, the Sentinel drawing
+  // is the fallback.
+  engineer: {
+    draw: drawSoldier,
+    textureSize: 64,
+    displaySize: 44,
+    selectionRadius: 21,
+    hitRadius: 600,
+    symbol: "⚒",
   },
   // Drawn from its baked sheet; the Sentinel drawing is the fallback.
   "machine-gunner": {
@@ -395,6 +415,30 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     displaySize: 92,
     selectionRadius: 36,
     hitRadius: 900,
+    symbol: "≋",
+    tracer: "heavy",
+    damageMarks: true,
+    wreckSmoke: true,
+    sideView: true,
+  },
+  "jet-ski": {
+    draw: drawJetSki,
+    textureSize: 96,
+    displaySize: 74,
+    selectionRadius: 24,
+    hitRadius: 650,
+    symbol: "≋",
+    tracer: "light",
+    damageMarks: true,
+    wreckSmoke: true,
+    sideView: true,
+  },
+  warship: {
+    draw: drawWarship,
+    textureSize: 96,
+    displaySize: 148,
+    selectionRadius: 48,
+    hitRadius: 1200,
     symbol: "≋",
     tracer: "heavy",
     damageMarks: true,

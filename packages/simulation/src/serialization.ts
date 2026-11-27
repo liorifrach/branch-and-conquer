@@ -16,6 +16,7 @@ import {
 import { trenchSiteCheck } from "./systems/trenches";
 import { camouflageStateValid } from "./systems/camouflage";
 import { uavStateValid } from "./systems/uav";
+import { scoutNavigationValid } from "./systems/scout";
 import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
 import { startTerritory } from "./systems/territory";
@@ -492,6 +493,8 @@ export function restore(snapshot: string): GameState {
     )
       throw new Error("Invalid unit waypoints");
     entity.waypoints ??= [];
+    if (!scoutNavigationValid(state, entity))
+      throw new Error("Invalid Scout navigation");
     if (Object.hasOwn(entity, "passageMove")) {
       const plan = entity.passageMove;
       const valid =
