@@ -195,7 +195,7 @@ export function validateDefinitions(
     if (
       definition.constructionVision !== undefined &&
       (definition.category !== "building" ||
-        !positive(definition.constructionVision) ||
+        !positiveInteger(definition.constructionVision) ||
         definition.constructionVision >= definition.vision)
     )
       throw new Error(`Invalid ${kind}.constructionVision`);
