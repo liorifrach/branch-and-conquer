@@ -51,8 +51,10 @@ export {
   reconRoute,
 } from "./recon-route";
 import { supplyDropCommands } from "./supply-drops";
+import { withGarrisonPlan } from "./garrisons";
 import { navyPlan } from "./navy";
 import { frontierPlan } from "./frontier";
+import { planExtractor } from "./extractor";
 import {
   planDefense,
   desiredTankCount,
@@ -94,6 +96,7 @@ export {
   observedAirThreats,
   planAirDefense,
 } from "./anti-air";
+export { EXTRACTOR_FROM_TICK, planExtractor } from "./extractor";
 export { chooseNextUnit, planHeadquartersProduction } from "./production";
 export {
   FIRST_PRESSURE,
@@ -316,6 +319,19 @@ function normalCommands(
       remainingCredits,
     ),
   );
+  // One Crystal Extractor (#350) once the economy runs, never alongside
+  // another construction ordered this tick or a Port being saved for.
+  result.push(
+    ...planExtractor(
+      seen,
+      playerId,
+      hq,
+      harvesters.length,
+      fighters.length,
+      remainingCredits,
+      portFirst || result.some((c) => c.type === "build"),
+    ),
+  );
   const groundEnemies = enemies.filter((e) => !isAirborne(e));
   const groundFighters = fighters.filter((e) => e.kind !== "flak-truck");
   const threat = threatenedAsset(hq, harvesters, groundEnemies);
@@ -474,7 +490,10 @@ export class SkirmishOpponent implements OpponentStrategy {
     // After an enemy blast, fighters go home until the next attack wave.
     result.push(...regroupAfterBlast(seen, playerId));
     if (difficulty === "normal")
-      return [...result, ...normalCommands(state, seen, playerId, hq)];
+      return withGarrisonPlan(seen, playerId, [
+        ...result,
+        ...normalCommands(state, seen, playerId, hq),
+      ]);
 
     const enemyHq = headquarters(seen, other(playerId));
     const enemy: Point = enemyHq ?? mirroredStart(seen, hq);
@@ -656,10 +675,11 @@ export class SkirmishOpponent implements OpponentStrategy {
     }
     result.push(...droneCommands(seen, playerId, hq, base));
     result.push(...reconCommands(seen, playerId, hq, enemy, base, result));
-    return result;
+    return withGarrisonPlan(seen, playerId, result);
   }
 }
 export { SurvivalOpponent } from "./survival";
+export { LaboratoryPolicy, playLaboratory } from "./laboratory";
 export * from "./tutorial";
 export { NavalOpponent } from "./naval";
 export * from "./air";

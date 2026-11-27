@@ -92,7 +92,7 @@ export function updateUav(
     return;
   }
   const order = entity.order;
-  if (order.type === "attack") {
+  if (order.type === "attack" || order.type === "attack-garrison") {
     if (uav.munitions <= 0) {
       setOrder(entity, { type: "idle" });
       return;

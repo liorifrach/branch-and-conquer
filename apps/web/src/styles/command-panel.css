@@ -240,10 +240,25 @@
   overflow-y: auto;
   scrollbar-width: thin;
 }
+#scattered-airstrike-actions {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+#scattered-airstrike-actions[hidden] {
+  display: none;
+}
+#scattered-airstrike-count {
+  grid-column: 1 / -1;
+  color: #ffcf86;
+  font-weight: 700;
+}
 .order-actions:empty {
   margin: 0;
 }
-.order-actions button {
+.order-actions button,
+#scattered-airstrike-actions button {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -255,6 +270,7 @@
   font-size: 11.5px;
   font-weight: 600;
 }
+.order-actions #call-storm,
 .order-actions #cancel-build,
 .order-actions #repair,
 .order-actions #return-cargo,
@@ -931,6 +947,10 @@
   line-height: 1.35;
   margin: 0.25rem 0;
   font-variant-numeric: tabular-nums;
+}
+#call-storm.active {
+  border-color: #ffd27a;
+  box-shadow: inset 0 0 0 1px #ffd27a66;
 }
 
 /* The emergency Base Blast: red, and brighter once armed for confirmation. */

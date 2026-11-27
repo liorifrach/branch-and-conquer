@@ -5,7 +5,7 @@ In Naval Warfare, select a completed Port to build a surface fleet:
 | Unit             | Credits | Build time | Role                                          |
 | ---------------- | ------: | ---------: | --------------------------------------------- |
 | Sentinel Jet Ski |     160 |  8 seconds | Fast, lightly armored rifle scout and raider  |
-| Gunboat          |     250 | 15 seconds | Existing medium cannon ship                   |
+| Gunboat          |     250 | 15 seconds | Medium cannon ship with anti-air cover        |
 | Warship          |     650 | 24 seconds | Slow, heavily armored, long-range cannon ship |
 
 The new hulls use the existing water movement, Port queue, population,
@@ -13,6 +13,11 @@ targeting and armor rules. They fire at surface targets and sail beneath
 bridges. The Sentinel is part of the Jet Ski unit; there are no boarding or
 disembarking orders. The new hulls are exclusive to Naval Warfare.
 Values are an initial balance pass and need play feedback.
+
+Gunboats retain their reduced-damage anti-air cannon against helicopters;
+the new hulls cannot shoot aircraft. Each new hull has a distinct firing cue
+through the shared combat mixer, with the soundtrack, channel controls and
+observed-event privacy rules retained from main.
 
 The opponent recruits a mix of one Jet Ski, two Gunboats and one Warship,
 replenishing losses from its observed fleet. It saves for heavy hulls while
