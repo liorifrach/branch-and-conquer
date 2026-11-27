@@ -14,6 +14,7 @@ import { drawSniperTower } from "./units/sniper-tower";
 import { drawWall } from "./units/wall";
 import { drawRefinery } from "./units/refinery";
 import { drawObservationTower } from "./units/observation-tower";
+import { drawCrystalExtractor } from "./units/crystal-extractor";
 import { drawMedic } from "./units/medic";
 import { drawArtillery } from "./units/artillery";
 import { drawStormBeacon } from "./units/storm-beacon";
@@ -286,6 +287,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 24,
     hitRadius: 600,
     symbol: "◉",
+  },
+  "crystal-extractor": {
+    draw: drawCrystalExtractor,
+    textureSize: 96,
+    displaySize: 62,
+    selectionRadius: 26,
+    hitRadius: 650,
+    symbol: "⛏",
   },
   refinery: {
     draw: drawRefinery,

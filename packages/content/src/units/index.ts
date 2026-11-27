@@ -19,6 +19,7 @@ import { sniperTowerDefinition } from "./sniper-tower";
 import { wallDefinition } from "./wall";
 import { refineryDefinition } from "./refinery";
 import { observationTowerDefinition } from "./observation-tower";
+import { crystalExtractorDefinition } from "./crystal-extractor";
 import { medicDefinition } from "./medic";
 import { stormBeaconDefinition } from "./storm-beacon";
 import { machineGunnerDefinition } from "./machine-gunner";
@@ -61,6 +62,7 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   port: portDefinition,
   gunboat: gunboatDefinition,
   "observation-tower": observationTowerDefinition,
+  "crystal-extractor": crystalExtractorDefinition,
 };
 
 export const UNIT_KINDS = (Object.keys(DEFINITIONS) as EntityKind[]).filter(

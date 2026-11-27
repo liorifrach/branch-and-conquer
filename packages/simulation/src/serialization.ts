@@ -1,3 +1,4 @@
+import { validScatteredTargets } from "./systems/airstrikes";
 import {
   DEFAULT_DIFFICULTY,
   ELEVATION_VALLEY,
@@ -38,6 +39,7 @@ import { restoreResearch } from "./research";
 import { restoreUnitUpgrades } from "./commands/unit-upgrade";
 import { restoreCableCar } from "./systems/cable-car";
 import { restoreTransports } from "./systems/passengers";
+import { restoreExtractorClaims } from "./systems/extraction";
 import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
 import { restoreScan } from "./scan";
@@ -279,6 +281,11 @@ export function restore(snapshot: string): GameState {
   )
     throw new Error("Invalid pending storms");
   for (const strike of state.airstrikes) {
+    if (
+      strike?.targets !== undefined &&
+      !validScatteredTargets(state, strike.targets)
+    )
+      throw new Error("Invalid scattered airstrike targets");
     // `downedAge` is absent until an Iron Dome shoots the plane down and in
     // older snapshots. A present value must be a real age of this pass, not
     // one from the future.
@@ -351,6 +358,7 @@ export function restore(snapshot: string): GameState {
   );
   restoreCableCar(state);
   restoreTransports(state);
+  restoreExtractorClaims(state);
   // Riders of the cable car and Sentinels aboard a transport are entities
   // too: they get the same checks as everything on the field.
   const passengers = [
