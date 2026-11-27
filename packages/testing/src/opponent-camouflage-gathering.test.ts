@@ -132,6 +132,18 @@ describe("where the opponent gathers camouflage (#600)", () => {
     expect(gather(state, owner)).toEqual([]);
   });
 
+  it("counts a Sentinel as fighting once an enemy's edge is in its range", () => {
+    const owner = 1;
+    const { state, sentinels } = home(owner, MIN_FIGHTERS_FOR_CAMOUFLAGE);
+    // Centres beyond the base range, edges within it.
+    for (const unit of sentinels)
+      spawnEntity(state, "soldier", 0, {
+        x: unit.x,
+        y: unit.y + RANGE + DEFINITIONS.soldier.radius / 2,
+      });
+    expect(gather(state, owner)).toEqual([]);
+  });
+
   it.each(OWNERS)(
     "never dispatches a Sentinel that cannot reach the spot, decision after decision (owner %i)",
     (owner) => {

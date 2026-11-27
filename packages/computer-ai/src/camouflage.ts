@@ -119,8 +119,13 @@ export function camouflageSpot(
  */
 function inCombat(seen: Readonly<GameState>, playerId: PlayerId, unit: Entity) {
   const range = DEFINITIONS[unit.kind].weapon?.range ?? 0;
+  // To the target's edge, with elevation and vantage bonuses, as in combat.
   return seen.entities.some(
-    (e) => e.owner !== playerId && e.health > 0 && distance(e, unit) <= range,
+    (e) =>
+      e.owner !== playerId &&
+      e.health > 0 &&
+      distance(e, unit) <=
+        effectiveAttackRange(seen, unit, e, range) + DEFINITIONS[e.kind].radius,
   );
 }
 
