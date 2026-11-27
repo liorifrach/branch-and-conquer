@@ -124,7 +124,7 @@ export function helpDialog(): string {
       <dt>1–9</dt><dd>Select a control group</dd>
       <dt>1–9 twice quickly</dt><dd>Select a control group and centre the camera on it (B goes back); double-clicking its button in the group bar does the same</dd>
       <dt>WASD / arrows</dt><dd>Pan the camera</dd>
-      <dt>Middle drag / Alt + drag</dt><dd>Drag the battlefield to pan the camera; on a trackpad, hold Alt (Option on a Mac) and drag. It never selects or orders anything</dd>
+      <dt>Middle drag / Alt + drag / Pan mode</dt><dd>Drag the battlefield to pan the camera; on a trackpad, hold Alt (Option on a Mac) and drag, or toggle the hand button in the camera controls to drag with the left button (Esc exits). It never selects or orders anything</dd>
       <dt>Click / drag minimap</dt><dd>Move the camera across the battlefield. While Attack move or Patrol is armed, a click sets its destination instead</dd>
       <dt>Double-click minimap</dt><dd>Move the camera there and zoom in to a close-up (never zooms out)</dd>
       <dt>Right click minimap</dt><dd>Order selected units (or set rally point) without moving the camera</dd>

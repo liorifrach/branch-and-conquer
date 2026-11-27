@@ -86,7 +86,7 @@ test("the Field manual and camera guide explain the pan drag", async ({
 }) => {
   await expect(page.locator(".camera-guide")).toContainText("ALT+DRAG");
   await expect(page.locator("#help-dialog")).toContainText(
-    "Middle drag / Alt + drag",
+    "Middle drag / Alt + drag / Pan mode",
   );
 });
 
