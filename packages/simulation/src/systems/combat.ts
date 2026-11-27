@@ -346,7 +346,9 @@ function fireIfInRange(
   const range = effectiveAttackRange(state, entity, target, def.range);
   if (!inRange(entity, target, range)) return false;
   entity.facing = Math.atan2(target.y - entity.y, target.x - entity.x);
-  const clear = !def.needsSpotter || spotted(state, entity.owner, target);
+  const clear =
+    (!def.needsSpotter || spotted(state, entity.owner, target)) &&
+    isSetUp(state, entity);
   if (clear && entity.nextAttack <= state.tick) {
     fireShot(state, entity, target, observer);
     releaseHealPulse(state, entity);

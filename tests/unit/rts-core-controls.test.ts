@@ -185,6 +185,64 @@ describe("Hold Position simulation & serialization", () => {
     expect(uav.uav.munitions).toBe(2);
   });
 
+  it.each([0, 1] as const)(
+    "enforces Machine Gunner weapon setup during Hold Position before firing (owner %i)",
+    (owner) => {
+      const state = createGame(37);
+      exploreAll(state);
+      state.entities = state.entities.filter((e) => e.kind === "headquarters");
+
+      const enemyOwner = owner === 0 ? 1 : 0;
+      const gunner = spawnEntity(state, "machine-gunner", owner, {
+        x: 12 * TILE,
+        y: 36 * TILE,
+      });
+      gunner.health = gunner.maxHealth = 600;
+      // Move the Gunner across open ground so its setup timer resets on redeployment.
+      expect(
+        submitCommand(state, {
+          type: "move",
+          playerId: owner,
+          tick: state.tick,
+          entityIds: [gunner.id],
+          destination: { x: 15 * TILE, y: 36 * TILE },
+        }).ok,
+      ).toBe(true);
+      for (let i = 0; i < 6; i++) step(state);
+      expect(gunner.movedAt).toBe(state.tick - 1);
+
+      // Spawn a legal enemy inside weapon range and switch to Hold Position.
+      const enemy = spawnEntity(state, "soldier", enemyOwner, {
+        x: gunner.x + 2 * TILE,
+        y: gunner.y,
+      });
+      enemy.health = enemy.maxHealth = 400;
+      const holdX = gunner.x;
+      const holdY = gunner.y;
+      expect(
+        submitCommand(state, {
+          type: "hold-position",
+          playerId: owner,
+          tick: state.tick,
+          entityIds: [gunner.id],
+        }).ok,
+      ).toBe(true);
+
+      const setupTicks = DEFINITIONS["machine-gunner"].setupTicks!;
+      for (let i = 0; i < setupTicks - 1; i++) step(state);
+      expect(enemy.health).toBe(enemy.maxHealth);
+      expect(gunner.x).toBe(holdX);
+      expect(gunner.y).toBe(holdY);
+
+      // Once setup completes, the Gunner fires in place without moving.
+      for (let i = 0; i < 10; i++) step(state);
+      expect(enemy.health).toBeLessThan(enemy.maxHealth);
+      expect(gunner.x).toBe(holdX);
+      expect(gunner.y).toBe(holdY);
+      expect(gunner.order.type).toBe("hold-position");
+    },
+  );
+
   it("heals wounded allies in range when a Medic holds position without moving", () => {
     const state = createGame(23);
     exploreAll(state);
