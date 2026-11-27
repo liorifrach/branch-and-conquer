@@ -56,10 +56,12 @@ test("native damaged headquarters Fortification and restart", async ({
   await expectResearchRow(button);
   await button.click();
   await page.getByRole("button", { name: /^Pause/ }).click();
+  await page.evaluate(() => window.__BAC__!.advance(1));
   await expectResearchRow(button);
   const ready = await page.evaluate(
     () => window.__BAC__!.snapshot().state.players[0].upgrades.fortification!,
   );
+  expect(ready).toBeDefined();
   const tick = await page.evaluate(() => window.__BAC__!.snapshot().state.tick);
   await page.evaluate(
     (n) => window.__BAC__!.advance(n),
