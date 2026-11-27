@@ -1025,7 +1025,7 @@
   }
 }
 
-@media (max-height: 750px) {
+@media (max-height: 820px) {
   #start-screen {
     padding: 8px 14px;
   }
@@ -1051,7 +1051,7 @@
   }
   #start-screen .selected-map-visual {
     aspect-ratio: 24 / 9;
-    max-height: 148px;
+    max-height: 144px;
   }
   #start-screen .selected-map-panel {
     gap: 5px;

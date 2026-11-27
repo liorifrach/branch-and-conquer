@@ -1,9 +1,30 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+async function assertStartOverlayFits(page: Page): Promise<void> {
+  const layout = await page.locator("#start-screen").evaluate((el) => {
+    const overlay = el.getBoundingClientRect();
+    const controls = [
+      ...el.querySelectorAll<HTMLElement>("button, input, select"),
+    ].filter((c) => c.checkVisibility());
+    return {
+      clientHeight: el.clientHeight,
+      scrollHeight: el.scrollHeight,
+      clipped: controls
+        .filter((c) => {
+          const r = c.getBoundingClientRect();
+          return r.top < overlay.top - 0.5 || r.bottom > overlay.bottom + 0.5;
+        })
+        .map((c) => c.id || c.getAttribute("value") || c.textContent?.trim()),
+    };
+  });
+  expect(layout.clipped).toEqual([]);
+  expect(layout.scrollHeight).toBeLessThanOrEqual(layout.clientHeight);
+}
 
 test("visual game setup: map modal, Escape focus return, mode-map compatibility, random seed, and scroll-free layout", async ({
   page,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(err.message));
 
@@ -18,10 +39,7 @@ test("visual game setup: map modal, Escape focus return, mode-map compatibility,
   await expect(page.locator("#change-map")).toBeVisible();
   await expect(page.locator("#fixed-map-notice")).toBeHidden();
   await expect(page.locator("#map-select-dialog")).not.toHaveAttribute("open");
-  const fits = await startCard.evaluate(
-    (el) => el.scrollHeight <= el.clientHeight,
-  );
-  expect(fits).toBe(true);
+  await assertStartOverlayFits(page);
 
   // 2. Open Map Selection modal, verify 4 compatible maps, and press Escape -> focus returns to #change-map.
   await page.locator("#change-map").click();
@@ -62,7 +80,7 @@ test("visual game setup: map modal, Escape focus return, mode-map compatibility,
   );
   await expect(page.locator("#start")).toContainText("Start survival");
 
-  // 6. Pick Random Map -> live procedural canvas + seed controls appear on Main Menu.
+  // 6. Pick Random Map -> live procedural canvas + seed controls appear on Main Menu without clipping #start-screen.
   await page.locator("#mode-skirmish").click();
   await page.locator("#change-map").click();
   await dialog.locator('button[data-battlefield="random"]').click();
@@ -72,10 +90,17 @@ test("visual game setup: map modal, Escape focus return, mode-map compatibility,
   await expect(page.locator("#setup-summary")).toHaveText(
     "Skirmish · Random #424242 · Normal",
   );
+  await assertStartOverlayFits(page);
 
-  // 7. Start match launches cleanly with zero page errors.
+  // 7. Start an Economy match, Save and leave -> Continue + Economy + Random Map stays scroll-free inside #start-screen.
+  await page.locator('input[value="economy"]').check();
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await expect(page.locator("#start-screen")).toBeHidden();
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await page.getByRole("button", { name: "Save and leave" }).click();
+  await expect(page.locator("#start-screen")).toBeVisible();
+  await expect(page.locator("#continue-game")).toBeVisible();
+  await assertStartOverlayFits(page);
   expect(errors).toEqual([]);
 });
