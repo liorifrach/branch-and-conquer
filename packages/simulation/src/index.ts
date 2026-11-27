@@ -205,3 +205,8 @@ export { validateGarrisonEntry, validateGarrisonExit } from "./garrisons/entry";
 export { canAttackGarrison } from "./garrisons/combat";
 
 export { extractorClaim, extractorField } from "./systems/extraction";
+export {
+  smokeActive,
+  smokeAvailability,
+  validateSmokeScreen,
+} from "./systems/smoke";

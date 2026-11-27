@@ -29,7 +29,7 @@ describe("the Smoke Screen state (#630)", () => {
         owner: 1,
         tileX: 20,
         tileY: 12,
-        startTick: 1000 - SMOKE_SCREEN_COOLDOWN_TICKS + 1,
+        startTick: 1000 - SMOKE_SCREEN_COOLDOWN_TICKS,
       },
     ];
     expect(restore(snapshotWith(screens)).smokeScreens).toEqual(screens);
@@ -43,7 +43,7 @@ describe("the Smoke Screen state (#630)", () => {
       [{ ...ok, tileY: 10_000 }],
       [{ ...ok, tileX: 1.5 }],
       [{ ...ok, startTick: 1001 }],
-      [{ ...ok, startTick: 1000 - SMOKE_SCREEN_COOLDOWN_TICKS }],
+      [{ ...ok, startTick: 1000 - SMOKE_SCREEN_COOLDOWN_TICKS - 1 }],
       [ok, { ...ok, tileX: 12 }],
       [null],
     ])

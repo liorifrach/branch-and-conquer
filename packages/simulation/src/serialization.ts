@@ -390,7 +390,8 @@ export function restore(snapshot: string): GameState {
         s.tileY < state.map.height &&
         Number.isSafeInteger(s.startTick) &&
         s.startTick <= state.tick &&
-        s.startTick + SMOKE_SCREEN_COOLDOWN_TICKS > state.tick,
+        // An entry whose cooldown ends on this tick leaves at its start.
+        s.startTick + SMOKE_SCREEN_COOLDOWN_TICKS >= state.tick,
     ) ||
     // One per side at most: its cooldown outlasts its cloud.
     [0, 1].some(
