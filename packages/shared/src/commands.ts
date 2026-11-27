@@ -91,6 +91,12 @@ export type GameCommand =
       tileX: number;
       tileY: number;
     })
+  | (CommandBase & {
+      type: "build-pontoon";
+      entityIds: number[];
+      tileX: number;
+      tileY: number;
+    })
   | (CommandBase & { type: "return-cargo"; harvesterId: number })
   /** Sends Sentinels to board a Troop Transport (#392). */
   | (CommandBase & {

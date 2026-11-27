@@ -259,7 +259,8 @@ export type Order =
       depositId: number | null;
       delivery?: { buildingId: number; destination: Point };
     }
-  | { type: "clear"; tileX: number; tileY: number };
+  | { type: "clear"; tileX: number; tileY: number }
+  | { type: "build-pontoon"; tileX: number; tileY: number };
 
 export interface Production {
   id: number;

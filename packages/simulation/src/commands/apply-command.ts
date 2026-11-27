@@ -215,6 +215,14 @@ export function applyCommand(state: GameState, command: GameCommand): void {
             tileY: command.tileY,
           });
         break;
+      case "build-pontoon":
+        if (DEFINITIONS[entity.kind].behavior === "bridge")
+          setOrder(entity, {
+            type: "build-pontoon",
+            tileX: command.tileX,
+            tileY: command.tileY,
+          });
+        break;
     }
   }
 }

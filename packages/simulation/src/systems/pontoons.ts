@@ -1,6 +1,8 @@
 import {
+  DEFINITIONS,
   MAX_ACTIVE_PONTOONS_PER_PLAYER,
   MAX_PONTOON_SPAN_TILES,
+  PONTOON_COST,
   TERRAIN_WATER,
   terrainPassable,
   tileCenter,
@@ -14,7 +16,8 @@ import {
   type PontoonBridge,
   type PontoonTile,
 } from "@bac/shared";
-import { structureAt, tileOf } from "../buildings/occupancy";
+import { isUnit, structureAt, tileOf } from "../buildings/occupancy";
+import { availableCredits } from "../commands/available-credits";
 import { distance } from "../geometry";
 import { garrisonAt } from "../garrisons/state";
 import { pointExplored } from "../observation";
@@ -267,4 +270,35 @@ export function validatePontoonSite(
 ): CommandResult {
   const res = resolvePontoonCrossing(state, owner, tileX, tileY);
   return res.ok ? { ok: true } : { ok: false, reason: res.reason };
+}
+
+export function validateBuildPontoon(
+  state: Readonly<GameState>,
+  playerId: PlayerId,
+  entityIds: unknown,
+  tileX: unknown,
+  tileY: unknown,
+): CommandResult {
+  if (
+    !Array.isArray(entityIds) ||
+    entityIds.length < 1 ||
+    entityIds.length > 200 ||
+    entityIds.some((id) => !Number.isSafeInteger(id))
+  )
+    return { ok: false, reason: "Select at least one unit." };
+  const units = entityIds.map((id) => state.entities.find((e) => e.id === id));
+  if (units.some((e) => !e || e.owner !== playerId || !isUnit(e)))
+    return { ok: false, reason: "Orders require your own units." };
+  if (!units.some((e) => e && DEFINITIONS[e.kind].behavior === "bridge"))
+    return {
+      ok: false,
+      reason: "Select a Pontoon Bridgelayer to build a floating bridge.",
+    };
+  if (availableCredits(state, playerId) < PONTOON_COST) {
+    return {
+      ok: false,
+      reason: `Need ${PONTOON_COST} credits to deploy a pontoon bridge.`,
+    };
+  }
+  return validatePontoonSite(state, playerId, tileX, tileY);
 }
