@@ -54,6 +54,7 @@ export const WEAPON_PROFILES: Readonly<
   ],
   uav: [crack(1250, 0.16, 0.04), body(100, 0.2, 0.04)],
   headquarters: null,
+  scout: null,
   harvester: null,
   "heavy-harvester": null,
   bulldozer: null,

@@ -20,6 +20,7 @@ export const DRONE_INFANTRY_IMPACT = {
 export function isInfantry(kind: EntityKind): boolean {
   return (
     kind === "soldier" ||
+    kind === "scout" ||
     kind === "shielded-sentinel" ||
     kind === "medic" ||
     kind === "grenadier" ||

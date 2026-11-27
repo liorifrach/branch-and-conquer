@@ -16,6 +16,7 @@ import { updateExtractor } from "./extraction";
 import { approachCapture, updateEngineer } from "./engineering";
 import { approachTransport } from "./passengers";
 import { approachGarrison } from "../garrisons/entry";
+import { updateScout } from "./scout";
 function updateHarvester(
   state: GameState,
   entity: Entity,
@@ -52,6 +53,7 @@ const behaviors: Record<
   UnitSystem
 > = {
   combat: updateCombatUnit,
+  scout: updateScout,
   harvest: updateHarvester,
   stationary: updateStationary,
   defense: updateDefense,
