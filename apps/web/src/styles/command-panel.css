@@ -615,7 +615,8 @@
   position: relative;
   z-index: 1;
   width: 100%;
-  padding: 12px 3px 1px;
+  /* Side inset keeps neighbouring titles visibly apart (#663). */
+  padding: 12px 8px 1px;
   background: linear-gradient(
     180deg,
     transparent 0%,
@@ -651,9 +652,20 @@
   white-space: nowrap;
 }
 .unit-time {
-  font-size: 9.5px;
+  /* 11px is the smallest footer size that stays readable (#663). */
+  font-size: 11px;
   font-weight: 700;
   color: #c2d1b8;
+}
+/* The Buildings tab already says "build", so the tile shows only the name;
+   the verb stays in the accessible name ("Build Iron Dome") (#663). */
+.build-button .build-verb {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 /* The reason is read out and shown in the detail line, not on the tile. */
 .production-button small.production-reason {
@@ -743,8 +755,10 @@
   color: #a6b89b;
 }
 .queue {
-  flex: 1 0 60px;
-  min-height: 60px;
+  /* The queue's spare reservation gives way before the production grid, so
+     the grid keeps whole rows (cost and time visible); 48px always stays (#663). */
+  flex: 1 100 60px;
+  min-height: 48px;
   margin-top: 4px;
   overflow-y: auto;
   scrollbar-width: thin;
