@@ -7,8 +7,10 @@ import type {
 } from "@bac/shared";
 import { advanceMoveOrder, setOrder } from "../orders";
 import { canObserve } from "../observation";
-import { isCapturable } from "./capture";
-import { move } from "./movement";
+import { DEFINITIONS } from "@bac/content";
+import { TILE } from "@bac/shared";
+import { isCapturable, transferBuilding } from "./capture";
+import { move, moveIntoArea } from "./movement";
 
 /**
  * An Engineer (#142) is unarmed: it walks where it is sent and never picks
@@ -98,4 +100,41 @@ export function applyCapture(
     command.entityIds,
   ))
     setOrder(engineer, { type: "capture", buildingId: command.buildingId });
+}
+
+/**
+ * An Engineer under a capture order (#142), in its own update and so in
+ * stable entity order. It walks to the building's edge; there, if the
+ * building is still an enemy's, completed and below half its health, the
+ * Engineer is used up and the building changes hands through
+ * `transferBuilding`. At half health or more it waits beside it, keeping
+ * its order. When the building is gone, already its side's or no longer
+ * capturable, or cannot be reached, the order ends.
+ */
+export function approachCapture(state: GameState, engineer: Entity): void {
+  if (engineer.order.type !== "capture") return;
+  const id = engineer.order.buildingId;
+  const building = state.entities.find((e) => e.id === id);
+  if (
+    !building ||
+    building.owner === engineer.owner ||
+    !isCapturable(building) ||
+    building.construction > 0
+  ) {
+    setOrder(engineer, { type: "idle" });
+    return;
+  }
+  const reach = DEFINITIONS[building.kind].radius + TILE;
+  const beside = (p: { x: number; y: number }) =>
+    Math.hypot(p.x - building.x, p.y - building.y) <= reach;
+  if (!beside(engineer)) {
+    if (
+      moveIntoArea(state, engineer, `capture:${id}`, beside) === "unreachable"
+    )
+      setOrder(engineer, { type: "idle" });
+    return;
+  }
+  if (building.health * 2 >= building.maxHealth) return;
+  transferBuilding(state, building, engineer.owner);
+  state.entities = state.entities.filter((e) => e !== engineer);
 }

@@ -12,7 +12,8 @@ export const other = (owner: PlayerId): PlayerId => (owner === 0 ? 1 : 0);
 /**
  * Both headquarters, an enemy Turret on a far open tile, and `count` idle
  * Engineers of `owner` three tiles west of it, with the map explored by
- * both sides.
+ * both sides. The Turret holds its fire, so the fragile Engineers live
+ * long enough to show the capture rules.
  */
 export function field(owner: PlayerId, count = 1) {
   const state = battlefield();
@@ -20,6 +21,7 @@ export function field(owner: PlayerId, count = 1) {
   state.explored[1].fill(1);
   const tile = farTile(state);
   const turret = buildingOn(state, "turret", other(owner), tile);
+  turret.weapon!.nextAttack = 1_000_000;
   const engineers = Array.from({ length: count }, (_, i) => {
     const unit = spawnEntity(
       state,
