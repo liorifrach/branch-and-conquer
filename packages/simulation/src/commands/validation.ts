@@ -27,7 +27,7 @@ import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
 import { baseBlastAvailability } from "../systems/base-blast";
 import { droneAvailability, droneTargetExplored } from "../systems/drones";
 import { reconAvailability, validRoute } from "../systems/recon";
-import { escortTarget } from "../entities";
+import { canHoldPosition, escortTarget } from "../entities";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
@@ -304,11 +304,11 @@ export function validateCommand(
       ok: false,
       reason: "Underground units automatically continue to the opposite exit.",
     };
-  if (
-    c.type === "hold-position" &&
-    !units.some((e) => e && DEFINITIONS[e.kind].behavior === "combat")
-  )
-    return { ok: false, reason: "Select combat units to hold position." };
+  if (c.type === "hold-position" && !units.some((e) => e && canHoldPosition(e)))
+    return {
+      ok: false,
+      reason: "Select combat units (excluding UAVs) to hold position.",
+    };
   if (
     c.type === "escort" &&
     (!escortTarget(state, c.playerId, c.targetId) ||

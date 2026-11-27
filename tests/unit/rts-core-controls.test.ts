@@ -17,6 +17,7 @@ import {
   submitCommand,
 } from "../../packages/simulation/src";
 import { view } from "../../apps/web/src/game/session";
+import { holdSelected } from "../../apps/web/src/input/selection";
 import {
   produceUnit,
   produceUnits,
@@ -120,6 +121,68 @@ describe("Hold Position simulation & serialization", () => {
     expect(sentinel.order.type).toBe("hold-position");
     expect(harvester.order.type).toBe(harvesterOrderBefore.type);
     expect(harvester.order.type).not.toBe("hold-position");
+  });
+
+  it("excludes loitering and returning loaded UAVs from Hold Position while preserving mixed ground Hold", () => {
+    const state = createGame(29);
+    exploreAll(state);
+    const sentinel = spawnEntity(state, "soldier", 0, {
+      x: 16 * TILE,
+      y: 16 * TILE,
+    });
+    const uav = spawnEntity(state, "uav", 0, {
+      x: 24 * TILE,
+      y: 16 * TILE,
+    });
+    uav.uav = {
+      munitions: 2,
+      loiter: { x: 24 * TILE, y: 16 * TILE },
+      loiterStep: 0,
+      returning: false,
+      rearmUntil: null,
+    };
+
+    // 1. Loitering UAV alone is rejected by validation and holdSelected()
+    const loiterRes = submitCommand(state, {
+      type: "hold-position",
+      playerId: 0,
+      tick: state.tick,
+      entityIds: [uav.id],
+    });
+    expect(loiterRes.ok).toBe(false);
+    view.state = state;
+    view.selected = [uav.id];
+    view.started = true;
+    view.paused = false;
+    expect(holdSelected()).toBe(false);
+    step(state);
+    expect(uav.order.type).toBe("idle");
+
+    // 2. Returning loaded UAV alone is rejected and keeps returning to HQ
+    uav.uav.returning = true;
+    const returningAlone = submitCommand(state, {
+      type: "hold-position",
+      playerId: 0,
+      tick: state.tick,
+      entityIds: [uav.id],
+    });
+    expect(returningAlone.ok).toBe(false);
+    expect(uav.uav.returning).toBe(true);
+
+    // 3. Mixed selection (Sentinel + returning loaded UAV): Sentinel holds,
+    //    while the UAV's return and idle order remain untouched.
+    const mixedRes = submitCommand(state, {
+      type: "hold-position",
+      playerId: 0,
+      tick: state.tick,
+      entityIds: [sentinel.id, uav.id],
+    });
+    expect(mixedRes.ok).toBe(true);
+    step(state);
+    expect(sentinel.order.type).toBe("hold-position");
+    expect(uav.order.type).toBe("idle");
+    expect(uav.uav.returning).toBe(true);
+    expect(uav.uav.munitions).toBe(2);
   });
 
   it("heals wounded allies in range when a Medic holds position without moving", () => {

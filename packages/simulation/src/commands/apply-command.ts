@@ -8,7 +8,7 @@ import {
   producerKindOf,
   QUEUE_LIMIT,
 } from "@bac/content";
-import { escortTarget } from "../entities";
+import { canHoldPosition, escortTarget } from "../entities";
 import { producerOf, queuedUnits } from "./producers";
 import { setOrder } from "../orders";
 import { applyMoveOrders } from "./move-orders";
@@ -142,11 +142,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   // For hold-position, only combat units are affected; non-combat units keep
   // their existing orders and state untouched.
   for (const entity of entities) {
-    if (
-      command.type === "hold-position" &&
-      DEFINITIONS[entity.kind].behavior !== "combat"
-    )
-      continue;
+    if (command.type === "hold-position" && !canHoldPosition(entity)) continue;
     entity.lastAttackerId = null;
     entity.lastAttackedTick = -1;
   }
@@ -170,7 +166,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
           entity.uav.returning = false;
         break;
       case "hold-position":
-        if (DEFINITIONS[entity.kind].behavior === "combat")
+        if (canHoldPosition(entity))
           setOrder(entity, { type: "hold-position" });
         break;
       case "attack": {

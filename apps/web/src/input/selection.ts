@@ -1,6 +1,6 @@
 import type { Entity } from "@bac/shared";
 import { DEFINITIONS } from "@bac/content";
-import { headquarters, isUnit } from "@bac/simulation";
+import { canHoldPosition, headquarters, isUnit } from "@bac/simulation";
 import { view, issue } from "../game/session";
 import { idleCombatUnits } from "./idle-combat-units";
 export function stopSelected(): void {
@@ -9,12 +9,13 @@ export function stopSelected(): void {
 }
 
 /**
- * Orders selected combat units to hold position (shared by the Hold button
- * and Shift+X). Non-combat units such as Harvesters keep their current orders.
+ * Orders eligible selected combat units to hold position (shared by the Hold
+ * button and Shift+X). Non-combat units and loitering UAVs keep their current
+ * orders untouched.
  */
 export function holdSelected(): boolean {
   const ids = selectedUnits()
-    .filter((e) => DEFINITIONS[e.kind].behavior === "combat")
+    .filter(canHoldPosition)
     .map((e) => e.id);
   if (!ids.length) return false;
   view.attackMode = false;
