@@ -9,6 +9,7 @@ import {
 import { TILE, type PlayerId } from "@bac/shared";
 import {
   createGame,
+  createLaboratory,
   spawnEntity,
   step,
   submitCommand,
@@ -203,6 +204,45 @@ describe("strongpoint membership (#632)", () => {
 });
 
 describe("strongpoint combat and privacy", () => {
+  it.each([0, 1] as const)(
+    "scattered missiles use their actual impact row and preserve snapshots for owner %i",
+    (owner) => {
+      const { state, building, units, enter } = fixture();
+      enter();
+      step(state);
+      const hq = state.entities.find(
+        (unit) => unit.owner === owner && unit.kind === "headquarters",
+      )!;
+      state.players[owner].credits = 1000;
+      expect(
+        submitCommand(state, {
+          type: "scattered-airstrike",
+          playerId: owner,
+          tick: state.tick,
+          headquartersId: hq.id,
+          targets: [
+            { tileX: 30, tileY: 7 },
+            { tileX: 30, tileY: 11 },
+            { tileX: 31, tileY: 13 },
+          ],
+        }).ok,
+      ).toBe(true);
+      step(state);
+      const strike = state.airstrikes[0]!;
+      expect(strike.tileY).toBe(10); // Flight row misses the shell entirely.
+      state.tick =
+        strike.startTick +
+        airstrikeDrops(strike, state.map.width)[0]!.impactAge -
+        1;
+      const continued = restore(serialize(state));
+      resolveAirstrikes(state);
+      resolveAirstrikes(continued);
+      expect(building.health).toBe(GARRISON.health - AIRSTRIKE_DAMAGE);
+      expect(units.every((unit) => unit.health === unit.maxHealth)).toBe(true);
+      expect(hashState(continued)).toBe(hashState(state));
+    },
+  );
+
   it("an airstrike missile hits the multi-tile shell once, leaving occupants protected", () => {
     const { state, building, units, enter } = fixture();
     enter();
@@ -399,6 +439,29 @@ describe("strongpoint persistence", () => {
       mutate(copy);
       expect(() => restore(serialize(copy))).toThrow("strongpoint");
     }
+  });
+
+  it("keeps the laboratory arena shelter-free and refuses injected structures", () => {
+    const state = createLaboratory({ squads: [["soldier"], ["soldier"]] });
+    expect(state.garrisons).toEqual([]);
+    expect(hashState(restore(serialize(state)))).toBe(hashState(state));
+    for (const type of [
+      "enter-garrison",
+      "attack-garrison",
+      "exit-garrison",
+    ] as const) {
+      expect(
+        submitCommand(state, {
+          type,
+          playerId: 0,
+          tick: state.tick,
+          garrisonId: 1,
+          entityIds: [state.entities[0]!.id],
+        }).ok,
+      ).toBe(false);
+    }
+    state.garrisons = createGame().garrisons;
+    expect(() => restore(serialize(state))).toThrow("strongpoint");
   });
 
   it("leaves legacy saves shelter-free and other modes/maps unchanged", () => {

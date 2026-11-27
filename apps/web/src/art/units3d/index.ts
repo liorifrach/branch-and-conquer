@@ -53,6 +53,8 @@ import ironDome0 from "./iron-dome-0.png";
 import ironDome1 from "./iron-dome-1.png";
 import refinery0 from "./refinery-0.png";
 import refinery1 from "./refinery-1.png";
+import crystalExtractor0 from "./crystal-extractor-0.png";
+import crystalExtractor1 from "./crystal-extractor-1.png";
 import terrain from "./terrain.png";
 import mossRocks from "./moss-rocks.png";
 import graniteRocks from "./granite-rocks.png";
@@ -324,6 +326,17 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     displaySize: 124,
     origin: { x: 0.5, y: 0.614 },
     height: 56,
+    silhouette: true,
+  },
+  // The Crystal Extractor (#350): a drilling rig baked from a model in code.
+  "crystal-extractor": {
+    urls: { 0: crystalExtractor0, 1: crystalExtractor1 },
+    frame: 128,
+    directional: false,
+    standing: false,
+    displaySize: 80,
+    origin: { x: 0.5, y: 0.6 },
+    height: 30,
     silhouette: true,
   },
   refinery: {

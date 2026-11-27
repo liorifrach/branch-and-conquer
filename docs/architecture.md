@@ -129,6 +129,16 @@ Naval Warfare (`mode: "naval"`) has its own menu entry and the fixed Tidal Reach
 
 Snapshots retain the mode and map. Restore rejects a mismatched pair, forbidden entities/queues/orders, tunnels or a supply crate in a naval save. Legacy absent-mode snapshots still mean Skirmish. Restart repeats the selected mode and map, and returning to the menu resets its preview to the default battlefield. Submarines, sonar, sea mines and player-built bridges remain later coordinated extensions of #366.
 
+## Combat laboratory
+
+The combat laboratory (#629, `mode: "laboratory"`) fights two small squads under the ordinary combat rules so compositions can be compared. `createLaboratory(setup)` (`simulation/src/laboratory.ts`) validates the setup: two squads of 1 to `LABORATORY_SQUAD_LIMIT` (8) units, drawn from `LABORATORY_KINDS`, which `content/src/laboratory.ts` derives from the definitions as the ground combat units (no workers, transports, interceptors, aircraft or ships). It then places them on half-turn twin tiles of an open, level arena built on Verdant Divide's grid, with no headquarters, deposits, credits, drones or supply crates. `createGame` does not accept the mode.
+
+Only the setup is stored (`state.laboratory`). Credit values, survivors and elapsed ticks come from `laboratoryResult(state)`, so a rerun of the same setup is the same fight. The outcome rule replaces the headquarters rule in this mode: the side with units left wins, and a fight still running at `LABORATORY_TICK_LIMIT` (3 minutes) or where both squads fall together is a draw. Commands are limited to `move`, `attack-move`, `attack` and `stop`, with the usual ownership and target checks. `LaboratoryPolicy` (`computer-ai/src/laboratory.ts`) plays both sides through ordinary attack-move orders: every idle unit moves on the visible enemy nearest the squad's lead unit, or on the enemy's starting tile while none is visible. `restore` rejects a setup outside the mode, a missing or invalid setup, a building or a supply crate in a laboratory snapshot.
+
+One arena and one policy do not establish overall balance. Mirror squads also expose #343: within a tick, units update in entity order and blue's squad is created first, so the later side tends to fire first. `pnpm lab` runs a fight from the command line.
+
+In the browser, **Combat laboratory** on the main menu opens a squad picker (`ui/laboratory.ts`, with its rules in `ui/laboratory-draft.ts`). `BattleScene.startLaboratory` keeps the setup, so Play again becomes **Rerun** and starts the identical fight. `MatchLoop` runs `LaboratoryPolicy` for blue and then red on every tick, exactly as `playLaboratory` does, so the fight on screen has the same state hash as the headless one. The player watches: `issue` refuses orders, and `observed()` shows both squads over the whole arena. That changes only what is drawn; each squad's policy still decides through `observe`. The arena is drawn from its own open terrain (`drawnMap`) instead of Verdant Divide's painted backdrop. A laboratory fight is never recorded as a match, saved, or offered as a replay.
+
 ## Navigation
 
 The skirmish menu chooses among Verdant Divide (72×48), Copper Spring (40×28) and Alpine Spring (40×28). Copper Spring uses open tiles for its raised shelves and ramps. Rock blocks the steep faces and water blocks the center. Elevation is visual and follows the map’s existing movement and combat rules.
@@ -150,6 +160,8 @@ the planned endpoint.
 The actual position must satisfy the action's check before a shot or delivery.
 A disconnected area is retried periodically. Airborne movement keeps its own
 flight and arrival rules.
+
+**Scattered Airstrike (#419).** A separate 225-credit headquarters action marks three distinct tiles in a single 7×7 bounding area. Confirming validates and reserves the whole selection as one command. The plane flies along the middle row of the bounding box (rounded toward the lower row index), and each missile uses its own marked tile for rendering and damage. The standard 150-credit strike and the scattered strike share the one-active-pass rule. Iron Dome interception stops unreleased missiles, while released missiles land on their marked tiles. Saves retain the target list for a scattered pass, and standard passes still derive their targets from the center tile.
 
 ## Air and ground layers
 
