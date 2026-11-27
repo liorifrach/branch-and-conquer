@@ -3,6 +3,7 @@ import { tileCenter } from "@bac/content";
 import type { Entity, GameState, PlayerId } from "@bac/shared";
 import {
   createGame,
+  hashState,
   restore,
   serialize,
   spawnEntity,
@@ -103,4 +104,31 @@ describe("a Tank's chassis heading (#633)", () => {
     older.entities.find((e: Entity) => e.id === soldier.id).hullFacing = 0;
     expect(() => restore(JSON.stringify(older))).toThrow();
   });
+
+  it.each(OWNERS)(
+    "continues a fight between Tanks identically from a snapshot (owner %i)",
+    (owner) => {
+      const state = field();
+      const tanks = [0, 1, 2].map((i) =>
+        spawnEntity(state, "tank", owner, tileCenter(26, 18 + 2 * i)),
+      );
+      for (const tank of tanks)
+        tank.order = {
+          type: "attack-move",
+          destination: tileCenter(40, 20),
+        } as Entity["order"];
+      for (let i = 0; i < 3; i++)
+        spawnEntity(
+          state,
+          "tank",
+          other(owner),
+          tileCenter(36, 18 + 2 * i),
+        ).order = { type: "idle" };
+      run(state, 60);
+      const resumed = restore(serialize(state));
+      run(state, 200);
+      run(resumed, 200);
+      expect(hashState(resumed)).toBe(hashState(state));
+    },
+  );
 });
