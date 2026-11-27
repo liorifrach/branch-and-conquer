@@ -708,7 +708,8 @@ export class BattlefieldInput {
         y <= box.y + box.height;
       const ids = view.state.entities
         .filter((e) => {
-          if (e.owner !== 0 || e.tunnel || !isUnit(e)) return false;
+          if (e.owner !== 0 || e.tunnel || !isUnit(e) || e.kind === "scout")
+            return false;
           // A flyer is selected by its drawn body, not its ground shadow.
           if (contains(e.x * scale, e.y * scale - altitudeOf(e.kind)))
             return true;
@@ -716,9 +717,15 @@ export class BattlefieldInput {
           return !!body && contains(body.x, body.y);
         })
         .map((e) => e.id);
-      view.selected = p.event.shiftKey
-        ? [...new Set([...view.selected, ...ids])]
-        : ids;
+      if (!p.event.shiftKey) view.selected = ids;
+      else if (ids.length) {
+        // A Scout selected directly stays independent when building a squad.
+        const retained = view.selected.filter(
+          (id) =>
+            view.state.entities.find((e) => e.id === id)?.kind !== "scout",
+        );
+        view.selected = [...new Set([...retained, ...ids])];
+      }
       this.box = null;
       return;
     }

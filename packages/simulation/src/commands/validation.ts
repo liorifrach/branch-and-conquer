@@ -27,6 +27,7 @@ import {
 } from "@bac/content";
 import { validateClearRally, validateRally } from "./rally";
 import { isProducer, queuedUnits } from "./producers";
+import { hasScout, SCOUT_LIMIT_REASON } from "./scout-production";
 import { availableCredits } from "./available-credits";
 import { productionPrice } from "../production-price";
 import { validateMine } from "../systems/mines";
@@ -306,6 +307,12 @@ export function validateCommand(
     const pending = state.commands.filter(
       (cmd) => cmd.type === "produce" && cmd.playerId === c.playerId,
     );
+    if (
+      c.kind === "scout" &&
+      (hasScout(state, c.playerId) ||
+        pending.some((cmd) => cmd.type === "produce" && cmd.kind === "scout"))
+    )
+      return { ok: false, reason: SCOUT_LIMIT_REASON };
     const pendingHere = pending.filter(
       (cmd) => cmd.type === "produce" && cmd.headquartersId === hq.id,
     );

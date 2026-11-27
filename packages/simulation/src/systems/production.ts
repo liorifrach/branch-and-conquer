@@ -107,6 +107,7 @@ export function production(state: GameState, hq: Entity): void {
     }
   if (!position) return; // Ready units wait for a free exit; payment is never lost.
   const unit = spawnEntity(state, item.kind, hq.owner, position);
+  if (unit.kind === "scout") unit.scoutNavigation = {};
   // Ships have no rally point yet: they stay where they are built.
   if (
     hq.kind === "headquarters" &&

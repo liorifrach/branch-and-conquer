@@ -65,6 +65,7 @@ export function validateDefinitions(
       !["unit", "building"].includes(definition.category) ||
       ![
         "combat",
+        "scout",
         "harvest",
         "stationary",
         "defense",
@@ -85,6 +86,11 @@ export function validateDefinitions(
       (definition.category === "building" && movement !== undefined)
     )
       throw new Error(`Invalid ${kind} movement/production`);
+    if (
+      definition.behavior === "scout" &&
+      (definition.category !== "unit" || weapon !== undefined)
+    )
+      throw new Error(`Invalid ${kind} scout`);
     if (
       definition.behavior === "defense" &&
       (definition.category !== "building" ||
