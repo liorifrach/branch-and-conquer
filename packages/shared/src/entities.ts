@@ -353,6 +353,12 @@ export interface Entity extends Point {
    */
   movedAt?: number;
   facing: number;
+  /**
+   * The chassis heading of a unit with directional armor (#633), separate
+   * from `facing`, which also turns to aim: only its own movement sets it,
+   * the direction of its last step. Absent for other kinds.
+   */
+  hullFacing?: number;
   cargo: number;
   /**
    * Credit value of currently carried crystals (#300), accumulated at harvest

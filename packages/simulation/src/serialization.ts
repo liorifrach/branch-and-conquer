@@ -550,6 +550,15 @@ export function restore(snapshot: string): GameState {
     // gathering past the payout, nothing on a kind that cannot hide.
     if (!camouflageStateValid(state, entity))
       throw new Error("Unsupported or invalid snapshot");
+    // A chassis heading (#633) only on a unit with directional armor, as a
+    // finite angle; older snapshots take the unit's facing.
+    if (DEFINITIONS[entity.kind].directionalArmor) {
+      if (!Object.hasOwn(entity, "hullFacing"))
+        entity.hullFacing = entity.facing;
+      else if (!Number.isFinite(entity.hullFacing))
+        throw new Error("Unsupported or invalid snapshot");
+    } else if (Object.hasOwn(entity, "hullFacing"))
+      throw new Error("Unsupported or invalid snapshot");
     // A UAV's flight state (#589), and nothing of the kind on other units.
     if (!uavStateValid(state, entity))
       throw new Error("Unsupported or invalid snapshot");

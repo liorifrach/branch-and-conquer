@@ -269,5 +269,9 @@ export function updateTunnelUnit(
   const before = { x: e.x, y: e.y };
   transit.progress += step * direction;
   Object.assign(e, tunnelPoint(t.route, transit.progress));
-  if (step > 0) e.facing = Math.atan2(e.y - before.y, e.x - before.x);
+  if (step > 0) {
+    e.facing = Math.atan2(e.y - before.y, e.x - before.x);
+    // Underground too, the chassis follows its steps (#633).
+    if (e.hullFacing !== undefined) e.hullFacing = e.facing;
+  }
 }
