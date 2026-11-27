@@ -5,7 +5,7 @@ import type {
   PlayerId,
   UnitDefinition,
 } from "@bac/shared";
-import { DEFINITIONS, validateDefinitions } from "@bac/content";
+import { DEFINITIONS, hasWeapon, validateDefinitions } from "@bac/content";
 import {
   createGame,
   hashState,
@@ -86,8 +86,8 @@ function build(state: GameState, owner: PlayerId) {
 describe("the Observation Tower's definition (#351)", () => {
   it("is an unarmed building that sees far once built, and refuses a construction sight that makes no sense", () => {
     expect(TOWER.category).toBe("building");
-    expect(TOWER.weapon).toBeNull();
-    expect(TOWER.damage).toBe(0);
+    expect(TOWER.weapon).toBeUndefined();
+    expect(hasWeapon("observation-tower")).toBe(false);
     expect(TOWER.vision).toBeGreaterThan(DEFINITIONS["sniper-tower"].vision);
     expect(TOWER.constructionVision).toBeLessThan(TOWER.vision);
     expect(() => validateDefinitions(DEFINITIONS)).not.toThrow();

@@ -12,14 +12,9 @@ export const observationTowerDefinition: UnitDefinition = {
   health: 250,
   cost: 250,
   buildTicks: 200,
-  speed: 0,
   radius: 450,
-  damage: 0,
-  range: 0,
-  cooldown: 0,
   shield: 0,
   armor: "structure",
-  weapon: null,
   // 14 tiles once finished (a Sniper Tower sees 8.5); a building site's
   // ordinary short sight while under construction.
   vision: 14000,
