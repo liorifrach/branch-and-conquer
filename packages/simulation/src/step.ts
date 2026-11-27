@@ -2,20 +2,26 @@ import type { DamageObserver } from "./entities";
 import type { GameState } from "@bac/shared";
 import { TERRITORY, type TerritoryRules } from "@bac/content";
 import { applyCommand } from "./commands/apply-command";
+import { fireGarrisons } from "./garrisons/combat";
 import { isProducer } from "./commands/producers";
+import { resolveFortification } from "./systems/fortification";
+import { resolveAmbushes } from "./systems/ambush";
 import { production } from "./systems/production";
 import { updateUnit } from "./systems/units";
 import { resolveOutcome } from "./systems/outcome";
 import { resolveMines } from "./systems/mines";
 import { resolveAirstrikes } from "./systems/airstrikes";
+import { resolveStorms } from "./systems/storms";
 import { resolveBaseBlasts } from "./systems/base-blast";
 import { resolveWrecks } from "./systems/crashes";
 import { separateFlyers } from "./systems/flight";
 import { resolveDrones } from "./systems/drones";
+import { resolveRecons } from "./systems/recon";
 import { resolveRepairs } from "./buildings/repair";
 import { maintainTunnels, updateTunnelUnit } from "./tunnels/transit";
 import { resolveSupplyDrops } from "./systems/supply-drops";
 import { revealVision } from "./systems/vision";
+import { updateCamouflage } from "./systems/camouflage";
 import { updateTerritory } from "./systems/territory";
 import { passageActions, updatePassageMove } from "./systems/passage-move";
 import { resolveCableCar } from "./systems/cable-car";
@@ -39,12 +45,16 @@ export function step(
   const ready = state.commands.filter((c) => c.tick <= state.tick);
   state.commands = state.commands.filter((c) => c.tick > state.tick);
   for (const command of ready) applyCommand(state, command);
+  resolveFortification(state);
   if (state.tunnels.length) maintainTunnels(state, true);
   for (const producer of state.entities.filter(isProducer))
     production(state, producer);
   // Drones fly before units act: a rifle that fires at a drone this tick has
   // spent its shot on it.
   resolveDrones(state, observer);
+  // Recon drones fly before units act too, for the same reason.
+  resolveRecons(state);
+  resolveAmbushes(state);
   const passages = passageActions(state);
   for (const entity of state.entities)
     if (
@@ -62,13 +72,16 @@ export function step(
     }
   // After every unit has moved: helicopters keep their distance (#328).
   separateFlyers(state);
+  fireGarrisons(state, observer);
   resolveRepairs(state);
   resolveMines(state, observer);
   resolveAirstrikes(state, observer);
+  resolveStorms(state, observer);
   resolveWrecks(state, observer);
   if (state.tunnels.length) maintainTunnels(state);
   resolveCableCar(state);
   resolveSupplyDrops(state);
+  updateCamouflage(state);
   revealVision(state);
   resolveBaseBlasts(state, observer);
   if (state.tick % territory.updateIntervalTicks === 0)

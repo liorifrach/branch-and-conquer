@@ -7,8 +7,16 @@ import { move } from "./movement";
 import { updateCombatUnit } from "./combat";
 import { updateInterceptor } from "./interceptor";
 import { updateDefense } from "./defense";
+import { updateBeacon } from "./storms";
 import { approachCableCar } from "./cable-car";
 import { updateBulldozer } from "./clearing";
+import { updateUav } from "./uav";
+import { updateTransport } from "./transport";
+import { updateExtractor } from "./extraction";
+import { approachCapture, updateEngineer } from "./engineering";
+import { approachTransport } from "./passengers";
+import { approachGarrison } from "../garrisons/entry";
+import { updateScout } from "./scout";
 function updateHarvester(
   state: GameState,
   entity: Entity,
@@ -45,11 +53,16 @@ const behaviors: Record<
   UnitSystem
 > = {
   combat: updateCombatUnit,
+  scout: updateScout,
   harvest: updateHarvester,
   stationary: updateStationary,
   defense: updateDefense,
+  beacon: (_state, entity) => updateBeacon(entity),
   clear: updateBulldozer,
   intercept: updateInterceptor,
+  transport: updateTransport,
+  extract: updateExtractor,
+  capture: updateEngineer,
 };
 export function updateUnit(
   state: GameState,
@@ -57,8 +70,17 @@ export function updateUnit(
   observer?: DamageObserver,
   territory?: TerritoryRules,
 ): void {
+  if (entity.order.type === "enter-garrison")
+    return approachGarrison(state, entity);
+  // An Engineer (#142) captures an enemy building on arrival.
+  if (entity.order.type === "capture") return approachCapture(state, entity);
   if (entity.order.type === "board-cable-car")
     return approachCableCar(state, entity);
+  // A Sentinel walking to a Troop Transport (#392) boards it on arrival.
+  if (entity.order.type === "board-transport")
+    return approachTransport(state, entity);
+  // A UAV (#589) has its own flight, loiter and munitions rules.
+  if (entity.uav) return updateUav(state, entity, observer);
   // Only the harvester behaviour reads the territory rules (#365).
   behaviors[DEFINITIONS[entity.kind].behavior](
     state,

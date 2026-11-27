@@ -1,4 +1,5 @@
 import { BATTLEFIELDS } from "@bac/content";
+import type { Difficulty, GameMode } from "@bac/shared";
 import type { BattleScene } from "../game/BattleScene";
 import { view } from "../game/session";
 import {
@@ -12,18 +13,38 @@ import { $ } from "./dom";
 import { formatMatchTime } from "./match-summary";
 import { disarmRestart } from "./restart-confirmation";
 
+/** Names the menu shows for a saved match's mode and difficulty (#572). */
+const MODE_NAMES: Record<GameMode, string> = {
+  skirmish: "Skirmish",
+  survival: "Survival",
+  naval: "Naval Warfare",
+  laboratory: "Combat Laboratory",
+};
+const DIFFICULTY_NAMES: Record<Difficulty, string> = {
+  normal: "Normal",
+  hard: "Hard",
+};
+
 /** Shows or hides Continue on the main menu from what the slot holds. */
 export function refreshContinue(): void {
   const saved = peekSavedGame();
   $("continue-note").textContent = "";
   $("continue-game").hidden = !saved;
+  const banner = document.getElementById("continue-banner");
+  if (banner) banner.hidden = !saved;
   if (!saved) return;
   const when = new Date(saved.savedAt).toLocaleString(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
   });
-  $("continue-summary").textContent =
-    ` ${BATTLEFIELDS[saved.battlefield].name} · ${formatMatchTime(saved.tick)} · saved ${when}`;
+  const parts = [
+    MODE_NAMES[saved.mode],
+    saved.difficulty && DIFFICULTY_NAMES[saved.difficulty],
+    BATTLEFIELDS[saved.battlefield].name,
+    formatMatchTime(saved.tick),
+    `saved ${when}`,
+  ].filter(Boolean);
+  $("continue-summary").textContent = ` ${parts.join(" · ")}`;
 }
 
 /**

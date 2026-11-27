@@ -33,7 +33,7 @@ function heal(state: GameState, healer: Entity): number {
   for (const unit of healed) {
     unit.health = Math.min(unit.maxHealth, unit.health + profile.amount);
     unit.nextHealTick = state.tick + profile.lockoutTicks;
-    event(state, "heal", healer, unit);
+    event(state, "heal", healer, unit, undefined, unit.id);
   }
   return healed.length;
 }
@@ -51,8 +51,15 @@ export function releaseHealPulse(state: GameState, healer: Entity): void {
  * a squad recovers between fights. Nothing happens if nobody needs healing.
  */
 export function treatWounded(state: GameState, healer: Entity): void {
-  if (!HEALERS[healer.kind] || healer.nextAttack > state.tick) return;
+  const weapon = DEFINITIONS[healer.kind].weapon;
+  if (
+    !HEALERS[healer.kind] ||
+    !weapon ||
+    !healer.weapon ||
+    healer.weapon.nextAttack > state.tick
+  )
+    return;
   if (heal(state, healer) === 0) return;
-  healer.nextAttack = state.tick + DEFINITIONS[healer.kind].cooldown;
+  healer.weapon.nextAttack = state.tick + weapon.cooldown;
   event(state, "heal-pulse", healer, healer);
 }

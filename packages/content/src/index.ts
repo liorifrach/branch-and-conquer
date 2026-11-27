@@ -34,8 +34,10 @@ export {
 export {
   UNIT_KINDS,
   canAttack,
+  canMove,
   cargoCapacity,
   domainOf,
+  hasWeapon,
   isHarvester,
   isUnitKind,
   producerKindOf,
@@ -68,15 +70,25 @@ export {
 export * from "./rules";
 export { harvestPrice } from "./harvester-price";
 export * from "./airstrikes";
+export * from "./storm";
+export * from "./weather";
+export * from "./scan";
 export * from "./base-blast";
 export * from "./drones";
+export * from "./recon";
 export * from "./buildings";
 export * from "./healing";
 export * from "./tunnels";
 export * from "./targets";
+export * from "./rally-categories";
 export * from "./splash";
 export * from "./upgrades";
+export * from "./unit-upgrades";
 export * from "./damage";
 export * from "./survival";
+export * from "./laboratory";
 export * from "./supply-drops";
+export * from "./ambush";
+export * from "./openings";
 export * from "./territory";
+export * from "./garrisons";
