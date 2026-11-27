@@ -18,13 +18,18 @@ import { turretDefinition } from "./turret";
 import { sniperTowerDefinition } from "./sniper-tower";
 import { wallDefinition } from "./wall";
 import { refineryDefinition } from "./refinery";
+import { observationTowerDefinition } from "./observation-tower";
+import { crystalExtractorDefinition } from "./crystal-extractor";
 import { medicDefinition } from "./medic";
+import { stormBeaconDefinition } from "./storm-beacon";
+import { machineGunnerDefinition } from "./machine-gunner";
 import { tunnelEntranceDefinition } from "./tunnel-entrance";
 import { bulldozerDefinition } from "./bulldozer";
 import { antiTankDroneDefinition } from "./anti-tank-drone";
 import { ironDomeDefinition } from "./iron-dome";
 import { uavDefinition } from "./uav";
 import { troopTransportDefinition } from "./troop-transport";
+import { attackDogDefinition } from "./attack-dog";
 import { rpgSoldierDefinition } from "./rpg-soldier";
 import { grenadierDefinition } from "./grenadier";
 import { flakTruckDefinition } from "./flak-truck";
@@ -44,6 +49,8 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   "sniper-tower": sniperTowerDefinition,
   wall: wallDefinition,
   medic: medicDefinition,
+  "storm-beacon": stormBeaconDefinition,
+  "machine-gunner": machineGunnerDefinition,
   "iron-dome": ironDomeDefinition,
   uav: uavDefinition,
   "troop-transport": troopTransportDefinition,
@@ -55,6 +62,9 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   "flak-truck": flakTruckDefinition,
   port: portDefinition,
   gunboat: gunboatDefinition,
+  "attack-dog": attackDogDefinition,
+  "observation-tower": observationTowerDefinition,
+  "crystal-extractor": crystalExtractorDefinition,
 };
 
 export const UNIT_KINDS = (Object.keys(DEFINITIONS) as EntityKind[]).filter(
@@ -73,7 +83,7 @@ export function domainOf(kind: EntityKind): Domain {
 
 export function canAttack(kind: EntityKind): boolean {
   const def = DEFINITIONS[kind];
-  return def.damage > 0 || def.behavior === "intercept";
+  return hasWeapon(kind) || def.behavior === "intercept";
 }
 
 /**
@@ -92,4 +102,13 @@ export function cargoCapacity(kind: EntityKind): number {
 
 export function isUnitKind(value: unknown): value is UnitKind {
   return typeof value === "string" && UNIT_KINDS.includes(value as UnitKind);
+}
+
+/** Shared capability checks for orders and their presentation. */
+export function canMove(kind: EntityKind): boolean {
+  return DEFINITIONS[kind].movement !== undefined;
+}
+
+export function hasWeapon(kind: EntityKind): boolean {
+  return DEFINITIONS[kind].weapon !== undefined;
 }
