@@ -13,7 +13,7 @@ import type { DamageObserver } from "../entities";
 import { pointExplored } from "../observation";
 import { setOrder } from "../orders";
 import { effectiveAttackRange } from "../topography";
-import { fireShot, inRange, nearestEnemy } from "../systems/combat";
+import { fireShot, inRange, isSetUp, nearestEnemy } from "../systems/combat";
 import { moveIntoArea } from "../systems/movement";
 import { explode } from "../systems/splash";
 import { seesTile } from "../systems/vision";
@@ -170,6 +170,7 @@ export function attackGarrison(
   unit.facing = Math.atan2(building.y - unit.y, building.x - unit.x);
   if (
     unit.nextAttack > state.tick ||
+    !isSetUp(state, unit) ||
     (def.needsSpotter && !shellSpotted(state, unit.owner, building))
   )
     return true;
