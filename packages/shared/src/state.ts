@@ -3,6 +3,7 @@ import type { PlayerId, Point, Battlefield } from "./world";
 import type { Entity, EntityKind, UnitKind } from "./entities";
 import type { GameCommand } from "./commands";
 import type { TunnelConnection } from "./tunnels";
+import type { PontoonBridge } from "./pontoons";
 
 /** How a match is played; a skirmish is the default. */
 export type GameMode = "skirmish" | "survival" | "naval" | "laboratory";
@@ -60,40 +61,38 @@ export type BattleEvent = {
   from: Point;
   to: Point;
   owner: PlayerId;
-} & (
-  | {
-      type: "delivered";
-      /** Older snapshots can contain deliveries without these presentation details. */
-      amount?: number;
-      receiverKind?: EntityKind;
-    }
-  | {
-      type:
-        | "ambush-triggered"
-        | "shot"
-        | "destroyed"
-        | "produced"
-        | "crystal-pickup"
-        | "airstrike-impact"
-        | "drone-launch"
-        | "recon-launch"
-        | "recon-down"
-        | "strike-drone-impact"
-        | "drone-down"
-        | "intercept"
-        | "drone-impact"
-        | "drone-splash-hit"
-        | "splash-hit"
-        | "wreck-impact"
-        | "heal"
-        | "heal-pulse"
-        | "storm-impact"
-        | "airstrike-intercepted"
-        | "base-blast"
-        | "clear-unreachable"
-        | "obstacle-cleared";
-    }
-);
+  /** Older snapshots can contain deliveries without these presentation details. */
+  amount?: number;
+  receiverKind?: EntityKind;
+  type:
+    | "delivered"
+    | "ambush-triggered"
+    | "shot"
+    | "destroyed"
+    | "produced"
+    | "crystal-pickup"
+    | "airstrike-impact"
+    | "drone-launch"
+    | "recon-launch"
+    | "recon-down"
+    | "strike-drone-impact"
+    | "drone-down"
+    | "intercept"
+    | "drone-impact"
+    | "drone-splash-hit"
+    | "splash-hit"
+    | "wreck-impact"
+    | "heal"
+    | "heal-pulse"
+    | "storm-impact"
+    | "airstrike-intercepted"
+    | "base-blast"
+    | "clear-unreachable"
+    | "obstacle-cleared"
+    | "pontoon-built"
+    | "pontoon-destroyed"
+    | "pontoon-blocked";
+};
 
 export interface CrystalMine {
   owner: PlayerId;
@@ -291,6 +290,10 @@ export interface GameState {
   survival?: SurvivalState;
   /** Combat laboratory setup (issue #629); present exactly when `mode` is `"laboratory"`. */
   laboratory?: LaboratoryState;
+  /** Floating tactical pontoon bridges (#684); omitted until the first pontoon is started. */
+  pontoons?: PontoonBridge[];
+  /** Monotonic counter incremented when a pontoon completes or collapses (#684). */
+  pontoonVersion?: number;
 }
 
 /** The two squads of a combat laboratory fight, blue's first. */

@@ -50,6 +50,7 @@ import { restoreExtractorClaims } from "./systems/extraction";
 import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
 import { restoreAmbushes } from "./systems/ambush";
+import { restorePontoons } from "./systems/pontoons-snapshot";
 import { restoreScan } from "./scan";
 import { restoreNaval } from "./naval";
 import { restoreRecons } from "./systems/recon";
@@ -696,6 +697,7 @@ export function restore(snapshot: string): GameState {
   // back in createGame order before hashState serializes the state.
   restoreScan(state);
   restoreAmbushes(state);
+  restorePontoons(state);
   return state;
 }
 
