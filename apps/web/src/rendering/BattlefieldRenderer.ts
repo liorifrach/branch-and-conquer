@@ -15,6 +15,7 @@ import { WakeRenderer } from "./wakes";
 import { DeliveryEffects } from "./DeliveryEffects";
 import { SmokeTracker, drawSmoke } from "./smoke";
 import { RallyRenderer } from "./RallyRenderer";
+import { drawAmbushes } from "./ambush";
 import { drawMines } from "./mines";
 import { drawTrenchPreview, drawTrenches } from "./trenches";
 import { drawSupplyDrop } from "./supply-drop";
@@ -190,6 +191,7 @@ export class BattlefieldRenderer {
     drawTunnels(g, state, view.selected);
     drawTunnelPreview(g, state);
     drawSupplyDrop(g, state);
+    drawAmbushes(g, state, view.selected);
     const placing = placingBuilding();
     const trenching = targetingTrench();
     if (placing) drawPlacementPreview(g, state, placing, hoveredTile());

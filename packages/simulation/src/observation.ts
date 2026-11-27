@@ -214,6 +214,10 @@ export function observe(
         delete visible.passengers;
       }
       if (e.owner !== player) visible = observedUnitUpgrade(state, visible);
+      if (e.owner !== player && visible.ambush) {
+        visible = { ...visible };
+        delete visible.ambush;
+      }
       return visible;
     });
   return {
@@ -253,6 +257,7 @@ export function observe(
     commands: state.commands.filter((c) => c.playerId === player),
     events: state.events.flatMap((e) => {
       if (e.owner === player) return [e];
+      if (e.type === "ambush-triggered") return [];
       if (concealed(e)) return [];
       // Which unit the other side healed is kept only while the player can
       // observe that unit, as for a remembered attacker, so no hidden unit's

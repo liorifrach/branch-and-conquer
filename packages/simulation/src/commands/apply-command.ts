@@ -1,3 +1,4 @@
+import { applyAmbush } from "../systems/ambush";
 import { availableInMode } from "@bac/content";
 import { applyGarrisonEntry, exitGarrison } from "../garrisons/entry";
 import { applyGarrisonAttack } from "../garrisons/combat";
@@ -51,6 +52,8 @@ import {
 } from "../systems/cable-car";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
+  if (command.type === "set-ambush" || command.type === "cancel-ambush")
+    return applyAmbush(state, command);
   if (command.type === "enter-garrison")
     return applyGarrisonEntry(state, command);
   if (command.type === "attack-garrison")

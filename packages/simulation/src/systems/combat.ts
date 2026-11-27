@@ -374,6 +374,7 @@ export function updateCombatUnit(
   entity: Entity,
   observer?: DamageObserver,
 ): void {
+  if (entity.ambush) return;
   if (entity.order.type === "attack-garrison")
     return updateGarrisonAttack(state, entity, observer);
   const def = DEFINITIONS[entity.kind];

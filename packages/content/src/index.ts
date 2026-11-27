@@ -88,6 +88,7 @@ export * from "./damage";
 export * from "./survival";
 export * from "./laboratory";
 export * from "./supply-drops";
+export * from "./ambush";
 export * from "./openings";
 export * from "./territory";
 export * from "./garrisons";

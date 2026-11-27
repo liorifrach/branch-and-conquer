@@ -1,3 +1,5 @@
+import { updateAmbushPanel } from "./ambush-panel";
+import { targetingAmbush } from "../input/ambush";
 import { pieceAbilityStat } from "./piece-stats";
 import type Phaser from "phaser";
 import type { Entity } from "@bac/shared";
@@ -77,6 +79,9 @@ export class SelectionPanel {
         view.state.map.terrain[tileY * view.state.map.width + tileX] ?? 0,
       );
     }
+    const ambushing = selected.filter(
+      (entity) => entity.owner === 0 && entity.ambush,
+    ).length;
     const patrolling = selected.filter(
       ({ order }) => order.type === "patrol",
     ).length;
@@ -87,13 +92,15 @@ export class SelectionPanel {
       ? selected.length > 1
         ? selected.every((e) => e.tunnel)
           ? "Underground squad · fights en route and exits automatically"
-          : holding > 0 && holding === selected.length
-            ? `All ${selected.length} units holding position.`
-            : holding > 0
-              ? `${holding} of ${selected.length} units holding position.`
-              : patrolling > 0
-                ? `${patrolling} of ${selected.length} units patrolling.`
-                : "Move together. Right click an enemy to engage."
+          : ambushing > 0
+            ? `${ambushing} of ${selected.length} holding ambush · waiting for zone contact.`
+            : holding > 0 && holding === selected.length
+              ? `All ${selected.length} units holding position.`
+              : holding > 0
+                ? `${holding} of ${selected.length} units holding position.`
+                : patrolling > 0
+                  ? `${patrolling} of ${selected.length} units patrolling.`
+                  : "Move together. Right click an enemy to engage."
         : isEntrenched(view.state, first)
           ? `${describeOrder(first, view.state)} · Entrenched (−35% damage)`
           : firstTerrain
@@ -313,6 +320,7 @@ export class SelectionPanel {
     updateCategoryRallyButtons(selected);
     updateCamouflageButton(selected);
     updateClearObstacleButton(selected);
+    updateAmbushPanel(selected);
     const onlyHqSelected =
       selected.length === 1 && first?.kind === "headquarters";
     document.querySelector<HTMLElement>(".order-actions")!.hidden =
@@ -371,7 +379,11 @@ export class SelectionPanel {
     patrol.classList.toggle("active", view.patrolMode);
     $("game").classList.toggle(
       "attack-cursor",
-      view.attackMode || view.patrolMode || targeting || !!placement,
+      view.attackMode ||
+        view.patrolMode ||
+        targetingAmbush() ||
+        targeting ||
+        !!placement,
     );
   }
 }

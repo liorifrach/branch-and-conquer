@@ -303,6 +303,8 @@ export interface PassageMove {
 }
 
 export interface Entity extends Point {
+  /** Private one-shot squad trigger. Absent means ordinary combat. */
+  ambush?: { id: number; center: Point };
   /** Absent on the surface; serializable underground position and destination. */
   tunnel?: TunnelTransit;
   id: number;

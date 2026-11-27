@@ -42,6 +42,12 @@ import { toggleSelectedUnit } from "./selection-toggle";
 import { issueGroundOrder } from "./ground-order";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
+import {
+  cancelAmbushTargeting,
+  handleAmbushClick,
+  targetingAmbush,
+  updateAmbushHover,
+} from "./ambush";
 import { handlePatrolClick } from "./patrol";
 import { applyWheel } from "../camera/wheel-zoom";
 import {
@@ -221,6 +227,7 @@ export class BattlefieldInput {
     this.scene.input.keyboard!.on("keydown-X", (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.repeat || !this.firstDelivery(event)) return;
+      cancelAmbushTargeting();
       if (event.shiftKey) {
         if (view.state.outcome === "playing") holdSelected();
       } else {
@@ -260,6 +267,11 @@ export class BattlefieldInput {
       // A repeated delivery must not clear a group selected just afterwards.
       if (!this.firstDelivery(event) || view.state.outcome !== "playing")
         return;
+      if (targetingAmbush()) {
+        cancelAmbushTargeting();
+        view.message = "Ambush targeting cancelled.";
+        return;
+      }
       if (tacticalMarkers.isPlacing) {
         tacticalMarkers.cancelPlacement();
         view.message = "Marker placement cancelled.";
@@ -456,6 +468,7 @@ export class BattlefieldInput {
     }
   }
   reset(): void {
+    cancelAmbushTargeting();
     cancelTunnelPlacement();
     cancelAirstrike();
     cancelTrench();
@@ -518,7 +531,8 @@ export class BattlefieldInput {
       !placing &&
       !clearing &&
       !placingTunnel() &&
-      targetingTrench() === undefined
+      targetingTrench() === undefined &&
+      !targetingAmbush()
     )
       return;
     const pointer = this.pointerClient;
@@ -527,6 +541,7 @@ export class BattlefieldInput {
       !pointer ||
       document.elementFromPoint(pointer.x, pointer.y) !== canvas
     ) {
+      updateAmbushHover(undefined);
       updateTunnelHover(undefined);
       if (placing) updatePlacementHover(undefined);
       if (clearing) updateClearHover(undefined);
@@ -554,6 +569,7 @@ export class BattlefieldInput {
     const world = this.roundWorld(matrix.applyInverse(x, y));
     if (placing) updatePlacementHover(world);
     if (clearing) updateClearHover(world);
+    updateAmbushHover(world);
     updateTrenchHover(world);
     updateTunnelHover(world);
   }
@@ -599,6 +615,7 @@ export class BattlefieldInput {
       handleCategoryRallyClick(start.button, Boolean(this.box), destination) ||
       handleReconClick(start.button, Boolean(this.box), destination) ||
       handleClearClick(start.button, Boolean(this.box), destination) ||
+      handleAmbushClick(start.button, Boolean(this.box), destination) ||
       handlePatrolClick(start.button, Boolean(this.box), destination) ||
       handleStormClick(start.button, Boolean(this.box), destination)
     ) {

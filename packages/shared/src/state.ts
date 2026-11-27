@@ -11,6 +11,8 @@ export type GameMode = "skirmish" | "survival" | "naval" | "laboratory";
 export type UpgradeKind = "sentinel-weapons" | "production-efficiency";
 
 export interface PlayerState {
+  /** Private owner-local group sequence, initialized on the first ambush. */
+  nextAmbushId?: number;
   credits: number;
   gathered: number;
   lost: number;
@@ -66,6 +68,7 @@ export type BattleEvent = {
     }
   | {
       type:
+        | "ambush-triggered"
         | "shot"
         | "destroyed"
         | "produced"
