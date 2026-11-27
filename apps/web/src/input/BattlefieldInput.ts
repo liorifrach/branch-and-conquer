@@ -54,6 +54,7 @@ import {
   selectArmyShortcutAllowed,
 } from "./action-shortcuts";
 import { produceFromShortcut } from "./production";
+import { cancelStorm, handleStormClick, targetingStorm } from "./storm";
 import { useCamouflage } from "../ui/camouflage-button";
 import { handleCableCarClick } from "./cable-car";
 import {
@@ -256,6 +257,11 @@ export class BattlefieldInput {
       if (targetingAirstrike()) {
         cancelAirstrike();
         view.message = "Airstrike cancelled.";
+        return;
+      }
+      if (targetingStorm()) {
+        cancelStorm();
+        view.message = "Storm cancelled.";
         return;
       }
       if (targetingTrench() !== undefined) {
@@ -577,7 +583,8 @@ export class BattlefieldInput {
       handleDroneClick(start.button, Boolean(this.box), destination) ||
       handleReconClick(start.button, Boolean(this.box), destination) ||
       handleClearClick(start.button, Boolean(this.box), destination) ||
-      handlePatrolClick(start.button, Boolean(this.box), destination)
+      handlePatrolClick(start.button, Boolean(this.box), destination) ||
+      handleStormClick(start.button, Boolean(this.box), destination)
     ) {
       this.box = null;
       return;

@@ -18,6 +18,7 @@ import { drawTrenchPreview, drawTrenches } from "./trenches";
 import { drawSupplyDrop } from "./supply-drop";
 import { SalvageRenderer } from "./salvage";
 import { drawAirstrikes } from "./airstrikes";
+import { drawStorms } from "./storms";
 import { RainOverlay } from "./rain";
 import { drawBaseBlasts } from "./base-blast";
 import { DroneSprites } from "./drones";
@@ -35,6 +36,7 @@ import { isClearableTile } from "@bac/simulation";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { drawTunnels, drawTunnelPreview } from "./tunnels";
 import { targetingAirstrike } from "../input/airstrike";
+import { targetingStorm } from "../input/storm";
 import {
   hoveredTrenchTile,
   targetingTrench,
@@ -213,7 +215,8 @@ export class BattlefieldRenderer {
               targetingAirstrike() ||
               targetingDrone() ||
               planningRecon() ||
-              trenching !== undefined,
+              trenching !== undefined ||
+              targetingStorm(),
           ),
           position: (e) => {
             const previous = previousPositions.get(e.id) ?? e;
@@ -299,6 +302,7 @@ export class BattlefieldRenderer {
     this.effects.render(state, g, interpolation);
     this.deliveries.render(state, g, interpolation);
     drawAirstrikes(g, state, interpolation);
+    drawStorms(g, state);
     this.rain.render(state, state.tick + interpolation);
     drawBaseBlasts(
       g,
