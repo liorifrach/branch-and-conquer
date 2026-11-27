@@ -69,39 +69,41 @@ test("Naval Port trains a Sentinel Jet Ski and Warship through native controls, 
     await page.locator(`#produce-${kind}`).click();
     await page.getByRole("button", { name: /^Pause/ }).click();
     await page.evaluate((ticks) => window.__BAC__!.advance(ticks), ticks);
-    const ship = await page.evaluate(
-      (kind) =>
-        window
-          .__BAC__!.snapshot()
-          .state.entities.find((e) => e.owner === 0 && e.kind === kind)!,
-      kind,
-    );
+    const { ship, at } = await page.evaluate((kind) => {
+      const game = window.__BAC__!;
+      const ship = game
+        .snapshot()
+        .state.entities.find((e) => e.owner === 0 && e.kind === kind)!;
+      return { ship, at: ship ? game.screenPoint(ship.id)! : null };
+    }, kind);
     expect(ship).toBeDefined();
     await resumeMatch(page);
-    await clickCanvasAt(
-      page,
-      await page.evaluate((id) => window.__BAC__!.screenPoint(id)!, ship.id),
-    );
+    await clickCanvasAt(page, at!);
     await expect(page.locator("#selection-title")).toHaveText(name);
-    const production = (await page.locator(".production-panel").boundingBox())!;
-    const queue = (await page.locator("#queue").boundingBox())!;
-    expect(queue.y + queue.height).toBeLessThanOrEqual(
-      production.y + production.height + 1,
+    const geometry = await page.evaluate(() => {
+      const production = document
+        .querySelector(".production-panel")!
+        .getBoundingClientRect();
+      const queue = document.getElementById("queue")!.getBoundingClientRect();
+      const sidebar = document.querySelector<HTMLElement>(".sidebar")!;
+      return {
+        productionBottom: production.bottom,
+        queueBottom: queue.bottom,
+        sidebarFits: sidebar.scrollHeight <= sidebar.clientHeight,
+      };
+    });
+    expect(geometry.queueBottom).toBeLessThanOrEqual(
+      geometry.productionBottom + 1,
     );
-    expect(
-      await page
-        .locator(".sidebar")
-        .evaluate((e) => e.scrollHeight <= e.clientHeight),
-    ).toBe(true);
+    expect(geometry.sidebarFits).toBe(true);
     const target = await tilePoint(page, destination[0], destination[1]);
     await page.mouse.click(target.x, target.y, { button: "right" });
     await page.getByRole("button", { name: /^Pause/ }).click();
-    await page.evaluate(() => window.__BAC__!.advance(90));
-    const moved = await page.evaluate(
-      (id) =>
-        window.__BAC__!.snapshot().state.entities.find((e) => e.id === id)!,
-      ship.id,
-    );
+    const moved = await page.evaluate((id) => {
+      const game = window.__BAC__!;
+      game.advance(90);
+      return game.snapshot().state.entities.find((e) => e.id === id)!;
+    }, ship.id);
     expect(moved.x).toBeGreaterThan(ship.x);
     await page.screenshot({ path: info.outputPath(`${kind}-selected.png`) });
     await resumeMatch(page);

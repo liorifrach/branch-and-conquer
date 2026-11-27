@@ -37,6 +37,8 @@ Production categories share a fixed scrolling viewport: 160 pixels below
 900-pixel viewport height, 224 pixels at or above it. Short categories retain
 the empty space and longer categories scroll inside it, so switching tabs
 does not move the queue heading.
+The description and credit-hint area also keeps a fixed height and scrolls
+internally, so longer text does not displace the queue.
 The production area reserves room for its queue. Unit actions scroll inside
 the selection card when detailed unit information needs more space.
 

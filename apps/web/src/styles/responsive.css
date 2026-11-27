@@ -228,7 +228,7 @@
   .production-detail {
     margin-top: 3px;
     padding: 2px 5px;
-    min-height: 2.4em;
+    height: 4em;
     font-size: 9px;
     line-height: 1.15;
   }
