@@ -50,7 +50,7 @@ import {
 } from "./ambush";
 import { handlePatrolClick } from "./patrol";
 import { applyWheel } from "../camera/wheel-zoom";
-import { panModeActive } from "./pan-mode";
+import { exitPanMode, panModeActive } from "./pan-mode";
 import {
   goToHeadquarters,
   jumpToGroup,
@@ -335,6 +335,12 @@ export class BattlefieldInput {
         view.message = "Attack move cancelled.";
         return;
       }
+      if (panModeActive()) {
+        exitPanMode();
+        this.syncPanCursor();
+        view.message = "Pan mode off.";
+        return;
+      }
       view.selected = [];
       // The selection is compared by content, which cannot tell "cleared and
       // restored" from "never cleared" (for example Escape, then recalling a
@@ -484,8 +490,10 @@ export class BattlefieldInput {
     cancelCategoryRally();
     cancelPlacement();
     cancelClearObstacle();
+    exitPanMode();
     resetProductionBatch();
     this.stopMiddlePan();
+    this.syncPanCursor();
     this.pointerStart = null;
     this.box = null;
     this.marker = null;
@@ -494,7 +502,19 @@ export class BattlefieldInput {
   private stopMiddlePan(): void {
     if (!this.middlePan) return;
     this.middlePan = null;
-    if (this.scene.game?.canvas) this.scene.game.canvas.style.cursor = "";
+    this.syncPanCursor();
+  }
+  private syncPanCursor(): void {
+    const canvas = this.scene.game?.canvas;
+    if (!canvas) return;
+    if (this.middlePan) {
+      canvas.style.cursor = "grabbing";
+      return;
+    }
+    const canPan =
+      view.inspectingResult ||
+      (view.started && !view.paused && view.state.outcome === "playing");
+    canvas.style.cursor = panModeActive() && canPan ? "grab" : "";
   }
   /** Pan direction (-1..1 per axis) when the pointer rests near a battlefield edge. */
   edgePanVector(): Point {
@@ -532,6 +552,11 @@ export class BattlefieldInput {
   }
   /** Recalculate after camera changes even when the mouse has not moved. */
   updatePlacement(): void {
+    const canPan =
+      view.inspectingResult ||
+      (view.started && !view.paused && view.state.outcome === "playing");
+    if (this.middlePan && !canPan) this.stopMiddlePan();
+    else this.syncPanCursor();
     const placing = Boolean(placingBuilding());
     const clearing = targetingClearObstacle();
     if (

@@ -132,6 +132,43 @@ test("in Pan mode a left click selects nothing and a right click still orders (#
   expect((await snapshot(page)).selected).toEqual([3]);
 });
 
+test("Pan mode shows grab/grabbing cursors, exits on Escape without clearing selection, and stops on pause (#679)", async ({
+  page,
+}) => {
+  const sentinel = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
+  await page.mouse.click(sentinel.x, sentinel.y);
+  await expect.poll(async () => (await snapshot(page)).selected).toEqual([3]);
+
+  const pan = page.getByRole("button", { name: "Pan mode", exact: true });
+  await pan.click();
+  await expect(page.locator("#game canvas")).toHaveCSS("cursor", "grab");
+
+  const { x, y } = await centre(page);
+  await page.mouse.move(x, y);
+  await page.mouse.down({ button: "left" });
+  await expect(page.locator("#game canvas")).toHaveCSS("cursor", "grabbing");
+
+  // Pausing mid-drag ends the active drag and clears the grabbing cursor.
+  await page.keyboard.press("Space");
+  await expect(page.locator("#paused-banner")).toBeVisible();
+  await expect(page.locator("#game canvas")).not.toHaveCSS(
+    "cursor",
+    "grabbing",
+  );
+  await page.mouse.up({ button: "left" });
+  await page.keyboard.press("Space");
+  await expect(page.locator("#paused-banner")).toBeHidden();
+  await expect(page.locator("#game canvas")).toHaveCSS("cursor", "grab");
+
+  // First Escape exits Pan mode without clearing selection; second Escape clears it.
+  await page.keyboard.press("Escape");
+  await expect(pan).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("#game canvas")).not.toHaveCSS("cursor", "grab");
+  expect((await snapshot(page)).selected).toEqual([3]);
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await snapshot(page)).selected).toEqual([]);
+});
+
 test("a pan ends when the pointer leaves the battlefield, and a plain drag still box-selects", async ({
   page,
 }) => {
