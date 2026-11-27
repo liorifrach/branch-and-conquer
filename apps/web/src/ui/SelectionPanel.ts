@@ -325,7 +325,7 @@ export class SelectionPanel {
         view.state.outcome !== "playing" ||
         (!smoking && !ready.ok);
       smokeButton.title = ready.ok
-        ? "Lay a 15-second cloud on explored ground: nothing fires across its edge, either way."
+        ? "Lay a 15-second cloud on explored ground: ground units and buildings cannot fire directly across its edge, either way. Aircraft and area damage are unaffected."
         : ready.reason;
       smokeButton.setAttribute("aria-description", smokeButton.title);
       $("smoke-screen-status").textContent = smokeStatus(view.state, 0);

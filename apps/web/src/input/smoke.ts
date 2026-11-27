@@ -80,7 +80,7 @@ export function handleSmokeClick(
     ) {
       cancelSmoke();
       view.message =
-        "Smoke laid. Nothing fires across its edge for 15 seconds.";
+        "Smoke laid. No ground direct fire crosses its edge for 15 seconds.";
     }
   }
   return true;
