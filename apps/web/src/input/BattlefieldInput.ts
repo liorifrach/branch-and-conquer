@@ -16,6 +16,12 @@ import {
   toggleClearObstacle,
   updateClearHover,
 } from "./clearing";
+import {
+  cancelPontoonPlacement,
+  handlePontoonClick,
+  targetingPontoon,
+  updatePontoonHover,
+} from "./pontoon";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import {
   cancelTunnelPlacement,
@@ -322,6 +328,11 @@ export class BattlefieldInput {
         view.message = "Clear obstacle cancelled.";
         return;
       }
+      if (targetingPontoon()) {
+        cancelPontoonPlacement();
+        view.message = "Pontoon placement cancelled.";
+        return;
+      }
       if (view.patrolMode) {
         view.patrolMode = false;
         view.message = "Patrol cancelled.";
@@ -477,6 +488,7 @@ export class BattlefieldInput {
     cancelCategoryRally();
     cancelPlacement();
     cancelClearObstacle();
+    cancelPontoonPlacement();
     resetProductionBatch();
     this.stopMiddlePan();
     this.pointerStart = null;
@@ -527,9 +539,11 @@ export class BattlefieldInput {
   updatePlacement(): void {
     const placing = Boolean(placingBuilding());
     const clearing = targetingClearObstacle();
+    const pontoon = targetingPontoon();
     if (
       !placing &&
       !clearing &&
+      !pontoon &&
       !placingTunnel() &&
       targetingTrench() === undefined &&
       !targetingAmbush()
@@ -545,6 +559,7 @@ export class BattlefieldInput {
       updateTunnelHover(undefined);
       if (placing) updatePlacementHover(undefined);
       if (clearing) updateClearHover(undefined);
+      if (pontoon) updatePontoonHover(undefined);
       updateTrenchHover(undefined);
       return;
     }
@@ -569,6 +584,7 @@ export class BattlefieldInput {
     const world = this.roundWorld(matrix.applyInverse(x, y));
     if (placing) updatePlacementHover(world);
     if (clearing) updateClearHover(world);
+    if (pontoon) updatePontoonHover(world);
     updateAmbushHover(world);
     updateTrenchHover(world);
     updateTunnelHover(world);
@@ -615,6 +631,7 @@ export class BattlefieldInput {
       handleCategoryRallyClick(start.button, Boolean(this.box), destination) ||
       handleReconClick(start.button, Boolean(this.box), destination) ||
       handleClearClick(start.button, Boolean(this.box), destination) ||
+      handlePontoonClick(start.button, Boolean(this.box), destination) ||
       handleAmbushClick(start.button, Boolean(this.box), destination) ||
       handlePatrolClick(start.button, Boolean(this.box), destination) ||
       handleStormClick(start.button, Boolean(this.box), destination)

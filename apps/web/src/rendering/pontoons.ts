@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import type { GameState } from "@bac/shared";
+import { pontoonPreviewAtHover } from "../input/pontoon";
 import { TILE_PIXELS } from "./metrics";
 
 export class PontoonRenderer {
@@ -9,6 +10,30 @@ export class PontoonRenderer {
     state: GameState,
   ): void {
     const s = TILE_PIXELS;
+    const preview = pontoonPreviewAtHover();
+    if (preview) {
+      const { hover, plan } = preview;
+      if (plan.ok) {
+        g.fillStyle(0x4ade80, 0.35);
+        g.lineStyle(2, 0x22c55e, 0.9);
+        for (const t of plan.tiles) {
+          g.fillRect(t.tileX * s + 2, t.tileY * s + 2, s - 4, s - 4);
+          g.strokeRect(t.tileX * s + 2, t.tileY * s + 2, s - 4, s - 4);
+        }
+        // Highlight Bridgelayer work-point bank
+        g.lineStyle(2, 0xfacc15, 0.95);
+        g.strokeCircle(
+          (plan.nearBank.tileX + 0.5) * s,
+          (plan.nearBank.tileY + 0.5) * s,
+          s * 0.38,
+        );
+      } else {
+        g.fillStyle(0xf87171, 0.35);
+        g.lineStyle(2, 0xef4444, 0.9);
+        g.fillRect(hover.tileX * s + 2, hover.tileY * s + 2, s - 4, s - 4);
+        g.strokeRect(hover.tileX * s + 2, hover.tileY * s + 2, s - 4, s - 4);
+      }
+    }
     for (const pontoon of state.pontoons ?? []) {
       const ratio =
         pontoon.status === "building"

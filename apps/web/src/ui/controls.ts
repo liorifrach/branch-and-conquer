@@ -37,6 +37,7 @@ import { bindUnloadButton } from "./unload-button";
 import { bindCategoryRallyButtons } from "./category-rally-buttons";
 import { bindCamouflageButton } from "./camouflage-button";
 import { bindClearObstacleButton } from "./clear-obstacle-button";
+import { bindPontoonButton } from "./pontoon-button";
 import { bindResultInspection } from "./result-screen";
 import { bindReplay } from "./replay-bar";
 import { bindMainMenu } from "./main-menu";
@@ -97,6 +98,7 @@ export function bindControls(battle: BattleScene): void {
     if (selectArmyShortcutAllowed(view)) selectIdleCombatUnits();
   });
   $("stop").addEventListener("click", () => battle.stopSelected());
+  bindPontoonButton();
   $("hold-position").addEventListener("click", () => {
     holdSelected();
   });

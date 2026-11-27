@@ -34,6 +34,8 @@ import { updateUnloadButton } from "./unload-button";
 import { updateCategoryRallyButtons } from "./category-rally-buttons";
 import { updateCamouflageButton } from "./camouflage-button";
 import { updateClearObstacleButton } from "./clear-obstacle-button";
+import { updatePontoonButton } from "./pontoon-button";
+import { targetingPontoon } from "../input/pontoon";
 import { placingBuilding } from "../input/building";
 import {
   scatteredTargets,
@@ -320,6 +322,7 @@ export class SelectionPanel {
     updateCategoryRallyButtons(selected);
     updateCamouflageButton(selected);
     updateClearObstacleButton(selected);
+    updatePontoonButton(selected);
     updateAmbushPanel(selected);
     const onlyHqSelected =
       selected.length === 1 && first?.kind === "headquarters";
@@ -382,6 +385,7 @@ export class SelectionPanel {
       view.attackMode ||
         view.patrolMode ||
         targetingAmbush() ||
+        targetingPontoon() ||
         targeting ||
         !!placement,
     );

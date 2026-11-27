@@ -275,6 +275,7 @@
 .order-actions #repair,
 .order-actions #return-cargo,
 .order-actions #clear-obstacle,
+.order-actions #build-pontoon,
 .order-actions #sell {
   grid-column: 1 / -1;
 }
