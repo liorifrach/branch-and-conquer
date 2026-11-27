@@ -45,10 +45,10 @@
     height: 36px;
   }
   .production-group-grid {
-    max-height: 224px;
+    max-height: none;
   }
   .production-button {
-    height: 102px;
+    height: 98px;
   }
   .queue-heading {
     margin-top: 10px;
@@ -204,13 +204,12 @@
     font-size: 9.5px;
   }
   .production-group-grid {
-    max-height: 160px;
-    gap: 3px;
-    padding: 3px;
+    max-height: none;
+    gap: 4px;
+    padding: 4px;
   }
   .production-button {
-    /* Two full rows of tiles fit the grid at 1366×768 (#663). */
-    height: 72px;
+    height: 86px;
     gap: 0;
     padding: 0;
   }
