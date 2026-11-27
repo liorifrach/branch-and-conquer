@@ -57,6 +57,13 @@ export {
   isSentinel,
 } from "./systems/camouflage";
 export {
+  activePontoonAt,
+  anyPontoonAt,
+  playerPontoonCount,
+  resolvePontoonCrossing,
+  validatePontoonSite,
+} from "./systems/pontoons";
+export {
   canEnterTrench,
   hasTrench,
   isEntrenched,

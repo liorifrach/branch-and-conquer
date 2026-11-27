@@ -1,0 +1,270 @@
+import {
+  MAX_ACTIVE_PONTOONS_PER_PLAYER,
+  MAX_PONTOON_SPAN_TILES,
+  TERRAIN_WATER,
+  terrainPassable,
+  tileCenter,
+} from "@bac/content";
+import {
+  TERRAIN_RAMP,
+  type CommandResult,
+  type GameState,
+  type PlayerId,
+  type Point,
+  type PontoonBridge,
+  type PontoonTile,
+} from "@bac/shared";
+import { structureAt, tileOf } from "../buildings/occupancy";
+import { distance } from "../geometry";
+import { garrisonAt } from "../garrisons/state";
+import { pointExplored } from "../observation";
+import { hasTrench } from "./trenches";
+import { tileElevation } from "../topography";
+
+export interface PontoonCrossingPlan {
+  readonly tiles: readonly PontoonTile[];
+  readonly nearBank: PontoonTile;
+  readonly farBank: PontoonTile;
+}
+
+export function activePontoonAt(
+  state: Readonly<GameState>,
+  tileX: number,
+  tileY: number,
+): PontoonBridge | undefined {
+  return state.pontoons?.find(
+    (p) =>
+      p.status === "active" &&
+      p.tiles.some((t) => t.tileX === tileX && t.tileY === tileY),
+  );
+}
+
+export function anyPontoonAt(
+  state: Readonly<GameState>,
+  tileX: number,
+  tileY: number,
+): PontoonBridge | undefined {
+  return state.pontoons?.find((p) =>
+    p.tiles.some((t) => t.tileX === tileX && t.tileY === tileY),
+  );
+}
+
+export function playerPontoonCount(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+): number {
+  return state.pontoons?.filter((p) => p.owner === owner).length ?? 0;
+}
+
+function isLegalBank(
+  state: Readonly<GameState>,
+  tileX: number,
+  tileY: number,
+): boolean {
+  const { width, height, terrain } = state.map;
+  if (tileX < 0 || tileY < 0 || tileX >= width || tileY >= height) return false;
+  const code = terrain[tileY * width + tileX];
+  if (code !== TERRAIN_RAMP && (code === undefined || !terrainPassable(code)))
+    return false;
+  if (
+    structureAt(state as GameState, tileX, tileY) ||
+    garrisonAt(state as GameState, tileX, tileY) ||
+    hasTrench(state, tileX, tileY)
+  )
+    return false;
+  return true;
+}
+
+function hasWaterUnitOnTile(
+  state: Readonly<GameState>,
+  tileX: number,
+  tileY: number,
+): boolean {
+  return state.entities.some((e) => {
+    if (e.health <= 0 || e.kind !== "gunboat") return false;
+    const t = tileOf(e);
+    return t.tileX === tileX && t.tileY === tileY;
+  });
+}
+
+function evaluateAxis(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+  tileX: number,
+  tileY: number,
+  dx: number,
+  dy: number,
+):
+  | { ok: true; tiles: PontoonTile[]; bankA: PontoonTile; bankB: PontoonTile }
+  | { ok: false; reason: string } {
+  const { width, height, terrain } = state.map;
+  let minOffset = 0;
+  let maxOffset = 0;
+  while (maxOffset - minOffset + 1 <= MAX_PONTOON_SPAN_TILES) {
+    const nx = tileX + (minOffset - 1) * dx;
+    const ny = tileY + (minOffset - 1) * dy;
+    if (
+      nx < 0 ||
+      ny < 0 ||
+      nx >= width ||
+      ny >= height ||
+      terrain[ny * width + nx] !== TERRAIN_WATER
+    )
+      break;
+    minOffset--;
+  }
+  while (maxOffset - minOffset + 1 <= MAX_PONTOON_SPAN_TILES) {
+    const px = tileX + (maxOffset + 1) * dx;
+    const py = tileY + (maxOffset + 1) * dy;
+    if (
+      px < 0 ||
+      py < 0 ||
+      px >= width ||
+      py >= height ||
+      terrain[py * width + px] !== TERRAIN_WATER
+    )
+      break;
+    maxOffset++;
+  }
+  const spanLen = maxOffset - minOffset + 1;
+  if (spanLen > MAX_PONTOON_SPAN_TILES) {
+    return {
+      ok: false,
+      reason: `Water crossing exceeds ${MAX_PONTOON_SPAN_TILES} tiles.`,
+    };
+  }
+  const bankA: PontoonTile = {
+    tileX: tileX + (minOffset - 1) * dx,
+    tileY: tileY + (minOffset - 1) * dy,
+  };
+  const bankB: PontoonTile = {
+    tileX: tileX + (maxOffset + 1) * dx,
+    tileY: tileY + (maxOffset + 1) * dy,
+  };
+  if (
+    !isLegalBank(state, bankA.tileX, bankA.tileY) ||
+    !isLegalBank(state, bankB.tileX, bankB.tileY)
+  ) {
+    return {
+      ok: false,
+      reason: "Both riverbanks must be clear, passable ground.",
+    };
+  }
+  if (
+    tileElevation(state, bankA.tileX, bankA.tileY) !==
+    tileElevation(state, bankB.tileX, bankB.tileY)
+  ) {
+    return {
+      ok: false,
+      reason: "Both riverbanks must have matching elevation.",
+    };
+  }
+  const tiles: PontoonTile[] = [];
+  for (let o = minOffset; o <= maxOffset; o++) {
+    const tx = tileX + o * dx;
+    const ty = tileY + o * dy;
+    if (anyPontoonAt(state, tx, ty)) {
+      return {
+        ok: false,
+        reason: "Another pontoon bridge already occupies this crossing.",
+      };
+    }
+    if (hasWaterUnitOnTile(state, tx, ty)) {
+      return {
+        ok: false,
+        reason: "Clear naval units from the channel before bridging.",
+      };
+    }
+    const center = tileCenter(tx, ty);
+    if (!pointExplored(state, owner, center)) {
+      return {
+        ok: false,
+        reason: "Explore the entire crossing before building a pontoon.",
+      };
+    }
+    tiles.push({ tileX: tx, tileY: ty });
+  }
+  const bankACenter = tileCenter(bankA.tileX, bankA.tileY);
+  const bankBCenter = tileCenter(bankB.tileX, bankB.tileY);
+  if (
+    !pointExplored(state, owner, bankACenter) &&
+    !pointExplored(state, owner, bankBCenter)
+  ) {
+    return {
+      ok: false,
+      reason: "Explore at least one riverbank before building a pontoon.",
+    };
+  }
+  return { ok: true, tiles, bankA, bankB };
+}
+
+export function resolvePontoonCrossing(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+  tileX: unknown,
+  tileY: unknown,
+  bridgelayerPos?: Point,
+): ({ ok: true } & PontoonCrossingPlan) | { ok: false; reason: string } {
+  if (
+    typeof tileX !== "number" ||
+    typeof tileY !== "number" ||
+    !Number.isSafeInteger(tileX) ||
+    !Number.isSafeInteger(tileY) ||
+    tileX < 0 ||
+    tileY < 0 ||
+    tileX >= state.map.width ||
+    tileY >= state.map.height
+  ) {
+    return { ok: false, reason: "Choose a water tile inside the map." };
+  }
+  if (state.map.terrain[tileY * state.map.width + tileX] !== TERRAIN_WATER) {
+    return { ok: false, reason: "Select a water tile to bridge." };
+  }
+  if (playerPontoonCount(state, owner) >= MAX_ACTIVE_PONTOONS_PER_PLAYER) {
+    return {
+      ok: false,
+      reason: `Maximum of ${MAX_ACTIVE_PONTOONS_PER_PLAYER} active pontoon bridges reached.`,
+    };
+  }
+  const horiz = evaluateAxis(state, owner, tileX, tileY, 1, 0);
+  const vert = evaluateAxis(state, owner, tileX, tileY, 0, 1);
+  const chosen =
+    horiz.ok && vert.ok
+      ? horiz.tiles.length <= vert.tiles.length
+        ? horiz
+        : vert
+      : horiz.ok
+        ? horiz
+        : vert.ok
+          ? vert
+          : horiz;
+  if (!chosen.ok) return chosen;
+
+  let nearBank = chosen.bankA;
+  let farBank = chosen.bankB;
+  if (bridgelayerPos) {
+    const dA = distance(
+      bridgelayerPos,
+      tileCenter(chosen.bankA.tileX, chosen.bankA.tileY),
+    );
+    const dB = distance(
+      bridgelayerPos,
+      tileCenter(chosen.bankB.tileX, chosen.bankB.tileY),
+    );
+    if (dB < dA) {
+      nearBank = chosen.bankB;
+      farBank = chosen.bankA;
+    }
+  }
+  return { ok: true, tiles: chosen.tiles, nearBank, farBank };
+}
+
+export function validatePontoonSite(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+  tileX: unknown,
+  tileY: unknown,
+): CommandResult {
+  const res = resolvePontoonCrossing(state, owner, tileX, tileY);
+  return res.ok ? { ok: true } : { ok: false, reason: res.reason };
+}
