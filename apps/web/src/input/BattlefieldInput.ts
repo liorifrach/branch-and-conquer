@@ -54,6 +54,7 @@ import {
   selectArmyShortcutAllowed,
 } from "./action-shortcuts";
 import { produceFromShortcut } from "./production";
+import { cancelStorm, handleStormClick, targetingStorm } from "./storm";
 import { useCamouflage } from "../ui/camouflage-button";
 import { handleCableCarClick } from "./cable-car";
 import {
@@ -103,7 +104,12 @@ export class BattlefieldInput {
   marker: { x: number; y: number; tick: number } | null = null;
   private lastUnitClick: UnitClick | null = null;
   private pointerClient: { x: number; y: number } | undefined;
-  private middlePan: { x: number; y: number } | null = null;
+  /**
+   * A drag that pans the camera: the middle button, or Alt + the primary
+   * button for trackpads (#557). `buttons` is the held-button mask that
+   * keeps it going.
+   */
+  private middlePan: { x: number; y: number; buttons: number } | null = null;
   private readonly placementMatrix =
     new Phaser.GameObjects.Components.TransformMatrix();
   /**
@@ -159,6 +165,11 @@ export class BattlefieldInput {
     window.addEventListener("pointermove", trackPointer);
     window.addEventListener("blur", clearPointer);
     document.documentElement.addEventListener("pointerleave", clearPointer);
+    // A pan ends when the pointer leaves the battlefield (#557), so it never
+    // sticks while the button is released over the sidebar.
+    const endPan = () => this.stopMiddlePan();
+    this.scene.game.canvas.addEventListener("pointerleave", endPan);
+    this.scene.game.canvas.addEventListener("pointercancel", endPan);
     this.scene.events.once("shutdown", () => {
       this.stopMiddlePan();
       window.removeEventListener("pointerdown", interruptClick, true);
@@ -166,6 +177,8 @@ export class BattlefieldInput {
       window.removeEventListener("keydown", blockArrowScroll);
       window.removeEventListener("pointermove", trackPointer);
       window.removeEventListener("blur", clearPointer);
+      this.scene.game.canvas.removeEventListener("pointerleave", endPan);
+      this.scene.game.canvas.removeEventListener("pointercancel", endPan);
       document.documentElement.removeEventListener(
         "pointerleave",
         clearPointer,
@@ -246,6 +259,11 @@ export class BattlefieldInput {
         view.message = "Airstrike cancelled.";
         return;
       }
+      if (targetingStorm()) {
+        cancelStorm();
+        view.message = "Storm cancelled.";
+        return;
+      }
       if (targetingTrench() !== undefined) {
         cancelTrench();
         view.message =
@@ -308,9 +326,10 @@ export class BattlefieldInput {
       const canPan =
         view.inspectingResult ||
         (view.started && !view.paused && view.state.outcome === "playing");
-      if (p.button === 1) {
+      const altDrag = p.button === 0 && (p.event as MouseEvent).altKey;
+      if (p.button === 1 || altDrag) {
         if (!canPan) return;
-        this.middlePan = { x: p.x, y: p.y };
+        this.middlePan = { x: p.x, y: p.y, buttons: altDrag ? 1 : 4 };
         this.scene.game.canvas.style.cursor = "grabbing";
         return;
       }
@@ -326,7 +345,7 @@ export class BattlefieldInput {
     });
     this.scene.input.on("pointermove", (p: Phaser.Input.Pointer) => {
       if (this.middlePan) {
-        if (!(p.buttons & 4)) {
+        if (!(p.buttons & this.middlePan.buttons)) {
           this.stopMiddlePan();
           return;
         }
@@ -334,7 +353,7 @@ export class BattlefieldInput {
           p.x - this.middlePan.x,
           p.y - this.middlePan.y,
         );
-        this.middlePan = { x: p.x, y: p.y };
+        this.middlePan = { ...this.middlePan, x: p.x, y: p.y };
         return;
       }
       const start = this.pointerStart;
@@ -353,7 +372,7 @@ export class BattlefieldInput {
       };
     });
     this.scene.input.on("pointerup", (p: Phaser.Input.Pointer) => {
-      if (p.button === 1 && this.middlePan) {
+      if (this.middlePan && (p.button === 1 || p.button === 0)) {
         this.stopMiddlePan();
         return;
       }
@@ -564,7 +583,8 @@ export class BattlefieldInput {
       handleDroneClick(start.button, Boolean(this.box), destination) ||
       handleReconClick(start.button, Boolean(this.box), destination) ||
       handleClearClick(start.button, Boolean(this.box), destination) ||
-      handlePatrolClick(start.button, Boolean(this.box), destination)
+      handlePatrolClick(start.button, Boolean(this.box), destination) ||
+      handleStormClick(start.button, Boolean(this.box), destination)
     ) {
       this.box = null;
       return;

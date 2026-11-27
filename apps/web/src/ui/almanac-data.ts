@@ -81,6 +81,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "A fast, fragile, unarmed jeep that carries up to four Sentinels across the map. Right-click it with Sentinels selected and they walk aboard; select it and press Unload to put them down on free tiles around it. It never fights, and if it is destroyed its Sentinels come out with half their health, or are lost if there is no room.",
   artillery:
     "A mobile siege gun that can hit the enemy base from friendly territory. Right-click an enemy to prioritize it during the long reload cycle.",
+  "machine-gunner":
+    "Holds a line against infantry. Once it has stood still for a moment it sets up and fires a stream of rounds that outshoots a Sentinel rush, from a little farther away. It cannot fire on the move and must set up again after every move, its rounds glance off a Tank's heavy armor, and a Tank outranges it, so catch it moving or bring vehicles.",
   medic:
     "Keeps your ground squad alive. It shoots ground enemies from behind the Sentinels, and every shot heals the most wounded troops in its circle. Between fights—or when raided from the air—it keeps treating the wounded.",
   "rpg-soldier":
@@ -99,6 +101,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "A forward drop-off for your Harvesters. Build near crystals to shorten their trips and escort them if the expansion is exposed.",
   turret:
     "A fixed gun that guards your base against both ground and air. Place it where attacks arrive; it provides baseline base anti-air, though Flak Trucks outrange and out-damage it against flyers, and a large enough ground group still overwhelms it.",
+  "storm-beacon":
+    "Your late-game trump card. Once built it charges for three minutes, then calls a lightning storm on any 3×3 square of the map. Both sides see its countdown and the marked square, so the enemy can scatter, or rush to destroy it first.",
   "iron-dome":
     "The answer to the air. One shot destroys an Attack Helicopter, and it shoots down an enemy airstrike's plane, so the plane drops no more missiles (any already falling still land). The plane arrives from the enemy's side, so place it toward that approach: it protects what lies behind it. It cannot hit anything on the ground, so pair it with a Turret or Sentinels.",
   gunboat:
