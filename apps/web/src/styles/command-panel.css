@@ -260,6 +260,16 @@
   font-size: 11.5px;
   font-weight: 600;
 }
+#hold-position.active {
+  border-color: #e4b856;
+  background: linear-gradient(#4c3e20, #382c16);
+  color: #ffe8a8;
+}
+#hold-position.partial {
+  border-color: #c29d4c;
+  background: linear-gradient(#3c3b2a, #2b2c22);
+  color: #f0dfa8;
+}
 .order-actions #call-storm,
 .order-actions #cancel-build,
 .order-actions #repair,
@@ -379,7 +389,37 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   margin-bottom: 6px;
+}
+.batch-toggle {
+  display: inline-flex;
+  border: 1px solid #455c54;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #182321;
+}
+.batch-choice {
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #9ab0a3;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+}
+.batch-choice + .batch-choice {
+  border-left: 1px solid #455c54;
+}
+.batch-choice.active {
+  background: #365249;
+  color: #e6f5cc;
+}
+.batch-choice:focus-visible {
+  outline: 2px solid #bad787;
+  outline-offset: -2px;
 }
 .section-heading h2 {
   margin: 0;

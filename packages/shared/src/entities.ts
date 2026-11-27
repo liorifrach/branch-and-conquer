@@ -217,6 +217,7 @@ export interface QueuedOrder {
 
 export type Order =
   | { type: "idle" }
+  | { type: "hold-position" }
   | { type: "enter-garrison"; garrisonId: number }
   | { type: "attack-garrison"; garrisonId: number }
   | { type: "enter-tunnel"; entranceId: number }

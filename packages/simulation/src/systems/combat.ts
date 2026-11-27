@@ -342,6 +342,30 @@ export function nearestAirThreat(
     )[0];
 }
 
+/** Fires at `target` in place if it is already within effective weapon range; never moves. */
+function fireIfInRange(
+  state: GameState,
+  entity: Entity,
+  target: Entity,
+  observer?: DamageObserver,
+): boolean {
+  const def = DEFINITIONS[entity.kind];
+  const { weapon } = def;
+  const reload = entity.weapon;
+  if (!weapon || !reload) return false;
+  const range = effectiveAttackRange(state, entity, target, weapon.range);
+  if (!inRange(entity, target, range)) return false;
+  entity.facing = Math.atan2(target.y - entity.y, target.x - entity.x);
+  const clear =
+    (!def.needsSpotter || spotted(state, entity.owner, target)) &&
+    isSetUp(state, entity);
+  if (clear && reload.nextAttack <= state.tick) {
+    fireShot(state, entity, target, observer);
+    releaseHealPulse(state, entity);
+  }
+  return true;
+}
+
 export function updateCombatUnit(
   state: GameState,
   entity: Entity,
@@ -352,6 +376,19 @@ export function updateCombatUnit(
   const def = DEFINITIONS[entity.kind];
   const weapon = def.weapon;
   if (!weapon || !entity.weapon) return;
+  // Hold Position: stay anchored on this spot. Never chase, never retaliate
+  // beyond weapon range, and never abandon post for air threats or ally assist.
+  // Healers still treat wounded allies already within heal range.
+  if (entity.order.type === "hold-position") {
+    if (def.prioritizesAirThreats) {
+      const threat = nearestAirThreat(state, entity);
+      if (threat && fireIfInRange(state, entity, threat, observer)) return;
+    }
+    const inReach = nearestEnemy(state, entity, weapon.range);
+    if (inReach && fireIfInRange(state, entity, inReach, observer)) return;
+    treatWounded(state, entity);
+    return;
+  }
   // An air duel comes first (#328): a unit with `prioritizesAirThreats`
   // fights an enemy flyer that can shoot it, whatever its order, except a
   // plain move (so a player can still pull it out). Its order is left as it
