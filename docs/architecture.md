@@ -339,6 +339,10 @@ You can introduce new mechanics, split responsibilities, replace algorithms, and
 
 For authoritative behavior, add headless scenarios. For presentation and input, validate the browser flow and inspect the game. See [testing](testing.md) and [contributing](../CONTRIBUTING.md).
 
+## Headquarters Fortification
+
+Fortification research costs 300 credits and takes 600 ticks. A living headquarters gains 600 maximum and current health once before combat on its completion tick, preserving absolute missing health. A damaged 1000/2400 HQ becomes 1600/3000. An optional per-entity applied flag preserves exact continuation and prevents repeat gains. Restore validates the flag against research timing and the fortified maximum. Legacy snapshots have no Fortification research or applied flag. The damaged-health policy and trial balance values were agreed on #369. Completion feedback explicitly describes the one-time increase to current and maximum health. The current centralized Upgrades tab renders this research through the shared square-card component, preserving distinct label and status regions.
+
 ## Skirmish openings
 
 `content/src/openings.ts` defines Standard, Economy and Armored Defense. Their shared budget is the original 360 credits plus Standard's roster at definition prices, excluding the common HQ. Each side receives the same selected roster and the remaining budget as credits. Later purchases retain normal population-based pricing. `createGame` accepts an optional fifth opening argument, defaulting to Standard, and reuses the original mirrored deployment slots. Nonstandard starts record `GameState.opening`. Legacy snapshots without it mean Standard. Restore rejects unsupported metadata and custom openings in other modes.
