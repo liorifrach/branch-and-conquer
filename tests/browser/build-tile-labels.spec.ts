@@ -9,8 +9,11 @@ import {
 // the build time was too small to read. The tab already says what the tiles
 // do, so each tile shows only the building's name, keeps clear space inside
 // its own tile, and uses a readable cost and time size, at both desktop sizes.
-// This covers the screen with nothing selected; with the headquarters selected
-// the full-width tunnel button still takes height above the tabs (follow-up).
+// The grid may scroll (fitting every row without a scrollbar is #666), but
+// each tile, once scrolled into view, must show its whole title, cost and time
+// inside the tile and inside the visible grid. This covers the screen with
+// nothing selected; with the headquarters selected the full-width tunnel
+// button still takes height above the tabs (follow-up).
 
 /** Clear space each title keeps from its tile's left and right edges. */
 const MIN_SIDE_CLEARANCE = 8;
@@ -36,6 +39,12 @@ test("build tiles keep titles apart and cost/time readable (#663)", async ({
   const tiles = await page.evaluate(
     (selector) =>
       [...document.querySelectorAll<HTMLElement>(selector)].map((button) => {
+        // Scroll the grid itself so this tile is in view, as a player would.
+        button.scrollIntoView({ block: "nearest", behavior: "instant" });
+        const body = document.getElementById(
+          "production-group-body-buildings",
+        )!;
+        const bodyTop = body.getBoundingClientRect().top + body.clientTop;
         const box = (r: DOMRect) => ({
           left: r.left,
           right: r.right,
@@ -54,6 +63,7 @@ test("build tiles keep titles apart and cost/time readable (#663)", async ({
         const time = button.querySelector<HTMLElement>(".unit-time")!;
         return {
           id: button.id,
+          grid: { top: bodyTop, bottom: bodyTop + body.clientHeight },
           visible: name[name.length - 1]!.textContent,
           // The verb is hidden from sight only; it stays in the accessible name.
           spoken: title.textContent,
@@ -73,19 +83,6 @@ test("build tiles keep titles apart and cost/time readable (#663)", async ({
   );
   expect(tiles.map((t) => t.id)).toContain("build-iron-dome");
   expect(tiles.map((t) => t.id)).toContain("build-refinery");
-
-  // Both rows are shown whole: no cost/time hidden below the grid's scroll edge.
-  const grid = await page.evaluate(() => {
-    const body = document.getElementById("production-group-body-buildings")!;
-    return {
-      visibleBottom:
-        body.getBoundingClientRect().top + body.clientTop + body.clientHeight,
-      hidden: body.scrollHeight - body.clientHeight,
-    };
-  });
-  expect(grid.hidden).toBeLessThanOrEqual(0);
-  for (const t of tiles)
-    expect(t.meta.bottom, t.id).toBeLessThanOrEqual(grid.visibleBottom + 0.5);
 
   for (const t of tiles) {
     const kind = t.id.replace(
@@ -112,5 +109,14 @@ test("build tiles keep titles apart and cost/time readable (#663)", async ({
     expect(t.time.right, t.id).toBeLessThanOrEqual(t.tile.right);
     expect(t.cost.right, t.id).toBeLessThanOrEqual(t.time.left);
     expect(t.meta.bottom, t.id).toBeLessThanOrEqual(t.tile.bottom);
+
+    // Scrolled into view, the whole tile (so its title, cost and time) is
+    // inside the grid's visible area, not cut off at its scroll edge.
+    expect(t.tile.top, t.id).toBeGreaterThanOrEqual(t.grid.top - 0.5);
+    expect(t.tile.bottom, t.id).toBeLessThanOrEqual(t.grid.bottom + 0.5);
+    for (const part of [t.text, t.cost, t.time]) {
+      expect(part.top, t.id).toBeGreaterThanOrEqual(t.grid.top - 0.5);
+      expect(part.bottom, t.id).toBeLessThanOrEqual(t.grid.bottom + 0.5);
+    }
   }
 });
