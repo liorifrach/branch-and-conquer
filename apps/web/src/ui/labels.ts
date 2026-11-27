@@ -100,7 +100,7 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     const capacity = cargoCapacity(entity.kind);
     const value = carriedCreditValue(entity);
     const valueNote = value > entity.cargo ? ` (${value} cr)` : "";
-    return `Returning to headquarters · ${entity.cargo}/${capacity} carried${valueNote}`;
+    return `Returning cargo · ${entity.cargo}/${capacity} carried${valueNote}`;
   }
   if (entity.order.type === "clear") {
     if (entity.clearProgress > 0) {
