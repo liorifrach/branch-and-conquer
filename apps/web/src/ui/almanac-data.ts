@@ -81,6 +81,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "A fast, fragile, unarmed jeep that carries up to four Sentinels across the map. Right-click it with Sentinels selected and they walk aboard; select it and press Unload to put them down on free tiles around it. It never fights, and if it is destroyed its Sentinels come out with half their health, or are lost if there is no room.",
   artillery:
     "A mobile siege gun that can hit the enemy base from friendly territory. Right-click an enemy to prioritize it during the long reload cycle.",
+  "machine-gunner":
+    "Holds a line against infantry. Once it has stood still for a moment it sets up and fires a stream of rounds that outshoots a Sentinel rush, from a little farther away. It cannot fire on the move and must set up again after every move, its rounds glance off a Tank's heavy armor, and a Tank outranges it, so catch it moving or bring vehicles.",
   medic:
     "Keeps your ground squad alive. It shoots ground enemies from behind the Sentinels, and every shot heals the most wounded troops in its circle. Between fights—or when raided from the air—it keeps treating the wounded.",
   "rpg-soldier":
@@ -95,10 +97,14 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "The Harvester 3000 Pro Max, a Heavy Harvester. It carries three loads per trip, so it makes fewer of the slow trips to a far crystal field, and its heavy armor shrugs off rifle fire. It is slower and much more expensive, and it fills up no faster than a Harvester, so close to your base a regular Harvester earns as much for far less.",
   headquarters:
     "Your base. Produces every unit and receives crystal deliveries. If it falls, the match is lost.",
+  "crystal-extractor":
+    "An exposed money machine. Build it within 2 tiles of a crystal field no other extractor mines, and once finished it takes 10 crystals from that field every 2 seconds and credits them straight away, with no Harvester trips. It never moves to another field: when its field is empty it stands depleted, so sell it then. It costs a lot and cannot flee, so guard it or expect raids.",
   refinery:
     "A forward drop-off for your Harvesters. Build near crystals to shorten their trips and escort them if the expansion is exposed.",
   turret:
     "A fixed gun that guards your base against both ground and air. Place it where attacks arrive; it provides baseline base anti-air, though Flak Trucks outrange and out-damage it against flyers, and a large enough ground group still overwhelms it.",
+  "storm-beacon":
+    "Your late-game trump card. Once built it charges for three minutes, then calls a lightning storm on any 3×3 square of the map. Both sides see its countdown and the marked square, so the enemy can scatter, or rush to destroy it first.",
   "iron-dome":
     "The answer to the air. One shot destroys an Attack Helicopter, and it shoots down an enemy airstrike's plane, so the plane drops no more missiles (any already falling still land). The plane arrives from the enemy's side, so place it toward that approach: it protects what lies behind it. It cannot hit anything on the ground, so pair it with a Turret or Sentinels.",
   gunboat:
@@ -287,6 +293,14 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
     details.push({ label: "Build time", value: seconds(def.buildTicks) });
   if (isBuildingKind(kind))
     details.push({ label: "Footprint", value: footprint(FOOTPRINT[kind]) });
+  if (kind === "crystal-extractor") {
+    const rules = def.extractor!;
+    details.push({
+      label: "Extracts",
+      value: `${rules.amount} crystals / ${seconds(rules.intervalTicks)}`,
+    });
+    details.push({ label: "Field reach", value: `${rules.rangeTiles} tiles` });
+  }
   if (kind === "refinery") {
     details.push({
       label: "Deposit radius",
