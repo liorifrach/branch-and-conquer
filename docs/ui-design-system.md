@@ -77,7 +77,10 @@ Prefer existing CSS custom properties from `:root` in `apps/web/src/styles/base.
   2. `.unit-symbol` visual (`<canvas>` or `<svg>`).
   3. `<strong>` 1–2 line title over a bottom dark gradient scrim, inset from the tile edges so neighbouring titles never read as one line. Show the name only; the tab already names the action (a Buildings tile shows "Iron Dome", with a visually hidden `.build-verb` keeping the accessible name "Build Iron Dome").
   4. `.unit-meta` footer bar (cost/stock on left, build/charge time on right), at least `11px`.
-- **Grid height:** At `1366×768` and `1920×1080` the Buildings grid shows both rows whole; the queue's spare reservation shrinks first (never below `48px`) before the grid scrolls internally (`tests/browser/build-tile-labels.spec.ts`).
+- **Grid height:** The queue's spare reservation shrinks first (never below `48px`) before the grid scrolls internally. At `1366×768` and `1920×1080`, with nothing selected, each Buildings tile's title, cost and time are whole and readable once the tile is scrolled into view (`tests/browser/build-tile-labels.spec.ts`). Known limits:
+  - With the HQ selected, the full-width tunnel button above the tabs takes grid height (#674).
+  - A visible minimap alert takes sidebar height and squeezes the grid (#675).
+  - Not every row fits without scrolling (the Buildings tab now has 7 tiles in 3 rows) (#666).
 - **States:**
   - Hover / focus-visible: `#6cf536` lime border glow (or `#ff7a5c` crimson for danger actions).
   - Active targeting / placement: `.active` class + `aria-pressed="true"`.
