@@ -124,8 +124,8 @@ function inCombat(seen: Readonly<GameState>, playerId: PlayerId, unit: Entity) {
 /**
  * Gathering (#600): while its stock is below CAMOUFLAGE_TARGET_STOCK, with
  * enough fighters and no threat at home, one idle Sentinel at home that no
- * other plan has ordered, and that has a path there, walks to the
- * camouflage spot, where the ordinary
+ * other command this decision has ordered (`busy`), and that has a path
+ * there, walks to the camouflage spot, where the ordinary
  * rule collects a charge while it stands idle. A Sentinel already walking
  * there, or standing idle beside a forest near home, is that gatherer, so
  * no second one is sent.

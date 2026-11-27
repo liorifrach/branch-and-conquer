@@ -665,20 +665,22 @@ export class SkirmishOpponent implements OpponentStrategy {
     surplus = minePlan.creditsLeft;
 
     // Camouflage (#600): a charge for attackers about to meet the enemy,
-    // and one idle Sentinel no other plan has ordered gathering more.
+    // and one idle Sentinel that no command so far this decision has
+    // ordered gathering more, so the gatherer never gets competing orders.
     if (profile.useCamouflage) {
       result.push(...planCamouflageSpending(seen, playerId, fighters));
-      for (const command of minePlan.commands)
+      const ordered = new Set(busy);
+      for (const command of result)
         if ("entityIds" in command)
-          for (const id of command.entityIds) busy.add(id);
-        else if (command.type === "place-mine") busy.add(command.sentinelId);
+          for (const id of command.entityIds) ordered.add(id);
+        else if (command.type === "place-mine") ordered.add(command.sentinelId);
       result.push(
         ...planCamouflageGathering(
           seen,
           playerId,
           hq,
           fighters,
-          busy,
+          ordered,
           Boolean(threat),
         ),
       );
