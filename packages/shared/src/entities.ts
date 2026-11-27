@@ -24,6 +24,8 @@ export type EntityKind =
   | "flak-truck"
   | "port"
   | "gunboat"
+  | "jet-ski"
+  | "warship"
   | "machine-gunner"
   | "iron-dome"
   | "refinery"
@@ -32,7 +34,8 @@ export type EntityKind =
   | "troop-transport"
   | "attack-dog"
   | "observation-tower"
-  | "crystal-extractor";
+  | "crystal-extractor"
+  | "engineer";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind =
@@ -113,7 +116,8 @@ export interface UnitDefinition {
     | "clear"
     | "intercept"
     | "transport"
-    | "extract";
+    | "extract"
+    | "capture";
   health: number;
   cost: number;
   buildTicks: number;
@@ -243,6 +247,7 @@ export type Order =
   | { type: "hold-position" }
   | { type: "enter-garrison"; garrisonId: number }
   | { type: "attack-garrison"; garrisonId: number }
+  | { type: "capture"; buildingId: number }
   | { type: "enter-tunnel"; entranceId: number }
   | { type: "board-transport"; transportId: number }
   | { type: "move" | "attack-move"; destination: Point }

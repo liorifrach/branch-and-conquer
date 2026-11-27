@@ -52,9 +52,12 @@ import {
   countCableCarPassengers,
 } from "../systems/cable-car";
 
+import { applyCapture } from "../systems/engineering";
+
 export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "set-ambush" || command.type === "cancel-ambush")
     return applyAmbush(state, command);
+  if (command.type === "capture") return applyCapture(state, command);
   if (command.type === "enter-garrison")
     return applyGarrisonEntry(state, command);
   if (command.type === "attack-garrison")

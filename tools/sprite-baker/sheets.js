@@ -332,6 +332,21 @@ export const SHEETS = {
       size: 0.75,
     }),
   },
+  // The Engineer (#142): an unarmed figure, framed like the infantry.
+  engineer: {
+    frame: 96,
+    half: 0.5,
+    lookAt: 0.25,
+    teams: true,
+    paint: "Engineer_Paint",
+    ring: 16,
+    shadow: 16,
+    frames: directions({
+      procedural: "engineer",
+      fit: "footprint",
+      size: 0.55,
+    }),
+  },
   // The Harvester's model as the Harvester 3000 Pro Max (#251): larger, with
   // darker armor plating, a stronger team tint and a big drill on the front.
   "heavy-harvester": {

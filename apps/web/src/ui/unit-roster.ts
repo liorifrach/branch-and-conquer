@@ -16,6 +16,8 @@ import { groupProductionUnits } from "./production-groups";
  */
 export const TIPS: Partial<Record<UnitKind, string>> = {
   tank: "It costs more and takes longer to build than a Sentinel, but hits harder.",
+  engineer:
+    "Unarmed and used up when it captures. Right-click an enemy building with Engineers selected: once it is below half health, the first Engineer to reach it takes it whole. Weaken the building with your army first, and escort the Engineers, since defenders can shoot them down.",
   "attack-dog":
     "Its bite pins enemy infantry for 3 seconds: they keep firing but cannot move, and no dog can pin them again for 8 seconds. It never bites vehicles or buildings.",
   "rpg-soldier":
