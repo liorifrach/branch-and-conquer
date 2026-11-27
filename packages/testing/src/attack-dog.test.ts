@@ -24,6 +24,14 @@ import {
   submitCommand,
 } from "@bac/simulation";
 import { exploreAll } from "./explore";
+import {
+  clearRally,
+  destinationOf,
+  match,
+  near,
+  produce,
+  setRally,
+} from "./category-rally-helpers";
 
 // The Attack Dog (#423): a cheap, fast, fragile unit whose bite pins enemy
 // infantry for a short, fixed time.
@@ -392,6 +400,26 @@ describe("a pin ends when its unit leaves the field (#423)", () => {
       expect(soldier.pinnedUntil).toBeLessThanOrEqual(state.tick);
       expect(soldier.pinImmuneUntil).toBe(immuneUntil);
       expect(() => restore(serialize(state))).not.toThrow();
+    },
+  );
+});
+
+describe("where a produced Attack Dog gathers (#423, #544)", () => {
+  it.each([0, 1] as const)(
+    "goes to the infantry rally point, and to the default once it is cleared (owner %i)",
+    (owner) => {
+      const { state, hq, infantry, vehicles } = match(owner);
+      setRally(state, owner, infantry, "infantry");
+      setRally(state, owner, vehicles, "vehicles");
+      step(state);
+      const first = produce(state, owner, "attack-dog");
+      expect(near(destinationOf(first), infantry)).toBe(true);
+      clearRally(state, owner, "infantry");
+      step(state);
+      const second = produce(state, owner, "attack-dog");
+      expect(near(destinationOf(second), hq.rally)).toBe(true);
+      // Its bite still pins infantry only: the rally rule leaves combat alone.
+      expect(isInfantry("attack-dog")).toBe(false);
     },
   );
 });
