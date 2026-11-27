@@ -66,14 +66,11 @@ export function restoreGarrisons(state: GameState): void {
         !safe(unit.shield, 0, unit.maxShield) ||
         !safe(unit.x, building.x - TILE, building.x + TILE) ||
         !safe(unit.y, building.y - TILE, building.y + TILE) ||
-        !safe(unit.nextAttack) ||
         !Number.isFinite(unit.facing) ||
         unit.tunnel ||
         unit.passengers ||
         unit.uav ||
         unit.order?.type !== "idle" ||
-        !Array.isArray(unit.path) ||
-        unit.path.length ||
         !Array.isArray(unit.waypoints) ||
         unit.waypoints.length ||
         unit.cargo !== 0 ||

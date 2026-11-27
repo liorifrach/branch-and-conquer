@@ -5,6 +5,7 @@ import { countGarrisonOccupants } from "../garrisons/state";
 import { orderTargetCheck } from "../target-rules";
 import { type Entity, type GameCommand, type GameState } from "@bac/shared";
 import {
+  canMove,
   canAttack,
   DEFINITIONS,
   POPULATION_LIMIT,
@@ -146,7 +147,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     .map((id) => state.entities.find((e) => e.id === id))
     .filter(
       (e): e is Entity =>
-        !!e && !e.tunnel && e.owner === command.playerId && isUnit(e),
+        !!e && !e.tunnel && e.owner === command.playerId && canMove(e.kind),
     );
   // A new order is the player's decision: forget the last attacker, so a
   // unit that was told to stop or to retreat does not turn back to chase it.

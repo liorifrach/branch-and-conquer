@@ -14,7 +14,7 @@ test("every armed kind has a distinct signature, and non-firing kinds are silent
   const signatures = new Set<string>();
   for (const kind of Object.keys(DEFINITIONS) as EntityKind[]) {
     const profile = WEAPON_PROFILES[kind];
-    if (DEFINITIONS[kind].damage === 0) expect(profile, kind).toBeNull();
+    if (!DEFINITIONS[kind].weapon) expect(profile, kind).toBeNull();
     else {
       expect(profile?.length, kind).toBeGreaterThan(0);
       const signature = JSON.stringify(profile);

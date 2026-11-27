@@ -22,12 +22,13 @@ export function resolveOutcome(state: GameState): void {
   if (destroyed.some((entity) => entity.kind === "wall"))
     for (const entity of state.entities)
       if (
-        entity.path.length > 0 &&
+        entity.movement &&
+        entity.movement.path.length > 0 &&
         isGroundUnit(entity) &&
         domainOf(entity.kind) === "ground"
       ) {
-        entity.path = [];
-        entity.pathGoal = "";
+        entity.movement.path = [];
+        entity.movement.pathGoal = "";
       }
   state.map.deposits = state.map.deposits.filter(
     (d) => !d.salvage || d.amount > 0,
