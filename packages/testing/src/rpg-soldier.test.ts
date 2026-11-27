@@ -355,6 +355,7 @@ describe("RPG soldier", () => {
       "iron-dome": { auto: false, ordered: true },
       "storm-beacon": { auto: false, ordered: true },
       soldier: { auto: false, ordered: false },
+      scout: { auto: false, ordered: false },
       "shielded-sentinel": { auto: false, ordered: false },
       medic: { auto: false, ordered: false },
       grenadier: { auto: false, ordered: false },
