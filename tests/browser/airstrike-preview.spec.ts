@@ -1,4 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
+import { wheelZoomFactor } from "../../apps/web/src/camera/wheel-zoom";
+
+/** One wheel event's zoom factor (#500): `deltaY` > 0 zooms out. */
+const wheelStep = (deltaY: number) =>
+  wheelZoomFactor({ deltaX: 0, deltaY, deltaMode: 0 });
 
 const PLAYER_HQ = 1;
 const ENEMY_HQ = 6;
@@ -155,6 +160,42 @@ async function sampleWhilePanning(
   );
 }
 
+/** Camera zoom-out limit (`fitZoom` in BattlefieldCamera.ts): entire map fits with margin. */
+async function minZoom(page: Page) {
+  return page.evaluate(() => {
+    const rect = document.getElementById("game")!.getBoundingClientRect();
+    const { width, height } = window.__BAC__!.snapshot().state.map;
+    return Math.min(
+      rect.width / (width * 40 + 24),
+      rect.height / (height * 40 + 24),
+    );
+  });
+}
+
+/**
+ * Zooms out with native wheel steps until the camera's fit-to-map zoom limit,
+ * one step at a time: each step must reach the exact expected zoom (the wheel factor times
+ * the previous one, clamped to the limit) before the next is sent, and no step
+ * is sent once the limit is reached.
+ */
+async function zoomOutToLimit(page: Page) {
+  await page.locator("#game").hover();
+  const limit = await minZoom(page);
+  let zoom = (await cameraTransform(page)).zoom;
+  let steps = 0;
+  while (zoom > limit + 1e-3) {
+    expect(steps++, "wheel steps to the zoom-out limit").toBeLessThan(20);
+    const expected = Math.max(limit, zoom * wheelStep(200));
+    await page.mouse.wheel(0, 200);
+    await expect
+      .poll(async () => (await cameraTransform(page)).zoom, WAIT)
+      .toBeCloseTo(expected, 3);
+    zoom = expected;
+  }
+  await drawnSettled(page);
+  return steps;
+}
+
 /**
  * Pauses, lets the queued strike execute, and flies it to the end with exact
  * ticks. Returns the purchase count and the tiles its missiles hit.
@@ -221,7 +262,7 @@ test("outlines the run under the pointer in every frame of a pan and after a whe
   await page.mouse.wheel(0, 200);
   await expect
     .poll(async () => (await cameraTransform(page)).zoom / zoomBefore, WAIT)
-    .toBeCloseTo(0.9, 3);
+    .toBeCloseTo(wheelStep(200), 3);
   await drawnSettled(page);
   const zoomed = await tileUnder(page, pointer);
   await expect.poll(() => aim(page)).toEqual(around(zoomed));
@@ -250,8 +291,7 @@ test("at the whole-map zoom the outline shows only the in-bounds tiles at both e
   const before = await spent(page);
   // The row the pointer starts on, away from both headquarters.
   const row = (await tileUnder(page, pointer)).tileY;
-  await page.getByRole("button", { name: "Fit map", exact: true }).click();
-  await drawnSettled(page);
+  expect(await zoomOutToLimit(page)).toBeGreaterThan(0);
   const width = await page.evaluate(
     () => window.__BAC__!.snapshot().state.map.width,
   );
@@ -457,7 +497,8 @@ test("marks three scattered targets, cancels for free, then schedules those exac
     { tileX: center.tileX + 2, tileY: center.tileY + 2 },
   ];
   const button = page.getByRole("button", { name: /^Scattered Airstrike/ });
-  const confirm = page.getByRole("button", { name: "Confirm strike" });
+  const abilities = page.locator("#production-group-body-abilities");
+  const confirm = abilities.getByRole("button", { name: "Confirm strike" });
   const initial = await spent(page);
   const clickTile = async (tile: Tile) => {
     const { x, y } = await screenOfTile(page, tile);
@@ -467,15 +508,20 @@ test("marks three scattered targets, cancels for free, then schedules those exac
   await button.click();
   await clickTile(targets[0]!);
   await clickTile(targets[0]!);
-  await expect(page.getByText("1/3 targets", { exact: true })).toBeVisible();
+  await expect(
+    abilities.getByText("1/3 targets", { exact: true }),
+  ).toBeVisible();
   await expect(confirm).toBeDisabled();
-  await page.getByRole("button", { name: "Cancel targeting" }).click();
+  await abilities.getByRole("button", { name: "Cancel targeting" }).click();
+  await expect(confirm).toBeHidden();
   await expect.poll(() => aim(page)).toEqual([]);
   expect(await spent(page)).toBe(initial);
 
   await button.click();
   for (const tile of targets) await clickTile(tile);
-  await expect(page.getByText("3/3 targets", { exact: true })).toBeVisible();
+  await expect(
+    abilities.getByText("3/3 targets", { exact: true }),
+  ).toBeVisible();
   await expect.poll(() => aim(page)).toEqual(targets);
   await page.screenshot({ path: info.outputPath("scattered-targets.png") });
   await confirm.click();

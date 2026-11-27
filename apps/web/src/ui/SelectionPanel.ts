@@ -43,6 +43,7 @@ import { $ } from "./dom";
 import { drawPortrait } from "../art/portraits";
 import { updateControlHint } from "./control-hint";
 import { updateResearchButton } from "./research-button";
+import { updateStormStatus } from "./storm-status";
 import { updateScanButton } from "./scan-button";
 import { updateDamageStat } from "./selection-damage";
 import { updateClassesStat } from "./selection-classes";
@@ -239,6 +240,7 @@ export class SelectionPanel {
     const targeting = targetingAirstrike();
     const placement = placingBuilding();
     updateControlHint(selected, targeting, placement);
+    updateStormStatus(selected);
     updateScanButton(selected);
     updateResearchButton();
     updateDamageStat(selected);
@@ -298,7 +300,8 @@ export class SelectionPanel {
     updateClearObstacleButton(selected);
     const onlyHqSelected =
       selected.length === 1 && first?.kind === "headquarters";
-    $("selection-order-actions").hidden = onlyHqSelected;
+    document.querySelector<HTMLElement>(".order-actions")!.hidden =
+      onlyHqSelected;
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
     const hasCombatUnit = selected.some(

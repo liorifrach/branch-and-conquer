@@ -54,6 +54,7 @@ const COMMAND_SHAPES: {
   "enter-tunnel": { entityIds: "ids", entranceId: "id" },
   "place-mine": { sentinelId: "id" },
   "base-blast": { headquartersId: "id" },
+  "storm-strike": { beaconId: "id", tileX: "tileX", tileY: "tileY" },
   "dig-trench": { sentinelId: "id", tileX: "tileX", tileY: "tileY" },
   "fill-trench": { sentinelId: "id", tileX: "tileX", tileY: "tileY" },
   "scattered-airstrike": { headquartersId: "id", targets: "strikeTargets" },

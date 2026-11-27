@@ -48,6 +48,7 @@ import { sameBattlefield } from "../layers";
 import { protectedTunnel } from "../tunnels/protection";
 import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
+import { validateStorm } from "../systems/storms";
 import { validateRearm } from "./rearm";
 import { validateBoard, validateUnload } from "./transport";
 import { countTransportPassengers } from "../systems/passengers";
@@ -77,6 +78,7 @@ export function validateCommand(
     "fill-trench": ["sentinelId", "tileX", "tileY"],
     "scattered-airstrike": ["headquartersId", "targets"],
     airstrike: ["headquartersId", "tileX", "tileY"],
+    "storm-strike": ["beaconId", "tileX", "tileY"],
     "launch-drone": ["headquartersId", "tileX", "tileY"],
     "launch-recon": ["headquartersId", "route"],
     research: ["headquartersId", "upgrade"],
@@ -153,6 +155,8 @@ export function validateCommand(
       return { ok: false, reason: "Choose a tile inside the battlefield." };
     return airstrikeAvailability(state, c.playerId, c.headquartersId);
   }
+  if (c.type === "storm-strike")
+    return validateStorm(state, c.playerId, c.beaconId, c.tileX, c.tileY);
   if (c.type === "launch-recon") {
     if (!validRoute(state, c.route))
       return {
