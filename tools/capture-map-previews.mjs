@@ -59,11 +59,13 @@ try {
     await page.goto("http://127.0.0.1:5179/", { waitUntil: "networkidle" });
     await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
     if (mode === "naval") {
-      await page.click("#start-naval");
+      await page.click("#mode-naval");
     } else {
-      await page.selectOption("#battlefield-choice", id);
-      await page.getByRole("button", { name: "Start skirmish" }).click();
+      await page.click("#mode-skirmish");
+      await page.click("#change-map");
+      await page.click(`#map-select-dialog button[data-battlefield="${id}"]`);
     }
+    await page.click("#start");
     await page.waitForFunction(() => window.__BAC__?.viewDrawn());
     // Reveal the battlefield for a clear tactical overview thumbnail, then zoom out slightly.
     await page.evaluate(async () => {
