@@ -9,6 +9,7 @@ export function setOrder(
   clearWaypoints = true,
 ): void {
   entity.order = order;
+  delete entity.scoutNavigation;
   delete entity.passageMove;
   entity.path = [];
   entity.pathGoal = "";

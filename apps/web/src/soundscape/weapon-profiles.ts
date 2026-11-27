@@ -19,7 +19,6 @@ export const WEAPON_PROFILES: Readonly<
   Record<EntityKind, readonly SynthVoice[] | null>
 > = {
   soldier: [crack(2800, 0.07), body(170, 0.06, 0.025)],
-  scout: [crack(3200, 0.055), body(190, 0.045, 0.022)],
   "machine-gunner": [
     crack(3000, 0.045, 0.038),
     { ...crack(2700, 0.04, 0.032), delay: 0.06 },
@@ -53,6 +52,7 @@ export const WEAPON_PROFILES: Readonly<
   ],
   uav: [crack(1250, 0.16, 0.04), body(100, 0.2, 0.04)],
   headquarters: null,
+  scout: null,
   harvester: null,
   "heavy-harvester": null,
   bulldozer: null,

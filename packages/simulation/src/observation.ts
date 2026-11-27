@@ -203,6 +203,10 @@ export function observe(
         visible = { ...visible };
         delete visible.passageMove;
       }
+      if (e.owner !== player && e.scoutNavigation) {
+        visible = { ...visible };
+        delete visible.scoutNavigation;
+      }
       // Who rides in an enemy Troop Transport (#392) is hidden.
       if (e.owner !== player && e.passengers) {
         visible = { ...visible };

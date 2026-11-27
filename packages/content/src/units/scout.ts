@@ -1,21 +1,20 @@
-import type { UnitDefinition } from "@bac/shared";
+import { TICKS_PER_SECOND, type UnitDefinition } from "@bac/shared";
 
 export const scoutDefinition: UnitDefinition = {
   name: "Scout",
-  description: "Fast, lightly armed infantry with extended sight",
+  description: "Fast, unarmed infantry that explores on its own",
   category: "unit",
-  behavior: "combat",
+  behavior: "scout",
   health: 80,
-  cost: 120,
-  buildTicks: 120,
+  cost: 500,
+  buildTicks: 60 * TICKS_PER_SECOND,
   speed: 105,
   radius: 185,
-  damage: 8,
-  range: 2500,
-  cooldown: 20,
+  damage: 0,
+  range: 0,
+  cooldown: 0,
   vision: 7000,
   shield: 0,
   armor: "light",
-  weapon: "rifle",
-  targets: ["ground"],
+  weapon: null,
 };

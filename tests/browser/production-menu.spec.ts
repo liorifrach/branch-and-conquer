@@ -90,12 +90,24 @@ test("Scout production tile reports its per-player limit and reopens after cance
 }) => {
   await start(page);
   const scout = page.locator("#produce-scout");
+  await expect(scout.locator(".unit-cost")).toHaveText("◆ 500");
+  await expect(scout.locator(".unit-time")).toHaveText("60 sec");
+  await expect(scout).toBeDisabled();
+  await expect(scout).toHaveAttribute("title", "Not enough credits.");
+  const funded = await page.evaluate((target) => {
+    const game = window.__BAC__!;
+    for (let ticks = 0; ticks < 1600; ticks += 100) {
+      if (game.snapshot().state.players[0].credits >= target) return true;
+      game.advance(100);
+    }
+    return game.snapshot().state.players[0].credits >= target;
+  }, DEFINITIONS.scout.cost + 200);
+  expect(funded).toBe(true);
   await expect(scout).toBeEnabled();
   await scout.click();
 
   const row = page.locator("#queue .queue-item").first();
   await expect(row.locator("strong")).toHaveText("Scout");
-  await holdFrontOfQueue(page, 1);
   await expect(scout).toBeDisabled();
   await expect(scout).toHaveAttribute(
     "title",

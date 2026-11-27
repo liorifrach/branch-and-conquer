@@ -85,6 +85,7 @@ export interface UnitDefinition {
    */
   behavior:
     | "combat"
+    | "scout"
     | "harvest"
     | "stationary"
     | "defense"
@@ -286,6 +287,12 @@ export interface Entity extends Point {
   maxShield: number;
   order: Order;
   waypoints?: QueuedOrder[];
+  /** An automatic Scout move or a paused search for another destination. */
+  scoutNavigation?: {
+    progress?: { remaining: number; tick: number };
+    retryAt?: number;
+    skipped?: { tile: number; until: number };
+  };
   passageMove?: PassageMove;
   path: Point[];
   pathGoal: string;

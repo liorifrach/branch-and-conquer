@@ -8,6 +8,8 @@ describe("Scout production", () => {
     "reserves one Scout across pending orders and the queue for player %i",
     (playerId) => {
       const state = createGame();
+      for (const player of state.players)
+        player.credits = 2 * DEFINITIONS.scout.cost;
       const hq = headquarters(state, playerId)!;
       const other = headquarters(state, playerId === 0 ? 1 : 0)!;
       const credits = state.players[playerId].credits;
@@ -57,6 +59,7 @@ describe("Scout production", () => {
 
   it("blocks duplicates after deployment and allows replacement after a loss", () => {
     const state = createGame();
+    state.players[0].credits = 2 * DEFINITIONS.scout.cost;
     const hq = headquarters(state, 0)!;
     const command = {
       type: "produce",

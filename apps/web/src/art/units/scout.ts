@@ -2,7 +2,7 @@ import { polygon, type Context } from "../drawing";
 import { drawSoldier } from "./soldier";
 
 export function drawScout(context: Context, accent: string): void {
-  drawSoldier(context, accent);
+  drawSoldier(context, accent, false);
   polygon(
     context,
     [
