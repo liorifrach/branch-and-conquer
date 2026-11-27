@@ -3,6 +3,7 @@ import {
   CAMOUFLAGE_GATHER_TICKS,
   DEFINITIONS,
   TERRAIN_FOREST,
+  TERRAIN_ROCK,
   tileCenter,
 } from "@bac/content";
 import {
@@ -20,6 +21,7 @@ import {
   spawnEntity,
   step,
   submitCommand,
+  tileOf,
 } from "@bac/simulation";
 import { TILE, type GameState, type PlayerId } from "@bac/shared";
 import { OWNERS, home, view } from "./opponent-camouflage-helpers";
@@ -129,6 +131,27 @@ describe("where the opponent gathers camouflage (#600)", () => {
       spawnEntity(state, "soldier", 0, { x: unit.x, y: unit.y + RANGE - 100 });
     expect(gather(state, owner)).toEqual([]);
   });
+
+  it.each(OWNERS)(
+    "never dispatches a Sentinel that cannot reach the spot, decision after decision (owner %i)",
+    (owner) => {
+      const { state, sentinels } = home(owner);
+      // Rock all around the Sentinels: no path out to any forest edge.
+      const tiles = sentinels.map((e) => tileOf(e));
+      const xs = tiles.map((t) => t.tileX),
+        ys = tiles.map((t) => t.tileY);
+      const [x0, x1] = [Math.min(...xs) - 1, Math.max(...xs) + 1];
+      const [y0, y1] = [Math.min(...ys) - 1, Math.max(...ys) + 1];
+      for (let y = y0; y <= y1; y++)
+        for (let x = x0; x <= x1; x++)
+          if (x === x0 || x === x1 || y === y0 || y === y1)
+            state.map.terrain[y * state.map.width + x] = TERRAIN_ROCK;
+      for (let decision = 0; decision < 5; decision++) {
+        expect(gather(state, owner)).toEqual([]);
+        for (let i = 0; i < 10; i++) step(state);
+      }
+    },
+  );
 
   it.each(OWNERS)(
     "sends nobody on a map with no forest near home (owner %i)",

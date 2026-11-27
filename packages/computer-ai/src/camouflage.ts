@@ -16,6 +16,7 @@ import {
   camouflageAvailable,
   canTarget,
   distance,
+  findPath,
   isCamouflaged,
   isSentinel,
   other,
@@ -37,6 +38,9 @@ export const CAMOUFLAGE_TARGET_STOCK = 2;
 
 /** A gathering spot is at most this many tiles from its headquarters. */
 export const CAMOUFLAGE_HOME_TILES = 10;
+
+/** It looks for a path for at most this many would-be gatherers. */
+export const GATHERER_CANDIDATES = 3;
 
 /** It keeps this many fighters before sending one off to gather. */
 export const MIN_FIGHTERS_FOR_CAMOUFLAGE = 4;
@@ -120,7 +124,8 @@ function inCombat(seen: Readonly<GameState>, playerId: PlayerId, unit: Entity) {
 /**
  * Gathering (#600): while its stock is below CAMOUFLAGE_TARGET_STOCK, with
  * enough fighters and no threat at home, one idle Sentinel at home that no
- * other plan has ordered walks to the camouflage spot, where the ordinary
+ * other plan has ordered, and that has a path there, walks to the
+ * camouflage spot, where the ordinary
  * rule collects a charge while it stands idle. A Sentinel already walking
  * there, or standing idle beside a forest near home, is that gatherer, so
  * no second one is sent.
@@ -160,9 +165,11 @@ export function planCamouflageGathering(
         distance(e, hq) <= CAMOUFLAGE_HOME_TILES * TILE &&
         !inCombat(seen, playerId, e),
     )
-    .sort(
-      (a, b) => distance(a, target) - distance(b, target) || a.id - b.id,
-    )[0];
+    .sort((a, b) => distance(a, target) - distance(b, target) || a.id - b.id)
+    .slice(0, GATHERER_CANDIDATES)
+    // Only one that can walk there: an unreachable spot would otherwise
+    // send a Sentinel off again every decision for nothing.
+    .find((e) => findPath(seen as GameState, e, target).length > 0);
   if (!gatherer) return [];
   const command: GameCommand = {
     playerId,
