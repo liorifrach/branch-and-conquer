@@ -50,6 +50,7 @@ import {
 } from "./ambush";
 import { handlePatrolClick } from "./patrol";
 import { applyWheel } from "../camera/wheel-zoom";
+import { panModeActive } from "./pan-mode";
 import {
   goToHeadquarters,
   jumpToGroup,
@@ -351,9 +352,15 @@ export class BattlefieldInput {
         view.inspectingResult ||
         (view.started && !view.paused && view.state.outcome === "playing");
       const altDrag = p.button === 0 && (p.event as MouseEvent).altKey;
-      if (p.button === 1 || altDrag) {
+      // In Pan mode (#679) every left press pans, so it never selects or orders.
+      const panDrag = p.button === 0 && panModeActive();
+      if (p.button === 1 || altDrag || panDrag) {
         if (!canPan) return;
-        this.middlePan = { x: p.x, y: p.y, buttons: altDrag ? 1 : 4 };
+        this.middlePan = {
+          x: p.x,
+          y: p.y,
+          buttons: altDrag || panDrag ? 1 : 4,
+        };
         this.scene.game.canvas.style.cursor = "grabbing";
         return;
       }

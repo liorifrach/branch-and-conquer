@@ -51,15 +51,17 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-for (const [name, button, alt] of [
-  ["a middle-button drag", "middle", false],
-  ["Alt + a left drag", "left", true],
+for (const [name, button, alt, panMode] of [
+  ["a middle-button drag", "middle", false, false],
+  ["Alt + a left drag", "left", true, false],
+  ["a left drag in Pan mode", "left", false, true],
 ] as const)
   test(`${name} pans the camera with the pointer and selects nothing`, async ({
     page,
   }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    if (panMode) await page.getByRole("button", { name: "Pan mode" }).click();
     const { x, y } = await centre(page);
     const before = await snapshot(page);
     const hq = await hqOnScreen(page);
@@ -107,6 +109,27 @@ test("the Pan mode button toggles from the mouse and the keyboard (#679)", async
   await expect(pan).toHaveAttribute("aria-pressed", "false");
   // Space on the focused button toggles it instead of pausing the match.
   await expect(page.locator("#paused-banner")).toBeHidden();
+});
+
+test("in Pan mode a left click selects nothing and a right click still orders (#679)", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "Pan mode" }).click();
+  const sentinel = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
+  await page.mouse.click(sentinel.x, sentinel.y);
+  expect((await snapshot(page)).selected).toEqual([]);
+
+  // Select with Pan mode off, then turn it on: right click still moves.
+  await page.getByRole("button", { name: "Pan mode" }).click();
+  await page.mouse.click(sentinel.x, sentinel.y);
+  await expect.poll(async () => (await snapshot(page)).selected).toEqual([3]);
+  await page.getByRole("button", { name: "Pan mode" }).click();
+  const before = (await snapshot(page)).commands;
+  await page.mouse.click(sentinel.x + 80, sentinel.y + 40, { button: "right" });
+  await expect
+    .poll(async () => (await snapshot(page)).commands)
+    .toBeGreaterThan(before);
+  expect((await snapshot(page)).selected).toEqual([3]);
 });
 
 test("a pan ends when the pointer leaves the battlefield, and a plain drag still box-selects", async ({
