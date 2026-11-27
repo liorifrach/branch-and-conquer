@@ -190,5 +190,12 @@ export {
 } from "./systems/movement";
 export { isSetUp } from "./systems/combat";
 export { FLYER_SPACING } from "./systems/flight";
+export {
+  garrisonAt,
+  garrisonOf,
+  countGarrisonOccupants,
+} from "./garrisons/state";
+export { validateGarrisonEntry, validateGarrisonExit } from "./garrisons/entry";
+export { canAttackGarrison } from "./garrisons/combat";
 
 export { extractorClaim, extractorField } from "./systems/extraction";

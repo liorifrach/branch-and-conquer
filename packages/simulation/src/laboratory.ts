@@ -73,6 +73,7 @@ export function createLaboratory(input: unknown): GameState {
   map.vantagePoints = [];
   delete map.cableCar;
   state.entities = [];
+  state.garrisons = [];
   state.nextId = 1;
   state.mode = "laboratory";
   state.laboratory = { setup };

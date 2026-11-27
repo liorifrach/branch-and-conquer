@@ -24,6 +24,7 @@ import { matchSeed } from "./match-seed";
 import { GAME_SPEED_FACTORS, settings } from "../settings";
 import { preloadSurface } from "../art/battlefield-surface";
 import { preloadSheets } from "../art/units3d";
+import { preloadStrongpoint } from "../art/strongpoint";
 import { resetDiagnostics } from "../diagnostics";
 import { BUILD_INFO } from "../build-info";
 import { ReplayPlayback } from "../replay/playback";
@@ -51,6 +52,7 @@ export class BattleScene extends Phaser.Scene {
   }
   preload(): void {
     preloadSheets(this);
+    preloadStrongpoint(this);
     preloadSurface(this);
   }
   create(): void {
