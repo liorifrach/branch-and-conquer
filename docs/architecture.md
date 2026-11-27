@@ -117,6 +117,14 @@ launch a scheduled assault if enough fighters remain.
 Observed heavy armor can increase the target Tank count. Strategy decisions
 depend only on the current match state, so saved games need no separate AI state.
 
+## Squad ambush
+
+`set-ambush` arms selected living, armed mobile combat units on the surface. The fixed two-tile circular zone must have an explored, in-bounds integer center. Participants hold position and ordinary fire, including strike-drone interception. After command processing and the drone phase, `simulation/src/systems/ambush.ts` evaluates every group before unit combat. A living enemy entity inside the circle releases the whole group when the owner can observe it and at least one watcher can legally target it, including battlefield/layer, protected-tunnel, restricted-weapon and Artillery-spotting rules. The inclusive circle uses squared integer distance. Each released unit resumes ordinary acquisition, range, cooldown and damage rules. A distant participant may be released before it can shoot.
+
+Each participant stores optional `ambush: { id, center }` metadata while its ordinary order is idle. Groups use a private owner-local `PlayerState.nextAmbushId` sequence. Re-arming part of a group gives those participants a new identity. Death removes watchers, and `setOrder` clears armed metadata for replacement movement, combat or transport orders. `cancel-ambush` releases the selected armed units while preserving other selected units' orders. Delayed commands revalidate the entire selected set before mutation. The browser offers Set ambush, Cancel ambush, Escape/right-click targeting cancellation and normal Stop/replacement orders. Zone markers are shown for selected own squads, with armed counts and one-shot release feedback. Both players can submit the same commands. Automated ambush planning is a future AI extension.
+
+The owner's observation retains armed metadata and its group sequence. Enemy metadata and release events are filtered even on explored terrain, and group allocation uses its owner's private sequence. Legacy snapshots have no armed metadata or initialized sequence. Restore validates owner-local identity bounds, consistent centers, eligible idle participants and pending command shape, including during saved continuation. Commands and state remain serializable on the same engine/content version.
+
 ## Buildings
 
 Buildings are entities whose definition has `category: "building"`. They occupy a square footprint of tiles, block movement, can be attacked and destroyed, and do not count toward the population limit. Airstrikes damage every building except the headquarters on any tile of its footprint (`occupiesTile`); mines only trigger on units. The headquarters is the map-placed building; players place others with the `build` command.
@@ -330,6 +338,10 @@ The battlefield shows a short event feed in the upper-left below the map title (
 You can introduce new mechanics, split responsibilities, replace algorithms, and change shared interfaces. Coordinate changes with affected contributors and update consumers and regression coverage in the same PR. Document a new architectural decision under `docs/decisions/` when it changes how other contributors should build on the system.
 
 For authoritative behavior, add headless scenarios. For presentation and input, validate the browser flow and inspect the game. See [testing](testing.md) and [contributing](../CONTRIBUTING.md).
+
+## Headquarters Fortification
+
+Fortification research costs 300 credits and takes 600 ticks. A living headquarters gains 600 maximum and current health once before combat on its completion tick, preserving absolute missing health. A damaged 1000/2400 HQ becomes 1600/3000. An optional per-entity applied flag preserves exact continuation and prevents repeat gains. Restore validates the flag against research timing and the fortified maximum. Legacy snapshots have no Fortification research or applied flag. The damaged-health policy and trial balance values were agreed on #369. Completion feedback explicitly describes the one-time increase to current and maximum health. The current centralized Upgrades tab renders this research through the shared square-card component, preserving distinct label and status regions.
 
 ## Skirmish openings
 

@@ -1,3 +1,4 @@
+import { ambushCheck } from "../systems/ambush";
 import { availableInMode, SCATTERED_AIRSTRIKE_COST } from "@bac/content";
 import {
   validateGarrisonEntry,
@@ -80,6 +81,8 @@ export function validateCommand(
   const fields: Record<string, string[]> = {
     "build-tunnel": ["start", "end"],
     "enter-tunnel": ["entityIds", "entranceId"],
+    "set-ambush": ["entityIds", "center"],
+    "cancel-ambush": ["entityIds"],
     produce: ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
     "dig-trench": ["sentinelId", "tileX", "tileY"],
@@ -159,6 +162,14 @@ export function validateCommand(
     return validateGarrisonAttack(state, c.playerId, c.entityIds, c.garrisonId);
   if (c.type === "exit-garrison")
     return validateGarrisonExit(state, c.playerId, c.garrisonId);
+  if (c.type === "set-ambush" || c.type === "cancel-ambush")
+    return ambushCheck(
+      state,
+      c.playerId,
+      c.entityIds,
+      c.type === "set-ambush" ? c.center : undefined,
+      c.type === "cancel-ambush",
+    );
   if (c.type === "build-tunnel")
     return tunnelQuote(state, c.playerId, c.start, c.end);
   if (c.type === "enter-tunnel")

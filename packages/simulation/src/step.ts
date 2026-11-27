@@ -4,6 +4,8 @@ import { TERRITORY, type TerritoryRules } from "@bac/content";
 import { applyCommand } from "./commands/apply-command";
 import { fireGarrisons } from "./garrisons/combat";
 import { isProducer } from "./commands/producers";
+import { resolveFortification } from "./systems/fortification";
+import { resolveAmbushes } from "./systems/ambush";
 import { production } from "./systems/production";
 import { updateUnit } from "./systems/units";
 import { resolveOutcome } from "./systems/outcome";
@@ -43,6 +45,7 @@ export function step(
   const ready = state.commands.filter((c) => c.tick <= state.tick);
   state.commands = state.commands.filter((c) => c.tick > state.tick);
   for (const command of ready) applyCommand(state, command);
+  resolveFortification(state);
   if (state.tunnels.length) maintainTunnels(state, true);
   for (const producer of state.entities.filter(isProducer))
     production(state, producer);
@@ -51,6 +54,7 @@ export function step(
   resolveDrones(state, observer);
   // Recon drones fly before units act too, for the same reason.
   resolveRecons(state);
+  resolveAmbushes(state);
   const passages = passageActions(state);
   for (const entity of state.entities)
     if (

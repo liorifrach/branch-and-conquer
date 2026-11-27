@@ -22,6 +22,8 @@ import uav0 from "./uav-0.png";
 import uav1 from "./uav-1.png";
 import troopTransport0 from "./troop-transport-0.png";
 import troopTransport1 from "./troop-transport-1.png";
+import attackDog0 from "./attack-dog-0.png";
+import attackDog1 from "./attack-dog-1.png";
 import tank1 from "./tank-1.png";
 import medic0 from "./medic-0.png";
 import medic1 from "./medic-1.png";
@@ -107,6 +109,11 @@ interface EntitySheet {
    * Used for a building or vehicle whose drawing rises far above its position.
    */
   silhouette?: boolean;
+  /**
+   * The direction frame a portrait uses when the kind has no dedicated
+   * portrait; 4 by default. A low animal reads best from a 3/4 view (#423).
+   */
+  portraitDirection?: number;
 }
 
 const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
@@ -137,6 +144,18 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     displaySize: 88,
     origin: { x: 0.5, y: 0.725 },
     height: 44,
+  },
+  // The Attack Dog (#423): a small animal, baked from a model built in code.
+  "attack-dog": {
+    urls: { 0: attackDog0, 1: attackDog1 },
+    frame: 96,
+    directional: true,
+    standing: false,
+    displaySize: 64,
+    origin: { x: 0.5, y: 0.615 },
+    height: 16,
+    silhouette: true,
+    portraitDirection: 1,
   },
   // The Troop Transport (#392): a ground jeep, drawn like the other vehicles.
   "troop-transport": {
@@ -730,7 +749,7 @@ export function portraitFrame(
   const size = sheet.frame;
   return {
     image,
-    x: (sheet.directional ? 4 : 0) * size,
+    x: (sheet.directional ? (sheet.portraitDirection ?? 4) : 0) * size,
     y: 0,
     width: size,
     height: size,

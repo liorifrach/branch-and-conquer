@@ -1,6 +1,7 @@
 import type { DamageObserver } from "../entities";
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import { applyDamage, escortTarget } from "../entities";
+import { pinOnHit } from "./pin";
 import { DEFINITIONS, RETALIATION_TICKS, SPLASH } from "@bac/content";
 import { distance } from "../geometry";
 import { event } from "../events";
@@ -207,6 +208,8 @@ export function fireShot(
       ),
       observer,
     );
+  // An Attack Dog's bite also pins the infantry it hits (#423).
+  pinOnHit(state, attacker, target);
   target.lastAttackerId = attacker.id;
   target.lastAttackedTick = state.tick;
   weaponState.nextAttack = state.tick + weapon.cooldown;
@@ -371,6 +374,7 @@ export function updateCombatUnit(
   entity: Entity,
   observer?: DamageObserver,
 ): void {
+  if (entity.ambush) return;
   if (entity.order.type === "attack-garrison")
     return updateGarrisonAttack(state, entity, observer);
   const def = DEFINITIONS[entity.kind];

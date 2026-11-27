@@ -37,16 +37,19 @@ import {
   TRENCH_LIMIT,
 } from "@bac/content";
 import { restoreTunnels } from "./tunnels/snapshots";
+import { restoreFortification } from "./systems/fortification";
 import { restoreResearch } from "./research";
 import { restoreUnitUpgrades } from "./commands/unit-upgrade";
 import { restoreCableCar } from "./systems/cable-car";
 import { restoreTransports } from "./systems/passengers";
 import { restoreRallyOverrides } from "./commands/rally";
+import { restorePins } from "./systems/pin";
 import { restoreGarrisons } from "./garrisons/snapshots";
 import { garrisonOccupants } from "./garrisons/state";
 import { restoreExtractorClaims } from "./systems/extraction";
 import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
+import { restoreAmbushes } from "./systems/ambush";
 import { restoreScan } from "./scan";
 import { restoreNaval } from "./naval";
 import { restoreRecons } from "./systems/recon";
@@ -457,6 +460,12 @@ export function restore(snapshot: string): GameState {
     ...state.entities.flatMap((e) => e.passengers ?? []),
     ...garrisonOccupants(state),
   ];
+  restorePins(
+    state,
+    [...state.entities, ...passengers].filter(
+      (e) => e && typeof e === "object",
+    ),
+  );
   // Version 1 snapshots made before building placement lack construction state.
   for (const entity of [...state.entities, ...passengers]) {
     if (
@@ -666,6 +675,7 @@ export function restore(snapshot: string): GameState {
     throw new Error("Invalid explored tiles");
   restoreTerritory(state, tiles);
   restoreResearch(state);
+  restoreFortification(state);
   restoreUnitUpgrades(state);
   restoreBaseBlasts(state);
   restoreDrones(state);
@@ -685,6 +695,7 @@ export function restore(snapshot: string): GameState {
   // Runs after the other migrations so it can put every migrated player field
   // back in createGame order before hashState serializes the state.
   restoreScan(state);
+  restoreAmbushes(state);
   return state;
 }
 

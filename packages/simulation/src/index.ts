@@ -1,3 +1,4 @@
+export { ambushCheck, canAmbush } from "./systems/ambush";
 export { createGame } from "./create-game";
 export {
   canHoldPosition,

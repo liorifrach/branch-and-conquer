@@ -19,6 +19,7 @@ import type { BattlefieldCamera } from "./camera/BattlefieldCamera";
 import { cancelAirstrike, targetingAirstrike } from "./input/airstrike";
 import { cancelPlacement, placingBuilding } from "./input/building";
 import { issueGroundOrder } from "./input/ground-order";
+import { handleAmbushClick } from "./input/ambush";
 import {
   abandonCategoryRally,
   handleCategoryRallyClick,
@@ -53,6 +54,7 @@ if (game) {
     (destination, queued) => {
       if (!view.started || view.paused || view.state.outcome !== "playing")
         return;
+      if (handleAmbushClick(2, false, destination)) return;
       if (placingBuilding() || targetingAirstrike()) {
         if (placingBuilding()) {
           cancelPlacement();
@@ -85,7 +87,10 @@ if (game) {
           battle.markOrder(destination);
         return true;
       }
-      return handlePatrolClick(0, false, destination);
+      return (
+        handleAmbushClick(0, false, destination) ||
+        handlePatrolClick(0, false, destination)
+      );
     },
   );
   let minimapFrame = 0;

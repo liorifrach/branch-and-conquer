@@ -129,6 +129,14 @@ function tamperedMove(edit: (command: Record<string, unknown>) => void) {
 /** One well-formed command of every type the engine accepts. */
 const SAMPLES: GameCommand[] = [
   {
+    type: "set-ambush",
+    playerId: 0,
+    tick: 100,
+    entityIds: [3],
+    center: tileCenter(10, 10),
+  },
+  { type: "cancel-ambush", playerId: 0, tick: 100, entityIds: [3] },
+  {
     type: "build-tunnel",
     playerId: 0,
     tick: 100,
@@ -912,6 +920,114 @@ describe("loading refuses what it cannot trust", () => {
     expect(SAVE_FORMAT).toBe(1);
     expect(SAVE_KEY).toBe("bac-saved-game");
   });
+});
+
+describe("saved Ambush commands", () => {
+  function pending(owner: 0 | 1, cancel: boolean) {
+    const state = createGame(353);
+    const unit = state.entities.find(
+      (entity) => entity.owner === owner && entity.kind === "soldier",
+    )!;
+    const center = { x: unit.x, y: unit.y };
+    if (cancel) {
+      expect(
+        submitCommand(state, {
+          type: "set-ambush",
+          playerId: owner,
+          tick: state.tick,
+          entityIds: [unit.id],
+          center,
+        }).ok,
+      ).toBe(true);
+      step(state);
+    }
+    const command: GameCommand = cancel
+      ? {
+          type: "cancel-ambush",
+          playerId: owner,
+          tick: state.tick + 10,
+          entityIds: [unit.id],
+        }
+      : {
+          type: "set-ambush",
+          playerId: owner,
+          tick: state.tick + 10,
+          entityIds: [unit.id],
+          center,
+        };
+    expect(submitCommand(state, command).ok).toBe(true);
+    return { state, unit, command };
+  }
+
+  it.each([0, 1] as const)(
+    "continues player %i's future arm and cancel deterministically",
+    (owner) => {
+      for (const cancel of [false, true]) {
+        const { state } = pending(owner, cancel);
+        const store = memoryStore();
+        expect(saveGame(state, store)).toBe(true);
+        const loaded = loadSavedGame(store);
+        expect(loaded.ok).toBe(true);
+        if (!loaded.ok) throw new Error(loaded.reason);
+        expect(hashState(loaded.state)).toBe(hashState(state));
+        for (let tick = 0; tick < 20; tick++) {
+          step(state);
+          step(loaded.state);
+          expect(hashState(loaded.state)).toBe(hashState(state));
+        }
+        const units = loaded.state.entities.filter(
+          (entity) => entity.owner === owner && entity.kind === "soldier",
+        );
+        expect(units.some((entity) => entity.ambush)).toBe(!cancel);
+      }
+    },
+  );
+
+  it("keeps an accepted pending order after its source dies, with execution rechecking legality", () => {
+    const { state, unit } = pending(0, false);
+    state.entities = state.entities.filter((entity) => entity.id !== unit.id);
+    const store = memoryStore();
+    expect(saveGame(state, store)).toBe(true);
+    const loaded = loadSavedGame(store);
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    for (let tick = 0; tick < 20; tick++) {
+      step(state);
+      step(loaded.state);
+    }
+    expect(hashState(loaded.state)).toBe(hashState(state));
+    expect(loaded.state.entities.some((entity) => entity.ambush)).toBe(false);
+  });
+
+  it.each([
+    null,
+    { x: -1, y: 0 },
+    { x: 1000.5, y: 1000 },
+    { x: 1000, y: 1000, extra: true },
+  ])("refuses a malformed pending center %j", (center) => {
+    const { state } = pending(0, false);
+    const text = tampered(state, (snapshot) => {
+      const command = snapshot.commands.find(
+        (command) => command.type === "set-ambush",
+      )!;
+      Object.assign(command, { center });
+    });
+    expect(parseSavedGame(text).ok).toBe(false);
+  });
+
+  it.each([[], [0], [1.5], null])(
+    "refuses malformed pending cancel ids %j",
+    (entityIds) => {
+      const { state } = pending(0, true);
+      const text = tampered(state, (snapshot) => {
+        const command = snapshot.commands.find(
+          (command) => command.type === "cancel-ambush",
+        )!;
+        Object.assign(command, { entityIds });
+      });
+      expect(parseSavedGame(text).ok).toBe(false);
+    },
+  );
 });
 
 describe("saved recon drone orders (#370)", () => {

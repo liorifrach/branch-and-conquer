@@ -1,6 +1,7 @@
 import type { BattleScene } from "../game/BattleScene";
 import { UNIT_KINDS } from "@bac/content";
 import { view, issue, togglePause } from "../game/session";
+import { bindAmbushButtons } from "./ambush-panel";
 import {
   cancelAirstrike,
   confirmScatteredAirstrike,
@@ -140,6 +141,7 @@ export function bindControls(battle: BattleScene): void {
   bindCamouflageButton();
   bindBaseBlastButton();
   bindClearObstacleButton();
+  bindAmbushButtons();
   $("attack-move").addEventListener("click", toggleAttackMove);
   $("patrol").addEventListener("click", togglePatrol);
   bindProductionGroups();

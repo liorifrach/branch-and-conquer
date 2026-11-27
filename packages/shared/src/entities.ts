@@ -29,6 +29,7 @@ export type EntityKind =
   | "storm-beacon"
   | "uav"
   | "troop-transport"
+  | "attack-dog"
   | "observation-tower"
   | "crystal-extractor";
 
@@ -145,6 +146,12 @@ export interface UnitDefinition {
    * may set it.
    */
   transport?: { capacity: number };
+  /**
+   * Its hits pin enemy infantry (#423): the target cannot move for `ticks`
+   * but keeps firing, and then no pinning weapon can pin it again for
+   * `immunityTicks`.
+   */
+  pin?: { ticks: number; immunityTicks: number };
   /**
    * A building's sight while under construction (#351), when it differs
    * from `vision`: the Observation Tower sees its wide circle only once
@@ -296,6 +303,10 @@ export interface PassageMove {
 }
 
 export interface Entity extends Point {
+  /** The one-time Fortification health increase has been applied. */
+  fortificationApplied?: true;
+  /** Private one-shot squad trigger. Absent means ordinary combat. */
+  ambush?: { id: number; center: Point };
   /** Absent on the surface; serializable underground position and destination. */
   tunnel?: TunnelTransit;
   id: number;
@@ -367,6 +378,13 @@ export interface Entity extends Point {
    * Present only on a transport, once it has carried someone.
    */
   passengers?: Entity[];
+  /**
+   * Pinned by an Attack Dog's bite (#423): the unit does not move before
+   * this tick, though it keeps its orders and keeps firing.
+   */
+  pinnedUntil?: number;
+  /** No pinning weapon can pin this unit again before this tick (#423). */
+  pinImmuneUntil?: number;
   /**
    * The crystal field a Crystal Extractor claimed when it was placed (#350).
    * No other extractor may claim it while this one stands.

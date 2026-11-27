@@ -190,6 +190,18 @@ export function validateDefinitions(
         !positiveInteger(definition.transport.capacity))
     )
       throw new Error(`Invalid ${kind}.transport`);
+    // A pin (#423): only a weapon that hits ground units can pin, for whole
+    // positive tick counts.
+    if (
+      definition.pin !== undefined &&
+      (definition.category !== "unit" ||
+        definition.weapon === undefined ||
+        definition.weapon.damage <= 0 ||
+        !(definition.targets ?? layers).includes("ground") ||
+        !positiveInteger(definition.pin.ticks) ||
+        !positiveInteger(definition.pin.immunityTicks))
+    )
+      throw new Error(`Invalid ${kind}.pin`);
     // A construction sight (#351) only on a building, shorter than its
     // finished sight.
     if (
