@@ -12,16 +12,13 @@ export const attackDogDefinition: UnitDefinition = {
   health: 50,
   cost: 60,
   buildTicks: 60,
-  speed: 140,
+  movement: { speed: 140 },
   radius: 185,
-  damage: 5,
   // A bite: it has to close right in.
-  range: 250,
+  weapon: { class: "rifle", damage: 5, range: 250, cooldown: 100 },
   vision: 4500,
-  cooldown: 100,
   shield: 0,
   armor: "light",
-  weapon: "rifle",
   targets: ["ground"],
   // 3 s pinned, then 8 s before any dog can pin that soldier again.
   pin: { ticks: 60, immunityTicks: 160 },

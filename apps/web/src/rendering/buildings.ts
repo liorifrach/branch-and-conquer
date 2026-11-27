@@ -11,6 +11,7 @@ import {
 import { DEFINITIONS, REFINERY_RADIUS_TILES, REPAIR_TICKS } from "@bac/content";
 import {
   controlledVantagePoints,
+  extractorClaim,
   footprintTiles,
   headquarters,
   isBuilding,
@@ -38,13 +39,14 @@ function drawExistingCoverage(g: Graphics, state: GameState): void {
       entity.owner !== 0 ||
       entity.health <= 0 ||
       entity.construction > 0 ||
-      definition.behavior !== "defense"
+      definition.behavior !== "defense" ||
+      !definition.weapon
     )
       continue;
 
     const x = entity.x * scale;
     const y = entity.y * scale;
-    const radius = definition.range * scale;
+    const radius = definition.weapon.range * scale;
     const style = coverageStyle(entity.kind);
     const step = (Math.PI * 2) / style.marks;
     g.lineStyle(style.width, style.color, style.alpha);
@@ -56,6 +58,13 @@ function drawExistingCoverage(g: Graphics, state: GameState): void {
     }
     g.strokePath();
   }
+}
+
+let drawnClaim: number | undefined;
+
+/** The crystal field the last frame's extractor preview ringed (#350). */
+export function drawnExtractorClaim(): number | undefined {
+  return drawnClaim;
 }
 
 /**
@@ -71,6 +80,7 @@ export function drawPlacementPreview(
   kind: ConstructibleKind,
   hover: { tileX: number; tileY: number } | undefined,
 ): void {
+  drawnClaim = undefined;
   const hq = headquarters(state, 0);
   if (!hq) return;
   drawExistingCoverage(g, state);
@@ -98,6 +108,23 @@ export function drawPlacementPreview(
   if (!hover) return;
   const ok = siteCheck(state, 0, kind, hover.tileX, hover.tileY).ok;
   const color = ok ? VALID : INVALID;
+  // A Crystal Extractor (#350): ring the field this site would claim.
+  if (kind === "crystal-extractor" && ok) {
+    const claim = extractorClaim(state, 0, hover.tileX, hover.tileY);
+    const field =
+      claim.ok && state.map.deposits.find((d) => d.id === claim.depositId);
+    if (field) {
+      drawnClaim = field.id;
+      g.lineStyle(2.5, VALID, 0.95);
+      g.strokeCircle(field.x * scale, field.y * scale, TILE_PIXELS * 0.9);
+      g.lineBetween(
+        (hover.tileX + 0.5) * TILE_PIXELS,
+        (hover.tileY + 0.5) * TILE_PIXELS,
+        field.x * scale,
+        field.y * scale,
+      );
+    }
+  }
   for (const { x, y } of footprintTiles(kind, hover.tileX, hover.tileY)) {
     g.fillStyle(color, 0.28);
     g.fillRect(
@@ -114,7 +141,7 @@ export function drawPlacementPreview(
       TILE_PIXELS - 4,
     );
   }
-  const baseRange = DEFINITIONS[kind].range;
+  const baseRange = DEFINITIONS[kind].weapon?.range ?? 0;
   if (baseRange > 0) {
     const range = maxEffectiveRange(
       state,
@@ -239,9 +266,12 @@ export function onBarrel(
 
 /** Fraction of the reload completed at `tick`; 1 when the next shot is ready. */
 export function reloadProgress(building: Entity, tick: number): number {
-  const cooldown = DEFINITIONS[building.kind].cooldown;
-  if (cooldown <= 0) return 1;
-  return Math.min(1, Math.max(0, 1 - (building.nextAttack - tick) / cooldown));
+  const weapon = DEFINITIONS[building.kind].weapon;
+  if (!weapon || !building.weapon) return 1;
+  return Math.min(
+    1,
+    Math.max(0, 1 - (building.weapon.nextAttack - tick) / weapon.cooldown),
+  );
 }
 
 function drawReloadRing(

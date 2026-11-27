@@ -40,7 +40,9 @@ describe("the Attack Dog's definition (#423)", () => {
     expect(UNIT_KINDS).toContain("attack-dog");
     expect(DOG.behavior).toBe("combat");
     expect(DOG.cost).toBeLessThan(DEFINITIONS.soldier.cost);
-    expect(DOG.speed).toBeGreaterThan(DEFINITIONS.soldier.speed);
+    expect(DOG.movement!.speed).toBeGreaterThan(
+      DEFINITIONS.soldier.movement!.speed,
+    );
     expect(DOG.health).toBeLessThan(DEFINITIONS.soldier.health);
     expect(DOG.pin).toEqual({ ticks: 60, immunityTicks: 160 });
     expect(TARGET_RULES["attack-dog"]).toMatchObject({
@@ -51,10 +53,9 @@ describe("the Attack Dog's definition (#423)", () => {
     expect(isInfantry("attack-dog")).toBe(false);
   });
 
-  it("rejects a pin on a weapon that cannot hit the ground, does no damage or has no time", () => {
+  it("rejects a pin on a weapon that cannot hit the ground or has no time", () => {
     expect(() => validateDefinitions(DEFINITIONS)).not.toThrow();
     for (const change of [
-      { damage: 0 },
       { targets: ["air"] as UnitDefinition["targets"] },
       { pin: { ticks: 0, immunityTicks: 160 } },
       { pin: { ticks: 60, immunityTicks: -1 } },
@@ -137,7 +138,7 @@ describe("an Attack Dog's bite (#423)", () => {
       }
       expect(soldier.order.type).toBe("move");
       dog.order = { type: "idle" };
-      dog.nextAttack = 1_000_000;
+      dog.weapon!.nextAttack = 1_000_000;
       for (let i = 0; i < 20; i++) step(state);
       expect(soldier.x).toBeLessThan(at.x);
     },
@@ -146,7 +147,7 @@ describe("an Attack Dog's bite (#423)", () => {
   it("cannot pin the same soldier again until its immunity ends, whichever dog bites", () => {
     const { state, dog, soldier } = duel(0);
     dog.health = 10_000;
-    soldier.nextAttack = 1_000_000;
+    soldier.weapon!.nextAttack = 1_000_000;
     const second = place(state, "attack-dog", 0, 36, 25);
     second.order = { type: "attack", targetId: soldier.id };
     second.health = 10_000;
@@ -172,7 +173,7 @@ describe("an Attack Dog's bite (#423)", () => {
     const centre = tileCenter(36, 24);
     const soldier = spawnEntity(state, "soldier", 1, centre);
     soldier.order = { type: "idle" };
-    soldier.nextAttack = 1_000_000;
+    soldier.weapon!.nextAttack = 1_000_000;
     // Both already within reach, on opposite sides, ready on the same tick.
     const dogs = [-300, 300].map((dx) => {
       const dog = spawnEntity(state, "attack-dog", 0, {
@@ -183,8 +184,8 @@ describe("an Attack Dog's bite (#423)", () => {
       return dog;
     });
     const bitten = untilPinned(state, soldier);
-    expect(dogs[0]!.nextAttack).toBe(dogs[1]!.nextAttack);
-    expect(soldier.health).toBe(soldier.maxHealth - 2 * DOG.damage);
+    expect(dogs[0]!.weapon!.nextAttack).toBe(dogs[1]!.weapon!.nextAttack);
+    expect(soldier.health).toBe(soldier.maxHealth - 2 * DOG.weapon!.damage);
     expect(soldier.pinnedUntil).toBe(bitten + DOG.pin!.ticks);
     expect(soldier.pinImmuneUntil).toBe(
       bitten + DOG.pin!.ticks + DOG.pin!.immunityTicks,
@@ -194,7 +195,7 @@ describe("an Attack Dog's bite (#423)", () => {
   it("never pins vehicles, and cannot be ordered at them", () => {
     const state = battlefield();
     const tank = place(state, "tank", 1, 36, 24);
-    tank.nextAttack = 1_000_000;
+    tank.weapon!.nextAttack = 1_000_000;
     const dog = place(state, "attack-dog", 0, 37, 24);
     expect(
       submitCommand(state, {

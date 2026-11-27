@@ -6,6 +6,7 @@ import { drawnAirstrikeAim } from "../rendering/airstrikes";
 import { drawnDamage, type DrawnDamage } from "../rendering/damage";
 import { drawnSmoke, type DrawnSmoke } from "../rendering/smoke";
 import { drawnPins, type DrawnPin } from "../rendering/pins";
+import { drawnExtractorClaim } from "../rendering/buildings";
 import { $ } from "../ui/dom";
 declare global {
   interface Window {
@@ -30,6 +31,8 @@ declare global {
       smoke: () => DrawnSmoke[];
       /** Units drawn with an Attack Dog's pin marker in the last frame (#423). */
       pins: () => DrawnPin[];
+      /** The field the Crystal Extractor preview ringed last frame (#350). */
+      extractorClaim: () => number | undefined;
     };
   }
 }
@@ -85,6 +88,7 @@ export function installObservations(battle: BattleScene): void {
     damaged: () => drawnDamage().map((drawn) => ({ ...drawn })),
     smoke: () => drawnSmoke().map((source) => ({ ...source })),
     pins: () => drawnPins().map((pin) => ({ ...pin })),
+    extractorClaim: () => drawnExtractorClaim(),
     screenPoint: (id: number) => {
       const e = view.state.entities.find((e) => e.id === id);
       if (!e || !battle?.cameras?.main) return null;

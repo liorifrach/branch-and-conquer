@@ -10,9 +10,11 @@ export function setOrder(
 ): void {
   entity.order = order;
   delete entity.passageMove;
-  entity.path = [];
-  entity.pathGoal = "";
-  entity.blockedTicks = 0;
+  if (entity.movement) {
+    entity.movement.path = [];
+    entity.movement.pathGoal = "";
+    entity.movement.blockedTicks = 0;
+  }
   delete entity.crowdStall;
   entity.clearProgress = 0;
   delete entity.guardPost;

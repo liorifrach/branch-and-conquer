@@ -5,7 +5,7 @@ import {
   type GameState,
   type PlayerId,
 } from "@bac/shared";
-import { DEFINITIONS, isInfantry } from "@bac/content";
+import { canAttack, DEFINITIONS, isInfantry } from "@bac/content";
 import {
   distance,
   findPath,
@@ -24,10 +24,7 @@ export function enemyCombatants(
 ): Entity[] {
   return entities.filter(
     (entity) =>
-      entity.owner !== owner &&
-      entity.health > 0 &&
-      (DEFINITIONS[entity.kind].weapon !== null ||
-        DEFINITIONS[entity.kind].behavior === "intercept"),
+      entity.owner !== owner && entity.health > 0 && canAttack(entity.kind),
   );
 }
 

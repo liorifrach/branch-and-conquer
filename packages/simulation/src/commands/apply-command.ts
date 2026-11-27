@@ -1,14 +1,18 @@
 import { availableInMode } from "@bac/content";
+import { applyGarrisonEntry, exitGarrison } from "../garrisons/entry";
+import { applyGarrisonAttack } from "../garrisons/combat";
+import { countGarrisonOccupants } from "../garrisons/state";
 import { orderTargetCheck } from "../target-rules";
 import { type Entity, type GameCommand, type GameState } from "@bac/shared";
 import {
+  canMove,
   canAttack,
   DEFINITIONS,
   POPULATION_LIMIT,
   producerKindOf,
   QUEUE_LIMIT,
 } from "@bac/content";
-import { escortTarget } from "../entities";
+import { canHoldPosition, escortTarget } from "../entities";
 import { producerOf, queuedUnits } from "./producers";
 import { setOrder } from "../orders";
 import { applyMoveOrders } from "./move-orders";
@@ -47,6 +51,12 @@ import {
 } from "../systems/cable-car";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
+  if (command.type === "enter-garrison")
+    return applyGarrisonEntry(state, command);
+  if (command.type === "attack-garrison")
+    return applyGarrisonAttack(state, command);
+  if (command.type === "exit-garrison")
+    return exitGarrison(state, command.playerId, command.garrisonId);
   if (command.type === "build-tunnel")
     return buildTunnel(state, command.playerId, command.start, command.end);
   if (command.type === "enter-tunnel")
@@ -60,7 +70,8 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     return placeMine(state, command.playerId, command.sentinelId);
   if (command.type === "dig-trench") return digTrench(state, command);
   if (command.type === "fill-trench") return fillTrench(state, command);
-  if (command.type === "airstrike") return scheduleAirstrike(state, command);
+  if (command.type === "airstrike" || command.type === "scattered-airstrike")
+    return scheduleAirstrike(state, command);
   if (command.type === "storm-strike") return scheduleStorm(state, command);
   if (command.type === "launch-drone") return launchDrone(state, command);
   if (command.type === "launch-recon") return launchRecon(state, command);
@@ -111,6 +122,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       population +
         countCableCarPassengers(state, command.playerId) +
         countTransportPassengers(state, command.playerId) +
+        countGarrisonOccupants(state, command.playerId) +
         queuedUnits(state, command.playerId) >=
         POPULATION_LIMIT
     )
@@ -135,11 +147,14 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     .map((id) => state.entities.find((e) => e.id === id))
     .filter(
       (e): e is Entity =>
-        !!e && !e.tunnel && e.owner === command.playerId && isUnit(e),
+        !!e && !e.tunnel && e.owner === command.playerId && canMove(e.kind),
     );
   // A new order is the player's decision: forget the last attacker, so a
   // unit that was told to stop or to retreat does not turn back to chase it.
+  // For hold-position, only combat units are affected; non-combat units keep
+  // their existing orders and state untouched.
   for (const entity of entities) {
+    if (command.type === "hold-position" && !canHoldPosition(entity)) continue;
     entity.lastAttackerId = null;
     entity.lastAttackedTick = -1;
   }
@@ -161,6 +176,10 @@ export function applyCommand(state: GameState, command: GameCommand): void {
           entity.uav.munitions > 0
         )
           entity.uav.returning = false;
+        break;
+      case "hold-position":
+        if (canHoldPosition(entity))
+          setOrder(entity, { type: "hold-position" });
         break;
       case "attack": {
         const target = state.entities.find((e) => e.id === command.targetId);

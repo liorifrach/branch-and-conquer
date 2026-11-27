@@ -53,7 +53,7 @@ export function unitRoster(): RosterEntry[] {
       const def = DEFINITIONS[kind];
       // The Anti-Tank Drone has no weapon class: it damages by crashing.
       const weapon = def.weapon
-        ? WEAPON_LABELS[def.weapon]
+        ? WEAPON_LABELS[def.weapon.class]
         : def.behavior === "intercept"
           ? "Single-use impact"
           : "Unarmed";

@@ -76,11 +76,11 @@ test("buys an Attack Dog, sends it at an enemy Sentinel and shows the pin", asyn
         y: at.y + 3000,
       });
       enemy.order = { type: "idle" };
-      enemy.nextAttack = 1_000_000;
+      enemy.weapon!.nextAttack = 1_000_000;
       // The player's Sentinels hold fire, so the dog reaches it first.
       for (const own of view.state.entities)
         if (own.owner === 0 && own.kind === "soldier")
-          own.nextAttack = 1_000_000;
+          own.weapon!.nextAttack = 1_000_000;
       revealVision(view.state);
       return enemy.id;
     },

@@ -1,5 +1,11 @@
 # Architecture
 
+## Audio presentation
+
+`apps/web/src/audio.ts` is the shared music/combat/interface mixer from #283; settings retain its channel controls and accepted-purchase cue. `music.ts` plays the original bundled CC0 recording through Music at unity source gain, with one cached decoded buffer and one looping source. Combat does not modulate the recording. Pause, mute and hidden-page suspension retain position; menu, result and restart rewind. The Settings dialog keeps the recording playing while the match is paused so volume changes can be heard.
+
+`soundscape/match-audio.ts` owns presentation lifecycle cleanup. `soundscape/event-sound.ts` routes already observed surface events, including Iron Dome airstrike interceptions and falling-wreck impacts, to the explicit firing catalog or ordinary interface/destruction cues. Redacted sources remain neutral even when an old kind is cached; tunnel events do not emit surface cues. `weapon-player.ts` bounds bursts and active voices and stops tails on suspension. The catalog explicitly includes silent unarmed buildings, so a new content kind must choose a profile or silence. Automated rendering and routing checks establish signal behavior; perceptual mix quality and listening fatigue require actual listening feedback.
+
 Use this map of the codebase to plan changes and identify the systems your PR needs to integrate with.
 
 ## Responsibilities and imports
@@ -42,6 +48,19 @@ A tick is 50 ms: the simulation runs at 20 ticks per second. Updates apply queue
 Positions use 1,000 integer units per tile. Rendering interpolates simulation positions; animation timing, camera state, sound, and selection do not affect authoritative outcomes. Each selectable battlefield provides reproducible starting conditions. The seed also controls terrain artwork and supply drop sites; no gameplay rule draws random numbers during the match, so snapshots and replays repeat every outcome. The browser creates each match, including restarts, with a fresh random seed (`apps/web/src/game/match-seed.ts`); `?seed=<uint32>` in the URL fixes it for every match on that page, for tests and bug reports. Headless tests keep `createGame()`'s default seed 2026.
 
 Keep authoritative state as serializable data. Interfaces, composition, and focused inheritance can organize behavior without putting renderer objects or unsaved class state into the match.
+
+### Movement and weapon capabilities
+
+A piece's definition declares `movement` (speed) and `weapon` (class,
+damage, range and cooldown) only when it has those capabilities. Command
+validation and browser controls use the shared `canMove` and `hasWeapon`
+queries. The simulator creates route state only for movers and reload state
+only for armed pieces. This does not change movement, damage, or tick order.
+
+Restoration also accepts earlier snapshots with flat route and reload fields,
+moving those values into the appropriate capability state. Restored route
+points must have integer coordinates within the battlefield. Existing cargo,
+production, repair and healing state still use their original representation.
 
 ## Current gameplay
 
@@ -129,6 +148,16 @@ Naval Warfare (`mode: "naval"`) has its own menu entry and the fixed Tidal Reach
 
 Snapshots retain the mode and map. Restore rejects a mismatched pair, forbidden entities/queues/orders, tunnels or a supply crate in a naval save. Legacy absent-mode snapshots still mean Skirmish. Restart repeats the selected mode and map, and returning to the menu resets its preview to the default battlefield. Submarines, sonar, sea mines and player-built bridges remain later coordinated extensions of #366.
 
+## Combat laboratory
+
+The combat laboratory (#629, `mode: "laboratory"`) fights two small squads under the ordinary combat rules so compositions can be compared. `createLaboratory(setup)` (`simulation/src/laboratory.ts`) validates the setup: two squads of 1 to `LABORATORY_SQUAD_LIMIT` (8) units, drawn from `LABORATORY_KINDS`, which `content/src/laboratory.ts` derives from the definitions as the ground combat units (no workers, transports, interceptors, aircraft or ships). It then places them on half-turn twin tiles of an open, level arena built on Verdant Divide's grid, with no headquarters, deposits, credits, drones or supply crates. `createGame` does not accept the mode.
+
+Only the setup is stored (`state.laboratory`). Credit values, survivors and elapsed ticks come from `laboratoryResult(state)`, so a rerun of the same setup is the same fight. The outcome rule replaces the headquarters rule in this mode: the side with units left wins, and a fight still running at `LABORATORY_TICK_LIMIT` (3 minutes) or where both squads fall together is a draw. Commands are limited to `move`, `attack-move`, `attack` and `stop`, with the usual ownership and target checks. `LaboratoryPolicy` (`computer-ai/src/laboratory.ts`) plays both sides through ordinary attack-move orders: every idle unit moves on the visible enemy nearest the squad's lead unit, or on the enemy's starting tile while none is visible. `restore` rejects a setup outside the mode, a missing or invalid setup, a building or a supply crate in a laboratory snapshot.
+
+One arena and one policy do not establish overall balance. Mirror squads also expose #343: within a tick, units update in entity order and blue's squad is created first, so the later side tends to fire first. `pnpm lab` runs a fight from the command line.
+
+In the browser, **Combat laboratory** on the main menu opens a squad picker (`ui/laboratory.ts`, with its rules in `ui/laboratory-draft.ts`). `BattleScene.startLaboratory` keeps the setup, so Play again becomes **Rerun** and starts the identical fight. `MatchLoop` runs `LaboratoryPolicy` for blue and then red on every tick, exactly as `playLaboratory` does, so the fight on screen has the same state hash as the headless one. The player watches: `issue` refuses orders, and `observed()` shows both squads over the whole arena. That changes only what is drawn; each squad's policy still decides through `observe`. The arena is drawn from its own open terrain (`drawnMap`) instead of Verdant Divide's painted backdrop. A laboratory fight is never recorded as a match, saved, or offered as a replay.
+
 ## Navigation
 
 The skirmish menu chooses among Verdant Divide (72×48), Copper Spring (40×28) and Alpine Spring (40×28). Copper Spring uses open tiles for its raised shelves and ramps. Rock blocks the steep faces and water blocks the center. Elevation is visual and follows the map’s existing movement and combat rules.
@@ -150,6 +179,8 @@ the planned endpoint.
 The actual position must satisfy the action's check before a shot or delivery.
 A disconnected area is retried periodically. Airborne movement keeps its own
 flight and arrival rules.
+
+**Scattered Airstrike (#419).** A separate 225-credit headquarters action marks three distinct tiles in a single 7×7 bounding area. Confirming validates and reserves the whole selection as one command. The plane flies along the middle row of the bounding box (rounded toward the lower row index), and each missile uses its own marked tile for rendering and damage. The standard 150-credit strike and the scattered strike share the one-active-pass rule. Iron Dome interception stops unreleased missiles, while released missiles land on their marked tiles. Saves retain the target list for a scattered pass, and standard passes still derive their targets from the center tile.
 
 ## Air and ground layers
 
@@ -292,7 +323,7 @@ On a successful Harvester handoff, the simulation records the credited amount an
 
 ## Event feed
 
-The battlefield shows a short event feed above the Headquarters button (`game/event-feed.ts`, `ui/event-feed-panel.ts`). `MatchLoop` hands it `observe(state, 0)` after every simulation tick, so a stepped or fast-forwarded match is covered and an event on unexplored ground never reaches it; nothing is recorded once the match has ended, when `observe` reveals everything. It lists the player's own lost units and destroyed buildings, finished buildings, completed research and Harvester deliveries (merged within ten seconds), plus enemy pieces destroyed on explored ground. The simulation emits no event for a finished building or completed research, so the feed derives both from consecutive observations, and the kind of a destroyed piece comes from the previous observation. It keeps 20 lines, shows the newest four and fades each after 30 seconds of game time. Clicking a line centres the camera on where it happened and saves the view it left for B, like H. The expandable history exposes those same bounded 20 observed lines after their transient alerts fade, with combat, economy and production filters. Produced friendly units and rate-limited warnings when friendly units or buildings are hit also generate lines. The history supports keyboard access and camera navigation; it resets on a new match or when a saved match is loaded, because it is browser presentation state and is not in the game state, commands or snapshots.
+The battlefield shows a short event feed in the upper-left below the map title (`game/event-feed.ts`, `ui/event-feed-panel.ts`). `MatchLoop` hands it `observe(state, 0)` after every simulation tick, so a stepped or fast-forwarded match is covered and an event on unexplored ground never reaches it; nothing is recorded once the match has ended, when `observe` reveals everything. It lists the player's own lost units and destroyed buildings, finished buildings, completed research and Harvester deliveries (merged within ten seconds), plus enemy pieces destroyed on explored ground. The simulation emits no event for a finished building or completed research, so the feed derives both from consecutive observations, and the kind of a destroyed piece comes from the previous observation. It keeps 20 lines, shows the newest four and fades each after 30 seconds of game time. Clicking a line centres the camera on where it happened and saves the view it left for B, like H. The expandable history exposes those same bounded 20 observed lines after their transient alerts fade, with combat, economy and production filters. Produced friendly units and rate-limited warnings when friendly units or buildings are hit also generate lines. The history supports keyboard access and camera navigation; it resets on a new match or when a saved match is loaded, because it is browser presentation state and is not in the game state, commands or snapshots.
 
 ## Evolving the systems
 
@@ -312,3 +343,19 @@ Naval mode composes with Random map selection and the local Save/Continue slot. 
 ## Filling trenches
 
 A Sentinel can fill a friendly trench on its tile or an adjacent tile with the deterministic `fill-trench` command. Validation checks ownership, range and pending duplicates; execution rechecks before removing the trench and refunding half its cost. Infantry remain on the tile and no longer receive cover. The command shape is accepted by saved games, and older snapshots require no new state.
+
+## Infantry strongpoints (#632)
+
+Skirmish on Verdant Divide adds two half-turn-symmetric abandoned strongpoints at tiles (30,7) and (41,40), beside the flank crossings. A separate `GameState.garrisons` record stores each shell, nullable owner and contained Sentinel entities. Ordinary `Entity.owner` is unchanged. The trial values are three Sentinels and 600 shell health (`content/src/garrisons.ts`). The 3×3 footprint blocks walking and construction until collapse; it is unrelated to decorative scenery. Other maps and modes do not add strongpoints.
+
+`enter-garrison` walks the selected Sentinels to the immediately adjacent ring. Ownership and capacity are checked at command execution and again on arrival; the first arriving side controls the shell. Contained units leave the surface entity list, retain IDs/health/cooldowns, count toward production population and reveal vision. They cannot capture territory, block surface traffic, be individually targeted or board a transport while inside. Territory changes do not transfer ownership. `exit-garrison` allocates free adjacent tiles in stable ID order; blocked occupants stay inside and the panel reports "Exit blocked". Empty buildings become neutral and retain their damage. No repairs, rebuilding, healing bonuses or additional infantry kinds are included.
+
+`garrisons/combat.ts` fires the occupants' own weapons from the nearest window tile toward the selected observed ground enemy, using ordinary armor, research, cooldown and elevation rules. No range or damage multiplier is added. Ground-capable combat units can receive `attack-garrison`; UAVs retain ammunition/rearming and Artillery retains live spotting. Automatic surface combat and defenses engage an observed hostile shell when no ordinary entity target is in range. Shell attacks and occupant shots use the normal fixed tick, not renderer timing.
+
+The shell is the only external damage recipient. Grenades, capped secondary weapon splash, airstrike missiles, strike drones and falling wrecks include it once per impact; hidden occupants are absent from all surface blast queries. Mines and Base Blast retain their existing unit-only rules. Collapse sets health to zero once, removes every remaining Sentinel and increments each original owner's ordinary lost statistic, then clears membership and route caches. Hidden occupant identities are not emitted in shot/death events. The selection UI warns that collapse kills everyone inside and exposes only friendly occupancy; enemy shell ownership/health requires exploration, and enemy occupant entities are always filtered out.
+
+`garrisons/snapshots.ts` rejects forged shells, invalid health/owners, over-capacity membership and IDs duplicated across the field, transports, cable car or another strongpoint. Contained entities also receive the common restore checks. Older snapshots with no garrison record remain shelter-free; new matches use the current layout. Replay/snapshot continuation is supported within this engine/content version, not promised across the layout change.
+
+The opponent's focused `garrisons.ts` policy uses its observation and ordinary validated commands: it may commit up to three nearby Sentinels while retaining a surface force, keeps their approach orders, evacuates a shell at one-third health and directs at most two nearby Tanks against an observed hostile shell. Capacity and shell health remain trial balance values; the feature diagnostics cover both desktop sizes and simulation interactions.
+
+The web renderer uses an original baked military pillbox with three fixed-anchor frames: intact, damaged at half shell health, and collapsed. The ruin is drawn under units and is traversable. The selection portrait uses the same artwork. `tools/render-studio/bake-strongpoint.mjs` rebuilds the sheet from procedural geometry with the same camera and lighting as the terrain props; no Three.js code enters the game runtime.
