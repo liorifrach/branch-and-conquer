@@ -1,5 +1,11 @@
+export { ambushCheck, canAmbush } from "./systems/ambush";
 export { createGame } from "./create-game";
-export { spawnEntity, headquarters, closestDeposit } from "./entities";
+export {
+  canHoldPosition,
+  spawnEntity,
+  headquarters,
+  closestDeposit,
+} from "./entities";
 export { distance, other } from "./geometry";
 export { submitCommand, validateCommand } from "./commands/validation";
 export { availableCredits, commandCost } from "./commands/available-credits";
@@ -85,7 +91,7 @@ export {
   chargingBaseBlasts,
 } from "./systems/base-blast";
 export { serialize, restore, hashState } from "./serialization";
-export { isExplored, revealVision, seesTile } from "./systems/vision";
+export { isExplored, revealVision, seesTile, visionOf } from "./systems/vision";
 export {
   captureRate,
   connectedTerritory,

@@ -70,7 +70,7 @@ test("the observed Machine Gunner keeps one firing cue per three shots", () => {
     playObservedEventSound(
       {
         ...event("shot"),
-        tick: 30 + shot * DEFINITIONS["machine-gunner"].cooldown,
+        tick: 30 + shot * DEFINITIONS["machine-gunner"].weapon!.cooldown,
       },
       kinds,
     );
@@ -112,3 +112,15 @@ test("storm impacts retain main's combat sound", () => {
   expect(sound).toHaveBeenCalledExactlyOnceWith("storm");
   expect(playFiringSound).not.toHaveBeenCalled();
 });
+
+test.each(["jet-ski", "warship"] as const)(
+  "%s shots use their observed naval firing profile",
+  (kind) => {
+    playObservedEventSound(
+      event("shot"),
+      new Map<number, EntityKind>([[42, kind]]),
+    );
+    expect(playFiringSound).toHaveBeenCalledExactlyOnceWith(kind);
+    expect(sound).not.toHaveBeenCalled();
+  },
+);

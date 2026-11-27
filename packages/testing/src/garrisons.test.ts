@@ -58,7 +58,7 @@ describe("strongpoint membership (#632)", () => {
     (owner) => {
       const { state, building, units, enter } = fixture(owner);
       units[0]!.health = 30;
-      units[0]!.nextAttack = 8;
+      units[0]!.weapon!.nextAttack = 8;
       expect(enter()).toEqual({ ok: true });
       step(state);
       expect(building.occupants.map((unit) => unit.id)).toEqual(
@@ -66,7 +66,7 @@ describe("strongpoint membership (#632)", () => {
       );
       expect(building.occupants[0]).toBe(units[0]);
       expect(units[0]!.health).toBe(30);
-      expect(units[0]!.nextAttack).toBe(8);
+      expect(units[0]!.weapon!.nextAttack).toBe(8);
       expect(countGarrisonOccupants(state, owner)).toBe(3);
       expect(state.entities.some((unit) => units.includes(unit))).toBe(false);
       expect(walkable(state, 30, 7)).toBe(false);
@@ -408,6 +408,27 @@ describe("strongpoint persistence", () => {
     step(state);
     step(copy);
     expect(hashState(copy)).toBe(hashState(state));
+  });
+
+  it("restores a legacy occupant's reload and rejects its queued route", () => {
+    const { state, building, enter } = fixture(0, 1);
+    expect(enter().ok).toBe(true);
+    step(state);
+    const occupant = building.occupants[0]!;
+    occupant.weapon!.nextAttack = state.tick + 8;
+    const snapshot = JSON.parse(serialize(state)) as typeof state;
+    const parked = snapshot.garrisons![0]!.occupants[0]!;
+    const route = parked.movement!;
+    Object.assign(parked, route, parked.weapon);
+    delete parked.movement;
+    delete parked.weapon;
+    const migrated = restore(serialize(snapshot));
+    expect(migrated).toEqual(state);
+
+    route.path.push(tileCenter(25, 7));
+    expect(() => restore(serialize(snapshot))).toThrow("strongpoint");
+    occupant.movement!.path.push(tileCenter(25, 7));
+    expect(() => restore(serialize(state))).toThrow("strongpoint");
   });
 
   it("rejects duplicate identity, mixed ownership, dead occupants and forged shells", () => {

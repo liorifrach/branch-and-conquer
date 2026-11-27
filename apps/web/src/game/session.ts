@@ -100,7 +100,10 @@ export function drawnMap(state: Pick<GameState, "mode" | "map">): Battlefield {
   return arena;
 }
 /** Submits a player command; returns whether it was accepted. */
-export function issue(command: PlayerCommand): boolean {
+export function issue(
+  command: PlayerCommand,
+  options?: { silent?: boolean },
+): boolean {
   if (
     view.replay ||
     !view.started ||
@@ -126,21 +129,22 @@ export function issue(command: PlayerCommand): boolean {
   const result = submitCommand(view.state, input);
   if (!result.ok) {
     view.message = result.reason;
-    sound("error");
+    if (!options?.silent) sound("error");
   } else {
     recordCommand(input);
     matchRecorder.add(view.state.tick, input);
     view.message = "Order acknowledged.";
     // The cash register for anything that spends credits; a beep otherwise.
-    sound(
-      command.type === "build"
-        ? "deploy"
-        : command.type === "cancel" || command.type === "cancel-build"
-          ? "cancel"
-          : spends
-            ? "purchase"
-            : "order",
-    );
+    if (!options?.silent)
+      sound(
+        command.type === "build"
+          ? "deploy"
+          : command.type === "cancel" || command.type === "cancel-build"
+            ? "cancel"
+            : spends
+              ? "purchase"
+              : "order",
+      );
   }
   return result.ok;
 }
