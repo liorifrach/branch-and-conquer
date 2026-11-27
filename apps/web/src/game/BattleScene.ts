@@ -16,7 +16,7 @@ import { clearControlGroups } from "../input/control-groups";
 import { goToHeadquarters } from "../input/view-return";
 import { usesArrowKeys } from "../input/focused-control";
 import { sound } from "../audio";
-import { musicMode, updateMusic } from "../music";
+import { MatchAudio } from "../soundscape/match-audio";
 import { MatchLoop, type StepResult } from "./MatchLoop";
 import { view } from "./session";
 import { tacticalMarkers } from "./tactical-markers";
@@ -40,7 +40,7 @@ export class BattleScene extends Phaser.Scene {
   private controls!: BattlefieldInput;
   private cameraController!: BattlefieldCamera;
   private readonly loop = new MatchLoop();
-  /** Which kind of match `restart` starts again. */
+  private readonly audio = new MatchAudio();
   /** The current match type; Play again repeats it. */
   private mode: GameMode | "tutorial" = "skirmish";
   /** The squads of the combat laboratory fight; Rerun plays them again (#629). */
@@ -56,6 +56,14 @@ export class BattleScene extends Phaser.Scene {
     preloadSurface(this);
   }
   create(): void {
+    const visibility = () => {
+      if (document.hidden) this.audio.suspend();
+    };
+    document.addEventListener("visibilitychange", visibility);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      document.removeEventListener("visibilitychange", visibility);
+      this.audio.reset();
+    });
     this.battlefieldRenderer = new BattlefieldRenderer(this);
     this.cameraController = new BattlefieldCamera(this);
     this.cameraController.reset();
@@ -311,8 +319,7 @@ export class BattleScene extends Phaser.Scene {
     view.paused = false;
     view.attackMode = false;
     view.patrolMode = false;
-    // A new match starts the music from the beginning instead of mid-loop.
-    updateMusic("stopped");
+    this.audio.reset();
     this.loop.reset(this.mode === "tutorial" ? new Tutorial(view.state) : null);
     resetDiagnostics();
     this.controls.reset();
@@ -320,15 +327,13 @@ export class BattleScene extends Phaser.Scene {
     this.cameraController.reset();
   }
   update(_time: number, delta: number): void {
-    updateMusic(
-      musicMode({
-        started: view.started,
-        paused: view.paused,
-        outcome: view.state.outcome,
-        settingsOpen: (this.settingsDialog ??=
-          document.querySelector<HTMLDialogElement>("#settings-dialog"))?.open,
-      }),
-    );
+    this.audio.update({
+      started: view.started,
+      paused: view.paused,
+      outcome: view.state.outcome,
+      settingsOpen: (this.settingsDialog ??=
+        document.querySelector<HTMLDialogElement>("#settings-dialog"))?.open,
+    });
     this.cameraController?.remember();
     if (
       !this.battlefieldRenderer ||

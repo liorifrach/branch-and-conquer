@@ -50,9 +50,11 @@ export function mountLayout(root: HTMLElement): void {
   <main class="command-layout">
     <section class="battlefield" aria-label="Battlefield">
       <div id="game" aria-label="Real-time strategy battlefield"></div>
-      <div class="map-heading"><span class="live-dot"></span><span><span id="map-name"></span><small id="map-details"></small><section class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><h2 id="objective-title">Break their command.</h2><p id="objective-detail">Destroy red HQ · Protect harvesters.</p></div></section></span></div>
-      <div class="battlefield-actions">
+      <div class="battlefield-info">
+        <div class="map-heading"><span class="live-dot"></span><span><span id="map-name"></span><small id="map-details"></small><section class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><h2 id="objective-title">Break their command.</h2><p id="objective-detail">Destroy red HQ · Protect harvesters.</p></div></section></span></div>
         ${eventFeedSection()}
+      </div>
+      <div class="battlefield-actions">
         <button id="return-to-results" class="small-button" type="button" title="Return to results (Escape)" hidden>Return to results</button>
         <button class="map-home" id="home" title="Select and focus headquarters (H)" disabled>⌖ <span>Headquarters</span> <kbd>H</kbd></button>
       </div>
