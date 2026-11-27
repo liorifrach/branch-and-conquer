@@ -15,6 +15,7 @@ import {
 } from "@bac/content";
 import { structureAt, isBuilding, tileOf } from "./buildings/occupancy";
 import { canEnterTrench, hasTrench } from "./systems/trenches";
+import { activePontoonAt } from "./systems/pontoons";
 import { canTraverseElevation } from "./topography";
 import { garrisonAt } from "./garrisons/state";
 
@@ -66,6 +67,11 @@ export function canStand(
 ): boolean {
   const { width, height, terrain } = state.map;
   if (x < 0 || y < 0 || x >= width || y >= height) return false;
+  const pontoon = activePontoonAt(state, x, y);
+  if (pontoon) {
+    if (domain === "water") return false;
+    return !structureAt(state, x, y) && !garrisonAt(state, x, y);
+  }
   if (!enterable(terrain[y * width + x], domain)) return false;
   if (structureAt(state, x, y) || garrisonAt(state, x, y)) return false;
   if (domain !== "water" && hasTrench(state, x, y))
@@ -385,7 +391,11 @@ function searchPath(
   const passable = (x: number, y: number): boolean => {
     if (x < 0 || y < 0 || x >= width || y >= height) return false;
     const i = y * width + x;
-    return enterable(terrain[i], domain) && blocked[i] === 0;
+    if (blocked[i] !== 0) return false;
+    if (state.pontoons?.length && activePontoonAt(state, x, y)) {
+      return domain !== "water";
+    }
+    return enterable(terrain[i], domain);
   };
   const cost = costBuf.fill(-1, 0, total);
   const parents = parentsBuf.fill(-1, 0, total);
