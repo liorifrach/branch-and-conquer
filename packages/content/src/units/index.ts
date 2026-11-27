@@ -31,6 +31,7 @@ import { ironDomeDefinition } from "./iron-dome";
 import { uavDefinition } from "./uav";
 import { troopTransportDefinition } from "./troop-transport";
 import { attackDogDefinition } from "./attack-dog";
+import { engineerDefinition } from "./engineer";
 import { rpgSoldierDefinition } from "./rpg-soldier";
 import { grenadierDefinition } from "./grenadier";
 import { flakTruckDefinition } from "./flak-truck";
@@ -67,6 +68,7 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   "attack-dog": attackDogDefinition,
   "observation-tower": observationTowerDefinition,
   "crystal-extractor": crystalExtractorDefinition,
+  engineer: engineerDefinition,
 };
 
 export const UNIT_KINDS = (Object.keys(DEFINITIONS) as EntityKind[]).filter(

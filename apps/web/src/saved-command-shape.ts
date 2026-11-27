@@ -93,6 +93,7 @@ const COMMAND_SHAPES: {
   "return-cargo": { harvesterId: "id" },
   board: { entityIds: "ids", transportId: "id" },
   "enter-garrison": { entityIds: "ids", garrisonId: "id" },
+  capture: { entityIds: "ids", buildingId: "id" },
   "attack-garrison": { entityIds: "ids", garrisonId: "id" },
   "exit-garrison": { garrisonId: "id" },
   unload: { entityIds: "ids" },

@@ -27,6 +27,9 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     return "Ambush armed · holding position and fire";
   if (entity.order.type === "enter-garrison")
     return "Approaching strongpoint · collapse kills occupants";
+  // An Engineer on its way to, or waiting at, a building to capture (#142).
+  if (entity.order.type === "capture")
+    return "Capturing · takes the building once it is below half health";
   if (entity.order.type === "attack-garrison")
     return state && siegeStatus(state, entity) === "needs-spotter"
       ? "Holding fire · needs a spotter"

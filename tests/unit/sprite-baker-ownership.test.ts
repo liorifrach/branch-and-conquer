@@ -44,11 +44,12 @@ describe("sprite-baker PBR/legacy output ownership", () => {
     }
     // Genuinely remaining legacy outputs stay active in the legacy baker.
     // The UAV (#589), the Troop Transport (#392), the Attack Dog (#423), the
-    // Crystal Extractor (#350) and the Observation Tower (#351) are baked
-    // here too, like the recon drone.
+    // Crystal Extractor (#350), the Observation Tower (#351) and the
+    // Engineer (#142) are baked here too, like the recon drone.
     expect(selected.sort()).toEqual([
       "attack-dog",
       "crystal-extractor",
+      "engineer",
       "moss-rocks",
       "observation-tower",
       "recon",
