@@ -21,6 +21,7 @@ test.each<[SoundKind, string]>([
   ["shot", "combat"],
   ["heavy-shot", "combat"],
   ["destroyed", "combat"],
+  ["storm", "combat"],
   ["order", "interface"],
   ["purchase", "interface"],
   ["deploy", "interface"],

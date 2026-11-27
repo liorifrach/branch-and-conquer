@@ -3,6 +3,7 @@ import type { BattleEvent, EntityKind } from "../../packages/shared/src";
 import { sound } from "../../apps/web/src/audio";
 import { playFiringSound } from "../../apps/web/src/soundscape/weapon-player";
 import { playObservedEventSound } from "../../apps/web/src/soundscape/event-sound";
+import { DEFINITIONS } from "../../packages/content/src";
 
 vi.mock("../../apps/web/src/audio", () => ({ sound: vi.fn() }));
 vi.mock("../../apps/web/src/soundscape/weapon-player", () => ({
@@ -49,13 +50,65 @@ test.each(["wreck-impact", "strike-drone-impact", "destroyed"] as const)(
   },
 );
 
-test("underground events remain silent on the surface", () => {
-  playObservedEventSound({ ...event("shot"), tunnelId: 1 }, known);
-  expect(sound).not.toHaveBeenCalled();
-  expect(playFiringSound).not.toHaveBeenCalled();
-});
+test.each(["shot", "storm-impact"] as const)(
+  "underground %s events remain silent on the surface",
+  (type) => {
+    playObservedEventSound({ ...event(type), tunnelId: 1 }, known);
+    expect(sound).not.toHaveBeenCalled();
+    expect(playFiringSound).not.toHaveBeenCalled();
+  },
+);
 
 test("produced keeps the interface cue", () => {
   playObservedEventSound(event("produced"), known);
   expect(sound).toHaveBeenCalledExactlyOnceWith("produced");
+});
+
+test("the observed Machine Gunner keeps one firing cue per three shots", () => {
+  const kinds = new Map<number, EntityKind>([[42, "machine-gunner"]]);
+  for (let shot = 0; shot < 12; shot++)
+    playObservedEventSound(
+      {
+        ...event("shot"),
+        tick: 30 + shot * DEFINITIONS["machine-gunner"].cooldown,
+      },
+      kinds,
+    );
+  expect(playFiringSound).toHaveBeenCalledTimes(4);
+  expect(
+    vi
+      .mocked(playFiringSound)
+      .mock.calls.every(([kind]) => kind === "machine-gunner"),
+  ).toBe(true);
+  expect(sound).not.toHaveBeenCalled();
+});
+
+test("a dead observed gunner keeps its cadence while a redacted source stays neutral", () => {
+  const hit = { shooterKind: "machine-gunner" } as NonNullable<
+    BattleEvent["hit"]
+  >;
+  playObservedEventSound({ ...event("shot"), tick: 3, hit }, new Map());
+  expect(playFiringSound).not.toHaveBeenCalled();
+  playObservedEventSound(
+    { ...event("shot"), tick: 3, hit, entityId: 0 },
+    new Map<number, EntityKind>([[0, "machine-gunner"]]),
+  );
+  expect(playFiringSound).toHaveBeenCalledExactlyOnceWith(undefined);
+});
+
+test.each(["intercept", "airstrike-intercepted"] as const)(
+  "%s does not inherit ordinary-shot burst throttling",
+  (type) => {
+    playObservedEventSound(
+      { ...event(type), tick: 3 },
+      new Map<number, EntityKind>([[42, "machine-gunner"]]),
+    );
+    expect(playFiringSound).toHaveBeenCalledExactlyOnceWith("machine-gunner");
+  },
+);
+
+test("storm impacts retain main's combat sound", () => {
+  playObservedEventSound(event("storm-impact"), known);
+  expect(sound).toHaveBeenCalledExactlyOnceWith("storm");
+  expect(playFiringSound).not.toHaveBeenCalled();
 });

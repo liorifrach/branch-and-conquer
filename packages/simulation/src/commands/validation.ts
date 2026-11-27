@@ -1,4 +1,4 @@
-import { availableInMode } from "@bac/content";
+import { availableInMode, SCATTERED_AIRSTRIKE_COST } from "@bac/content";
 import { orderTargetCheck } from "../target-rules";
 import {
   TILE,
@@ -23,11 +23,16 @@ import { availableCredits } from "./available-credits";
 import { productionPrice } from "../production-price";
 import { validateMine } from "../systems/mines";
 import { validateTrench, validateFillTrench } from "../systems/trenches";
-import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
+import {
+  airstrikeAvailability,
+  validScatteredTargets,
+  validStrikeTile,
+} from "../systems/airstrikes";
 import { baseBlastAvailability } from "../systems/base-blast";
 import { droneAvailability, droneTargetExplored } from "../systems/drones";
 import { reconAvailability, validRoute } from "../systems/recon";
 import { escortTarget } from "../entities";
+import { LABORATORY_COMMANDS } from "../laboratory";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
@@ -44,6 +49,7 @@ import { sameBattlefield } from "../layers";
 import { protectedTunnel } from "../tunnels/protection";
 import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
+import { validateStorm } from "../systems/storms";
 import { validateRearm } from "./rearm";
 import { validateBoard, validateUnload } from "./transport";
 import { countTransportPassengers } from "../systems/passengers";
@@ -71,7 +77,9 @@ export function validateCommand(
     "place-mine": ["sentinelId"],
     "dig-trench": ["sentinelId", "tileX", "tileY"],
     "fill-trench": ["sentinelId", "tileX", "tileY"],
+    "scattered-airstrike": ["headquartersId", "targets"],
     airstrike: ["headquartersId", "tileX", "tileY"],
+    "storm-strike": ["beaconId", "tileX", "tileY"],
     "launch-drone": ["headquartersId", "tileX", "tileY"],
     "launch-recon": ["headquartersId", "route"],
     research: ["headquartersId", "upgrade"],
@@ -125,15 +133,39 @@ export function validateCommand(
     return { ok: false, reason: "Invalid player or command tick." };
   if (state.commands.length >= 512)
     return { ok: false, reason: "Command queue is full." };
+  if (
+    state.mode === "laboratory" &&
+    !LABORATORY_COMMANDS.has(c.type as GameCommand["type"])
+  )
+    return {
+      ok: false,
+      reason: "The combat laboratory only takes movement and attack orders.",
+    };
   if (c.type === "build-tunnel")
     return tunnelQuote(state, c.playerId, c.start, c.end);
   if (c.type === "enter-tunnel")
     return validateTunnelEntry(state, c.playerId, c.entityIds, c.entranceId);
+  if (c.type === "scattered-airstrike") {
+    if (!validScatteredTargets(state, c.targets))
+      return {
+        ok: false,
+        reason: "Choose three distinct tiles within a 7×7 area.",
+      };
+    return airstrikeAvailability(
+      state,
+      c.playerId,
+      c.headquartersId,
+      true,
+      SCATTERED_AIRSTRIKE_COST,
+    );
+  }
   if (c.type === "airstrike") {
     if (!validStrikeTile(state, c.tileX, c.tileY))
       return { ok: false, reason: "Choose a tile inside the battlefield." };
     return airstrikeAvailability(state, c.playerId, c.headquartersId);
   }
+  if (c.type === "storm-strike")
+    return validateStorm(state, c.playerId, c.beaconId, c.tileX, c.tileY);
   if (c.type === "launch-recon") {
     if (!validRoute(state, c.route))
       return {

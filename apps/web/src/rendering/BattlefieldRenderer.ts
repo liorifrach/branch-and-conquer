@@ -1,7 +1,7 @@
 import { ownSelection } from "../input/own-selection";
 import type Phaser from "phaser";
 import type { BattlefieldInput } from "../input/BattlefieldInput";
-import { observed, view } from "../game/session";
+import { drawnMap, observed, view } from "../game/session";
 import { tacticalMarkers } from "../game/tactical-markers";
 import { createEntityTextures, createGround } from "../art";
 import type { PreviousPosition } from "./sentinel-stride";
@@ -18,6 +18,7 @@ import { drawTrenchPreview, drawTrenches } from "./trenches";
 import { drawSupplyDrop } from "./supply-drop";
 import { SalvageRenderer } from "./salvage";
 import { drawAirstrikes } from "./airstrikes";
+import { drawStorms } from "./storms";
 import { RainOverlay } from "./rain";
 import { drawBaseBlasts } from "./base-blast";
 import { DroneSprites } from "./drones";
@@ -35,17 +36,20 @@ import { isClearableTile } from "@bac/simulation";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { drawTunnels, drawTunnelPreview } from "./tunnels";
 import { targetingAirstrike } from "../input/airstrike";
+import { targetingStorm } from "../input/storm";
 import {
   hoveredTrenchTile,
   targetingTrench,
   trenchMode,
 } from "../input/trench";
 import { targetingDrone } from "../input/drone";
+import { settings } from "../settings";
 import {
   drawEnemyHoverRing,
   drawRangeRings,
   enemyHoverRangeRing,
   rangeRings,
+  rangeRingsHidden,
 } from "./range-rings";
 export class BattlefieldRenderer {
   private ground: ReturnType<typeof createGround>;
@@ -71,8 +75,12 @@ export class BattlefieldRenderer {
   private readonly salvage: SalvageRenderer;
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
-    this.ground = createGround(scene, view.state.map, view.state.seed);
-    this.terrain = new TerrainRenderer(scene, view.state.map, view.state.seed);
+    this.ground = createGround(scene, drawnMap(view.state), view.state.seed);
+    this.terrain = new TerrainRenderer(
+      scene,
+      drawnMap(view.state),
+      view.state.seed,
+    );
     this.alpine = new AlpineTransit(scene, view.state.map);
     this.shroud = new ShroudRenderer(scene);
     this.territory = new TerritoryRenderer(scene);
@@ -192,17 +200,24 @@ export class BattlefieldRenderer {
         g.strokeRect(px + 1, py + 1, TILE_PIXELS - 2, TILE_PIXELS - 2);
       }
     }
+    const showAttackRangeRings = settings().showAttackRangeRings;
     drawRangeRings(
       g,
       rangeRings(
         state.entities.filter((e) => view.selected.includes(e.id)),
         {
-          hidden:
+          // Each ring kind keeps its own mode predicate: friendly rings also
+          // hide while trench aiming, while an observed enemy's hover ring
+          // does not (#181).
+          hidden: rangeRingsHidden(
+            showAttackRangeRings,
             !!placing ||
-            targetingAirstrike() ||
-            targetingDrone() ||
-            planningRecon() ||
-            trenching !== undefined,
+              targetingAirstrike() ||
+              targetingDrone() ||
+              planningRecon() ||
+              trenching !== undefined ||
+              targetingStorm(),
+          ),
           position: (e) => {
             const previous = previousPositions.get(e.id) ?? e;
             return {
@@ -216,11 +231,13 @@ export class BattlefieldRenderer {
     drawEnemyHoverRing(
       g,
       enemyHoverRangeRing(feedback.hoveredEnemy(), {
-        hidden:
+        hidden: rangeRingsHidden(
+          showAttackRangeRings,
           !!placing ||
-          targetingAirstrike() ||
-          targetingDrone() ||
-          planningRecon(),
+            targetingAirstrike() ||
+            targetingDrone() ||
+            planningRecon(),
+        ),
         position: (e) => {
           const previous = previousPositions.get(e.id) ?? e;
           return {
@@ -285,6 +302,7 @@ export class BattlefieldRenderer {
     this.effects.render(state, g, interpolation);
     this.deliveries.render(state, g, interpolation);
     drawAirstrikes(g, state, interpolation);
+    drawStorms(g, state);
     this.rain.render(state, state.tick + interpolation);
     drawBaseBlasts(
       g,
@@ -299,8 +317,12 @@ export class BattlefieldRenderer {
   private rebuildTerrain(): void {
     this.ground.destroy();
     this.scene.textures.remove("battlefield");
-    this.ground = createGround(this.scene, view.state.map, view.state.seed);
-    this.terrain.reset(view.state.map, view.state.seed);
+    this.ground = createGround(
+      this.scene,
+      drawnMap(view.state),
+      view.state.seed,
+    );
+    this.terrain.reset(drawnMap(view.state), view.state.seed);
     this.terrain.render(observed());
   }
 

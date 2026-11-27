@@ -1,5 +1,8 @@
 import type { BattleEvent, EntityKind } from "@bac/shared";
+import { DEFINITIONS } from "@bac/content";
 import { sound } from "../audio";
+import { PRESENTATION } from "../art/presentation";
+import { burstSound } from "../rendering/burst-sound";
 import { observedShooter } from "./weapon-profiles";
 import { playFiringSound } from "./weapon-player";
 
@@ -10,7 +13,22 @@ export function playObservedEventSound(
 ): void {
   if (event.tunnelId !== undefined) return;
   switch (event.type) {
-    case "shot":
+    case "shot": {
+      const shooter = observedShooter(event, known);
+      // Cadence follows only the observed kind, including a dead shooter's hit
+      // record. Hidden sources never reveal a kind through their sound timing.
+      if (
+        shooter !== undefined &&
+        !burstSound(
+          event.tick,
+          DEFINITIONS[shooter].cooldown,
+          PRESENTATION[shooter].soundEvery,
+        )
+      )
+        return;
+      playFiringSound(shooter);
+      break;
+    }
     case "intercept":
     case "airstrike-intercepted":
       playFiringSound(observedShooter(event, known));
@@ -22,6 +40,9 @@ export function playObservedEventSound(
       break;
     case "produced":
       sound("produced");
+      break;
+    case "storm-impact":
+      sound("storm");
       break;
   }
 }

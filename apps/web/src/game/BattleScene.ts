@@ -1,7 +1,11 @@
 import Phaser from "phaser";
 import { isDifficulty, type Difficulty, type OpeningKind } from "@bac/shared";
-import { createGame } from "@bac/simulation";
-import type { GameMode, GameState } from "@bac/shared";
+import {
+  createGame,
+  createLaboratory,
+  validateLaboratorySetup,
+} from "@bac/simulation";
+import type { GameMode, GameState, LaboratorySetup } from "@bac/shared";
 import { createTutorialGame, Tutorial } from "@bac/computer-ai";
 import { DEFAULT_BATTLEFIELD, NAVAL_BATTLEFIELD } from "@bac/content";
 import { BattlefieldRenderer } from "../rendering/BattlefieldRenderer";
@@ -38,6 +42,8 @@ export class BattleScene extends Phaser.Scene {
   private readonly audio = new MatchAudio();
   /** The current match type; Play again repeats it. */
   private mode: GameMode | "tutorial" = "skirmish";
+  /** The squads of the combat laboratory fight; Rerun plays them again (#629). */
+  private laboratorySetup: LaboratorySetup | null = null;
   /** The settings dialog, looked up once rather than on every frame. */
   private settingsDialog: HTMLDialogElement | null = null;
   constructor() {
@@ -170,6 +176,17 @@ export class BattleScene extends Phaser.Scene {
     this.start();
     view.message = "Tutorial: follow the card to learn the basics.";
   }
+  /**
+   * Starts a combat laboratory fight (#629) between the two squads of
+   * `setup`. Both squads play themselves; Play again (Rerun) starts the
+   * identical fight from the same setup.
+   */
+  startLaboratory(setup: LaboratorySetup): void {
+    this.laboratorySetup = validateLaboratorySetup(setup);
+    this.mode = "laboratory";
+    this.reset(DEFAULT_BATTLEFIELD);
+    this.start();
+  }
   /** Leaves the tutorial for a new, ordinary skirmish on `battlefield`. */
   startSkirmish(battlefield: BattlefieldId = DEFAULT_BATTLEFIELD): void {
     this.mode = "skirmish";
@@ -209,9 +226,10 @@ export class BattleScene extends Phaser.Scene {
     view.started = true;
     view.paused = false;
     // The tutorial's start is scripted, so only real matches can be replayed.
+    // A laboratory fight is replayed by Rerun from its setup instead.
     matchRecorder.begin(
       view.state,
-      this.mode !== "tutorial",
+      this.mode !== "tutorial" && this.mode !== "laboratory",
       BUILD_INFO.revision,
     );
     view.message =
@@ -219,7 +237,9 @@ export class BattleScene extends Phaser.Scene {
         ? "Survival: build up your defenses. The first wave arrives in one minute."
         : this.mode === "naval"
           ? "Naval Warfare · Select HQ to build a coastal Port. Select the finished Port to train Gunboats. Destroy red headquarters."
-          : "Harvest. Reinforce. Destroy the enemy headquarters.";
+          : this.mode === "laboratory"
+            ? "Combat laboratory: both squads fight on their own. Watch the engagement."
+            : "Harvest. Reinforce. Destroy the enemy headquarters.";
     sound("order");
   }
   restart(): void {
@@ -234,6 +254,7 @@ export class BattleScene extends Phaser.Scene {
   /** Discards the current match and waits on the main menu. */
   returnToMenu(): void {
     this.mode = "skirmish";
+    this.laboratorySetup = null;
     const active =
       view.state.mode === "naval"
         ? DEFAULT_BATTLEFIELD
@@ -279,13 +300,17 @@ export class BattleScene extends Phaser.Scene {
       loaded ??
       (this.mode === "tutorial"
         ? createTutorialGame(battlefield)
-        : createGame(
-            battlefield === "random" && seed !== undefined ? seed : matchSeed(),
-            battlefield,
-            this.mode,
-            difficulty,
-            this.mode === "skirmish" ? opening : "standard",
-          ));
+        : this.mode === "laboratory" && this.laboratorySetup
+          ? createLaboratory(this.laboratorySetup)
+          : createGame(
+              battlefield === "random" && seed !== undefined
+                ? seed
+                : matchSeed(),
+              battlefield,
+              this.mode,
+              difficulty,
+              this.mode === "skirmish" ? opening : "standard",
+            ));
     view.selected = [];
     tacticalMarkers.reset();
     clearControlGroups();

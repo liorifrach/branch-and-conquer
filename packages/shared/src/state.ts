@@ -1,11 +1,11 @@
 import type { OpeningKind } from "./openings";
 import type { PlayerId, Point, Battlefield } from "./world";
-import type { Entity, EntityKind } from "./entities";
+import type { Entity, EntityKind, UnitKind } from "./entities";
 import type { GameCommand } from "./commands";
 import type { TunnelConnection } from "./tunnels";
 
 /** How a match is played; a skirmish is the default. */
-export type GameMode = "skirmish" | "survival" | "naval";
+export type GameMode = "skirmish" | "survival" | "naval" | "laboratory";
 
 /** One-time research a player can buy at its headquarters. */
 export type UpgradeKind = "sentinel-weapons" | "production-efficiency";
@@ -83,6 +83,7 @@ export type BattleEvent = {
         | "wreck-impact"
         | "heal"
         | "heal-pulse"
+        | "storm-impact"
         | "airstrike-intercepted"
         | "base-blast"
         | "clear-unreachable"
@@ -103,6 +104,7 @@ export interface Trench {
 }
 
 export interface AirstrikeFlight {
+  targets?: { tileX: number; tileY: number }[];
   owner: PlayerId;
   headquartersId: number;
   tileX: number;
@@ -193,6 +195,17 @@ export interface SupplyDrop {
   progress: number;
 }
 
+/** A storm called from a Storm Beacon, visible to both players until it lands. */
+export interface StormStrike {
+  owner: PlayerId;
+  beaconId: number;
+  /** Centre tile of the struck square. */
+  tileX: number;
+  tileY: number;
+  /** The tick on which damage resolves. */
+  impactTick: number;
+}
+
 /** A waypoint of a recon drone's route. */
 export interface RouteTile {
   tileX: number;
@@ -233,6 +246,7 @@ export interface GameState {
   tunnels: TunnelConnection[];
   cableCar?: CableCarState;
   airstrikes: AirstrikeFlight[];
+  storms: StormStrike[];
   wrecks: FallingWreck[];
   baseBlasts: BaseBlast[];
   drones: DroneFlight[];
@@ -264,11 +278,27 @@ export interface GameState {
    * Game mode. Absent means a skirmish, so skirmish states and snapshots made
    * before modes existed are unchanged.
    */
-  mode?: "survival" | "naval";
+  mode?: "survival" | "naval" | "laboratory";
   /** Skirmish start; absent in legacy/Standard snapshots and other modes. */
   opening?: OpeningKind;
   /** Survival progress (issue #230); present exactly when `mode` is `"survival"`. */
   survival?: SurvivalState;
+  /** Combat laboratory setup (issue #629); present exactly when `mode` is `"laboratory"`. */
+  laboratory?: LaboratoryState;
+}
+
+/** The two squads of a combat laboratory fight, blue's first. */
+export interface LaboratorySetup {
+  /** Each side's unit kinds; a unit's place in its list picks its starting tile. */
+  squads: [UnitKind[], UnitKind[]];
+}
+
+/**
+ * Only the setup is stored: credit values, survivors and elapsed time follow
+ * from it and the match, so a rerun of the same setup is the same fight.
+ */
+export interface LaboratoryState {
+  setup: LaboratorySetup;
 }
 
 /** One survival wave whose budget has been credited to red. */
