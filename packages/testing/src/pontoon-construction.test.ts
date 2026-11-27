@@ -1,0 +1,110 @@
+import { describe, expect, it } from "vitest";
+import {
+  PONTOON_BUILD_TICKS,
+  PONTOON_COST,
+  TERRAIN_OPEN,
+  TERRAIN_WATER,
+  tileCenter,
+} from "@bac/content";
+import { createGame, spawnEntity, step, submitCommand } from "@bac/simulation";
+
+function setupRiver() {
+  const state = createGame(44);
+  state.explored[0].fill(1);
+  state.explored[1].fill(1);
+  state.entities = state.entities.filter((e) => e.kind === "headquarters");
+  for (let y = 14; y <= 24; y++) {
+    for (let x = 14; x <= 24; x++) {
+      const idx = y * state.map.width + x;
+      state.map.terrain[idx] =
+        x >= 18 && x <= 19 ? TERRAIN_WATER : TERRAIN_OPEN;
+      if (state.map.elevation) state.map.elevation[idx] = 0;
+    }
+  }
+  return state;
+}
+
+describe("Pontoon construction lifecycle (#684)", () => {
+  it("approaches, charges credits on start, builds over PONTOON_BUILD_TICKS, and activates for both owners", () => {
+    for (const owner of [0, 1] as const) {
+      const state = setupRiver();
+      const startCredits = state.players[owner].credits;
+      const bankX = owner === 0 ? 15 : 22;
+      const builder = spawnEntity(
+        state,
+        "pontoon-bridgelayer",
+        owner,
+        tileCenter(bankX, 18),
+      );
+      expect(
+        submitCommand(state, {
+          type: "build-pontoon",
+          playerId: owner,
+          tick: state.tick,
+          entityIds: [builder.id],
+          tileX: 18,
+          tileY: 18,
+        }).ok,
+      ).toBe(true);
+
+      for (let t = 0; t < 80 && !state.pontoons?.length; t++) step(state);
+      expect(state.pontoons).toHaveLength(1);
+      expect(state.pontoons![0]!.status).toBe("building");
+      expect(state.players[owner].credits).toBe(startCredits - PONTOON_COST);
+
+      for (let t = 0; t < PONTOON_BUILD_TICKS; t++) step(state);
+      expect(state.pontoons![0]!.status).toBe("active");
+      expect(state.pontoonVersion).toBe(1);
+      expect(builder.order.type).toBe("idle");
+      expect(state.events.some((e) => e.type === "pontoon-built")).toBe(true);
+    }
+  });
+
+  it("cancels mid-approach if invalidated and removes unfinished bridge on destruction or stop", () => {
+    const state = setupRiver();
+    const startCredits = state.players[0].credits;
+    const builder = spawnEntity(
+      state,
+      "pontoon-bridgelayer",
+      0,
+      tileCenter(14, 18),
+    );
+    submitCommand(state, {
+      type: "build-pontoon",
+      playerId: 0,
+      tick: state.tick,
+      entityIds: [builder.id],
+      tileX: 18,
+      tileY: 18,
+    });
+    step(state);
+    // Boat enters channel mid-approach -> order cancelled before charging credits
+    const boat = spawnEntity(state, "gunboat", 1, tileCenter(18, 18));
+    step(state);
+    expect(builder.order.type).toBe("idle");
+    expect(state.players[0].credits).toBe(startCredits);
+    boat.health = 0;
+
+    // Start at bank, then destroy builder mid-build -> unfinished pontoon removed
+    const builder2 = spawnEntity(
+      state,
+      "pontoon-bridgelayer",
+      0,
+      tileCenter(17, 18),
+    );
+    submitCommand(state, {
+      type: "build-pontoon",
+      playerId: 0,
+      tick: state.tick,
+      entityIds: [builder2.id],
+      tileX: 18,
+      tileY: 18,
+    });
+    step(state);
+    expect(state.pontoons).toHaveLength(1);
+    expect(state.pontoons![0]!.status).toBe("building");
+    builder2.health = 0;
+    step(state);
+    expect(state.pontoons).toHaveLength(0);
+  });
+});

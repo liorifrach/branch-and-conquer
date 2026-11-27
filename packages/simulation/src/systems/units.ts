@@ -10,6 +10,7 @@ import { updateDefense } from "./defense";
 import { updateBeacon } from "./storms";
 import { approachCableCar } from "./cable-car";
 import { updateBulldozer } from "./clearing";
+import { updateBridgelayer } from "./pontoons";
 import { updateUav } from "./uav";
 import { updateTransport } from "./transport";
 import { updateExtractor } from "./extraction";
@@ -56,15 +57,7 @@ const behaviors: Record<
   defense: updateDefense,
   beacon: (_state, entity) => updateBeacon(entity),
   clear: updateBulldozer,
-  bridge: (state, entity) => {
-    if (entity.order.type === "move" || entity.order.type === "attack-move") {
-      const result = move(state, entity, entity.order.destination, {
-        settleInCrowd: true,
-      });
-      if (result === "arrived" || result === "unreachable")
-        advanceMoveOrder(entity);
-    }
-  },
+  bridge: updateBridgelayer,
   intercept: updateInterceptor,
   transport: updateTransport,
   extract: updateExtractor,

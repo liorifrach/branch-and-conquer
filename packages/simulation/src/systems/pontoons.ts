@@ -2,14 +2,19 @@ import {
   DEFINITIONS,
   MAX_ACTIVE_PONTOONS_PER_PLAYER,
   MAX_PONTOON_SPAN_TILES,
+  PONTOON_BUILD_TICKS,
   PONTOON_COST,
+  PONTOON_HEALTH,
+  PONTOON_WORK_RANGE,
   TERRAIN_WATER,
   terrainPassable,
   tileCenter,
 } from "@bac/content";
 import {
   TERRAIN_RAMP,
+  TILE,
   type CommandResult,
+  type Entity,
   type GameState,
   type PlayerId,
   type Point,
@@ -18,9 +23,12 @@ import {
 } from "@bac/shared";
 import { isUnit, structureAt, tileOf } from "../buildings/occupancy";
 import { availableCredits } from "../commands/available-credits";
+import { event } from "../events";
 import { distance } from "../geometry";
 import { garrisonAt } from "../garrisons/state";
 import { pointExplored } from "../observation";
+import { advanceMoveOrder, setOrder } from "../orders";
+import { move, moveIntoArea } from "./movement";
 import { hasTrench } from "./trenches";
 import { tileElevation } from "../topography";
 
@@ -301,4 +309,126 @@ export function validateBuildPontoon(
     };
   }
   return validatePontoonSite(state, playerId, tileX, tileY);
+}
+
+export function updateBridgelayer(state: GameState, entity: Entity): void {
+  if (entity.order.type === "build-pontoon") {
+    const building = state.pontoons?.find(
+      (p) => p.status === "building" && p.builderId === entity.id,
+    );
+    if (building) {
+      const farCenter = tileCenter(
+        building.farBank.tileX,
+        building.farBank.tileY,
+      );
+      if (entity.movement) {
+        entity.movement.path = [];
+        entity.movement.pathGoal = "";
+        entity.movement.blockedTicks = 0;
+      }
+      entity.facing = Math.atan2(
+        farCenter.y - entity.y,
+        farCenter.x - entity.x,
+      );
+      building.progress += 1;
+      if (building.progress >= building.buildTicks) {
+        building.status = "active";
+        state.pontoonVersion = (state.pontoonVersion ?? 0) + 1;
+        const mid = building.tiles[Math.floor(building.tiles.length / 2)]!;
+        event(state, "pontoon-built", entity, tileCenter(mid.tileX, mid.tileY));
+        setOrder(entity, { type: "idle" });
+      }
+      return;
+    }
+
+    const { tileX, tileY } = entity.order;
+    const plan = resolvePontoonCrossing(
+      state,
+      entity.owner,
+      tileX,
+      tileY,
+      entity,
+    );
+    if (!plan.ok) {
+      event(state, "pontoon-blocked", entity, tileCenter(tileX, tileY));
+      setOrder(entity, { type: "idle" });
+      return;
+    }
+    const firstSpanCenter = tileCenter(
+      plan.tiles[0]!.tileX,
+      plan.tiles[0]!.tileY,
+    );
+    const nearBankCenter = tileCenter(plan.nearBank.tileX, plan.nearBank.tileY);
+    if (
+      distance(entity, nearBankCenter) <= Math.round(TILE * 0.6) ||
+      distance(entity, firstSpanCenter) <= PONTOON_WORK_RANGE
+    ) {
+      if (state.players[entity.owner].credits < PONTOON_COST) {
+        event(state, "pontoon-blocked", entity, firstSpanCenter);
+        setOrder(entity, { type: "idle" });
+        return;
+      }
+      state.players[entity.owner].credits -= PONTOON_COST;
+      if (entity.movement) {
+        entity.movement.path = [];
+        entity.movement.pathGoal = "";
+        entity.movement.blockedTicks = 0;
+      }
+      const farCenter = tileCenter(plan.farBank.tileX, plan.farBank.tileY);
+      entity.facing = Math.atan2(
+        farCenter.y - entity.y,
+        farCenter.x - entity.x,
+      );
+      state.pontoons ??= [];
+      const nextId =
+        state.pontoons.reduce((max, p) => Math.max(max, p.id), 0) + 1;
+      state.pontoons.push({
+        id: nextId,
+        owner: entity.owner,
+        tiles: plan.tiles,
+        nearBank: plan.nearBank,
+        farBank: plan.farBank,
+        status: "building",
+        progress: 0,
+        buildTicks: PONTOON_BUILD_TICKS,
+        health: PONTOON_HEALTH,
+        maxHealth: PONTOON_HEALTH,
+        builderId: entity.id,
+      });
+      return;
+    }
+
+    const approach = moveIntoArea(
+      state,
+      entity,
+      `pontoon:${tileX},${tileY}`,
+      (point) => distance(point, nearBankCenter) <= Math.round(TILE * 0.6),
+    );
+    if (approach === "unreachable") {
+      event(state, "pontoon-blocked", entity, nearBankCenter);
+      setOrder(entity, { type: "idle" });
+    }
+    return;
+  }
+
+  if (entity.order.type === "move" || entity.order.type === "attack-move") {
+    const result = move(state, entity, entity.order.destination, {
+      settleInCrowd: true,
+    });
+    if (result === "arrived" || result === "unreachable")
+      advanceMoveOrder(entity);
+  }
+}
+
+export function maintainPontoons(state: GameState): void {
+  if (!state.pontoons?.length) return;
+  state.pontoons = state.pontoons.filter((p) => {
+    if (p.status !== "building") return true;
+    const builder = state.entities.find((e) => e.id === p.builderId);
+    return (
+      builder !== undefined &&
+      builder.health > 0 &&
+      builder.order.type === "build-pontoon"
+    );
+  });
 }

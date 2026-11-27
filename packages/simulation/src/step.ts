@@ -19,6 +19,7 @@ import { resolveDrones } from "./systems/drones";
 import { resolveRecons } from "./systems/recon";
 import { resolveRepairs } from "./buildings/repair";
 import { maintainTunnels, updateTunnelUnit } from "./tunnels/transit";
+import { maintainPontoons } from "./systems/pontoons";
 import { resolveSupplyDrops } from "./systems/supply-drops";
 import { revealVision } from "./systems/vision";
 import { updateCamouflage } from "./systems/camouflage";
@@ -79,6 +80,7 @@ export function step(
   resolveStorms(state, observer);
   resolveWrecks(state, observer);
   if (state.tunnels.length) maintainTunnels(state);
+  maintainPontoons(state);
   resolveCableCar(state);
   resolveSupplyDrops(state);
   updateCamouflage(state);
