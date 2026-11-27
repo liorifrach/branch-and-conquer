@@ -6,6 +6,8 @@ import {
 } from "@bac/content";
 import {
   CAMOUFLAGE_APPROACH,
+  DEFENSE_RADIUS,
+  HARVESTER_GUARD_RADIUS,
   SkirmishOpponent,
   planCamouflageSpending,
 } from "@bac/computer-ai";
@@ -238,6 +240,51 @@ describe("spending against the range combat really gives (#600)", () => {
 
 describe("home defense keeps its camouflage (#600)", () => {
   it.each(OWNERS)(
+    "judges a Sentinel by the order planned for it earlier in the same decision (owner %i)",
+    (owner) => {
+      const { state, harvester, attackers } = approach(owner);
+      const { seen, fighters, hq } = view(state, owner);
+      const base = { playerId: owner, tick: state.tick };
+      const ids = attackers.map((e) => e.id);
+      // Sent home this decision: no longer attacking.
+      expect(
+        planCamouflageSpending(seen, owner, hq, fighters, undefined, [
+          { ...base, type: "move", entityIds: ids, destination: hq },
+        ]),
+      ).toEqual([]);
+      // Idle now, but sent at the enemy this decision: attacking.
+      for (const unit of attackers) unit.order = { type: "idle" };
+      const idle = view(state, owner);
+      expect(
+        planCamouflageSpending(
+          idle.seen,
+          owner,
+          idle.hq,
+          idle.fighters,
+          undefined,
+        ),
+      ).toEqual([]);
+      expect(
+        planCamouflageSpending(
+          idle.seen,
+          owner,
+          idle.hq,
+          idle.fighters,
+          undefined,
+          [
+            {
+              ...base,
+              type: "attack-move",
+              entityIds: ids,
+              destination: { x: harvester.x, y: harvester.y },
+            },
+          ],
+        ),
+      ).toHaveLength(1);
+    },
+  );
+
+  it.each(OWNERS)(
     "spends nothing on Sentinels answering a threat far from home, such as a raider at a Harvester (owner %i)",
     (owner) => {
       const { state, harvester, attackers } = approach(owner);
@@ -332,6 +379,67 @@ describe("home defense keeps its camouflage (#600)", () => {
       expect(ordered).toBe(true);
       expect(inBand).toBe(true);
       expect(defender.weapon!.nextAttack).toBeGreaterThan(0);
+      expect(state.players[owner].camouflage).toBe(1);
+    },
+  );
+
+  it.each(OWNERS)(
+    "spends no charge on a rallying Sentinel this decision turns into a home defender (owner %i)",
+    (owner) => {
+      const state = createGame(2026, "verdant-divide", "skirmish", "hard");
+      state.entities = state.entities.filter((e) => e.kind === "headquarters");
+      state.explored[owner]!.fill(1);
+      state.tick = 1000;
+      const hq = headquarters(state, owner)!;
+      const side = owner === 0 ? 1 : -1;
+      // A raider six tiles out: a home threat.
+      const raider = spawnEntity(state, "soldier", other(owner), {
+        x: hq.x + side * 6 * TILE,
+        y: hq.y,
+      });
+      raider.order = { type: "idle" };
+      raider.weapon!.nextAttack = 1_000_000;
+      // A Sentinel on the line to it, inside the cloak's approach band.
+      let along = 0;
+      const gapAt = (d: number) => {
+        const at = { x: hq.x + side * d, y: hq.y, owner };
+        return (
+          distance(at, raider) -
+          DEFINITIONS.soldier.radius -
+          effectiveAttackRange(state, at, raider, RANGE)
+        );
+      };
+      for (let d = 1000; d < 6 * TILE; d += 50)
+        if (gapAt(d) > 0 && gapAt(d) <= CAMOUFLAGE_APPROACH / 2) along = d;
+      expect(along).toBeGreaterThan(0);
+      const rallying = spawnEntity(state, "soldier", owner, {
+        x: hq.x + side * along,
+        y: hq.y,
+      });
+      // Its earlier rally point: eight tiles from home, away from the
+      // raider, so the old order looks like an attack on its own.
+      const up = hq.y > (state.map.height * TILE) / 2 ? -1 : 1;
+      const rally = { x: hq.x, y: hq.y + up * 8 * TILE };
+      rallying.order = { type: "attack-move", destination: rally };
+      expect(distance(rally, hq)).toBeGreaterThanOrEqual(DEFENSE_RADIUS);
+      expect(distance(rally, hq)).toBeLessThan(10 * TILE);
+      expect(distance(rally, raider)).toBeGreaterThanOrEqual(
+        HARVESTER_GUARD_RADIUS,
+      );
+      state.players[owner].camouflage = 1;
+      const commands = new SkirmishOpponent().commands(state, owner);
+      // The defense took it, and nothing spent the charge.
+      expect(
+        commands.some(
+          (c) =>
+            c.type === "attack-move" &&
+            c.entityIds.includes(rallying.id) &&
+            distance(c.destination, raider) < TILE,
+        ),
+      ).toBe(true);
+      expect(commands.filter((c) => c.type === "camouflage")).toEqual([]);
+      for (const command of commands) submitCommand(state, command);
+      step(state);
       expect(state.players[owner].camouflage).toBe(1);
     },
   );

@@ -669,7 +669,7 @@ export class SkirmishOpponent implements OpponentStrategy {
     // ordered gathering more, so the gatherer never gets competing orders.
     if (profile.useCamouflage) {
       result.push(
-        ...planCamouflageSpending(seen, playerId, hq, fighters, threat),
+        ...planCamouflageSpending(seen, playerId, hq, fighters, threat, result),
       );
       const ordered = new Set(busy);
       for (const command of result)

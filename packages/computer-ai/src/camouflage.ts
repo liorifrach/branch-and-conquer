@@ -191,38 +191,50 @@ export function planCamouflageGathering(
 }
 
 /**
- * Where a Sentinel's attack points: the destination of an attack-move, or
- * the seen target of an attack. Undefined for any other order.
+ * The order a Sentinel will follow after this decision: the last command
+ * planned for it earlier in the same decision (`planned`), as an order, or
+ * else the order it has now. A command that is not an attack or an
+ * attack-move (a move home, a stop, a garrison entry) gives no attack.
  */
-function orderPoint(
-  seen: Readonly<GameState>,
+function plannedOrder(
   unit: Entity,
-): { x: number; y: number } | undefined {
-  const order = unit.order;
-  if (order.type === "attack-move") return order.destination;
-  if (order.type === "attack")
-    return seen.entities.find((e) => e.id === order.targetId);
-  return undefined;
+  planned: readonly GameCommand[],
+): Entity["order"] | undefined {
+  let order: Entity["order"] | undefined = unit.order;
+  for (const command of planned) {
+    if (!("entityIds" in command) || !command.entityIds.includes(unit.id))
+      continue;
+    if (command.type === "attack-move")
+      order = { type: "attack-move", destination: command.destination };
+    else if (command.type === "attack")
+      order = { type: "attack", targetId: command.targetId };
+    else order = undefined;
+  }
+  return order;
 }
 
 /**
- * Whether a Sentinel is attacking rather than defending (#600). The defense
- * uses the same attack and attack-move orders, so the role comes from where
- * the order points: away from home (beyond DEFENSE_RADIUS of its
+ * Whether a Sentinel's order is an attack rather than defense (#600). The
+ * defense uses the same attack and attack-move orders, so the role comes
+ * from where the order points: away from home (beyond DEFENSE_RADIUS of its
  * headquarters), and not at the threat the defense is answering, which may
  * be a raider at a Harvester far from home.
  */
 function onOffense(
   seen: Readonly<GameState>,
-  unit: Entity,
+  order: Entity["order"] | undefined,
   hq: Entity,
   threat: Entity | undefined,
 ): boolean {
-  const point = orderPoint(seen, unit);
-  if (!point || distance(point, hq) < DEFENSE_RADIUS) return false;
+  const point =
+    order?.type === "attack-move"
+      ? order.destination
+      : order?.type === "attack"
+        ? seen.entities.find((e) => e.id === order.targetId)
+        : undefined;
+  if (!order || !point || distance(point, hq) < DEFENSE_RADIUS) return false;
   if (!threat) return true;
-  if (unit.order.type === "attack" && unit.order.targetId === threat.id)
-    return false;
+  if (order.type === "attack" && order.targetId === threat.id) return false;
   return distance(point, threat) >= HARVESTER_GUARD_RADIUS;
 }
 
@@ -234,8 +246,10 @@ function onOffense(
  * combat would give it against that enemy (with elevation and vantage
  * bonuses) but within CAMOUFLAGE_APPROACH of it, and no seen enemy unit is
  * within CAMOUFLAGE_REVEAL_DISTANCE, which would reveal it at once.
- * Defenders never spend: only a Sentinel `onOffense` does, so the home
- * defense keeps the stock for the attacks it is gathered for.
+ * Defenders never spend: only a Sentinel whose order after this decision
+ * is `onOffense` does, judged by the commands `planned` earlier in the same
+ * decision, so a rallying Sentinel the defense has just taken keeps the
+ * stock for the attacks it is gathered for.
  */
 export function planCamouflageSpending(
   seen: Readonly<GameState>,
@@ -243,6 +257,7 @@ export function planCamouflageSpending(
   hq: Entity,
   fighters: readonly Entity[],
   threat: Entity | undefined,
+  planned: readonly GameCommand[] = [],
 ): GameCommand[] {
   if (camouflageAvailable(seen, playerId) < 1) return [];
   const enemies = seen.entities.filter(
@@ -255,7 +270,7 @@ export function planCamouflageSpending(
       !isSentinel(unit) ||
       unit.health <= 0 ||
       isCamouflaged(seen, unit) ||
-      !onOffense(seen, unit, hq, threat) ||
+      !onOffense(seen, plannedOrder(unit, planned), hq, threat) ||
       // Still reloading from a shot: it is already in the fight.
       (unit.weapon?.nextAttack ?? 0) > seen.tick
     )
