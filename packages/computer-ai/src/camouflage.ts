@@ -12,6 +12,7 @@ import {
   TERRAIN_FOREST,
   tileCenter,
 } from "@bac/content";
+import { DEFENSE_RADIUS, HARVESTER_GUARD_RADIUS } from "./profiles";
 import {
   camouflageAvailable,
   canTarget,
@@ -190,6 +191,42 @@ export function planCamouflageGathering(
 }
 
 /**
+ * Where a Sentinel's attack points: the destination of an attack-move, or
+ * the seen target of an attack. Undefined for any other order.
+ */
+function orderPoint(
+  seen: Readonly<GameState>,
+  unit: Entity,
+): { x: number; y: number } | undefined {
+  const order = unit.order;
+  if (order.type === "attack-move") return order.destination;
+  if (order.type === "attack")
+    return seen.entities.find((e) => e.id === order.targetId);
+  return undefined;
+}
+
+/**
+ * Whether a Sentinel is attacking rather than defending (#600). The defense
+ * uses the same attack and attack-move orders, so the role comes from where
+ * the order points: away from home (beyond DEFENSE_RADIUS of its
+ * headquarters), and not at the threat the defense is answering, which may
+ * be a raider at a Harvester far from home.
+ */
+function onOffense(
+  seen: Readonly<GameState>,
+  unit: Entity,
+  hq: Entity,
+  threat: Entity | undefined,
+): boolean {
+  const point = orderPoint(seen, unit);
+  if (!point || distance(point, hq) < DEFENSE_RADIUS) return false;
+  if (!threat) return true;
+  if (unit.order.type === "attack" && unit.order.targetId === threat.id)
+    return false;
+  return distance(point, threat) >= HARVESTER_GUARD_RADIUS;
+}
+
+/**
  * Spending (#600): at most one charge per decision, on up to
  * CAMOUFLAGE_UNITS_PER_USE attacking Sentinels (an attack-move or a raid's
  * attack) not already hidden, nearest the enemy first. Only on the way
@@ -197,12 +234,15 @@ export function planCamouflageGathering(
  * combat would give it against that enemy (with elevation and vantage
  * bonuses) but within CAMOUFLAGE_APPROACH of it, and no seen enemy unit is
  * within CAMOUFLAGE_REVEAL_DISTANCE, which would reveal it at once.
- * Defenders at home never spend.
+ * Defenders never spend: only a Sentinel `onOffense` does, so the home
+ * defense keeps the stock for the attacks it is gathered for.
  */
 export function planCamouflageSpending(
   seen: Readonly<GameState>,
   playerId: PlayerId,
+  hq: Entity,
   fighters: readonly Entity[],
+  threat: Entity | undefined,
 ): GameCommand[] {
   if (camouflageAvailable(seen, playerId) < 1) return [];
   const enemies = seen.entities.filter(
@@ -215,7 +255,7 @@ export function planCamouflageSpending(
       !isSentinel(unit) ||
       unit.health <= 0 ||
       isCamouflaged(seen, unit) ||
-      (unit.order.type !== "attack-move" && unit.order.type !== "attack") ||
+      !onOffense(seen, unit, hq, threat) ||
       // Still reloading from a shot: it is already in the fight.
       (unit.weapon?.nextAttack ?? 0) > seen.tick
     )

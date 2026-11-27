@@ -13,6 +13,7 @@ import {
   createGame,
   distance,
   effectiveAttackRange,
+  headquarters,
   spawnEntity,
   step,
   submitCommand,
@@ -26,8 +27,8 @@ import { OWNERS, home, other, view } from "./opponent-camouflage-helpers";
 const RANGE = DEFINITIONS.soldier.weapon!.range;
 
 const spend = (state: GameState, owner: PlayerId) => {
-  const { seen, fighters } = view(state, owner);
-  return planCamouflageSpending(seen, owner, fighters);
+  const { seen, fighters, hq } = view(state, owner);
+  return planCamouflageSpending(seen, owner, hq, fighters, undefined);
 };
 
 /**
@@ -233,4 +234,105 @@ describe("spending against the range combat really gives (#600)", () => {
     for (const unit of attackers) unit.weapon!.nextAttack = state.tick + 5;
     expect(spend(state, owner)).toEqual([]);
   });
+});
+
+describe("home defense keeps its camouflage (#600)", () => {
+  it.each(OWNERS)(
+    "spends nothing on Sentinels answering a threat far from home, such as a raider at a Harvester (owner %i)",
+    (owner) => {
+      const { state, harvester, attackers } = approach(owner);
+      const { seen, fighters, hq } = view(state, owner);
+      // The same approach is an attack with no threat at home.
+      expect(
+        planCamouflageSpending(seen, owner, hq, fighters, undefined),
+      ).toHaveLength(1);
+      // Aimed at the threat the defense answers, it is defense.
+      const threat = seen.entities.find((e) => e.id === harvester.id)!;
+      expect(planCamouflageSpending(seen, owner, hq, fighters, threat)).toEqual(
+        [],
+      );
+      for (const unit of attackers)
+        unit.order = {
+          type: "attack",
+          targetId: harvester.id,
+        } as Entity["order"];
+      // Pointing at home, even with no threat flagged, is defense too.
+      const home = view(state, owner);
+      for (const unit of attackers)
+        unit.order = {
+          type: "attack-move",
+          destination: { x: home.hq.x, y: home.hq.y + 3 * TILE },
+        } as Entity["order"];
+      expect(spend(state, owner)).toEqual([]);
+      for (const unit of attackers)
+        unit.order = {
+          type: "attack",
+          targetId: harvester.id,
+        } as Entity["order"];
+      const again = view(state, owner);
+      expect(
+        planCamouflageSpending(
+          again.seen,
+          owner,
+          again.hq,
+          again.fighters,
+          again.seen.entities.find((e) => e.id === harvester.id),
+        ),
+      ).toEqual([]);
+    },
+  );
+
+  it.each(OWNERS)(
+    "spends no charge on a Sentinel the defense sends at a raider near its headquarters (owner %i)",
+    (owner) => {
+      const state = createGame(2026, "verdant-divide", "skirmish", "hard");
+      state.entities = state.entities.filter((e) => e.kind === "headquarters");
+      state.explored[owner]!.fill(1);
+      state.tick = 1000;
+      const hq = headquarters(state, owner)!;
+      const side = owner === 0 ? 1 : -1;
+      // A raider six tiles out, inside the defense radius, standing still.
+      const raider = spawnEntity(state, "soldier", other(owner), {
+        x: hq.x + side * 6 * TILE,
+        y: hq.y,
+      });
+      raider.order = { type: "idle" };
+      // One idle defender beside the headquarters, well short of the band.
+      const defender = spawnEntity(state, "soldier", owner, {
+        x: hq.x - side * 2 * TILE,
+        y: hq.y + 2 * TILE,
+      });
+      defender.order = { type: "idle" };
+      state.players[owner].camouflage = 1;
+      const opponent = new SkirmishOpponent();
+      let ordered = false,
+        inBand = false;
+      for (
+        let i = 0;
+        i < 300 && (defender.weapon?.nextAttack ?? 0) === 0;
+        i++
+      ) {
+        const commands = opponent.commands(state, owner);
+        if (
+          commands.some(
+            (c) => "entityIds" in c && c.entityIds.includes(defender.id),
+          )
+        )
+          ordered = true;
+        const gap =
+          distance(defender, raider) -
+          DEFINITIONS.soldier.radius -
+          effectiveAttackRange(state, defender, raider, RANGE);
+        if (gap > 0 && gap <= CAMOUFLAGE_APPROACH) inBand = true;
+        expect(commands.filter((c) => c.type === "camouflage")).toEqual([]);
+        for (const command of commands) submitCommand(state, command);
+        step(state);
+      }
+      // The defense did send it, through the approach band, to its first shot.
+      expect(ordered).toBe(true);
+      expect(inBand).toBe(true);
+      expect(defender.weapon!.nextAttack).toBeGreaterThan(0);
+      expect(state.players[owner].camouflage).toBe(1);
+    },
+  );
 });

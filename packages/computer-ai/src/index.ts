@@ -668,7 +668,9 @@ export class SkirmishOpponent implements OpponentStrategy {
     // and one idle Sentinel that no command so far this decision has
     // ordered gathering more, so the gatherer never gets competing orders.
     if (profile.useCamouflage) {
-      result.push(...planCamouflageSpending(seen, playerId, fighters));
+      result.push(
+        ...planCamouflageSpending(seen, playerId, hq, fighters, threat),
+      );
       const ordered = new Set(busy);
       for (const command of result)
         if ("entityIds" in command)
