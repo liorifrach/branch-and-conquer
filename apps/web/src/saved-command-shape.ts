@@ -77,6 +77,8 @@ const COMMAND_SHAPES: {
     queued: "optionalBoolean",
   },
   patrol: { entityIds: "ids", destination: "point" },
+  "set-ambush": { entityIds: "ids", center: "point" },
+  "cancel-ambush": { entityIds: "ids" },
   attack: { entityIds: "ids", targetId: "id" },
   escort: { entityIds: "ids", targetId: "id" },
   harvest: { entityIds: "ids", depositId: "id" },

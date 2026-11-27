@@ -14,6 +14,8 @@ export interface CommandBase {
 }
 
 export type GameCommand =
+  | (CommandBase & { type: "set-ambush"; entityIds: number[]; center: Point })
+  | (CommandBase & { type: "cancel-ambush"; entityIds: number[] })
   | (CommandBase & {
       type: "enter-garrison";
       entityIds: number[];

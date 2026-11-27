@@ -47,6 +47,7 @@ import { garrisonOccupants } from "./garrisons/state";
 import { restoreExtractorClaims } from "./systems/extraction";
 import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
+import { restoreAmbushes } from "./systems/ambush";
 import { restoreScan } from "./scan";
 import { restoreNaval } from "./naval";
 import { restoreRecons } from "./systems/recon";
@@ -685,6 +686,7 @@ export function restore(snapshot: string): GameState {
   // Runs after the other migrations so it can put every migrated player field
   // back in createGame order before hashState serializes the state.
   restoreScan(state);
+  restoreAmbushes(state);
   return state;
 }
 
