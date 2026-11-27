@@ -360,4 +360,38 @@ describe("a pin ends when its unit leaves the field (#423)", () => {
       expect(aboard!.pinImmuneUntil).toBe(pin.ticks + pin.immunityTicks);
     },
   );
+
+  it.each([0, 1] as const)(
+    "is released by entering a strongpoint, keeps its immunity, and the snapshot restores (owner %i)",
+    (owner) => {
+      const state = createGame(632);
+      state.entities = state.entities.filter((e) => e.kind === "headquarters");
+      state.map.terrain.fill(0);
+      state.map.elevation!.fill(0);
+      exploreAll(state);
+      const building = state.garrisons![0]!;
+      // At the strongpoint's doorway, so the pinned Sentinel enters without a step.
+      const soldier = spawnEntity(state, "soldier", owner, tileCenter(29, 5));
+      soldier.order = { type: "idle" };
+      const pin = DOG.pin!;
+      soldier.pinnedUntil = state.tick + pin.ticks;
+      soldier.pinImmuneUntil = state.tick + pin.ticks + pin.immunityTicks;
+      const immuneUntil = soldier.pinImmuneUntil;
+      expect(
+        submitCommand(state, {
+          type: "enter-garrison",
+          playerId: owner,
+          tick: state.tick,
+          entityIds: [soldier.id],
+          garrisonId: building.id,
+        }),
+      ).toEqual({ ok: true });
+      step(state);
+      expect(building.occupants.map((u) => u.id)).toEqual([soldier.id]);
+      expect(state.tick).toBeLessThan(pin.ticks);
+      expect(soldier.pinnedUntil).toBeLessThanOrEqual(state.tick);
+      expect(soldier.pinImmuneUntil).toBe(immuneUntil);
+      expect(() => restore(serialize(state))).not.toThrow();
+    },
+  );
 });

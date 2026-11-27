@@ -88,7 +88,7 @@ export function restorePins(state: GameState, entities: Entity[]): void {
 
 /**
  * Ends a pin early when its unit leaves the field (#423): boarding a Troop
- * Transport or the cable car, or going underground. The immunity it earned
+ * Transport or the cable car, going underground, or entering a strongpoint. The immunity it earned
  * stays, so no dog can pin it again at once when it comes back. The pin's
  * end tick becomes this tick, so the snapshot fields stay a valid pair.
  */
