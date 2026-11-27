@@ -1,7 +1,12 @@
 import { pieceAbilityStat } from "./piece-stats";
 import type Phaser from "phaser";
 import type { Entity } from "@bac/shared";
-import { DEFINITIONS, domainOf, terrainLabel } from "@bac/content";
+import {
+  DEFINITIONS,
+  SCATTERED_AIRSTRIKE_COST,
+  domainOf,
+  terrainLabel,
+} from "@bac/content";
 import {
   airstrikeAvailability,
   canHoldPosition,
@@ -27,7 +32,11 @@ import { updateUnloadButton } from "./unload-button";
 import { updateCamouflageButton } from "./camouflage-button";
 import { updateClearObstacleButton } from "./clear-obstacle-button";
 import { placingBuilding } from "../input/building";
-import { targetingAirstrike } from "../input/airstrike";
+import {
+  scatteredTargets,
+  targetingAirstrike,
+  targetingScatteredAirstrike,
+} from "../input/airstrike";
 import { targetingTrench, trenchMode } from "../input/trench";
 import { cancelLineDeploy, targetingLineDeploy } from "../input/line-deploy";
 import { observed, view } from "../game/session";
@@ -46,6 +55,8 @@ export class SelectionPanel {
   private statsKind?: Entity["kind"];
   constructor(private readonly scene: Phaser.Scene) {}
   update(selected: Entity[]): void {
+    const team = document.querySelector<HTMLElement>(".portrait-team");
+    if (team) team.textContent = "BLUE";
     const first = selected[0];
     $("selection-title").textContent =
       selected.length > 1
@@ -170,7 +181,10 @@ export class SelectionPanel {
       ? `${first.kind}-${first.owner}-${firstUpgrade ? "up" : "base"}`
       : "";
     if (!first) this.portraitKey = "";
-    else if (key !== this.portraitKey) {
+    else if (
+      key !== this.portraitKey ||
+      $("portrait").dataset.portrait === "garrison"
+    ) {
       const portrait = $<HTMLCanvasElement>("portrait");
       if (
         drawPortrait(
@@ -245,15 +259,43 @@ export class SelectionPanel {
     updateResearchButton();
     updateDamageStat(selected);
     updateClassesStat(selected);
-    airstrike.setAttribute("aria-pressed", String(targeting));
-    airstrike.classList.toggle("active", targeting);
+    const scattered = targetingScatteredAirstrike();
+    const standard = targeting && !scattered;
+    const scatteredButton = $<HTMLButtonElement>("scattered-airstrike");
+    scatteredButton.hidden = !hq;
+    scatteredButton.setAttribute("aria-pressed", String(scattered));
+    scatteredButton.classList.toggle("active", scattered);
+    if (hq) {
+      const ready = airstrikeAvailability(
+        view.state,
+        0,
+        hq.id,
+        true,
+        SCATTERED_AIRSTRIKE_COST,
+      );
+      scatteredButton.disabled =
+        !view.started ||
+        view.paused ||
+        view.state.outcome !== "playing" ||
+        (!scattered && !ready.ok);
+      scatteredButton.title = ready.ok
+        ? "Select three distinct tiles within a 7×7 area."
+        : ready.reason;
+    }
+    const count = scatteredTargets().length;
+    $("scattered-airstrike-actions").hidden = !scattered;
+    $("scattered-airstrike-count").textContent = `${count}/3 targets`;
+    $<HTMLButtonElement>("confirm-scattered-airstrike").disabled =
+      count !== 3 || view.paused;
+    airstrike.setAttribute("aria-pressed", String(standard));
+    airstrike.classList.toggle("active", standard);
     if (!airstrike.hidden && hq) {
       const ready = airstrikeAvailability(view.state, 0, hq.id);
       airstrike.disabled =
         !view.started ||
         view.paused ||
         view.state.outcome !== "playing" ||
-        (!targeting && !ready.ok);
+        (!standard && !ready.ok);
       airstrike.title = ready.ok
         ? "Choose the center of a three-tile flyover."
         : ready.reason;

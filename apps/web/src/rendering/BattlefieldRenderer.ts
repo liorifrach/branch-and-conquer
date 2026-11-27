@@ -1,7 +1,8 @@
 import { ownSelection } from "../input/own-selection";
+import { GarrisonRenderer } from "./garrisons";
 import type Phaser from "phaser";
 import type { BattlefieldInput } from "../input/BattlefieldInput";
-import { observed, view } from "../game/session";
+import { drawnMap, observed, view } from "../game/session";
 import { tacticalMarkers } from "../game/tactical-markers";
 import { createEntityTextures, createGround } from "../art";
 import type { PreviousPosition } from "./sentinel-stride";
@@ -74,17 +75,23 @@ export class BattlefieldRenderer {
   private readonly drones: DroneSprites;
   private readonly recons: ReconSprites;
   private readonly scenery: SceneryRenderer;
+  private readonly garrisons: GarrisonRenderer;
   private readonly salvage: SalvageRenderer;
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
-    this.ground = createGround(scene, view.state.map, view.state.seed);
-    this.terrain = new TerrainRenderer(scene, view.state.map, view.state.seed);
+    this.ground = createGround(scene, drawnMap(view.state), view.state.seed);
+    this.terrain = new TerrainRenderer(
+      scene,
+      drawnMap(view.state),
+      view.state.seed,
+    );
     this.alpine = new AlpineTransit(scene, view.state.map);
     this.shroud = new ShroudRenderer(scene);
     this.territory = new TerritoryRenderer(scene);
     this.overlays = scene.add.graphics().setDepth(10000);
     this.groundMarks = scene.add.graphics().setDepth(-0.5);
     this.scenery = new SceneryRenderer(scene);
+    this.garrisons = new GarrisonRenderer(scene);
     this.entities = new EntityRenderer(scene);
     this.deliveries = new DeliveryEffects(scene);
     this.health = new HealthOverlay(scene);
@@ -112,6 +119,7 @@ export class BattlefieldRenderer {
     this.wakes.render(state, previousPositions, this.groundMarks, reduced);
     // Scenery is part of the ground, under every mark and unit (#315).
     this.scenery.render(state);
+    this.garrisons.render(g, state);
     view.selected = ownSelection(view.selected, state.entities);
     // Smoke goes first, so team, selection and target markers stay on top.
     this.smoke.update(state);
@@ -317,8 +325,12 @@ export class BattlefieldRenderer {
   private rebuildTerrain(): void {
     this.ground.destroy();
     this.scene.textures.remove("battlefield");
-    this.ground = createGround(this.scene, view.state.map, view.state.seed);
-    this.terrain.reset(view.state.map, view.state.seed);
+    this.ground = createGround(
+      this.scene,
+      drawnMap(view.state),
+      view.state.seed,
+    );
+    this.terrain.reset(drawnMap(view.state), view.state.seed);
     this.terrain.render(observed());
   }
 
@@ -335,6 +347,7 @@ export class BattlefieldRenderer {
     this.deliveries.reset();
     this.smoke.reset();
     this.scenery.reset();
+    this.garrisons.reset();
     this.salvage.reset();
     this.rebuildTerrain();
     this.alpine.reset(view.state.map);

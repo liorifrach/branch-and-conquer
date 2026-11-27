@@ -14,6 +14,7 @@ import { updateUav } from "./uav";
 import { updateTransport } from "./transport";
 import { updateExtractor } from "./extraction";
 import { approachTransport } from "./passengers";
+import { approachGarrison } from "../garrisons/entry";
 function updateHarvester(
   state: GameState,
   entity: Entity,
@@ -65,6 +66,8 @@ export function updateUnit(
   observer?: DamageObserver,
   territory?: TerritoryRules,
 ): void {
+  if (entity.order.type === "enter-garrison")
+    return approachGarrison(state, entity);
   if (entity.order.type === "board-cable-car")
     return approachCableCar(state, entity);
   // A Sentinel walking to a Troop Transport (#392) boards it on arrival.
