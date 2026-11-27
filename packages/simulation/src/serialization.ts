@@ -41,6 +41,7 @@ import { restoreResearch } from "./research";
 import { restoreUnitUpgrades } from "./commands/unit-upgrade";
 import { restoreCableCar } from "./systems/cable-car";
 import { restoreTransports } from "./systems/passengers";
+import { restoreRallyOverrides } from "./commands/rally";
 import { restorePins } from "./systems/pin";
 import { restoreGarrisons } from "./garrisons/snapshots";
 import { garrisonOccupants } from "./garrisons/state";
@@ -447,6 +448,7 @@ export function restore(snapshot: string): GameState {
   );
   restoreCableCar(state);
   restoreTransports(state);
+  restoreRallyOverrides(state);
   restoreGarrisons(state);
   restoreExtractorClaims(state);
   // Riders of the cable car and Sentinels aboard a transport are entities

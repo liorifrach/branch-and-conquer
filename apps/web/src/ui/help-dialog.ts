@@ -112,6 +112,7 @@ export function helpDialog(): string {
       <dt>Alpine Spring cable car</dt><dd>Select infantry and right-click an explored station on the battlefield. The cabin carries up to four across the lake. If the landing is occupied, infantry wait inside until there is room. Tanks, Harvesters and other vehicles use the ground routes.</dd>
       <dt>Right click crystals</dt><dd>Send selected harvesters to collect</dd>
       <dt>Headquarters + right click</dt><dd>Set the rally point where new combat units gather</dd>
+      <dt>Infantry rally / Vehicle rally</dt><dd>With the headquarters selected, click a button, then explored ground or the minimap: new infantry, or new Tanks, Artillery and Flak Trucks, gather there instead of at the rally point. Clear sends them back to it. Aircraft keep the rally point. Escape or right click cancels</dd>
       <dt>E, then click</dt><dd>Attack move: advance and engage enemies en route</dd>
       <dt>Patrol, then click</dt><dd>Combat units repeat a route from their starting tile. In a group, units already on the destination hold position. Combat takes priority, so Artillery can stay put while it has a target. Stop or give a new order to end the patrol. An obstructed endpoint ends a ground unit's patrol; an Attack Helicopter patrols over anything.</dd>
       <dt>X</dt><dd>Stop selected units</dd>
