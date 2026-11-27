@@ -19,6 +19,8 @@ export const VEHICLE_KINDS: ReadonlySet<EntityKind> = new Set<EntityKind>([
   "bulldozer",
   "troop-transport",
   "gunboat",
+  "jet-ski",
+  "warship",
 ]);
 
 export function targetClass(kind: EntityKind): TargetClass {
