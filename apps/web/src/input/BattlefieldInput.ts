@@ -101,6 +101,7 @@ import {
   abandonCategoryRally,
   cancelCategoryRally,
   handleCategoryRallyClick,
+  targetingCategoryRally,
 } from "./category-rally";
 import {
   cancelRecon,
@@ -419,12 +420,17 @@ export class BattlefieldInput {
       if (!start) return;
       if (start.button === 2) {
         const blockedByMode =
+          tacticalMarkers.isPlacing ||
           Boolean(placingBuilding()) ||
           placingTunnel() ||
           targetingAirstrike() ||
+          targetingStorm() ||
           targetingDrone() ||
+          planningRecon() ||
+          targetingCategoryRally() !== undefined ||
           targetingTrench() !== undefined ||
           targetingClearObstacle() ||
+          targetingAmbush() ||
           view.patrolMode ||
           targetingLineDeploy();
         if (blockedByMode) return;
