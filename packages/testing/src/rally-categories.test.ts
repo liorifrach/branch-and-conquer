@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { RALLY_CATEGORIES, UNIT_KINDS, rallyCategoryOf } from "@bac/content";
+import type { RallyCategory, UnitKind } from "@bac/shared";
+
+// Per-category rally points (#544): which units use which point.
+
+describe("rally categories (#544)", () => {
+  it("puts foot soldiers under infantry and ground combat vehicles under vehicles", () => {
+    const expected: Partial<Record<UnitKind, RallyCategory | null>> = {
+      soldier: "infantry",
+      "shielded-sentinel": "infantry",
+      medic: "infantry",
+      grenadier: "infantry",
+      "rpg-soldier": "infantry",
+      "machine-gunner": "infantry",
+      tank: "vehicles",
+      artillery: "vehicles",
+      "flak-truck": "vehicles",
+      aircraft: null,
+      uav: null,
+      "anti-tank-drone": null,
+      harvester: null,
+      "heavy-harvester": null,
+      bulldozer: null,
+      "troop-transport": null,
+      gunboat: null,
+    };
+    for (const kind of UNIT_KINDS)
+      expect(rallyCategoryOf(kind), kind).toBe(expected[kind] ?? null);
+    expect(rallyCategoryOf("headquarters")).toBeNull();
+    expect(RALLY_CATEGORIES).toEqual(["infantry", "vehicles"]);
+  });
+});

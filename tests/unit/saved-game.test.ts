@@ -280,6 +280,13 @@ const SAMPLES: GameCommand[] = [
     headquartersId: 1,
     destination: { x: 20000, y: 12000 },
   },
+  {
+    type: "clear-rally",
+    playerId: 0,
+    tick: 100,
+    headquartersId: 1,
+    category: "vehicles",
+  },
 ];
 /** Fields the engine lets a command leave out. */
 const OPTIONAL_FIELDS = new Set(["queued", "productionId"]);
@@ -377,6 +384,17 @@ describe("saved pending command shapes", () => {
         false,
       );
     }
+  });
+
+  it("takes an optional infantry or vehicles category on set-rally (#544)", () => {
+    const set = sample("set-rally");
+    for (const category of ["infantry", "vehicles"])
+      expect(commandShapeOk(state, { ...set, category })).toBe(true);
+    for (const category of ["ships", null, 1])
+      expect(commandShapeOk(state, { ...set, category })).toBe(false);
+    expect(
+      commandShapeOk(state, { ...sample("clear-rally"), category: "air" }),
+    ).toBe(false);
   });
 
   it("checks points against the battlefield, as the engine does", () => {
