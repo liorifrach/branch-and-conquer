@@ -235,6 +235,12 @@ export interface UnitDefinition {
   setupTicks?: number;
   /** Armor class that scales incoming shots. */
   armor: ArmorClass;
+  /**
+   * Directional armor (#633): percentages of a direct shot's damage taken
+   * from the front, the sides and the rear of the unit's chassis, applied
+   * with the weapon-versus-armor percentage and rounded once.
+   */
+  directionalArmor?: { front: number; side: number; rear: number };
 }
 
 export interface QueuedOrder {
