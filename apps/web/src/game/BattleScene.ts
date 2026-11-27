@@ -30,6 +30,7 @@ import { BUILD_INFO } from "../build-info";
 import { ReplayPlayback } from "../replay/playback";
 import { matchRecorder } from "../replay/record";
 import { WORLD_TO_SCREEN } from "../rendering/metrics";
+import { resetEventFeedDisclosure } from "../ui/event-feed-panel";
 import type { BattlefieldId, Point } from "@bac/shared";
 export class BattleScene extends Phaser.Scene {
   private markReady!: () => void;
@@ -321,6 +322,7 @@ export class BattleScene extends Phaser.Scene {
     view.patrolMode = false;
     this.audio.reset();
     this.loop.reset(this.mode === "tutorial" ? new Tutorial(view.state) : null);
+    resetEventFeedDisclosure();
     resetDiagnostics();
     this.controls.reset();
     this.battlefieldRenderer.reset();

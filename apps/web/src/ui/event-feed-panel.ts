@@ -14,6 +14,10 @@ export function eventFeedSection(): string {
   </section><section id="event-history" class="event-history" aria-label="Event history" hidden><details id="event-history-details"><summary>Event history</summary><label for="event-history-filter">Show</label> <select id="event-history-filter"><option value="all">All</option><option value="combat">Combat</option><option value="economy">Economy</option><option value="production">Production</option></select><p id="event-history-empty" hidden>No events in this category.</p><ol id="event-history-list" class="event-feed-list"></ol></details></section>`;
 }
 
+export function resetEventFeedDisclosure(): void {
+  $<HTMLDetailsElement>("event-feed-details").open = true;
+}
+
 let shown = "";
 let historyShown = "";
 

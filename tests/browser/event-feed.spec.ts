@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { exploreBattlefield } from "./fog";
+import { restartFromPause, resumeMatch } from "./match-controls";
 import {
   HARVEST_AMOUNT,
   HARVEST_CAPACITY,
@@ -76,26 +77,62 @@ async function killEnemySentinel(page: Page, id: number): Promise<void> {
   }, id);
 }
 
-test("the live Events feed collapses by pointer and reopens by keyboard", async ({
+test("the live Events feed keeps its choice until a new match starts", async ({
   page,
 }, info) => {
   await start(page);
-  await page.locator("#produce-soldier").click();
-  await page.getByRole("button", { name: /^Pause/ }).click();
-  await advance(page, 120);
+  const train = async (kind: string, ticks: number) => {
+    await page.locator(`#produce-${kind}`).click();
+    await page.getByRole("button", { name: /^Pause/ }).click();
+    await advance(page, ticks);
+  };
+  await train("soldier", 120);
 
   const summary = page.locator("#event-feed-heading");
   const list = page.locator("#event-feed-list");
-  const event = list.locator('button[data-kind="unit-produced"]');
-  await expect(event).toBeVisible();
+  const events = list.locator('button[data-kind="unit-produced"]');
+  const sentinel = events.getByText("Sentinel produced", { exact: true });
+  await expect(sentinel).toBeVisible();
   await summary.click();
   await expect(summary).toBeVisible();
   await expect(list).toBeHidden();
   await page.screenshot({ path: info.outputPath("events-collapsed.png") });
 
+  await resumeMatch(page);
+  await train("shielded-sentinel", 180);
+  const shielded = events.getByText("Shielded Sentinel produced", {
+    exact: true,
+  });
+  await expect(shielded).toHaveCount(1);
+  await expect(shielded).toBeHidden();
   await summary.press("Space");
-  await expect(event).toBeVisible();
+  await expect(shielded).toBeVisible();
   await expect(page.getByRole("button", { name: /^Resume/ })).toBeVisible();
+
+  await summary.click();
+  await restartFromPause(page);
+  await expect(page.locator("#paused-banner")).toBeHidden();
+  await train("soldier", 120);
+  await expect(shielded).toHaveCount(0);
+  await expect(sentinel).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("events-expanded-after-restart.png"),
+  });
+  const before = await currentView(page);
+  const minimap = page.locator("#minimap");
+  const box = (await minimap.boundingBox())!;
+  await minimap.click({
+    position: { x: box.width * 0.85, y: box.height * 0.4 },
+  });
+  await expect
+    .poll(async () => (await currentView(page)).x, WAIT)
+    .toBeGreaterThan(before.x + 1000);
+  const away = await currentView(page);
+  await sentinel.click();
+  await expect(page.locator("#message")).toHaveText(HINT);
+  await expect
+    .poll(async () => (await currentView(page)).x, WAIT)
+    .toBeLessThan(away.x - 1000);
 });
 
 test("a research line appears on the exact tick, and clicking it jumps the camera to the headquarters", async ({
