@@ -29,6 +29,7 @@ export type EntityKind =
   | "storm-beacon"
   | "uav"
   | "troop-transport"
+  | "observation-tower"
   | "crystal-extractor";
 
 /** Stationary kinds that occupy tiles and block movement. */
@@ -42,6 +43,7 @@ export type BuildingKind =
   | "tunnel-entrance"
   | "refinery"
   | "storm-beacon"
+  | "observation-tower"
   | "crystal-extractor";
 
 /** Mobile kinds produced at a headquarters or a port (see `producer`). */
@@ -52,6 +54,12 @@ export type ConstructibleKind = Exclude<
   BuildingKind,
   "headquarters" | "tunnel-entrance"
 >;
+
+/**
+ * A production category with its own optional rally point (#544). Units
+ * outside both categories always use the headquarters' default rally.
+ */
+export type RallyCategory = "infantry" | "vehicles";
 
 /** The layer an entity occupies. Ground is the default. */
 export type Layer = "ground" | "air";
@@ -137,6 +145,12 @@ export interface UnitDefinition {
    * may set it.
    */
   transport?: { capacity: number };
+  /**
+   * A building's sight while under construction (#351), when it differs
+   * from `vision`: the Observation Tower sees its wide circle only once
+   * finished.
+   */
+  constructionVision?: number;
   /**
    * A stationary extractor (#350): once built it takes `amount` crystals
    * every `intervalTicks` from the crystal field it claimed, which lies
@@ -319,6 +333,11 @@ export interface Entity extends Point {
   harvestProgress: number;
   queue: Production[];
   rally: Point;
+  /**
+   * Per-category rally points (#544) that override `rally` for the units of
+   * that category. Present only on a headquarters with at least one set.
+   */
+  rallyOverrides?: Partial<Record<RallyCategory, Point>>;
   /** Construction ticks left; a building is inactive until this reaches 0. */
   construction: number;
   /**
