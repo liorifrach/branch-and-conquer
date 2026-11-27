@@ -46,6 +46,7 @@ import { bindControlHint } from "./control-hint";
 import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
 import { bindStormButton } from "./storm-status";
+import { toggleSmoke } from "../input/smoke";
 import { bindScanButton } from "./scan-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
 import { selectIdleCombatUnits } from "../input/selection";
@@ -112,6 +113,7 @@ export function bindControls(battle: BattleScene): void {
   $("dig-trench").addEventListener("click", () => toggleTrench("dig"));
   $("fill-trench").addEventListener("click", () => toggleTrench("fill"));
   $("airstrike").addEventListener("click", () => toggleAirstrike());
+  $("smoke-screen").addEventListener("click", toggleSmoke);
   $("scattered-airstrike").addEventListener("click", () =>
     toggleAirstrike(true),
   );
