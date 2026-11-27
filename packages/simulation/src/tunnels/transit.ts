@@ -243,7 +243,7 @@ export function updateTunnelUnit(
     if (e.weapon!.nextAttack <= state.tick) {
       // Firing gives a camouflaged unit away, inside a tunnel too (#321).
       reveal(e);
-      applyDamage(target, shotDamage(state, e, target), observer);
+      applyDamage(target, shotDamage(state, e, target, true), observer);
       e.weapon!.nextAttack = state.tick + def.weapon!.cooldown;
       event(state, "shot", e, target);
       releaseHealPulse(state, e);

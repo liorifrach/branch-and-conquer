@@ -204,7 +204,7 @@ export function fireShot(
         state,
         attacker,
         target,
-        shotDamage(state, attacker, target),
+        shotDamage(state, attacker, target, true),
       ),
       observer,
     );
