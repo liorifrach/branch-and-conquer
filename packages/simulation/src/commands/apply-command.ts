@@ -1,3 +1,4 @@
+import { applyAmbush } from "../systems/ambush";
 import { availableInMode } from "@bac/content";
 import { applyGarrisonEntry, exitGarrison } from "../garrisons/entry";
 import { applyGarrisonAttack } from "../garrisons/combat";
@@ -17,7 +18,7 @@ import { producerOf, queuedUnits } from "./producers";
 import { setOrder } from "../orders";
 import { applyMoveOrders } from "./move-orders";
 import { applyPatrol } from "./patrol";
-import { applyRally } from "./rally";
+import { applyClearRally, applyRally } from "./rally";
 import { productionRefund } from "../systems/production";
 import { placeMine } from "../systems/mines";
 import { digTrench, fillTrench } from "../systems/trenches";
@@ -51,6 +52,8 @@ import {
 } from "../systems/cable-car";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
+  if (command.type === "set-ambush" || command.type === "cancel-ambush")
+    return applyAmbush(state, command);
   if (command.type === "enter-garrison")
     return applyGarrisonEntry(state, command);
   if (command.type === "attack-garrison")
@@ -79,6 +82,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "scan") return startScan(state, command);
   if (command.type === "base-blast") return startBaseBlast(state, command);
   if (command.type === "set-rally") return applyRally(state, command);
+  if (command.type === "clear-rally") return applyClearRally(state, command);
   if (command.type === "build") return placeBuilding(state, command);
   if (command.type === "cancel-build") return cancelBuilding(state, command);
   if (command.type === "repair") return startRepair(state, command);

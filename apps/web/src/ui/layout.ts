@@ -1,3 +1,4 @@
+import { ambushButtons } from "./ambush-panel";
 import { helpDialog } from "./help-dialog";
 import { MINE_COST, TRENCH_COST } from "@bac/content";
 import { controlGroupBar } from "./ControlGroupPanel";
@@ -81,7 +82,7 @@ export function mountLayout(root: HTMLElement): void {
         ${damageStat()}
         ${classesStat()}
         <p id="selection-ability" class="selection-ability" hidden></p>
-        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="hold-position" aria-pressed="false" title="Hold position (Shift+X): stay anchored and fire only at enemies in range."><span>⚓ Hold</span> <kbd>⇧X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="fill-trench" aria-pressed="false" hidden>Fill trench</button>${buildingSelectionButtons()}${stormButton()}${returnCargoButton()}${rearmButton()}${unloadButton()}${clearObstacleButton()}${unitUpgradeButtons()}${sellButton()}</div>
+        <div class="order-actions"><button id="attack-move">Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop">Stop <kbd>X</kbd></button><button id="hold-position" aria-pressed="false" title="Hold position (Shift+X): stay anchored and fire only at enemies in range."><span>⚓ Hold</span> <kbd>⇧X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="fill-trench" aria-pressed="false" hidden>Fill trench</button>${buildingSelectionButtons()}${stormButton()}${returnCargoButton()}${rearmButton()}${unloadButton()}${clearObstacleButton()}${unitUpgradeButtons()}${sellButton()}${ambushButtons()}</div><p id="ambush-status" class="ambush-status" role="status" hidden></p>
       </section>
       <section class="production-panel">
         ${tunnelMarkup()}

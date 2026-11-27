@@ -5,6 +5,7 @@ import { applyCommand } from "./commands/apply-command";
 import { fireGarrisons } from "./garrisons/combat";
 import { isProducer } from "./commands/producers";
 import { resolveFortification } from "./systems/fortification";
+import { resolveAmbushes } from "./systems/ambush";
 import { production } from "./systems/production";
 import { updateUnit } from "./systems/units";
 import { resolveOutcome } from "./systems/outcome";
@@ -53,6 +54,7 @@ export function step(
   resolveDrones(state, observer);
   // Recon drones fly before units act too, for the same reason.
   resolveRecons(state);
+  resolveAmbushes(state);
   const passages = passageActions(state);
   for (const entity of state.entities)
     if (

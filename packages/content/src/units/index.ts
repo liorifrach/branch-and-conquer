@@ -18,6 +18,7 @@ import { turretDefinition } from "./turret";
 import { sniperTowerDefinition } from "./sniper-tower";
 import { wallDefinition } from "./wall";
 import { refineryDefinition } from "./refinery";
+import { observationTowerDefinition } from "./observation-tower";
 import { crystalExtractorDefinition } from "./crystal-extractor";
 import { medicDefinition } from "./medic";
 import { stormBeaconDefinition } from "./storm-beacon";
@@ -28,6 +29,7 @@ import { antiTankDroneDefinition } from "./anti-tank-drone";
 import { ironDomeDefinition } from "./iron-dome";
 import { uavDefinition } from "./uav";
 import { troopTransportDefinition } from "./troop-transport";
+import { attackDogDefinition } from "./attack-dog";
 import { rpgSoldierDefinition } from "./rpg-soldier";
 import { grenadierDefinition } from "./grenadier";
 import { flakTruckDefinition } from "./flak-truck";
@@ -60,6 +62,8 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   "flak-truck": flakTruckDefinition,
   port: portDefinition,
   gunboat: gunboatDefinition,
+  "attack-dog": attackDogDefinition,
+  "observation-tower": observationTowerDefinition,
   "crystal-extractor": crystalExtractorDefinition,
 };
 

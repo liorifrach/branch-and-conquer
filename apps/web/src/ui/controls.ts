@@ -1,6 +1,7 @@
 import type { BattleScene } from "../game/BattleScene";
 import { UNIT_KINDS } from "@bac/content";
 import { view, issue, togglePause } from "../game/session";
+import { bindAmbushButtons } from "./ambush-panel";
 import {
   cancelAirstrike,
   confirmScatteredAirstrike,
@@ -33,6 +34,7 @@ import { bindProductionDetail } from "./production-detail";
 import { bindReturnCargoButton } from "./return-cargo-button";
 import { bindRearmButton } from "./rearm-button";
 import { bindUnloadButton } from "./unload-button";
+import { bindCategoryRallyButtons } from "./category-rally-buttons";
 import { bindCamouflageButton } from "./camouflage-button";
 import { bindClearObstacleButton } from "./clear-obstacle-button";
 import { bindResultInspection } from "./result-screen";
@@ -133,9 +135,11 @@ export function bindControls(battle: BattleScene): void {
   bindReturnCargoButton();
   bindRearmButton();
   bindUnloadButton();
+  bindCategoryRallyButtons();
   bindCamouflageButton();
   bindBaseBlastButton();
   bindClearObstacleButton();
+  bindAmbushButtons();
   $("attack-move").addEventListener("click", toggleAttackMove);
   $("patrol").addEventListener("click", togglePatrol);
   bindProductionGroups();
