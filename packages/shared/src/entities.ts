@@ -303,6 +303,8 @@ export interface PassageMove {
 }
 
 export interface Entity extends Point {
+  /** The one-time Fortification health increase has been applied. */
+  fortificationApplied?: true;
   /** Private one-shot squad trigger. Absent means ordinary combat. */
   ambush?: { id: number; center: Point };
   /** Absent on the surface; serializable underground position and destination. */

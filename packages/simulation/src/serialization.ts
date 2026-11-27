@@ -37,6 +37,7 @@ import {
   TRENCH_LIMIT,
 } from "@bac/content";
 import { restoreTunnels } from "./tunnels/snapshots";
+import { restoreFortification } from "./systems/fortification";
 import { restoreResearch } from "./research";
 import { restoreUnitUpgrades } from "./commands/unit-upgrade";
 import { restoreCableCar } from "./systems/cable-car";
@@ -674,6 +675,7 @@ export function restore(snapshot: string): GameState {
     throw new Error("Invalid explored tiles");
   restoreTerritory(state, tiles);
   restoreResearch(state);
+  restoreFortification(state);
   restoreUnitUpgrades(state);
   restoreBaseBlasts(state);
   restoreDrones(state);
