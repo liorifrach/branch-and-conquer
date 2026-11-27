@@ -32,6 +32,7 @@ import { baseBlastAvailability } from "../systems/base-blast";
 import { droneAvailability, droneTargetExplored } from "../systems/drones";
 import { reconAvailability, validRoute } from "../systems/recon";
 import { escortTarget } from "../entities";
+import { LABORATORY_COMMANDS } from "../laboratory";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
@@ -132,6 +133,14 @@ export function validateCommand(
     return { ok: false, reason: "Invalid player or command tick." };
   if (state.commands.length >= 512)
     return { ok: false, reason: "Command queue is full." };
+  if (
+    state.mode === "laboratory" &&
+    !LABORATORY_COMMANDS.has(c.type as GameCommand["type"])
+  )
+    return {
+      ok: false,
+      reason: "The combat laboratory only takes movement and attack orders.",
+    };
   if (c.type === "build-tunnel")
     return tunnelQuote(state, c.playerId, c.start, c.end);
   if (c.type === "enter-tunnel")
