@@ -226,4 +226,11 @@ describe("spending against the range combat really gives (#600)", () => {
       }
     },
   );
+
+  it("keeps its charge for a Sentinel still reloading from a shot", () => {
+    const owner = 1;
+    const { state, attackers } = approach(owner);
+    for (const unit of attackers) unit.weapon!.nextAttack = state.tick + 5;
+    expect(spend(state, owner)).toEqual([]);
+  });
 });

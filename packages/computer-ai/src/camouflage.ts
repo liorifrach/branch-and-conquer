@@ -210,7 +210,9 @@ export function planCamouflageSpending(
       !isSentinel(unit) ||
       unit.health <= 0 ||
       isCamouflaged(seen, unit) ||
-      (unit.order.type !== "attack-move" && unit.order.type !== "attack")
+      (unit.order.type !== "attack-move" && unit.order.type !== "attack") ||
+      // Still reloading from a shot: it is already in the fight.
+      (unit.weapon?.nextAttack ?? 0) > seen.tick
     )
       continue;
     const range = DEFINITIONS[unit.kind].weapon?.range ?? 0;
