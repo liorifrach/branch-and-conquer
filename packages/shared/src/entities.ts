@@ -31,7 +31,8 @@ export type EntityKind =
   | "troop-transport"
   | "attack-dog"
   | "observation-tower"
-  | "crystal-extractor";
+  | "crystal-extractor"
+  | "engineer";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind =
@@ -111,7 +112,8 @@ export interface UnitDefinition {
     | "clear"
     | "intercept"
     | "transport"
-    | "extract";
+    | "extract"
+    | "capture";
   health: number;
   cost: number;
   buildTicks: number;

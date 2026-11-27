@@ -13,6 +13,7 @@ import { updateBulldozer } from "./clearing";
 import { updateUav } from "./uav";
 import { updateTransport } from "./transport";
 import { updateExtractor } from "./extraction";
+import { updateEngineer } from "./engineering";
 import { approachTransport } from "./passengers";
 import { approachGarrison } from "../garrisons/entry";
 function updateHarvester(
@@ -59,6 +60,7 @@ const behaviors: Record<
   intercept: updateInterceptor,
   transport: updateTransport,
   extract: updateExtractor,
+  capture: updateEngineer,
 };
 export function updateUnit(
   state: GameState,

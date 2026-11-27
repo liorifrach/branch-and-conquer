@@ -73,6 +73,7 @@ export function validateDefinitions(
         "intercept",
         "transport",
         "extract",
+        "capture",
       ].includes(definition.behavior)
     )
       throw new Error(`Invalid ${kind} definition`);
@@ -175,6 +176,15 @@ export function validateDefinitions(
         !(definition.targets ?? layers).includes("air"))
     )
       throw new Error(`Invalid ${kind}.reachesHighAltitude`);
+    // The Engineer (#142): only an unarmed unit captures buildings.
+    if (
+      definition.behavior === "capture" &&
+      (definition.category !== "unit" ||
+        weapon ||
+        definition.layer === "air" ||
+        definition.movement === undefined)
+    )
+      throw new Error(`Invalid ${kind}.behavior`);
     // The Troop Transport's rules (#392): only a transport carries, and its
     // capacity is a positive whole count. It never fights.
     if (

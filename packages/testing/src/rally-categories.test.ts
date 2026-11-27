@@ -15,6 +15,8 @@ describe("rally categories (#544)", () => {
       "machine-gunner": "infantry",
       // Not infantry for combat, but it gathers with the foot soldiers (#423).
       "attack-dog": "infantry",
+      // Infantry, so it gathers with the foot soldiers (#142).
+      engineer: "infantry",
       tank: "vehicles",
       artillery: "vehicles",
       "flak-truck": "vehicles",
