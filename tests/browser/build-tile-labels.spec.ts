@@ -9,11 +9,16 @@ import {
 // the build time was too small to read. The tab already says what the tiles
 // do, so each tile shows only the building's name, keeps clear space inside
 // its own tile, and uses a readable cost and time size, at both desktop sizes.
+// This covers the screen with nothing selected; with the headquarters selected
+// the full-width tunnel button still takes height above the tabs (follow-up).
 
 /** Clear space each title keeps from its tile's left and right edges. */
 const MIN_SIDE_CLEARANCE = 8;
 /** Smallest readable size for the cost and time footer. */
 const MIN_META_FONT_PX = 11;
+/** Buildings-tab tiles only: the tunnel button shares `.build-button`. */
+const TILES =
+  "#production-group-body-buildings .build-button:not([hidden]):not(#build-tunnel)";
 
 test("build tiles keep titles apart and cost/time readable (#663)", async ({
   page,
@@ -23,42 +28,48 @@ test("build tiles keep titles apart and cost/time readable (#663)", async ({
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
   await page.locator("#production-group-toggle-buildings").click();
   await expect(page.locator("#build-iron-dome")).toBeVisible();
+  // A visible minimap alert takes sidebar height of its own and squeezes the
+  // panel; that is a separate layout problem, so it must not hide in this check.
+  for (const alert of ["#supply-alert", "#attack-alert", "#base-blast-alert"])
+    await expect(page.locator(alert), alert).toBeEmpty();
 
-  const tiles = await page.evaluate(() =>
-    [
-      ...document.querySelectorAll<HTMLElement>(".build-button:not([hidden])"),
-    ].map((button) => {
-      const box = (r: DOMRect) => ({
-        left: r.left,
-        right: r.right,
-        top: r.top,
-        bottom: r.bottom,
-      });
-      const title = button.querySelector("strong")!;
-      // Measure the painted name: the last text node, not hidden helpers.
-      const name = [...title.childNodes].filter(
-        (node) => node.nodeType === Node.TEXT_NODE,
-      );
-      const range = document.createRange();
-      range.selectNodeContents(name[name.length - 1]!);
-      const lineHeight = parseFloat(getComputedStyle(title).lineHeight);
-      const cost = button.querySelector<HTMLElement>(".unit-cost")!;
-      const time = button.querySelector<HTMLElement>(".unit-time")!;
-      return {
-        id: button.id,
-        visible: name[name.length - 1]!.textContent,
-        // The verb is hidden from sight only; it stays in the accessible name.
-        spoken: title.textContent,
-        tile: box(button.getBoundingClientRect()),
-        text: box(range.getBoundingClientRect()),
-        lines: Math.round(range.getBoundingClientRect().height / lineHeight),
-        meta: box(button.querySelector(".unit-meta")!.getBoundingClientRect()),
-        cost: box(cost.getBoundingClientRect()),
-        time: box(time.getBoundingClientRect()),
-        costPx: parseFloat(getComputedStyle(cost).fontSize),
-        timePx: parseFloat(getComputedStyle(time).fontSize),
-      };
-    }),
+  const tiles = await page.evaluate(
+    (selector) =>
+      [...document.querySelectorAll<HTMLElement>(selector)].map((button) => {
+        const box = (r: DOMRect) => ({
+          left: r.left,
+          right: r.right,
+          top: r.top,
+          bottom: r.bottom,
+        });
+        const title = button.querySelector("strong")!;
+        // Measure the painted name: the last text node, not hidden helpers.
+        const name = [...title.childNodes].filter(
+          (node) => node.nodeType === Node.TEXT_NODE,
+        );
+        const range = document.createRange();
+        range.selectNodeContents(name[name.length - 1]!);
+        const lineHeight = parseFloat(getComputedStyle(title).lineHeight);
+        const cost = button.querySelector<HTMLElement>(".unit-cost")!;
+        const time = button.querySelector<HTMLElement>(".unit-time")!;
+        return {
+          id: button.id,
+          visible: name[name.length - 1]!.textContent,
+          // The verb is hidden from sight only; it stays in the accessible name.
+          spoken: title.textContent,
+          tile: box(button.getBoundingClientRect()),
+          text: box(range.getBoundingClientRect()),
+          lines: Math.round(range.getBoundingClientRect().height / lineHeight),
+          meta: box(
+            button.querySelector(".unit-meta")!.getBoundingClientRect(),
+          ),
+          cost: box(cost.getBoundingClientRect()),
+          time: box(time.getBoundingClientRect()),
+          costPx: parseFloat(getComputedStyle(cost).fontSize),
+          timePx: parseFloat(getComputedStyle(time).fontSize),
+        };
+      }),
+    TILES,
   );
   expect(tiles.map((t) => t.id)).toContain("build-iron-dome");
   expect(tiles.map((t) => t.id)).toContain("build-refinery");
