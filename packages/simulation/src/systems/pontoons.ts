@@ -1,4 +1,5 @@
 import {
+  DAMAGE_PERCENT,
   DEFINITIONS,
   MAX_ACTIVE_PONTOONS_PER_PLAYER,
   MAX_PONTOON_SPAN_TILES,
@@ -7,6 +8,7 @@ import {
   PONTOON_HEALTH,
   PONTOON_WORK_RANGE,
   TERRAIN_WATER,
+  domainOf,
   terrainPassable,
   tileCenter,
 } from "@bac/content";
@@ -21,6 +23,7 @@ import {
   type PontoonBridge,
   type PontoonTile,
 } from "@bac/shared";
+import { applyDamage, type DamageObserver } from "../entities";
 import { isUnit, structureAt, tileOf } from "../buildings/occupancy";
 import { availableCredits } from "../commands/available-credits";
 import { event } from "../events";
@@ -28,6 +31,7 @@ import { distance } from "../geometry";
 import { garrisonAt } from "../garrisons/state";
 import { pointExplored } from "../observation";
 import { advanceMoveOrder, setOrder } from "../orders";
+import { isAirborne } from "../targeting";
 import { move, moveIntoArea } from "./movement";
 import { hasTrench } from "./trenches";
 import { tileElevation } from "../topography";
@@ -431,4 +435,114 @@ export function maintainPontoons(state: GameState): void {
       builder.order.type === "build-pontoon"
     );
   });
+}
+
+export function damagePontoon(
+  state: GameState,
+  pontoon: PontoonBridge,
+  amount: number,
+  observer?: DamageObserver,
+): void {
+  if (amount <= 0 || pontoon.health <= 0) return;
+  pontoon.health -= amount;
+  if (pontoon.health > 0) return;
+  pontoon.health = 0;
+  // Any non-flying ground unit currently on the collapsed span sinks.
+  for (const unit of state.entities) {
+    if (
+      unit.health <= 0 ||
+      unit.tunnel ||
+      isAirborne(unit) ||
+      domainOf(unit.kind) !== "ground" ||
+      !isUnit(unit)
+    )
+      continue;
+    const t = tileOf(unit);
+    if (
+      pontoon.tiles.some((pt) => pt.tileX === t.tileX && pt.tileY === t.tileY)
+    ) {
+      applyDamage(unit, unit.health, observer);
+    }
+  }
+  state.pontoons = (state.pontoons ?? []).filter((p) => p.id !== pontoon.id);
+  state.pontoonVersion = (state.pontoonVersion ?? 0) + 1;
+  const mid = pontoon.tiles[Math.floor(pontoon.tiles.length / 2)]!;
+  const center = tileCenter(mid.tileX, mid.tileY);
+  state.events.push({
+    tick: state.tick,
+    type: "pontoon-destroyed",
+    entityId: pontoon.id,
+    owner: pontoon.owner,
+    from: center,
+    to: center,
+  });
+}
+
+export function damagePontoonsOnTile(
+  state: GameState,
+  tileX: number,
+  tileY: number,
+  amount: number,
+  observer?: DamageObserver,
+): void {
+  const match = state.pontoons?.find((p) =>
+    p.tiles.some((t) => t.tileX === tileX && t.tileY === tileY),
+  );
+  if (match) damagePontoon(state, match, amount, observer);
+}
+
+export function nearestEnemyPontoon(
+  state: Readonly<GameState>,
+  entity: Readonly<Entity>,
+  range: number,
+): { pontoon: PontoonBridge; point: Point } | undefined {
+  if (!state.pontoons?.length) return undefined;
+  let best: { pontoon: PontoonBridge; point: Point; dist: number } | undefined;
+  for (const pontoon of state.pontoons) {
+    if (pontoon.owner === entity.owner || pontoon.health <= 0) continue;
+    for (const tile of pontoon.tiles) {
+      const point = tileCenter(tile.tileX, tile.tileY);
+      if (!pointExplored(state, entity.owner, point)) continue;
+      const dist = distance(entity, point);
+      if (dist > range + TILE / 2) continue;
+      if (
+        !best ||
+        dist < best.dist ||
+        (dist === best.dist && pontoon.id < best.pontoon.id)
+      ) {
+        best = { pontoon, point, dist };
+      }
+    }
+  }
+  return best ? { pontoon: best.pontoon, point: best.point } : undefined;
+}
+
+export function attackPontoon(
+  state: GameState,
+  entity: Entity,
+  target: { pontoon: PontoonBridge; point: Point },
+  observer?: DamageObserver,
+): boolean {
+  const weapon = DEFINITIONS[entity.kind].weapon;
+  const reload = entity.weapon;
+  if (!weapon || !reload) return false;
+  entity.facing = Math.atan2(
+    target.point.y - entity.y,
+    target.point.x - entity.x,
+  );
+  if (reload.nextAttack <= state.tick) {
+    const mult = DAMAGE_PERCENT[weapon.class].structure;
+    const dmg = Math.max(1, Math.round((weapon.damage * mult) / 100));
+    damagePontoon(state, target.pontoon, dmg, observer);
+    reload.nextAttack = state.tick + weapon.cooldown;
+    state.events.push({
+      tick: state.tick,
+      type: "shot",
+      entityId: entity.id,
+      owner: entity.owner,
+      from: { x: entity.x, y: entity.y },
+      to: target.point,
+    });
+  }
+  return true;
 }
