@@ -40,6 +40,7 @@ import { findHomeThreat, planHardCombatOrders } from "./raids";
 import { assessEnemyTurtle } from "./siege";
 import { planBuildingRepairs, planTurretBuild } from "./turrets";
 import { planMines } from "./mines";
+import { planCamouflageGathering, planCamouflageSpending } from "./camouflage";
 import { tunnelAssault } from "./tunnel-routes";
 
 export { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
@@ -662,6 +663,26 @@ export class SkirmishOpponent implements OpponentStrategy {
     result.push(...minePlan.commands);
     // Anything that spends after the mines sees what they left.
     surplus = minePlan.creditsLeft;
+
+    // Camouflage (#600): a charge for attackers about to meet the enemy,
+    // and one idle Sentinel no other plan has ordered gathering more.
+    if (profile.useCamouflage) {
+      result.push(...planCamouflageSpending(seen, playerId, fighters));
+      for (const command of minePlan.commands)
+        if ("entityIds" in command)
+          for (const id of command.entityIds) busy.add(id);
+        else if (command.type === "place-mine") busy.add(command.sentinelId);
+      result.push(
+        ...planCamouflageGathering(
+          seen,
+          playerId,
+          hq,
+          fighters,
+          busy,
+          Boolean(threat),
+        ),
+      );
+    }
 
     const spreadHarvesters =
       profile.targetHarvesters > 2 || profile.antiTurtleHarvesters > 2;
