@@ -20,6 +20,11 @@ export function activateProductionTab(
     toggle.setAttribute("aria-expanded", String(isTarget));
     if (bodyId) $(bodyId).hidden = !isTarget;
   }
+  const activeTab = document.getElementById("production-active-tab");
+  const tabLabel = activeToggle
+    .querySelector(".production-group-label")
+    ?.textContent?.trim();
+  if (activeTab && tabLabel) activeTab.textContent = tabLabel;
   // #558: switching away from the Buildings tab hides the active Build button,
   // so cancel armed building placement just as Escape would.
   if (

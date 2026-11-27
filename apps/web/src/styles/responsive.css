@@ -42,7 +42,12 @@
     margin-bottom: 8px;
   }
   .production-group-toggle {
-    height: 36px;
+    height: 42px;
+  }
+  .production-group-icon,
+  .production-group-icon svg {
+    width: 20px;
+    height: 20px;
   }
   .production-group-grid {
     max-height: none;
@@ -199,8 +204,8 @@
     gap: 3px;
   }
   .production-group-toggle {
-    height: 25px;
-    padding: 2px 4px;
+    height: 40px;
+    padding: 3px 4px;
     font-size: 9.5px;
   }
   .production-group-grid {
