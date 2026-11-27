@@ -79,7 +79,7 @@ describe("the Observation Tower's early warning (#351)", () => {
     const reach =
       (DEFINITIONS["observation-tower"].vision -
         DEFINITIONS.headquarters.vision) /
-      DEFINITIONS.soldier.speed;
+      DEFINITIONS.soldier.movement!.speed;
     expect(seconds).toBeGreaterThan(5);
     expect(seconds).toBeLessThan(reach + 10);
   });
