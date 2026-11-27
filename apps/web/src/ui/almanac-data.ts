@@ -65,6 +65,10 @@ export interface AlmanacEntry {
  * contributors adding a kind should add a role sentence here.
  */
 const ROLES: Partial<Record<EntityKind, string>> = {
+  "jet-ski":
+    "A fast, affordable naval scout and raider. Its Sentinel fires a rifle at ships and shore targets, but its light hull cannot trade shots with a Gunboat. Built only at a Port in Naval Warfare.",
+  warship:
+    "Your heavy naval assault ship. Costs more than the other boats and builds slowly, but heavy armor and a long-range cannon help it break coastal defenses. Escort it with faster ships. Built only at a Port in Naval Warfare.",
   soldier:
     "Your core ground fighter. Cheap and quick to build: mass them to attack, hold ground or escort Harvesters, and pair them with Flak Trucks against air raids.",
   tank: "Your heavy ground hitter. Costs over three times as much as a Sentinel and takes three times as long to build, but takes much more damage and lands far heavier shots: lead an assault with it or break a turret, and bring anti-air escort against flyers.",

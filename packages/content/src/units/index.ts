@@ -37,6 +37,8 @@ import { grenadierDefinition } from "./grenadier";
 import { flakTruckDefinition } from "./flak-truck";
 import { portDefinition } from "./port";
 import { gunboatDefinition } from "./gunboat";
+import { jetSkiDefinition } from "./jet-ski";
+import { warshipDefinition } from "./warship";
 export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   headquarters: headquartersDefinition,
   soldier: soldierDefinition,
@@ -65,6 +67,8 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   "flak-truck": flakTruckDefinition,
   port: portDefinition,
   gunboat: gunboatDefinition,
+  "jet-ski": jetSkiDefinition,
+  warship: warshipDefinition,
   "attack-dog": attackDogDefinition,
   "observation-tower": observationTowerDefinition,
   "crystal-extractor": crystalExtractorDefinition,
