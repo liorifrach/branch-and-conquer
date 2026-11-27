@@ -13,6 +13,7 @@ import {
 } from "@bac/content";
 import { escortTarget } from "../entities";
 import { producerOf, queuedUnits } from "./producers";
+import { hasScout } from "./scout-production";
 import { setOrder } from "../orders";
 import { applyMoveOrders } from "./move-orders";
 import { applyPatrol } from "./patrol";
@@ -108,6 +109,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       return;
     }
     if (!availableInMode(command.kind, state.mode)) return;
+    if (command.kind === "scout" && hasScout(state, command.playerId)) return;
     const def = DEFINITIONS[command.kind];
     if (producerKindOf(command.kind) !== hq.kind) return;
     const population = state.entities.filter(

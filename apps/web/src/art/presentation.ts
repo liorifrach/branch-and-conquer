@@ -2,6 +2,7 @@ import type { EntityKind } from "@bac/shared";
 import { drawTunnelEntrance } from "./units/tunnel-entrance";
 import { drawShieldedSentinel } from "./units/shielded-sentinel";
 import { drawSoldier } from "./units/soldier";
+import { drawScout } from "./units/scout";
 import { drawAircraft } from "./units/aircraft";
 import { drawUav } from "./units/uav";
 import { drawTroopTransport } from "./units/troop-transport";
@@ -119,6 +120,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 19,
     hitRadius: 500,
     symbol: "↗",
+  },
+  scout: {
+    draw: drawScout,
+    textureSize: 64,
+    displaySize: 48,
+    selectionRadius: 19,
+    hitRadius: 500,
+    symbol: "⌖",
   },
   tank: {
     draw: drawTank,

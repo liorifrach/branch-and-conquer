@@ -5,6 +5,7 @@ import type { CableCarStation } from "./state";
 export type EntityKind =
   | "headquarters"
   | "soldier"
+  | "scout"
   | "artillery"
   | "tank"
   | "anti-tank-drone"
