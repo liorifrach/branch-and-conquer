@@ -10,6 +10,7 @@ import {
   CONSTRUCTIBLE_KINDS,
   DEFINITIONS,
   hasWeapon,
+  TARGET_RULES,
   UNIT_KINDS,
 } from "@bac/content";
 import {
@@ -44,7 +45,12 @@ export const TUTORIAL_KINDS = {
   harvester: UNIT_KINDS.find((k) => DEFINITIONS[k].behavior === "harvest")!,
   unit: cheapest(
     UNIT_KINDS.filter(
-      (k) => DEFINITIONS[k].behavior === "combat" && hasWeapon(k),
+      (k) =>
+        DEFINITIONS[k].behavior === "combat" &&
+        hasWeapon(k) &&
+        // The lesson's attack needs a weapon that hits any enemy, so not a
+        // specialist such as the RPG Soldier or the Attack Dog (#423).
+        !TARGET_RULES[k],
     ),
   ),
   building: cheapest(

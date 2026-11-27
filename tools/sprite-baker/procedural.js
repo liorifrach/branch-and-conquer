@@ -1708,6 +1708,62 @@ export function buildCrystalExtractor() {
   return rig;
 }
 
+/**
+ * The Attack Dog (#423): a lean shepherd-like dog in mid-stride, brown with
+ * a darker saddle, and a harness in team paint. Built facing +Z like the
+ * other units, about a third of a tile long.
+ */
+export function buildAttackDog() {
+  const paint = material("Dog_Paint", 0x4a7d9a, { roughness: 0.5 });
+  const coat = material("Dog_Coat", 0x8a6a46, { roughness: 0.85 });
+  const saddle = material("Dog_Saddle", 0x3b2c20, { roughness: 0.85 });
+  const nose = material("Dog_Nose", 0x141414, { roughness: 0.4 });
+  const dog = new THREE.Group();
+  const add = (mesh, x = 0, y = 0, z = 0) => {
+    mesh.position.set(x, y, z);
+    dog.add(mesh);
+    return mesh;
+  };
+  const box = (w, h, d, mat, x, y, z) =>
+    add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat), x, y, z);
+  // Body: chest higher than the hips, with a dark saddle on the back.
+  const body = box(0.13, 0.11, 0.36, coat, 0, 0.2, 0);
+  body.rotation.x = -0.08;
+  box(0.135, 0.03, 0.22, saddle, 0, 0.26, -0.03);
+  // Harness in team paint around the chest.
+  box(0.145, 0.12, 0.05, paint, 0, 0.205, 0.09);
+  box(0.03, 0.02, 0.2, paint, 0, 0.27, 0.0);
+  // Neck and head, held high, with a long snout and upright ears.
+  const neck = box(0.08, 0.12, 0.08, coat, 0, 0.29, 0.17);
+  neck.rotation.x = 0.5;
+  box(0.1, 0.09, 0.11, coat, 0, 0.36, 0.22);
+  box(0.06, 0.05, 0.1, coat, 0, 0.34, 0.31);
+  box(0.03, 0.025, 0.02, nose, 0, 0.355, 0.36);
+  for (const side of [-1, 1]) {
+    const ear = add(
+      new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.07, 6), saddle),
+      side * 0.035,
+      0.43,
+      0.2,
+    );
+    ear.rotation.z = side * -0.2;
+  }
+  // Legs in mid-stride.
+  for (const [x, z, swing] of [
+    [-0.045, 0.12, 0.35],
+    [0.045, 0.12, -0.25],
+    [-0.045, -0.13, -0.3],
+    [0.045, -0.13, 0.3],
+  ]) {
+    const leg = box(0.035, 0.17, 0.04, coat, x, 0.09, z);
+    leg.rotation.x = swing;
+  }
+  // Tail, raised behind.
+  const tail = box(0.025, 0.025, 0.14, saddle, 0, 0.27, -0.22);
+  tail.rotation.x = 0.6;
+  return dog;
+}
+
 export const PROCEDURAL = {
   drone: buildDrone,
   artillery: buildArtillery,
@@ -1720,6 +1776,7 @@ export const PROCEDURAL = {
   "troop-transport": buildTroopTransport,
   "observation-tower": buildObservationTower,
   "crystal-extractor": buildCrystalExtractor,
+  "attack-dog": buildAttackDog,
   "pine-0": () => buildConifer(101, 1.38, 0.52),
   "pine-1": () => buildConifer(207, 1.24, 0.55),
   "pine-2": () => buildConifer(313, 1.48, 0.48),

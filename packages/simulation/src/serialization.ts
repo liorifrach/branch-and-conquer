@@ -42,6 +42,7 @@ import { restoreUnitUpgrades } from "./commands/unit-upgrade";
 import { restoreCableCar } from "./systems/cable-car";
 import { restoreTransports } from "./systems/passengers";
 import { restoreRallyOverrides } from "./commands/rally";
+import { restorePins } from "./systems/pin";
 import { restoreGarrisons } from "./garrisons/snapshots";
 import { garrisonOccupants } from "./garrisons/state";
 import { restoreExtractorClaims } from "./systems/extraction";
@@ -458,6 +459,12 @@ export function restore(snapshot: string): GameState {
     ...state.entities.flatMap((e) => e.passengers ?? []),
     ...garrisonOccupants(state),
   ];
+  restorePins(
+    state,
+    [...state.entities, ...passengers].filter(
+      (e) => e && typeof e === "object",
+    ),
+  );
   // Version 1 snapshots made before building placement lack construction state.
   for (const entity of [...state.entities, ...passengers]) {
     if (

@@ -41,6 +41,7 @@ const EXTRACTOR = DEFINITIONS["crystal-extractor"];
 const SNIPER = DEFINITIONS["sniper-tower"];
 const DOME = DEFINITIONS["iron-dome"];
 const UAV = DEFINITIONS.uav;
+const DOG = DEFINITIONS["attack-dog"];
 const TRANSPORT = DEFINITIONS["troop-transport"];
 const PORT = DEFINITIONS.port;
 const GUNBOAT = DEFINITIONS.gunboat;
@@ -64,6 +65,7 @@ export function helpDialog(): string {
       <dt>Double-click unit</dt><dd>Select all visible units of the same type</dd>
       <dt>Shift + select</dt><dd>Add or remove individual units (Shift-drag still adds units)</dd>
       <dt>Tank</dt><dd>A heavy armored unit. It costs more and takes longer to build than a Sentinel, but hits harder.</dd>
+      <dt>Attack Dog</dt><dd>Costs ${DOG.cost} credits. A fast, fragile dog that bites enemy infantry only. A bite pins the soldier for ${DOG.pin!.ticks / TICKS_PER_SECOND} seconds: it cannot move but keeps firing, shown by a red ring and a PINNED countdown above it. Then no dog can pin it again for ${DOG.pin!.immunityTicks / TICKS_PER_SECOND} seconds.</dd>
       <dt>Garrison a strongpoint</dt><dd>Verdant Divide has two abandoned military bunkers. Select up to ${GARRISON.capacity} Sentinels, click a strongpoint, then choose Garrison selected Sentinels. They fire from its windows and still count toward population. The ${GARRISON.health}-health shell absorbs outside hits, but collapse kills everyone inside. Select your strongpoint and Evacuate Sentinels before it falls; blocked exits keep those troops inside. Select armed troops, click an enemy strongpoint, then Attack strongpoint. Enemy occupant identities remain concealed. Ruins no longer block movement; strongpoints cannot be repaired or rebuilt.</dd>
       <dt>Dig trench</dt><dd>Select one Sentinel to dig a sandbagged trench on its tile or an open tile within 2 tiles for 60 credits (up to 8 per team). Friendly infantry can enter trenches for 35% damage reduction, while enemy units and vehicles are blocked and must route around. Select Fill trench and click an adjacent friendly trench to remove it and recover half its cost. Right click or Escape cancels targeting.</dd>
       <dt>Bulldozer + right click rock / C</dt><dd>Clear a loose rock into open ground over 3 seconds. Copper Spring cliffs are permanent.</dd>
