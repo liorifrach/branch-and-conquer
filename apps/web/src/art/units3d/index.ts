@@ -554,6 +554,16 @@ export const PORTRAIT_KINDS: readonly EntityKind[] = [
   "iron-dome",
   "refinery",
   "machine-gunner",
+  "scout",
+  "attack-dog",
+  "flak-truck",
+  "uav",
+  "troop-transport",
+  "wall",
+  "storm-beacon",
+  "observation-tower",
+  "crystal-extractor",
+  "engineer",
 ];
 
 export const PORTRAIT_SHEET = {
