@@ -9,6 +9,7 @@ import {
 } from "@bac/content";
 import {
   airstrikeAvailability,
+  canHoldPosition,
   entityElevation,
   hasVantageBonus,
   headquarters,
@@ -54,6 +55,8 @@ export class SelectionPanel {
   private statsKind?: Entity["kind"];
   constructor(private readonly scene: Phaser.Scene) {}
   update(selected: Entity[]): void {
+    const team = document.querySelector<HTMLElement>(".portrait-team");
+    if (team) team.textContent = "BLUE";
     const first = selected[0];
     $("selection-title").textContent =
       selected.length > 1
@@ -77,13 +80,20 @@ export class SelectionPanel {
     const patrolling = selected.filter(
       ({ order }) => order.type === "patrol",
     ).length;
+    const holding = selected.filter(
+      ({ order }) => order.type === "hold-position",
+    ).length;
     $("selection-description").textContent = first
       ? selected.length > 1
         ? selected.every((e) => e.tunnel)
           ? "Underground squad · fights en route and exits automatically"
-          : patrolling > 0
-            ? `${patrolling} of ${selected.length} units patrolling.`
-            : "Move together. Right click an enemy to engage."
+          : holding > 0 && holding === selected.length
+            ? `All ${selected.length} units holding position.`
+            : holding > 0
+              ? `${holding} of ${selected.length} units holding position.`
+              : patrolling > 0
+                ? `${patrolling} of ${selected.length} units patrolling.`
+                : "Move together. Right click an enemy to engage."
         : isEntrenched(view.state, first)
           ? `${describeOrder(first, view.state)} · Entrenched (−35% damage)`
           : firstTerrain
@@ -171,7 +181,10 @@ export class SelectionPanel {
       ? `${first.kind}-${first.owner}-${firstUpgrade ? "up" : "base"}`
       : "";
     if (!first) this.portraitKey = "";
-    else if (key !== this.portraitKey) {
+    else if (
+      key !== this.portraitKey ||
+      $("portrait").dataset.portrait === "garrison"
+    ) {
       const portrait = $<HTMLCanvasElement>("portrait");
       if (
         drawPortrait(
@@ -319,6 +332,33 @@ export class SelectionPanel {
       !selected.some((e) => !e.tunnel && isUnit(e)) ||
       view.paused ||
       !view.started;
+    const holdButton = $<HTMLButtonElement>("hold-position");
+    const holdEligible = selected.filter(canHoldPosition);
+    const holdingCombat = holdEligible.filter(
+      (e) => e.order.type === "hold-position",
+    ).length;
+    const allHolding =
+      holdEligible.length > 0 && holdingCombat === holdEligible.length;
+    const partialHolding =
+      holdingCombat > 0 && holdingCombat < holdEligible.length;
+    const onlyUavs =
+      holdEligible.length === 0 &&
+      selected.length > 0 &&
+      selected.every((e) => Boolean(e.uav));
+    holdButton.disabled =
+      !holdEligible.length ||
+      !view.started ||
+      view.paused ||
+      view.state.outcome !== "playing";
+    holdButton.title = onlyUavs
+      ? "UAVs circle their loiter point and cannot hold position."
+      : "Hold position (Shift+X): stay anchored and fire only at enemies in range (excludes UAVs and non-combat units).";
+    holdButton.setAttribute(
+      "aria-pressed",
+      allHolding ? "true" : partialHolding ? "mixed" : "false",
+    );
+    holdButton.classList.toggle("active", allHolding);
+    holdButton.classList.toggle("partial", partialHolding);
     $("attack-move").classList.toggle("active", view.attackMode);
     const patrol = $<HTMLButtonElement>("patrol");
     patrol.disabled =

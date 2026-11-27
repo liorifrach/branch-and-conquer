@@ -34,8 +34,10 @@ export {
 export {
   UNIT_KINDS,
   canAttack,
+  canMove,
   cargoCapacity,
   domainOf,
+  hasWeapon,
   isHarvester,
   isUnitKind,
   producerKindOf,
@@ -84,6 +86,8 @@ export * from "./upgrades";
 export * from "./unit-upgrades";
 export * from "./damage";
 export * from "./survival";
+export * from "./laboratory";
 export * from "./supply-drops";
 export * from "./openings";
 export * from "./territory";
+export * from "./garrisons";

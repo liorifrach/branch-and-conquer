@@ -54,8 +54,8 @@
     margin-top: 10px;
   }
   .queue {
-    flex: 1 0 88px;
-    min-height: 88px;
+    flex: 1 100 88px;
+    min-height: 48px;
     margin-top: 6px;
   }
   .minimap {
@@ -208,14 +208,15 @@
     padding: 3px;
   }
   .production-button {
-    height: 74px;
+    /* Two full rows of tiles fit the grid at 1366×768 (#663). */
+    height: 72px;
     gap: 0;
     padding: 0;
   }
   .production-button strong {
     font-size: 11px;
     min-height: 2.25em;
-    padding: 6px 2px 1px;
+    padding: 6px 6px 1px;
   }
   .unit-symbol {
     inset: 1px 1px 15px 1px;
@@ -236,8 +237,8 @@
     margin-top: 3px;
   }
   .queue {
-    flex: 1 0 54px;
-    min-height: 54px;
+    flex: 1 100 54px;
+    min-height: 48px;
     margin-top: 2px;
   }
   .queue-item {

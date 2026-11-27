@@ -32,6 +32,7 @@ import { planEnemyClick } from "./attack-orders";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
 import {
+  holdSelected,
   selectArmy,
   selectIdleCombatUnits,
   selectedUnits,
@@ -53,7 +54,7 @@ import {
   battlefieldShortcut,
   selectArmyShortcutAllowed,
 } from "./action-shortcuts";
-import { produceFromShortcut } from "./production";
+import { produceFromShortcut, resetProductionBatch } from "./production";
 import { cancelStorm, handleStormClick, targetingStorm } from "./storm";
 import { useCamouflage } from "../ui/camouflage-button";
 import { handleCableCarClick } from "./cable-car";
@@ -218,8 +219,13 @@ export class BattlefieldInput {
       if (view.state.outcome === "playing") toggleAttackMove();
     });
     this.scene.input.keyboard!.on("keydown-X", (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.repeat || !this.firstDelivery(event)) return;
-      stopSelected();
+      if (event.shiftKey) {
+        if (view.state.outcome === "playing") holdSelected();
+      } else {
+        stopSelected();
+      }
     });
     this.scene.input.keyboard!.on("keydown-H", (event: KeyboardEvent) => {
       // A second delivery of the same press would jump home again after B and
@@ -413,7 +419,8 @@ export class BattlefieldInput {
       clearingObstacle: targetingClearObstacle(),
     });
     if (!action || !this.keyGuard.acceptsPress(event)) return;
-    if (action.type === "produce") produceFromShortcut(action.kind);
+    if (action.type === "produce")
+      produceFromShortcut(action.kind, event.shiftKey);
     else if (action.type === "build") buildFromShortcut(action.kind);
     else if (action.type === "camouflage") useCamouflage();
     else if (action.type === "clear-obstacle") {
@@ -457,6 +464,7 @@ export class BattlefieldInput {
     cancelCategoryRally();
     cancelPlacement();
     cancelClearObstacle();
+    resetProductionBatch();
     this.stopMiddlePan();
     this.pointerStart = null;
     this.box = null;
@@ -623,6 +631,9 @@ export class BattlefieldInput {
     this.box = null;
     // Unexplored ground hides enemies, so a click there cannot pick one.
     const target = this.pickObservedAt(destination);
+    if (start.button === 0 && !view.attackMode && selectGarrisonAt(destination))
+      return;
+    if (start.button === 0) clearGarrisonSelection();
     if (start.button === 0 && !view.attackMode) {
       if (target?.owner === 0) {
         const now = performance.now();
@@ -821,3 +832,4 @@ export class BattlefieldInput {
     view.attackMode = false;
   }
 }
+import { selectGarrisonAt, clearGarrisonSelection } from "./garrison";

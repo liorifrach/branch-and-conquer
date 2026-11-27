@@ -184,7 +184,7 @@ export function firingPosition(
     (e) => e.owner !== playerId && e.health > 0,
   );
   if (!targets.length) return undefined;
-  const reach = DEFINITIONS.gunboat.range - RANGE_MARGIN;
+  const reach = DEFINITIONS.gunboat.weapon!.range - RANGE_MARGIN;
   const center = {
     x: ships.reduce((sum, e) => sum + e.x, 0) / ships.length,
     y: ships.reduce((sum, e) => sum + e.y, 0) / ships.length,

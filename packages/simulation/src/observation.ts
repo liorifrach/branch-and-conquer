@@ -8,6 +8,7 @@ import { inBuildArea } from "./buildings/placement";
 import { isCamouflaged } from "./systems/camouflage";
 import { reconSees } from "./systems/recon";
 import { observedUnitUpgrade } from "./commands/unit-upgrade";
+import { garrisonOccupants } from "./garrisons/state";
 
 /** The `entityId` of an observed event whose source is on unexplored ground. */
 export const HIDDEN_SOURCE = 0;
@@ -64,6 +65,8 @@ export function canObserve(
   entity: Entity,
 ): boolean {
   if (entity.owner === player) return true;
+  if (garrisonOccupants(state).some((unit) => unit.id === entity.id))
+    return false;
   // A camouflaged enemy is hidden even on explored ground (#321).
   if (isCamouflaged(state, entity)) return false;
   if (entity.tunnel)
@@ -233,6 +236,13 @@ export function observe(
         }
       : {}),
     entities,
+    garrisons: (state.garrisons ?? [])
+      .filter((building) => building.owner === player || seen(building))
+      .map((building) =>
+        building.owner === player
+          ? building
+          : { ...building, occupants: [], exitBlocked: false },
+      ),
     tunnels: state.tunnels.filter((t) => knownTunnel(view, player, t)),
     mines: state.mines.filter(
       (m) => m.owner === player || inBuildArea(state, player, m.tileX, m.tileY),
