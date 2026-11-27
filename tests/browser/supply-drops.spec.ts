@@ -629,7 +629,7 @@ function stageSentinel(page: Page, owner: 0 | 1, drop: Drop, dx: number) {
         x: drop.tileX * 1000 + 500 + dx,
         y: drop.tileY * 1000 + 500,
       });
-      unit.nextAttack = Number.MAX_SAFE_INTEGER;
+      unit.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
       return unit.id;
     },
     { simulation: simulationPath, session: sessionPath, owner, drop, dx },

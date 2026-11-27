@@ -1,4 +1,4 @@
-import { DEFINITIONS, GARRISON, SPLASH, canAttack } from "@bac/content";
+import { DEFINITIONS, GARRISON, SPLASH } from "@bac/content";
 import {
   TILE,
   type CommandResult,
@@ -27,9 +27,8 @@ export function canAttackGarrison(unit: Entity): boolean {
   const def = DEFINITIONS[unit.kind];
   return (
     !unit.tunnel &&
-    canAttack(unit.kind) &&
-    def.weapon !== null &&
-    def.behavior !== "intercept" &&
+    unit.weapon !== undefined &&
+    def.weapon !== undefined &&
     (def.targets ?? ["ground", "air"]).includes("ground")
   );
 }
@@ -147,15 +146,19 @@ export function attackGarrison(
   building: Garrison,
   observer?: DamageObserver,
 ): boolean {
+  const def = DEFINITIONS[unit.kind];
+  const weapon = def.weapon;
+  const reload = unit.weapon;
   if (
+    !weapon ||
+    !reload ||
     building.health <= 0 ||
     building.owner === unit.owner ||
     !canAttackGarrison(unit) ||
     !pointExplored(state, unit.owner, building)
   )
     return false;
-  const def = DEFINITIONS[unit.kind];
-  const range = effectiveAttackRange(state, unit, building, def.range);
+  const range = effectiveAttackRange(state, unit, building, weapon.range);
   if (garrisonDistance(building, unit) > range) {
     return (
       moveIntoArea(
@@ -169,7 +172,7 @@ export function attackGarrison(
   }
   unit.facing = Math.atan2(building.y - unit.y, building.x - unit.x);
   if (
-    unit.nextAttack > state.tick ||
+    reload.nextAttack > state.tick ||
     !isSetUp(state, unit) ||
     (def.needsSpotter && !shellSpotted(state, unit.owner, building))
   )
@@ -189,7 +192,7 @@ export function attackGarrison(
       { garrisonId: building.id },
       observer,
     );
-  unit.nextAttack = state.tick + def.cooldown;
+  reload.nextAttack = state.tick + weapon.cooldown;
   state.events.push({
     tick: state.tick,
     type: "shot",
@@ -233,20 +236,22 @@ export function fireGarrisons(
     for (const unit of building.occupants) {
       unit.x = building.x;
       unit.y = building.y;
-      const def = DEFINITIONS[unit.kind];
+      const weapon = DEFINITIONS[unit.kind].weapon;
+      const reload = unit.weapon;
+      if (!weapon || !reload) continue;
       const target = nearestEnemy(
         state,
         unit,
-        def.range + GARRISON.halfTiles * TILE * 2,
+        weapon.range + GARRISON.halfTiles * TILE * 2,
       );
       if (!target) continue;
       Object.assign(unit, windowToward(building, target));
       if (
-        unit.nextAttack <= state.tick &&
+        reload.nextAttack <= state.tick &&
         inRange(
           unit,
           target,
-          effectiveAttackRange(state, unit, target, def.range),
+          effectiveAttackRange(state, unit, target, weapon.range),
         )
       ) {
         const firstEvent = state.events.length;

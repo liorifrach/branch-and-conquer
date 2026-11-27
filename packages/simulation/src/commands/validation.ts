@@ -21,6 +21,7 @@ import {
   isDroneTarget,
   isHarvester,
   isUnitKind,
+  canMove,
   producerKindOf,
 } from "@bac/content";
 import { validateRally } from "./rally";
@@ -341,7 +342,7 @@ export function validateCommand(
   const units = c.entityIds.map((id) =>
     state.entities.find((e) => e.id === id),
   );
-  if (units.some((e) => !e || e.owner !== c.playerId || !isUnit(e)))
+  if (units.some((e) => !e || e.owner !== c.playerId || !canMove(e.kind)))
     return { ok: false, reason: "Orders require your own units." };
   if (units.some((e) => e?.tunnel))
     return {

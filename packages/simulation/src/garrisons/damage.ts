@@ -19,7 +19,7 @@ export function garrisonShotDamage(
     building,
     Math.max(
       1,
-      Math.floor((raw * DAMAGE_PERCENT[weapon].structure + 50) / 100),
+      Math.floor((raw * DAMAGE_PERCENT[weapon.class].structure + 50) / 100),
     ),
   );
 }
@@ -44,7 +44,8 @@ export function damageGarrison(
   building.owner = null;
   building.exitBlocked = false;
   for (const unit of state.entities) {
-    unit.path = [];
-    unit.pathGoal = "";
+    if (!unit.movement) continue;
+    unit.movement.path = [];
+    unit.movement.pathGoal = "";
   }
 }

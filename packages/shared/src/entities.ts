@@ -74,6 +74,17 @@ export type WeaponClass = "rifle" | "cannon" | "explosive";
 /** How a piece's armor reduces or amplifies incoming shots. */
 export type ArmorClass = "light" | "heavy" | "structure";
 
+export interface MovementCapability {
+  speed: number;
+}
+
+export interface WeaponCapability {
+  class: WeaponClass;
+  damage: number;
+  range: number;
+  cooldown: number;
+}
+
 export interface UnitDefinition {
   name: string;
   description: string;
@@ -95,11 +106,9 @@ export interface UnitDefinition {
   health: number;
   cost: number;
   buildTicks: number;
-  speed: number;
+  movement?: MovementCapability;
   radius: number;
-  damage: number;
-  range: number;
-  cooldown: number;
+  weapon?: WeaponCapability;
   /**
    * How far this entity reveals the battlefield for its owner, in world
    * units. At least its weapon range, so it never needs to shoot at
@@ -199,8 +208,6 @@ export interface UnitDefinition {
   setupTicks?: number;
   /** Armor class that scales incoming shots. */
   armor: ArmorClass;
-  /** Weapon class of each shot. Pieces without a conventional shot use null. */
-  weapon: WeaponClass | null;
 }
 
 export interface QueuedOrder {
@@ -287,9 +294,8 @@ export interface Entity extends Point {
   order: Order;
   waypoints?: QueuedOrder[];
   passageMove?: PassageMove;
-  path: Point[];
-  pathGoal: string;
-  blockedTicks: number;
+  movement?: { path: Point[]; pathGoal: string; blockedTicks: number };
+  weapon?: { nextAttack: number };
   /**
    * Re-plans around units within the crowd settling distance of the current
    * move or attack-move order's destination that brought the unit no closer
@@ -297,7 +303,6 @@ export interface Entity extends Point {
    * Omitted until the first such re-plan, including in older snapshots.
    */
   crowdStall?: { replans: number; closest: number };
-  nextAttack: number;
   /**
    * The tick the unit last moved, kept only for kinds with `setupTicks`: its
    * weapon fires once `setupTicks` have passed since then.

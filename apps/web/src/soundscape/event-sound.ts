@@ -21,7 +21,7 @@ export function playObservedEventSound(
         shooter !== undefined &&
         !burstSound(
           event.tick,
-          DEFINITIONS[shooter].cooldown,
+          DEFINITIONS[shooter].weapon?.cooldown ?? 0,
           PRESENTATION[shooter].soundEvery,
         )
       )

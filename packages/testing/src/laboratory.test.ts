@@ -252,11 +252,13 @@ describe("combat laboratory repeatability", () => {
       const [lost, survivor] = units(state, owner);
       lost!.health = 0;
       survivor!.health -= 5;
-      survivor!.nextAttack = 10;
+      survivor!.weapon!.nextAttack = 10;
     }
     playLaboratory(state, 1);
     expect(state.entities).toHaveLength(4);
-    expect(state.entities.some((e) => e.nextAttack > state.tick)).toBe(true);
+    expect(
+      state.entities.some((e) => (e.weapon?.nextAttack ?? 0) > state.tick),
+    ).toBe(true);
     expect(state.entities.some((e) => e.order.type !== "idle")).toBe(true);
     const copy = restore(serialize(state));
     expect(hashState(copy)).toBe(hashState(state));
