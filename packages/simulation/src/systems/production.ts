@@ -117,7 +117,14 @@ export function production(state: GameState, hq: Entity): void {
       type: "attack-move",
       destination: rallyPosition(state, hq, unit),
     });
-  if (DEFINITIONS[unit.kind].behavior === "intercept")
+  // Unarmed units walk to their rally point: an interceptor, and an
+  // Engineer (#142) to its category's point like the foot soldiers. A move,
+  // not an attack-move, and never an automatic capture.
+  if (
+    DEFINITIONS[unit.kind].behavior === "intercept" ||
+    (hq.kind === "headquarters" &&
+      DEFINITIONS[unit.kind].behavior === "capture")
+  )
     setOrder(unit, {
       type: "move",
       destination: rallyPosition(state, hq, unit),
