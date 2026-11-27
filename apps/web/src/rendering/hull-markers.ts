@@ -36,14 +36,18 @@ export function drawHullMarkers(
     const start = previous.get(entity.id) ?? entity;
     const x = (start.x + (entity.x - start.x) * blend) * WORLD_TO_SCREEN;
     const y = (start.y + (entity.y - start.y) * blend) * WORLD_TO_SCREEN;
-    const reach = DEFINITIONS[entity.kind].radius * WORLD_TO_SCREEN + 3;
+    // Clear of the sprite, which is wider than the unit's footprint.
+    const reach = DEFINITIONS[entity.kind].radius * WORLD_TO_SCREEN + 8;
     const heading = entity.hullFacing;
     const ahead = { x: Math.cos(heading), y: Math.sin(heading) };
     const side = { x: -ahead.y, y: ahead.x };
-    const tip = { x: x + ahead.x * (reach + 7), y: y + ahead.y * (reach + 7) };
+    const tip = {
+      x: x + ahead.x * (reach + 11),
+      y: y + ahead.y * (reach + 11),
+    };
     const base = { x: x + ahead.x * reach, y: y + ahead.y * reach };
-    const left = { x: base.x + side.x * 6, y: base.y + side.y * 6 };
-    const right = { x: base.x - side.x * 6, y: base.y - side.y * 6 };
+    const left = { x: base.x + side.x * 8, y: base.y + side.y * 8 };
+    const right = { x: base.x - side.x * 8, y: base.y - side.y * 8 };
     g.fillStyle(0xf2f4ee, 0.95);
     g.fillTriangle(tip.x, tip.y, left.x, left.y, right.x, right.y);
     g.lineStyle(1.5 * pixel, 0x14180f, 0.9);
