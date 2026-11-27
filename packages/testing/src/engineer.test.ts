@@ -7,7 +7,10 @@ import {
   isInfantry,
   validateDefinitions,
 } from "@bac/content";
-import type { EntityKind, UnitDefinition } from "@bac/shared";
+import type { Entity, EntityKind, UnitDefinition } from "@bac/shared";
+import { spawnEntity, step, validateCommand } from "@bac/simulation";
+import { buildingOn } from "./building-capture-helpers";
+import { OWNERS, capture, field, hqOf, other } from "./engineer-helpers";
 
 // The Engineer (#142): a cheap, slow, fragile unarmed foot soldier that
 // captures an enemy building below half health.
@@ -46,5 +49,74 @@ describe("the Engineer's definition (#142)", () => {
         () => validateDefinitions(withKind("engineer", change)),
         JSON.stringify(change),
       ).toThrow("Invalid engineer");
+  });
+});
+
+describe("the capture command (#142)", () => {
+  it.each(OWNERS)(
+    "sends only the Engineers in a selection to an enemy building it can see (owner %i)",
+    (owner) => {
+      const { state, turret, engineers } = field(owner, 2);
+      const sentinel = spawnEntity(state, "soldier", owner, {
+        x: engineers[0]!.x,
+        y: engineers[0]!.y + 1500,
+      });
+      sentinel.order = { type: "idle" };
+      expect(capture(state, owner, [...engineers, sentinel], turret)).toEqual({
+        ok: true,
+      });
+      step(state);
+      for (const engineer of engineers)
+        expect(engineer.order).toEqual({
+          type: "capture",
+          buildingId: turret.id,
+        });
+      expect(sentinel.order.type).toBe("idle");
+    },
+  );
+
+  it.each(OWNERS)(
+    "refuses without Engineers, for its own building, the headquarters, a building site or one it cannot see (owner %i)",
+    (owner) => {
+      const { state, turret, engineers, tile } = field(owner);
+      const sentinel = spawnEntity(state, "soldier", owner, {
+        x: engineers[0]!.x,
+        y: engineers[0]!.y + 1500,
+      });
+      const accepted = (units: Entity[], building: Entity) =>
+        validateCommand(state, {
+          type: "capture",
+          playerId: owner,
+          tick: state.tick,
+          entityIds: units.map((u) => u.id),
+          buildingId: building.id,
+        }).ok;
+      expect(accepted([sentinel], turret)).toBe(false);
+      const own = buildingOn(state, "turret", owner, {
+        x: tile.x,
+        y: tile.y + 3,
+      });
+      expect(accepted(engineers, own)).toBe(false);
+      expect(accepted(engineers, hqOf(state, other(owner)))).toBe(false);
+      turret.construction = 10;
+      expect(accepted(engineers, turret)).toBe(false);
+      turret.construction = 0;
+      expect(accepted(engineers, turret)).toBe(true);
+      state.explored[owner].fill(0);
+      expect(accepted(engineers, turret)).toBe(false);
+    },
+  );
+
+  it("refuses another player's Engineers", () => {
+    const { state, turret, engineers } = field(0);
+    expect(
+      validateCommand(state, {
+        type: "capture",
+        playerId: 1,
+        tick: state.tick,
+        entityIds: engineers.map((u) => u.id),
+        buildingId: turret.id,
+      }).ok,
+    ).toBe(false);
   });
 });

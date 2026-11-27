@@ -243,6 +243,7 @@ export type Order =
   | { type: "hold-position" }
   | { type: "enter-garrison"; garrisonId: number }
   | { type: "attack-garrison"; garrisonId: number }
+  | { type: "capture"; buildingId: number }
   | { type: "enter-tunnel"; entranceId: number }
   | { type: "board-transport"; transportId: number }
   | { type: "move" | "attack-move"; destination: Point }

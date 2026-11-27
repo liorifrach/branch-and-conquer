@@ -41,6 +41,7 @@ import { droneAvailability, droneTargetExplored } from "../systems/drones";
 import { reconAvailability, validRoute } from "../systems/recon";
 import { canHoldPosition, escortTarget } from "../entities";
 import { LABORATORY_COMMANDS } from "../laboratory";
+import { validateCapture } from "../systems/engineering";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
@@ -111,6 +112,7 @@ export function validateCommand(
     "return-cargo": ["harvesterId"],
     board: ["entityIds", "transportId"],
     "enter-garrison": ["entityIds", "garrisonId"],
+    capture: ["entityIds", "buildingId"],
     "attack-garrison": ["entityIds", "garrisonId"],
     "exit-garrison": ["garrisonId"],
     unload: ["entityIds"],
@@ -156,6 +158,8 @@ export function validateCommand(
       ok: false,
       reason: "The combat laboratory only takes movement and attack orders.",
     };
+  if (c.type === "capture")
+    return validateCapture(state, c.playerId, c.entityIds, c.buildingId);
   if (c.type === "enter-garrison")
     return validateGarrisonEntry(state, c.playerId, c.entityIds, c.garrisonId);
   if (c.type === "attack-garrison")
