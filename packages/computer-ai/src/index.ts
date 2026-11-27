@@ -32,6 +32,7 @@ import {
   planAirDefense,
 } from "./anti-air";
 import { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
+import { FIRST_PRESSURE, firstPressureTick } from "./first-pressure";
 import { reconCommands } from "./recon-route";
 import { DIFFICULTY_PROFILES } from "./profiles";
 import { planHeadquartersProduction } from "./production";
@@ -50,8 +51,10 @@ export {
   reconRoute,
 } from "./recon-route";
 import { supplyDropCommands } from "./supply-drops";
+import { withGarrisonPlan } from "./garrisons";
 import { navyPlan } from "./navy";
 import { frontierPlan } from "./frontier";
+import { planExtractor } from "./extractor";
 import {
   planDefense,
   desiredTankCount,
@@ -93,7 +96,14 @@ export {
   observedAirThreats,
   planAirDefense,
 } from "./anti-air";
+export { EXTRACTOR_FROM_TICK, planExtractor } from "./extractor";
 export { chooseNextUnit, planHeadquartersProduction } from "./production";
+export {
+  FIRST_PRESSURE,
+  firstPressureOffset,
+  firstPressureTick,
+  FIRST_PRESSURE_OFFSETS,
+} from "./first-pressure";
 export { chooseRaidTarget, findHomeThreat, isHomeReady } from "./raids";
 export {
   assessEnemyTurtle,
@@ -114,8 +124,6 @@ export {
   type MinePlan,
 } from "./mines";
 import { desiredHelicopterCount, enemyFlyers, helicopterCommands } from "./air";
-
-const FIRST_PRESSURE = 1000;
 
 /**
  * The opposing start: the map is point-symmetric, so it mirrors this
@@ -311,6 +319,19 @@ function normalCommands(
       remainingCredits,
     ),
   );
+  // One Crystal Extractor (#350) once the economy runs, never alongside
+  // another construction ordered this tick or a Port being saved for.
+  result.push(
+    ...planExtractor(
+      seen,
+      playerId,
+      hq,
+      harvesters.length,
+      fighters.length,
+      remainingCredits,
+      portFirst || result.some((c) => c.type === "build"),
+    ),
+  );
   const groundEnemies = enemies.filter((e) => !isAirborne(e));
   const groundFighters = fighters.filter((e) => e.kind !== "flak-truck");
   const threat = threatenedAsset(hq, harvesters, groundEnemies);
@@ -346,7 +367,7 @@ function normalCommands(
     scout &&
     enemyBase &&
     fighters.length >= 5 &&
-    state.tick >= FIRST_PRESSURE &&
+    state.tick >= firstPressureTick(state, playerId, FIRST_PRESSURE) &&
     state.tick < FIRST_WAVE_TICK &&
     state.tick % 200 === 0
       ? findEarlyApproach(
@@ -469,7 +490,10 @@ export class SkirmishOpponent implements OpponentStrategy {
     // After an enemy blast, fighters go home until the next attack wave.
     result.push(...regroupAfterBlast(seen, playerId));
     if (difficulty === "normal")
-      return [...result, ...normalCommands(state, seen, playerId, hq)];
+      return withGarrisonPlan(seen, playerId, [
+        ...result,
+        ...normalCommands(state, seen, playerId, hq),
+      ]);
 
     const enemyHq = headquarters(seen, other(playerId));
     const enemy: Point = enemyHq ?? mirroredStart(seen, hq);
@@ -533,9 +557,16 @@ export class SkirmishOpponent implements OpponentStrategy {
     if (turretPlan.command) result.push(turretPlan.command);
     surplus = turretPlan.creditsLeft;
 
+    // Moving the first pressure also sets the phase of the later waves; only
+    // this first tick is seeded, no other Hard decision consults the seed.
+    const firstPressure = firstPressureTick(
+      state,
+      playerId,
+      profile.firstAttackTick,
+    );
     const attackTick =
-      seen.tick >= profile.firstAttackTick &&
-      (seen.tick - profile.firstAttackTick) % profile.attackIntervalTicks === 0;
+      seen.tick >= firstPressure &&
+      (seen.tick - firstPressure) % profile.attackIntervalTicks === 0;
 
     const combatPlan = planHardCombatOrders(
       seen,
@@ -644,10 +675,11 @@ export class SkirmishOpponent implements OpponentStrategy {
     }
     result.push(...droneCommands(seen, playerId, hq, base));
     result.push(...reconCommands(seen, playerId, hq, enemy, base, result));
-    return result;
+    return withGarrisonPlan(seen, playerId, result);
   }
 }
 export { SurvivalOpponent } from "./survival";
+export { LaboratoryPolicy, playLaboratory } from "./laboratory";
 export * from "./tutorial";
 export { NavalOpponent } from "./naval";
 export * from "./air";

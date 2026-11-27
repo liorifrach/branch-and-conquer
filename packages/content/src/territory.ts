@@ -64,6 +64,7 @@ export const TERRITORY: TerritoryRules = {
     grenadier: INFANTRY,
     "rpg-soldier": INFANTRY,
     medic: INFANTRY,
+    "machine-gunner": INFANTRY,
     tank: VEHICLE,
     artillery: VEHICLE,
     "flak-truck": VEHICLE,
@@ -73,17 +74,26 @@ export const TERRITORY: TerritoryRules = {
     "sniper-tower": DEFENSE,
     port: DEFENSE,
     refinery: DEFENSE,
+    "crystal-extractor": DEFENSE,
+    // A passive segment has a weaker, shorter presence than a defense.
+    wall: { weight: 1, radiusTiles: 1 },
     "tunnel-entrance": DEFENSE,
+    "storm-beacon": DEFENSE,
   },
 };
 
 const positive = (n: number) => Number.isSafeInteger(n) && n > 0;
 
 /**
- * Work units never push the border: Harvesters and the Bulldozer (#267) do
- * not fight, so they cannot take ground for free.
+ * Work units never push the border: Harvesters, the Bulldozer (#267) and
+ * the Troop Transport (#392) do not fight, so they cannot take ground for
+ * free.
  */
-export const WORKER_BEHAVIORS: readonly string[] = ["harvest", "clear"];
+export const WORKER_BEHAVIORS: readonly string[] = [
+  "harvest",
+  "clear",
+  "transport",
+];
 
 /** Throws when the rules are inconsistent or let a flyer, ship or harvester count. */
 export function validateTerritory(rules: TerritoryRules): void {

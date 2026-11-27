@@ -9,6 +9,7 @@ import {
   airstrikeDrops,
   CONSTRUCTIBLE_KINDS,
   DEFINITIONS,
+  hasWeapon,
   UNIT_KINDS,
 } from "@bac/content";
 import {
@@ -37,17 +38,20 @@ const cheapest = <K extends keyof typeof DEFINITIONS>(kinds: readonly K[]) =>
 /**
  * What the tutorial teaches with, read from content so the steps and their
  * text follow when units, buildings or prices change: the unit kind that
- * gathers, the cheapest armed unit to train, and the cheapest building.
+ * gathers, the cheapest armed unit to train, and the cheapest armed defense.
  */
 export const TUTORIAL_KINDS = {
   harvester: UNIT_KINDS.find((k) => DEFINITIONS[k].behavior === "harvest")!,
   unit: cheapest(
     UNIT_KINDS.filter(
-      (k) =>
-        DEFINITIONS[k].behavior === "combat" && DEFINITIONS[k].weapon !== null,
+      (k) => DEFINITIONS[k].behavior === "combat" && hasWeapon(k),
     ),
   ),
-  building: cheapest(CONSTRUCTIBLE_KINDS),
+  building: cheapest(
+    CONSTRUCTIBLE_KINDS.filter(
+      (kind) => DEFINITIONS[kind].behavior === "defense",
+    ),
+  ),
 };
 
 /**
@@ -95,13 +99,12 @@ const finishedBuildings = (state: Readonly<GameState>) =>
     (e) =>
       e.owner === HUMAN &&
       e.kind !== "headquarters" &&
-      DEFINITIONS[e.kind].speed === 0 &&
+      !DEFINITIONS[e.kind].movement &&
       e.construction === 0,
   ).length;
 
 const isArmed = (e: Entity) =>
-  DEFINITIONS[e.kind].behavior === "combat" &&
-  DEFINITIONS[e.kind].weapon !== null;
+  DEFINITIONS[e.kind].behavior === "combat" && hasWeapon(e.kind);
 
 const isFighter = (e: Entity) =>
   e.owner === HUMAN && DEFINITIONS[e.kind].behavior === "combat";
@@ -265,7 +268,7 @@ export class Tutorial {
       (e) =>
         isFighter(e) &&
         Math.hypot(e.x - walker.x, e.y - walker.y) <=
-          DEFINITIONS[e.kind].range + TILE,
+          (DEFINITIONS[e.kind].weapon?.range ?? 0) + TILE,
     );
     if (canObserve(state, HUMAN, walker) && near) {
       this.walkerStopped = true;
@@ -394,7 +397,7 @@ export class Tutorial {
       case "build":
         return (
           has("build") ||
-          own.some((e) => DEFINITIONS[e.kind].speed === 0 && e.construction > 0)
+          own.some((e) => !DEFINITIONS[e.kind].movement && e.construction > 0)
         );
       case "scout": {
         const fighters = new Set(own.filter(isFighter).map((e) => e.id));

@@ -1,10 +1,18 @@
-import type { Entity, GameState } from "@bac/shared";
+import { TICKS_PER_SECOND, type Entity, type GameState } from "@bac/shared";
 import {
   carriedCreditValue,
   constructionTotal,
+  depositKnownOpenTo,
+  extractorField,
+  isSetUp,
   siegeStatus,
 } from "@bac/simulation";
-import { DEFINITIONS, cargoCapacity, OBSTACLE_CLEAR_TICKS } from "@bac/content";
+import {
+  DEFINITIONS,
+  cargoCapacity,
+  hasWeapon,
+  OBSTACLE_CLEAR_TICKS,
+} from "@bac/content";
 const SIEGE_LABELS = {
   firing: "Engaging enemy",
   "needs-spotter": "Holding fire · needs a spotter",
@@ -15,6 +23,12 @@ const SIEGE_LABELS = {
  * order also says why it is or is not firing.
  */
 export function describeOrder(entity: Entity, state?: GameState): string {
+  if (entity.order.type === "enter-garrison")
+    return "Approaching strongpoint · collapse kills occupants";
+  if (entity.order.type === "attack-garrison")
+    return state && siegeStatus(state, entity) === "needs-spotter"
+      ? "Holding fire · needs a spotter"
+      : "Attacking strongpoint shell";
   if (entity.tunnel)
     return "Underground · moves at 80% speed · fights en route · exits automatically";
   if (entity.order.type === "enter-tunnel")
@@ -29,6 +43,14 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     return `Under construction · ${done}% · ${entity.kind === "tunnel-entrance" ? "protected from enemy attacks until both entrances finish" : "inactive until complete"}`;
   }
   if (entity.repair) return "Repairing · health restores over time";
+  if (entity.kind === "storm-beacon")
+    return (entity.charge ?? 0) > 0
+      ? `Charging the storm · ready in ${Math.ceil((entity.charge ?? 0) / TICKS_PER_SECOND)} s`
+      : "Storm ready · Call storm to strike anywhere";
+  if (entity.kind === "wall") return "Passive barrier · blocks ground units";
+  if (entity.uav) return describeUav(entity, state);
+  const seats = DEFINITIONS[entity.kind].transport?.capacity;
+  if (seats) return describeTransport(entity, seats);
   if (DEFINITIONS[entity.kind].behavior === "defense") {
     const { targets } = DEFINITIONS[entity.kind];
     // An air-only battery never fires at the ground, so it says what it hits.
@@ -37,6 +59,15 @@ export function describeOrder(entity: Entity, state?: GameState): string {
       : "Guarding · fires at enemies in range";
   }
   if (entity.kind === "refinery") return "Active · accepts crystal deliveries";
+  if (entity.kind === "crystal-extractor") {
+    const field = state && extractorField(state, entity);
+    if (!field || field.amount <= 0)
+      return "Depleted · its crystal field is empty";
+    // Territory (#365): judged from exploration, like a Harvester's order.
+    return depositKnownOpenTo(state, entity.owner, field)
+      ? `Extracting · ${field.amount.toLocaleString("en-US")} crystals left`
+      : "Paused · its crystal field is in enemy territory";
+  }
   if (entity.kind === "headquarters")
     return entity.queue.length
       ? "Production active · Right click ground to set rally"
@@ -77,13 +108,50 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     return entity.order.returning
       ? "Patrolling · returning"
       : "Patrolling · outbound";
+  if (entity.order.type === "hold-position")
+    return "Holding position · fires in range";
   if (entity.order.type === "move") return "Moving to destination";
   if (entity.order.type === "board-cable-car") return "Boarding the cable car";
+  // A weapon that needs setting up (#253) says so while it cannot fire yet.
+  if (state && DEFINITIONS[entity.kind].setupTicks && !isSetUp(state, entity))
+    return "Setting up · holds fire until set";
   if (DEFINITIONS[entity.kind].behavior === "intercept")
     return "Awaiting orders · Right-click an enemy Tank or infantry unit";
-  return DEFINITIONS[entity.kind].damage > 0
+  return hasWeapon(entity.kind)
     ? "Standing by · returns fire"
     : "Awaiting orders";
 }
 export const unitName = (entity: Entity): string =>
   DEFINITIONS[entity.kind].name;
+
+/** A Troop Transport's load and what the player can do with it (#392). */
+function describeTransport(entity: Entity, seats: number): string {
+  const aboard = entity.passengers?.length ?? 0;
+  const moving =
+    entity.order.type === "move" || entity.order.type === "attack-move";
+  return `${moving ? "Driving" : "Ready"} · Sentinels aboard ${aboard}/${seats} · right click it with Sentinels selected to board · Unload puts them down`;
+}
+
+/**
+ * A UAV's state (#589): where it is in its loiter, strike and rearm cycle,
+ * with the munitions it has left.
+ */
+function describeUav(entity: Entity, state?: GameState): string {
+  const uav = entity.uav!;
+  const load = DEFINITIONS[entity.kind].munitions!.load;
+  const munitions = `Munitions ${uav.munitions}/${load}`;
+  if (uav.rearmUntil !== null) {
+    const left = state
+      ? Math.max(0, Math.ceil((uav.rearmUntil - state.tick) / TICKS_PER_SECOND))
+      : undefined;
+    return left === undefined
+      ? `Rearming · ${munitions}`
+      : `Rearming · ${left}s · ${munitions}`;
+  }
+  if (uav.returning) return `Returning to rearm · ${munitions}`;
+  if (entity.order.type === "attack") return `Striking · ${munitions}`;
+  if (entity.order.type !== "idle") return `Flying to position · ${munitions}`;
+  return uav.loiter
+    ? `Circling · ${munitions} · Right click a ground target to strike`
+    : `Holding · ${munitions} · Right click to send it to an area`;
+}

@@ -1,7 +1,11 @@
 import Phaser from "phaser";
-import { isDifficulty, type Difficulty } from "@bac/shared";
-import { createGame } from "@bac/simulation";
-import type { GameMode, GameState } from "@bac/shared";
+import { isDifficulty, type Difficulty, type OpeningKind } from "@bac/shared";
+import {
+  createGame,
+  createLaboratory,
+  validateLaboratorySetup,
+} from "@bac/simulation";
+import type { GameMode, GameState, LaboratorySetup } from "@bac/shared";
 import { createTutorialGame, Tutorial } from "@bac/computer-ai";
 import { DEFAULT_BATTLEFIELD, NAVAL_BATTLEFIELD } from "@bac/content";
 import { BattlefieldRenderer } from "../rendering/BattlefieldRenderer";
@@ -12,7 +16,7 @@ import { clearControlGroups } from "../input/control-groups";
 import { goToHeadquarters } from "../input/view-return";
 import { usesArrowKeys } from "../input/focused-control";
 import { sound } from "../audio";
-import { musicMode, updateMusic } from "../music";
+import { MatchAudio } from "../soundscape/match-audio";
 import { MatchLoop, type StepResult } from "./MatchLoop";
 import { view } from "./session";
 import { tacticalMarkers } from "./tactical-markers";
@@ -20,6 +24,7 @@ import { matchSeed } from "./match-seed";
 import { GAME_SPEED_FACTORS, settings } from "../settings";
 import { preloadSurface } from "../art/battlefield-surface";
 import { preloadSheets } from "../art/units3d";
+import { preloadStrongpoint } from "../art/strongpoint";
 import { resetDiagnostics } from "../diagnostics";
 import { BUILD_INFO } from "../build-info";
 import { ReplayPlayback } from "../replay/playback";
@@ -35,9 +40,11 @@ export class BattleScene extends Phaser.Scene {
   private controls!: BattlefieldInput;
   private cameraController!: BattlefieldCamera;
   private readonly loop = new MatchLoop();
-  /** Which kind of match `restart` starts again. */
+  private readonly audio = new MatchAudio();
   /** The current match type; Play again repeats it. */
   private mode: GameMode | "tutorial" = "skirmish";
+  /** The squads of the combat laboratory fight; Rerun plays them again (#629). */
+  private laboratorySetup: LaboratorySetup | null = null;
   /** The settings dialog, looked up once rather than on every frame. */
   private settingsDialog: HTMLDialogElement | null = null;
   constructor() {
@@ -45,9 +52,18 @@ export class BattleScene extends Phaser.Scene {
   }
   preload(): void {
     preloadSheets(this);
+    preloadStrongpoint(this);
     preloadSurface(this);
   }
   create(): void {
+    const visibility = () => {
+      if (document.hidden) this.audio.suspend();
+    };
+    document.addEventListener("visibilitychange", visibility);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      document.removeEventListener("visibilitychange", visibility);
+      this.audio.reset();
+    });
     this.battlefieldRenderer = new BattlefieldRenderer(this);
     this.cameraController = new BattlefieldCamera(this);
     this.cameraController.reset();
@@ -162,6 +178,17 @@ export class BattleScene extends Phaser.Scene {
     this.start();
     view.message = "Tutorial: follow the card to learn the basics.";
   }
+  /**
+   * Starts a combat laboratory fight (#629) between the two squads of
+   * `setup`. Both squads play themselves; Play again (Rerun) starts the
+   * identical fight from the same setup.
+   */
+  startLaboratory(setup: LaboratorySetup): void {
+    this.laboratorySetup = validateLaboratorySetup(setup);
+    this.mode = "laboratory";
+    this.reset(DEFAULT_BATTLEFIELD);
+    this.start();
+  }
   /** Leaves the tutorial for a new, ordinary skirmish on `battlefield`. */
   startSkirmish(battlefield: BattlefieldId = DEFAULT_BATTLEFIELD): void {
     this.mode = "skirmish";
@@ -173,7 +200,12 @@ export class BattleScene extends Phaser.Scene {
    * leaving it out keeps the current mode, so Play again repeats it.
    * For `"random"` maps, `seed` pins the generated battlefield deterministically.
    */
-  start(battlefield?: BattlefieldId, mode?: GameMode, seed?: number): void {
+  start(
+    battlefield?: BattlefieldId,
+    mode?: GameMode,
+    seed?: number,
+    opening?: OpeningKind,
+  ): void {
     if (mode === "naval") battlefield = NAVAL_BATTLEFIELD;
     else if (mode && view.state.mode === "naval")
       battlefield ??= DEFAULT_BATTLEFIELD;
@@ -182,16 +214,24 @@ export class BattleScene extends Phaser.Scene {
     const modeChanged = mode !== undefined && mode !== this.mode;
     const seedChanged =
       next === "random" && seed !== undefined && seed >>> 0 !== view.state.seed;
-    if (modeChanged || next !== active || seedChanged) {
+    const chosenOpening = opening ?? view.state.opening ?? "standard";
+    const openingChanged = chosenOpening !== (view.state.opening ?? "standard");
+    if (modeChanged || next !== active || seedChanged || openingChanged) {
       if (mode) this.mode = mode;
-      this.reset(next, next === "random" ? seed : undefined);
+      this.reset(
+        next,
+        next === "random" ? seed : undefined,
+        undefined,
+        chosenOpening,
+      );
     }
     view.started = true;
     view.paused = false;
     // The tutorial's start is scripted, so only real matches can be replayed.
+    // A laboratory fight is replayed by Rerun from its setup instead.
     matchRecorder.begin(
       view.state,
-      this.mode !== "tutorial",
+      this.mode !== "tutorial" && this.mode !== "laboratory",
       BUILD_INFO.revision,
     );
     view.message =
@@ -199,7 +239,9 @@ export class BattleScene extends Phaser.Scene {
         ? "Survival: build up your defenses. The first wave arrives in one minute."
         : this.mode === "naval"
           ? "Naval Warfare · Select HQ to build a coastal Port. Select the finished Port to train Gunboats. Destroy red headquarters."
-          : "Harvest. Reinforce. Destroy the enemy headquarters.";
+          : this.mode === "laboratory"
+            ? "Combat laboratory: both squads fight on their own. Watch the engagement."
+            : "Harvest. Reinforce. Destroy the enemy headquarters.";
     sound("order");
   }
   restart(): void {
@@ -214,12 +256,13 @@ export class BattleScene extends Phaser.Scene {
   /** Discards the current match and waits on the main menu. */
   returnToMenu(): void {
     this.mode = "skirmish";
+    this.laboratorySetup = null;
     const active =
       view.state.mode === "naval"
         ? DEFAULT_BATTLEFIELD
         : (view.state.map.id ?? DEFAULT_BATTLEFIELD);
     const seed = active === "random" ? view.state.seed : undefined;
-    this.reset(active, seed);
+    this.reset(active, seed, undefined, "standard");
     view.started = false;
     view.message = "Ready to take the field.";
   }
@@ -241,6 +284,7 @@ export class BattleScene extends Phaser.Scene {
     battlefield = view.state.map.id ?? DEFAULT_BATTLEFIELD,
     seed?: number,
     loaded?: GameState,
+    opening: OpeningKind = view.state.opening ?? "standard",
   ): void {
     const difficulty = view.state.difficulty;
     view.replay = null;
@@ -258,20 +302,24 @@ export class BattleScene extends Phaser.Scene {
       loaded ??
       (this.mode === "tutorial"
         ? createTutorialGame(battlefield)
-        : createGame(
-            battlefield === "random" && seed !== undefined ? seed : matchSeed(),
-            battlefield,
-            this.mode,
-            difficulty,
-          ));
+        : this.mode === "laboratory" && this.laboratorySetup
+          ? createLaboratory(this.laboratorySetup)
+          : createGame(
+              battlefield === "random" && seed !== undefined
+                ? seed
+                : matchSeed(),
+              battlefield,
+              this.mode,
+              difficulty,
+              this.mode === "skirmish" ? opening : "standard",
+            ));
     view.selected = [];
     tacticalMarkers.reset();
     clearControlGroups();
     view.paused = false;
     view.attackMode = false;
     view.patrolMode = false;
-    // A new match starts the music from the beginning instead of mid-loop.
-    updateMusic("stopped");
+    this.audio.reset();
     this.loop.reset(this.mode === "tutorial" ? new Tutorial(view.state) : null);
     resetDiagnostics();
     this.controls.reset();
@@ -279,15 +327,13 @@ export class BattleScene extends Phaser.Scene {
     this.cameraController.reset();
   }
   update(_time: number, delta: number): void {
-    updateMusic(
-      musicMode({
-        started: view.started,
-        paused: view.paused,
-        outcome: view.state.outcome,
-        settingsOpen: (this.settingsDialog ??=
-          document.querySelector<HTMLDialogElement>("#settings-dialog"))?.open,
-      }),
-    );
+    this.audio.update({
+      started: view.started,
+      paused: view.paused,
+      outcome: view.state.outcome,
+      settingsOpen: (this.settingsDialog ??=
+        document.querySelector<HTMLDialogElement>("#settings-dialog"))?.open,
+    });
     this.cameraController?.remember();
     if (
       !this.battlefieldRenderer ||
@@ -303,6 +349,7 @@ export class BattleScene extends Phaser.Scene {
         this.controls.keys,
         delta,
         !usesArrowKeys(document.activeElement),
+        this.controls.edgePanVector(),
       );
     this.cameraController.updateFollow();
     this.controls.updatePlacement();

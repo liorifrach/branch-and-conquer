@@ -1,11 +1,18 @@
 import { pieceAbilityStat } from "./piece-stats";
 import type Phaser from "phaser";
 import type { Entity } from "@bac/shared";
-import { DEFINITIONS, domainOf, terrainLabel } from "@bac/content";
+import {
+  DEFINITIONS,
+  SCATTERED_AIRSTRIKE_COST,
+  domainOf,
+  terrainLabel,
+} from "@bac/content";
 import {
   airstrikeAvailability,
+  canHoldPosition,
   entityElevation,
   hasVantageBonus,
+  headquarters,
   isEntrenched,
   isUnit,
   trenchReadiness,
@@ -20,25 +27,35 @@ import { updateSellButton } from "./sell-button";
 import { updateUnitUpgradeButtons } from "./unit-upgrade-button";
 import { updateBaseBlastButton } from "./base-blast-button";
 import { updateReturnCargoButton } from "./return-cargo-button";
+import { updateRearmButton } from "./rearm-button";
+import { updateUnloadButton } from "./unload-button";
 import { updateCamouflageButton } from "./camouflage-button";
 import { updateClearObstacleButton } from "./clear-obstacle-button";
 import { placingBuilding } from "../input/building";
-import { targetingAirstrike } from "../input/airstrike";
-import { targetingTrench } from "../input/trench";
-import { view } from "../game/session";
+import {
+  scatteredTargets,
+  targetingAirstrike,
+  targetingScatteredAirstrike,
+} from "../input/airstrike";
+import { targetingTrench, trenchMode } from "../input/trench";
+import { observed, view } from "../game/session";
 import { describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
 import { drawPortrait } from "../art/portraits";
 import { updateControlHint } from "./control-hint";
 import { updateResearchButton } from "./research-button";
+import { updateStormStatus } from "./storm-status";
 import { updateScanButton } from "./scan-button";
 import { updateDamageStat } from "./selection-damage";
 import { updateClassesStat } from "./selection-classes";
+import { visualUpgradeFor } from "../rendering/upgrade-look";
 export class SelectionPanel {
   private portraitKey = "";
   private statsKind?: Entity["kind"];
   constructor(private readonly scene: Phaser.Scene) {}
   update(selected: Entity[]): void {
+    const team = document.querySelector<HTMLElement>(".portrait-team");
+    if (team) team.textContent = "BLUE";
     const first = selected[0];
     $("selection-title").textContent =
       selected.length > 1
@@ -62,13 +79,20 @@ export class SelectionPanel {
     const patrolling = selected.filter(
       ({ order }) => order.type === "patrol",
     ).length;
+    const holding = selected.filter(
+      ({ order }) => order.type === "hold-position",
+    ).length;
     $("selection-description").textContent = first
       ? selected.length > 1
         ? selected.every((e) => e.tunnel)
           ? "Underground squad · fights en route and exits automatically"
-          : patrolling > 0
-            ? `${patrolling} of ${selected.length} units patrolling.`
-            : "Move together. Right click an enemy to engage."
+          : holding > 0 && holding === selected.length
+            ? `All ${selected.length} units holding position.`
+            : holding > 0
+              ? `${holding} of ${selected.length} units holding position.`
+              : patrolling > 0
+                ? `${patrolling} of ${selected.length} units patrolling.`
+                : "Move together. Right click an enemy to engage."
         : isEntrenched(view.state, first)
           ? `${describeOrder(first, view.state)} · Entrenched (−35% damage)`
           : firstTerrain
@@ -138,14 +162,40 @@ export class SelectionPanel {
       : "—";
     $("shield-fill").style.width =
       `${hasShield ? (shield / maxShield) * 100 : 0}%`;
-    // Redrawn whenever the selected kind or owner changes, and after the
-    // selection empties (restart, for example), from the current artwork.
-    const key = first ? `${first.kind}-${first.owner}` : "";
+    // Redrawn whenever the selected kind, owner, or observed upgrade state changes,
+    // and after the selection empties (restart, for example), from the current artwork.
+    const obs = observed();
+    const firstUpgrade = first
+      ? visualUpgradeFor(obs, first.kind, first.owner)
+      : null;
+    const upgradeBadge = $("selection-upgrade");
+    const showUpgradeBadge = selected.length === 1 && firstUpgrade !== null;
+    upgradeBadge.hidden = !showUpgradeBadge;
+    if (showUpgradeBadge && firstUpgrade) {
+      if (upgradeBadge.textContent !== firstUpgrade.label) {
+        upgradeBadge.textContent = firstUpgrade.label;
+      }
+    }
+    const key = first
+      ? `${first.kind}-${first.owner}-${firstUpgrade ? "up" : "base"}`
+      : "";
     if (!first) this.portraitKey = "";
-    else if (key !== this.portraitKey) {
+    else if (
+      key !== this.portraitKey ||
+      $("portrait").dataset.portrait === "garrison"
+    ) {
       const portrait = $<HTMLCanvasElement>("portrait");
-      if (drawPortrait(this.scene, first.kind, first.owner, portrait)) {
-        portrait.dataset.portrait = key;
+      if (
+        drawPortrait(
+          this.scene,
+          first.kind,
+          first.owner,
+          portrait,
+          firstUpgrade !== null,
+        )
+      ) {
+        portrait.dataset.portrait = `${first.kind}-${first.owner}`;
+        portrait.dataset.upgraded = firstUpgrade !== null ? "true" : "false";
         this.portraitKey = key;
       }
     }
@@ -169,18 +219,28 @@ export class SelectionPanel {
           : result.reason;
       mine.setAttribute("aria-description", mine.title);
     }
+    const hq = headquarters(view.state, 0);
     const trench = $<HTMLButtonElement>("dig-trench");
     trench.hidden = mine.hidden;
     const trenching = targetingTrench() !== undefined;
-    trench.setAttribute("aria-pressed", String(trenching));
-    trench.classList.toggle("active", trenching);
+    const digging = trenching && trenchMode() === "dig";
+    const filling = trenching && trenchMode() === "fill";
+    const fill = $<HTMLButtonElement>("fill-trench");
+    fill.hidden = mine.hidden;
+    fill.disabled =
+      !view.started || view.paused || view.state.outcome !== "playing";
+    fill.setAttribute("aria-pressed", String(filling));
+    fill.classList.toggle("active", filling);
+    fill.title = "Fill an adjacent friendly trench and recover half its cost.";
+    trench.setAttribute("aria-pressed", String(digging));
+    trench.classList.toggle("active", digging);
     if (!trench.hidden && first) {
       const ready = trenchReadiness(view.state, 0, first.id);
       trench.disabled =
         !view.started ||
         view.paused ||
         view.state.outcome !== "playing" ||
-        (!trenching && !ready.ok);
+        (!digging && !ready.ok);
       trench.title = view.paused
         ? "Resume the match to dig a trench."
         : ready.ok
@@ -189,37 +249,72 @@ export class SelectionPanel {
       trench.setAttribute("aria-description", trench.title);
     }
     const airstrike = $<HTMLButtonElement>("airstrike");
-    airstrike.hidden = selected.length !== 1 || first?.kind !== "headquarters";
+    airstrike.hidden = !hq;
     const targeting = targetingAirstrike();
     const placement = placingBuilding();
     updateControlHint(selected, targeting, placement);
+    updateStormStatus(selected);
     updateScanButton(selected);
-    updateResearchButton(selected);
+    updateResearchButton();
     updateDamageStat(selected);
     updateClassesStat(selected);
-    airstrike.setAttribute("aria-pressed", String(targeting));
-    airstrike.classList.toggle("active", targeting);
-    if (!airstrike.hidden && first) {
-      const ready = airstrikeAvailability(view.state, 0, first.id);
+    const scattered = targetingScatteredAirstrike();
+    const standard = targeting && !scattered;
+    const scatteredButton = $<HTMLButtonElement>("scattered-airstrike");
+    scatteredButton.hidden = !hq;
+    scatteredButton.setAttribute("aria-pressed", String(scattered));
+    scatteredButton.classList.toggle("active", scattered);
+    if (hq) {
+      const ready = airstrikeAvailability(
+        view.state,
+        0,
+        hq.id,
+        true,
+        SCATTERED_AIRSTRIKE_COST,
+      );
+      scatteredButton.disabled =
+        !view.started ||
+        view.paused ||
+        view.state.outcome !== "playing" ||
+        (!scattered && !ready.ok);
+      scatteredButton.title = ready.ok
+        ? "Select three distinct tiles within a 7×7 area."
+        : ready.reason;
+    }
+    const count = scatteredTargets().length;
+    $("scattered-airstrike-actions").hidden = !scattered;
+    $("scattered-airstrike-count").textContent = `${count}/3 targets`;
+    $<HTMLButtonElement>("confirm-scattered-airstrike").disabled =
+      count !== 3 || view.paused;
+    airstrike.setAttribute("aria-pressed", String(standard));
+    airstrike.classList.toggle("active", standard);
+    if (!airstrike.hidden && hq) {
+      const ready = airstrikeAvailability(view.state, 0, hq.id);
       airstrike.disabled =
         !view.started ||
         view.paused ||
         view.state.outcome !== "playing" ||
-        (!targeting && !ready.ok);
+        (!standard && !ready.ok);
       airstrike.title = ready.ok
         ? "Choose the center of a three-tile flyover."
         : ready.reason;
       airstrike.setAttribute("aria-description", airstrike.title);
     }
-    updateBaseBlastButton(selected);
-    updateDroneButton(selected);
+    updateBaseBlastButton();
+    updateDroneButton();
     updateReconButton(selected);
-    updateBuildButtons(selected);
+    updateBuildButtons();
     updateSellButton(selected);
     updateUnitUpgradeButtons(selected);
     updateReturnCargoButton(selected);
+    updateRearmButton(selected);
+    updateUnloadButton(selected);
     updateCamouflageButton(selected);
     updateClearObstacleButton(selected);
+    const onlyHqSelected =
+      selected.length === 1 && first?.kind === "headquarters";
+    document.querySelector<HTMLElement>(".order-actions")!.hidden =
+      onlyHqSelected;
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
     const hasCombatUnit = selected.some(
@@ -235,6 +330,33 @@ export class SelectionPanel {
       !selected.some((e) => !e.tunnel && isUnit(e)) ||
       view.paused ||
       !view.started;
+    const holdButton = $<HTMLButtonElement>("hold-position");
+    const holdEligible = selected.filter(canHoldPosition);
+    const holdingCombat = holdEligible.filter(
+      (e) => e.order.type === "hold-position",
+    ).length;
+    const allHolding =
+      holdEligible.length > 0 && holdingCombat === holdEligible.length;
+    const partialHolding =
+      holdingCombat > 0 && holdingCombat < holdEligible.length;
+    const onlyUavs =
+      holdEligible.length === 0 &&
+      selected.length > 0 &&
+      selected.every((e) => Boolean(e.uav));
+    holdButton.disabled =
+      !holdEligible.length ||
+      !view.started ||
+      view.paused ||
+      view.state.outcome !== "playing";
+    holdButton.title = onlyUavs
+      ? "UAVs circle their loiter point and cannot hold position."
+      : "Hold position (Shift+X): stay anchored and fire only at enemies in range (excludes UAVs and non-combat units).";
+    holdButton.setAttribute(
+      "aria-pressed",
+      allHolding ? "true" : partialHolding ? "mixed" : "false",
+    );
+    holdButton.classList.toggle("active", allHolding);
+    holdButton.classList.toggle("partial", partialHolding);
     $("attack-move").classList.toggle("active", view.attackMode);
     const patrol = $<HTMLButtonElement>("patrol");
     patrol.disabled =

@@ -2,18 +2,32 @@ import { expect, test, type Locator } from "@playwright/test";
 
 async function expectResearchRow(button: Locator): Promise<void> {
   const layout = await button.evaluate((element) => {
-    const row = element.getBoundingClientRect();
-    const label = element.firstElementChild!.getBoundingClientRect();
-    const status = element.lastElementChild!.getBoundingClientRect();
+    const tile = element.getBoundingClientRect();
+    const label = element.querySelector("strong")!.getBoundingClientRect();
+    const status = element.querySelector(".unit-cost")!.getBoundingClientRect();
+    const time = element.querySelector(".unit-time")!.getBoundingClientRect();
     return {
-      width: row.width,
-      parentWidth: element.parentElement!.getBoundingClientRect().width,
-      gap: status.left - label.right,
+      card: element.classList.contains("production-button"),
+      inGrid: element.parentElement!.classList.contains(
+        "production-group-grid",
+      ),
+      labelBottom: label.bottom,
+      statusTop: status.top,
+      statusLeft: status.left,
+      statusRight: status.right,
+      timeLeft: time.left,
+      tileLeft: tile.left,
+      tileRight: tile.right,
     };
   });
-  expect(layout.width).toBeCloseTo(layout.parentWidth, 0);
-  expect(layout.gap).toBeGreaterThanOrEqual(12);
+  expect(layout.card).toBe(true);
+  expect(layout.inGrid).toBe(true);
+  expect(layout.labelBottom).toBeLessThanOrEqual(layout.statusTop + 1);
+  expect(layout.statusLeft).toBeGreaterThanOrEqual(layout.tileLeft);
+  expect(layout.statusRight).toBeLessThanOrEqual(layout.timeLeft - 2);
+  expect(layout.statusRight).toBeLessThanOrEqual(layout.tileRight);
 }
+
 test("native damaged headquarters Fortification and restart", async ({
   page,
 }, info) => {
@@ -35,6 +49,7 @@ test("native damaged headquarters Fortification and restart", async ({
   await page.getByRole("button", { name: /^Resume/ }).click();
   await page.locator("#home").click();
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
+  await page.locator("#production-group-toggle-upgrades").click();
   const button = page.locator("#research-fortification");
   await expect(button).toBeVisible();
   await expect(button).toBeEnabled();
