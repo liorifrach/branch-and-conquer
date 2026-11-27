@@ -35,19 +35,27 @@ export class MatchPanel {
       this.map = state.map;
       this.weatherPhase = undefined;
       const id = state.map.id ?? DEFAULT_BATTLEFIELD;
-      const name = BATTLEFIELDS[id].name.toUpperCase();
+      // The combat laboratory's open arena is not a battlefield (#629).
+      const laboratory = state.mode === "laboratory";
+      const name = laboratory ? "ARENA" : BATTLEFIELDS[id].name.toUpperCase();
       $("objective-title").textContent =
-        state.mode === "naval" ? "Command the sea." : "Break their command.";
+        state.mode === "naval"
+          ? "Command the sea."
+          : laboratory
+            ? "Watch the engagement."
+            : "Break their command.";
       $("objective-detail").textContent =
         state.mode === "naval"
           ? "Build Ports · Train Gunboats · Destroy red HQ."
-          : "Destroy red HQ · Protect harvesters.";
+          : laboratory
+            ? "Both squads fight on their own · Rerun to compare."
+            : "Destroy red HQ · Protect harvesters.";
       $("operation-map").textContent = name;
       $("map-name").textContent = name;
       $("map-details").textContent =
         id === "random"
           ? `${state.map.width} × ${state.map.height} · SEED ${state.seed} · FOG OF WAR`
-          : `${state.map.width} × ${state.map.height} · ${state.mode === "naval" ? "NAVAL WARFARE" : "FOG OF WAR"}`;
+          : `${state.map.width} × ${state.map.height} · ${state.mode === "naval" ? "NAVAL WARFARE" : laboratory ? "COMBAT LABORATORY" : "FOG OF WAR"}`;
     }
     updateIdleHarvestersButton(units);
     const idleCount = idleCombatUnits(state.entities).length;
