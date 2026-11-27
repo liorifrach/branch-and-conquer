@@ -623,6 +623,9 @@ export class BattlefieldInput {
     this.box = null;
     // Unexplored ground hides enemies, so a click there cannot pick one.
     const target = this.pickObservedAt(destination);
+    if (start.button === 0 && !view.attackMode && selectGarrisonAt(destination))
+      return;
+    if (start.button === 0) clearGarrisonSelection();
     if (start.button === 0 && !view.attackMode) {
       if (target?.owner === 0) {
         const now = performance.now();
@@ -821,3 +824,4 @@ export class BattlefieldInput {
     view.attackMode = false;
   }
 }
+import { selectGarrisonAt, clearGarrisonSelection } from "./garrison";

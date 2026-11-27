@@ -11,6 +11,7 @@ import {
   BASE_BLAST_RADIUS,
   BASE_PRICE_HARVESTERS,
   DEFINITIONS,
+  GARRISON,
   REFINERY_RADIUS_TILES,
   DRONE_CENTER_DAMAGE,
   DRONE_EDGE_DAMAGE,
@@ -62,6 +63,7 @@ export function helpDialog(): string {
       <dt>Double-click unit</dt><dd>Select all visible units of the same type</dd>
       <dt>Shift + select</dt><dd>Add or remove individual units (Shift-drag still adds units)</dd>
       <dt>Tank</dt><dd>A heavy armored unit. It costs more and takes longer to build than a Sentinel, but hits harder.</dd>
+      <dt>Garrison a strongpoint</dt><dd>Verdant Divide has two abandoned military bunkers. Select up to ${GARRISON.capacity} Sentinels, click a strongpoint, then choose Garrison selected Sentinels. They fire from its windows and still count toward population. The ${GARRISON.health}-health shell absorbs outside hits, but collapse kills everyone inside. Select your strongpoint and Evacuate Sentinels before it falls; blocked exits keep those troops inside. Select armed troops, click an enemy strongpoint, then Attack strongpoint. Enemy occupant identities remain concealed. Ruins no longer block movement; strongpoints cannot be repaired or rebuilt.</dd>
       <dt>Dig trench</dt><dd>Select one Sentinel to dig a sandbagged trench on its tile or an open tile within 2 tiles for 60 credits (up to 8 per team). Friendly infantry can enter trenches for 35% damage reduction, while enemy units and vehicles are blocked and must route around. Select Fill trench and click an adjacent friendly trench to remove it and recover half its cost. Right click or Escape cancels targeting.</dd>
       <dt>Bulldozer + right click rock / C</dt><dd>Clear a loose rock into open ground over 3 seconds. Copper Spring cliffs are permanent.</dd>
       <dt>Lakes, forests, and mud</dt><dd>Lakes block ground units and construction, though units can fire across them. Dense forest blocks ground movement. Sparse forests slow ground movement by 30% and mud slows it by 45%. Aircraft fly over these tiles and ships use water and bridges. Buildings require open ground. Ground units can take diagonal steps and may route through slow terrain.</dd>
@@ -127,6 +129,7 @@ export function helpDialog(): string {
       <dt>B</dt><dd>Return to the view you left with H or the Headquarters button</dd>
       <dt>Camera controls above the minimap</dt><dd>Use minus and plus to zoom around the center of your view; the percentage shows the current zoom. Fit map shows the whole battlefield and keeps it fitted when you resize, until you move or zoom again. Tab between these buttons and press Enter or Space to use them, including while paused or inspecting the final battlefield.</dd>
       <dt>Space / Escape</dt><dd>Pause / clear selection</dd>
+      <dt>Music and combat sounds</dt><dd><a href="https://opengameart.org/content/the-final-battle" target="_blank" rel="noopener noreferrer">The Final Battle</a> by skrjablin (CC0) loops during the match at its original source level, including its brief loop pause. Combat does not change its volume. Each armed unit has its own firing sound. Settings adjusts Music, Combat sounds, and Interface sounds separately; the header sound button mutes all three. Music keeps playing in Settings so you can preview its level.</dd>
       ${unitRosterHtml()}
       </dl>
     </section>

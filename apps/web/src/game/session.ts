@@ -4,7 +4,7 @@ import {
   observe,
   submitCommand,
 } from "@bac/simulation";
-import type { GameState, PlayerCommand } from "@bac/shared";
+import type { Battlefield, GameState, PlayerCommand } from "@bac/shared";
 import { sound } from "../audio";
 import { recordCommand } from "../diagnostics";
 import type { ReplayPlayback } from "../replay/playback";
@@ -66,7 +66,38 @@ export function togglePause(): void {
  * screen never shows more than the opponent is allowed to know.
  */
 export function observed(): GameState {
+  // The combat laboratory is watched, not played (#629): the spectator sees
+  // both squads and the whole arena. Only the drawing changes; the squads'
+  // own decisions still go through `observe` in their policy.
+  if (view.state.mode === "laboratory") return spectated(view.state);
   return observe(view.state, 0);
+}
+
+let openArena: { tiles: number; explored: GameState["explored"] } | null = null;
+/** The state with every arena tile explored by both sides, for drawing only. */
+function spectated(state: GameState): GameState {
+  const tiles = state.map.width * state.map.height;
+  if (openArena?.tiles !== tiles) {
+    const all = Array<number>(tiles).fill(1);
+    openArena = { tiles, explored: [all, all] };
+  }
+  return { ...state, map: drawnMap(state), explored: openArena.explored };
+}
+
+const arenaMaps = new WeakMap<Battlefield, Battlefield>();
+/**
+ * The map as drawn. A laboratory arena is Verdant Divide's grid made open and
+ * level, so Verdant Divide's painted backdrop and scenery would not match it:
+ * it is drawn like a generated map instead, from its own open terrain (#629).
+ */
+export function drawnMap(state: Pick<GameState, "mode" | "map">): Battlefield {
+  if (state.mode !== "laboratory") return state.map;
+  let arena = arenaMaps.get(state.map);
+  if (!arena) {
+    arena = { ...state.map, id: "random" };
+    arenaMaps.set(state.map, arena);
+  }
+  return arena;
 }
 /** Submits a player command; returns whether it was accepted. */
 export function issue(
@@ -81,6 +112,13 @@ export function issue(
     view.state.outcome !== "playing"
   )
     return false;
+  // Both laboratory squads play themselves, so a rerun is the same fight.
+  if (view.state.mode === "laboratory") {
+    view.message =
+      "Combat laboratory: both squads fight on their own. Use Rerun to compare.";
+    sound("error");
+    return false;
+  }
   const input = {
     ...command,
     playerId: 0 as const,

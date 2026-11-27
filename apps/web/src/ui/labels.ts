@@ -18,6 +18,12 @@ const SIEGE_LABELS = {
  * order also says why it is or is not firing.
  */
 export function describeOrder(entity: Entity, state?: GameState): string {
+  if (entity.order.type === "enter-garrison")
+    return "Approaching strongpoint · collapse kills occupants";
+  if (entity.order.type === "attack-garrison")
+    return state && siegeStatus(state, entity) === "needs-spotter"
+      ? "Holding fire · needs a spotter"
+      : "Attacking strongpoint shell";
   if (entity.tunnel)
     return "Underground · moves at 80% speed · fights en route · exits automatically";
   if (entity.order.type === "enter-tunnel")

@@ -21,6 +21,7 @@ import { $ } from "./dom";
 import { bindFullscreen, fullscreenButton } from "./fullscreen";
 import { openPausingDialog } from "./settings-dialog";
 import { bindAlmanac } from "./almanac";
+import { bindLaboratory } from "./laboratory";
 import { startScreenBrand } from "./brand-logo";
 import { skirmishOpenings, chosenOpening } from "./skirmish-openings";
 import { productionBriefing } from "./unit-roster";
@@ -59,6 +60,7 @@ export function mainMenu(): string {
           <button id="start" class="primary-button" disabled>Start skirmish <span>↗</span></button>
           <button id="start-survival" class="secondary-button" disabled title="Hold your base against three scheduled enemy waves.">Survival · 3 waves</button>
           <button id="start-naval" class="secondary-button naval-entry" disabled><span><strong>Naval Warfare</strong><small>Tidal Reach · island battlefield · Gunboat fleets</small></span><span aria-hidden="true">⚓</span></button>
+          <button id="start-laboratory" class="secondary-button" disabled title="Compare two small squads under the real combat rules.">Combat laboratory</button>
           <button id="start-tutorial" class="secondary-button tutorial-button" disabled>New here? Play the tutorial</button>
           <div class="menu-secondary"><button id="menu-settings" class="secondary-button">Settings</button><button id="menu-help" class="secondary-button">How to play</button><button id="menu-almanac" class="secondary-button">Almanac</button>${fullscreenButton("menu-fullscreen", "secondary-button")}</div>
         </nav>
@@ -156,6 +158,7 @@ export function bindMainMenu(battle: BattleScene): void {
     openPausingDialog("settings-dialog"),
   );
   bindAlmanac(battle);
+  bindLaboratory(battle);
   $("pause-settings").addEventListener("click", () =>
     openPausingDialog("settings-dialog"),
   );
