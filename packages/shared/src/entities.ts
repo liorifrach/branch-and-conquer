@@ -55,6 +55,12 @@ export type ConstructibleKind = Exclude<
   "headquarters" | "tunnel-entrance"
 >;
 
+/**
+ * A production category with its own optional rally point (#544). Units
+ * outside both categories always use the headquarters' default rally.
+ */
+export type RallyCategory = "infantry" | "vehicles";
+
 /** The layer an entity occupies. Ground is the default. */
 export type Layer = "ground" | "air";
 
@@ -225,6 +231,7 @@ export interface QueuedOrder {
 
 export type Order =
   | { type: "idle" }
+  | { type: "hold-position" }
   | { type: "enter-garrison"; garrisonId: number }
   | { type: "attack-garrison"; garrisonId: number }
   | { type: "enter-tunnel"; entranceId: number }
@@ -326,6 +333,11 @@ export interface Entity extends Point {
   harvestProgress: number;
   queue: Production[];
   rally: Point;
+  /**
+   * Per-category rally points (#544) that override `rally` for the units of
+   * that category. Present only on a headquarters with at least one set.
+   */
+  rallyOverrides?: Partial<Record<RallyCategory, Point>>;
   /** Construction ticks left; a building is inactive until this reaches 0. */
   construction: number;
   /**

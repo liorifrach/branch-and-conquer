@@ -24,7 +24,7 @@ import {
   canMove,
   producerKindOf,
 } from "@bac/content";
-import { validateRally } from "./rally";
+import { validateClearRally, validateRally } from "./rally";
 import { isProducer, queuedUnits } from "./producers";
 import { availableCredits } from "./available-credits";
 import { productionPrice } from "../production-price";
@@ -38,7 +38,7 @@ import {
 import { baseBlastAvailability } from "../systems/base-blast";
 import { droneAvailability, droneTargetExplored } from "../systems/drones";
 import { reconAvailability, validRoute } from "../systems/recon";
-import { escortTarget } from "../entities";
+import { canHoldPosition, escortTarget } from "../entities";
 import { LABORATORY_COMMANDS } from "../laboratory";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
@@ -96,7 +96,8 @@ export function validateCommand(
     build: ["buildingKind", "tileX", "tileY"],
     "cancel-build": ["buildingId"],
     repair: ["buildingId"],
-    "set-rally": ["headquartersId", "destination"],
+    "set-rally": ["headquartersId", "destination", "category"],
+    "clear-rally": ["headquartersId", "category"],
     move: ["entityIds", "destination", "queued"],
     "attack-move": ["entityIds", "destination", "queued"],
     patrol: ["entityIds", "destination"],
@@ -112,6 +113,7 @@ export function validateCommand(
     unload: ["entityIds"],
     rearm: ["entityIds"],
     stop: ["entityIds"],
+    "hold-position": ["entityIds"],
     sell: ["entityIds"],
     "upgrade-unit": ["upgrade", "entityIds"],
     camouflage: ["entityIds"],
@@ -211,6 +213,7 @@ export function validateCommand(
   if (c.type === "base-blast")
     return baseBlastAvailability(state, c.playerId, c.headquartersId);
   if (c.type === "set-rally") return validateRally(state, c);
+  if (c.type === "clear-rally") return validateClearRally(state, c);
   if (c.type === "build")
     return placementCheck(state, c.playerId, c.buildingKind, c.tileX, c.tileY);
   if (c.type === "cancel-build")
@@ -326,6 +329,7 @@ export function validateCommand(
       "escort",
       "harvest",
       "stop",
+      "hold-position",
       "patrol",
     ].includes(c.type as string)
   )
@@ -346,6 +350,11 @@ export function validateCommand(
     return {
       ok: false,
       reason: "Underground units automatically continue to the opposite exit.",
+    };
+  if (c.type === "hold-position" && !units.some((e) => e && canHoldPosition(e)))
+    return {
+      ok: false,
+      reason: "Select combat units (excluding UAVs) to hold position.",
     };
   if (
     c.type === "escort" &&

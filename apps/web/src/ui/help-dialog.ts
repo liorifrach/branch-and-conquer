@@ -99,6 +99,7 @@ export function helpDialog(): string {
       <dt>Headquarters + R</dt><dd>Queue a Sentinel (same rules as its production button)</dd>
       <dt>Headquarters + T</dt><dd>Queue a Tank (same rules as its production button)</dd>
       <dt>Headquarters + C</dt><dd>Queue a Harvester (same rules as its production button)</dd>
+      <dt>Production ×1 / ×5 · Shift + click / Shift + R/T/C</dt><dd>Switch the production batch selector to ×5 or hold Shift while clicking or pressing a production shortcut to queue up to 5 units at once (respecting credits, queue limit, and population)</dd>
       <dt>Headquarters + ${BUILD_SHORTCUTS.turret}</dt><dd>Start placing a Turret; press again to cancel (same rules as its Build button)</dd>
       <dt>Headquarters + ${BUILD_SHORTCUTS["sniper-tower"]}</dt><dd>Start placing a Sniper Tower; press again to cancel (same rules as its Build button)</dd>
       <dt>Headquarters + ${BUILD_SHORTCUTS.port}</dt><dd>Start placing a Port; press again to cancel (same rules as its Build button)</dd>
@@ -111,9 +112,11 @@ export function helpDialog(): string {
       <dt>Alpine Spring cable car</dt><dd>Select infantry and right-click an explored station on the battlefield. The cabin carries up to four across the lake. If the landing is occupied, infantry wait inside until there is room. Tanks, Harvesters and other vehicles use the ground routes.</dd>
       <dt>Right click crystals</dt><dd>Send selected harvesters to collect</dd>
       <dt>Headquarters + right click</dt><dd>Set the rally point where new combat units gather</dd>
+      <dt>Infantry rally / Vehicle rally</dt><dd>With the headquarters selected, click a button, then explored ground or the minimap: new infantry, or new Tanks, Artillery and Flak Trucks, gather there instead of at the rally point. Clear sends them back to it. Aircraft keep the rally point. Escape or right click cancels</dd>
       <dt>E, then click</dt><dd>Attack move: advance and engage enemies en route</dd>
       <dt>Patrol, then click</dt><dd>Combat units repeat a route from their starting tile. In a group, units already on the destination hold position. Combat takes priority, so Artillery can stay put while it has a target. Stop or give a new order to end the patrol. An obstructed endpoint ends a ground unit's patrol; an Attack Helicopter patrols over anything.</dd>
       <dt>X</dt><dd>Stop selected units</dd>
+      <dt>Shift + X</dt><dd>Hold position: selected combat units stay anchored and fire only at enemies within range without chasing</dd>
       <dt>V / Camouflage</dt><dd>Hide up to ${CAMOUFLAGE_UNITS_PER_USE} selected Sentinels from the enemy for ${CAMOUFLAGE_TICKS / TICKS_PER_SECOND} seconds, spending one camouflage (the leaf count on the button). A Sentinel standing idle beside a forest gathers one every ${CAMOUFLAGE_GATHER_TICKS / TICKS_PER_SECOND} seconds, up to ${CAMOUFLAGE_STOCK_LIMIT} per side. Hidden units cannot be seen or targeted, but firing, taking damage or an enemy unit within a tile reveals them, so give a move order to sneak past.</dd>
       <dt>Shift + 1–9</dt><dd>Save selection as a control group (nothing selected clears it)</dd>
       <dt>1–9</dt><dd>Select a control group</dd>
