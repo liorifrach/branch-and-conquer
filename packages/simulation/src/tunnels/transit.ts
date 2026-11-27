@@ -209,7 +209,7 @@ export function updateTunnelUnit(
     )
       return;
     e.tunnel = { id: t.id, entry, progress };
-    e.path = [];
+    e.movement!.path = [];
     Object.assign(e, tunnelPoint(t.route, progress));
     return;
   }
@@ -230,17 +230,18 @@ export function updateTunnelUnit(
         other.owner !== e.owner &&
         other.health > 0 &&
         other.tunnel?.id === t.id &&
-        battleDistance(e, other) <= def.range + DEFINITIONS[other.kind].radius,
+        battleDistance(e, other) <=
+          def.weapon!.range + DEFINITIONS[other.kind].radius,
     )
     .sort(
       (a, b) => battleDistance(e, a) - battleDistance(e, b) || a.id - b.id,
     )[0];
   if (target) {
-    if (e.nextAttack <= state.tick) {
+    if (e.weapon!.nextAttack <= state.tick) {
       // Firing gives a camouflaged unit away, inside a tunnel too (#321).
       reveal(e);
       applyDamage(target, shotDamage(state, e, target), observer);
-      e.nextAttack = state.tick + def.cooldown;
+      e.weapon!.nextAttack = state.tick + def.weapon!.cooldown;
       event(state, "shot", e, target);
       releaseHealPulse(state, e);
     }
@@ -249,7 +250,7 @@ export function updateTunnelUnit(
   treatWounded(state, e);
   const direction = transit.entry === 0 ? 1 : -1;
   let step = Math.min(
-    Math.floor((def.speed * TUNNEL_SPEED_PERCENT) / 100),
+    Math.floor((def.movement!.speed * TUNNEL_SPEED_PERCENT) / 100),
     Math.abs(destination - transit.progress),
   );
   for (const other of state.entities) {

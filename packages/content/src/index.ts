@@ -34,8 +34,10 @@ export {
 export {
   UNIT_KINDS,
   canAttack,
+  canMove,
   cargoCapacity,
   domainOf,
+  hasWeapon,
   isHarvester,
   isUnitKind,
   producerKindOf,

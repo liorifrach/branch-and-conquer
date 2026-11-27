@@ -19,7 +19,7 @@ function fixture(owner: PlayerId, kind: UnitKind = "machine-gunner") {
   const building = state.garrisons![0]!;
   const enemy: PlayerId = owner === 0 ? 1 : 0;
   const occupant = spawnEntity(state, "soldier", enemy, tileCenter(30, 5));
-  occupant.nextAttack = 1_000_000;
+  occupant.weapon!.nextAttack = 1_000_000;
   expect(
     submitCommand(state, {
       type: "enter-garrison",

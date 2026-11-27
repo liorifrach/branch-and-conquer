@@ -79,7 +79,7 @@ export function domainOf(kind: EntityKind): Domain {
 
 export function canAttack(kind: EntityKind): boolean {
   const def = DEFINITIONS[kind];
-  return def.damage > 0 || def.behavior === "intercept";
+  return hasWeapon(kind) || def.behavior === "intercept";
 }
 
 /**
@@ -98,4 +98,13 @@ export function cargoCapacity(kind: EntityKind): number {
 
 export function isUnitKind(value: unknown): value is UnitKind {
   return typeof value === "string" && UNIT_KINDS.includes(value as UnitKind);
+}
+
+/** Shared capability checks for orders and their presentation. */
+export function canMove(kind: EntityKind): boolean {
+  return DEFINITIONS[kind].movement !== undefined;
+}
+
+export function hasWeapon(kind: EntityKind): boolean {
+  return DEFINITIONS[kind].weapon !== undefined;
 }

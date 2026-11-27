@@ -54,10 +54,10 @@ export function spawnEntity(
         ? { type: "harvest", depositId: null }
         : { type: "idle" },
     waypoints: [],
-    path: [],
-    pathGoal: "",
-    blockedTicks: 0,
-    nextAttack: 0,
+    ...(def.movement && {
+      movement: { path: [], pathGoal: "", blockedTicks: 0 },
+    }),
+    ...(def.weapon && { weapon: { nextAttack: 0 } }),
     facing: owner === 0 ? 0 : Math.PI,
     cargo: 0,
     harvestProgress: 0,
