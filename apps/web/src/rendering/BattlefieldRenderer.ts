@@ -1,5 +1,6 @@
 import { ownSelection } from "../input/own-selection";
 import { GarrisonRenderer } from "./garrisons";
+import { PontoonRenderer } from "./pontoons";
 import type Phaser from "phaser";
 import type { BattlefieldInput } from "../input/BattlefieldInput";
 import { drawnMap, observed, view } from "../game/session";
@@ -77,6 +78,7 @@ export class BattlefieldRenderer {
   private readonly recons: ReconSprites;
   private readonly scenery: SceneryRenderer;
   private readonly garrisons: GarrisonRenderer;
+  private readonly pontoons = new PontoonRenderer();
   private readonly salvage: SalvageRenderer;
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
@@ -121,6 +123,7 @@ export class BattlefieldRenderer {
     this.wakes.render(state, previousPositions, this.groundMarks, reduced);
     // Scenery is part of the ground, under every mark and unit (#315).
     this.scenery.render(state);
+    this.pontoons.render(this.groundMarks, g, state);
     this.garrisons.render(g, state);
     view.selected = ownSelection(view.selected, state.entities);
     // Smoke goes first, so team, selection and target markers stay on top.
