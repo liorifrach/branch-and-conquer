@@ -39,6 +39,7 @@ import { bindSettings } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
 import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
+import { bindStormButton } from "./storm-status";
 import { bindScanButton } from "./scan-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
 import { selectIdleCombatUnits } from "../input/selection";
@@ -109,6 +110,7 @@ export function bindControls(battle: BattleScene): void {
   $("strike-drone").addEventListener("click", toggleDrone);
   $("recon-drone").addEventListener("click", toggleRecon);
   bindResearchButton();
+  bindStormButton();
   bindBuildButtons();
   bindTunnelControls();
   bindSellButton();

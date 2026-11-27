@@ -97,6 +97,21 @@ real-time soak, diagnostic corpus or generic screenshot tour enters the gate.
 
 The required production and selected accelerated complete-match browser commands together have a 600-second wall-time budget **per verified revision**, including browser/server startup. A slow run fails visibly with all evidence preserved; the budget does not make skipped or truncated checks pass. Actual-main build/equivalence and hosted release observations remain additional work; equivalent actual-main builds inherit the exact candidate tests explicitly. Detailed case timing is available with `--reporter=json`; the maintainer records command timings in its exact-revision result.
 
+To rank browser cases by cumulative time across their attempts, save a
+Playwright JSON report and pass it to the local timing summary:
+
+```sh
+PLAYWRIGHT_JSON_OUTPUT_NAME=output/browser-timing.json pnpm test:browser --reporter=json
+node scripts/browser-fixture-timing.mjs output/browser-timing.json
+```
+
+Each row identifies the case and project and shows retries and attempt outcomes.
+The total measures test attempts, including their hooks and fixtures. It does
+not measure browser-server startup or wall time across parallel workers. Read
+the original report for failure details. A successful summary means the report
+was read successfully. The test outcomes and report-level error count remain
+visible in the output.
+
 Use `pnpm test:browser:feature tests/browser/sniper-tower.spec.ts` (or another explicit file) for focused rendering/input diagnosis. These remaining feature scenarios are no longer all run on every PR. Add fast unit/simulation tests for rules and boundary cases, and use browser coverage for native input, pixels, integration and accessibility. A new feature still needs relevant play/render evidence at both sizes; a small smoke run alone does not establish feature correctness.
 
 ### Camera readiness before native clicks
@@ -154,6 +169,26 @@ Maintainers run the complete suite in isolated local containers through Codex de
 The local publisher validates the merged `main` build again, publishes that exact artifact, verifies the deployed revision and hosted browser behavior, and takes a real browser screenshot for the [production gallery](production-history.md). Persistent release state preserves freezes and quarantines, while independently healthy main permits integration during release-only recovery and prevents a quarantined revision from being republished. The gallery is protected repository history. Detailed local logs, sources, and artifacts are retained under the instructor's ignored `output/maintainer` directory; safe retention removes obsolete reinstallable dependencies and successful build copies. GitHub does not rerun the expensive suite or store duplicate game builds on each push.
 
 Screenshots, traces, and browser reports are local artifacts under `output/playwright/`, `test-results/`, and `playwright-report/`. Attach useful evidence to your PR; these directories are excluded from version control. Curated documentation images belong in `docs/images/`.
+
+## Skirmish opening diagnostics
+
+Compare Standard, Economy and Armored Defense with the same battlefield,
+seed, duration and opponent difficulty:
+
+```sh
+pnpm exec tsx packages/testing/src/opening-diagnostics.ts verdant-divide 2026 120 normal
+```
+
+The report runs the existing opponent for both sides. It records each side's
+starting credits, first resource delivery, first completed production and
+first observed enemy entity. Milestones use the state tick after completion
+and are `null` if not reached. An enemy already observed at the start is
+recorded at tick zero. The final battlefield reveal does not count as contact.
+
+These are opening-tempo observations for the specified inputs, not a balance
+verdict or a performance benchmark. Use a whole duration from 0 to 600 seconds
+and an unsigned 32-bit decimal seed. Naval Warfare maps are outside this tool's
+Skirmish scope.
 
 ## Performance work
 

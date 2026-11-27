@@ -110,13 +110,14 @@ function send(
 }
 
 /**
- * Every unit has ended its order, stands still without turning, and is near
- * its destination.
+ * Every unit has ended its order, stands still without turning, and is
+ * within `reach` of its destination.
  */
 function expectSettled(
   state: GameState,
   units: Entity[],
   destinations: Map<number, Point>,
+  reach = CROWD_REACH,
 ): void {
   expect(
     units.filter((unit) => unit.order.type !== "idle").map((unit) => unit.id),
@@ -126,7 +127,7 @@ function expectSettled(
   expect(units.map((unit) => [unit.x, unit.y, unit.facing])).toEqual(before);
   for (const unit of units)
     expect(distance(unit, destinations.get(unit.id)!)).toBeLessThanOrEqual(
-      CROWD_REACH,
+      reach,
     );
 }
 
@@ -198,6 +199,19 @@ describe("destinations crowded by other units (#183)", () => {
       advance(state, 1500);
       expectSettled(state, units, destinations);
     },
+  );
+
+  // #228 overflow: a crowd this large spreads past three tiles, and its outer
+  // units are held by units that are as stuck as they are. They settle once
+  // stalled, within six tiles.
+  it.each(["soldier", "tank"] as const)(
+    "settles a crowd of %s, 30 + the same again, spread past three tiles",
+    (kind) => {
+      const { state, units, destinations } = secondWave(kind, 30);
+      advance(state, 3000);
+      expectSettled(state, units, destinations, 6 * TILE);
+    },
+    60_000,
   );
 
   it("continues identically from a snapshot taken while a walled-in unit re-plans", () => {
