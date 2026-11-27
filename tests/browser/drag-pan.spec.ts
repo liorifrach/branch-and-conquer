@@ -88,6 +88,27 @@ test("the Field manual and camera guide explain the pan drag", async ({
   );
 });
 
+test("the Pan mode button toggles from the mouse and the keyboard (#679)", async ({
+  page,
+}) => {
+  const pan = page
+    .getByRole("group", { name: "Camera controls" })
+    .getByRole("button", { name: "Pan mode", exact: true });
+  await expect(pan).toHaveAttribute("aria-pressed", "false");
+  await pan.click();
+  await expect(pan).toHaveAttribute("aria-pressed", "true");
+  await pan.click();
+  await expect(pan).toHaveAttribute("aria-pressed", "false");
+  await pan.focus();
+  await page.keyboard.press("Enter");
+  await expect(pan).toHaveAttribute("aria-pressed", "true");
+  await expect(pan).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(pan).toHaveAttribute("aria-pressed", "false");
+  // Space on the focused button toggles it instead of pausing the match.
+  await expect(page.locator("#paused-banner")).toBeHidden();
+});
+
 test("a pan ends when the pointer leaves the battlefield, and a plain drag still box-selects", async ({
   page,
 }) => {
