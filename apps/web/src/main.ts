@@ -19,6 +19,10 @@ import type { BattlefieldCamera } from "./camera/BattlefieldCamera";
 import { cancelAirstrike, targetingAirstrike } from "./input/airstrike";
 import { cancelPlacement, placingBuilding } from "./input/building";
 import { issueGroundOrder } from "./input/ground-order";
+import {
+  abandonCategoryRally,
+  handleCategoryRallyClick,
+} from "./input/category-rally";
 import { handlePatrolClick } from "./input/patrol";
 import { observed, view } from "./game/session";
 import { $ } from "./ui/dom";
@@ -60,6 +64,8 @@ if (game) {
         }
         return;
       }
+      // A minimap right-click cancels aiming a category rally point (#544).
+      if (abandonCategoryRally()) return;
       // Like a right-click on the battlefield, a minimap right-click cancels
       // patrol targeting instead of sending a plain move (#380).
       if (view.patrolMode) {
@@ -73,6 +79,7 @@ if (game) {
     (destination, queued) => {
       if (!view.started || view.paused || view.state.outcome !== "playing")
         return false;
+      if (handleCategoryRallyClick(0, false, destination)) return true;
       if (view.attackMode) {
         if (issueGroundOrder(destination, queued))
           battle.markOrder(destination);
