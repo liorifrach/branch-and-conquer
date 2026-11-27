@@ -90,8 +90,11 @@ function findUnusedLegalPoint(
   );
   if (fallback) {
     const t = tileOf(fallback);
-    usedTiles.add(tileKey(state, t.tileX, t.tileY));
-    return fallback;
+    const key = tileKey(state, t.tileX, t.tileY);
+    if (!usedTiles.has(key)) {
+      usedTiles.add(key);
+      return fallback;
+    }
   }
   return null;
 }

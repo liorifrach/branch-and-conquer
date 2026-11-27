@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../../apps/web/src/diagnostics", () => ({ recordCommand: vi.fn() }));
 vi.mock("../../apps/web/src/audio", () => ({ sound: vi.fn() }));
 
-import { TILE } from "../../packages/shared/src";
+import {
+  TERRAIN_LAKE,
+  TERRAIN_OPEN,
+  TERRAIN_ROCK,
+  TILE,
+} from "../../packages/shared/src";
 import {
   canStand,
   computeLineDeploymentSlots,
@@ -37,7 +42,7 @@ function cleanOpenMap(seed = 42) {
   for (let ty = 10; ty <= 28; ty++) {
     for (let tx = 10; tx <= 34; tx++) {
       const idx = ty * state.map.width + tx;
-      state.map.terrain[idx] = 0;
+      state.map.terrain[idx] = TERRAIN_OPEN;
       if (state.map.elevation) state.map.elevation[idx] = 0;
     }
   }
@@ -123,10 +128,10 @@ describe("Line Deployment simulation", () => {
 
   it("separates ground, air, and naval units cleanly by domain", () => {
     const state = cleanOpenMap();
-    // Create a horizontal river strip at y = 16..18 (terrain = 1 is water)
+    // Create a horizontal river strip at y = 16..18 using exported TERRAIN_LAKE
     for (let ty = 16; ty <= 18; ty++) {
       for (let tx = 12; tx <= 28; tx++) {
-        state.map.terrain[ty * state.map.width + tx] = 1;
+        state.map.terrain[ty * state.map.width + tx] = TERRAIN_LAKE;
       }
     }
     const tank = spawnEntity(state, "tank", 0, {
@@ -153,18 +158,23 @@ describe("Line Deployment simulation", () => {
     );
     const byId = new Map(slots.map((s) => [s.unitId, s]));
 
-    // Tank must snap off water onto walkable ground
+    // Tank must snap off the water strip onto walkable ground
     const tankSlot = byId.get(tank.id)!;
     const tankTile = tileOf(tankSlot.destination);
     expect(canStand(state, "ground", tankTile.tileX, tankTile.tileY)).toBe(
       true,
     );
+    expect(tankTile.tileY < 16 || tankTile.tileY > 18).toBe(true);
     expect(tankSlot.status).toBe("snapped");
 
-    // Gunboat must stay on water
+    // Gunboat must stay directly on the created river strip (not a distant fallback)
     const boatSlot = byId.get(boat.id)!;
     const boatTile = tileOf(boatSlot.destination);
+    expect(boatSlot.status).toBe("valid");
     expect(canStand(state, "water", boatTile.tileX, boatTile.tileY)).toBe(true);
+    expect(boatTile.tileY).toBe(17);
+    expect(boatTile.tileX).toBeGreaterThanOrEqual(12);
+    expect(boatTile.tileX).toBeLessThanOrEqual(28);
 
     // Helicopter stays directly on the line over water without snapping
     const airSlot = byId.get(chopper.id)!;
@@ -174,9 +184,9 @@ describe("Line Deployment simulation", () => {
 
   it("snaps blocked rock slots to unique legal tiles with no overlaps", () => {
     const state = cleanOpenMap();
-    // Place rock obstacles (terrain = 2) along y = 16, x = 16..22
+    // Place rock obstacles along y = 16, x = 16..22
     for (let tx = 16; tx <= 22; tx++) {
-      state.map.terrain[16 * state.map.width + tx] = 2;
+      state.map.terrain[16 * state.map.width + tx] = TERRAIN_ROCK;
     }
     const units = [];
     for (let i = 0; i < 5; i++) {
@@ -200,9 +210,113 @@ describe("Line Deployment simulation", () => {
       expect(slot.status).toBe("snapped");
       const t = tileOf(slot.destination);
       expect(canStand(state, "ground", t.tileX, t.tileY)).toBe(true);
+      expect(t.tileY).not.toBe(16);
       tileKeys.add(`${t.tileX},${t.tileY}`);
     }
     expect(tileKeys.size).toBe(5);
+  });
+
+  it("marks excess units blocked instead of duplicating a reserved fallback tile (both owners)", () => {
+    for (const owner of [0, 1] as const) {
+      const state = cleanOpenMap();
+      // Fill the arena around (22, 19) with rock so only one legal tile exists
+      // inside the 6-ring neighborhood (16..28, 13..25).
+      for (let ty = 10; ty <= 28; ty++) {
+        for (let tx = 10; tx <= 34; tx++) {
+          state.map.terrain[ty * state.map.width + tx] = TERRAIN_ROCK;
+        }
+      }
+      state.map.terrain[19 * state.map.width + 22] = TERRAIN_OPEN;
+      // Starting pads outside the 6-ring neighborhood
+      state.map.terrain[10 * state.map.width + 10] = TERRAIN_OPEN;
+      state.map.terrain[10 * state.map.width + 11] = TERRAIN_OPEN;
+
+      const u1 = spawnEntity(state, "soldier", owner, {
+        x: 10 * TILE + 500,
+        y: 10 * TILE + 500,
+      });
+      const u2 = spawnEntity(state, "soldier", owner, {
+        x: 11 * TILE + 500,
+        y: 10 * TILE + 500,
+      });
+
+      // Give both units an existing Hold Position order before line deployment
+      expect(
+        submitCommand(state, {
+          type: "hold-position",
+          playerId: owner,
+          tick: state.tick,
+          entityIds: [u1.id, u2.id],
+        }).ok,
+      ).toBe(true);
+      step(state);
+      expect(u1.order.type).toBe("hold-position");
+      expect(u2.order.type).toBe("hold-position");
+
+      // Short line whose two ideal positions both fall in the single open tile (22, 19)
+      const start = { x: 22 * TILE + 200, y: 19 * TILE + 500 };
+      const end = { x: 22 * TILE + 800, y: 19 * TILE + 500 };
+      const slots = computeLineDeploymentSlots(state, [u1, u2], start, end);
+
+      const nonBlocked = slots.filter((s) => s.status !== "blocked");
+      const blocked = slots.filter((s) => s.status === "blocked");
+      expect(nonBlocked).toHaveLength(1);
+      expect(blocked).toHaveLength(1);
+      expect(nonBlocked[0]!.status).toBe("valid");
+      expect(tileOf(nonBlocked[0]!.destination)).toEqual({
+        tileX: 22,
+        tileY: 19,
+      });
+
+      // Applying the line order moves the assigned unit and preserves the blocked unit's order
+      expect(
+        submitCommand(state, {
+          type: "move",
+          playerId: owner,
+          tick: state.tick,
+          entityIds: [u1.id, u2.id],
+          destination: start,
+          lineEnd: end,
+        }).ok,
+      ).toBe(true);
+      step(state);
+
+      const assignedUnit = nonBlocked[0]!.unitId === u1.id ? u1 : u2;
+      const blockedUnit = blocked[0]!.unitId === u1.id ? u1 : u2;
+      // The assigned unit's Hold Position was replaced by the move order (which
+      // then ended as idle because the isolated tile is walled off by rock),
+      // while the blocked unit preserved its existing Hold Position order.
+      expect(assignedUnit.order.type).toBe("idle");
+      expect(blockedUnit.order.type).toBe("hold-position");
+
+      // Same uniqueness guarantee for naval units on an isolated lake tile
+      const navalState = cleanOpenMap();
+      for (let ty = 10; ty <= 28; ty++) {
+        for (let tx = 10; tx <= 34; tx++) {
+          navalState.map.terrain[ty * navalState.map.width + tx] = TERRAIN_ROCK;
+        }
+      }
+      navalState.map.terrain[19 * navalState.map.width + 22] = TERRAIN_LAKE;
+      navalState.map.terrain[10 * navalState.map.width + 10] = TERRAIN_LAKE;
+      navalState.map.terrain[10 * navalState.map.width + 11] = TERRAIN_LAKE;
+
+      const b1 = spawnEntity(navalState, "gunboat", owner, {
+        x: 10 * TILE + 500,
+        y: 10 * TILE + 500,
+      });
+      const b2 = spawnEntity(navalState, "gunboat", owner, {
+        x: 11 * TILE + 500,
+        y: 10 * TILE + 500,
+      });
+      const navalSlots = computeLineDeploymentSlots(
+        navalState,
+        [b1, b2],
+        start,
+        end,
+      );
+      expect(navalSlots.filter((s) => s.status !== "blocked")).toHaveLength(1);
+      expect(navalSlots.filter((s) => s.status === "blocked")).toHaveLength(1);
+    }
   });
 
   it("supports move, attack-move, shift-queued lineEnd commands and rejects out-of-bounds lineEnd", () => {
