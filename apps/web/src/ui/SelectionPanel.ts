@@ -4,6 +4,7 @@ import type { Entity } from "@bac/shared";
 import { DEFINITIONS, domainOf, terrainLabel } from "@bac/content";
 import {
   airstrikeAvailability,
+  canHoldPosition,
   entityElevation,
   hasVantageBonus,
   headquarters,
@@ -35,6 +36,7 @@ import { $ } from "./dom";
 import { drawPortrait } from "../art/portraits";
 import { updateControlHint } from "./control-hint";
 import { updateResearchButton } from "./research-button";
+import { updateStormStatus } from "./storm-status";
 import { updateScanButton } from "./scan-button";
 import { updateDamageStat } from "./selection-damage";
 import { updateClassesStat } from "./selection-classes";
@@ -238,6 +240,7 @@ export class SelectionPanel {
     const targeting = targetingAirstrike();
     const placement = placingBuilding();
     updateControlHint(selected, targeting, placement);
+    updateStormStatus(selected);
     updateScanButton(selected);
     updateResearchButton();
     updateDamageStat(selected);
@@ -287,10 +290,7 @@ export class SelectionPanel {
       view.paused ||
       !view.started;
     const holdButton = $<HTMLButtonElement>("hold-position");
-    const holdEligible = selected.filter(
-      (e) =>
-        !e.tunnel && isUnit(e) && DEFINITIONS[e.kind].behavior === "combat",
-    );
+    const holdEligible = selected.filter(canHoldPosition);
     const holdingCombat = holdEligible.filter(
       (e) => e.order.type === "hold-position",
     ).length;
@@ -298,11 +298,18 @@ export class SelectionPanel {
       holdEligible.length > 0 && holdingCombat === holdEligible.length;
     const partialHolding =
       holdingCombat > 0 && holdingCombat < holdEligible.length;
+    const onlyUavs =
+      holdEligible.length === 0 &&
+      selected.length > 0 &&
+      selected.every((e) => Boolean(e.uav));
     holdButton.disabled =
       !holdEligible.length ||
       !view.started ||
       view.paused ||
       view.state.outcome !== "playing";
+    holdButton.title = onlyUavs
+      ? "UAVs circle their loiter point and cannot hold position."
+      : "Hold position (Shift+X): stay anchored and fire only at enemies in range (excludes UAVs and non-combat units).";
     holdButton.setAttribute(
       "aria-pressed",
       allHolding ? "true" : partialHolding ? "mixed" : "false",

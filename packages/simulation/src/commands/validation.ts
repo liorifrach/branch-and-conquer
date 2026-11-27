@@ -27,7 +27,7 @@ import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
 import { baseBlastAvailability } from "../systems/base-blast";
 import { droneAvailability, droneTargetExplored } from "../systems/drones";
 import { reconAvailability, validRoute } from "../systems/recon";
-import { escortTarget } from "../entities";
+import { canHoldPosition, escortTarget } from "../entities";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
@@ -44,6 +44,7 @@ import { sameBattlefield } from "../layers";
 import { protectedTunnel } from "../tunnels/protection";
 import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
+import { validateStorm } from "../systems/storms";
 import { validateRearm } from "./rearm";
 import { validateBoard, validateUnload } from "./transport";
 import { countTransportPassengers } from "../systems/passengers";
@@ -72,6 +73,7 @@ export function validateCommand(
     "dig-trench": ["sentinelId", "tileX", "tileY"],
     "fill-trench": ["sentinelId", "tileX", "tileY"],
     airstrike: ["headquartersId", "tileX", "tileY"],
+    "storm-strike": ["beaconId", "tileX", "tileY"],
     "launch-drone": ["headquartersId", "tileX", "tileY"],
     "launch-recon": ["headquartersId", "route"],
     research: ["headquartersId", "upgrade"],
@@ -135,6 +137,8 @@ export function validateCommand(
       return { ok: false, reason: "Choose a tile inside the battlefield." };
     return airstrikeAvailability(state, c.playerId, c.headquartersId);
   }
+  if (c.type === "storm-strike")
+    return validateStorm(state, c.playerId, c.beaconId, c.tileX, c.tileY);
   if (c.type === "launch-recon") {
     if (!validRoute(state, c.route))
       return {
@@ -300,11 +304,11 @@ export function validateCommand(
       ok: false,
       reason: "Underground units automatically continue to the opposite exit.",
     };
-  if (
-    c.type === "hold-position" &&
-    !units.some((e) => e && DEFINITIONS[e.kind].behavior === "combat")
-  )
-    return { ok: false, reason: "Select combat units to hold position." };
+  if (c.type === "hold-position" && !units.some((e) => e && canHoldPosition(e)))
+    return {
+      ok: false,
+      reason: "Select combat units (excluding UAVs) to hold position.",
+    };
   if (
     c.type === "escort" &&
     (!escortTarget(state, c.playerId, c.targetId) ||
