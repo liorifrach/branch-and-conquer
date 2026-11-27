@@ -1,5 +1,6 @@
 import type {
   CommandResult,
+  Entity,
   GameCommand,
   GameState,
   PlayerId,
@@ -8,8 +9,11 @@ import type {
 import {
   SMOKE_SCREEN_COOLDOWN_TICKS,
   SMOKE_SCREEN_COST,
+  SMOKE_SCREEN_RADIUS,
   SMOKE_SCREEN_TICKS,
+  tileCenter,
 } from "@bac/content";
+import { isAirborne } from "../targeting";
 import { availableCredits } from "../commands/available-credits";
 import { validStrikeTile } from "./airstrikes";
 import { isExplored } from "./vision";
@@ -20,6 +24,43 @@ export function smokeActive(
   screen: SmokeScreen,
 ): boolean {
   return state.tick < screen.startTick + SMOKE_SCREEN_TICKS;
+}
+
+/** Whether a point lies inside any cloud still there on this tick (#630). */
+export function inSmoke(
+  state: Readonly<GameState>,
+  point: { x: number; y: number },
+): boolean {
+  return state.smokeScreens.some((screen) => {
+    if (!smokeActive(state, screen)) return false;
+    const centre = tileCenter(screen.tileX, screen.tileY);
+    return (
+      Math.hypot(point.x - centre.x, point.y - centre.y) <= SMOKE_SCREEN_RADIUS
+    );
+  });
+}
+
+/**
+ * Whether smoke stops `attacker` from firing directly at `target` (#630): a
+ * ground unit or building in smoke and one outside it cannot hit each other,
+ * either way. Both inside, in one cloud or two, or both outside, fight as
+ * usual. Flyers are neither blocked nor hidden, and underground travel is
+ * below the smoke. Area damage never asks this.
+ */
+export function smokeBlocks(
+  state: Readonly<GameState>,
+  attacker: Entity,
+  target: Entity,
+): boolean {
+  if (
+    !state.smokeScreens.length ||
+    isAirborne(attacker) ||
+    isAirborne(target) ||
+    attacker.tunnel ||
+    target.tunnel
+  )
+    return false;
+  return inSmoke(state, attacker) !== inSmoke(state, target);
 }
 
 /**

@@ -210,3 +210,4 @@ export {
   smokeAvailability,
   validateSmokeScreen,
 } from "./systems/smoke";
+export { inSmoke, smokeBlocks } from "./systems/smoke";
