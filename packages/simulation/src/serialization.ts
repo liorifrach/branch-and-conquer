@@ -1,3 +1,4 @@
+import { validScatteredTargets } from "./systems/airstrikes";
 import {
   DEFAULT_DIFFICULTY,
   ELEVATION_VALLEY,
@@ -7,10 +8,14 @@ import {
   TERRAIN_MUD,
   TILE,
   isDifficulty,
+  isOpeningKind,
+  type Entity,
   type GameState,
+  type Point,
 } from "@bac/shared";
 import { trenchSiteCheck } from "./systems/trenches";
 import { camouflageStateValid } from "./systems/camouflage";
+import { uavStateValid } from "./systems/uav";
 import { MAX_WAYPOINTS } from "./orders";
 import { revealVision, unexplored } from "./systems/vision";
 import { startTerritory } from "./systems/territory";
@@ -20,6 +25,8 @@ import {
   DEFINITIONS,
   airstrikeDuration,
   HARVESTER_PRICE_STEP,
+  STORM_CHARGE_TICKS,
+  STORM_WARNING_TICKS,
   crystalCreditValue,
   isBattlefieldId,
   isDepositTier,
@@ -33,6 +40,10 @@ import { restoreTunnels } from "./tunnels/snapshots";
 import { restoreResearch } from "./research";
 import { restoreUnitUpgrades } from "./commands/unit-upgrade";
 import { restoreCableCar } from "./systems/cable-car";
+import { restoreTransports } from "./systems/passengers";
+import { restoreGarrisons } from "./garrisons/snapshots";
+import { garrisonOccupants } from "./garrisons/state";
+import { restoreExtractorClaims } from "./systems/extraction";
 import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
 import { restoreAmbushes } from "./systems/ambush";
@@ -40,6 +51,7 @@ import { restoreScan } from "./scan";
 import { restoreNaval } from "./naval";
 import { restoreRecons } from "./systems/recon";
 import { restoreSurvival } from "./systems/survival";
+import { restoreLaboratory } from "./laboratory";
 import { restoreSupplyDrop } from "./systems/supply-drops";
 import { restoreWrecks } from "./systems/crashes";
 import { inVantageBuildRadius } from "./topography";
@@ -91,6 +103,89 @@ function restoreProductionIds(state: GameState): void {
     if (legacy || !validProductionId(id) || id >= state.nextProductionId)
       throw invalid();
   }
+}
+
+function isWorldPoint(point: unknown, map: GameState["map"]): point is Point {
+  if (typeof point !== "object" || point === null || Array.isArray(point))
+    return false;
+  const { x, y } = point as Partial<Point>;
+  return (
+    typeof x === "number" &&
+    Number.isSafeInteger(x) &&
+    x >= 0 &&
+    x < map.width * TILE &&
+    typeof y === "number" &&
+    Number.isSafeInteger(y) &&
+    y >= 0 &&
+    y < map.height * TILE
+  );
+}
+
+/** Older snapshots stored movement and weapon fields on every entity. */
+function restoreCapabilities(entity: Entity, map: GameState["map"]): void {
+  const stored = entity as Entity & {
+    path?: Point[];
+    pathGoal?: string;
+    blockedTicks?: number;
+    nextAttack?: number;
+  };
+  const definition = DEFINITIONS[entity.kind];
+
+  if (
+    definition.movement &&
+    !Object.hasOwn(entity, "movement") &&
+    stored.path !== undefined &&
+    stored.pathGoal !== undefined &&
+    stored.blockedTicks !== undefined
+  )
+    entity.movement = {
+      path: stored.path,
+      pathGoal: stored.pathGoal,
+      blockedTicks: stored.blockedTicks,
+    };
+  if (
+    definition.weapon &&
+    !Object.hasOwn(entity, "weapon") &&
+    stored.nextAttack !== undefined
+  )
+    entity.weapon = { nextAttack: stored.nextAttack };
+
+  if (
+    definition.movement
+      ? !entity.movement ||
+        !Array.isArray(entity.movement.path) ||
+        typeof entity.movement.pathGoal !== "string" ||
+        !Number.isSafeInteger(entity.movement.blockedTicks) ||
+        entity.movement.blockedTicks < 0
+      : entity.movement !== undefined
+  )
+    throw new Error(
+      `Invalid movement state for entity ${entity.id} (${entity.kind})`,
+    );
+  if (entity.movement) {
+    const index = entity.movement.path.findIndex(
+      (point) => !isWorldPoint(point, map),
+    );
+    if (index !== -1)
+      throw new Error(
+        `Invalid movement state for entity ${entity.id} (${entity.kind}): path[${index}] must be an integer point inside the map`,
+      );
+  }
+  if (
+    definition.weapon
+      ? !entity.weapon ||
+        !Number.isSafeInteger(entity.weapon.nextAttack) ||
+        entity.weapon.nextAttack < 0
+      : entity.weapon !== undefined
+  )
+    throw new Error(
+      `Invalid weapon state for entity ${entity.id} (${entity.kind}): unexpected weapon or invalid reload tick`,
+    );
+
+  delete stored.path;
+  delete stored.pathGoal;
+  delete stored.blockedTicks;
+  delete stored.nextAttack;
 }
 
 /**
@@ -253,7 +348,33 @@ export function restore(snapshot: string): GameState {
   if (!Object.hasOwn(state, "airstrikes")) state.airstrikes = [];
   if (!Array.isArray(state.airstrikes))
     throw new Error("Invalid pending airstrikes");
+  // Version 1 snapshots made before Storm Beacons have no storm list.
+  if (!Object.hasOwn(state, "storms")) state.storms = [];
+  if (
+    !Array.isArray(state.storms) ||
+    !state.storms.every(
+      (s) =>
+        s &&
+        (s.owner === 0 || s.owner === 1) &&
+        Number.isSafeInteger(s.beaconId) &&
+        Number.isSafeInteger(s.tileX) &&
+        s.tileX >= 0 &&
+        s.tileX < state.map.width &&
+        Number.isSafeInteger(s.tileY) &&
+        s.tileY >= 0 &&
+        s.tileY < state.map.height &&
+        Number.isSafeInteger(s.impactTick) &&
+        s.impactTick >= state.tick &&
+        s.impactTick <= state.tick + STORM_WARNING_TICKS,
+    )
+  )
+    throw new Error("Invalid pending storms");
   for (const strike of state.airstrikes) {
+    if (
+      strike?.targets !== undefined &&
+      !validScatteredTargets(state, strike.targets)
+    )
+      throw new Error("Invalid scattered airstrike targets");
     // `downedAge` is absent until an Iron Dome shoots the plane down and in
     // older snapshots. A present value must be a real age of this pass, not
     // one from the future.
@@ -325,7 +446,16 @@ export function restore(snapshot: string): GameState {
     (mine) => !inVantageBuildRadius(state, mine.tileX, mine.tileY),
   );
   restoreCableCar(state);
-  const passengers = state.cableCar?.journey?.passengers ?? [];
+  restoreTransports(state);
+  restoreGarrisons(state);
+  restoreExtractorClaims(state);
+  // Riders of the cable car and Sentinels aboard a transport are entities
+  // too: they get the same checks as everything on the field.
+  const passengers = [
+    ...(state.cableCar?.journey?.passengers ?? []),
+    ...state.entities.flatMap((e) => e.passengers ?? []),
+    ...garrisonOccupants(state),
+  ];
   // Version 1 snapshots made before building placement lack construction state.
   for (const entity of [...state.entities, ...passengers]) {
     if (
@@ -334,6 +464,7 @@ export function restore(snapshot: string): GameState {
       !Object.hasOwn(DEFINITIONS, entity.kind)
     )
       throw new Error("Unsupported or invalid snapshot");
+    restoreCapabilities(entity, state.map);
     entity.construction ??= 0;
     entity.repair ??= null;
     entity.nextRepairTick ??= 0;
@@ -345,13 +476,7 @@ export function restore(snapshot: string): GameState {
           (w) =>
             w &&
             (w.type === "move" || w.type === "attack-move") &&
-            w.destination &&
-            Number.isSafeInteger(w.destination.x) &&
-            w.destination.x >= 0 &&
-            w.destination.x < state.map.width * TILE &&
-            Number.isSafeInteger(w.destination.y) &&
-            w.destination.y >= 0 &&
-            w.destination.y < state.map.height * TILE,
+            isWorldPoint(w.destination, state.map),
         ))
     )
       throw new Error("Invalid unit waypoints");
@@ -412,6 +537,9 @@ export function restore(snapshot: string): GameState {
     // gathering past the payout, nothing on a kind that cannot hide.
     if (!camouflageStateValid(state, entity))
       throw new Error("Unsupported or invalid snapshot");
+    // A UAV's flight state (#589), and nothing of the kind on other units.
+    if (!uavStateValid(state, entity))
+      throw new Error("Unsupported or invalid snapshot");
     // Snapshots made before retaliation have no attacker memory. Present
     // values must be a safe entity ID (or null) and a tick no later than now.
     if (!Object.hasOwn(entity, "lastAttackerId")) entity.lastAttackerId = null;
@@ -425,6 +553,21 @@ export function restore(snapshot: string): GameState {
       entity.lastAttackedTick < -1 ||
       entity.lastAttackedTick > state.tick
     )
+      throw new Error("Unsupported or invalid snapshot");
+    // A weapon that needs setting up (#253) stores when its unit last moved:
+    // a past tick, and only on such kinds. Older snapshots have none, so the
+    // unit sets up again from the restored tick. This loop also covers cable
+    // car passengers, who are outside `state.entities` during the ride; the
+    // unload resets the tick anyway, so a ride never counts as setting up.
+    if (DEFINITIONS[entity.kind].setupTicks) {
+      if (!Object.hasOwn(entity, "movedAt")) entity.movedAt = state.tick;
+      else if (
+        !Number.isSafeInteger(entity.movedAt) ||
+        entity.movedAt! < 0 ||
+        entity.movedAt! > state.tick
+      )
+        throw new Error("Unsupported or invalid snapshot");
+    } else if (Object.hasOwn(entity, "movedAt"))
       throw new Error("Unsupported or invalid snapshot");
     if (!Object.hasOwn(entity, "clearProgress")) entity.clearProgress = 0;
     else if (
@@ -455,10 +598,39 @@ export function restore(snapshot: string): GameState {
         entity.guardPost.y > state.map.height * TILE)
     )
       throw new Error("Unsupported or invalid snapshot");
+    // Older snapshots omit `crowdStall` (#228); a present one must hold
+    // non-negative integers.
+    if (
+      Object.hasOwn(entity, "crowdStall") &&
+      entity.crowdStall !== undefined &&
+      (!entity.crowdStall ||
+        typeof entity.crowdStall !== "object" ||
+        !Number.isSafeInteger(entity.crowdStall.replans) ||
+        entity.crowdStall.replans < 0 ||
+        !Number.isSafeInteger(entity.crowdStall.closest) ||
+        entity.crowdStall.closest < 0)
+    )
+      throw new Error("Unsupported or invalid snapshot");
   }
+  // Check parked routes only after both current and legacy occupants have
+  // passed the same capability validation as units on the battlefield.
+  if (garrisonOccupants(state).some((unit) => unit.movement!.path.length > 0))
+    throw new Error("Invalid strongpoint membership in snapshot");
   for (const trench of state.trenches) {
     if (!trenchSiteCheck(state, trench.tileX, trench.tileY).ok)
       throw new Error("Invalid trench site");
+  }
+  for (const entity of state.entities) {
+    // Only Storm Beacons charge; their charge is a tick count in range.
+    const beacon = entity.kind === "storm-beacon";
+    if (
+      beacon
+        ? !Number.isSafeInteger(entity.charge) ||
+          entity.charge! < 0 ||
+          entity.charge! > STORM_CHARGE_TICKS
+        : Object.hasOwn(entity, "charge")
+    )
+      throw new Error("Invalid Storm Beacon charge");
   }
   restoreProductionIds(state);
   restoreTunnels(state);
@@ -498,6 +670,12 @@ export function restore(snapshot: string): GameState {
   restoreDrones(state);
   restoreRecons(state);
   restoreSurvival(state);
+  restoreLaboratory(state);
+  if (
+    Object.hasOwn(state, "opening") &&
+    (!isOpeningKind(state.opening) || state.mode !== undefined)
+  )
+    throw new Error("Invalid Skirmish opening in snapshot");
   restoreSupplyDrop(state);
   restoreNaval(state);
   // After the entities are checked, since a wreck's id may not be a living

@@ -31,8 +31,7 @@ if (game) {
   void battle.ready.then(() => {
     showProductionPortraits(battle);
     $<HTMLButtonElement>("start").disabled = false;
-    $<HTMLButtonElement>("start-survival").disabled = false;
-    $<HTMLButtonElement>("start-naval").disabled = false;
+    $<HTMLButtonElement>("start-laboratory").disabled = false;
     $<HTMLButtonElement>("home").disabled = false;
   });
   $("game").querySelector("canvas")?.setAttribute("aria-label", "Battlefield");

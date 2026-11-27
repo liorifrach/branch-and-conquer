@@ -64,7 +64,7 @@ async function sessionAction(
       const one = entities.spawnEntity(state, "soldier", 0, point(11, 35));
       const two = entities.spawnEntity(state, "soldier", 0, point(11, 37));
       const enemy = entities.spawnEntity(state, "tank", 1, point(12, 36));
-      enemy.nextAttack = 1000000;
+      enemy.weapon.nextAttack = 1000000;
       vision.revealVision(state);
       session.view.selected = [];
       return { units: [one.id, two.id], enemy: enemy.id };

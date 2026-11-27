@@ -1,6 +1,11 @@
 export { ambushCheck, canAmbush } from "./systems/ambush";
 export { createGame } from "./create-game";
-export { spawnEntity, headquarters, closestDeposit } from "./entities";
+export {
+  canHoldPosition,
+  spawnEntity,
+  headquarters,
+  closestDeposit,
+} from "./entities";
 export { distance, other } from "./geometry";
 export { submitCommand, validateCommand } from "./commands/validation";
 export { availableCredits, commandCost } from "./commands/available-credits";
@@ -20,15 +25,32 @@ export {
   canRideCableCar,
   countCableCarPassengers,
 } from "./systems/cable-car";
+export { countTransportPassengers } from "./systems/passengers";
 export { autoTargetable, orderTargetCheck } from "./target-rules";
 export { survivedAllWaves } from "./systems/survival";
+export {
+  createLaboratory,
+  LABORATORY_COMMANDS,
+  laboratoryResult,
+  validateLaboratorySetup,
+} from "./laboratory";
+export type { LaboratoryResult, LaboratorySide } from "./laboratory";
 export {
   canTarget,
   isAirborne,
   layerOf,
   targetLayerRefusal,
 } from "./targeting";
-export { airstrikeAvailability } from "./systems/airstrikes";
+export {
+  airstrikeAvailability,
+  validScatteredTargets,
+} from "./systems/airstrikes";
+export {
+  stormAvailability,
+  stormBeacons,
+  stormClocks,
+  stormTiles,
+} from "./systems/storms";
 export {
   camouflageAvailable,
   isCamouflaged,
@@ -41,6 +63,7 @@ export {
   isInfantry,
   trenchReadiness,
   validateTrench,
+  validateFillTrench,
 } from "./systems/trenches";
 export {
   droneAvailability,
@@ -72,6 +95,7 @@ export { isExplored, revealVision, seesTile } from "./systems/vision";
 export {
   captureRate,
   connectedTerritory,
+  depositKnownOpenTo,
   depositOpenTo,
   isCoreTile,
   isOwnable,
@@ -170,4 +194,14 @@ export {
   move,
   passesThrough,
 } from "./systems/movement";
+export { isSetUp } from "./systems/combat";
 export { FLYER_SPACING } from "./systems/flight";
+export {
+  garrisonAt,
+  garrisonOf,
+  countGarrisonOccupants,
+} from "./garrisons/state";
+export { validateGarrisonEntry, validateGarrisonExit } from "./garrisons/entry";
+export { canAttackGarrison } from "./garrisons/combat";
+
+export { extractorClaim, extractorField } from "./systems/extraction";

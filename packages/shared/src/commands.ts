@@ -11,6 +11,17 @@ export interface CommandBase {
 export type GameCommand =
   | (CommandBase & { type: "set-ambush"; entityIds: number[]; center: Point })
   | (CommandBase & { type: "cancel-ambush"; entityIds: number[] })
+  | (CommandBase & {
+      type: "enter-garrison";
+      entityIds: number[];
+      garrisonId: number;
+    })
+  | (CommandBase & {
+      type: "attack-garrison";
+      entityIds: number[];
+      garrisonId: number;
+    })
+  | (CommandBase & { type: "exit-garrison"; garrisonId: number })
   | (CommandBase & { type: "build-tunnel"; start: TunnelTile; end: TunnelTile })
   | (CommandBase & {
       type: "enter-tunnel";
@@ -26,8 +37,25 @@ export type GameCommand =
       tileY: number;
     })
   | (CommandBase & {
+      type: "fill-trench";
+      sentinelId: number;
+      tileX: number;
+      tileY: number;
+    })
+  | (CommandBase & {
       type: "airstrike";
       headquartersId: number;
+      tileX: number;
+      tileY: number;
+    })
+  | (CommandBase & {
+      type: "scattered-airstrike";
+      headquartersId: number;
+      targets: { tileX: number; tileY: number }[];
+    })
+  | (CommandBase & {
+      type: "storm-strike";
+      beaconId: number;
       tileX: number;
       tileY: number;
     })
@@ -59,7 +87,18 @@ export type GameCommand =
       tileY: number;
     })
   | (CommandBase & { type: "return-cargo"; harvesterId: number })
+  /** Sends Sentinels to board a Troop Transport (#392). */
+  | (CommandBase & {
+      type: "board";
+      entityIds: number[];
+      transportId: number;
+    })
+  /** Puts every Sentinel aboard a Troop Transport back on the field (#392). */
+  | (CommandBase & { type: "unload"; entityIds: number[] })
+  /** Sends UAVs home to rearm before their munitions run out (#589). */
+  | (CommandBase & { type: "rearm"; entityIds: number[] })
   | (CommandBase & { type: "stop"; entityIds: number[] })
+  | (CommandBase & { type: "hold-position"; entityIds: number[] })
   | (CommandBase & { type: "camouflage"; entityIds: number[] })
   | (CommandBase & {
       type: "board-cable-car";

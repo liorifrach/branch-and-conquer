@@ -39,7 +39,7 @@ function fixture(owner: PlayerId = 0) {
     owner === 0 ? 1 : 0,
     tileCenter(21, 20),
   );
-  enemy.nextAttack = 1000000;
+  enemy.weapon!.nextAttack = 1000000;
   const center = tileCenter(24, 20);
   return { state, units, enemy, center, owner };
 }
@@ -187,20 +187,49 @@ describe("one-shot squad ambush", () => {
     expect(hashState(copy)).toBe(hashState(setup.state));
   });
 
+  it("replaces an armed group with Hold Position and preserves the laboratory command boundary", () => {
+    const setup = fixture();
+    arm(setup);
+    expect(
+      submitCommand(setup.state, {
+        type: "hold-position",
+        playerId: 0,
+        tick: setup.state.tick,
+        entityIds: setup.units.map((unit) => unit.id),
+      }).ok,
+    ).toBe(true);
+    step(setup.state);
+    expect(
+      setup.units.every(
+        (unit) => !unit.ambush && unit.order.type === "hold-position",
+      ),
+    ).toBe(true);
+    setup.state.mode = "laboratory";
+    expect(
+      submitCommand(setup.state, {
+        type: "set-ambush",
+        playerId: 0,
+        tick: setup.state.tick,
+        entityIds: setup.units.map((unit) => unit.id),
+        center: setup.center,
+      }).ok,
+    ).toBe(false);
+  });
+
   it("retains existing shot readiness and normal per-shot damage", () => {
     const setup = fixture();
     const { state, units, enemy } = setup;
-    for (const unit of units) unit.nextAttack = 10;
+    for (const unit of units) unit.weapon!.nextAttack = 10;
     enemy.x += TILE;
     const health = enemy.health;
     arm(setup);
     advance(state, 9);
     expect(enemy.health).toBe(health);
-    expect(units.map((unit) => unit.nextAttack)).toEqual([10, 10]);
+    expect(units.map((unit) => unit.weapon!.nextAttack)).toEqual([10, 10]);
     step(state);
     const reference = fixture();
     reference.enemy.x += TILE;
-    for (const unit of reference.units) unit.nextAttack = 10;
+    for (const unit of reference.units) unit.weapon!.nextAttack = 10;
     reference.state.tick = 10;
     step(reference.state);
     expect(enemy.health).toBe(reference.enemy.health);

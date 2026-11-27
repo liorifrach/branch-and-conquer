@@ -8,8 +8,11 @@ import {
   isClearableTerrain,
 } from "@bac/content";
 import {
+  DEFAULT_DIFFICULTY,
   TILE,
+  isDifficulty,
   type BattlefieldId,
+  type Difficulty,
   type GameMode,
   type GameState,
 } from "@bac/shared";
@@ -95,9 +98,21 @@ export function rulesFingerprint(): string {
   return fingerprint;
 }
 
+/**
+ * The capability migration changed the JSON layout of the same 27 unit
+ * definitions. Only this exact before/after rules pair can share old slots.
+ * Changes to balance, maps or the roster still invalidate the slot.
+ */
+export function savedRulesMatch(saved: string, current: string): boolean {
+  return saved === current || (saved === "0a9d0c0c" && current === "413a7097");
+}
+
 /** Whether a match in this state can be saved at all. */
 export function canSave(state: GameState, practice: boolean): boolean {
-  return !practice && state.outcome === "playing";
+  // A laboratory fight is rerun from its setup, not saved (#629).
+  return (
+    !practice && state.outcome === "playing" && state.mode !== "laboratory"
+  );
 }
 
 /**
@@ -246,9 +261,9 @@ function checkBounds(state: GameState): string | null {
     )
       return "entity position";
     if (
-      !Array.isArray(entity.path) ||
-      entity.path.length > state.map.width * state.map.height ||
-      !entity.path.every(inside)
+      entity.movement &&
+      (entity.movement.path.length > state.map.width * state.map.height ||
+        !entity.movement.path.every(inside))
     )
       return "entity path";
     if (
@@ -258,8 +273,6 @@ function checkBounds(state: GameState): string | null {
           entity.cargoValue < entity.cargo ||
           entity.cargoValue > crystalCreditValue(entity.cargo, "rich"))) ||
       !isInt(entity.harvestProgress) ||
-      !isInt(entity.nextAttack) ||
-      !isInt(entity.blockedTicks) ||
       !isInt(entity.construction)
     )
       return "entity counters";
@@ -311,13 +324,23 @@ export function parseSavedGame(text: string | null): LoadResult {
       value.mode !== "naval")
   )
     return fail("The saved game is damaged.");
-  if (value.rules !== rulesFingerprint())
+  if (!savedRulesMatch(value.rules, rulesFingerprint()))
     return fail("The saved game was made with different game rules.");
   const saved = value as SavedGame;
   let state: GameState;
   try {
     state = restore(saved.snapshot);
-  } catch {
+  } catch (error) {
+    // Keep rejected capability details available to diagnose a failed load.
+    // JSON parse errors can contain excerpts of the slot; never log those.
+    if (
+      error instanceof Error &&
+      /^Invalid (movement|weapon) state for entity [0-9]+ \([a-z-]+\)(: |$)/.test(
+        error.message,
+      )
+    ) {
+      console.warn("[saved-game] Restore rejected:", error.message);
+    }
     return fail("The saved game is damaged.");
   }
   try {
@@ -356,13 +379,36 @@ export function loadSavedGame(
 }
 
 /**
- * What the main menu shows for the slot: the envelope only, without
- * restoring the snapshot. Null when the slot is empty, unreadable or not a
- * saved-game envelope; the full checks run when the player continues.
+ * The saved match's opponent difficulty, for the menu. It lives inside the
+ * snapshot rather than on the slot (#572). A snapshot from before difficulty
+ * existed means Normal, as `restore` reads it; anything unreadable is left
+ * out rather than guessed.
+ */
+function snapshotDifficulty(snapshot: unknown): Difficulty | undefined {
+  if (typeof snapshot !== "string") return undefined;
+  try {
+    const state = JSON.parse(snapshot) as Record<string, unknown> | null;
+    if (!state || typeof state !== "object") return undefined;
+    if (!Object.hasOwn(state, "difficulty")) return DEFAULT_DIFFICULTY;
+    return isDifficulty(state.difficulty) ? state.difficulty : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * What the main menu shows for the slot: the envelope and the snapshot's
+ * difficulty, without restoring the snapshot. Null when the slot is empty,
+ * unreadable or not a saved-game envelope; the full checks run when the
+ * player continues.
  */
 export function peekSavedGame(
   store: SaveStore | undefined = browserSaveStore(),
-): Pick<SavedGame, "battlefield" | "mode" | "tick" | "savedAt"> | null {
+):
+  | (Pick<SavedGame, "battlefield" | "mode" | "tick" | "savedAt"> & {
+      difficulty?: Difficulty;
+    })
+  | null {
   try {
     const text = store?.getItem(SAVE_KEY) ?? null;
     if (text === null || text.length > MAX_SAVE_CHARS) return null;
@@ -386,6 +432,7 @@ export function peekSavedGame(
       mode: value.mode,
       tick: value.tick,
       savedAt: value.savedAt,
+      difficulty: snapshotDifficulty(value.snapshot),
     };
   } catch {
     return null;

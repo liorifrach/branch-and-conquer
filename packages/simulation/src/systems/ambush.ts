@@ -22,6 +22,8 @@ export function canAmbush(entity: Entity): boolean {
   return (
     entity.health > 0 &&
     !entity.tunnel &&
+    entity.movement !== undefined &&
+    entity.weapon !== undefined &&
     DEFINITIONS[entity.kind].category === "unit" &&
     DEFINITIONS[entity.kind].behavior === "combat" &&
     canAttack(entity.kind)
@@ -188,8 +190,8 @@ export function restoreAmbushes(state: GameState): void {
       !pointExplored(state, entity.owner, armed.center) ||
       !canAmbush(entity) ||
       entity.order.type !== "idle" ||
-      entity.path.length ||
-      entity.pathGoal !== "" ||
+      entity.movement!.path.length ||
+      entity.movement!.pathGoal !== "" ||
       entity.waypoints?.length
     )
       throw invalid();
