@@ -27,6 +27,7 @@ import {
   airstrikeDuration,
   HARVESTER_PRICE_STEP,
   STORM_CHARGE_TICKS,
+  SMOKE_SCREEN_COOLDOWN_TICKS,
   STORM_WARNING_TICKS,
   crystalCreditValue,
   isBattlefieldId,
@@ -373,6 +374,30 @@ export function restore(snapshot: string): GameState {
     )
   )
     throw new Error("Invalid pending storms");
+  // Snapshots made before Smoke Screens (#630) have no list.
+  if (!Object.hasOwn(state, "smokeScreens")) state.smokeScreens = [];
+  if (
+    !Array.isArray(state.smokeScreens) ||
+    !state.smokeScreens.every(
+      (s) =>
+        s &&
+        (s.owner === 0 || s.owner === 1) &&
+        Number.isSafeInteger(s.tileX) &&
+        s.tileX >= 0 &&
+        s.tileX < state.map.width &&
+        Number.isSafeInteger(s.tileY) &&
+        s.tileY >= 0 &&
+        s.tileY < state.map.height &&
+        Number.isSafeInteger(s.startTick) &&
+        s.startTick <= state.tick &&
+        s.startTick + SMOKE_SCREEN_COOLDOWN_TICKS > state.tick,
+    ) ||
+    // One per side at most: its cooldown outlasts its cloud.
+    [0, 1].some(
+      (owner) => state.smokeScreens.filter((s) => s.owner === owner).length > 1,
+    )
+  )
+    throw new Error("Invalid smoke screens");
   for (const strike of state.airstrikes) {
     if (
       strike?.targets !== undefined &&
