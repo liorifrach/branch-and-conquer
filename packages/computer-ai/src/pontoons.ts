@@ -65,7 +65,7 @@ export function planPontoons(
   creditsLeft: number,
   idleFighters: readonly Entity[],
 ): GameCommand[] {
-  if (seen.mode === "naval" || seen.tick < 1200 || seen.tick % 20 !== 0)
+  if (seen.mode === "naval" || seen.tick < 2400 || seen.tick % 20 !== 0)
     return [];
   if (playerPontoonCount(seen, playerId) >= MAX_ACTIVE_PONTOONS_PER_PLAYER)
     return [];
@@ -82,13 +82,13 @@ export function planPontoons(
     builders.length === 0 &&
     !queued &&
     hq.queue.length < 4 &&
-    creditsLeft >= unitCost + PONTOON_COST &&
+    creditsLeft >= unitCost + PONTOON_COST + 200 &&
     seen.entities.filter(
       (e) =>
         e.owner === playerId &&
         e.health > 0 &&
         DEFINITIONS[e.kind].behavior === "combat",
-    ).length >= 4;
+    ).length >= 5;
   if (!canDeploy && !canProduce) return [];
 
   const site = findPontoonSite(seen, playerId, hq, enemy);
