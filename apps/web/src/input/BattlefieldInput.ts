@@ -337,6 +337,7 @@ export class BattlefieldInput {
       }
       if (panModeActive()) {
         exitPanMode();
+        this.stopMiddlePan();
         this.syncPanCursor();
         view.message = "Pan mode off.";
         return;

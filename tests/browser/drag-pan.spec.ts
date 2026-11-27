@@ -169,6 +169,59 @@ test("Pan mode shows grab/grabbing cursors, exits on Escape without clearing sel
   await expect.poll(async () => (await snapshot(page)).selected).toEqual([]);
 });
 
+test("Escape during an active held Pan-mode drag stops panning, clears grabbing, retains selection, and leaves normal controls working (#679)", async ({
+  page,
+}) => {
+  const sentinel = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
+  await page.mouse.click(sentinel.x, sentinel.y);
+  await expect.poll(async () => (await snapshot(page)).selected).toEqual([3]);
+
+  const pan = page.getByRole("button", { name: "Pan mode", exact: true });
+  await pan.click();
+  const { x, y } = await centre(page);
+  const hqBefore = await hqOnScreen(page);
+
+  await page.mouse.move(x, y);
+  await page.mouse.down({ button: "left" });
+  await page.mouse.move(x - 60, y, { steps: 4 });
+  await expect
+    .poll(async () => Math.round((await hqOnScreen(page)).x - hqBefore.x))
+    .toBe(-60);
+  await expect(page.locator("#game canvas")).toHaveCSS("cursor", "grabbing");
+
+  // Press Escape while still holding the left button down.
+  await page.keyboard.press("Escape");
+  await expect(pan).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("#game canvas")).not.toHaveCSS(
+    "cursor",
+    "grabbing",
+  );
+  await expect(page.locator("#game canvas")).not.toHaveCSS("cursor", "grab");
+  expect((await snapshot(page)).selected).toEqual([3]);
+
+  // Moving the still-held pointer must not pan the camera further.
+  const hqAtEscape = await hqOnScreen(page);
+  await page.mouse.move(x - 160, y, { steps: 4 });
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 150)));
+  const hqAfterMove = await hqOnScreen(page);
+  expect({
+    x: Math.round(hqAfterMove.x),
+    y: Math.round(hqAfterMove.y),
+  }).toEqual({
+    x: Math.round(hqAtEscape.x),
+    y: Math.round(hqAtEscape.y),
+  });
+
+  // Release and verify ordinary selection and right-click orders still work.
+  await page.mouse.up({ button: "left" });
+  const beforeCmds = (await snapshot(page)).commands;
+  const sNow = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
+  await page.mouse.click(sNow.x + 60, sNow.y + 30, { button: "right" });
+  await expect
+    .poll(async () => (await snapshot(page)).commands)
+    .toBeGreaterThan(beforeCmds);
+});
+
 test("a pan ends when the pointer leaves the battlefield, and a plain drag still box-selects", async ({
   page,
 }) => {
