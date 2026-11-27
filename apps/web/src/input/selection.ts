@@ -1,6 +1,6 @@
 import type { Entity } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
-import { headquarters, isUnit } from "@bac/simulation";
+import { canMove, DEFINITIONS } from "@bac/content";
+import { headquarters } from "@bac/simulation";
 import { view, issue } from "../game/session";
 import { idleCombatUnits } from "./idle-combat-units";
 export function stopSelected(): void {
@@ -10,7 +10,7 @@ export function stopSelected(): void {
 
 export function selectedUnits(): Entity[] {
   return view.state.entities.filter(
-    (e) => view.selected.includes(e.id) && !e.tunnel && isUnit(e),
+    (e) => view.selected.includes(e.id) && !e.tunnel && canMove(e.kind),
   );
 }
 
@@ -20,7 +20,7 @@ export function selectArmy(): void {
       (e) =>
         e.owner === 0 &&
         !e.tunnel &&
-        isUnit(e) &&
+        canMove(e.kind) &&
         DEFINITIONS[e.kind].behavior === "combat",
     )
     .map((e) => e.id);

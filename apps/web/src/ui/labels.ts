@@ -7,7 +7,12 @@ import {
   isSetUp,
   siegeStatus,
 } from "@bac/simulation";
-import { DEFINITIONS, cargoCapacity, OBSTACLE_CLEAR_TICKS } from "@bac/content";
+import {
+  DEFINITIONS,
+  cargoCapacity,
+  hasWeapon,
+  OBSTACLE_CLEAR_TICKS,
+} from "@bac/content";
 const SIEGE_LABELS = {
   firing: "Engaging enemy",
   "needs-spotter": "Holding fire · needs a spotter",
@@ -18,6 +23,12 @@ const SIEGE_LABELS = {
  * order also says why it is or is not firing.
  */
 export function describeOrder(entity: Entity, state?: GameState): string {
+  if (entity.order.type === "enter-garrison")
+    return "Approaching strongpoint · collapse kills occupants";
+  if (entity.order.type === "attack-garrison")
+    return state && siegeStatus(state, entity) === "needs-spotter"
+      ? "Holding fire · needs a spotter"
+      : "Attacking strongpoint shell";
   if (entity.tunnel)
     return "Underground · moves at 80% speed · fights en route · exits automatically";
   if (entity.order.type === "enter-tunnel")
@@ -106,7 +117,7 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     return "Setting up · holds fire until set";
   if (DEFINITIONS[entity.kind].behavior === "intercept")
     return "Awaiting orders · Right-click an enemy Tank or infantry unit";
-  return DEFINITIONS[entity.kind].damage > 0
+  return hasWeapon(entity.kind)
     ? "Standing by · returns fire"
     : "Awaiting orders";
 }

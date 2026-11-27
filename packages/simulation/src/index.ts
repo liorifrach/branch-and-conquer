@@ -23,6 +23,13 @@ export { countTransportPassengers } from "./systems/passengers";
 export { autoTargetable, orderTargetCheck } from "./target-rules";
 export { survivedAllWaves } from "./systems/survival";
 export {
+  createLaboratory,
+  LABORATORY_COMMANDS,
+  laboratoryResult,
+  validateLaboratorySetup,
+} from "./laboratory";
+export type { LaboratoryResult, LaboratorySide } from "./laboratory";
+export {
   canTarget,
   isAirborne,
   layerOf,
@@ -183,5 +190,12 @@ export {
 } from "./systems/movement";
 export { isSetUp } from "./systems/combat";
 export { FLYER_SPACING } from "./systems/flight";
+export {
+  garrisonAt,
+  garrisonOf,
+  countGarrisonOccupants,
+} from "./garrisons/state";
+export { validateGarrisonEntry, validateGarrisonExit } from "./garrisons/entry";
+export { canAttackGarrison } from "./garrisons/combat";
 
 export { extractorClaim, extractorField } from "./systems/extraction";

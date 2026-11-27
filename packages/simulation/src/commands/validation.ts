@@ -1,4 +1,10 @@
 import { availableInMode, SCATTERED_AIRSTRIKE_COST } from "@bac/content";
+import {
+  validateGarrisonEntry,
+  validateGarrisonExit,
+} from "../garrisons/entry";
+import { validateGarrisonAttack } from "../garrisons/combat";
+import { countGarrisonOccupants } from "../garrisons/state";
 import { orderTargetCheck } from "../target-rules";
 import {
   TILE,
@@ -15,6 +21,7 @@ import {
   isDroneTarget,
   isHarvester,
   isUnitKind,
+  canMove,
   producerKindOf,
 } from "@bac/content";
 import { validateRally } from "./rally";
@@ -32,6 +39,7 @@ import { baseBlastAvailability } from "../systems/base-blast";
 import { droneAvailability, droneTargetExplored } from "../systems/drones";
 import { reconAvailability, validRoute } from "../systems/recon";
 import { escortTarget } from "../entities";
+import { LABORATORY_COMMANDS } from "../laboratory";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
@@ -98,6 +106,9 @@ export function validateCommand(
     "clear-obstacle": ["entityIds", "tileX", "tileY"],
     "return-cargo": ["harvesterId"],
     board: ["entityIds", "transportId"],
+    "enter-garrison": ["entityIds", "garrisonId"],
+    "attack-garrison": ["entityIds", "garrisonId"],
+    "exit-garrison": ["garrisonId"],
     unload: ["entityIds"],
     rearm: ["entityIds"],
     stop: ["entityIds"],
@@ -132,6 +143,20 @@ export function validateCommand(
     return { ok: false, reason: "Invalid player or command tick." };
   if (state.commands.length >= 512)
     return { ok: false, reason: "Command queue is full." };
+  if (
+    state.mode === "laboratory" &&
+    !LABORATORY_COMMANDS.has(c.type as GameCommand["type"])
+  )
+    return {
+      ok: false,
+      reason: "The combat laboratory only takes movement and attack orders.",
+    };
+  if (c.type === "enter-garrison")
+    return validateGarrisonEntry(state, c.playerId, c.entityIds, c.garrisonId);
+  if (c.type === "attack-garrison")
+    return validateGarrisonAttack(state, c.playerId, c.entityIds, c.garrisonId);
+  if (c.type === "exit-garrison")
+    return validateGarrisonExit(state, c.playerId, c.garrisonId);
   if (c.type === "build-tunnel")
     return tunnelQuote(state, c.playerId, c.start, c.end);
   if (c.type === "enter-tunnel")
@@ -285,6 +310,7 @@ export function validateCommand(
       state.entities.filter((e) => e.owner === c.playerId && isUnit(e)).length +
         countCableCarPassengers(state, c.playerId) +
         countTransportPassengers(state, c.playerId) +
+        countGarrisonOccupants(state, c.playerId) +
         queuedUnits(state, c.playerId) +
         pending.length >=
       POPULATION_LIMIT
@@ -314,7 +340,7 @@ export function validateCommand(
   const units = c.entityIds.map((id) =>
     state.entities.find((e) => e.id === id),
   );
-  if (units.some((e) => !e || e.owner !== c.playerId || !isUnit(e)))
+  if (units.some((e) => !e || e.owner !== c.playerId || !canMove(e.kind)))
     return { ok: false, reason: "Orders require your own units." };
   if (units.some((e) => e?.tunnel))
     return {

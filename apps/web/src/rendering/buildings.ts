@@ -75,13 +75,14 @@ function drawExistingCoverage(g: Graphics, state: GameState): void {
       entity.owner !== 0 ||
       entity.health <= 0 ||
       entity.construction > 0 ||
-      definition.behavior !== "defense"
+      definition.behavior !== "defense" ||
+      !definition.weapon
     )
       continue;
 
     const x = entity.x * scale;
     const y = entity.y * scale;
-    const radius = definition.range * scale;
+    const radius = definition.weapon.range * scale;
     const style = coverageStyle(entity.kind);
     const step = (Math.PI * 2) / style.marks;
     g.lineStyle(style.width, style.color, style.alpha);
@@ -179,7 +180,7 @@ export function drawPlacementPreview(
       TILE_PIXELS - 4,
     );
   }
-  const baseRange = DEFINITIONS[kind].range;
+  const baseRange = DEFINITIONS[kind].weapon?.range ?? 0;
   if (baseRange > 0) {
     const range = maxEffectiveRange(
       state,
@@ -304,9 +305,12 @@ export function onBarrel(
 
 /** Fraction of the reload completed at `tick`; 1 when the next shot is ready. */
 export function reloadProgress(building: Entity, tick: number): number {
-  const cooldown = DEFINITIONS[building.kind].cooldown;
-  if (cooldown <= 0) return 1;
-  return Math.min(1, Math.max(0, 1 - (building.nextAttack - tick) / cooldown));
+  const weapon = DEFINITIONS[building.kind].weapon;
+  if (!weapon || !building.weapon) return 1;
+  return Math.min(
+    1,
+    Math.max(0, 1 - (building.weapon.nextAttack - tick) / weapon.cooldown),
+  );
 }
 
 function drawReloadRing(

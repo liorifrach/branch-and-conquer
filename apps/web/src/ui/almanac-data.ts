@@ -195,10 +195,8 @@ export function targetsLabel(kind: EntityKind): string | undefined {
 
 /** Damage per second for kinds that can fire; undefined otherwise. */
 export function damagePerSecond(kind: EntityKind): number | undefined {
-  const def = DEFINITIONS[kind];
-  if (def.behavior === "intercept" || def.damage <= 0 || def.cooldown <= 0)
-    return undefined;
-  return (def.damage * TICKS_PER_SECOND) / def.cooldown;
+  const weapon = DEFINITIONS[kind].weapon;
+  return weapon && (weapon.damage * TICKS_PER_SECOND) / weapon.cooldown;
 }
 
 /** The escalating price of harvest units (#278), from the content rule. */
@@ -227,16 +225,18 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
     });
     note =
       "An infantry impact can hit nearby observed enemy infantry on the same tile or any adjoining tile, including diagonals. Shields absorb damage first.";
-  } else if (dps !== undefined) {
+  } else if (def.weapon && dps !== undefined) {
     headline.push(
       { label: "Damage / s", value: oneDecimal(dps) },
-      { label: "Range", value: tiles(def.range) },
+      { label: "Range", value: tiles(def.weapon.range) },
     );
     const targets = targetsLabel(kind);
     if (targets) headline.push({ label: "Targets", value: targets });
-    details.push({ label: "Time between shots", value: seconds(def.cooldown) });
-    if (def.weapon)
-      details.push({ label: "Weapon", value: WEAPON_LABELS[def.weapon] });
+    details.push({
+      label: "Time between shots",
+      value: seconds(def.weapon.cooldown),
+    });
+    details.push({ label: "Weapon", value: WEAPON_LABELS[def.weapon.class] });
     const heal = HEALERS[kind];
     if (heal) {
       details.push(
@@ -267,10 +267,10 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   details.push({ label: "Armor", value: ARMOR_LABELS[def.armor] });
   if (kind === "headquarters")
     note = `Map scan costs ◆ ${SCAN_COST} and reveals the whole battlefield, including enemy units, for ${seconds(SCAN_TICKS)} without permanently exploring ground or giving Artillery a spotter.`;
-  if (isUnit) {
+  if (def.movement) {
     details.push({
       label: "Speed",
-      value: `${oneDecimal((def.speed * TICKS_PER_SECOND) / TILE)} tiles / s`,
+      value: `${oneDecimal((def.movement.speed * TICKS_PER_SECOND) / TILE)} tiles / s`,
     });
   }
   // How far it reveals the battlefield through the fog of war.
@@ -325,8 +325,8 @@ export function almanacEntry(kind: EntityKind): AlmanacEntry {
   // Counter information sits with the class rows it explains: damage per shot
   // is before armor, from the weapon's side, then the piece's own armor.
   const counters = [
-    def.weapon ? weaponNote(def.weapon) : undefined,
-    armorNote(def.armor, def.weapon),
+    def.weapon ? weaponNote(def.weapon.class) : undefined,
+    armorNote(def.armor, def.weapon?.class ?? null),
   ].filter((text): text is string => text !== undefined);
   for (const counter of counters) note = note ? `${note} ${counter}` : counter;
 

@@ -4,18 +4,19 @@ Choose checks that demonstrate the behavior you changed, then record the command
 
 ## Commands
 
-| Command                | Purpose                                                                          |
-| ---------------------- | -------------------------------------------------------------------------------- |
-| `pnpm check`           | Type checking, ESLint, formatting checks, simulation tests, and production build |
-| `pnpm test`            | Run headless scenarios once                                                      |
-| `pnpm test:watch`      | Rerun scenarios while developing                                                 |
-| `pnpm test:production` | Check built-game native controls and disabled-WebGL recovery                     |
-| `pnpm test:browser`    | Optional development native journey at both sizes                                |
-| `pnpm test:match`      | Run the accelerated complete-match browser check                                 |
-| `pnpm benchmark`       | Measure a fixed simulation workload                                              |
-| `pnpm build`           | Build the static game into `apps/web/dist`                                       |
-| `pnpm preview`         | Serve the production build locally after building                                |
-| `pnpm format`          | Format source and documentation                                                  |
+| Command                | Purpose                                                                             |
+| ---------------------- | ----------------------------------------------------------------------------------- |
+| `pnpm check`           | Type checking, ESLint, formatting checks, simulation tests, and production build    |
+| `pnpm test`            | Run headless scenarios once                                                         |
+| `pnpm test:watch`      | Rerun scenarios while developing                                                    |
+| `pnpm test:production` | Check built-game native controls and disabled-WebGL recovery                        |
+| `pnpm test:browser`    | Optional development native journey at both sizes                                   |
+| `pnpm test:match`      | Run the accelerated complete-match browser check                                    |
+| `pnpm benchmark`       | Measure a fixed simulation workload                                                 |
+| `pnpm lab`             | Run one combat laboratory fight headless, e.g. `pnpm lab tank,tank soldier,soldier` |
+| `pnpm build`           | Build the static game into `apps/web/dist`                                          |
+| `pnpm preview`         | Serve the production build locally after building                                   |
+| `pnpm format`          | Format source and documentation                                                     |
 
 ## Headless behavior
 
