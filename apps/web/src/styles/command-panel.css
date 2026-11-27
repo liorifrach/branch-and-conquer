@@ -55,6 +55,41 @@
     inset 0 1px 0 #ffffff14,
     0 2px 6px #00000059;
 }
+.sidebar .selection-panel.is-empty {
+  padding: 5px 8px;
+}
+.sidebar .selection-panel.is-empty .selection-hero {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.sidebar .selection-panel.is-empty .portrait-wrap,
+.sidebar .selection-panel.is-empty .health-track,
+.sidebar .selection-panel.is-empty #health-value,
+.sidebar .selection-panel.is-empty #selection-description,
+.sidebar .selection-panel.is-empty .order-actions {
+  display: none;
+}
+.sidebar .selection-panel.is-empty .selection-info {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sidebar .selection-panel.is-empty .selection-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: 6px;
+}
+.sidebar .selection-panel.is-empty .selection-title h1 {
+  font-size: 14px;
+  line-height: 1.1;
+}
+.sidebar .selection-panel.is-empty .selection-health {
+  flex-shrink: 0;
+  letter-spacing: 0.7px;
+  color: #8ea386;
+}
 .selection-hero {
   display: grid;
   grid-template-columns: 76px minmax(0, 1fr);

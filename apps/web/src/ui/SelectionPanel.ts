@@ -57,6 +57,9 @@ export class SelectionPanel {
   private statsKind?: Entity["kind"];
   constructor(private readonly scene: Phaser.Scene) {}
   update(selected: Entity[]): void {
+    document
+      .querySelector(".selection-panel")
+      ?.classList.toggle("is-empty", selected.length === 0);
     const team = document.querySelector<HTMLElement>(".portrait-team");
     if (team) team.textContent = "BLUE";
     const first = selected[0];
