@@ -1,3 +1,4 @@
+import { applyAmbush } from "../systems/ambush";
 import { availableInMode } from "@bac/content";
 import { applyGarrisonEntry, exitGarrison } from "../garrisons/entry";
 import { applyGarrisonAttack } from "../garrisons/combat";
@@ -12,12 +13,13 @@ import {
   producerKindOf,
   QUEUE_LIMIT,
 } from "@bac/content";
-import { escortTarget } from "../entities";
+import { canHoldPosition, escortTarget } from "../entities";
 import { producerOf, queuedUnits } from "./producers";
+import { hasScout } from "./scout-production";
 import { setOrder } from "../orders";
 import { applyMoveOrders } from "./move-orders";
 import { applyPatrol } from "./patrol";
-import { applyRally } from "./rally";
+import { applyClearRally, applyRally } from "./rally";
 import { productionRefund } from "../systems/production";
 import { placeMine } from "../systems/mines";
 import { digTrench, fillTrench } from "../systems/trenches";
@@ -51,6 +53,8 @@ import {
 } from "../systems/cable-car";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
+  if (command.type === "set-ambush" || command.type === "cancel-ambush")
+    return applyAmbush(state, command);
   if (command.type === "enter-garrison")
     return applyGarrisonEntry(state, command);
   if (command.type === "attack-garrison")
@@ -79,6 +83,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "scan") return startScan(state, command);
   if (command.type === "base-blast") return startBaseBlast(state, command);
   if (command.type === "set-rally") return applyRally(state, command);
+  if (command.type === "clear-rally") return applyClearRally(state, command);
   if (command.type === "build") return placeBuilding(state, command);
   if (command.type === "cancel-build") return cancelBuilding(state, command);
   if (command.type === "repair") return startRepair(state, command);
@@ -109,6 +114,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       return;
     }
     if (!availableInMode(command.kind, state.mode)) return;
+    if (command.kind === "scout" && hasScout(state, command.playerId)) return;
     const def = DEFINITIONS[command.kind];
     if (producerKindOf(command.kind) !== hq.kind) return;
     const population = state.entities.filter(
@@ -151,7 +157,10 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     );
   // A new order is the player's decision: forget the last attacker, so a
   // unit that was told to stop or to retreat does not turn back to chase it.
+  // For hold-position, only combat units are affected; non-combat units keep
+  // their existing orders and state untouched.
   for (const entity of entities) {
+    if (command.type === "hold-position" && !canHoldPosition(entity)) continue;
     entity.lastAttackerId = null;
     entity.lastAttackedTick = -1;
   }
@@ -173,6 +182,10 @@ export function applyCommand(state: GameState, command: GameCommand): void {
           entity.uav.munitions > 0
         )
           entity.uav.returning = false;
+        break;
+      case "hold-position":
+        if (canHoldPosition(entity))
+          setOrder(entity, { type: "hold-position" });
         break;
       case "attack": {
         const target = state.entities.find((e) => e.id === command.targetId);

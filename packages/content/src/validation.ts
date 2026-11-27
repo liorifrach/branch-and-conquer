@@ -65,6 +65,7 @@ export function validateDefinitions(
       !["unit", "building"].includes(definition.category) ||
       ![
         "combat",
+        "scout",
         "harvest",
         "stationary",
         "defense",
@@ -85,6 +86,11 @@ export function validateDefinitions(
       (definition.category === "building" && movement !== undefined)
     )
       throw new Error(`Invalid ${kind} movement/production`);
+    if (
+      definition.behavior === "scout" &&
+      (definition.category !== "unit" || weapon !== undefined)
+    )
+      throw new Error(`Invalid ${kind} scout`);
     if (
       definition.behavior === "defense" &&
       (definition.category !== "building" ||
@@ -190,6 +196,27 @@ export function validateDefinitions(
         !positiveInteger(definition.transport.capacity))
     )
       throw new Error(`Invalid ${kind}.transport`);
+    // A pin (#423): only a weapon that hits ground units can pin, for whole
+    // positive tick counts.
+    if (
+      definition.pin !== undefined &&
+      (definition.category !== "unit" ||
+        definition.weapon === undefined ||
+        definition.weapon.damage <= 0 ||
+        !(definition.targets ?? layers).includes("ground") ||
+        !positiveInteger(definition.pin.ticks) ||
+        !positiveInteger(definition.pin.immunityTicks))
+    )
+      throw new Error(`Invalid ${kind}.pin`);
+    // A construction sight (#351) only on a building, shorter than its
+    // finished sight.
+    if (
+      definition.constructionVision !== undefined &&
+      (definition.category !== "building" ||
+        !positiveInteger(definition.constructionVision) ||
+        definition.constructionVision >= definition.vision)
+    )
+      throw new Error(`Invalid ${kind}.constructionVision`);
     // A Crystal Extractor's rules (#350): only an extractor mines by
     // itself, a whole load at whole intervals, from a building.
     if (

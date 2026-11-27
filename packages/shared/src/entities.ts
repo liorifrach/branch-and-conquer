@@ -5,6 +5,7 @@ import type { CableCarStation } from "./state";
 export type EntityKind =
   | "headquarters"
   | "soldier"
+  | "scout"
   | "artillery"
   | "tank"
   | "anti-tank-drone"
@@ -29,6 +30,8 @@ export type EntityKind =
   | "storm-beacon"
   | "uav"
   | "troop-transport"
+  | "attack-dog"
+  | "observation-tower"
   | "crystal-extractor";
 
 /** Stationary kinds that occupy tiles and block movement. */
@@ -42,6 +45,7 @@ export type BuildingKind =
   | "tunnel-entrance"
   | "refinery"
   | "storm-beacon"
+  | "observation-tower"
   | "crystal-extractor";
 
 /** Mobile kinds produced at a headquarters or a port (see `producer`). */
@@ -52,6 +56,12 @@ export type ConstructibleKind = Exclude<
   BuildingKind,
   "headquarters" | "tunnel-entrance"
 >;
+
+/**
+ * A production category with its own optional rally point (#544). Units
+ * outside both categories always use the headquarters' default rally.
+ */
+export type RallyCategory = "infantry" | "vehicles";
 
 /** The layer an entity occupies. Ground is the default. */
 export type Layer = "ground" | "air";
@@ -95,6 +105,7 @@ export interface UnitDefinition {
    */
   behavior:
     | "combat"
+    | "scout"
     | "harvest"
     | "stationary"
     | "defense"
@@ -137,6 +148,18 @@ export interface UnitDefinition {
    * may set it.
    */
   transport?: { capacity: number };
+  /**
+   * Its hits pin enemy infantry (#423): the target cannot move for `ticks`
+   * but keeps firing, and then no pinning weapon can pin it again for
+   * `immunityTicks`.
+   */
+  pin?: { ticks: number; immunityTicks: number };
+  /**
+   * A building's sight while under construction (#351), when it differs
+   * from `vision`: the Observation Tower sees its wide circle only once
+   * finished.
+   */
+  constructionVision?: number;
   /**
    * A stationary extractor (#350): once built it takes `amount` crystals
    * every `intervalTicks` from the crystal field it claimed, which lies
@@ -217,6 +240,7 @@ export interface QueuedOrder {
 
 export type Order =
   | { type: "idle" }
+  | { type: "hold-position" }
   | { type: "enter-garrison"; garrisonId: number }
   | { type: "attack-garrison"; garrisonId: number }
   | { type: "enter-tunnel"; entranceId: number }
@@ -281,6 +305,10 @@ export interface PassageMove {
 }
 
 export interface Entity extends Point {
+  /** The one-time Fortification health increase has been applied. */
+  fortificationApplied?: true;
+  /** Private one-shot squad trigger. Absent means ordinary combat. */
+  ambush?: { id: number; center: Point };
   /** Absent on the surface; serializable underground position and destination. */
   tunnel?: TunnelTransit;
   id: number;
@@ -292,6 +320,12 @@ export interface Entity extends Point {
   maxShield: number;
   order: Order;
   waypoints?: QueuedOrder[];
+  /** An automatic Scout move or a paused search for another destination. */
+  scoutNavigation?: {
+    progress?: { remaining: number; tick: number };
+    retryAt?: number;
+    skipped?: { tile: number; until: number };
+  };
   passageMove?: PassageMove;
   movement?: { path: Point[]; pathGoal: string; blockedTicks: number };
   weapon?: { nextAttack: number };
@@ -318,6 +352,11 @@ export interface Entity extends Point {
   harvestProgress: number;
   queue: Production[];
   rally: Point;
+  /**
+   * Per-category rally points (#544) that override `rally` for the units of
+   * that category. Present only on a headquarters with at least one set.
+   */
+  rallyOverrides?: Partial<Record<RallyCategory, Point>>;
   /** Construction ticks left; a building is inactive until this reaches 0. */
   construction: number;
   /**
@@ -347,6 +386,13 @@ export interface Entity extends Point {
    * Present only on a transport, once it has carried someone.
    */
   passengers?: Entity[];
+  /**
+   * Pinned by an Attack Dog's bite (#423): the unit does not move before
+   * this tick, though it keeps its orders and keeps firing.
+   */
+  pinnedUntil?: number;
+  /** No pinning weapon can pin this unit again before this tick (#423). */
+  pinImmuneUntil?: number;
   /**
    * The crystal field a Crystal Extractor claimed when it was placed (#350).
    * No other extractor may claim it while this one stands.

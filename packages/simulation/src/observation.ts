@@ -203,12 +203,25 @@ export function observe(
         visible = { ...visible };
         delete visible.passageMove;
       }
+      if (e.owner !== player && e.scoutNavigation) {
+        visible = { ...visible };
+        delete visible.scoutNavigation;
+      }
+      // Where the enemy gathers each category (#544) is its own plan.
+      if (e.owner !== player && e.rallyOverrides) {
+        visible = { ...visible };
+        delete visible.rallyOverrides;
+      }
       // Who rides in an enemy Troop Transport (#392) is hidden.
       if (e.owner !== player && e.passengers) {
         visible = { ...visible };
         delete visible.passengers;
       }
       if (e.owner !== player) visible = observedUnitUpgrade(state, visible);
+      if (e.owner !== player && visible.ambush) {
+        visible = { ...visible };
+        delete visible.ambush;
+      }
       return visible;
     });
   return {
@@ -248,6 +261,7 @@ export function observe(
     commands: state.commands.filter((c) => c.playerId === player),
     events: state.events.flatMap((e) => {
       if (e.owner === player) return [e];
+      if (e.type === "ambush-triggered") return [];
       if (concealed(e)) return [];
       // Which unit the other side healed is kept only while the player can
       // observe that unit, as for a remembered attacker, so no hidden unit's

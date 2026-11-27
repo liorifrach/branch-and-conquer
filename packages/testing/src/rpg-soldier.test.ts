@@ -336,6 +336,8 @@ describe("RPG soldier", () => {
     const TABLE: Record<EntityKind, { auto: boolean; ordered: boolean }> = {
       "tunnel-entrance": { auto: false, ordered: true },
       tank: { auto: true, ordered: true },
+      // A dog is not a vehicle: rockets never hit it (#423).
+      "attack-dog": { auto: false, ordered: false },
       artillery: { auto: true, ordered: true },
       "flak-truck": { auto: true, ordered: true },
       harvester: { auto: true, ordered: true },
@@ -343,6 +345,7 @@ describe("RPG soldier", () => {
       bulldozer: { auto: true, ordered: true },
       gunboat: { auto: true, ordered: true },
       refinery: { auto: false, ordered: true },
+      "observation-tower": { auto: false, ordered: true },
       "crystal-extractor": { auto: false, ordered: true },
       port: { auto: false, ordered: true },
       wall: { auto: false, ordered: true },
@@ -352,6 +355,7 @@ describe("RPG soldier", () => {
       "iron-dome": { auto: false, ordered: true },
       "storm-beacon": { auto: false, ordered: true },
       soldier: { auto: false, ordered: false },
+      scout: { auto: false, ordered: false },
       "shielded-sentinel": { auto: false, ordered: false },
       medic: { auto: false, ordered: false },
       grenadier: { auto: false, ordered: false },

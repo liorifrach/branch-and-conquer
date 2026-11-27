@@ -54,9 +54,11 @@ import { supplyDropCommands } from "./supply-drops";
 import { withGarrisonPlan } from "./garrisons";
 import { navyPlan } from "./navy";
 import { frontierPlan } from "./frontier";
+import { planWatchtower } from "./watchtower";
 import { planExtractor } from "./extractor";
 import {
   planDefense,
+  desiredDogCount,
   desiredTankCount,
   enemyCombatants,
   scoutedApproach,
@@ -96,6 +98,8 @@ export {
   observedAirThreats,
   planAirDefense,
 } from "./anti-air";
+export { desiredDogCount } from "./adaptation";
+export { WATCHTOWER_FROM_TICK, planWatchtower } from "./watchtower";
 export { EXTRACTOR_FROM_TICK, planExtractor } from "./extractor";
 export { chooseNextUnit, planHeadquartersProduction } from "./production";
 export {
@@ -260,6 +264,9 @@ function normalCommands(
   const needFlak = flaks < desiredFlakCount(fighters.length, airThreats.length);
   const tanks =
     fighters.filter((e) => e.kind === "tank").length + queued("tank");
+  const dogs =
+    fighters.filter((e) => e.kind === "attack-dog").length +
+    queued("attack-dog");
   // Once the economy runs, every fourth fighter is a tank; the opponent
   // saves credits for it instead of buying Sentinels in the meantime. Two
   // harvesters' income barely covers nonstop Sentinel production, so
@@ -286,7 +293,10 @@ function normalCommands(
               ? "tank"
               : wantsHelicopter
                 ? "aircraft"
-                : "soldier";
+                : // Dogs (#423) take some of the Sentinels' places.
+                  dogs < desiredDogCount(fighters.length, enemies)
+                  ? "attack-dog"
+                  : "soldier";
   // While it saves for a port or its first ship, ground units wait (a
   // Harvester or urgent anti-air Flak Truck never does); a helicopter is an HQ
   // unit, so it waits too.
@@ -317,6 +327,20 @@ function normalCommands(
       fighters.length,
       portFirst,
       remainingCredits,
+    ),
+  );
+  // One Observation Tower (#351) toward the enemy once the economy runs,
+  // never alongside another construction ordered this tick or a Port.
+  result.push(
+    ...planWatchtower(
+      seen,
+      playerId,
+      hq,
+      enemy,
+      harvesters.length,
+      fighters.length,
+      remainingCredits,
+      portFirst || result.some((c) => c.type === "build"),
     ),
   );
   // One Crystal Extractor (#350) once the economy runs, never alongside
