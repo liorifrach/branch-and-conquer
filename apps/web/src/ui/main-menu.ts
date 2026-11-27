@@ -51,46 +51,48 @@ export function mainMenu(): string {
           <p class="start-intro">Choose your mode, battlefield, and difficulty — then take command.</p>
         </div>
       </header>
-      <div class="start-columns">
-        <div class="start-battlefield-col">
-          ${mapPreviewCardMarkup()}
-          ${skirmishOpenings()}
-        </div>
-        <div class="start-setup-col">
-          <div id="continue-banner" class="continue-banner" hidden>
-            <button id="continue-game" type="button" class="secondary-button continue-button" hidden>
-              <span class="continue-title">Continue saved match</span>
-              <small id="continue-summary"></small>
-            </button>
-            <p id="continue-note" class="continue-note" role="status" aria-live="polite"></p>
+      <nav class="start-menu-body" aria-label="Main menu">
+        <div class="start-columns">
+          <div class="start-battlefield-col">
+            ${mapPreviewCardMarkup()}
+            ${skirmishOpenings()}
           </div>
-          ${modeSelectorMarkup("skirmish")}
-          <div id="difficulty-section" class="setup-section">
-            <div class="setup-label-row">
-              <span id="difficulty-group-label" class="setup-label">Difficulty</span>
-              <div class="setting-choices" role="group" aria-labelledby="difficulty-group-label">
-                <button id="difficulty-normal" type="button" class="difficulty-choice" data-difficulty="normal" aria-pressed="true">Normal</button>
-                <button id="difficulty-hard" type="button" class="difficulty-choice" data-difficulty="hard" aria-pressed="false">Hard</button>
-              </div>
+          <div class="start-setup-col">
+            <div id="continue-banner" class="continue-banner" hidden>
+              <button id="continue-game" type="button" class="secondary-button continue-button" hidden>
+                <span class="continue-title">Continue saved match</span>
+                <small id="continue-summary"></small>
+              </button>
+              <p id="continue-note" class="continue-note" role="status" aria-live="polite"></p>
             </div>
-            <p id="difficulty-hint" class="setup-hint"></p>
-          </div>
-          <div class="start-cta-block">
-            <p id="setup-summary" class="setup-summary" aria-live="polite"></p>
-            <button id="start" type="button" class="primary-button" disabled>
-              <span id="start-label">Start skirmish</span>
-              <span class="primary-arrow" aria-hidden="true">↗</span>
-            </button>
+            ${modeSelectorMarkup("skirmish")}
+            <div id="difficulty-section" class="setup-section">
+              <div class="setup-label-row">
+                <span id="difficulty-group-label" class="setup-label">Difficulty</span>
+                <div class="setting-choices" role="group" aria-labelledby="difficulty-group-label">
+                  <button id="difficulty-normal" type="button" class="difficulty-choice" data-difficulty="normal" aria-pressed="true">Normal</button>
+                  <button id="difficulty-hard" type="button" class="difficulty-choice" data-difficulty="hard" aria-pressed="false">Hard</button>
+                </div>
+              </div>
+              <p id="difficulty-hint" class="setup-hint"></p>
+            </div>
+            <div class="start-cta-block">
+              <p id="setup-summary" class="setup-summary" aria-live="polite"></p>
+              <button id="start" type="button" class="primary-button" disabled>
+                <span id="start-label">Start skirmish</span>
+                <span class="primary-arrow" aria-hidden="true">↗</span>
+              </button>
+            </div>
           </div>
         </div>
-      </div>
-      <nav class="menu-utility-bar" aria-label="Secondary menu">
-        <button id="start-tutorial" type="button" class="secondary-button learn-button" disabled>Learn to play</button>
-        <div class="menu-utility-actions">
-          <button id="menu-settings" type="button" class="secondary-button">Settings</button>
-          <button id="menu-help" type="button" class="secondary-button">How to play</button>
-          <button id="menu-almanac" type="button" class="secondary-button">Almanac</button>
-          ${fullscreenButton("menu-fullscreen", "secondary-button")}
+        <div class="menu-utility-bar">
+          <button id="start-tutorial" type="button" class="secondary-button learn-button" disabled>Learn to play</button>
+          <div class="menu-utility-actions">
+            <button id="menu-settings" type="button" class="secondary-button">Settings</button>
+            <button id="menu-help" type="button" class="secondary-button">How to play</button>
+            <button id="menu-almanac" type="button" class="secondary-button">Almanac</button>
+            ${fullscreenButton("menu-fullscreen", "secondary-button")}
+          </div>
         </div>
       </nav>
     </section>

@@ -779,6 +779,10 @@
 }
 
 /* Secondary Utility Footer */
+.start-menu-body {
+  display: contents;
+}
+
 .menu-utility-bar {
   display: flex;
   align-items: center;

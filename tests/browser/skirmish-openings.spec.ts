@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { selectBattlefield } from "./menu-helpers";
 
 async function roster(page: import("@playwright/test").Page) {
   return page.evaluate(() => {
@@ -135,7 +136,7 @@ for (const opening of ["economy", "armored-defense"] as const) {
       name: /Continue saved match/,
     });
     await expect(continued).toBeVisible();
-    await page.locator("#battlefield-choice").selectOption("random");
+    await selectBattlefield(page, "random");
     const layout = await page.locator("#start-screen").evaluate((el) => {
       const overlay = el.getBoundingClientRect();
       const controls = [
