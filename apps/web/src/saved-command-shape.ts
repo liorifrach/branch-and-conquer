@@ -81,6 +81,7 @@ const COMMAND_SHAPES: {
   unload: { entityIds: "ids" },
   rearm: { entityIds: "ids" },
   stop: { entityIds: "ids" },
+  "hold-position": { entityIds: "ids" },
   camouflage: { entityIds: "ids" },
   "board-cable-car": { station: "station", entityIds: "ids" },
   sell: { entityIds: "ids" },

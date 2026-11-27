@@ -1,5 +1,10 @@
 export { createGame } from "./create-game";
-export { spawnEntity, headquarters, closestDeposit } from "./entities";
+export {
+  canHoldPosition,
+  spawnEntity,
+  headquarters,
+  closestDeposit,
+} from "./entities";
 export { distance, other } from "./geometry";
 export { submitCommand, validateCommand } from "./commands/validation";
 export { availableCredits, commandCost } from "./commands/available-credits";

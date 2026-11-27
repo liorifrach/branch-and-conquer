@@ -16,7 +16,7 @@ import { $ } from "./dom";
 const WEAPONS = UPGRADES["sentinel-weapons"];
 const EFFICIENCY = UPGRADES["production-efficiency"];
 const BONUS = WEAPONS.damageBonus;
-const BASE = DEFINITIONS.soldier.damage;
+const BASE = DEFINITIONS.soldier.weapon!.damage;
 const READY_TITLES: Record<UpgradeKind, string> = {
   "sentinel-weapons": `Sentinels and Shielded Sentinels deal +${BONUS} damage per shot (${BASE} → ${BASE + BONUS}). Researches in ${WEAPONS.researchTicks / TICKS_PER_SECOND} s alongside production. Bought once; no refund.`,
   "production-efficiency": `New headquarters jobs take ${100 - EFFICIENCY.productionDurationPercent!}% less time, rounded up to a whole tick. Waiting jobs benefit when they start. Running jobs keep their timing. Researches in ${EFFICIENCY.researchTicks / TICKS_PER_SECOND} s alongside production. Bought once, with no refund.`,

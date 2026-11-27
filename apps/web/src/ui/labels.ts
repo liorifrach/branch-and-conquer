@@ -7,7 +7,12 @@ import {
   isSetUp,
   siegeStatus,
 } from "@bac/simulation";
-import { DEFINITIONS, cargoCapacity, OBSTACLE_CLEAR_TICKS } from "@bac/content";
+import {
+  DEFINITIONS,
+  cargoCapacity,
+  hasWeapon,
+  OBSTACLE_CLEAR_TICKS,
+} from "@bac/content";
 const SIEGE_LABELS = {
   firing: "Engaging enemy",
   "needs-spotter": "Holding fire · needs a spotter",
@@ -103,6 +108,8 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     return entity.order.returning
       ? "Patrolling · returning"
       : "Patrolling · outbound";
+  if (entity.order.type === "hold-position")
+    return "Holding position · fires in range";
   if (entity.order.type === "move") return "Moving to destination";
   if (entity.order.type === "board-cable-car") return "Boarding the cable car";
   // A weapon that needs setting up (#253) says so while it cannot fire yet.
@@ -110,7 +117,7 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     return "Setting up · holds fire until set";
   if (DEFINITIONS[entity.kind].behavior === "intercept")
     return "Awaiting orders · Right-click an enemy Tank or infantry unit";
-  return DEFINITIONS[entity.kind].damage > 0
+  return hasWeapon(entity.kind)
     ? "Standing by · returns fire"
     : "Awaiting orders";
 }

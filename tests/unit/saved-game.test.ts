@@ -35,6 +35,7 @@ import {
   parseSavedGame,
   peekSavedGame,
   rulesFingerprint,
+  savedRulesMatch,
   saveGame,
   type SaveStore,
 } from "../../apps/web/src/saved-game";
@@ -633,6 +634,13 @@ describe("saved game round trip", () => {
     expect(peekSavedGame(damaged)).toMatchObject({ mode: "survival" });
     expect(peekSavedGame(damaged)?.difficulty).toBeUndefined();
     expect(loadSavedGame(damaged).ok).toBe(false);
+  });
+
+  it("admits the pre-capability rules only on the matching migrated roster", () => {
+    expect(savedRulesMatch("0a9d0c0c", "413a7097")).toBe(true);
+    expect(savedRulesMatch("0a9d0c0c", "00000000")).toBe(false);
+    expect(savedRulesMatch("00000000", "413a7097")).toBe(false);
+    expect(savedRulesMatch("413a7097", "0a9d0c0c")).toBe(false);
   });
 
   it("identifies the rules with a stable fingerprint", () => {
