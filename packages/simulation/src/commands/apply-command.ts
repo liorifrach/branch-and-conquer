@@ -19,6 +19,7 @@ import { placeMine } from "../systems/mines";
 import { digTrench, fillTrench } from "../systems/trenches";
 
 import { scheduleAirstrike } from "../systems/airstrikes";
+import { scheduleStorm } from "../systems/storms";
 import { startBaseBlast } from "../systems/base-blast";
 import { launchDrone } from "../systems/drones";
 import { launchRecon } from "../systems/recon";
@@ -59,7 +60,9 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     return placeMine(state, command.playerId, command.sentinelId);
   if (command.type === "dig-trench") return digTrench(state, command);
   if (command.type === "fill-trench") return fillTrench(state, command);
-  if (command.type === "airstrike") return scheduleAirstrike(state, command);
+  if (command.type === "airstrike" || command.type === "scattered-airstrike")
+    return scheduleAirstrike(state, command);
+  if (command.type === "storm-strike") return scheduleStorm(state, command);
   if (command.type === "launch-drone") return launchDrone(state, command);
   if (command.type === "launch-recon") return launchRecon(state, command);
   if (command.type === "research") return startResearch(state, command);

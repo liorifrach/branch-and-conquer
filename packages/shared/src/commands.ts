@@ -41,6 +41,17 @@ export type GameCommand =
       tileY: number;
     })
   | (CommandBase & {
+      type: "scattered-airstrike";
+      headquartersId: number;
+      targets: { tileX: number; tileY: number }[];
+    })
+  | (CommandBase & {
+      type: "storm-strike";
+      beaconId: number;
+      tileX: number;
+      tileY: number;
+    })
+  | (CommandBase & {
       type: "launch-recon";
       headquartersId: number;
       route: { tileX: number; tileY: number }[];

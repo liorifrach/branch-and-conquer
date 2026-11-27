@@ -12,6 +12,7 @@ describe("rally categories (#544)", () => {
       medic: "infantry",
       grenadier: "infantry",
       "rpg-soldier": "infantry",
+      "machine-gunner": "infantry",
       tank: "vehicles",
       artillery: "vehicles",
       "flak-truck": "vehicles",
