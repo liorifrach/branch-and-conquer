@@ -57,6 +57,7 @@ export const WEAPON_PROFILES: Readonly<
   harvester: null,
   "heavy-harvester": null,
   bulldozer: null,
+  "pontoon-bridgelayer": null,
   port: null,
   refinery: null,
   "storm-beacon": null,

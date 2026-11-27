@@ -18,6 +18,7 @@ export type EntityKind =
   | "tunnel-entrance"
   | "medic"
   | "bulldozer"
+  | "pontoon-bridgelayer"
   | "rpg-soldier"
   | "grenadier"
   | "flak-truck"
@@ -109,6 +110,7 @@ export interface UnitDefinition {
     | "defense"
     | "beacon"
     | "clear"
+    | "bridge"
     | "intercept"
     | "transport"
     | "extract";

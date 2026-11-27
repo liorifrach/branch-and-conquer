@@ -56,6 +56,15 @@ const behaviors: Record<
   defense: updateDefense,
   beacon: (_state, entity) => updateBeacon(entity),
   clear: updateBulldozer,
+  bridge: (state, entity) => {
+    if (entity.order.type === "move" || entity.order.type === "attack-move") {
+      const result = move(state, entity, entity.order.destination, {
+        settleInCrowd: true,
+      });
+      if (result === "arrived" || result === "unreachable")
+        advanceMoveOrder(entity);
+    }
+  },
   intercept: updateInterceptor,
   transport: updateTransport,
   extract: updateExtractor,
