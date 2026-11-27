@@ -28,7 +28,9 @@ import {
  * The opponent's camouflage (#600, the mechanic is #321). Hard keeps a
  * small stock by leaving one idle Sentinel at a forest edge near home, and
  * spends a charge on attacking Sentinels just before they meet the enemy,
- * so they open the fight with a free volley. Stateless, like the mines:
+ * so they may take an uncontested opening shot: the cloak still ends on
+ * firing, damage or a close enemy, and area damage still hits them.
+ * Stateless, like the mines:
  * each decision is derived from the observed state and the opponent's own
  * stock, so snapshots and replays continue identically.
  */

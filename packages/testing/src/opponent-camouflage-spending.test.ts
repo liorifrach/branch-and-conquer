@@ -6,7 +6,7 @@ import { TILE, type Entity, type GameState, type PlayerId } from "@bac/shared";
 import { OWNERS, home, other, view } from "./opponent-camouflage-helpers";
 
 // When the computer opponent spends camouflage (#600): on attackers just
-// before they meet the enemy, so they open the fight with a free volley.
+// before they meet the enemy, so they may take an uncontested opening shot.
 
 const RANGE = DEFINITIONS.soldier.weapon!.range;
 
@@ -115,4 +115,62 @@ describe("when the opponent spends camouflage (#600)", () => {
       unit.camouflagedUntil = hidden.state.tick + 50;
     expect(spend(hidden.state, owner)).toEqual([]);
   });
+});
+
+/**
+ * Three of `owner`'s Sentinels attack-move at an idle enemy Sentinel from
+ * beyond the approach, the opponent's spending plan running every ten ticks.
+ * Returns the tick each side first fires.
+ */
+function opening(owner: PlayerId, stock: number) {
+  const { state, hq } = home(owner, 0);
+  const side = owner === 0 ? 1 : -1;
+  const origin = { x: hq.x + side * 6 * TILE, y: hq.y };
+  const defender = spawnEntity(state, "soldier", other(owner), {
+    x: origin.x + side * (RANGE + CAMOUFLAGE_APPROACH + 1500),
+    y: origin.y,
+  });
+  defender.order = { type: "idle" };
+  const attackers = [0, 1, 2].map((i) => {
+    const unit = spawnEntity(state, "soldier", owner, {
+      x: origin.x,
+      y: origin.y + (i - 1) * 400,
+    });
+    unit.order = {
+      type: "attack-move",
+      destination: { x: defender.x, y: defender.y },
+    } as Entity["order"];
+    return unit;
+  });
+  state.players[owner].camouflage = stock;
+  const fired = (units: Entity[]) =>
+    units.some((e) => (e.weapon?.nextAttack ?? 0) > 0);
+  let ours: number | undefined, theirs: number | undefined;
+  for (
+    let i = 0;
+    i < 400 && (ours === undefined || theirs === undefined);
+    i++
+  ) {
+    if (state.tick % 10 === 0)
+      for (const command of spend(state, owner))
+        expect(submitCommand(state, command)).toEqual({ ok: true });
+    step(state);
+    if (ours === undefined && fired(attackers)) ours = state.tick;
+    if (theirs === undefined && fired([defender])) theirs = state.tick;
+  }
+  return { ours: ours!, theirs: theirs! };
+}
+
+describe("a concealed approach in a short controlled scenario (#600)", () => {
+  it.each(OWNERS)(
+    "lets the attackers shoot before the defender, who fires first or together without it (owner %i)",
+    (owner) => {
+      const hidden = opening(owner, 1);
+      expect(hidden.ours).toBeDefined();
+      expect(hidden.theirs).toBeDefined();
+      expect(hidden.ours).toBeLessThan(hidden.theirs);
+      const open = opening(owner, 0);
+      expect(open.theirs).toBeLessThanOrEqual(open.ours);
+    },
+  );
 });
