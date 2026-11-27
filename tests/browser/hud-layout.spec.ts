@@ -45,18 +45,16 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
   expect(armyBox).not.toBeNull();
   expect(productionBox).not.toBeNull();
 
-  // Battlefield objective is visible; Base production and Select combat units fit inside the sidebar fold.
+  // Battlefield objective is visible; empty selection/queue stay compact and
+  // Base production + Select combat units fit inside the sidebar fold.
   expect(armyBox!.y).toBeGreaterThan(productionBox!.y);
   expect(armyBox!.y + armyBox!.height).toBeLessThanOrEqual(foldLimit);
-  expect(await bottomEdge(page.locator("#attack-move"))).toBeLessThanOrEqual(
-    foldLimit,
-  );
-  expect(await bottomEdge(page.locator("#stop"))).toBeLessThanOrEqual(
-    foldLimit,
-  );
+  await expect(page.locator(".selection-panel")).toHaveClass(/\bis-empty\b/);
+  await expect(page.locator("#queue")).toHaveClass(/\bis-empty\b/);
+  await expect(page.locator("#production-active-tab")).toHaveText("Infantry");
 
   // In the settled opening unselected state, all 6 command tabs and the
-  // Infantry tiles fit inside the sidebar fold without scrolling.
+  // Infantry tiles fit inside the sidebar fold without scrolling or clipping.
   for (const id of [
     "#production-group-toggle-infantry",
     "#production-group-toggle-vehicles",
@@ -66,6 +64,7 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
     "#production-group-toggle-upgrades",
     "#produce-soldier",
     "#produce-shielded-sentinel",
+    "#produce-attack-dog",
   ]) {
     expect(await bottomEdge(page.locator(id))).toBeLessThanOrEqual(foldLimit);
   }
@@ -73,6 +72,15 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
     (el) => el.scrollHeight <= el.clientHeight,
   );
   expect(fitsWithoutScroll).toBe(true);
+
+  // Selecting combat units reveals order actions inside the fold.
+  await page.locator("#select-army").click();
+  expect(await bottomEdge(page.locator("#attack-move"))).toBeLessThanOrEqual(
+    foldLimit,
+  );
+  expect(await bottomEdge(page.locator("#stop"))).toBeLessThanOrEqual(
+    foldLimit,
+  );
 
   // Switching to Vehicles and Support tabs reveals their buttons inside the fold.
   await page.locator("#production-group-toggle-vehicles").click();
@@ -92,7 +100,9 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
   // buildings live in their centralized command tabs above the fold.
   const hq = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hq.x, hq.y);
-  await expect(page.locator(".order-actions")).toBeHidden();
+  await expect(
+    page.locator(".selection-panel .order-actions").first(),
+  ).toBeHidden();
   await page.locator("#production-group-toggle-abilities").click();
   await expect(page.locator("#airstrike")).toBeVisible();
   expect(await bottomEdge(page.locator("#airstrike"))).toBeLessThanOrEqual(
