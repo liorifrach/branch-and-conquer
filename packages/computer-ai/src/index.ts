@@ -121,11 +121,13 @@ export {
 } from "./turrets";
 export { firingPosition, shipOrders } from "./navy";
 export {
+  CAMOUFLAGE_APPROACH,
   CAMOUFLAGE_HOME_TILES,
   CAMOUFLAGE_TARGET_STOCK,
   MIN_FIGHTERS_FOR_CAMOUFLAGE,
   camouflageSpot,
   planCamouflageGathering,
+  planCamouflageSpending,
 } from "./camouflage";
 export {
   MINE_RING_TILES,

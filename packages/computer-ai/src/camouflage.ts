@@ -5,10 +5,20 @@ import {
   type GameState,
   type PlayerId,
 } from "@bac/shared";
-import { DEFINITIONS, TERRAIN_FOREST, tileCenter } from "@bac/content";
 import {
+  CAMOUFLAGE_REVEAL_DISTANCE,
+  CAMOUFLAGE_UNITS_PER_USE,
+  DEFINITIONS,
+  TERRAIN_FOREST,
+  tileCenter,
+} from "@bac/content";
+import {
+  camouflageAvailable,
+  canTarget,
   distance,
+  isCamouflaged,
   isSentinel,
+  other,
   validateCommand,
   walkable,
 } from "@bac/simulation";
@@ -30,6 +40,13 @@ export const CAMOUFLAGE_HOME_TILES = 10;
 
 /** It keeps this many fighters before sending one off to gather. */
 export const MIN_FIGHTERS_FOR_CAMOUFLAGE = 4;
+
+/**
+ * An attacker hides once a seen enemy is within its weapon range plus this
+ * much: about 24 ticks of walking for a Sentinel, well inside the cloak's
+ * 100, so the cloak still holds when it opens fire.
+ */
+export const CAMOUFLAGE_APPROACH = 2000;
 
 type Tile = { tileX: number; tileY: number };
 
@@ -153,6 +170,68 @@ export function planCamouflageGathering(
     type: "move",
     entityIds: [gatherer.id],
     destination: target,
+  };
+  return validateCommand(seen as GameState, command).ok ? [command] : [];
+}
+
+/**
+ * Spending (#600): at most one charge per decision, on up to
+ * CAMOUFLAGE_UNITS_PER_USE attacking Sentinels (an attack-move or a raid's
+ * attack) not already hidden, nearest the enemy first. Only on the way
+ * in: the edge of the nearest seen enemy it can shoot is beyond its weapon
+ * range but within CAMOUFLAGE_APPROACH of it, and no seen enemy unit is within
+ * CAMOUFLAGE_REVEAL_DISTANCE, which would reveal it at once. Defenders at home never spend.
+ */
+export function planCamouflageSpending(
+  seen: Readonly<GameState>,
+  playerId: PlayerId,
+  fighters: readonly Entity[],
+): GameCommand[] {
+  if (camouflageAvailable(seen, playerId) < 1) return [];
+  const enemies = seen.entities.filter(
+    (e) => e.owner === other(playerId) && e.health > 0,
+  );
+  if (!enemies.length) return [];
+  const approaching: { unit: Entity; distance: number }[] = [];
+  for (const unit of fighters) {
+    if (
+      !isSentinel(unit) ||
+      unit.health <= 0 ||
+      isCamouflaged(seen, unit) ||
+      (unit.order.type !== "attack-move" && unit.order.type !== "attack")
+    )
+      continue;
+    const range = DEFINITIONS[unit.kind].weapon?.range ?? 0;
+    let nearest = Infinity;
+    let revealed = false;
+    for (const enemy of enemies) {
+      const d = distance(enemy, unit);
+      // Only units find a hidden unit; buildings never do.
+      if (
+        DEFINITIONS[enemy.kind].category === "unit" &&
+        d <= CAMOUFLAGE_REVEAL_DISTANCE
+      )
+        revealed = true;
+      // Weapon range reaches a target's edge, as in combat.
+      if (canTarget(unit, enemy))
+        nearest = Math.min(nearest, d - DEFINITIONS[enemy.kind].radius);
+    }
+    // Already in range it is fighting, and its first shot is gone: the
+    // cloak pays only on the way in.
+    if (revealed || nearest <= range || nearest > range + CAMOUFLAGE_APPROACH)
+      continue;
+    approaching.push({ unit, distance: nearest });
+  }
+  const hidden = approaching
+    .sort((a, b) => a.distance - b.distance || a.unit.id - b.unit.id)
+    .slice(0, CAMOUFLAGE_UNITS_PER_USE)
+    .map((a) => a.unit.id);
+  if (!hidden.length) return [];
+  const command: GameCommand = {
+    playerId,
+    tick: seen.tick,
+    type: "camouflage",
+    entityIds: hidden,
   };
   return validateCommand(seen as GameState, command).ok ? [command] : [];
 }
