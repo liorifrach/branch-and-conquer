@@ -51,6 +51,12 @@ export const FOOTPRINT: Record<BuildingKind, number> = {
   "crystal-extractor": 0,
   "tunnel-entrance": 0,
   port: 0,
+  "storm-beacon": 1,
+};
+
+/** Most of a building kind one player may own at once, including sites. */
+export const BUILD_LIMIT: Partial<Record<BuildingKind, number>> = {
+  "storm-beacon": 1,
 };
 
 export function isBuildingKind(kind: EntityKind): kind is BuildingKind {
