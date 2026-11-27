@@ -52,15 +52,23 @@ export function smokeBlocks(
   attacker: Entity,
   target: Entity,
 ): boolean {
-  if (
-    !state.smokeScreens.length ||
-    isAirborne(attacker) ||
-    isAirborne(target) ||
-    attacker.tunnel ||
-    target.tunnel
-  )
+  if (isAirborne(target) || target.tunnel) return false;
+  return smokeBlocksPoint(state, attacker, target);
+}
+
+/**
+ * The same rule against a ground position rather than a unit, such as an
+ * occupied strongpoint's centre: a ground attacker in smoke cannot fire at
+ * it from inside if it is outside, nor from outside if it is inside.
+ */
+export function smokeBlocksPoint(
+  state: Readonly<GameState>,
+  attacker: Entity,
+  point: { x: number; y: number },
+): boolean {
+  if (!state.smokeScreens.length || isAirborne(attacker) || attacker.tunnel)
     return false;
-  return inSmoke(state, attacker) !== inSmoke(state, target);
+  return inSmoke(state, attacker) !== inSmoke(state, point);
 }
 
 /**
