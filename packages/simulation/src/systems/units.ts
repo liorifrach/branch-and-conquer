@@ -12,6 +12,7 @@ import { approachCableCar } from "./cable-car";
 import { updateBulldozer } from "./clearing";
 import { updateUav } from "./uav";
 import { updateTransport } from "./transport";
+import { updateExtractor } from "./extraction";
 import { approachTransport } from "./passengers";
 function updateHarvester(
   state: GameState,
@@ -56,6 +57,7 @@ const behaviors: Record<
   clear: updateBulldozer,
   intercept: updateInterceptor,
   transport: updateTransport,
+  extract: updateExtractor,
 };
 export function updateUnit(
   state: GameState,
