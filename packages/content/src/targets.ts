@@ -47,6 +47,12 @@ export const TARGET_RULES: Partial<Record<EntityKind, TargetRule>> = {
     ordered: ["vehicle", "building"],
     reason: "RPG soldiers can only attack vehicles and buildings.",
   },
+  // The Attack Dog (#423) bites infantry only.
+  "attack-dog": {
+    automatic: ["infantry"],
+    ordered: ["infantry"],
+    reason: "Attack Dogs can only bite infantry.",
+  },
   // The UAV (#589) never picks a target by itself: it fires only where its
   // player orders, so its 15 munitions are spent on the player's choices.
   uav: {

@@ -129,7 +129,7 @@ it("plans distinct exits deterministically without changing saved unit health or
   state.entities = [transport];
   for (const unit of units) {
     unit.health -= 10;
-    unit.nextAttack = 50;
+    unit.weapon!.nextAttack = 50;
   }
   transport.passengers = units;
   const exits = [

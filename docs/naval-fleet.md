@@ -14,6 +14,11 @@ bridges. The Sentinel is part of the Jet Ski unit; there are no boarding or
 disembarking orders. The new hulls are exclusive to Naval Warfare.
 Values are an initial balance pass and need play feedback.
 
+Both hulls declare movement and weapon capabilities through the shared
+content contract. Their speeds, damage, ranges and firing intervals remain
+unchanged; active route and reload state use the same capability-based save
+restoration as the other units.
+
 Gunboats retain their reduced-damage anti-air cannon against helicopters;
 the new hulls cannot shoot aircraft. Each new hull has a distinct firing cue
 through the shared combat mixer, with the soundtrack, channel controls and

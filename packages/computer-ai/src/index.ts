@@ -40,6 +40,7 @@ import { findHomeThreat, planHardCombatOrders } from "./raids";
 import { assessEnemyTurtle } from "./siege";
 import { planBuildingRepairs, planTurretBuild } from "./turrets";
 import { planMines } from "./mines";
+import { planCamouflageGathering, planCamouflageSpending } from "./camouflage";
 import { tunnelAssault } from "./tunnel-routes";
 
 export { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
@@ -54,9 +55,11 @@ import { supplyDropCommands } from "./supply-drops";
 import { withGarrisonPlan } from "./garrisons";
 import { navyPlan } from "./navy";
 import { frontierPlan } from "./frontier";
+import { planWatchtower } from "./watchtower";
 import { planExtractor } from "./extractor";
 import {
   planDefense,
+  desiredDogCount,
   desiredTankCount,
   enemyCombatants,
   scoutedApproach,
@@ -96,6 +99,8 @@ export {
   observedAirThreats,
   planAirDefense,
 } from "./anti-air";
+export { desiredDogCount } from "./adaptation";
+export { WATCHTOWER_FROM_TICK, planWatchtower } from "./watchtower";
 export { EXTRACTOR_FROM_TICK, planExtractor } from "./extractor";
 export { chooseNextUnit, planHeadquartersProduction } from "./production";
 export {
@@ -116,6 +121,15 @@ export {
   planTurretBuild,
 } from "./turrets";
 export { firingPosition, shipOrders } from "./navy";
+export {
+  CAMOUFLAGE_APPROACH,
+  CAMOUFLAGE_HOME_TILES,
+  CAMOUFLAGE_TARGET_STOCK,
+  MIN_FIGHTERS_FOR_CAMOUFLAGE,
+  camouflageSpot,
+  planCamouflageGathering,
+  planCamouflageSpending,
+} from "./camouflage";
 export {
   MINE_RING_TILES,
   MINE_SPACING_TILES,
@@ -260,6 +274,9 @@ function normalCommands(
   const needFlak = flaks < desiredFlakCount(fighters.length, airThreats.length);
   const tanks =
     fighters.filter((e) => e.kind === "tank").length + queued("tank");
+  const dogs =
+    fighters.filter((e) => e.kind === "attack-dog").length +
+    queued("attack-dog");
   // Once the economy runs, every fourth fighter is a tank; the opponent
   // saves credits for it instead of buying Sentinels in the meantime. Two
   // harvesters' income barely covers nonstop Sentinel production, so
@@ -286,7 +303,10 @@ function normalCommands(
               ? "tank"
               : wantsHelicopter
                 ? "aircraft"
-                : "soldier";
+                : // Dogs (#423) take some of the Sentinels' places.
+                  dogs < desiredDogCount(fighters.length, enemies)
+                  ? "attack-dog"
+                  : "soldier";
   // While it saves for a port or its first ship, ground units wait (a
   // Harvester or urgent anti-air Flak Truck never does); a helicopter is an HQ
   // unit, so it waits too.
@@ -317,6 +337,20 @@ function normalCommands(
       fighters.length,
       portFirst,
       remainingCredits,
+    ),
+  );
+  // One Observation Tower (#351) toward the enemy once the economy runs,
+  // never alongside another construction ordered this tick or a Port.
+  result.push(
+    ...planWatchtower(
+      seen,
+      playerId,
+      hq,
+      enemy,
+      harvesters.length,
+      fighters.length,
+      remainingCredits,
+      portFirst || result.some((c) => c.type === "build"),
     ),
   );
   // One Crystal Extractor (#350) once the economy runs, never alongside
@@ -629,6 +663,30 @@ export class SkirmishOpponent implements OpponentStrategy {
     result.push(...minePlan.commands);
     // Anything that spends after the mines sees what they left.
     surplus = minePlan.creditsLeft;
+
+    // Camouflage (#600): a charge for attackers about to meet the enemy,
+    // and one idle Sentinel that no command so far this decision has
+    // ordered gathering more, so the gatherer never gets competing orders.
+    if (profile.useCamouflage) {
+      result.push(
+        ...planCamouflageSpending(seen, playerId, hq, fighters, threat, result),
+      );
+      const ordered = new Set(busy);
+      for (const command of result)
+        if ("entityIds" in command)
+          for (const id of command.entityIds) ordered.add(id);
+        else if (command.type === "place-mine") ordered.add(command.sentinelId);
+      result.push(
+        ...planCamouflageGathering(
+          seen,
+          playerId,
+          hq,
+          fighters,
+          ordered,
+          Boolean(threat),
+        ),
+      );
+    }
 
     const spreadHarvesters =
       profile.targetHarvesters > 2 || profile.antiTurtleHarvesters > 2;

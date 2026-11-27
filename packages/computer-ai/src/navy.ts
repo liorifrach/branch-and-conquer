@@ -195,7 +195,7 @@ export function firingPosition(
   );
   if (!targets.length) return undefined;
   const reach =
-    Math.min(...ships.map((ship) => DEFINITIONS[ship.kind].range)) -
+    Math.min(...ships.map((ship) => DEFINITIONS[ship.kind].weapon!.range)) -
     RANGE_MARGIN;
   const center = {
     x: ships.reduce((sum, e) => sum + e.x, 0) / ships.length,

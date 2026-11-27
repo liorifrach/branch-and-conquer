@@ -101,6 +101,50 @@ describe("Naval fleet additions", () => {
   );
 
   it.each(["jet-ski", "warship"] as const)(
+    "continues %s active route and firing cooldown capabilities after a save",
+    (kind) => {
+      const { state } = shipyard();
+      const ship = spawnEntity(state, kind, 0, tileCenter(24, 24));
+      expect(
+        submitCommand(state, {
+          type: "move",
+          playerId: 0,
+          tick: state.tick,
+          entityIds: [ship.id],
+          destination: tileCenter(30, 24),
+        }).ok,
+      ).toBe(true);
+      advance(state, 1);
+      expect(ship.movement!.path.length).toBeGreaterThan(0);
+      const moving = restore(serialize(state));
+      advance(state, 80);
+      advance(moving, 80);
+      expect(hashState(moving)).toBe(hashState(state));
+
+      const { state: combat } = shipyard();
+      const attacker = spawnEntity(combat, kind, 0, tileCenter(20, 24));
+      const target = spawnEntity(combat, "port", 1, tileCenter(18, 24));
+      combat.explored[0].fill(1);
+      expect(
+        submitCommand(combat, {
+          type: "attack",
+          playerId: 0,
+          tick: combat.tick,
+          entityIds: [attacker.id],
+          targetId: target.id,
+        }).ok,
+      ).toBe(true);
+      advance(combat, 3);
+      expect(target.health).toBeLessThan(target.maxHealth);
+      expect(attacker.weapon!.nextAttack).toBeGreaterThan(combat.tick);
+      const firing = restore(serialize(combat));
+      advance(combat, DEFINITIONS[kind].weapon!.cooldown + 2);
+      advance(firing, DEFINITIONS[kind].weapon!.cooldown + 2);
+      expect(hashState(firing)).toBe(hashState(combat));
+    },
+  );
+
+  it.each(["jet-ski", "warship"] as const)(
     "lets %s fight a shore Sentinel, and refuses aircraft without changing state",
     (kind) => {
       const { state } = shipyard();

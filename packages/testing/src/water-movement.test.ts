@@ -163,8 +163,8 @@ describe("a Gunboat on the river", () => {
         soldier.y - tileCenter(32, 7).y,
       ),
     ).toBeLessThan(TILE);
-    expect(ship.blockedTicks).toBe(0);
-    expect(soldier.blockedTicks).toBe(0);
+    expect(ship.movement!.blockedTicks).toBe(0);
+    expect(soldier.movement!.blockedTicks).toBe(0);
   });
 
   it("collides with other ships and not with ground units", () => {

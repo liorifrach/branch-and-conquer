@@ -14,6 +14,7 @@ import {
   planGarrisonExits,
 } from "../systems/garrison-access";
 import { moveIntoArea } from "../systems/movement";
+import { releasePin } from "../systems/pin";
 import { garrisonDoorways, garrisonOf } from "./state";
 
 export function validateGarrisonEntry(
@@ -82,6 +83,8 @@ export function approachGarrison(state: GameState, unit: Entity): void {
     return;
   }
   setOrder(unit, { type: "idle" });
+  // Going inside leaves the field and ends a dog's pin (#423).
+  releasePin(state, unit);
   unit.camouflagedUntil = 0;
   unit.camouflageProgress = 0;
   delete unit.guardPost;
