@@ -1,11 +1,13 @@
+import { DEFINITIONS, FLAME_HALF_ANGLE } from "@bac/content";
 import type Phaser from "phaser";
 import { HIDDEN_SOURCE } from "@bac/simulation";
 import type { EntityKind, GameState } from "@bac/shared";
 import { altitudeOf, PRESENTATION } from "../art/presentation";
 import { view } from "../game/session";
-import { sound } from "../audio";
+import { playObservedEventSound } from "../soundscape/event-sound";
 import { WORLD_TO_SCREEN as scale } from "./metrics";
 import { muzzle } from "./buildings";
+import { sheetMuzzle } from "../art/units3d";
 import { drawArtilleryShot } from "./artillery-shot";
 import { shooterLiftOf, targetLiftOf } from "./shot-height";
 import { drawDroneImpact } from "./drone-impact";
@@ -221,17 +223,28 @@ export class EffectsRenderer {
         }
       }
       if (event.type === "shot") {
-        const start = (shooter !== undefined
-          ? muzzle(
-              shooter,
-              event.from.x * scale,
-              event.from.y * scale - shooterLift,
-              Math.atan2(event.to.y - event.from.y, event.to.x - event.from.x),
-            )
-          : null) ?? {
-          x: event.from.x * scale,
-          y: event.from.y * scale - shooterLift,
-        };
+        const aim = Math.atan2(
+          event.to.y - event.from.y,
+          event.to.x - event.from.x,
+        );
+        const tip = shooter !== undefined ? sheetMuzzle(shooter, aim) : null;
+        const start = (tip
+          ? {
+              x: event.from.x * scale + tip.x,
+              y: event.from.y * scale - shooterLift + tip.y,
+            }
+          : null) ??
+          (shooter !== undefined
+            ? muzzle(
+                shooter,
+                event.from.x * scale,
+                event.from.y * scale - shooterLift,
+                aim,
+              )
+            : null) ?? {
+            x: event.from.x * scale,
+            y: event.from.y * scale - shooterLift,
+          };
         const fromX = start.x,
           fromY = start.y,
           hiddenOrigin = isHiddenOrigin(event),
@@ -250,6 +263,37 @@ export class EffectsRenderer {
               fade,
               4,
               reduced,
+            );
+          }
+        } else if (
+          !hiddenTarget &&
+          (shooter ?? event.hit?.shooterKind) === "flame-trooper"
+        ) {
+          if (age < SHOT_LIFETIME) {
+            const fade = 1 - age / SHOT_LIFETIME;
+            const reach = DEFINITIONS["flame-trooper"].weapon!.range * scale;
+            const originX = event.from.x * scale;
+            const originY = event.from.y * scale - shooterLift;
+            for (let tongue = -2; tongue <= 2; tongue++) {
+              const heading = aim + (tongue * FLAME_HALF_ANGLE) / 2.5;
+              const length =
+                reach * (0.82 + 0.18 * Math.cos(tongue * 2 + age * 0.8));
+              g.fillStyle(0xef5424, 0.62 * fade);
+              g.fillEllipse(
+                originX + Math.cos(heading) * length * 0.64,
+                originY + Math.sin(heading) * length * 0.64,
+                length * 0.55,
+                length * 0.55,
+              );
+            }
+            g.fillStyle(0xffb43b, 0.85 * fade);
+            g.fillTriangle(
+              originX,
+              originY,
+              originX + Math.cos(aim - 0.22) * reach * 0.76,
+              originY + Math.sin(aim - 0.22) * reach * 0.76,
+              originX + Math.cos(aim + 0.22) * reach * 0.76,
+              originY + Math.sin(aim + 0.22) * reach * 0.76,
             );
           }
         } else if (hiddenTarget) {
@@ -362,7 +406,28 @@ export class EffectsRenderer {
               shooterKind !== undefined &&
               visualUpgradeFor(state, shooterKind, event.owner, event.tick) !==
                 null;
-            if (age < RIFLE_TRACER_TICKS) {
+            // The Machine Gunner (#253) draws only its own stream of rounds.
+            if (shooter !== undefined && PRESENTATION[shooter]?.rapidFire) {
+              if (age >= 1 && age <= 3) {
+                // A shot is first drawn on the tick after it fires (age 1). One
+                // short dash per shot, a third of the way further each tick, so
+                // a shot every three ticks keeps a stream of rounds in the air.
+                const head = age / 3,
+                  tail = Math.max(0, head - 0.3),
+                  endY = y - 10;
+                g.lineStyle(2, beamColor, 1);
+                g.lineBetween(
+                  lerp(fromX, x, tail),
+                  lerp(fromY, endY, tail),
+                  lerp(fromX, x, head),
+                  lerp(fromY, endY, head),
+                );
+                if (age === 1 && !reduced) {
+                  g.fillStyle(0xffe5aa, 0.9);
+                  g.fillCircle(fromX, fromY, 5);
+                }
+              }
+            } else if (age < RIFLE_TRACER_TICKS) {
               const fade = 1 - age / RIFLE_TRACER_TICKS;
               g.lineStyle(4.5, 0x18251b, 0.4 * fade);
               g.lineBetween(fromX, fromY, x, y - 10);
@@ -511,25 +576,11 @@ export class EffectsRenderer {
         event.tick >= this.nextSoundTick &&
         view.started &&
         !view.paused &&
-        (event.type === "shot" ||
-          event.type === "destroyed" ||
-          event.type === "wreck-impact" ||
-          event.type === "produced" ||
-          event.type === "strike-drone-impact" ||
-          event.type === "intercept" ||
-          event.type === "airstrike-intercepted")
+        state.outcome === "playing" &&
+        !document.hidden &&
+        event.tunnelId === undefined
       )
-        sound(
-          event.type === "strike-drone-impact" || event.type === "wreck-impact"
-            ? "destroyed"
-            : event.type === "intercept" ||
-                event.type === "airstrike-intercepted"
-              ? "shot"
-              : event.type === "shot" &&
-                  (heavy || artillery || rocket || salvo || grenade)
-                ? "heavy-shot"
-                : event.type,
-        );
+        playObservedEventSound(event, this.kinds);
     }
     // step() has finished every tick before state.tick when rendering begins.
     this.nextSoundTick = state.tick;

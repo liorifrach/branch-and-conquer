@@ -32,7 +32,7 @@ export function weaponCooldown(
   state: Readonly<GameState>,
   entity: Entity,
 ): number {
-  const cooldown = DEFINITIONS[entity.kind].cooldown;
+  const cooldown = DEFINITIONS[entity.kind].weapon!.cooldown;
   return isStimmed(state, entity) ? stimmedCooldown(cooldown) : cooldown;
 }
 

@@ -227,7 +227,7 @@ describe("a boosted unit's fire rate", () => {
   it("reloads 1.3x faster while boosted and normally again after 10 seconds", () => {
     const s = field();
     const a = place(s, "soldier", 0, 10, 10);
-    const base = DEFINITIONS.soldier.cooldown;
+    const base = DEFINITIONS.soldier.weapon!.cooldown;
     expect(weaponCooldown(s, a)).toBe(base);
     stim(s, 0, [a.id]);
     step(s);
@@ -241,10 +241,10 @@ describe("a boosted unit's fire rate", () => {
   it("gives no free shot: activating keeps the time of the next shot", () => {
     const s = field();
     const a = place(s, "soldier", 0, 10, 10);
-    a.nextAttack = s.tick + 9;
+    a.weapon!.nextAttack = s.tick + 9;
     stim(s, 0, [a.id]);
     step(s);
-    expect(a.nextAttack).toBe(s.tick - 1 + 9);
+    expect(a.weapon!.nextAttack).toBe(s.tick - 1 + 9);
   });
 
   it("fires faster in a fight: shots come every boosted cooldown", () => {
@@ -252,7 +252,7 @@ describe("a boosted unit's fire rate", () => {
     const a = place(s, "soldier", 0, 10, 10);
     const target = place(s, "soldier", 1, 12, 10);
     target.maxHealth = target.health = 1e6;
-    target.nextAttack = Number.MAX_SAFE_INTEGER;
+    target.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     stim(s, 0, [a.id]);
     const shots: number[] = [];
     for (let i = 0; i < 80; i++) {
@@ -272,7 +272,7 @@ describe("a boosted unit's fire rate", () => {
     stim(s, 0, [medic.id]);
     step(s);
     expect(weaponCooldown(s, medic)).toBe(
-      stimmedCooldown(DEFINITIONS.medic.cooldown),
+      stimmedCooldown(DEFINITIONS.medic.weapon!.cooldown),
     );
   });
 });

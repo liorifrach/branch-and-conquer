@@ -164,7 +164,7 @@ export function resolveRecons(state: GameState): void {
         !reconSees(state, entity.owner, recon)
       )
         continue;
-      const range = DEFINITIONS[entity.kind].range;
+      const range = DEFINITIONS[entity.kind].weapon!.range;
       const dx = recon.x - entity.x,
         dy = recon.y - entity.y;
       if (dx * dx + dy * dy > range * range) continue;
@@ -172,7 +172,7 @@ export function resolveRecons(state: GameState): void {
       // Firing at a recon drone gives a camouflaged unit away, like any
       // shot (#321); a recon drone is not a unit, so nothing else would.
       reveal(entity);
-      entity.nextAttack = state.tick + weaponCooldown(state, entity);
+      entity.weapon!.nextAttack = state.tick + weaponCooldown(state, entity);
       recon.health -= weaponDamage(state, entity);
       state.events.push({
         tick: state.tick,
