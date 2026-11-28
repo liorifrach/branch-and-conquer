@@ -32,6 +32,7 @@ export type EntityKind =
   | "storm-beacon"
   | "uav"
   | "troop-transport"
+  | "attack-jeep"
   | "attack-dog"
   | "observation-tower"
   | "crystal-extractor"
@@ -96,6 +97,7 @@ export interface WeaponCapability {
   damage: number;
   range: number;
   cooldown: number;
+  burst?: { shots: number; interval: number };
 }
 
 export interface UnitDefinition {
@@ -182,11 +184,10 @@ export interface UnitDefinition {
    */
   evadesAirstrikes?: boolean;
   /**
-   * Shoots drones down although its weapon class is not one that tracks
-   * them (`DRONE_INTERCEPT_WEAPONS`, rifles): set for an anti-air defense
-   * such as the Iron Dome (#474), whose cannon class only sets its damage
-   * against armor. It applies to every drone that the shared `interceptor()`
-   * checks: strike drones and recon drones (#406).
+   * Overrides weapon-class eligibility for strike and recon interception.
+   * Unspecified uses DRONE_INTERCEPT_WEAPONS (rifles); true opts in (Iron
+   * Dome), false opts out (Attack Dog's bite). Surface-layer, combat/defense,
+   * weapon readiness and range checks still apply.
    */
   interceptsDrones?: boolean;
   /**
@@ -217,6 +218,7 @@ export interface UnitDefinition {
    * it resumes once the threat is gone.
    */
   prioritizesAirThreats?: boolean;
+  firesWhileMoving?: boolean;
   /**
    * When this unit is destroyed it falls for `ticks` and then deals `damage`
    * to every ground entity, of either side, within `tileRadius` tiles.
@@ -339,7 +341,7 @@ export interface Entity extends Point {
   };
   passageMove?: PassageMove;
   movement?: { path: Point[]; pathGoal: string; blockedTicks: number };
-  weapon?: { nextAttack: number };
+  weapon?: { nextAttack: number; burstShotsFired?: number };
   /**
    * Re-plans around units within the crowd settling distance of the current
    * move or attack-move order's destination that brought the unit no closer
