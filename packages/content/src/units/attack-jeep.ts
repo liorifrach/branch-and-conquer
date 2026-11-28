@@ -22,4 +22,5 @@ export const attackJeepDefinition: UnitDefinition = {
   },
   targets: ["ground"],
   firesWhileMoving: true,
+  interceptsDrones: false,
 };

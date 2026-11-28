@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import { DEFINITIONS, tileCenter } from "@bac/content";
 import {
+  autoTargetable,
+  orderTargetCheck,
   createGame,
   headquarters,
   step,
@@ -107,5 +109,18 @@ it.each(["attack-jeep", "soldier"] as const)(
     expect(mover.x).toBeGreaterThan(startX);
     expect(mover.order).toMatchObject({ type: "move", destination });
     expect(infantry.health < infantry.maxHealth).toBe(kind === "attack-jeep");
+  },
+);
+
+it.each([
+  ["attack-dog", false],
+  ["scout", true],
+  ["medic", true],
+  ["engineer", true],
+] as const)(
+  "uses the shared infantry rule for automatic and ordered attacks on %s",
+  (kind, allowed) => {
+    expect(autoTargetable("attack-jeep", kind)).toBe(allowed);
+    expect(orderTargetCheck("attack-jeep", kind).ok).toBe(allowed);
   },
 );
