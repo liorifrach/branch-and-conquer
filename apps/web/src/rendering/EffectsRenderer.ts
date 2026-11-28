@@ -273,18 +273,27 @@ export class EffectsRenderer {
             const reach = DEFINITIONS["flame-trooper"].weapon!.range * scale;
             const originX = event.from.x * scale;
             const originY = event.from.y * scale - shooterLift;
-            g.fillStyle(0xff7d2d, 0.65 * fade);
-            g.beginPath();
-            g.moveTo(originX, originY);
-            g.arc(
+            for (let tongue = -2; tongue <= 2; tongue++) {
+              const heading = aim + (tongue * FLAME_HALF_ANGLE) / 2.5;
+              const length =
+                reach * (0.82 + 0.18 * Math.cos(tongue * 2 + age * 0.8));
+              g.fillStyle(0xef5424, 0.62 * fade);
+              g.fillEllipse(
+                originX + Math.cos(heading) * length * 0.64,
+                originY + Math.sin(heading) * length * 0.64,
+                length * 0.55,
+                length * 0.55,
+              );
+            }
+            g.fillStyle(0xffb43b, 0.85 * fade);
+            g.fillTriangle(
               originX,
               originY,
-              reach,
-              aim - FLAME_HALF_ANGLE,
-              aim + FLAME_HALF_ANGLE,
+              originX + Math.cos(aim - 0.22) * reach * 0.76,
+              originY + Math.sin(aim - 0.22) * reach * 0.76,
+              originX + Math.cos(aim + 0.22) * reach * 0.76,
+              originY + Math.sin(aim + 0.22) * reach * 0.76,
             );
-            g.closePath();
-            g.fillPath();
           }
         } else if (hiddenTarget) {
           // Target in unexplored shroud: show brief muzzle flash at `from` only (no false impact).

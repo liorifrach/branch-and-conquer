@@ -229,6 +229,7 @@ export function fireShot(
       observer,
     );
   if (attacker.kind === "flame-trooper") {
+    event(state, "flame-hit", target, target);
     const aim = Math.atan2(target.y - attacker.y, target.x - attacker.x);
     for (const victim of state.entities) {
       if (
@@ -254,6 +255,7 @@ export function fireShot(
         ),
         observer,
       );
+      event(state, "flame-hit", victim, victim);
       victim.lastAttackerId = attacker.id;
       victim.lastAttackedTick = state.tick;
     }

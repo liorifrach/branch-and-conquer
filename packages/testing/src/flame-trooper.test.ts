@@ -72,6 +72,11 @@ it.each([0, 1] as const)(
     step(state);
     expect(target.health).toBe(target.maxHealth - 18);
     expect(inside.health).toBe(inside.maxHealth - 18);
+    expect(
+      state.events
+        .filter((event) => event.type === "flame-hit")
+        .map((event) => event.entityId),
+    ).toEqual([target.id, inside.id]);
     for (const unit of [outside, far, tank, dog, ally])
       expect(unit.health).toBe(unit.maxHealth);
 
