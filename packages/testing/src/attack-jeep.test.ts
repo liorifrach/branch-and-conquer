@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { DEFINITIONS, tileCenter } from "@bac/content";
+import { DEFINITIONS, GARRISON, tileCenter } from "@bac/content";
 import {
   autoTargetable,
   orderTargetCheck,
@@ -12,6 +12,7 @@ import {
   serialize,
   hashState,
 } from "@bac/simulation";
+import { TILE } from "@bac/shared";
 import { productionGroupOf } from "../../../apps/web/src/ui/production-groups";
 import { exploreAll } from "./explore";
 
@@ -122,5 +123,68 @@ it.each([
   (kind, allowed) => {
     expect(autoTargetable("attack-jeep", kind)).toBe(allowed);
     expect(orderTargetCheck("attack-jeep", kind).ok).toBe(allowed);
+  },
+);
+
+it.each([0, 1] as const)(
+  "rejects automatic and ordered Jeep attacks on occupied strongpoints for owner %i",
+  (owner) => {
+    const state = exploreAll(createGame(632));
+    state.entities = state.entities.filter(
+      (entity) => entity.kind === "headquarters",
+    );
+    state.map.terrain.fill(0);
+    state.map.elevation!.fill(0);
+    const building = state.garrisons![0]!;
+    const enemy = owner === 0 ? 1 : 0;
+    const occupant = spawnEntity(state, "soldier", enemy, {
+      x: building.x,
+      y: building.y - (GARRISON.halfTiles + 1) * TILE,
+    });
+    occupant.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
+    expect(
+      submitCommand(state, {
+        type: "enter-garrison",
+        playerId: enemy,
+        tick: state.tick,
+        entityIds: [occupant.id],
+        garrisonId: building.id,
+      }).ok,
+    ).toBe(true);
+    step(state);
+    expect(building.owner).toBe(enemy);
+
+    const position = {
+      x: building.x - (GARRISON.halfTiles + 2) * TILE,
+      y: building.y,
+    };
+    const jeep = spawnEntity(state, "attack-jeep", owner, position);
+    const reload = { ...jeep.weapon };
+    const fired = (id: number) =>
+      state.events.some(
+        (event) => event.type === "shot" && event.entityId === id,
+      );
+    const orderAttack = (id: number) =>
+      submitCommand(state, {
+        type: "attack-garrison",
+        playerId: owner,
+        tick: state.tick,
+        entityIds: [id],
+        garrisonId: building.id,
+      });
+
+    step(state);
+    expect(building.health).toBe(GARRISON.health);
+    expect(fired(jeep.id)).toBe(false);
+    expect(jeep.weapon).toEqual(reload);
+    expect(orderAttack(jeep.id).ok).toBe(false);
+
+    const sentinel = spawnEntity(state, "soldier", owner, position);
+    expect(orderAttack(sentinel.id).ok).toBe(true);
+    step(state);
+    expect(building.health).toBeLessThan(GARRISON.health);
+    expect(fired(sentinel.id)).toBe(true);
+    expect(fired(jeep.id)).toBe(false);
+    expect(jeep.weapon).toEqual(reload);
   },
 );
