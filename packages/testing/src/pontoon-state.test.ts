@@ -57,7 +57,9 @@ describe("PontoonBridge state & serialization (#684)", () => {
       },
     ];
     expect(() => restore(serialize(state))).not.toThrow();
-    state.pontoons = [{ ...state.pontoons[0]!, status: "building", progress: 15 }];
+    state.pontoons = [
+      { ...state.pontoons[0]!, status: "building", progress: 15 },
+    ];
     expect(hashState(restore(serialize(state)))).toBe(hashState(state));
   });
 
