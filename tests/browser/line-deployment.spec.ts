@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("right-drag cancels Ambush instead of starting line deployment, while short right-click and E+Shift right-drag work (#576)", async ({
   page,
-}) => {
+}, info) => {
   test.setTimeout(120000);
   await page.goto("/");
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
@@ -31,6 +31,12 @@ test("right-drag cancels Ambush instead of starting line deployment, while short
   const beforeCmds = await page.evaluate(
     () => window.__BAC__!.snapshot().state.commands.length,
   );
+  const beforePositions = await page.evaluate(() => {
+    const { state, selected } = window.__BAC__!.snapshot();
+    return state.entities
+      .filter((e) => selected.includes(e.id))
+      .map(({ id, x, y }) => ({ id, x, y }));
+  });
   await page.mouse.move(pos.x + 60, pos.y);
   await page.mouse.down({ button: "right" });
   await page.mouse.move(pos.x + 150, pos.y, { steps: 6 });
@@ -48,6 +54,14 @@ test("right-drag cancels Ambush instead of starting line deployment, while short
   });
   expect(afterAmbushCancel.commands).toBe(beforeCmds);
   expect(afterAmbushCancel.orders.every((o) => o === "idle")).toBe(true);
+  expect(
+    await page.evaluate(() => {
+      const { state, selected } = window.__BAC__!.snapshot();
+      return state.entities
+        .filter((e) => selected.includes(e.id))
+        .map(({ id, x, y }) => ({ id, x, y }));
+    }),
+  ).toEqual(beforePositions);
 
   // 2. Ordinary short right-click moves Sentinels normally.
   await page.mouse.click(pos.x + 50, pos.y + 30, { button: "right" });
@@ -80,4 +94,30 @@ test("right-drag cancels Ambush instead of starting line deployment, while short
       }),
     )
     .toBeGreaterThanOrEqual(1);
+
+  // The visible alternative commits only after the second native click.
+  const deploy = page.locator("#deploy-line");
+  await deploy.click();
+  await expect(deploy).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.click(pos.x + 70, pos.y + 60);
+  await page.mouse.move(pos.x + 180, pos.y + 60);
+  await expect(deploy).toHaveAttribute("aria-pressed", "true");
+  await page.screenshot({
+    path: info.outputPath("two-click-line-preview.png"),
+  });
+  await page.mouse.click(pos.x + 180, pos.y + 60);
+  await expect(deploy).toHaveAttribute("aria-pressed", "false");
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const { state, selected } = window.__BAC__!.snapshot();
+        return state.entities
+          .filter((e) => selected.includes(e.id))
+          .every((e) => e.order.type === "move");
+      }),
+    )
+    .toBe(true);
+  await page.screenshot({
+    path: info.outputPath("two-click-line-committed.png"),
+  });
 });
