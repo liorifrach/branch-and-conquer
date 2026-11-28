@@ -331,7 +331,15 @@ export function updateBridgelayer(state: GameState, entity: Entity): void {
     const building = state.pontoons?.find(
       (p) => p.status === "building" && p.builderId === entity.id,
     );
-    if (building) {
+    const { tileX, tileY } = entity.order;
+    // A new build order replaces the unfinished span instead of continuing
+    // the old one just because the same Bridgelayer owns both orders.
+    if (
+      building &&
+      !building.tiles.some((t) => t.tileX === tileX && t.tileY === tileY)
+    )
+      state.pontoons = state.pontoons?.filter((p) => p !== building);
+    else if (building) {
       const farCenter = tileCenter(
         building.farBank.tileX,
         building.farBank.tileY,
@@ -356,7 +364,6 @@ export function updateBridgelayer(state: GameState, entity: Entity): void {
       return;
     }
 
-    const { tileX, tileY } = entity.order;
     const plan = resolvePontoonCrossing(
       state,
       entity.owner,
@@ -440,10 +447,12 @@ export function maintainPontoons(state: GameState): void {
   state.pontoons = state.pontoons.filter((p) => {
     if (p.status !== "building") return true;
     const builder = state.entities.find((e) => e.id === p.builderId);
+    const order = builder?.order;
     return (
       builder !== undefined &&
       builder.health > 0 &&
-      builder.order.type === "build-pontoon"
+      order?.type === "build-pontoon" &&
+      p.tiles.some((t) => t.tileX === order.tileX && t.tileY === order.tileY)
     );
   });
 }

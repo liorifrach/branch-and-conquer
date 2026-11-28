@@ -25,6 +25,41 @@ function setupRiver() {
 }
 
 describe("Pontoon construction lifecycle (#684)", () => {
+  it("replaces an unfinished span when the same Bridgelayer receives another build order", () => {
+    for (const owner of [0, 1] as const) {
+      const state = setupRiver();
+      const builder = spawnEntity(
+        state,
+        "pontoon-bridgelayer",
+        owner,
+        tileCenter(owner === 0 ? 17 : 20, 18),
+      );
+      const order = (tileY: number) =>
+        submitCommand(state, {
+          type: "build-pontoon" as const,
+          playerId: owner,
+          tick: state.tick,
+          entityIds: [builder.id],
+          tileX: 18,
+          tileY,
+        });
+      expect(order(18).ok).toBe(true);
+      step(state);
+      expect(state.pontoons).toHaveLength(1);
+      expect(state.pontoons![0]!.status).toBe("building");
+      expect(order(22).ok).toBe(true);
+      step(state);
+      expect(state.pontoons?.some((p) => p.tiles[0]!.tileY === 18)).toBe(false);
+      expect(builder.order).toMatchObject({ type: "build-pontoon", tileY: 22 });
+      for (let t = 0; t < 300 && state.pontoons?.[0]?.status !== "active"; t++)
+        step(state);
+      expect(state.pontoons).toHaveLength(1);
+      expect(state.pontoons![0]!.tiles[0]!.tileY).toBe(22);
+      expect(state.pontoons![0]!.status).toBe("active");
+      expect(builder.order.type).toBe("idle");
+    }
+  });
+
   it("revalidates every naval hull before the builder reaches either bank", () => {
     for (const owner of [0, 1] as const) {
       for (const kind of ["gunboat", "jet-ski", "warship"] as const) {
