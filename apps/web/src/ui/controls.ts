@@ -54,6 +54,7 @@ import { selectArmyShortcutAllowed } from "../input/action-shortcuts";
 import { bindTunnelControls } from "./tunnel-panel";
 import { bindEventFeed } from "./event-feed-panel";
 import { bindRestartConfirmation, disarmRestart } from "./restart-confirmation";
+import { playRestartFlash } from "./restart-flash";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
   trackPointerActivation(document);
@@ -89,7 +90,7 @@ export function bindControls(battle: BattleScene): void {
     // Hide the banner now, like Start and Play again hide their screens, so a
     // second key press cannot reach its still-focused button.
     $("paused-banner").hidden = true;
-    battle.restart();
+    playRestartFlash(() => battle.restart());
   });
   $("pause").addEventListener("click", togglePause);
   const pauseBanner = $("paused-banner");
