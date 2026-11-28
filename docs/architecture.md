@@ -373,3 +373,7 @@ The shell is the only external damage recipient. Grenades, capped secondary weap
 The opponent's focused `garrisons.ts` policy uses its observation and ordinary validated commands: it may commit up to three nearby Sentinels while retaining a surface force, keeps their approach orders, evacuates a shell at one-third health and directs at most two nearby Tanks against an observed hostile shell. Capacity and shell health remain trial balance values; the feature diagnostics cover both desktop sizes and simulation interactions.
 
 The web renderer uses an original baked military pillbox with three fixed-anchor frames: intact, damaged at half shell health, and collapsed. The ruin is drawn under units and is traversable. The selection portrait uses the same artwork. `tools/render-studio/bake-strongpoint.mjs` rebuilds the sheet from procedural geometry with the same camera and lighting as the terrain props; no Three.js code enters the game runtime.
+
+### Freeze Shot
+
+The Cryo Trooper (#422) launches a manually targeted projectile at one visible enemy ground unit from a standstill. The five-second cooldown starts on launch. After eight simulation ticks, a still-eligible target stops acting for two seconds and then has three seconds of immunity. Freeze and Attack Dog pins respect both immunity windows. Freeze preserves orders, so they continue after thaw if still legal. The authoritative snapshot includes in-flight shots and freeze timers. The browser draws the projectile and a frost duration bar from observed state.

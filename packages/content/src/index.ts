@@ -93,3 +93,11 @@ export * from "./ambush";
 export * from "./openings";
 export * from "./territory";
 export * from "./garrisons";
+
+export {
+  FREEZE_TICKS,
+  FREEZE_IMMUNITY_TICKS,
+  FREEZE_COOLDOWN_TICKS,
+  FREEZE_FLIGHT_TICKS,
+  FREEZE_RANGE,
+} from "./units/cryo-trooper";

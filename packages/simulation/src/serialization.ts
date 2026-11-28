@@ -1,3 +1,4 @@
+import { restoreFreezeShots } from "./systems/freeze-shot";
 import { validScatteredTargets } from "./systems/airstrikes";
 import {
   DEFAULT_DIFFICULTY,
@@ -501,6 +502,7 @@ export function restore(snapshot: string): GameState {
     ...state.entities.flatMap((e) => e.passengers ?? []),
     ...garrisonOccupants(state),
   ];
+  restoreFreezeShots(state, [...state.entities, ...passengers]);
   restorePins(
     state,
     [...state.entities, ...passengers].filter(

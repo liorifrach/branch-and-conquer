@@ -1,3 +1,4 @@
+import { cancelFreezeShot, fireFreezeShotAt } from "./freeze-shot";
 import Phaser from "phaser";
 import { TILE, type Point } from "@bac/shared";
 import { canAttack, DEFINITIONS, isHarvester } from "@bac/content";
@@ -269,6 +270,7 @@ export class BattlefieldInput {
       // A repeated delivery must not clear a group selected just afterwards.
       if (!this.firstDelivery(event) || view.state.outcome !== "playing")
         return;
+      if (cancelFreezeShot()) return;
       if (targetingAmbush()) {
         cancelAmbushTargeting();
         view.message = "Ambush targeting cancelled.";
@@ -475,6 +477,7 @@ export class BattlefieldInput {
     }
   }
   reset(): void {
+    cancelFreezeShot();
     cancelAmbushTargeting();
     cancelTunnelPlacement();
     cancelAirstrike();
@@ -663,6 +666,8 @@ export class BattlefieldInput {
     this.box = null;
     // Unexplored ground hides enemies, so a click there cannot pick one.
     const target = this.pickObservedAt(destination);
+    if (start.button !== 0) cancelFreezeShot();
+    else if (fireFreezeShotAt(target)) return;
     if (start.button === 0 && !view.attackMode && selectGarrisonAt(destination))
       return;
     if (start.button === 0) clearGarrisonSelection();
