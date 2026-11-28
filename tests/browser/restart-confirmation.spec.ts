@@ -280,3 +280,26 @@ test("one held or repeated key press never both arms and confirms", async ({
   expect(await clickCounts(page)).toEqual({ "restart-match": 4 });
   expect(errors).toEqual([]);
 });
+
+const flashOpacity = (page: Page) =>
+  page.evaluate(() => {
+    const flash = document.getElementById("restart-flash");
+    if (!flash || flash.hidden) return 0;
+    return parseFloat(getComputedStyle(flash).opacity);
+  });
+
+test("confirmed restart paints a visible white flash overlay", async ({
+  page,
+}) => {
+  test.setTimeout(KEYBOARD_TEST_BUDGET);
+  const errors = await startMatch(page);
+  await pauseFromButton(page);
+  await restart(page).click();
+  await expectArmed(page);
+  await page.getByRole("button", { name: "Confirm restart" }).click();
+  await expect
+    .poll(() => flashOpacity(page), { timeout: 5_000 })
+    .toBeGreaterThan(0.1);
+  await expectRestarted(page);
+  expect(errors).toEqual([]);
+});

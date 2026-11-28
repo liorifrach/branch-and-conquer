@@ -132,6 +132,7 @@
 
 /* Full-screen flash after confirmed pause restart (#714). */
 .restart-flash {
+  display: block;
   position: fixed;
   inset: 0;
   z-index: 50;

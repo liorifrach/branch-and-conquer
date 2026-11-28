@@ -6,6 +6,12 @@ const transitionListeners = new Set<Listener>();
 
 const overlay = {
   hidden: true,
+  style: {
+    opacity: "",
+    removeProperty(name: string) {
+      if (name === "opacity") this.opacity = "";
+    },
+  },
   classList: {
     classes: new Set<string>(),
     add(...names: string[]) {
@@ -15,6 +21,8 @@ const overlay = {
       names.forEach((n) => this.classes.delete(n));
     },
   },
+  setAttribute: vi.fn(),
+  getBoundingClientRect: () => ({ x: 0, y: 0, width: 1, height: 1 }),
   addEventListener(type: string, listener: Listener) {
     if (type === "transitionend") transitionListeners.add(listener);
   },
@@ -69,6 +77,10 @@ beforeEach(() => {
     return rafQueue.length;
   });
   vi.stubGlobal("cancelAnimationFrame", () => {});
+  vi.stubGlobal(
+    "getComputedStyle",
+    vi.fn(() => ({ opacity: "0" })),
+  );
   view.state = { tick: 0 } as (typeof view)["state"];
 });
 
@@ -79,8 +91,15 @@ afterEach(() => {
 });
 
 function flushRaf(): void {
-  const queue = rafQueue.splice(0);
-  queue.forEach((cb) => cb(0));
+  while (rafQueue.length > 0) {
+    const queue = rafQueue.splice(0);
+    queue.forEach((cb) => cb(0));
+  }
+}
+
+/** Peak/safety timers register after fade-in begins; step past both deadlines. */
+function advanceFlashTimers(): void {
+  vi.advanceTimersByTime(1300);
 }
 
 describe("playRestartFlash lifecycle", () => {
@@ -95,7 +114,7 @@ describe("playRestartFlash lifecycle", () => {
     playRestartFlash(() => {
       restarts += 1;
     });
-    vi.advanceTimersByTime(450);
+    advanceFlashTimers();
     expect(restarts).toBe(1);
     vi.advanceTimersByTime(650);
     expect(restarts).toBe(1);
@@ -126,13 +145,13 @@ describe("playRestartFlash lifecycle", () => {
     };
     playRestartFlash(restart);
     flushRaf();
-    vi.advanceTimersByTime(1300);
+    advanceFlashTimers();
     expect(restarts).toBe(1);
     expect(isRestartFlashPending()).toBe(false);
 
     playRestartFlash(restart);
     flushRaf();
-    vi.advanceTimersByTime(450);
+    advanceFlashTimers();
     expect(restarts).toBe(2);
     vi.advanceTimersByTime(650);
     expect(isRestartFlashPending()).toBe(false);
@@ -160,7 +179,7 @@ describe("playRestartFlash lifecycle", () => {
     playRestartFlash(restart);
     flushRaf();
     const stale = [...transitionListeners];
-    vi.advanceTimersByTime(1300);
+    advanceFlashTimers();
     expect(restarts).toBe(1);
 
     playRestartFlash(restart);
@@ -170,7 +189,7 @@ describe("playRestartFlash lifecycle", () => {
         target: overlay,
         propertyName: "opacity",
       } as unknown as TransitionEvent);
-    vi.advanceTimersByTime(450);
+    advanceFlashTimers();
     expect(restarts).toBe(2);
   });
 });
