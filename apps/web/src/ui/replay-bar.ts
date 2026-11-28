@@ -3,11 +3,19 @@ import { togglePause, view } from "../game/session";
 import { REPLAY_SPEEDS } from "../replay/playback";
 import { matchRecorder } from "../replay/record";
 import { $ } from "./dom";
+import { keyShortcuts } from "./key-hint";
 import { formatMatchTime } from "./match-summary";
 import { showResult } from "./result-screen";
 
 /** Whether the slider is being dragged, so the clock does not fight the hand. */
 let dragging = false;
+
+/** Describe the slider's selected time, including a drag preview or pending seek. */
+function updateSeekValueText(seek: HTMLInputElement, length: number): void {
+  const text = `${formatMatchTime(Number(seek.value))} of ${formatMatchTime(length)}`;
+  if (seek.getAttribute("aria-valuetext") !== text)
+    seek.setAttribute("aria-valuetext", text);
+}
 
 /** The replay controls, shown over the battlefield while a replay plays. */
 export function replayBar(): string {
@@ -17,7 +25,7 @@ export function replayBar(): string {
   ).join("");
   return `<section id="replay-bar" class="replay-bar" aria-label="Match replay" hidden>
     <span class="eyebrow">REPLAY</span>
-    <button id="replay-toggle" type="button" class="small-button">Pause <kbd>SPACE</kbd></button>
+    <button id="replay-toggle" type="button" class="small-button"${keyShortcuts("Space")}>Pause <kbd>SPACE</kbd></button>
     <input id="replay-seek" type="range" min="0" max="1" step="1" value="0" aria-label="Replay position" />
     <span id="replay-time" class="replay-time" aria-hidden="true">00:00 / 00:00</span>
     <span class="replay-speeds" role="group" aria-label="Replay speed">${speeds}</span>
@@ -81,6 +89,7 @@ export function bindReplay(battle: BattleScene): void {
   // start a jump for every value it passes.
   seek.addEventListener("pointerdown", () => (dragging = true));
   seek.addEventListener("input", () => {
+    updateSeekValueText(seek, view.replay?.length ?? 0);
     $("replay-time").textContent =
       `${formatMatchTime(Number(seek.value))} / ${formatMatchTime(view.replay?.length ?? 0)}`;
   });
@@ -104,6 +113,7 @@ export function updateReplayUi(): void {
   // The slider follows playback, also while it keeps keyboard focus; only a
   // drag in progress holds it where the hand put it.
   if (!dragging) seek.value = String(replay.seekTarget ?? replay.tick);
+  updateSeekValueText(seek, replay.length);
   if (!dragging)
     $("replay-time").textContent =
       `${formatMatchTime(replay.tick)} / ${formatMatchTime(replay.length)}`;
