@@ -1,3 +1,4 @@
+import { replaceSaveDialog } from "./saved-game-ui";
 import { ambushButtons } from "./ambush-panel";
 import { helpDialog } from "./help-dialog";
 import { MINE_COST, TRENCH_COST } from "@bac/content";
@@ -63,7 +64,27 @@ export function mountLayout(root: HTMLElement): void {
       ${controlGroupBar()}
       ${tutorialCard()}
       ${replayBar()}
-      <div id="paused-banner" class="paused-banner" hidden>MATCH PAUSED<span>Press Space to resume</span><span class="pause-actions"><button id="restart-match" class="text-button">Restart skirmish</button><button id="pause-settings" class="text-button">Settings</button><button id="pause-almanac" class="text-button">Almanac</button>${fullscreenButton("pause-fullscreen", "text-button")}<button id="pause-save" class="text-button" title="Save this match and return to the main menu">Save and leave</button><button id="pause-menu" class="text-button">Main menu</button></span><span id="restart-note" class="restart-note" role="status" aria-live="polite"></span></div>
+      <section id="paused-banner" class="paused-banner" aria-labelledby="pause-title" hidden>
+        <h2 id="pause-title">Match paused</h2>
+        <button id="pause-resume" class="primary-button pause-resume" type="button" aria-labelledby="pause-title pause-resume">Resume match</button>
+        <p class="pause-shortcut">Press <kbd>Space</kbd> to resume</p>
+        <div class="pause-actions">
+          <button id="pause-settings" class="pause-card" type="button">Settings</button>
+          <button id="pause-almanac" class="pause-card" type="button">Almanac</button>
+          ${fullscreenButton("pause-fullscreen", "pause-card")}
+          <button
+            id="restart-match"
+            class="pause-card pause-restart"
+            type="button"
+            title="Discard this match and start again (requires confirmation)"
+          >
+            Restart skirmish
+          </button>
+          <button id="pause-save" class="pause-card" type="button" title="Save this match and return to the main menu">Save and leave</button>
+          <button id="pause-menu" class="pause-card" type="button">Main menu</button>
+        </div>
+        <span id="restart-note" class="restart-note" role="status" aria-live="polite"></span>
+      </section>
     </section>
     <aside class="sidebar" aria-label="Command panel">
       <div class="sidebar-header"><span class="eyebrow">BLUE COMMAND</span>${enemyHqStatusMarkup()}</div>
@@ -101,6 +122,7 @@ export function mountLayout(root: HTMLElement): void {
   ${resultScreen()}
   ${helpDialog()}
   ${settingsDialog()}
+  ${replaceSaveDialog()}
   ${almanacDialog()}
   ${laboratoryDialog()}
 `;
