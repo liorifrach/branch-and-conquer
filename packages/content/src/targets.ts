@@ -45,6 +45,12 @@ export interface TargetRule {
 
 /** Kinds whose weapons are restricted. Every other weapon hits any enemy. */
 export const TARGET_RULES: Partial<Record<EntityKind, TargetRule>> = {
+  "flame-trooper": {
+    automatic: ["infantry"],
+    ordered: ["infantry"],
+    acceptsKind: isInfantry,
+    reason: "Flame Troopers can only attack ground infantry.",
+  },
   "rpg-soldier": {
     automatic: ["vehicle"],
     ordered: ["vehicle", "building"],

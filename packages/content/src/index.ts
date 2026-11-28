@@ -93,3 +93,10 @@ export * from "./ambush";
 export * from "./openings";
 export * from "./territory";
 export * from "./garrisons";
+
+export {
+  FLAME_HALF_ANGLE,
+  FLAME_BURN_TICKS,
+  FLAME_BURN_INTERVAL,
+  FLAME_BURN_DAMAGE,
+} from "./units/flame-trooper";
