@@ -214,12 +214,18 @@ test("Escape during an active held Pan-mode drag stops panning, clears grabbing,
 
   // Release and verify ordinary selection and right-click orders still work.
   await page.mouse.up({ button: "left" });
-  const beforeCmds = (await snapshot(page)).commands;
   const sNow = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
   await page.mouse.click(sNow.x + 60, sNow.y + 30, { button: "right" });
   await expect
-    .poll(async () => (await snapshot(page)).commands)
-    .toBeGreaterThan(beforeCmds);
+    .poll(async () =>
+      page.evaluate(
+        () =>
+          window
+            .__BAC__!.snapshot()
+            .state.entities.find((unit) => unit.id === 3)?.order.type,
+      ),
+    )
+    .toBe("move");
 });
 
 test("Attack move ends a held Pan-mode drag without losing selection (#679)", async ({
