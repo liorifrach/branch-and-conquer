@@ -182,11 +182,10 @@ export interface UnitDefinition {
    */
   evadesAirstrikes?: boolean;
   /**
-   * Shoots drones down although its weapon class is not one that tracks
-   * them (`DRONE_INTERCEPT_WEAPONS`, rifles): set for an anti-air defense
-   * such as the Iron Dome (#474), whose cannon class only sets its damage
-   * against armor. It applies to every drone that the shared `interceptor()`
-   * checks: strike drones and recon drones (#406).
+   * Overrides weapon-class eligibility for strike and recon interception.
+   * Unspecified uses DRONE_INTERCEPT_WEAPONS (rifles); true opts in (Iron
+   * Dome), false opts out (Attack Dog's bite). Surface-layer, combat/defense,
+   * weapon readiness and range checks still apply.
    */
   interceptsDrones?: boolean;
   /**
