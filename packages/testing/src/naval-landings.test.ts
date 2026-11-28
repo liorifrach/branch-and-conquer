@@ -35,6 +35,31 @@ function scenario(owner: PlayerId = 0) {
 }
 
 describe("Naval landing parties", () => {
+  it.each([0, 1] as const)(
+    "continues player %i's active coastal boarding route after a save",
+    (owner) => {
+      const { state, boat, soldier, tile } = scenario(owner);
+      Object.assign(soldier, tile(10, 24));
+      expect(
+        submitCommand(state, {
+          type: "board",
+          playerId: owner,
+          tick: state.tick,
+          entityIds: [soldier.id],
+          transportId: boat.id,
+        }).ok,
+      ).toBe(true);
+      ticks(state, 12);
+      expect(soldier.order.type).toBe("board-transport");
+      expect(soldier.movement!.path.length).toBeGreaterThan(0);
+      const continued = restore(serialize(state));
+      ticks(state, 160);
+      ticks(continued, 160);
+      expect(hashState(continued)).toBe(hashState(state));
+      expect(boat.passengers?.map((unit) => unit.id)).toContain(soldier.id);
+    },
+  );
+
   it("keeps four seats/population stable and counts a sunk offshore crew exactly once", () => {
     const { state, boat } = scenario();
     const crew = state.entities.filter(

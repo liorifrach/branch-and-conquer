@@ -34,7 +34,11 @@ coast using the same validated commands and observed information.
 This does not change the ground Troop Transport or add garrisoned buildings.
 Gunboat transport, Port Harvester production, island construction and Port
 delivery are Naval Warfare rules. Ship cost/combat statistics are unchanged.
-The feature is independent of the new hulls in #647 and the soundtrack in #433.
+This composes with the fleet and soundtrack already on main. Only Gunboats
+carry landing parties; the Jet Ski and Warship keep their surface-combat roles.
+The opponent reserves a Gunboat for landings while the other hulls retain
+their range-specific fleet orders. Port Support and Ships tabs retain main's
+fixed roster viewport and internal scrolling.
 
 Capacity and island resource quantities are initial playtest values. New
 content changes the existing rules fingerprint: same-version boarded, queued

@@ -33,6 +33,7 @@ export function transportAvailableInMode(
 
 /** The first naval roster shares the existing economy and ship contracts. */
 export function availableInMode(kind: EntityKind, mode?: GameMode): boolean {
+  if (kind === "jet-ski" || kind === "warship") return mode === "naval";
   return (
     mode !== "naval" ||
     kind === "headquarters" ||

@@ -41,7 +41,9 @@ test("boards a Gunboat, lands on an island, earns Port credits, saves and attack
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
-  await page.locator("#start-naval").click();
+  await page.locator("#mode-naval").click();
+  await page.locator("#start").click();
+  await expect(page.locator("#operation-mode")).toHaveText("NAVAL WARFARE");
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
   await page.evaluate(async () => {
     const session = "/src/game/session.ts";

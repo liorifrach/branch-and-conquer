@@ -50,7 +50,7 @@ export function approachNavalTransport(
     distance(unit, boat) <= SHORE_REACH + ARRIVAL_DISTANCE
   )
     return true;
-  const end = unit.path.at(-1);
+  const end = unit.movement?.path.at(-1);
   const cached =
     end && slots.find((point) => point.x === end.x && point.y === end.y);
   let destination = cached;
