@@ -15,6 +15,7 @@ import type {
 } from "@bac/shared";
 import { event } from "../events";
 import { distance, point } from "../geometry";
+import { setOrder } from "../orders";
 import { canObserve } from "../observation";
 import { isAirborne } from "../targeting";
 import { isFrozen, isPinned } from "./pin";
@@ -54,25 +55,32 @@ export function freezeShotCheck(
     return { ok: false, reason: "Select an available Cryo Trooper." };
   if (trooper.weapon.nextAttack > state.tick)
     return { ok: false, reason: "Freeze Shot is cooling down." };
-  if (
-    (trooper.order.type !== "idle" && trooper.order.type !== "hold-position") ||
-    (trooper.movedAt ?? -1) >= state.tick
-  )
-    return { ok: false, reason: "Stop the Cryo Trooper before firing." };
-
   const target = state.entities.find((unit) => unit.id === targetId);
   if (
     !target ||
-    !canFreeze(state, owner, target) ||
-    isPinned(state, target) ||
+    target.owner === owner ||
+    target.health <= 0 ||
+    target.tunnel ||
+    isAirborne(target) ||
+    DEFINITIONS[target.kind].category !== "unit" ||
+    !canObserve(state, owner, target)
+  )
+    return { ok: false, reason: "Select a visible enemy ground unit." };
+  if (!canFreeze(state, owner, target) || isPinned(state, target))
+    return {
+      ok: false,
+      reason: "This unit is immobilized or temporarily immune.",
+    };
+  if (
     distance(trooper, target) >
-      FREEZE_RANGE + DEFINITIONS[target.kind].radius ||
-    smokeBlocks(state, trooper, target)
+    FREEZE_RANGE + DEFINITIONS[target.kind].radius
   )
     return {
       ok: false,
-      reason: "Choose a visible, vulnerable enemy ground unit in range.",
+      reason: "Target out of range. Move closer and try again.",
     };
+  if (smokeBlocks(state, trooper, target))
+    return { ok: false, reason: "Smoke blocks Freeze Shot." };
   return { ok: true };
 }
 
@@ -84,6 +92,8 @@ export function launchFreezeShot(
   if (!freezeShotCheck(state, playerId, trooperId, targetId).ok) return;
   const trooper = state.entities.find((unit) => unit.id === trooperId)!;
   const target = state.entities.find((unit) => unit.id === targetId)!;
+  if (trooper.order.type !== "idle" && trooper.order.type !== "hold-position")
+    setOrder(trooper, { type: "idle" });
   trooper.facing = Math.atan2(target.y - trooper.y, target.x - trooper.x);
   trooper.weapon!.nextAttack = state.tick + FREEZE_COOLDOWN_TICKS;
   reveal(trooper);

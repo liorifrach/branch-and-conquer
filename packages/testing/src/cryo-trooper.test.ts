@@ -166,3 +166,40 @@ it("spends cooldown at launch and drops an in-flight shot if the target disappea
   expect(trooper.weapon!.nextAttack).toBe(launch + FREEZE_COOLDOWN_TICKS);
   expect(state.players[0].credits).toBe(credits);
 });
+
+it("keeps moving after an out-of-range click and stops to launch at a valid target", () => {
+  const state = exploreAll(createGame());
+  const trooper = spawnEntity(state, "cryo-trooper", 0, tileCenter(25, 22));
+  const near = spawnEntity(state, "harvester", 1, tileCenter(26, 22));
+  const far = spawnEntity(state, "harvester", 1, tileCenter(34, 22));
+  expect(
+    submitCommand(state, {
+      type: "move",
+      playerId: 0,
+      tick: state.tick,
+      entityIds: [trooper.id],
+      destination: tileCenter(27, 22),
+    }).ok,
+  ).toBe(true);
+  step(state);
+  const fire = (targetId: number) =>
+    submitCommand(state, {
+      type: "freeze-shot",
+      playerId: 0,
+      tick: state.tick,
+      trooperId: trooper.id,
+      targetId,
+    });
+  expect(fire(far.id)).toMatchObject({
+    ok: false,
+    reason: expect.stringContaining("out of range"),
+  });
+  expect(trooper.order.type).toBe("move");
+  expect(trooper.weapon!.nextAttack).toBe(0);
+  const x = trooper.x;
+  expect(fire(near.id)).toEqual({ ok: true });
+  step(state);
+  expect(trooper.order.type).toBe("idle");
+  expect(trooper.x).toBe(x);
+  expect(state.freezeShots?.[0]?.targetId).toBe(near.id);
+});

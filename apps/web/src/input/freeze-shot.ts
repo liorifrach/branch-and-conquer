@@ -1,7 +1,13 @@
+import { FREEZE_RANGE } from "@bac/content";
 import { TICKS_PER_SECOND, type Entity } from "@bac/shared";
 import { issue, view } from "../game/session";
 
 let armed: number | undefined;
+
+export function freezeAimRing(entities: readonly Entity[]) {
+  const unit = entities.find((entity) => entity.id === armed);
+  return unit && { x: unit.x, y: unit.y, range: FREEZE_RANGE };
+}
 
 export function cancelFreezeShot(): boolean {
   if (armed === undefined) return false;
@@ -20,7 +26,8 @@ export function toggleFreezeShot(): void {
   );
   if (!unit) return;
   armed = unit.id;
-  view.message = "Choose an enemy ground unit for Freeze Shot.";
+  view.message =
+    "Click an enemy ground unit in the blue ring to stop and fire. Esc cancels.";
 }
 
 export function fireFreezeShotAt(target: Entity | undefined): boolean {
@@ -28,9 +35,10 @@ export function fireFreezeShotAt(target: Entity | undefined): boolean {
   if (
     target &&
     issue({ type: "freeze-shot", trooperId: armed, targetId: target.id })
-  )
+  ) {
     cancelFreezeShot();
-  else if (!target) view.message = "Choose a visible enemy ground unit.";
+    view.message = "Freeze Shot launched.";
+  } else if (!target) view.message = "Choose a visible enemy ground unit.";
   return true;
 }
 

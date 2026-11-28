@@ -1,3 +1,4 @@
+import { freezeAimRing } from "../input/freeze-shot";
 import { drawFreezeEffects } from "./freeze-effects";
 import { ownSelection } from "../input/own-selection";
 import { GarrisonRenderer } from "./garrisons";
@@ -321,6 +322,15 @@ export class BattlefieldRenderer {
     );
     this.effects.render(state, g, interpolation);
     drawFreezeEffects(state, previousPositions, interpolation, g);
+    const freezeRing = freezeAimRing(state.entities);
+    if (freezeRing) {
+      g.lineStyle(2, 0x80eaff, 0.85);
+      g.strokeCircle(
+        freezeRing.x * scale,
+        freezeRing.y * scale,
+        freezeRing.range * scale,
+      );
+    }
     this.deliveries.render(state, g, interpolation);
     drawAirstrikes(g, state, interpolation);
     drawStorms(g, state);
