@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   CONSTRUCTIBLE_KINDS,
   UNIT_KINDS,
@@ -12,5 +13,19 @@ describe("PBR portrait coverage", () => {
     for (const kind of expected) {
       expect(PORTRAIT_KINDS).toContain(kind);
     }
+  });
+
+  it.each([0, 1])("has one baked 128px frame per kind for team %i", (team) => {
+    const png = readFileSync(
+      new URL(
+        `../../apps/web/src/art/units3d/portraits-${team}.png`,
+        import.meta.url,
+      ),
+    );
+    expect(png.subarray(0, 8)).toEqual(
+      Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    );
+    expect(png.readUInt32BE(16)).toBe(PORTRAIT_KINDS.length * 128);
+    expect(png.readUInt32BE(20)).toBe(128);
   });
 });

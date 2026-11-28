@@ -588,6 +588,9 @@ export const PORTRAIT_KINDS: readonly EntityKind[] = [
   "observation-tower",
   "crystal-extractor",
   "engineer",
+  "attack-jeep",
+  "jet-ski",
+  "warship",
 ];
 
 export const PORTRAIT_SHEET = {

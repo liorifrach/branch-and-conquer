@@ -29,6 +29,7 @@ import {
   buildTroopTransport,
 } from "../sprite-baker/procedural.js";
 import { loadTacticalSoldier } from "./soldier-rig.js";
+import { buildJetSki, buildWarship, navalMaterials } from "./naval-3d.js";
 
 /** Adds 3D main & tail rotor blades to Attack Helicopter for its UI portrait. */
 function withHelicopterRotors(heli, mats) {
@@ -92,6 +93,24 @@ function withTeamPaint(obj, mats) {
     if (node.material?.name?.endsWith("_Paint")) node.material = mats.blueArmor;
   });
   return obj;
+}
+
+/** The open Jeep gains its rear machine-gun mount in the portrait. */
+function buildAttackJeepPortrait(mats) {
+  const jeep = withTeamPaint(buildTroopTransport(), mats);
+  const mount = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.045, 0.045, 0.2, 12),
+    mats.steelMid,
+  );
+  mount.position.set(0, 0.39, -0.23);
+  jeep.add(mount);
+  const gun = new THREE.Mesh(
+    new THREE.BoxGeometry(0.07, 0.07, 0.38),
+    mats.steelMid,
+  );
+  gun.position.set(0, 0.51, -0.02);
+  jeep.add(gun);
+  return jeep;
 }
 
 /** Armored 4x4 AA Flak Truck with twin elevated autocannon barrels. */
@@ -428,6 +447,24 @@ const PORTRAIT_BUILDERS = [
     yaw: 0.52,
     pitch: 20,
   },
+  {
+    key: "attack-jeep",
+    build: (m) => buildAttackJeepPortrait(m),
+    yaw: 0.74,
+    pitch: 26,
+  },
+  {
+    key: "jet-ski",
+    build: (_m, team) => buildJetSki(navalMaterials(team)),
+    yaw: 0.72,
+    pitch: 30,
+  },
+  {
+    key: "warship",
+    build: (_m, team) => buildWarship(navalMaterials(team)),
+    yaw: 0.82,
+    pitch: 28,
+  },
 ];
 
 /**
@@ -587,7 +624,7 @@ async function run() {
               portraitMode: true,
             })
           ).pivot
-        : build(mats);
+        : build(mats, team);
       obj.rotation.y = yaw;
       scene.add(obj);
       obj.updateMatrixWorld(true);
