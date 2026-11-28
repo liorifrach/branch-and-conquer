@@ -159,6 +159,9 @@
     opacity 0.65s cubic-bezier(0.32, 0, 0.67, 0),
     filter 0.65s cubic-bezier(0.32, 0, 0.67, 0);
 }
+.restart-flash.restart-flash-blocking {
+  pointer-events: auto;
+}
 @media (prefers-reduced-motion: reduce) {
   .restart-flash {
     transition: none;
