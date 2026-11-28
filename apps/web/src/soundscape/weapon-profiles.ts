@@ -46,6 +46,7 @@ export const WEAPON_PROFILES: Readonly<
   // A dog's bite (#423): a short, low snap.
   "attack-dog": [body(240, 0.05, 0.02)],
   "cryo-trooper": [crack(3900, 0.16, 0.03), body(540, 0.12, 0.026)],
+  "flame-trooper": [crack(420, 0.18, 0.045)],
   grenadier: [body(250, 0.1, 0.055), crack(550, 0.1, 0.025)],
   gunboat: [crack(1400, 0.19, 0.06), body(65, 0.43, 0.065)],
   "jet-ski": [crack(3100, 0.055, 0.04), body(230, 0.045, 0.022)],

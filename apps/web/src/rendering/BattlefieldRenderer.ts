@@ -1,5 +1,6 @@
 import { freezeAimRing } from "../input/freeze-shot";
 import { drawFreezeEffects } from "./freeze-effects";
+import { drawLingeringFlames } from "./flame-effects";
 import { ownSelection } from "../input/own-selection";
 import { GarrisonRenderer } from "./garrisons";
 import type Phaser from "phaser";
@@ -331,6 +332,7 @@ export class BattlefieldRenderer {
         freezeRing.range * scale,
       );
     }
+    drawLingeringFlames(state, previousPositions, interpolation, g);
     this.deliveries.render(state, g, interpolation);
     drawAirstrikes(g, state, interpolation);
     drawStorms(g, state);

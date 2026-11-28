@@ -64,6 +64,7 @@ export const TERRITORY: TerritoryRules = {
     "shielded-sentinel": INFANTRY,
     grenadier: INFANTRY,
     "cryo-trooper": INFANTRY,
+    "flame-trooper": INFANTRY,
     "rpg-soldier": INFANTRY,
     "attack-dog": INFANTRY,
     // A foot soldier like the rest, though unarmed (#142).

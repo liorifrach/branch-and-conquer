@@ -17,6 +17,7 @@ describe("rally categories (#544)", () => {
       medic: "infantry",
       grenadier: "infantry",
       "cryo-trooper": "infantry",
+      "flame-trooper": "infantry",
       "rpg-soldier": "infantry",
       "machine-gunner": "infantry",
       // Not infantry for combat, but it gathers with the foot soldiers (#423).

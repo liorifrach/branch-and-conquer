@@ -51,6 +51,12 @@ export const TARGET_RULES: Partial<Record<EntityKind, TargetRule>> = {
     acceptsKind: () => false,
     reason: "Use Freeze Shot to target an enemy ground unit.",
   },
+  "flame-trooper": {
+    automatic: ["infantry"],
+    ordered: ["infantry"],
+    acceptsKind: isInfantry,
+    reason: "Flame Troopers can only attack ground infantry.",
+  },
   "rpg-soldier": {
     automatic: ["vehicle"],
     ordered: ["vehicle", "building"],

@@ -30,6 +30,7 @@ export function canAttackGarrison(unit: Entity): boolean {
   return (
     unit.kind !== "attack-jeep" &&
     unit.kind !== "cryo-trooper" &&
+    unit.kind !== "flame-trooper" &&
     !unit.tunnel &&
     unit.weapon !== undefined &&
     def.weapon !== undefined &&

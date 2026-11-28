@@ -101,3 +101,10 @@ export {
   FREEZE_FLIGHT_TICKS,
   FREEZE_RANGE,
 } from "./units/cryo-trooper";
+
+export {
+  FLAME_HALF_ANGLE,
+  FLAME_BURN_TICKS,
+  FLAME_BURN_INTERVAL,
+  FLAME_BURN_DAMAGE,
+} from "./units/flame-trooper";
