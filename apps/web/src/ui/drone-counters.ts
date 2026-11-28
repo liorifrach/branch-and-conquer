@@ -10,8 +10,8 @@ export function droneCounterNames(): string[] {
         (definition.layer ?? "ground") === "ground" &&
         definition.weapon !== undefined &&
         definition.weapon.damage > 0 &&
-        (DRONE_INTERCEPT_WEAPONS.includes(definition.weapon.class) ||
-          definition.interceptsDrones === true),
+        (definition.interceptsDrones ??
+          DRONE_INTERCEPT_WEAPONS.includes(definition.weapon.class)),
     )
     .map((definition) => definition.name);
 }
