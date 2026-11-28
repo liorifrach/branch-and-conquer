@@ -96,7 +96,7 @@ function hasWaterUnitOnTile(
   tileY: number,
 ): boolean {
   return state.entities.some((e) => {
-    if (e.health <= 0 || e.kind !== "gunboat") return false;
+    if (e.health <= 0 || domainOf(e.kind) !== "water") return false;
     const t = tileOf(e);
     return t.tileX === tileX && t.tileY === tileY;
   });

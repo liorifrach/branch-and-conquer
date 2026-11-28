@@ -107,4 +107,14 @@ describe("Pontoon crossing detection & placement rules (#684)", () => {
     // Opponent still has full cap available
     expect(resolvePontoonCrossing(state, 1, 18, 20).ok).toBe(true);
   });
+
+  it("rejects every living naval hull at placement for either owner", () => {
+    for (const owner of [0, 1] as const) {
+      for (const kind of ["gunboat", "jet-ski", "warship"] as const) {
+        const state = setupRiver(2);
+        spawnEntity(state, kind, owner === 0 ? 1 : 0, tileCenter(18, 18));
+        expect(resolvePontoonCrossing(state, owner, 18, 18).ok).toBe(false);
+      }
+    }
+  });
 });
