@@ -81,6 +81,28 @@ describe("Pontoon destruction, naval counterplay, and collapse casualties (#684)
     }
   });
 
+  it("does not let infantry-only Flame Troopers acquire or damage a pontoon", () => {
+    for (const owner of [0, 1] as const) {
+      const state = setupRiverWithPontoon();
+      state.pontoons = [{ ...state.pontoons![0]!, owner: owner === 0 ? 1 : 0 }];
+      const flame = spawnEntity(
+        state,
+        "flame-trooper",
+        owner,
+        tileCenter(17, 18),
+      );
+      const pontoon = state.pontoons[0]!;
+      const target = { pontoon, point: tileCenter(18, 18) };
+      const health = pontoon.health;
+      const reload = flame.weapon!.nextAttack;
+
+      expect(nearestEnemyPontoon(state, flame, 1800)).toBeUndefined();
+      expect(attackPontoon(state, flame, target)).toBe(false);
+      expect(pontoon.health).toBe(health);
+      expect(flame.weapon!.nextAttack).toBe(reload);
+    }
+  });
+
   it("holds artillery fire until an allied spotter sees the bridge for either army", () => {
     for (const owner of [0, 1] as const) {
       const state = setupRiverWithPontoon();

@@ -33,6 +33,7 @@ import { canObserve, pointExplored } from "../observation";
 import { weaponDamage } from "../research";
 import { advanceMoveOrder, setOrder } from "../orders";
 import { canTarget, isAirborne } from "../targeting";
+import { autoTargetable } from "../target-rules";
 import { move, moveIntoArea } from "./movement";
 import { spottedPoint } from "./siege";
 import { smokeBlocksPoint } from "./smoke";
@@ -516,7 +517,11 @@ export function nearestEnemyPontoon(
   entity: Readonly<Entity>,
   range: number,
 ): { pontoon: PontoonBridge; point: Point } | undefined {
-  if (!state.pontoons?.length || !canTarget(entity, { kind: "headquarters" }))
+  if (
+    !state.pontoons?.length ||
+    !canTarget(entity, { kind: "headquarters" }) ||
+    !autoTargetable(entity.kind, "headquarters")
+  )
     return undefined;
   let best: { pontoon: PontoonBridge; point: Point; dist: number } | undefined;
   for (const pontoon of state.pontoons) {
@@ -547,7 +552,12 @@ export function attackPontoon(
 ): boolean {
   const weapon = DEFINITIONS[entity.kind].weapon;
   const reload = entity.weapon;
-  if (!weapon || !reload || !canTarget(entity, { kind: "headquarters" }))
+  if (
+    !weapon ||
+    !reload ||
+    !canTarget(entity, { kind: "headquarters" }) ||
+    !autoTargetable(entity.kind, "headquarters")
+  )
     return false;
   if (
     distance(entity, target.point) >
