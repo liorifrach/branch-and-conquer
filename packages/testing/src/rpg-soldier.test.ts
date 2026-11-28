@@ -346,6 +346,7 @@ describe("RPG soldier", () => {
       tank: { auto: true, ordered: true },
       // A dog is not a vehicle: rockets never hit it (#423).
       "attack-dog": { auto: false, ordered: false },
+      "flame-trooper": { auto: false, ordered: false },
       artillery: { auto: true, ordered: true },
       "flak-truck": { auto: true, ordered: true },
       harvester: { auto: true, ordered: true },
