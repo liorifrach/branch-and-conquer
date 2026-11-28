@@ -72,11 +72,8 @@ it.each([0, 1] as const)(
     step(state);
     expect(target.health).toBe(target.maxHealth - 18);
     expect(inside.health).toBe(inside.maxHealth - 18);
-    expect(
-      state.events
-        .filter((event) => event.type === "flame-hit")
-        .map((event) => event.entityId),
-    ).toEqual([target.id, inside.id]);
+    expect(target.burn).toBeDefined();
+    expect(inside.burn).toEqual(target.burn);
     for (const unit of [outside, far, tank, dog, ally])
       expect(unit.health).toBe(unit.maxHealth);
 
@@ -86,7 +83,14 @@ it.each([0, 1] as const)(
       step(restored);
       expect(hashState(restored)).toBe(hashState(state));
     }
-    expect(target.health).toBe(target.maxHealth - 36);
+    expect(target.health).toBe(target.maxHealth - 45);
+    expect(target.burn!.until - state.tick).toBe(38);
+    state.entities = state.entities.filter((unit) => unit.id !== trooper.id);
+    for (let tick = 0; tick < 40; tick++) step(state);
+    expect(target.health).toBe(target.maxHealth - 57);
+    expect(target.burn).toBeUndefined();
+    step(state);
+    expect(target.health).toBe(target.maxHealth - 57);
   },
 );
 

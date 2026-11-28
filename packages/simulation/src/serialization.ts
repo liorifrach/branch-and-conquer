@@ -1,3 +1,4 @@
+import { FLAME_BURN_TICKS } from "@bac/content";
 import { validScatteredTargets } from "./systems/airstrikes";
 import {
   DEFAULT_DIFFICULTY,
@@ -503,6 +504,19 @@ export function restore(snapshot: string): GameState {
       !Object.hasOwn(DEFINITIONS, entity.kind)
     )
       throw new Error("Unsupported or invalid snapshot");
+    if (Object.hasOwn(entity, "burn")) {
+      const burn = entity.burn;
+      if (
+        !burn ||
+        !Number.isSafeInteger(burn.until) ||
+        !Number.isSafeInteger(burn.nextDamage) ||
+        burn.until < state.tick ||
+        burn.until > state.tick + FLAME_BURN_TICKS ||
+        burn.nextDamage < state.tick ||
+        burn.nextDamage > burn.until
+      )
+        throw new Error("Invalid Flame Trooper burn in snapshot");
+    }
     restoreCapabilities(entity, state.map);
     entity.construction ??= 0;
     entity.repair ??= null;

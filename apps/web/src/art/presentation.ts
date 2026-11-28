@@ -244,9 +244,9 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
   "flame-trooper": {
     draw: drawFlameTrooper,
     textureSize: 64,
-    displaySize: 48,
-    selectionRadius: 19,
-    hitRadius: 500,
+    displaySize: 58,
+    selectionRadius: 23,
+    hitRadius: 580,
     symbol: "♨",
   },
   grenadier: {

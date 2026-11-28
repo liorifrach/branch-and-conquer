@@ -84,7 +84,6 @@ export type BattleEvent = {
         | "drone-impact"
         | "drone-splash-hit"
         | "splash-hit"
-        | "flame-hit"
         | "wreck-impact"
         | "heal"
         | "heal-pulse"

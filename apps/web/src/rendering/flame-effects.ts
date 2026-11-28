@@ -1,8 +1,7 @@
 import type Phaser from "phaser";
-import { TICKS_PER_SECOND, type GameState, type Point } from "@bac/shared";
+import { FLAME_BURN_TICKS } from "@bac/content";
+import type { GameState, Point } from "@bac/shared";
 import { WORLD_TO_SCREEN } from "./metrics";
-
-const BURN_TICKS = Math.round(1.5 * TICKS_PER_SECOND);
 
 export function drawLingeringFlames(
   state: GameState,
@@ -10,21 +9,16 @@ export function drawLingeringFlames(
   blend: number,
   g: Phaser.GameObjects.Graphics,
 ): void {
-  const hits = new Map<number, number>();
   const clock = state.tick - 1 + blend;
-  for (const event of state.events) {
-    if (event.type !== "flame-hit" || event.tunnelId !== undefined) continue;
-    const age = clock - event.tick;
-    if (age >= 0 && age < BURN_TICKS) hits.set(event.entityId, age);
-  }
-  if (!hits.size) return;
   for (const unit of state.entities) {
-    const age = hits.get(unit.id);
-    if (age === undefined || unit.health <= 0 || unit.tunnel) continue;
+    if (!unit.burn || unit.health <= 0 || unit.tunnel) continue;
+    const left = unit.burn.until - clock;
+    if (left <= 0) continue;
+    const age = FLAME_BURN_TICKS - left;
     const start = previous.get(unit.id) ?? unit;
     const x = (start.x + (unit.x - start.x) * blend) * WORLD_TO_SCREEN;
     const y = (start.y + (unit.y - start.y) * blend) * WORLD_TO_SCREEN;
-    const glow = Math.min(1, (BURN_TICKS - age) / 7);
+    const glow = Math.min(1, left / 7);
     g.fillStyle(0xff792f, 0.24 * glow);
     g.fillEllipse(x, y - 6, 23, 13);
     for (let i = -1; i <= 1; i++) {

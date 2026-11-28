@@ -260,12 +260,6 @@ export function observe(
     ),
     commands: state.commands.filter((c) => c.playerId === player),
     events: state.events.flatMap((e) => {
-      if (e.type === "flame-hit") {
-        const victim = state.entities.find((unit) => unit.id === e.entityId);
-        return victim && victim.health > 0 && canObserve(view, player, victim)
-          ? [e]
-          : [];
-      }
       if (e.owner === player) return [e];
       if (e.type === "ambush-triggered") return [];
       if (concealed(e)) return [];

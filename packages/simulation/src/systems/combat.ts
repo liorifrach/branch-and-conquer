@@ -1,3 +1,4 @@
+import { ignite } from "./flame-burn";
 import { smokeBlocks } from "./smoke";
 import type { DamageObserver } from "../entities";
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
@@ -229,7 +230,7 @@ export function fireShot(
       observer,
     );
   if (attacker.kind === "flame-trooper") {
-    event(state, "flame-hit", target, target);
+    ignite(state, target);
     const aim = Math.atan2(target.y - attacker.y, target.x - attacker.x);
     for (const victim of state.entities) {
       if (
@@ -255,7 +256,7 @@ export function fireShot(
         ),
         observer,
       );
-      event(state, "flame-hit", victim, victim);
+      ignite(state, victim);
       victim.lastAttackerId = attacker.id;
       victim.lastAttackedTick = state.tick;
     }
