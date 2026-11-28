@@ -85,6 +85,7 @@ export function createGame(
     trenches: [],
     airstrikes: [],
     storms: [],
+    smokeScreens: [],
     wrecks: [],
     tunnels: [],
     drones: [],

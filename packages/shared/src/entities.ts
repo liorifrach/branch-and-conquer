@@ -184,11 +184,10 @@ export interface UnitDefinition {
    */
   evadesAirstrikes?: boolean;
   /**
-   * Shoots drones down although its weapon class is not one that tracks
-   * them (`DRONE_INTERCEPT_WEAPONS`, rifles): set for an anti-air defense
-   * such as the Iron Dome (#474), whose cannon class only sets its damage
-   * against armor. It applies to every drone that the shared `interceptor()`
-   * checks: strike drones and recon drones (#406).
+   * Overrides weapon-class eligibility for strike and recon interception.
+   * Unspecified uses DRONE_INTERCEPT_WEAPONS (rifles); true opts in (Iron
+   * Dome), false opts out (Attack Dog's bite). Surface-layer, combat/defense,
+   * weapon readiness and range checks still apply.
    */
   interceptsDrones?: boolean;
   /**
@@ -237,6 +236,12 @@ export interface UnitDefinition {
   setupTicks?: number;
   /** Armor class that scales incoming shots. */
   armor: ArmorClass;
+  /**
+   * Directional armor (#633): percentages of a direct shot's damage taken
+   * from the front, the sides and the rear of the unit's chassis, applied
+   * with the weapon-versus-armor percentage and rounded once.
+   */
+  directionalArmor?: { front: number; side: number; rear: number };
 }
 
 export interface QueuedOrder {
@@ -350,6 +355,12 @@ export interface Entity extends Point {
    */
   movedAt?: number;
   facing: number;
+  /**
+   * The chassis heading of a unit with directional armor (#633), separate
+   * from `facing`, which also turns to aim: only its own movement sets it,
+   * the direction of its last step. Absent for other kinds.
+   */
+  hullFacing?: number;
   cargo: number;
   /**
    * Credit value of currently carried crystals (#300), accumulated at harvest
