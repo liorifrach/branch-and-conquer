@@ -58,6 +58,7 @@ import {
   returnToPreviousView,
 } from "./view-return";
 import {
+  isTextEntryTarget,
   KeyPressGuard,
   battlefieldShortcut,
   selectArmyShortcutAllowed,
@@ -233,11 +234,15 @@ export class BattlefieldInput {
       if (event.repeat) return;
       togglePause();
     });
+    // The letter keys below act on the battlefield only. While a dropdown,
+    // text field or dialog has focus, the key belongs to that control (#620).
     this.scene.input.keyboard!.on("keydown-E", (event: KeyboardEvent) => {
+      if (isTextEntryTarget(event.target)) return;
       if (event.repeat || !this.firstDelivery(event)) return;
       if (view.state.outcome === "playing") toggleAttackMove();
     });
     this.scene.input.keyboard!.on("keydown-X", (event: KeyboardEvent) => {
+      if (isTextEntryTarget(event.target)) return;
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.repeat || !this.firstDelivery(event)) return;
       cancelAmbushTargeting();
@@ -248,6 +253,7 @@ export class BattlefieldInput {
       }
     });
     this.scene.input.keyboard!.on("keydown-H", (event: KeyboardEvent) => {
+      if (isTextEntryTarget(event.target)) return;
       // A second delivery of the same press would jump home again after B and
       // save a new bookmark. (As a Key, H already hides held-key repeats;
       // the repeat check keeps that if it stops being one.)
@@ -255,6 +261,7 @@ export class BattlefieldInput {
       goToHeadquarters(this.camera);
     });
     this.scene.input.keyboard!.on("keydown-B", (event: KeyboardEvent) => {
+      if (isTextEntryTarget(event.target)) return;
       // Leave Ctrl/Cmd/Alt + B to the browser, as control groups do.
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       // A second delivery of the same press would report "no view" right after returning.
@@ -489,8 +496,7 @@ export class BattlefieldInput {
     }
     // Leave Ctrl/Cmd/Alt + number to the browser, which uses them for tabs.
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if ((event.target as HTMLElement)?.closest?.("dialog,input,textarea"))
-      return;
+    if (isTextEntryTarget(event.target)) return;
     event.preventDefault();
     if (event.repeat || !this.firstDelivery(event)) return;
     if (event.shiftKey) assignControlGroup(slot);
