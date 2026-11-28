@@ -24,6 +24,8 @@ export type EntityKind =
   | "flak-truck"
   | "port"
   | "gunboat"
+  | "jet-ski"
+  | "warship"
   | "machine-gunner"
   | "iron-dome"
   | "refinery"
@@ -32,7 +34,8 @@ export type EntityKind =
   | "troop-transport"
   | "attack-dog"
   | "observation-tower"
-  | "crystal-extractor";
+  | "crystal-extractor"
+  | "engineer";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind =
@@ -113,7 +116,8 @@ export interface UnitDefinition {
     | "clear"
     | "intercept"
     | "transport"
-    | "extract";
+    | "extract"
+    | "capture";
   health: number;
   cost: number;
   buildTicks: number;
@@ -231,6 +235,12 @@ export interface UnitDefinition {
   setupTicks?: number;
   /** Armor class that scales incoming shots. */
   armor: ArmorClass;
+  /**
+   * Directional armor (#633): percentages of a direct shot's damage taken
+   * from the front, the sides and the rear of the unit's chassis, applied
+   * with the weapon-versus-armor percentage and rounded once.
+   */
+  directionalArmor?: { front: number; side: number; rear: number };
 }
 
 export interface QueuedOrder {
@@ -243,6 +253,7 @@ export type Order =
   | { type: "hold-position" }
   | { type: "enter-garrison"; garrisonId: number }
   | { type: "attack-garrison"; garrisonId: number }
+  | { type: "capture"; buildingId: number }
   | { type: "enter-tunnel"; entranceId: number }
   | { type: "board-transport"; transportId: number }
   | { type: "move" | "attack-move"; destination: Point }
@@ -342,6 +353,12 @@ export interface Entity extends Point {
    */
   movedAt?: number;
   facing: number;
+  /**
+   * The chassis heading of a unit with directional armor (#633), separate
+   * from `facing`, which also turns to aim: only its own movement sets it,
+   * the direction of its last step. Absent for other kinds.
+   */
+  hullFacing?: number;
   cargo: number;
   /**
    * Credit value of currently carried crystals (#300), accumulated at harvest

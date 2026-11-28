@@ -85,6 +85,64 @@ async function settled(page: Page) {
   );
 }
 
+test("production scrolling viewport and queue position stay fixed across category sizes and queued orders", async ({
+  page,
+}) => {
+  await start(page);
+  let reference:
+    { height: number; queueY: number; detailHeight: number } | undefined;
+  for (const group of [
+    "infantry",
+    "vehicles",
+    "support",
+    "buildings",
+    "abilities",
+    "upgrades",
+    "infantry",
+  ] as const) {
+    await page.locator(`#production-group-toggle-${group}`).click();
+    await page.mouse.move(100, 100);
+    // Read one settled frame together, avoiding repeated driver round trips.
+    const geometry = await page.evaluate(async (group) => {
+      await new Promise<void>((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => done())),
+      );
+      const body = document.getElementById(`production-group-body-${group}`)!;
+      const detail = document.getElementById("production-detail")!;
+      const sidebar = document.querySelector<HTMLElement>(".sidebar")!;
+      return {
+        height: body.getBoundingClientRect().height,
+        queueY: document
+          .querySelector(".queue-heading")!
+          .getBoundingClientRect().y,
+        detailHeight: detail.getBoundingClientRect().height,
+        sidebarFits: sidebar.scrollHeight <= sidebar.clientHeight,
+        rosterOverflow: getComputedStyle(body).overflowY,
+        detailOverflow: getComputedStyle(detail).overflowY,
+      };
+    }, group);
+    reference ??= geometry;
+    expect(geometry.height).toBeCloseTo(reference.height, 0);
+    expect(geometry.queueY).toBeCloseTo(reference.queueY, 0);
+    expect(geometry.detailHeight).toBeCloseTo(reference.detailHeight, 0);
+    expect(geometry.sidebarFits).toBe(true);
+    expect(geometry.rosterOverflow).toBe("auto");
+    expect(geometry.detailOverflow).toBe("auto");
+  }
+  await page.locator("#produce-soldier").click();
+  await expect(page.locator(".queue-item")).toHaveCount(1);
+  await holdFrontOfQueue(page, 1);
+  await page.mouse.move(100, 100);
+  await settled(page);
+  expect((await page.locator(".queue-heading").boundingBox())!.y).toBeCloseTo(
+    reference!.queueY,
+    0,
+  );
+  await page.screenshot({
+    path: test.info().outputPath("stable-production-viewport.png"),
+  });
+});
+
 test("Scout production tile reports its per-player limit and reopens after cancellation", async ({
   page,
 }) => {

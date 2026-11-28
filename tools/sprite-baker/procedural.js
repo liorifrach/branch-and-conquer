@@ -1764,6 +1764,72 @@ export function buildAttackDog() {
   return dog;
 }
 
+/**
+ * The Engineer (#142): an unarmed figure in a team-painted work vest and
+ * hard hat, a tool bag on its back and a wrench in hand, walking. Built
+ * facing +Z like the other units, a little shorter than a Sentinel.
+ */
+export function buildEngineer() {
+  const paint = material("Engineer_Paint", 0x4a7d9a, { roughness: 0.55 });
+  const cloth = material("Engineer_Cloth", 0x5b5a4c, { roughness: 0.85 });
+  const skin = material("Engineer_Skin", 0xc8946c, { roughness: 0.7 });
+  const hat = material("Engineer_Hat", 0xe0b532, { roughness: 0.4 });
+  const leather = material("Engineer_Leather", 0x4a3424, { roughness: 0.8 });
+  const steel = material("Engineer_Steel", 0x9aa3a8, {
+    roughness: 0.35,
+    metalness: 0.7,
+  });
+  const man = new THREE.Group();
+  const add = (mesh, x = 0, y = 0, z = 0) => {
+    mesh.position.set(x, y, z);
+    man.add(mesh);
+    return mesh;
+  };
+  const box = (w, h, d, mat, x, y, z) =>
+    add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat), x, y, z);
+  // Legs in mid-stride, boots below.
+  for (const [x, swing] of [
+    [-0.045, 0.3],
+    [0.045, -0.3],
+  ]) {
+    const leg = box(0.06, 0.24, 0.07, cloth, x, 0.14, 0);
+    leg.rotation.x = swing;
+    box(0.065, 0.04, 0.1, leather, x, 0.025, Math.sin(swing) * 0.07);
+  }
+  // Torso in a team-painted vest with a pale reflective band.
+  box(0.16, 0.2, 0.1, cloth, 0, 0.36, 0);
+  box(0.168, 0.15, 0.108, paint, 0, 0.375, 0);
+  box(0.17, 0.025, 0.11, material("Engineer_Band", 0xd8d8c8, {}), 0, 0.38, 0);
+  // Tool bag on the back.
+  box(0.12, 0.13, 0.06, leather, 0, 0.37, -0.085);
+  // Arms: one swinging, one holding a wrench forward.
+  const left = box(0.045, 0.19, 0.05, cloth, -0.105, 0.35, 0.01);
+  left.rotation.x = -0.35;
+  const right = box(0.045, 0.19, 0.05, cloth, 0.105, 0.36, 0.05);
+  right.rotation.x = 0.7;
+  const wrench = box(0.025, 0.025, 0.15, steel, 0.105, 0.3, 0.15);
+  wrench.rotation.x = 0.2;
+  box(0.05, 0.03, 0.03, steel, 0.105, 0.31, 0.225);
+  // Head under a yellow hard hat with a brim.
+  add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10), skin), 0, 0.51, 0);
+  add(
+    new THREE.Mesh(
+      new THREE.SphereGeometry(0.058, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+      hat,
+    ),
+    0,
+    0.53,
+    0,
+  );
+  add(
+    new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.01, 16), hat),
+    0,
+    0.53,
+    0.01,
+  );
+  return man;
+}
+
 export const PROCEDURAL = {
   drone: buildDrone,
   artillery: buildArtillery,
@@ -1777,6 +1843,7 @@ export const PROCEDURAL = {
   "observation-tower": buildObservationTower,
   "crystal-extractor": buildCrystalExtractor,
   "attack-dog": buildAttackDog,
+  engineer: buildEngineer,
   "pine-0": () => buildConifer(101, 1.38, 0.52),
   "pine-1": () => buildConifer(207, 1.24, 0.55),
   "pine-2": () => buildConifer(313, 1.48, 0.48),
