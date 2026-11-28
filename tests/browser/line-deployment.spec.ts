@@ -25,7 +25,7 @@ test("right-drag cancels Ambush instead of starting line deployment, while short
   });
 
   // 1. Arm Ambush, then right-drag past 18px: Ambush cancels and no move command is issued.
-  const ambushBtn = page.locator("#ambush");
+  const ambushBtn = page.locator("#set-ambush");
   await ambushBtn.click();
   await expect(ambushBtn).toHaveAttribute("aria-pressed", "true");
   const beforeCmds = await page.evaluate(
