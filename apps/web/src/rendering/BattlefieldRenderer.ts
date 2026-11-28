@@ -41,6 +41,8 @@ import { hoveredClearTile, targetingClearObstacle } from "../input/clearing";
 import { isClearableTile } from "@bac/simulation";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { drawTunnels, drawTunnelPreview } from "./tunnels";
+import { drawLineDeploymentPreview } from "./line-preview";
+import { activeLinePreview } from "../input/line-deploy";
 import { targetingAirstrike } from "../input/airstrike";
 import { targetingStorm } from "../input/storm";
 import {
@@ -260,6 +262,8 @@ export class BattlefieldRenderer {
       }),
     );
     this.rally.render(g);
+    const linePreview = activeLinePreview();
+    if (linePreview) drawLineDeploymentPreview(g, state, linePreview, reduced);
     // Personal tactical flags use simulation positions, so they stay
     // anchored to the map as the camera moves or zooms.
     for (const marker of tacticalMarkers.markers) {

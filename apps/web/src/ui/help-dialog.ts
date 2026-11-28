@@ -115,6 +115,7 @@ export function helpDialog(): string {
       <dt>Production queue → Cancel</dt><dd>Refunds the part of the price that is not built yet. A finished unit that is still waiting for a free exit refunds its full price, since you never received it.</dd>
       <dt>G</dt><dd>Select all combat units</dd>
       <dt>Right click ground</dt><dd>Move selected units</dd>
+      <dt>Right drag / L (Deploy Line)</dt><dd>Spread selected units evenly along a line with live terrain-aware preview; combines with E (attack-move) and Shift (queue). Left-click or Escape cancels mid-drag.</dd>
       <dt>Shift + right click ground</dt><dd>Queue additional movement or attack-move waypoints</dd>
       <dt>Right click enemy</dt><dd>Attack with selected combat units</dd>
       <dt>Right click a friendly Harvester</dt><dd>Escort it with selected combat units along its route</dd>
