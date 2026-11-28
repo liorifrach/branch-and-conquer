@@ -9,6 +9,7 @@ const EXPECTED: Record<string, string> = {
   "select-idle-combat": "Shift+G",
   "attack-move": "E",
   stop: "X",
+  "hold-position": "Shift+X",
   camouflage: "V",
   "produce-soldier": "R",
   "produce-tank": "T",
@@ -36,9 +37,12 @@ test("every button that shows a key hint exposes the same key with aria-keyshort
         shortcut: button.getAttribute("aria-keyshortcuts"),
       })),
   );
-  // The attribute matches the visible hint (ARIA writes the spacebar "Space").
+  // The attribute matches the visible hint (ARIA writes the spacebar "Space"
+  // and the ⇧ symbol "Shift+").
   for (const { id, hint, shortcut } of buttons)
-    expect(shortcut?.toLowerCase(), id).toBe(hint.toLowerCase());
+    expect(shortcut?.toLowerCase(), id).toBe(
+      hint.replace("⇧", "Shift+").toLowerCase(),
+    );
   // Guard against the check passing because the hints went missing.
   const byId = Object.fromEntries(buttons.map((b) => [b.id, b.shortcut]));
   for (const [id, key] of Object.entries(EXPECTED))
