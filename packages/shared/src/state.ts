@@ -5,7 +5,8 @@ import type { GameCommand } from "./commands";
 import type { TunnelConnection } from "./tunnels";
 
 /** How a match is played; a skirmish is the default. */
-export type GameMode = "skirmish" | "survival" | "naval" | "laboratory";
+export type GameMode =
+  "skirmish" | "survival" | "naval" | "laboratory" | "sandbox";
 
 /** One-time research a player can buy at its headquarters. */
 export type UpgradeKind =
@@ -300,13 +301,34 @@ export interface GameState {
    * Game mode. Absent means a skirmish, so skirmish states and snapshots made
    * before modes existed are unchanged.
    */
-  mode?: "survival" | "naval" | "laboratory";
+  mode?: "survival" | "naval" | "laboratory" | "sandbox";
   /** Skirmish start; absent in legacy/Standard snapshots and other modes. */
   opening?: OpeningKind;
   /** Survival progress (issue #230); present exactly when `mode` is `"survival"`. */
   survival?: SurvivalState;
   /** Combat laboratory setup (issue #629); present exactly when `mode` is `"laboratory"`. */
   laboratory?: LaboratoryState;
+  /** Sandbox settings (issue #725); present exactly when `mode` is `"sandbox"`. */
+  sandbox?: SandboxState;
+}
+
+/**
+ * How red behaves in a Sandbox (#725). Off and Passive differ only at the
+ * start (Off has no red base); in both, red units hold position and red
+ * plans nothing. Active runs the ordinary opponent at `GameState.difficulty`.
+ */
+export type SandboxOpponent = "off" | "passive" | "active";
+
+/** The opponent choices a player picks in a Sandbox. */
+export type SandboxOpponentSetting = "off" | "passive" | Difficulty;
+
+/** Sandbox practice settings (#725). */
+export interface SandboxState {
+  opponent: SandboxOpponent;
+  /** Both sides' credits are refilled every tick while this is on. */
+  unlimitedCredits: boolean;
+  /** Blue has been given the whole map as explored ground (one-way). */
+  mapRevealed: boolean;
 }
 
 /** The two squads of a combat laboratory fight, blue's first. */

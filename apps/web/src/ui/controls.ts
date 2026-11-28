@@ -1,3 +1,4 @@
+import { bindSandboxPanel } from "./sandbox-panel";
 import type { BattleScene } from "../game/BattleScene";
 import { UNIT_KINDS } from "@bac/content";
 import { view, issue, togglePause } from "../game/session";
@@ -76,6 +77,7 @@ export function bindControls(battle: BattleScene): void {
   bindFieldManual();
   bindControlHint();
   bindMainMenu(battle);
+  bindSandboxPanel();
   bindIdleHarvestersButton(() => battle.camera);
   bindEventFeed(() => battle.camera);
   bindResultInspection();

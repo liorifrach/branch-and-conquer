@@ -11,6 +11,7 @@ import { resolveAmbushes } from "./systems/ambush";
 import { production } from "./systems/production";
 import { updateUnit } from "./systems/units";
 import { resolveOutcome } from "./systems/outcome";
+import { resolveSandbox } from "./sandbox";
 import { resolveMines } from "./systems/mines";
 import { resolveAirstrikes } from "./systems/airstrikes";
 import { resolveStorms } from "./systems/storms";
@@ -55,6 +56,9 @@ export function step(
   if (state.tunnels.length) maintainTunnels(state, true);
   for (const producer of state.entities.filter(isProducer))
     production(state, producer);
+  // Sandbox (#725): refill the banks and keep a non-planning red holding,
+  // including any unit that just left production, before units act.
+  resolveSandbox(state);
   // Drones fly before units act: a rifle that fires at a drone this tick has
   // spent its shot on it.
   resolveDrones(state, observer);

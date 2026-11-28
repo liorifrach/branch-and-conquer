@@ -6,7 +6,11 @@ import type {
   UnitUpgradeKind,
 } from "./entities";
 import type { TunnelTile } from "./tunnels";
-import type { CableCarStation, UpgradeKind } from "./state";
+import type {
+  CableCarStation,
+  SandboxOpponentSetting,
+  UpgradeKind,
+} from "./state";
 
 export interface CommandBase {
   playerId: PlayerId;
@@ -14,6 +18,13 @@ export interface CommandBase {
 }
 
 export type GameCommand =
+  | (CommandBase & {
+      /** Sandbox-only practice settings (#725); each field is optional. */
+      type: "sandbox-settings";
+      opponent?: SandboxOpponentSetting;
+      unlimitedCredits?: boolean;
+      revealMap?: true;
+    })
   | (CommandBase & {
       type: "smoke-screen";
       headquartersId: number;

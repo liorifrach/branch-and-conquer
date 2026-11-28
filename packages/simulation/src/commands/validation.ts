@@ -42,6 +42,7 @@ import { droneAvailability, droneTargetExplored } from "../systems/drones";
 import { reconAvailability, validRoute } from "../systems/recon";
 import { canHoldPosition, escortTarget } from "../entities";
 import { LABORATORY_COMMANDS } from "../laboratory";
+import { validateSandboxSettings } from "../sandbox";
 import { validateCapture } from "../systems/engineering";
 import { validateSmokeScreen } from "../systems/smoke";
 import { placementCheck } from "../buildings/placement";
@@ -126,6 +127,7 @@ export function validateCommand(
     "upgrade-unit": ["upgrade", "entityIds"],
     camouflage: ["entityIds"],
     "board-cable-car": ["entityIds", "station"],
+    "sandbox-settings": ["opponent", "unlimitedCredits", "revealMap"],
   };
   const requiredFields: Record<string, string[]> = {
     move: ["entityIds", "destination"],
@@ -161,6 +163,7 @@ export function validateCommand(
       ok: false,
       reason: "The combat laboratory only takes movement and attack orders.",
     };
+  if (c.type === "sandbox-settings") return validateSandboxSettings(state, c);
   if (c.type === "capture")
     return validateCapture(state, c.playerId, c.entityIds, c.buildingId);
   if (c.type === "enter-garrison")

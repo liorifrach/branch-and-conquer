@@ -7,7 +7,10 @@ import {
   isUnitUpgradeKind,
   isUpgradeKind,
 } from "@bac/content";
-import { validScatteredTargets } from "@bac/simulation";
+import {
+  isSandboxOpponentSetting,
+  validScatteredTargets,
+} from "@bac/simulation";
 import {
   TILE,
   type GameCommand,
@@ -29,6 +32,8 @@ type FieldRule =
   | "optionalId"
   | "ids"
   | "optionalBoolean"
+  | "optionalTrue"
+  | "optionalSandboxOpponent"
   | "point"
   | "tileX"
   | "tileY"
@@ -110,6 +115,12 @@ const COMMAND_SHAPES: {
     category: "optionalRallyCategory",
   },
   "clear-rally": { headquartersId: "id", category: "rallyCategory" },
+  // A Sandbox is never saved (#725); the shape keeps the table complete.
+  "sandbox-settings": {
+    opponent: "optionalSandboxOpponent",
+    unlimitedCredits: "optionalBoolean",
+    revealMap: "optionalTrue",
+  },
 };
 
 const int = (value: unknown, min = 0): value is number =>
@@ -133,6 +144,10 @@ function fieldOk(rule: FieldRule, value: unknown, state: GameState): boolean {
       );
     case "optionalBoolean":
       return value === undefined || typeof value === "boolean";
+    case "optionalTrue":
+      return value === undefined || value === true;
+    case "optionalSandboxOpponent":
+      return value === undefined || isSandboxOpponentSetting(value);
     case "point":
       // A world position inside the battlefield, as validateCommand requires.
       return (
