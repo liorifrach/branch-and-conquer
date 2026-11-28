@@ -30,22 +30,43 @@ export function drawAttackJeep(c: Context, accent: string): void {
   c.fillStyle = accent;
   c.fillRect(67, 42, 16, 12);
 
-  // Driver in the front seat and gunner at the rear mount.
-  for (const [x, y] of [
-    [51, 52],
-    [25, 44],
+  // Windshield separates the hood from the open cab.
+  c.fillStyle = "#a2bdc2";
+  c.fillRect(61, 37, 4, 22);
+
+  // The driver sits low in the cab. The gunner stands at the rear mount.
+  for (const [x, y, helmetRadius] of [
+    [49, 53, 5],
+    [23, 43, 6],
   ] as const) {
+    c.fillStyle = "#111820";
+    c.fillRect(x - 6, y - 8, 14, 16);
     c.fillStyle = accent;
-    c.fillRect(x - 5, y - 5, 10, 10);
-    c.fillStyle = "#d6b18b";
+    c.fillRect(x - 5, y - 6, 9, 12);
+    c.fillStyle = "#f4e0b8";
     c.beginPath();
-    c.arc(x + 2, y, 3, 0, Math.PI * 2);
+    c.arc(x + 4, y, helmetRadius, 0, Math.PI * 2);
     c.fill();
   }
 
-  c.fillStyle = "#a2bdc2";
-  c.fillRect(59, 38, 4, 20);
-  c.fillStyle = "#151c20";
-  c.fillRect(31, 40, 11, 8);
-  c.fillRect(39, 42, 16, 3);
+  // Raised mount and a barrel that projects beyond the gunner's platform.
+  polygon(
+    c,
+    [
+      [30, 34],
+      [43, 34],
+      [43, 38],
+      [61, 38],
+      [61, 43],
+      [43, 43],
+      [43, 46],
+      [30, 46],
+    ],
+    "#10171d",
+  );
+  c.fillStyle = "#d1dce0";
+  c.fillRect(32, 35, 10, 3);
+  c.fillRect(43, 38, 17, 2);
+  c.fillStyle = "#8c9ca5";
+  c.fillRect(34, 44, 5, 5);
 }
