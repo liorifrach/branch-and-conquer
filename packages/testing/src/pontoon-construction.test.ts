@@ -25,6 +25,37 @@ function setupRiver() {
 }
 
 describe("Pontoon construction lifecycle (#684)", () => {
+  it("revalidates every naval hull before the builder reaches either bank", () => {
+    for (const owner of [0, 1] as const) {
+      for (const kind of ["gunboat", "jet-ski", "warship"] as const) {
+        const state = setupRiver();
+        const builder = spawnEntity(
+          state,
+          "pontoon-bridgelayer",
+          owner,
+          tileCenter(owner === 0 ? 14 : 23, 18),
+        );
+        const credits = state.players[owner].credits;
+        expect(
+          submitCommand(state, {
+            type: "build-pontoon",
+            playerId: owner,
+            tick: state.tick,
+            entityIds: [builder.id],
+            tileX: 18,
+            tileY: 18,
+          }).ok,
+        ).toBe(true);
+        step(state);
+        spawnEntity(state, kind, owner === 0 ? 1 : 0, tileCenter(18, 18));
+        step(state);
+        expect(builder.order.type).toBe("idle");
+        expect(state.players[owner].credits).toBe(credits);
+        expect(state.pontoons ?? []).toHaveLength(0);
+      }
+    }
+  });
+
   it("approaches, charges credits on start, builds over PONTOON_BUILD_TICKS, and activates for both owners", () => {
     for (const owner of [0, 1] as const) {
       const state = setupRiver();

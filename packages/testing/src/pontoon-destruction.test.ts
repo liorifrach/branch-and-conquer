@@ -13,7 +13,11 @@ import {
   step,
   submitCommand,
 } from "@bac/simulation";
-import { damagePontoon } from "../../simulation/src/systems/pontoons";
+import {
+  attackPontoon,
+  damagePontoon,
+  nearestEnemyPontoon,
+} from "../../simulation/src/systems/pontoons";
 
 function setupRiverWithPontoon() {
   const state = createGame(66);
@@ -51,6 +55,49 @@ function setupRiverWithPontoon() {
 }
 
 describe("Pontoon destruction, naval counterplay, and collapse casualties (#684)", () => {
+  it("respects ground targeting and setup readiness before firing at a pontoon", () => {
+    for (const owner of [0, 1] as const) {
+      const state = setupRiverWithPontoon();
+      state.pontoons = [{ ...state.pontoons![0]!, owner: owner === 0 ? 1 : 0 }];
+      state.explored[owner].fill(1);
+      const flak = spawnEntity(state, "flak-truck", owner, tileCenter(17, 18));
+      expect(nearestEnemyPontoon(state, flak, 5000)).toBeUndefined();
+      expect(flak.weapon!.nextAttack).toBeLessThanOrEqual(state.tick);
+      const gunner = spawnEntity(
+        state,
+        "machine-gunner",
+        owner,
+        tileCenter(17, 18),
+      );
+      const target = nearestEnemyPontoon(state, gunner, 3400);
+      expect(target).toBeDefined();
+      const health = state.pontoons![0]!.health;
+      gunner.movedAt = state.tick;
+      expect(attackPontoon(state, gunner, target!)).toBe(true);
+      expect(state.pontoons![0]!.health).toBe(health);
+      state.tick += 30;
+      expect(attackPontoon(state, gunner, target!)).toBe(true);
+      expect(state.pontoons![0]!.health).toBeLessThan(health);
+    }
+  });
+
+  it("holds artillery fire until an allied spotter sees the bridge for either army", () => {
+    for (const owner of [0, 1] as const) {
+      const state = setupRiverWithPontoon();
+      state.pontoons = [{ ...state.pontoons![0]!, owner: owner === 0 ? 1 : 0 }];
+      state.explored[owner].fill(1);
+      const gun = spawnEntity(state, "artillery", owner, tileCenter(12, 18));
+      const target = nearestEnemyPontoon(state, gun, 32000);
+      expect(target).toBeDefined();
+      const health = state.pontoons![0]!.health;
+      expect(attackPontoon(state, gun, target!)).toBe(true);
+      expect(state.pontoons![0]!.health).toBe(health);
+      spawnEntity(state, "soldier", owner, tileCenter(17, 18));
+      expect(attackPontoon(state, gun, target!)).toBe(true);
+      expect(state.pontoons![0]!.health).toBeLessThan(health);
+    }
+  });
+
   it("destroys enemy pontoon via Gunboat fire, sinks units on the span, and reopens waterway", () => {
     const state = setupRiverWithPontoon();
     const onSpan = spawnEntity(state, "soldier", 0, tileCenter(18, 18));

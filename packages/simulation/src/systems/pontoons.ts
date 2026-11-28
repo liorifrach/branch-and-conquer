@@ -29,12 +29,20 @@ import { availableCredits } from "../commands/available-credits";
 import { event } from "../events";
 import { distance } from "../geometry";
 import { garrisonAt } from "../garrisons/state";
-import { pointExplored } from "../observation";
+import { canObserve, pointExplored } from "../observation";
+import { weaponDamage } from "../research";
 import { advanceMoveOrder, setOrder } from "../orders";
-import { isAirborne } from "../targeting";
+import { canTarget, isAirborne } from "../targeting";
 import { move, moveIntoArea } from "./movement";
+import { spottedPoint } from "./siege";
+import { smokeBlocksPoint } from "./smoke";
 import { hasTrench } from "./trenches";
-import { tileElevation } from "../topography";
+import {
+  effectiveAttackDamage,
+  effectiveAttackRange,
+  tileElevation,
+} from "../topography";
+import { isSetUp } from "./weapon-readiness";
 
 export interface PontoonCrossingPlan {
   readonly tiles: readonly PontoonTile[];
@@ -90,12 +98,12 @@ function isLegalBank(
   return true;
 }
 
-function hasWaterUnitOnTile(
+function waterUnitOnTile(
   state: Readonly<GameState>,
   tileX: number,
   tileY: number,
-): boolean {
-  return state.entities.some((e) => {
+): Entity | undefined {
+  return state.entities.find((e) => {
     if (e.health <= 0 || domainOf(e.kind) !== "water") return false;
     const t = tileOf(e);
     return t.tileX === tileX && t.tileY === tileY;
@@ -184,10 +192,13 @@ function evaluateAxis(
         reason: "Another pontoon bridge already occupies this crossing.",
       };
     }
-    if (hasWaterUnitOnTile(state, tx, ty)) {
+    const waterUnit = waterUnitOnTile(state, tx, ty);
+    if (waterUnit) {
       return {
         ok: false,
-        reason: "Clear naval units from the channel before bridging.",
+        reason: canObserve(state, owner, waterUnit)
+          ? "Clear naval units from the channel before bridging."
+          : "Unable to deploy at this crossing.",
       };
     }
     const center = tileCenter(tx, ty);
@@ -496,7 +507,8 @@ export function nearestEnemyPontoon(
   entity: Readonly<Entity>,
   range: number,
 ): { pontoon: PontoonBridge; point: Point } | undefined {
-  if (!state.pontoons?.length) return undefined;
+  if (!state.pontoons?.length || !canTarget(entity, { kind: "headquarters" }))
+    return undefined;
   let best: { pontoon: PontoonBridge; point: Point; dist: number } | undefined;
   for (const pontoon of state.pontoons) {
     if (pontoon.owner === entity.owner || pontoon.health <= 0) continue;
@@ -504,7 +516,8 @@ export function nearestEnemyPontoon(
       const point = tileCenter(tile.tileX, tile.tileY);
       if (!pointExplored(state, entity.owner, point)) continue;
       const dist = distance(entity, point);
-      if (dist > range + TILE / 2) continue;
+      if (dist > effectiveAttackRange(state, entity, point, range) + TILE / 2)
+        continue;
       if (
         !best ||
         dist < best.dist ||
@@ -525,14 +538,31 @@ export function attackPontoon(
 ): boolean {
   const weapon = DEFINITIONS[entity.kind].weapon;
   const reload = entity.weapon;
-  if (!weapon || !reload) return false;
+  if (!weapon || !reload || !canTarget(entity, { kind: "headquarters" }))
+    return false;
+  if (
+    distance(entity, target.point) >
+    effectiveAttackRange(state, entity, target.point, weapon.range) + TILE / 2
+  )
+    return false;
   entity.facing = Math.atan2(
     target.point.y - entity.y,
     target.point.x - entity.x,
   );
-  if (reload.nextAttack <= state.tick) {
+  if (
+    reload.nextAttack <= state.tick &&
+    isSetUp(state, entity) &&
+    (!DEFINITIONS[entity.kind].needsSpotter ||
+      spottedPoint(state, entity.owner, target.point)) &&
+    !smokeBlocksPoint(state, entity, target.point)
+  ) {
     const mult = DAMAGE_PERCENT[weapon.class].structure;
-    const dmg = Math.max(1, Math.round((weapon.damage * mult) / 100));
+    const dmg = effectiveAttackDamage(
+      state,
+      entity,
+      target.point,
+      Math.max(1, Math.floor((weaponDamage(state, entity) * mult + 50) / 100)),
+    );
     damagePontoon(state, target.pontoon, dmg, observer);
     reload.nextAttack = state.tick + weapon.cooldown;
     state.events.push({
