@@ -71,21 +71,22 @@
 }
 
 .pause-actions {
-  display: flex !important;
-  justify-content: center;
-  /* At narrow widths the row wraps between buttons, not inside a label. */
-  flex-wrap: wrap;
-  gap: 6px 18px;
-  margin-top: 6px !important;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
 }
-.pause-actions .text-button {
-  font-size: 11px;
-  letter-spacing: 0.3px;
-  white-space: nowrap;
+.pause-card {
+  min-height: 48px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, #283026, #191f18);
+  color: #eff3e7;
+  font: 600 clamp(15px, 2vw, 20px) / 1.15 var(--font-display);
 }
 /* Restart skirmish waiting for its confirming second activation (#191). Only
-   the colour changes, so the centred row does not shift under the pointer. */
-.pause-actions .text-button.armed {
+   the colour changes, so the card does not shift under the pointer. */
+.pause-card.armed {
   color: #f0d68a;
 }
 /* Shown just below the banner, outside its box: the banner is centred on its
@@ -100,10 +101,14 @@
   background: #121d15ed;
   border: 1px solid #f0d68a55;
   color: #f0d68a;
+  font-size: 12px;
 }
 /* The note stays in the document (it is a live region) but shows nothing when empty. */
 .paused-banner .restart-note:empty {
   visibility: hidden;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 #settings-dialog {
