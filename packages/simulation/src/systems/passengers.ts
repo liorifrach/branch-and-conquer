@@ -69,6 +69,7 @@ export function approachTransport(state: GameState, unit: Entity): void {
   if (ready) {
     setOrder(unit, { type: "idle" });
     releasePin(state, unit);
+    delete unit.burn;
     (transport.passengers ??= []).push(unit);
     state.entities = state.entities.filter((e) => e !== unit);
     return;
