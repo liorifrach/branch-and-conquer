@@ -3,6 +3,7 @@ import type { GameState } from "@bac/shared";
 import { TERRITORY, type TerritoryRules } from "@bac/content";
 import { applyCommand } from "./commands/apply-command";
 import { updateSmokeScreens } from "./systems/smoke";
+import { resolveFlameBurns } from "./systems/flame-burn";
 import { fireGarrisons } from "./garrisons/combat";
 import { isProducer } from "./commands/producers";
 import { resolveFortification } from "./systems/fortification";
@@ -43,6 +44,7 @@ export function step(
   territory: TerritoryRules = TERRITORY,
 ): void {
   if (state.outcome !== "playing") return;
+  resolveFlameBurns(state, observer);
   creditSurvivalWaves(state);
   const ready = state.commands.filter((c) => c.tick <= state.tick);
   state.commands = state.commands.filter((c) => c.tick > state.tick);

@@ -1,3 +1,4 @@
+import { drawLingeringFlames } from "./flame-effects";
 import { ownSelection } from "../input/own-selection";
 import { GarrisonRenderer } from "./garrisons";
 import { PontoonRenderer } from "./pontoons";
@@ -322,6 +323,7 @@ export class BattlefieldRenderer {
       1 / this.scene.cameras.main.zoom,
     );
     this.effects.render(state, g, interpolation);
+    drawLingeringFlames(state, previousPositions, interpolation, g);
     this.deliveries.render(state, g, interpolation);
     drawAirstrikes(g, state, interpolation);
     drawStorms(g, state);

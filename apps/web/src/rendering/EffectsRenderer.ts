@@ -1,3 +1,4 @@
+import { DEFINITIONS, FLAME_HALF_ANGLE } from "@bac/content";
 import type Phaser from "phaser";
 import { HIDDEN_SOURCE } from "@bac/simulation";
 import type { EntityKind, GameState } from "@bac/shared";
@@ -261,6 +262,37 @@ export class EffectsRenderer {
               fade,
               4,
               reduced,
+            );
+          }
+        } else if (
+          !hiddenTarget &&
+          (shooter ?? event.hit?.shooterKind) === "flame-trooper"
+        ) {
+          if (age < SHOT_LIFETIME) {
+            const fade = 1 - age / SHOT_LIFETIME;
+            const reach = DEFINITIONS["flame-trooper"].weapon!.range * scale;
+            const originX = event.from.x * scale;
+            const originY = event.from.y * scale - shooterLift;
+            for (let tongue = -2; tongue <= 2; tongue++) {
+              const heading = aim + (tongue * FLAME_HALF_ANGLE) / 2.5;
+              const length =
+                reach * (0.82 + 0.18 * Math.cos(tongue * 2 + age * 0.8));
+              g.fillStyle(0xef5424, 0.62 * fade);
+              g.fillEllipse(
+                originX + Math.cos(heading) * length * 0.64,
+                originY + Math.sin(heading) * length * 0.64,
+                length * 0.55,
+                length * 0.55,
+              );
+            }
+            g.fillStyle(0xffb43b, 0.85 * fade);
+            g.fillTriangle(
+              originX,
+              originY,
+              originX + Math.cos(aim - 0.22) * reach * 0.76,
+              originY + Math.sin(aim - 0.22) * reach * 0.76,
+              originX + Math.cos(aim + 0.22) * reach * 0.76,
+              originY + Math.sin(aim + 0.22) * reach * 0.76,
             );
           }
         } else if (hiddenTarget) {
