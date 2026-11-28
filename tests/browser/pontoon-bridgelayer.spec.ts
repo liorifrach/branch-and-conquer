@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("Pontoon Bridgelayer can be trained, aimed with Escape cancel, and deployed (#684)", async ({
+test("Pontoon Bridgelayer deploys, carries infantry, and collapses after damage (#684)", async ({
   page,
 }) => {
   test.setTimeout(120000);
@@ -127,5 +127,139 @@ test("Pontoon Bridgelayer can be trained, aimed with Escape cancel, and deployed
     .toBe("active");
   await page.screenshot({
     path: `test-results/pontoon-active-${test.info().project.name}.png`,
+  });
+
+  // The native minimap centers and zooms the canal without changing the
+  // selection. March the starting infantry over the newly active span.
+  const minimap = await page.locator("#minimap").boundingBox();
+  expect(minimap).not.toBeNull();
+  await page.mouse.dblclick(
+    minimap!.x + (minimap!.width * 7.5) / 72,
+    minimap!.y + (minimap!.height * 16.5) / 48,
+  );
+  await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+  await page.getByRole("button", { name: /^Select combat units/ }).click();
+  const soldiers = await page.evaluate(() => {
+    const { state, selected } = window.__BAC__!.snapshot();
+    return state.entities
+      .filter((e) => selected.includes(e.id) && e.kind === "soldier")
+      .map((e) => e.id);
+  });
+  expect(soldiers.length).toBeGreaterThan(0);
+  const nearBank = await page.evaluate(() => window.__BAC__!.screenTile(7, 19));
+  await page.mouse.click(nearBank.x, nearBank.y, { button: "right" });
+  await expect
+    .poll(
+      () =>
+        page.evaluate((ids) => {
+          window.__BAC__!.advance(30);
+          return window
+            .__BAC__!.snapshot()
+            .state.entities.some(
+              (e) =>
+                ids.includes(e.id) &&
+                e.health > 0 &&
+                Math.abs(e.x - 7500) < 1800 &&
+                Math.abs(e.y - 19500) < 1800,
+            );
+        }, soldiers),
+      { timeout: 60000 },
+    )
+    .toBe(true);
+
+  const farBank = await page.evaluate(() => window.__BAC__!.screenTile(7, 15));
+  await page.mouse.click(farBank.x, farBank.y, { button: "right" });
+  let usedPontoon = false;
+  await expect
+    .poll(
+      async () => {
+        const positions = await page.evaluate((ids) => {
+          window.__BAC__!.advance(10);
+          return window
+            .__BAC__!.snapshot()
+            .state.entities.filter((e) => ids.includes(e.id) && e.health > 0)
+            .map((e) => ({ x: e.x, y: e.y }));
+        }, soldiers);
+        usedPontoon ||= positions.some(
+          (e) =>
+            Math.floor(e.x / 1000) === 7 &&
+            [16, 17].includes(Math.floor(e.y / 1000)),
+        );
+        return usedPontoon && positions.some((e) => e.y < 16000);
+      },
+      { timeout: 60000 },
+    )
+    .toBe(true);
+  await page.screenshot({
+    path: `test-results/pontoon-crossed-${test.info().project.name}.png`,
+  });
+
+  // Send the survivors back across, then collapse the bridge while one is
+  // physically on its water tiles. A partial hit also checks damage feedback.
+  const returnBank = await page.evaluate(() =>
+    window.__BAC__!.screenTile(7, 19),
+  );
+  await page.mouse.click(returnBank.x, returnBank.y, { button: "right" });
+  await expect
+    .poll(
+      () =>
+        page.evaluate((ids) => {
+          window.__BAC__!.advance(5);
+          return window
+            .__BAC__!.snapshot()
+            .state.entities.some(
+              (e) =>
+                ids.includes(e.id) &&
+                e.health > 0 &&
+                Math.floor(e.x / 1000) === 7 &&
+                [16, 17].includes(Math.floor(e.y / 1000)),
+            );
+        }, soldiers),
+      { timeout: 60000 },
+    )
+    .toBe(true);
+  const before = await page.evaluate((soldierIds) => {
+    const state = window.__BAC__!.snapshot().state;
+    return {
+      id: state.pontoons![0]!.id,
+      health: state.pontoons![0]!.health,
+      version: state.pontoonVersion ?? 0,
+      occupants: state.entities
+        .filter(
+          (e) =>
+            soldierIds.includes(e.id) &&
+            e.health > 0 &&
+            Math.floor(e.x / 1000) === 7 &&
+            [16, 17].includes(Math.floor(e.y / 1000)),
+        )
+        .map((e) => e.id),
+    };
+  }, soldiers);
+  expect(before.occupants.length).toBeGreaterThan(0);
+  await page.evaluate(
+    ({ id }) => window.__BAC__!.damagePontoonForTest(id, 50),
+    before,
+  );
+  expect(
+    await page.evaluate(
+      () => window.__BAC__!.snapshot().state.pontoons![0]!.health,
+    ),
+  ).toBe(before.health - 50);
+  await page.evaluate(
+    ({ id, health }) => window.__BAC__!.damagePontoonForTest(id, health - 50),
+    before,
+  );
+  const collapsed = await page.evaluate(() => window.__BAC__!.snapshot().state);
+  expect(collapsed.pontoons).toHaveLength(0);
+  expect(collapsed.pontoonVersion).toBe(before.version + 1);
+  expect(collapsed.events.some((e) => e.type === "pontoon-destroyed")).toBe(
+    true,
+  );
+  for (const id of before.occupants)
+    expect(
+      collapsed.entities.find((e) => e.id === id)?.health,
+    ).toBeLessThanOrEqual(0);
+  await page.screenshot({
+    path: `test-results/pontoon-collapsed-${test.info().project.name}.png`,
   });
 });
