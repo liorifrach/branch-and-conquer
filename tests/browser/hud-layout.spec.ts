@@ -1,4 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { resolve } from "node:path";
+import type { view as GameView } from "../../apps/web/src/game/session";
+import type { spawnEntity as SpawnEntity } from "../../packages/simulation/src/entities";
+import { clickCanvasAt } from "./canvas-input";
 
 async function bottomEdge(locator: Locator): Promise<number> {
   const box = await locator.boundingBox();
@@ -16,6 +20,51 @@ async function tabToId(page: Page, targetId: string, maxTabs = 25) {
     `Native Tab did not reach #${targetId} within ${maxTabs} keys`,
   );
 }
+
+test("Port shows Ships and returning to HQ restores the previous active tab", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator("#mode-naval").click();
+  await page.locator("#start").click();
+  await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+  await page.locator("#production-group-toggle-support").click();
+  await expect(page.locator("#production-active-tab")).toHaveText("Support");
+
+  const simulation =
+    "/@fs/" +
+    resolve("packages/simulation/src/entities.ts").replaceAll("\\", "/");
+  const portId = await page.evaluate(async (path) => {
+    const session = "/src/game/session.ts";
+    const { view }: { view: typeof GameView } = await import(
+      /* @vite-ignore */ session
+    );
+    const { spawnEntity }: { spawnEntity: typeof SpawnEntity } = await import(
+      /* @vite-ignore */ path
+    );
+    const hq = view.state.entities.find((entity) => entity.id === 1)!;
+    return spawnEntity(view.state, "port", 0, {
+      x: hq.x + 5000,
+      y: hq.y + 3000,
+    }).id;
+  }, simulation);
+  await clickCanvasAt(
+    page,
+    await page.evaluate((id) => window.__BAC__!.screenPoint(id)!, portId),
+  );
+  await expect(page.locator("#production-title")).toHaveText("Port production");
+  await expect(page.locator("#production-active-tab")).toHaveText("Ships");
+  await expect(page.locator("#production-group-body-ships")).toBeVisible();
+
+  await clickCanvasAt(
+    page,
+    await page.evaluate(() => window.__BAC__!.screenPoint(1)!),
+  );
+  await expect(page.locator("#production-title")).toHaveText("Base production");
+  await expect(page.locator("#production-active-tab")).toHaveText("Support");
+  await expect(page.locator("#production-group-body-support")).toBeVisible();
+  await expect(page.locator("#production-group-body-ships")).toBeHidden();
+});
 
 test("checks HUD geometry above the fold and verifies visible native focus on VICTORY / DEFEAT actions", async ({
   page,

@@ -13,8 +13,6 @@ export function activateProductionTab(
   for (const toggle of container.querySelectorAll<HTMLButtonElement>(
     ".production-group-toggle",
   )) {
-    const section = toggle.closest<HTMLElement>(".production-group");
-    if (section?.dataset.group === "ships" && section.hidden) continue;
     const isTarget = toggle === activeToggle;
     const bodyId = toggle.getAttribute("aria-controls");
     toggle.setAttribute("aria-expanded", String(isTarget));

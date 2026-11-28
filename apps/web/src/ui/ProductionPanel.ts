@@ -30,6 +30,7 @@ import { NOT_ENOUGH_CREDITS, shortfallText } from "./credit-shortfall";
 import { crystalIncome } from "../game/crystal-income";
 import { productionQueueStatuses } from "./production-queue-eta";
 import { productionGroupOf } from "./production-groups";
+import { activateProductionTab } from "./command-tabs";
 function createQueueRow(id: number) {
   const element = document.createElement("div");
   element.className = "queue-item";
@@ -53,6 +54,8 @@ function createQueueRow(id: number) {
 
 export class ProductionPanel {
   private readonly rows = new Map<number, ReturnType<typeof createQueueRow>>();
+  private atPort = false;
+  private baseTabId = "production-group-toggle-infantry";
   constructor(private readonly scene: Phaser.Scene) {}
 
   /**
@@ -62,6 +65,12 @@ export class ProductionPanel {
    */
   update(state: GameState, hq: Entity | undefined): void {
     const atPort = hq?.kind === "port";
+    if (atPort && !this.atPort) {
+      const activeBase = document.querySelector<HTMLButtonElement>(
+        '.production-group:not([hidden]) > .production-group-toggle[aria-expanded="true"]',
+      );
+      if (activeBase) this.baseTabId = activeBase.id;
+    }
     for (const section of document.querySelectorAll<HTMLElement>(
       ".production-group",
     ))
@@ -76,6 +85,24 @@ export class ProductionPanel {
             "abilities",
             "upgrades",
           ].includes(section.dataset.group ?? ""));
+    if (atPort !== this.atPort) {
+      const grid = $("production-grid");
+      if (atPort) {
+        activateProductionTab(
+          grid,
+          $<HTMLButtonElement>("production-group-toggle-ships"),
+        );
+      } else {
+        const previous = $<HTMLButtonElement>(this.baseTabId);
+        activateProductionTab(
+          grid,
+          previous.closest<HTMLElement>(".production-group")?.hidden
+            ? $<HTMLButtonElement>("production-group-toggle-infantry")
+            : previous,
+        );
+      }
+      this.atPort = atPort;
+    }
     $("production-title").textContent = atPort
       ? "Port production"
       : "Base production";
