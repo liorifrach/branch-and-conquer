@@ -71,6 +71,7 @@ export * from "./rules";
 export { harvestPrice } from "./harvester-price";
 export * from "./airstrikes";
 export * from "./storm";
+export * from "./smoke";
 export * from "./weather";
 export * from "./scan";
 export * from "./base-blast";

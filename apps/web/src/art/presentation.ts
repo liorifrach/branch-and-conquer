@@ -5,6 +5,7 @@ import { drawSoldier } from "./units/soldier";
 import { drawScout } from "./units/scout";
 import { drawAircraft } from "./units/aircraft";
 import { drawUav } from "./units/uav";
+import { drawAttackJeep } from "./units/attack-jeep";
 import { drawTroopTransport } from "./units/troop-transport";
 import { drawHarvester } from "./units/harvester";
 import { drawAntiTankDrone } from "./units/anti-tank-drone";
@@ -30,6 +31,7 @@ import {
 } from "./units/iron-dome";
 import { drawPort } from "./units/port";
 import { drawGunboat } from "./units/gunboat";
+import { drawJetSki, drawWarship } from "./units/naval";
 
 export const IRON_DOME_DISPLAY_SIZE = 64;
 /** Screen pixels from a centered sprite's position to a point in its texture. */
@@ -188,6 +190,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 24,
     hitRadius: 550,
     symbol: "▣",
+  },
+  "attack-jeep": {
+    draw: drawAttackJeep,
+    textureSize: 96,
+    displaySize: 64,
+    selectionRadius: 24,
+    hitRadius: 550,
+    symbol: "▣",
+    tracer: "light",
   },
   artillery: {
     draw: drawArtillery,
@@ -405,6 +416,30 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     displaySize: 92,
     selectionRadius: 36,
     hitRadius: 900,
+    symbol: "≋",
+    tracer: "heavy",
+    damageMarks: true,
+    wreckSmoke: true,
+    sideView: true,
+  },
+  "jet-ski": {
+    draw: drawJetSki,
+    textureSize: 96,
+    displaySize: 74,
+    selectionRadius: 24,
+    hitRadius: 650,
+    symbol: "≋",
+    tracer: "light",
+    damageMarks: true,
+    wreckSmoke: true,
+    sideView: true,
+  },
+  warship: {
+    draw: drawWarship,
+    textureSize: 96,
+    displaySize: 148,
+    selectionRadius: 48,
+    hitRadius: 1200,
     symbol: "≋",
     tracer: "heavy",
     damageMarks: true,

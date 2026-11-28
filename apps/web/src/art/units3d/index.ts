@@ -37,6 +37,10 @@ import grenadier0 from "./grenadier-0.png";
 import grenadier1 from "./grenadier-1.png";
 import gunboat0 from "./gunboat-0.png";
 import gunboat1 from "./gunboat-1.png";
+import jetSki0 from "./jet-ski-0.png";
+import jetSki1 from "./jet-ski-1.png";
+import warship0 from "./warship-0.png";
+import warship1 from "./warship-1.png";
 import port0 from "./port-0.png";
 import port1 from "./port-1.png";
 import shieldedSentinel0 from "./shielded-sentinel-0.png";
@@ -311,6 +315,26 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     displaySize: 144,
     origin: { x: 0.5, y: 0.58 },
     height: 38,
+    silhouette: true,
+  },
+  "jet-ski": {
+    urls: { 0: jetSki0, 1: jetSki1 },
+    frame: 112,
+    directional: true,
+    standing: false,
+    displaySize: 112,
+    origin: { x: 0.5, y: 0.6101 },
+    height: 39,
+    silhouette: true,
+  },
+  warship: {
+    urls: { 0: warship0, 1: warship1 },
+    frame: 192,
+    directional: true,
+    standing: false,
+    displaySize: 192,
+    origin: { x: 0.5, y: 0.5882 },
+    height: 61,
     silhouette: true,
   },
   port: {

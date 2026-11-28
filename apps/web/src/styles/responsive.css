@@ -50,7 +50,7 @@
     height: 20px;
   }
   .production-group-grid {
-    max-height: none;
+    height: 224px;
   }
   .production-button {
     height: 98px;
@@ -139,9 +139,6 @@
     animation: none !important;
   }
 }
-.paused-banner {
-  pointer-events: auto;
-}
 /* Keep the command queue in reach when the roster spans three rows. */
 @media (max-height: 899px) {
   .sidebar {
@@ -209,9 +206,9 @@
     font-size: 9.5px;
   }
   .production-group-grid {
-    max-height: none;
-    gap: 4px;
-    padding: 4px;
+    height: 160px;
+    gap: 3px;
+    padding: 3px;
   }
   .production-button {
     height: 86px;
@@ -234,7 +231,7 @@
   .production-detail {
     margin-top: 3px;
     padding: 2px 5px;
-    min-height: 2.4em;
+    height: 4em;
     font-size: 9px;
     line-height: 1.15;
   }

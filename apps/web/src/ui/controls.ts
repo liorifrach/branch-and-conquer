@@ -46,13 +46,14 @@ import { bindControlHint } from "./control-hint";
 import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
 import { bindStormButton } from "./storm-status";
+import { toggleSmoke } from "../input/smoke";
 import { bindScanButton } from "./scan-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
 import { selectIdleCombatUnits } from "../input/selection";
 import { selectArmyShortcutAllowed } from "../input/action-shortcuts";
 import { bindTunnelControls } from "./tunnel-panel";
 import { bindEventFeed } from "./event-feed-panel";
-import { bindRestartConfirmation } from "./restart-confirmation";
+import { bindRestartConfirmation, disarmRestart } from "./restart-confirmation";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
   trackPointerActivation(document);
@@ -91,6 +92,13 @@ export function bindControls(battle: BattleScene): void {
     battle.restart();
   });
   $("pause").addEventListener("click", togglePause);
+  const pauseBanner = $("paused-banner");
+  $("pause-resume").addEventListener("click", () => {
+    if (!view.paused || pauseBanner.hidden) return;
+    togglePause();
+    pauseBanner.hidden = true;
+    disarmRestart();
+  });
   $("home").addEventListener("click", () => battle.selectHeadquarters());
   $("select-army").addEventListener("click", () => battle.selectArmy());
   $("select-idle-combat").addEventListener("click", () => {
@@ -112,6 +120,7 @@ export function bindControls(battle: BattleScene): void {
   $("dig-trench").addEventListener("click", () => toggleTrench("dig"));
   $("fill-trench").addEventListener("click", () => toggleTrench("fill"));
   $("airstrike").addEventListener("click", () => toggleAirstrike());
+  $("smoke-screen").addEventListener("click", toggleSmoke);
   $("scattered-airstrike").addEventListener("click", () =>
     toggleAirstrike(true),
   );

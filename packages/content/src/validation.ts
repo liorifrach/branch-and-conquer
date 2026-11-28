@@ -116,6 +116,13 @@ export function validateDefinitions(
           !positiveInteger(weapon.range)))
     )
       throw new Error(`Invalid ${kind} weapon`);
+    if (
+      weapon?.burst &&
+      (!positiveInteger(weapon.burst.shots) ||
+        weapon.burst.shots < 2 ||
+        !positiveInteger(weapon.burst.interval))
+    )
+      throw new Error(`Invalid ${kind} weapon burst`);
     if (!(ARMOR_CLASSES as readonly unknown[]).includes(definition.armor))
       throw new Error(`Invalid ${kind}.armor: expected a known armor class`);
     const layers = ["ground", "air"];
@@ -182,6 +189,18 @@ export function validateDefinitions(
         !(definition.targets ?? layers).includes("air"))
     )
       throw new Error(`Invalid ${kind}.reachesHighAltitude`);
+    // Directional armor (#633): whole positive percentages, on a mobile
+    // ground unit, since its chassis heading comes from its movement.
+    if (
+      definition.directionalArmor !== undefined &&
+      (definition.category !== "unit" ||
+        definition.movement === undefined ||
+        definition.layer === "air" ||
+        !positiveInteger(definition.directionalArmor.front) ||
+        !positiveInteger(definition.directionalArmor.side) ||
+        !positiveInteger(definition.directionalArmor.rear))
+    )
+      throw new Error(`Invalid ${kind}.directionalArmor`);
     // The Engineer (#142): only an unarmed unit captures buildings.
     if (
       definition.behavior === "capture" &&
