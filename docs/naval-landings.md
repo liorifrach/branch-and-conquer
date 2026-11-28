@@ -30,6 +30,9 @@ crystals each. The original home deposits and sailing lanes are unchanged.
 Both players can contest the island. The naval opponent uses a Gunboat landing
 party, builds an island Port and worker, and can sail its troops to the enemy
 coast using the same validated commands and observed information.
+Losing the carrier leaves the landed party's Port and worker plan active.
+The opponent reserves credits for an available island purchase it cannot yet
+afford; a blocked site or busy island queue allows fleet recruitment to continue.
 
 This does not change the ground Troop Transport or add garrisoned buildings.
 Gunboat transport, Port Harvester production, island construction and Port
