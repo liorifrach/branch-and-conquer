@@ -399,6 +399,15 @@ export function updateCombatUnit(
   const def = DEFINITIONS[entity.kind];
   const weapon = def.weapon;
   if (!weapon || !entity.weapon) return;
+  if (
+    def.firesWhileMoving &&
+    entity.order.type === "move" &&
+    entity.weapon.nextAttack <= state.tick &&
+    isSetUp(state, entity)
+  ) {
+    const target = nearestEnemy(state, entity, weapon.range);
+    if (target) fireShot(state, entity, target, observer);
+  }
   // Hold Position: stay anchored on this spot. Never chase, never retaliate
   // beyond weapon range, and never abandon post for air threats or ally assist.
   // Healers still treat wounded allies already within heal range.

@@ -78,3 +78,34 @@ it("resumes the burst after saving and reloads after its third shot", () => {
   }
   expect(jeep.weapon).toEqual({ nextAttack: firstShotTick + 6 + 30 });
 });
+
+it.each(["attack-jeep", "soldier"] as const)(
+  "%s keeps the Move destination while only the Jeep fires",
+  (kind) => {
+    const state = exploreAll(createGame());
+    const hq = headquarters(state, 0)!;
+    state.entities = state.entities.filter(
+      (entity) => entity.kind === "headquarters",
+    );
+    const x = Math.floor(hq.x / 1000) + 5;
+    const y = Math.floor(hq.y / 1000);
+    const mover = spawnEntity(state, kind, 0, tileCenter(x, y));
+    const infantry = spawnEntity(state, "soldier", 1, tileCenter(x, y + 1));
+    infantry.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
+    const destination = tileCenter(x + 4, y);
+    const startX = mover.x;
+    expect(
+      submitCommand(state, {
+        type: "move",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [mover.id],
+        destination,
+      }),
+    ).toEqual({ ok: true });
+    for (let tick = 0; tick < 8; tick++) step(state);
+    expect(mover.x).toBeGreaterThan(startX);
+    expect(mover.order).toMatchObject({ type: "move", destination });
+    expect(infantry.health < infantry.maxHealth).toBe(kind === "attack-jeep");
+  },
+);

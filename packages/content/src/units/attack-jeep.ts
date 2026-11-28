@@ -21,4 +21,5 @@ export const attackJeepDefinition: UnitDefinition = {
     burst: { shots: 3, interval: 3 },
   },
   targets: ["ground"],
+  firesWhileMoving: true,
 };

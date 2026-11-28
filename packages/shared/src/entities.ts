@@ -218,6 +218,7 @@ export interface UnitDefinition {
    * it resumes once the threat is gone.
    */
   prioritizesAirThreats?: boolean;
+  firesWhileMoving?: boolean;
   /**
    * When this unit is destroyed it falls for `ticks` and then deals `damage`
    * to every ground entity, of either side, within `tileRadius` tiles.
