@@ -8,14 +8,19 @@ const FADE_IN_MS = 450;
 const FADE_OUT_MS = 650;
 const SAFETY_MS = FADE_IN_MS + FADE_OUT_MS + 200;
 
-type PendingRestart = {
+type FlashRun = {
+  id: number;
   match: GameState;
   restart: () => void;
   restartRan: boolean;
   timers: ReturnType<typeof setTimeout>[];
+  onFadeInEnd: ((event: TransitionEvent) => void) | null;
+  onFadeOutEnd: ((event: TransitionEvent) => void) | null;
+  rafId: number | null;
 };
 
-let pending: PendingRestart | null = null;
+let pending: FlashRun | null = null;
+let nextRunId = 1;
 
 /** True while the pause-menu restart effect is in flight; blocks re-confirm. */
 export function isRestartFlashPending(): boolean {
@@ -27,94 +32,139 @@ export function restartBannerSuppressed(): boolean {
   return pending !== null;
 }
 
-function clearPending(): void {
-  if (!pending) return;
-  for (const timer of pending.timers) clearTimeout(timer);
-  const overlay = $<HTMLElement>("restart-flash");
+function disposeOverlay(overlay: HTMLElement): void {
   overlay.classList.remove("fade-in", "fade-out", "restart-flash-blocking");
   overlay.hidden = true;
+}
+
+function detachListeners(run: FlashRun, overlay: HTMLElement): void {
+  if (run.onFadeInEnd) {
+    overlay.removeEventListener("transitionend", run.onFadeInEnd);
+    run.onFadeInEnd = null;
+  }
+  if (run.onFadeOutEnd) {
+    overlay.removeEventListener("transitionend", run.onFadeOutEnd);
+    run.onFadeOutEnd = null;
+  }
+}
+
+function finishRun(runId: number): void {
+  if (!pending || pending.id !== runId) return;
+  const run = pending;
+  const overlay = $<HTMLElement>("restart-flash");
+  for (const timer of run.timers) clearTimeout(timer);
+  if (run.rafId !== null) cancelAnimationFrame(run.rafId);
+  detachListeners(run, overlay);
+  disposeOverlay(overlay);
   pending = null;
 }
 
-function runRestartOnce(): void {
-  if (!pending || pending.restartRan) return;
+function runRestartOnce(runId: number): void {
+  if (!pending || pending.id !== runId || pending.restartRan) return;
   if (view.state !== pending.match) {
-    clearPending();
+    finishRun(runId);
     return;
   }
   pending.restartRan = true;
   pending.restart();
 }
 
-function beginFadeOut(): void {
+function beginFadeOut(runId: number): void {
+  if (!pending || pending.id !== runId) return;
   const overlay = $<HTMLElement>("restart-flash");
+  const run = pending;
+  detachListeners(run, overlay);
   overlay.classList.remove("fade-in");
   overlay.classList.add("fade-out");
-  const endTimer = setTimeout(() => clearPending(), FADE_OUT_MS);
-  pending?.timers.push(endTimer);
+
+  const onFadeOutEnd = (event: TransitionEvent) => {
+    if (event.target !== overlay || event.propertyName !== "opacity") return;
+    if (!pending || pending.id !== runId) return;
+    finishRun(runId);
+  };
+  run.onFadeOutEnd = onFadeOutEnd;
+  overlay.addEventListener("transitionend", onFadeOutEnd);
+
+  const endTimer = setTimeout(() => finishRun(runId), FADE_OUT_MS);
+  run.timers.push(endTimer);
 }
 
 /**
- * Brief full-screen white flash, then runs `restart` at most once. Skipped when
- * the player prefers reduced motion. Pause-menu restart only.
+ * Brief full-screen white flash, then runs `restart` at most once. Pause-menu
+ * restart only (#714).
  */
 export function playRestartFlash(restart: () => void): void {
   if (pending) return;
 
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const reducedMotion = window.matchMedia(
+    "(prefers-reduced-motion: reduce)",
+  ).matches;
+
+  if (reducedMotion) {
+    sound("restart-blast");
     restart();
     return;
   }
 
   const match = view.state;
   const overlay = $<HTMLElement>("restart-flash");
+  const runId = nextRunId++;
   pending = {
+    id: runId,
     match,
     restart,
     restartRan: false,
     timers: [],
+    onFadeInEnd: null,
+    onFadeOutEnd: null,
+    rafId: null,
   };
 
   sound("restart-blast");
   overlay.hidden = false;
-  overlay.classList.remove("fade-out");
-  overlay.classList.remove("fade-in");
+  overlay.classList.remove("fade-out", "fade-in");
   overlay.classList.add("restart-flash-blocking");
 
-  const onFadeInEnd = (event: TransitionEvent) => {
-    if (event.target !== overlay || event.propertyName !== "opacity") return;
-    overlay.removeEventListener("transitionend", onFadeInEnd);
-    runRestartOnce();
-    beginFadeOut();
-  };
-
-  const onFadeOutEnd = (event: TransitionEvent) => {
-    if (event.target !== overlay || event.propertyName !== "opacity") return;
-    overlay.removeEventListener("transitionend", onFadeOutEnd);
-    clearPending();
-  };
-
   const peakTimer = setTimeout(() => {
-    overlay.removeEventListener("transitionend", onFadeInEnd);
-    runRestartOnce();
-    if (pending) beginFadeOut();
+    if (!pending || pending.id !== runId) return;
+    const overlayPeak = $<HTMLElement>("restart-flash");
+    if (pending.onFadeInEnd) {
+      overlayPeak.removeEventListener("transitionend", pending.onFadeInEnd);
+      pending.onFadeInEnd = null;
+    }
+    runRestartOnce(runId);
+    beginFadeOut(runId);
   }, FADE_IN_MS);
   pending.timers.push(peakTimer);
 
   const safetyTimer = setTimeout(() => {
-    runRestartOnce();
-    clearPending();
+    if (!pending || pending.id !== runId) return;
+    runRestartOnce(runId);
+    finishRun(runId);
   }, SAFETY_MS);
   pending.timers.push(safetyTimer);
 
-  requestAnimationFrame(() => {
+  pending.rafId = requestAnimationFrame(() => {
+    if (!pending || pending.id !== runId) return;
     overlay.classList.add("fade-in");
+    const onFadeInEnd = (event: TransitionEvent) => {
+      if (event.target !== overlay || event.propertyName !== "opacity") return;
+      if (!pending || pending.id !== runId) return;
+      if (pending.onFadeInEnd) {
+        overlay.removeEventListener("transitionend", pending.onFadeInEnd);
+        pending.onFadeInEnd = null;
+      }
+      runRestartOnce(runId);
+      beginFadeOut(runId);
+    };
+    pending.onFadeInEnd = onFadeInEnd;
     overlay.addEventListener("transitionend", onFadeInEnd);
-    overlay.addEventListener("transitionend", onFadeOutEnd);
   });
 }
 
 /** Test-only cleanup. */
 export function resetRestartFlashForTests(): void {
-  clearPending();
+  if (!pending) return;
+  finishRun(pending.id);
+  nextRunId = 1;
 }
