@@ -27,6 +27,7 @@ import {
   airstrikeDuration,
   HARVESTER_PRICE_STEP,
   STORM_CHARGE_TICKS,
+  SMOKE_SCREEN_COOLDOWN_TICKS,
   STORM_WARNING_TICKS,
   crystalCreditValue,
   isBattlefieldId,
@@ -184,6 +185,18 @@ function restoreCapabilities(entity: Entity, map: GameState["map"]): void {
   )
     throw new Error(
       `Invalid weapon state for entity ${entity.id} (${entity.kind}): unexpected weapon or invalid reload tick`,
+    );
+
+  const burstShotsFired = entity.weapon?.burstShotsFired;
+  if (
+    burstShotsFired !== undefined &&
+    (!definition.weapon?.burst ||
+      !Number.isSafeInteger(burstShotsFired) ||
+      burstShotsFired < 1 ||
+      burstShotsFired >= definition.weapon.burst.shots)
+  )
+    throw new Error(
+      `Invalid burst state for entity ${entity.id} (${entity.kind})`,
     );
 
   delete stored.path;
@@ -373,6 +386,33 @@ export function restore(snapshot: string): GameState {
     )
   )
     throw new Error("Invalid pending storms");
+  // Snapshots made before Smoke Screens (#630) have no list.
+  if (!Object.hasOwn(state, "smokeScreens")) state.smokeScreens = [];
+  if (
+    !Array.isArray(state.smokeScreens) ||
+    !state.smokeScreens.every(
+      (s) =>
+        s &&
+        (s.owner === 0 || s.owner === 1) &&
+        Number.isSafeInteger(s.tileX) &&
+        s.tileX >= 0 &&
+        s.tileX < state.map.width &&
+        Number.isSafeInteger(s.tileY) &&
+        s.tileY >= 0 &&
+        s.tileY < state.map.height &&
+        Number.isSafeInteger(s.startTick) &&
+        // Laid by a command, so never before the match began.
+        s.startTick >= 0 &&
+        s.startTick <= state.tick &&
+        // An entry whose cooldown ends on this tick leaves at its start.
+        s.startTick + SMOKE_SCREEN_COOLDOWN_TICKS >= state.tick,
+    ) ||
+    // One per side at most: its cooldown outlasts its cloud.
+    [0, 1].some(
+      (owner) => state.smokeScreens.filter((s) => s.owner === owner).length > 1,
+    )
+  )
+    throw new Error("Invalid smoke screens");
   for (const strike of state.airstrikes) {
     if (
       strike?.targets !== undefined &&
@@ -549,6 +589,15 @@ export function restore(snapshot: string): GameState {
     // Only values the ability can produce: no cloak longer than one use, no
     // gathering past the payout, nothing on a kind that cannot hide.
     if (!camouflageStateValid(state, entity))
+      throw new Error("Unsupported or invalid snapshot");
+    // A chassis heading (#633) only on a unit with directional armor, as a
+    // finite angle; older snapshots take the unit's facing.
+    if (DEFINITIONS[entity.kind].directionalArmor) {
+      if (!Object.hasOwn(entity, "hullFacing"))
+        entity.hullFacing = entity.facing;
+      else if (!Number.isFinite(entity.hullFacing))
+        throw new Error("Unsupported or invalid snapshot");
+    } else if (Object.hasOwn(entity, "hullFacing"))
       throw new Error("Unsupported or invalid snapshot");
     // A UAV's flight state (#589), and nothing of the kind on other units.
     if (!uavStateValid(state, entity))

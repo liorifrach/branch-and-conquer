@@ -1,3 +1,4 @@
+import { broadside } from "./broadside";
 import { describe, expect, it } from "vitest";
 import type { Entity, EntityKind, GameState, PlayerId } from "@bac/shared";
 import { TILE } from "@bac/shared";
@@ -47,7 +48,14 @@ function spawnNear(
   dx: number,
   dy = 0,
 ): Entity {
-  return spawnEntity(state, kind, owner, { x: from.x + dx, y: from.y + dy });
+  const unit = spawnEntity(state, kind, owner, {
+    x: from.x + dx,
+    y: from.y + dy,
+  });
+  // A Tank stands square on its side to `from` (#633), so a rocket from
+  // there deals its ordinary damage.
+  broadside(unit, from);
+  return unit;
 }
 
 function order(
@@ -344,6 +352,8 @@ describe("RPG soldier", () => {
       "heavy-harvester": { auto: true, ordered: true },
       bulldozer: { auto: true, ordered: true },
       gunboat: { auto: true, ordered: true },
+      "jet-ski": { auto: true, ordered: true },
+      warship: { auto: true, ordered: true },
       refinery: { auto: false, ordered: true },
       "observation-tower": { auto: false, ordered: true },
       "crystal-extractor": { auto: false, ordered: true },
@@ -360,11 +370,13 @@ describe("RPG soldier", () => {
       medic: { auto: false, ordered: false },
       grenadier: { auto: false, ordered: false },
       "machine-gunner": { auto: false, ordered: false },
+      engineer: { auto: false, ordered: false },
       "rpg-soldier": { auto: false, ordered: false },
       aircraft: { auto: false, ordered: false },
       "anti-tank-drone": { auto: false, ordered: false },
       uav: { auto: false, ordered: false },
       "troop-transport": { auto: true, ordered: true },
+      "attack-jeep": { auto: true, ordered: true },
     };
     expect(Object.keys(TABLE).sort()).toEqual(
       (Object.keys(DEFINITIONS) as EntityKind[]).sort(),

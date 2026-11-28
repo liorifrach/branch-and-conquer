@@ -24,15 +24,19 @@ export type EntityKind =
   | "flak-truck"
   | "port"
   | "gunboat"
+  | "jet-ski"
+  | "warship"
   | "machine-gunner"
   | "iron-dome"
   | "refinery"
   | "storm-beacon"
   | "uav"
   | "troop-transport"
+  | "attack-jeep"
   | "attack-dog"
   | "observation-tower"
-  | "crystal-extractor";
+  | "crystal-extractor"
+  | "engineer";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind =
@@ -93,6 +97,7 @@ export interface WeaponCapability {
   damage: number;
   range: number;
   cooldown: number;
+  burst?: { shots: number; interval: number };
 }
 
 export interface UnitDefinition {
@@ -113,7 +118,8 @@ export interface UnitDefinition {
     | "clear"
     | "intercept"
     | "transport"
-    | "extract";
+    | "extract"
+    | "capture";
   health: number;
   cost: number;
   buildTicks: number;
@@ -178,11 +184,10 @@ export interface UnitDefinition {
    */
   evadesAirstrikes?: boolean;
   /**
-   * Shoots drones down although its weapon class is not one that tracks
-   * them (`DRONE_INTERCEPT_WEAPONS`, rifles): set for an anti-air defense
-   * such as the Iron Dome (#474), whose cannon class only sets its damage
-   * against armor. It applies to every drone that the shared `interceptor()`
-   * checks: strike drones and recon drones (#406).
+   * Overrides weapon-class eligibility for strike and recon interception.
+   * Unspecified uses DRONE_INTERCEPT_WEAPONS (rifles); true opts in (Iron
+   * Dome), false opts out (Attack Dog's bite). Surface-layer, combat/defense,
+   * weapon readiness and range checks still apply.
    */
   interceptsDrones?: boolean;
   /**
@@ -213,6 +218,7 @@ export interface UnitDefinition {
    * it resumes once the threat is gone.
    */
   prioritizesAirThreats?: boolean;
+  firesWhileMoving?: boolean;
   /**
    * When this unit is destroyed it falls for `ticks` and then deals `damage`
    * to every ground entity, of either side, within `tileRadius` tiles.
@@ -231,6 +237,12 @@ export interface UnitDefinition {
   setupTicks?: number;
   /** Armor class that scales incoming shots. */
   armor: ArmorClass;
+  /**
+   * Directional armor (#633): percentages of a direct shot's damage taken
+   * from the front, the sides and the rear of the unit's chassis, applied
+   * with the weapon-versus-armor percentage and rounded once.
+   */
+  directionalArmor?: { front: number; side: number; rear: number };
 }
 
 export interface QueuedOrder {
@@ -243,6 +255,7 @@ export type Order =
   | { type: "hold-position" }
   | { type: "enter-garrison"; garrisonId: number }
   | { type: "attack-garrison"; garrisonId: number }
+  | { type: "capture"; buildingId: number }
   | { type: "enter-tunnel"; entranceId: number }
   | { type: "board-transport"; transportId: number }
   | { type: "move" | "attack-move"; destination: Point }
@@ -328,7 +341,7 @@ export interface Entity extends Point {
   };
   passageMove?: PassageMove;
   movement?: { path: Point[]; pathGoal: string; blockedTicks: number };
-  weapon?: { nextAttack: number };
+  weapon?: { nextAttack: number; burstShotsFired?: number };
   /**
    * Re-plans around units within the crowd settling distance of the current
    * move or attack-move order's destination that brought the unit no closer
@@ -342,6 +355,12 @@ export interface Entity extends Point {
    */
   movedAt?: number;
   facing: number;
+  /**
+   * The chassis heading of a unit with directional armor (#633), separate
+   * from `facing`, which also turns to aim: only its own movement sets it,
+   * the direction of its last step. Absent for other kinds.
+   */
+  hullFacing?: number;
   cargo: number;
   /**
    * Credit value of currently carried crystals (#300), accumulated at harvest

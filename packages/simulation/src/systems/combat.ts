@@ -1,3 +1,4 @@
+import { smokeBlocks } from "./smoke";
 import type { DamageObserver } from "../entities";
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import { applyDamage, escortTarget } from "../entities";
@@ -111,6 +112,8 @@ function autoAcquirable(state: GameState, entity: Entity, e: Entity): boolean {
     !protectedTunnel(state, e) &&
     canTarget(entity, e) &&
     canObserve(state, entity.owner, e) &&
+    // Smoke (#630): never across a cloud's edge.
+    !smokeBlocks(state, entity, e) &&
     // A ground unit shoots a flyer that comes into weapon range but never
     // picks one it cannot already hit: it would have to leave its post or
     // route to chase something faster that ignores the terrain. Leaving the
@@ -182,6 +185,12 @@ export function fireShot(
   const weapon = def.weapon;
   const weaponState = attacker.weapon;
   if (!weapon || !weaponState) return;
+  if (
+    weapon.burst &&
+    (!spotted(state, attacker.owner, target) ||
+      smokeBlocks(state, attacker, target))
+  )
+    return;
   const shield = target.shield;
   // Firing gives a camouflaged unit away (#321).
   reveal(attacker);
@@ -204,7 +213,7 @@ export function fireShot(
         state,
         attacker,
         target,
-        shotDamage(state, attacker, target),
+        shotDamage(state, attacker, target, true),
       ),
       observer,
     );
@@ -212,7 +221,14 @@ export function fireShot(
   pinOnHit(state, attacker, target);
   target.lastAttackerId = attacker.id;
   target.lastAttackedTick = state.tick;
-  weaponState.nextAttack = state.tick + weapon.cooldown;
+  const shotsFired = (weaponState.burstShotsFired ?? 0) + 1;
+  if (weapon.burst && shotsFired < weapon.burst.shots) {
+    weaponState.burstShotsFired = shotsFired;
+    weaponState.nextAttack = state.tick + weapon.burst.interval;
+  } else {
+    delete weaponState.burstShotsFired;
+    weaponState.nextAttack = state.tick + weapon.cooldown;
+  }
   event(state, "shot", attacker, target, {
     shooterKind: attacker.kind,
     targetId: target.id,
@@ -290,9 +306,12 @@ function engage(
     // but holds fire until its side currently sees the target.
     // A weapon that needs setting up keeps its order but holds fire until
     // the unit has stood still long enough (see `isSetUp`).
+    // Across a smoke edge (#630) it keeps its order but holds fire until
+    // both are on the same side of it.
     const clear =
       (!def.needsSpotter || spotted(state, entity.owner, target)) &&
-      isSetUp(state, entity);
+      isSetUp(state, entity) &&
+      !smokeBlocks(state, entity, target);
     if (clear && reload.nextAttack <= state.tick) {
       fireShot(state, entity, target, observer);
       releaseHealPulse(state, entity);
@@ -380,6 +399,15 @@ export function updateCombatUnit(
   const def = DEFINITIONS[entity.kind];
   const weapon = def.weapon;
   if (!weapon || !entity.weapon) return;
+  if (
+    def.firesWhileMoving &&
+    entity.order.type === "move" &&
+    entity.weapon.nextAttack <= state.tick &&
+    isSetUp(state, entity)
+  ) {
+    const target = nearestEnemy(state, entity, weapon.range);
+    if (target) fireShot(state, entity, target, observer);
+  }
   // Hold Position: stay anchored on this spot. Never chase, never retaliate
   // beyond weapon range, and never abandon post for air threats or ally assist.
   // Healers still treat wounded allies already within heal range.

@@ -40,6 +40,7 @@ import {
 } from "./selection";
 import { toggleSelectedUnit } from "./selection-toggle";
 import { issueGroundOrder } from "./ground-order";
+import { engineersToCapture } from "./capture";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
 import {
@@ -62,6 +63,7 @@ import {
 } from "./action-shortcuts";
 import { produceFromShortcut, resetProductionBatch } from "./production";
 import { cancelStorm, handleStormClick, targetingStorm } from "./storm";
+import { cancelSmoke, handleSmokeClick, targetingSmoke } from "./smoke";
 import { useCamouflage } from "../ui/camouflage-button";
 import { handleCableCarClick } from "./cable-car";
 import {
@@ -285,6 +287,11 @@ export class BattlefieldInput {
       if (targetingStorm()) {
         cancelStorm();
         view.message = "Storm cancelled.";
+        return;
+      }
+      if (targetingSmoke()) {
+        cancelSmoke();
+        view.message = "Smoke Screen cancelled.";
         return;
       }
       if (targetingTrench() !== undefined) {
@@ -611,6 +618,7 @@ export class BattlefieldInput {
       handlePlacementClick(start.button, Boolean(this.box), destination) ||
       handleTrenchClick(start.button, Boolean(this.box), destination) ||
       handleAirstrikeClick(start.button, Boolean(this.box), destination) ||
+      handleSmokeClick(start.button, Boolean(this.box), destination) ||
       handleDroneClick(start.button, Boolean(this.box), destination) ||
       handleCategoryRallyClick(start.button, Boolean(this.box), destination) ||
       handleReconClick(start.button, Boolean(this.box), destination) ||
@@ -718,6 +726,20 @@ export class BattlefieldInput {
       if (issueGroundOrder(destination, p.event.shiftKey))
         this.marker = { x: world.x, y: world.y, tick: view.state.tick };
       return;
+    }
+    // Right click on an enemy building sends the selected Engineers to
+    // capture it (#142); armed units still attack it below.
+    const engineers =
+      start.button === 2 && !view.attackMode && !p.event.shiftKey
+        ? engineersToCapture(units, target, 0)
+        : [];
+    if (engineers.length && target) {
+      issue({
+        type: "capture",
+        entityIds: engineers.map((e) => e.id),
+        buildingId: target.id,
+      });
+      if (!soldiers.length) return;
     }
     const plan = planEnemyClick(soldiers, target, 0);
     if (
