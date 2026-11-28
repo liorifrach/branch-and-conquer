@@ -8,18 +8,27 @@ import { enterTargeting, registerTargeting } from "./targeting";
  * it off.
  */
 let active = false;
+const exitListeners = new Set<() => void>();
+
+/** Let the input controller end gestures that belong to Pan mode on any exit. */
+export function onPanModeExit(listener: () => void): () => void {
+  exitListeners.add(listener);
+  return () => exitListeners.delete(listener);
+}
 
 export const panModeActive = (): boolean => active;
 
 export function exitPanMode(): void {
+  if (!active) return;
   active = false;
+  for (const listener of exitListeners) listener();
 }
 registerTargeting("pan", exitPanMode);
 
 /** Turns Pan mode on or off; returns whether it is now on. */
 export function togglePanMode(): boolean {
   if (active) {
-    active = false;
+    exitPanMode();
     return false;
   }
   enterTargeting("pan");

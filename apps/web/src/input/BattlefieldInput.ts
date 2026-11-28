@@ -51,7 +51,7 @@ import {
 } from "./ambush";
 import { handlePatrolClick } from "./patrol";
 import { applyWheel } from "../camera/wheel-zoom";
-import { exitPanMode, panModeActive } from "./pan-mode";
+import { exitPanMode, onPanModeExit, panModeActive } from "./pan-mode";
 import {
   goToHeadquarters,
   jumpToGroup,
@@ -124,7 +124,12 @@ export class BattlefieldInput {
    * button for trackpads (#557). `buttons` is the held-button mask that
    * keeps it going.
    */
-  private middlePan: { x: number; y: number; buttons: number } | null = null;
+  private middlePan: {
+    x: number;
+    y: number;
+    buttons: number;
+    source: "middle" | "alt" | "pan-mode";
+  } | null = null;
   private readonly placementMatrix =
     new Phaser.GameObjects.Components.TransformMatrix();
   /**
@@ -148,6 +153,10 @@ export class BattlefieldInput {
     this.bind();
   }
   private bind(): void {
+    const removePanExit = onPanModeExit(() => {
+      if (this.middlePan?.source === "pan-mode") this.stopMiddlePan();
+      else this.syncPanCursor();
+    });
     const trackPointer = (event: PointerEvent) => {
       this.pointerClient = { x: event.clientX, y: event.clientY };
     };
@@ -186,6 +195,7 @@ export class BattlefieldInput {
     this.scene.game.canvas.addEventListener("pointerleave", endPan);
     this.scene.game.canvas.addEventListener("pointercancel", endPan);
     this.scene.events.once("shutdown", () => {
+      removePanExit();
       this.stopMiddlePan();
       window.removeEventListener("pointerdown", interruptClick, true);
       window.removeEventListener("mousedown", blockMiddleAutoscroll);
@@ -374,6 +384,7 @@ export class BattlefieldInput {
           x: p.x,
           y: p.y,
           buttons: altDrag || panDrag ? 1 : 4,
+          source: panDrag ? "pan-mode" : altDrag ? "alt" : "middle",
         };
         this.scene.game.canvas.style.cursor = "grabbing";
         return;

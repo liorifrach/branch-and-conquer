@@ -222,6 +222,45 @@ test("Escape during an active held Pan-mode drag stops panning, clears grabbing,
     .toBeGreaterThan(beforeCmds);
 });
 
+test("Attack move ends a held Pan-mode drag without losing selection (#679)", async ({
+  page,
+}) => {
+  const sentinel = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
+  await page.mouse.click(sentinel.x, sentinel.y);
+  await expect.poll(async () => (await snapshot(page)).selected).toEqual([3]);
+  const pan = page.getByRole("button", { name: "Pan mode", exact: true });
+  await pan.click();
+  const { x, y } = await centre(page);
+  await page.mouse.move(x, y);
+  await page.mouse.down({ button: "left" });
+  await page.mouse.move(x - 60, y, { steps: 4 });
+  await expect(page.locator("#game canvas")).toHaveCSS("cursor", "grabbing");
+  await page.keyboard.press("e");
+  await expect(pan).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("#attack-move")).toHaveClass(/active/);
+  await expect(page.locator("#game canvas")).not.toHaveCSS(
+    "cursor",
+    "grabbing",
+  );
+  await expect(page.locator("#game canvas")).not.toHaveCSS("cursor", "grab");
+  expect((await snapshot(page)).selected).toEqual([3]);
+  const stopped = await hqOnScreen(page);
+  await page.mouse.move(x - 150, y, { steps: 4 });
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 150)));
+  expect(await hqOnScreen(page)).toEqual(stopped);
+  await page.mouse.up({ button: "left" });
+  await page.mouse.click(x - 170, y - 50);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const { state } = window.__BAC__!.snapshot();
+        return state.entities.find((unit) => unit.id === 3)?.order.type;
+      }),
+    )
+    .toBe("attack-move");
+  await expect(page.locator("#attack-move")).not.toHaveClass(/active/);
+});
+
 test("a pan ends when the pointer leaves the battlefield, and a plain drag still box-selects", async ({
   page,
 }) => {
