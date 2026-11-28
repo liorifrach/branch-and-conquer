@@ -287,9 +287,6 @@
   letter-spacing: 0;
   text-transform: none;
 }
-.paused-banner .pause-resume:disabled {
-  opacity: 1;
-}
 .pause-shortcut {
   margin: 12px 0 20px;
   color: #a8b996;

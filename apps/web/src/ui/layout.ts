@@ -65,7 +65,7 @@ export function mountLayout(root: HTMLElement): void {
       ${replayBar()}
       <section id="paused-banner" class="paused-banner" aria-labelledby="pause-title" hidden>
         <h2 id="pause-title">Match paused</h2>
-        <button id="pause-resume" class="primary-button pause-resume" type="button" disabled>Resume match</button>
+        <button id="pause-resume" class="primary-button pause-resume" type="button" aria-labelledby="pause-title pause-resume">Resume match</button>
         <p class="pause-shortcut">Press <kbd>Space</kbd> to resume</p>
         <div class="pause-actions">
           <button id="pause-settings" class="pause-card" type="button">Settings</button>
