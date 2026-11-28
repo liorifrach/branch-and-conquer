@@ -582,7 +582,6 @@ export const PORTRAIT_KINDS: readonly EntityKind[] = [
   "sniper-tower",
   "medic",
   "bulldozer",
-  "pontoon-bridgelayer",
   "rpg-soldier",
   "grenadier",
   "port",
