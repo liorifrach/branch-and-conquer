@@ -15,8 +15,8 @@ export function autoTargetable(
   const rule = TARGET_RULES[attacker];
   return (
     !rule ||
-    ((rule.acceptsKind?.(target) ?? true) &&
-      rule.automatic.includes(targetClass(target)))
+    (rule.automatic.includes(targetClass(target)) &&
+      (rule.acceptsKind?.(target) ?? true))
   );
 }
 
@@ -28,8 +28,8 @@ export function orderTargetCheck(
   const rule = TARGET_RULES[attacker];
   if (
     !rule ||
-    ((rule.acceptsKind?.(target) ?? true) &&
-      rule.ordered.includes(targetClass(target)))
+    (rule.ordered.includes(targetClass(target)) &&
+      (rule.acceptsKind?.(target) ?? true))
   )
     return { ok: true };
   return { ok: false, reason: rule.reason };
