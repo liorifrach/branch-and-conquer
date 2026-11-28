@@ -13,6 +13,11 @@ test("confirms replacing a different match and saves a continued match directly"
     name: /Continue saved match/,
   });
   const dialog = page.getByRole("dialog", { name: "Replace saved match?" });
+  const pickFirstSlot = () =>
+    page
+      .getByRole("dialog", { name: "Choose a save slot" })
+      .getByRole("button", { name: /^Slot 1/ })
+      .click();
   const slot = () =>
     page.evaluate(() => localStorage.getItem("bac-saved-game"));
 
@@ -26,6 +31,7 @@ test("confirms replacing a different match and saves a continued match directly"
   await start.click();
   await pause.click();
   await save.click();
+  await pickFirstSlot();
   await expect(dialog).toBeVisible();
   const cancel = dialog.getByRole("button", { name: "Cancel" });
   await expect(cancel).toBeFocused();
@@ -38,12 +44,14 @@ test("confirms replacing a different match and saves a continued match directly"
   expect(await slot()).toBe(original);
 
   await save.click();
+  await pickFirstSlot();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(page.locator("#paused-banner")).toBeVisible();
   expect(await slot()).toBe(original);
 
   await save.click();
+  await pickFirstSlot();
   await dialog.getByRole("button", { name: "Replace and leave" }).click();
   await expect(continueMatch).toBeVisible();
   expect(await slot()).not.toBe(original);
