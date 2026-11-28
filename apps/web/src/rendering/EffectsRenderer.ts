@@ -1,3 +1,4 @@
+import { DEFINITIONS, FLAME_HALF_ANGLE } from "@bac/content";
 import type Phaser from "phaser";
 import { HIDDEN_SOURCE } from "@bac/simulation";
 import type { EntityKind, GameState } from "@bac/shared";
@@ -262,6 +263,28 @@ export class EffectsRenderer {
               4,
               reduced,
             );
+          }
+        } else if (
+          !hiddenTarget &&
+          (shooter ?? event.hit?.shooterKind) === "flame-trooper"
+        ) {
+          if (age < SHOT_LIFETIME) {
+            const fade = 1 - age / SHOT_LIFETIME;
+            const reach = DEFINITIONS["flame-trooper"].weapon!.range * scale;
+            const originX = event.from.x * scale;
+            const originY = event.from.y * scale - shooterLift;
+            g.fillStyle(0xff7d2d, 0.65 * fade);
+            g.beginPath();
+            g.moveTo(originX, originY);
+            g.arc(
+              originX,
+              originY,
+              reach,
+              aim - FLAME_HALF_ANGLE,
+              aim + FLAME_HALF_ANGLE,
+            );
+            g.closePath();
+            g.fillPath();
           }
         } else if (hiddenTarget) {
           // Target in unexplored shroud: show brief muzzle flash at `from` only (no false impact).

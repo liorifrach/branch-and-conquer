@@ -1,3 +1,4 @@
+import { drawFlameTrooper } from "./units/flame-trooper";
 import type { EntityKind } from "@bac/shared";
 import { drawTunnelEntrance } from "./units/tunnel-entrance";
 import { drawShieldedSentinel } from "./units/shielded-sentinel";
@@ -239,6 +240,14 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     hitRadius: 500,
     symbol: "➶",
     tracer: "rocket",
+  },
+  "flame-trooper": {
+    draw: drawFlameTrooper,
+    textureSize: 64,
+    displaySize: 48,
+    selectionRadius: 19,
+    hitRadius: 500,
+    symbol: "♨",
   },
   grenadier: {
     // Drawn from its baked sheet (units3d); this flat figure is only the

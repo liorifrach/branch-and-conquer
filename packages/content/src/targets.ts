@@ -1,5 +1,6 @@
 import type { EntityKind } from "@bac/shared";
 import { DEFINITIONS } from "./units";
+import { isInfantry } from "./units/anti-tank-drone";
 
 /** What kind of target an entity is, for weapons that only hit some kinds. */
 export type TargetClass = "infantry" | "vehicle" | "building" | "air";
@@ -38,10 +39,17 @@ export interface TargetRule {
   automatic: readonly TargetClass[];
   ordered: readonly TargetClass[];
   reason: string;
+  acceptsKind?: (kind: EntityKind) => boolean;
 }
 
 /** Kinds whose weapons are restricted. Every other weapon hits any enemy. */
 export const TARGET_RULES: Partial<Record<EntityKind, TargetRule>> = {
+  "flame-trooper": {
+    automatic: ["infantry"],
+    ordered: ["infantry"],
+    acceptsKind: isInfantry,
+    reason: "Flame Troopers can only attack ground infantry.",
+  },
   "rpg-soldier": {
     automatic: ["vehicle"],
     ordered: ["vehicle", "building"],

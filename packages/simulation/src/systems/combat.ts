@@ -3,7 +3,12 @@ import type { DamageObserver } from "../entities";
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import { applyDamage, escortTarget } from "../entities";
 import { pinOnHit } from "./pin";
-import { DEFINITIONS, RETALIATION_TICKS, SPLASH } from "@bac/content";
+import {
+  DEFINITIONS,
+  FLAME_HALF_ANGLE,
+  RETALIATION_TICKS,
+  SPLASH,
+} from "@bac/content";
 import { distance } from "../geometry";
 import { event } from "../events";
 import { advanceMoveOrder, setOrder } from "../orders";
@@ -185,6 +190,18 @@ export function fireShot(
   const weapon = def.weapon;
   const weaponState = attacker.weapon;
   if (!weapon || !weaponState) return;
+  if (
+    attacker.kind === "flame-trooper" &&
+    (attacker.order.type === "move" ||
+      !isSetUp(state, attacker) ||
+      !autoAcquirable(state, attacker, target) ||
+      !inRange(
+        attacker,
+        target,
+        effectiveAttackRange(state, attacker, target, weapon.range),
+      ))
+  )
+    return;
   const shield = target.shield;
   // Firing gives a camouflaged unit away (#321).
   reveal(attacker);
@@ -211,6 +228,36 @@ export function fireShot(
       ),
       observer,
     );
+  if (attacker.kind === "flame-trooper") {
+    const aim = Math.atan2(target.y - attacker.y, target.x - attacker.x);
+    for (const victim of state.entities) {
+      if (
+        victim.id === target.id ||
+        !inRange(
+          attacker,
+          victim,
+          effectiveAttackRange(state, attacker, victim, weapon.range),
+        ) ||
+        !autoAcquirable(state, attacker, victim)
+      )
+        continue;
+      const angle = Math.atan2(victim.y - attacker.y, victim.x - attacker.x);
+      if (Math.cos(angle - aim) < Math.cos(FLAME_HALF_ANGLE) - Number.EPSILON)
+        continue;
+      applyDamage(
+        victim,
+        effectiveAttackDamage(
+          state,
+          attacker,
+          victim,
+          shotDamage(state, attacker, victim, true),
+        ),
+        observer,
+      );
+      victim.lastAttackerId = attacker.id;
+      victim.lastAttackedTick = state.tick;
+    }
+  }
   // An Attack Dog's bite also pins the infantry it hits (#423).
   pinOnHit(state, attacker, target);
   target.lastAttackerId = attacker.id;

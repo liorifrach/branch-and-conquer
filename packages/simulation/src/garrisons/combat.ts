@@ -27,6 +27,7 @@ import { weaponSplash } from "./weapon-splash";
 export function canAttackGarrison(unit: Entity): boolean {
   const def = DEFINITIONS[unit.kind];
   return (
+    unit.kind !== "flame-trooper" &&
     !unit.tunnel &&
     unit.weapon !== undefined &&
     def.weapon !== undefined &&

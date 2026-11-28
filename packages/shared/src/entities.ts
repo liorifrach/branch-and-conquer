@@ -21,6 +21,7 @@ export type EntityKind =
   | "bulldozer"
   | "rpg-soldier"
   | "grenadier"
+  | "flame-trooper"
   | "flak-truck"
   | "port"
   | "gunboat"
