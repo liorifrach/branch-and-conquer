@@ -18,6 +18,7 @@ export const VEHICLE_KINDS: ReadonlySet<EntityKind> = new Set<EntityKind>([
   "heavy-harvester",
   "bulldozer",
   "troop-transport",
+  "attack-jeep",
   "gunboat",
   "jet-ski",
   "warship",
@@ -46,6 +47,11 @@ export const TARGET_RULES: Partial<Record<EntityKind, TargetRule>> = {
     automatic: ["vehicle"],
     ordered: ["vehicle", "building"],
     reason: "RPG soldiers can only attack vehicles and buildings.",
+  },
+  "attack-jeep": {
+    automatic: ["infantry"],
+    ordered: ["infantry"],
+    reason: "Attack Jeeps can only fire at ground infantry.",
   },
   // The Attack Dog (#423) bites infantry only.
   "attack-dog": {

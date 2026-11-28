@@ -32,6 +32,7 @@ export type EntityKind =
   | "storm-beacon"
   | "uav"
   | "troop-transport"
+  | "attack-jeep"
   | "attack-dog"
   | "observation-tower"
   | "crystal-extractor"
