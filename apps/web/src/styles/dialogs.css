@@ -879,3 +879,14 @@ dialog .section-heading h2 {
 .result-actions .result-menu {
   clip-path: none;
 }
+
+.save-slot-options {
+  display: grid;
+  gap: 8px;
+}
+
+.save-slot-options button {
+  gap: 8px;
+  text-align: left;
+  white-space: normal;
+}

@@ -1,4 +1,4 @@
-import { replaceSaveDialog } from "./saved-game-ui";
+import { replaceSaveDialog, saveSlotsDialog } from "./saved-game-ui";
 import { ambushButtons } from "./ambush-panel";
 import { helpDialog } from "./help-dialog";
 import { MINE_COST, TRENCH_COST } from "@bac/content";
@@ -115,6 +115,7 @@ export function mountLayout(root: HTMLElement): void {
   ${resultScreen()}
   ${helpDialog()}
   ${settingsDialog()}
+  ${saveSlotsDialog()}
   ${replaceSaveDialog()}
   ${almanacDialog()}
   ${laboratoryDialog()}
