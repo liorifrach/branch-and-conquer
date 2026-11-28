@@ -68,7 +68,9 @@ export function canStand(
 ): boolean {
   const { width, height, terrain } = state.map;
   if (x < 0 || y < 0 || x >= width || y >= height) return false;
-  const pontoon = activePontoonAt(state, x, y);
+  const pontoon = state.pontoons?.length
+    ? activePontoonAt(state, x, y)
+    : undefined;
   if (pontoon) {
     if (domain === "water") return false;
     return !structureAt(state, x, y) && !garrisonAt(state, x, y);

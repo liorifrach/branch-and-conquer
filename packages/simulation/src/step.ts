@@ -84,7 +84,7 @@ export function step(
   resolveStorms(state, observer);
   resolveWrecks(state, observer);
   if (state.tunnels.length) maintainTunnels(state);
-  maintainPontoons(state);
+  if (state.pontoons?.length) maintainPontoons(state);
   resolveCableCar(state);
   resolveSupplyDrops(state);
   updateCamouflage(state);

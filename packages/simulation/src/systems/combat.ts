@@ -515,9 +515,14 @@ export function updateCombatUnit(
   ) {
     const shell = nearestEnemyGarrison(state, entity, weapon.range);
     if (shell && attackGarrison(state, entity, shell, observer)) return;
-    const pontoonTarget = nearestEnemyPontoon(state, entity, weapon.range);
-    if (pontoonTarget && attackPontoon(state, entity, pontoonTarget, observer))
-      return;
+    if (state.pontoons?.length) {
+      const pontoonTarget = nearestEnemyPontoon(state, entity, weapon.range);
+      if (
+        pontoonTarget &&
+        attackPontoon(state, entity, pontoonTarget, observer)
+      )
+        return;
+    }
   }
   const approach = target && engage(state, entity, target, observer);
   if (target && approach === "unreachable") {
