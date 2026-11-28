@@ -213,6 +213,10 @@ export function validateDefinitions(
     if (
       definition.transport !== undefined &&
       (definition.category !== "unit" ||
+        (definition.behavior !== "transport" &&
+          !(
+            definition.behavior === "combat" && definition.domain === "water"
+          )) ||
         (weapon !== undefined &&
           !(
             definition.behavior === "combat" && definition.domain === "water"
