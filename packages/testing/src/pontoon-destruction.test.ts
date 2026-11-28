@@ -13,6 +13,7 @@ import {
   step,
   submitCommand,
 } from "@bac/simulation";
+import { damagePontoon } from "../../simulation/src/systems/pontoons";
 
 function setupRiverWithPontoon() {
   const state = createGame(66);
@@ -68,6 +69,22 @@ describe("Pontoon destruction, naval counterplay, and collapse casualties (#684)
     expect(canStand(state, "water", 18, 18)).toBe(true);
     expect(state.events.some((e) => e.type === "pontoon-destroyed")).toBe(true);
     expect(boat.health).toBeGreaterThan(0);
+  });
+
+  it("sinks a shielded occupant while leaving bank survivors intact", () => {
+    const state = setupRiverWithPontoon();
+    const shielded = spawnEntity(
+      state,
+      "shielded-sentinel",
+      0,
+      tileCenter(19, 18),
+    );
+    const onBank = spawnEntity(state, "soldier", 0, tileCenter(20, 18));
+    shielded.shield = 100;
+    damagePontoon(state, state.pontoons![0]!, PONTOON_HEALTH);
+    expect(state.pontoons).toHaveLength(0);
+    expect(shielded.health).toBeLessThanOrEqual(0);
+    expect(onBank.health).toBeGreaterThan(0);
   });
 
   it("damages and destroys pontoons caught in an airstrike", () => {

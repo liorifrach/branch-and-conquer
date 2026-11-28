@@ -461,7 +461,7 @@ export function damagePontoon(
     if (
       pontoon.tiles.some((pt) => pt.tileX === t.tileX && pt.tileY === t.tileY)
     ) {
-      applyDamage(unit, unit.health, observer);
+      applyDamage(unit, unit.health + unit.shield, observer);
     }
   }
   state.pontoons = (state.pontoons ?? []).filter((p) => p.id !== pontoon.id);
