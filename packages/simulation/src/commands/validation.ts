@@ -23,7 +23,7 @@ import {
   isHarvester,
   isUnitKind,
   canMove,
-  producerKindOf,
+  producerSupports,
 } from "@bac/content";
 import { validateClearRally, validateRally } from "./rally";
 import { isProducer, queuedUnits } from "./producers";
@@ -310,7 +310,7 @@ export function validateCommand(
         ok: false,
         reason: "This unit is unavailable in Naval Warfare.",
       };
-    if (producerKindOf(c.kind) !== hq.kind)
+    if (!producerSupports(c.kind, hq.kind, state.mode))
       return {
         ok: false,
         reason:
