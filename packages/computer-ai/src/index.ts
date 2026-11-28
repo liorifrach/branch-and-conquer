@@ -32,6 +32,7 @@ import {
   planAirDefense,
 } from "./anti-air";
 import { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
+import { FIRST_PRESSURE, firstPressureTick } from "./first-pressure";
 import { reconCommands } from "./recon-route";
 import { DIFFICULTY_PROFILES } from "./profiles";
 import { planHeadquartersProduction } from "./production";
@@ -39,6 +40,7 @@ import { findHomeThreat, planHardCombatOrders } from "./raids";
 import { assessEnemyTurtle } from "./siege";
 import { planBuildingRepairs, planTurretBuild } from "./turrets";
 import { planMines } from "./mines";
+import { planCamouflageGathering, planCamouflageSpending } from "./camouflage";
 import { tunnelAssault } from "./tunnel-routes";
 
 export { droneTarget, FIRST_DRONE_TICK } from "./drone-target";
@@ -50,10 +52,14 @@ export {
   reconRoute,
 } from "./recon-route";
 import { supplyDropCommands } from "./supply-drops";
+import { withGarrisonPlan } from "./garrisons";
 import { navyPlan } from "./navy";
 import { frontierPlan } from "./frontier";
+import { planWatchtower } from "./watchtower";
+import { planExtractor } from "./extractor";
 import {
   planDefense,
+  desiredDogCount,
   desiredTankCount,
   enemyCombatants,
   scoutedApproach,
@@ -93,7 +99,16 @@ export {
   observedAirThreats,
   planAirDefense,
 } from "./anti-air";
+export { desiredDogCount } from "./adaptation";
+export { WATCHTOWER_FROM_TICK, planWatchtower } from "./watchtower";
+export { EXTRACTOR_FROM_TICK, planExtractor } from "./extractor";
 export { chooseNextUnit, planHeadquartersProduction } from "./production";
+export {
+  FIRST_PRESSURE,
+  firstPressureOffset,
+  firstPressureTick,
+  FIRST_PRESSURE_OFFSETS,
+} from "./first-pressure";
 export { chooseRaidTarget, findHomeThreat, isHomeReady } from "./raids";
 export {
   assessEnemyTurtle,
@@ -107,6 +122,15 @@ export {
 } from "./turrets";
 export { firingPosition, shipOrders } from "./navy";
 export {
+  CAMOUFLAGE_APPROACH,
+  CAMOUFLAGE_HOME_TILES,
+  CAMOUFLAGE_TARGET_STOCK,
+  MIN_FIGHTERS_FOR_CAMOUFLAGE,
+  camouflageSpot,
+  planCamouflageGathering,
+  planCamouflageSpending,
+} from "./camouflage";
+export {
   MINE_RING_TILES,
   MINE_SPACING_TILES,
   mineSites,
@@ -114,8 +138,6 @@ export {
   type MinePlan,
 } from "./mines";
 import { desiredHelicopterCount, enemyFlyers, helicopterCommands } from "./air";
-
-const FIRST_PRESSURE = 1000;
 
 /**
  * The opposing start: the map is point-symmetric, so it mirrors this
@@ -252,6 +274,9 @@ function normalCommands(
   const needFlak = flaks < desiredFlakCount(fighters.length, airThreats.length);
   const tanks =
     fighters.filter((e) => e.kind === "tank").length + queued("tank");
+  const dogs =
+    fighters.filter((e) => e.kind === "attack-dog").length +
+    queued("attack-dog");
   // Once the economy runs, every fourth fighter is a tank; the opponent
   // saves credits for it instead of buying Sentinels in the meantime. Two
   // harvesters' income barely covers nonstop Sentinel production, so
@@ -278,7 +303,10 @@ function normalCommands(
               ? "tank"
               : wantsHelicopter
                 ? "aircraft"
-                : "soldier";
+                : // Dogs (#423) take some of the Sentinels' places.
+                  dogs < desiredDogCount(fighters.length, enemies)
+                  ? "attack-dog"
+                  : "soldier";
   // While it saves for a port or its first ship, ground units wait (a
   // Harvester or urgent anti-air Flak Truck never does); a helicopter is an HQ
   // unit, so it waits too.
@@ -309,6 +337,33 @@ function normalCommands(
       fighters.length,
       portFirst,
       remainingCredits,
+    ),
+  );
+  // One Observation Tower (#351) toward the enemy once the economy runs,
+  // never alongside another construction ordered this tick or a Port.
+  result.push(
+    ...planWatchtower(
+      seen,
+      playerId,
+      hq,
+      enemy,
+      harvesters.length,
+      fighters.length,
+      remainingCredits,
+      portFirst || result.some((c) => c.type === "build"),
+    ),
+  );
+  // One Crystal Extractor (#350) once the economy runs, never alongside
+  // another construction ordered this tick or a Port being saved for.
+  result.push(
+    ...planExtractor(
+      seen,
+      playerId,
+      hq,
+      harvesters.length,
+      fighters.length,
+      remainingCredits,
+      portFirst || result.some((c) => c.type === "build"),
     ),
   );
   const groundEnemies = enemies.filter((e) => !isAirborne(e));
@@ -346,7 +401,7 @@ function normalCommands(
     scout &&
     enemyBase &&
     fighters.length >= 5 &&
-    state.tick >= FIRST_PRESSURE &&
+    state.tick >= firstPressureTick(state, playerId, FIRST_PRESSURE) &&
     state.tick < FIRST_WAVE_TICK &&
     state.tick % 200 === 0
       ? findEarlyApproach(
@@ -469,7 +524,10 @@ export class SkirmishOpponent implements OpponentStrategy {
     // After an enemy blast, fighters go home until the next attack wave.
     result.push(...regroupAfterBlast(seen, playerId));
     if (difficulty === "normal")
-      return [...result, ...normalCommands(state, seen, playerId, hq)];
+      return withGarrisonPlan(seen, playerId, [
+        ...result,
+        ...normalCommands(state, seen, playerId, hq),
+      ]);
 
     const enemyHq = headquarters(seen, other(playerId));
     const enemy: Point = enemyHq ?? mirroredStart(seen, hq);
@@ -533,9 +591,16 @@ export class SkirmishOpponent implements OpponentStrategy {
     if (turretPlan.command) result.push(turretPlan.command);
     surplus = turretPlan.creditsLeft;
 
+    // Moving the first pressure also sets the phase of the later waves; only
+    // this first tick is seeded, no other Hard decision consults the seed.
+    const firstPressure = firstPressureTick(
+      state,
+      playerId,
+      profile.firstAttackTick,
+    );
     const attackTick =
-      seen.tick >= profile.firstAttackTick &&
-      (seen.tick - profile.firstAttackTick) % profile.attackIntervalTicks === 0;
+      seen.tick >= firstPressure &&
+      (seen.tick - firstPressure) % profile.attackIntervalTicks === 0;
 
     const combatPlan = planHardCombatOrders(
       seen,
@@ -599,6 +664,30 @@ export class SkirmishOpponent implements OpponentStrategy {
     // Anything that spends after the mines sees what they left.
     surplus = minePlan.creditsLeft;
 
+    // Camouflage (#600): a charge for attackers about to meet the enemy,
+    // and one idle Sentinel that no command so far this decision has
+    // ordered gathering more, so the gatherer never gets competing orders.
+    if (profile.useCamouflage) {
+      result.push(
+        ...planCamouflageSpending(seen, playerId, hq, fighters, threat, result),
+      );
+      const ordered = new Set(busy);
+      for (const command of result)
+        if ("entityIds" in command)
+          for (const id of command.entityIds) ordered.add(id);
+        else if (command.type === "place-mine") ordered.add(command.sentinelId);
+      result.push(
+        ...planCamouflageGathering(
+          seen,
+          playerId,
+          hq,
+          fighters,
+          ordered,
+          Boolean(threat),
+        ),
+      );
+    }
+
     const spreadHarvesters =
       profile.targetHarvesters > 2 || profile.antiTurtleHarvesters > 2;
     const assignedPerDeposit = new Map<number, number>();
@@ -644,10 +733,11 @@ export class SkirmishOpponent implements OpponentStrategy {
     }
     result.push(...droneCommands(seen, playerId, hq, base));
     result.push(...reconCommands(seen, playerId, hq, enemy, base, result));
-    return result;
+    return withGarrisonPlan(seen, playerId, result);
   }
 }
 export { SurvivalOpponent } from "./survival";
+export { LaboratoryPolicy, playLaboratory } from "./laboratory";
 export * from "./tutorial";
 export { NavalOpponent } from "./naval";
 export * from "./air";

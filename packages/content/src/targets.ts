@@ -1,5 +1,6 @@
 import type { EntityKind } from "@bac/shared";
 import { DEFINITIONS } from "./units";
+import { isInfantry } from "./units/anti-tank-drone";
 
 /** What kind of target an entity is, for weapons that only hit some kinds. */
 export type TargetClass = "infantry" | "vehicle" | "building" | "air";
@@ -18,7 +19,10 @@ export const VEHICLE_KINDS: ReadonlySet<EntityKind> = new Set<EntityKind>([
   "heavy-harvester",
   "bulldozer",
   "troop-transport",
+  "attack-jeep",
   "gunboat",
+  "jet-ski",
+  "warship",
 ]);
 
 export function targetClass(kind: EntityKind): TargetClass {
@@ -36,6 +40,7 @@ export interface TargetRule {
   automatic: readonly TargetClass[];
   ordered: readonly TargetClass[];
   reason: string;
+  acceptsKind?: (kind: EntityKind) => boolean;
 }
 
 /** Kinds whose weapons are restricted. Every other weapon hits any enemy. */
@@ -44,6 +49,18 @@ export const TARGET_RULES: Partial<Record<EntityKind, TargetRule>> = {
     automatic: ["vehicle"],
     ordered: ["vehicle", "building"],
     reason: "RPG soldiers can only attack vehicles and buildings.",
+  },
+  "attack-jeep": {
+    automatic: ["infantry"],
+    ordered: ["infantry"],
+    acceptsKind: isInfantry,
+    reason: "Attack Jeeps can only fire at ground infantry.",
+  },
+  // The Attack Dog (#423) bites infantry only.
+  "attack-dog": {
+    automatic: ["infantry"],
+    ordered: ["infantry"],
+    reason: "Attack Dogs can only bite infantry.",
   },
   // The UAV (#589) never picks a target by itself: it fires only where its
   // player orders, so its 15 munitions are spent on the player's choices.

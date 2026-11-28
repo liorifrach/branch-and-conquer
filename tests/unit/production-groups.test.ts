@@ -7,6 +7,7 @@ import {
 
 test("classifies every trainable unit into Infantry, Vehicles & Siege, or Support & Economy", () => {
   expect(productionGroupOf("soldier")).toBe("infantry");
+  expect(productionGroupOf("rpg-soldier")).toBe("infantry");
   expect(productionGroupOf("shielded-sentinel")).toBe("infantry");
   expect(productionGroupOf("anti-tank-drone")).toBe("vehicles");
   expect(productionGroupOf("tank")).toBe("vehicles");
@@ -66,7 +67,11 @@ test("groups all UNIT_KINDS without loss; the headquarters list opens only the S
   expect(expanded).toHaveLength(1);
   expect(expanded[0]!.id).toBe("infantry");
   expect(expanded[0]!.kinds).toContain("soldier");
-  expect(groups.find((g) => g.id === "ships")!.kinds).toEqual(["gunboat"]);
+  expect(groups.find((g) => g.id === "ships")!.kinds).toEqual([
+    "gunboat",
+    "jet-ski",
+    "warship",
+  ]);
 });
 
 test("omits empty categories when given a subset of units", () => {
