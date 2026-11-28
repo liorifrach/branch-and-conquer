@@ -97,6 +97,7 @@ export interface WeaponCapability {
   damage: number;
   range: number;
   cooldown: number;
+  burst?: { shots: number; interval: number };
 }
 
 export interface UnitDefinition {
@@ -339,7 +340,7 @@ export interface Entity extends Point {
   };
   passageMove?: PassageMove;
   movement?: { path: Point[]; pathGoal: string; blockedTicks: number };
-  weapon?: { nextAttack: number };
+  weapon?: { nextAttack: number; burstShotsFired?: number };
   /**
    * Re-plans around units within the crowd settling distance of the current
    * move or attack-move order's destination that brought the unit no closer

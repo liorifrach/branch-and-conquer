@@ -13,6 +13,12 @@ export const attackJeepDefinition: UnitDefinition = {
   vision: 4500,
   shield: 0,
   armor: "light",
-  weapon: { class: "rifle", damage: 8, range: 2500, cooldown: 30 },
+  weapon: {
+    class: "rifle",
+    damage: 8,
+    range: 2500,
+    cooldown: 30,
+    burst: { shots: 3, interval: 3 },
+  },
   targets: ["ground"],
 };

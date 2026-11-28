@@ -1,6 +1,15 @@
 import { expect, it } from "vitest";
 import { DEFINITIONS, tileCenter } from "@bac/content";
-import { createGame, headquarters, step, submitCommand } from "@bac/simulation";
+import {
+  createGame,
+  headquarters,
+  step,
+  submitCommand,
+  spawnEntity,
+  restore,
+  serialize,
+  hashState,
+} from "@bac/simulation";
 import { productionGroupOf } from "../../../apps/web/src/ui/production-groups";
 import { exploreAll } from "./explore";
 
@@ -45,4 +54,27 @@ it("produces a selectable ground vehicle and follows a normal move order", () =>
   ).toEqual({ ok: true });
   for (let tick = 0; tick < 30; tick++) step(state);
   expect({ x: jeep.x, y: jeep.y }).not.toEqual(start);
+});
+
+it("resumes the burst after saving and reloads after its third shot", () => {
+  const state = exploreAll(createGame());
+  const hq = headquarters(state, 0)!;
+  state.entities = state.entities.filter(
+    (entity) => entity.kind === "headquarters",
+  );
+  const x = Math.floor(hq.x / 1000) + 5;
+  const y = Math.floor(hq.y / 1000);
+  const jeep = spawnEntity(state, "attack-jeep", 0, tileCenter(x, y));
+  const infantry = spawnEntity(state, "soldier", 1, tileCenter(x + 1, y));
+  infantry.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
+  step(state);
+  expect(jeep.weapon?.burstShotsFired).toBe(1);
+  const firstShotTick = jeep.weapon!.nextAttack - 3;
+  const restored = restore(serialize(state));
+  for (let index = 0; index < 7; index++) {
+    step(state);
+    step(restored);
+    expect(hashState(restored)).toBe(hashState(state));
+  }
+  expect(jeep.weapon).toEqual({ nextAttack: firstShotTick + 6 + 30 });
 });
