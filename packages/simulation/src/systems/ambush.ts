@@ -22,6 +22,7 @@ import { event } from "../events";
 export function canAmbush(entity: Entity): boolean {
   return (
     entity.health > 0 &&
+    entity.kind !== "cryo-trooper" &&
     !entity.tunnel &&
     entity.movement !== undefined &&
     entity.weapon !== undefined &&
