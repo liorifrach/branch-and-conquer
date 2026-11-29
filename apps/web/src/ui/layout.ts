@@ -88,6 +88,17 @@ export function mountLayout(root: HTMLElement): void {
           <button id="pause-save" class="pause-card" type="button" title="Save this match and return to the main menu">Save and leave</button>
           <button id="pause-menu" class="pause-card" type="button">Main menu</button>
         </div>
+        <div class="pause-restart-followup" aria-live="polite">
+          <button
+            id="restart-nuke"
+            class="pause-card pause-restart-nuke"
+            type="button"
+            hidden
+            title="Nuclear restart (one click while restart is armed; skirmish only)"
+          >
+            Restart Nuke
+          </button>
+        </div>
         <span id="restart-note" class="restart-note" role="status" aria-live="polite"></span>
       </section>
     </section>
@@ -133,5 +144,19 @@ export function mountLayout(root: HTMLElement): void {
   ${deleteSaveDialog()}
   ${almanacDialog()}
   ${laboratoryDialog()}
+  <div id="restart-flash" class="restart-flash restart-flash--hidden" aria-hidden="true"></div>
+  <div id="restart-nuke-layer" class="restart-nuke-layer restart-nuke--hidden" aria-hidden="true">
+    <div id="restart-nuke-warhead" class="restart-nuke-warhead" hidden aria-hidden="true">
+      <img
+        class="restart-nuke-sprite"
+        src="/restart-nuke.png"
+        width="96"
+        height="120"
+        alt=""
+        draggable="false"
+      />
+    </div>
+    <div id="restart-nuke-flash" class="restart-nuke-flash"></div>
+  </div>
 `;
 }

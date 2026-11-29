@@ -1,6 +1,7 @@
 import type { GameState } from "@bac/shared";
 import { view } from "../game/session";
 import { $ } from "./dom";
+import { isRestartEffectPending } from "./restart-effects";
 
 /**
  * The pause banner's Restart skirmish asks for a second, deliberate
@@ -25,22 +26,37 @@ let armedFor: { state: GameState; tick: number } | null = null;
 let swallowingEscape = false;
 
 const button = () => $<HTMLButtonElement>("restart-match");
+const nukeButton = () => $<HTMLButtonElement>("restart-nuke");
+
+function skirmishRestart(): boolean {
+  return (view.state.mode ?? "skirmish") === "skirmish";
+}
+
+export function syncRestartNukeButton(): void {
+  nukeButton().hidden =
+    !stillArmed() || !skirmishRestart() || isRestartEffectPending();
+}
 
 function arm(): void {
+  if (isRestartEffectPending()) return;
   armedFor = { state: view.state, tick: view.state.tick };
   button().textContent = ARMED_LABEL;
   button().classList.add("armed");
   $("restart-note").textContent = NOTE;
+  syncRestartNukeButton();
 }
 
 /** Puts the button back to its first step. Safe to call at any time. */
 export function disarmRestart(): void {
   button().textContent =
     view.state.mode === "naval" ? "Restart Naval Warfare" : LABEL;
-  if (!armedFor) return;
-  armedFor = null;
-  button().classList.remove("armed");
-  $("restart-note").textContent = "";
+  const wasArmed = armedFor !== null;
+  if (wasArmed) {
+    armedFor = null;
+    button().classList.remove("armed");
+    $("restart-note").textContent = "";
+  }
+  syncRestartNukeButton();
 }
 
 /**
@@ -67,6 +83,7 @@ export function bindRestartConfirmation(restart: () => void): void {
     }
     // The second click of a double-click is part of the first gesture.
     if (event.detail > 1) return;
+    if (isRestartEffectPending()) return;
     disarmRestart();
     restart();
   });
@@ -83,12 +100,18 @@ export function bindRestartConfirmation(restart: () => void): void {
     disarmRestart();
     if (view.started && view.state.outcome === "playing") view.paused = false;
   });
-  control.addEventListener("focusout", disarmRestart);
+  const pauseRestartCluster = (target: EventTarget | null): boolean =>
+    target instanceof Node &&
+    (control.contains(target) || nukeButton().contains(target));
+
+  control.addEventListener("focusout", (event) => {
+    if (pauseRestartCluster(event.relatedTarget)) return;
+    disarmRestart();
+  });
   document.addEventListener(
     "pointerdown",
     (event) => {
-      if (event.target instanceof Node && control.contains(event.target))
-        return;
+      if (pauseRestartCluster(event.target)) return;
       disarmRestart();
     },
     true,
@@ -120,4 +143,15 @@ export function bindRestartConfirmation(restart: () => void): void {
     },
     true,
   );
+}
+
+/** Skirmish-only alternate restart while the ordinary control is armed. */
+export function bindRestartNuke(onNuke: () => void): void {
+  const control = nukeButton();
+  control.addEventListener("click", (event) => {
+    if (event.detail > 1) return;
+    if (!stillArmed() || !skirmishRestart() || isRestartEffectPending()) return;
+    disarmRestart();
+    onNuke();
+  });
 }

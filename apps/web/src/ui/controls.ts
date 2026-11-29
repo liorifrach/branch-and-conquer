@@ -54,7 +54,13 @@ import { selectIdleCombatUnits } from "../input/selection";
 import { selectArmyShortcutAllowed } from "../input/action-shortcuts";
 import { bindTunnelControls } from "./tunnel-panel";
 import { bindEventFeed } from "./event-feed-panel";
-import { bindRestartConfirmation, disarmRestart } from "./restart-confirmation";
+import {
+  bindRestartConfirmation,
+  bindRestartNuke,
+  disarmRestart,
+} from "./restart-confirmation";
+import { playRestartFlash } from "./restart-flash";
+import { playRestartNuke } from "./restart-nuke";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
   trackPointerActivation(document);
@@ -86,11 +92,16 @@ export function bindControls(battle: BattleScene): void {
     $("result-screen").hidden = true;
     battle.restart();
   });
-  bindRestartConfirmation(() => {
-    // Hide the banner now, like Start and Play again hide their screens, so a
-    // second key press cannot reach its still-focused button.
+  const hidePauseBanner = () => {
     $("paused-banner").hidden = true;
-    battle.restart();
+  };
+  bindRestartConfirmation(() => {
+    hidePauseBanner();
+    playRestartFlash(() => battle.restart());
+  });
+  bindRestartNuke(() => {
+    hidePauseBanner();
+    playRestartNuke(() => battle.restart());
   });
   $("pause").addEventListener("click", togglePause);
   const pauseBanner = $("paused-banner");
