@@ -1,6 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { GameView } from "../../apps/web/src/game/session";
 import { SCAN_TICKS } from "../../packages/content/src";
+import {
+  MIN_SIDEBAR_WIDTH,
+  SIDEBAR_WIDTH_KEY,
+} from "../../apps/web/src/ui/sidebar-width";
 
 type Change = "explore" | "damage" | "destroy";
 
@@ -229,4 +233,40 @@ test("after a map scan ends the HQ stays shown as last seen, fitting the header 
   await advance(1);
   await expect(value).toHaveText("2,400 / 2,400 · last seen");
   await expect(meter).toHaveAttribute("aria-valuenow", "2400");
+});
+
+test("the last-seen value still fits with the Command panel at its narrowest (#765, #188)", async ({
+  page,
+}) => {
+  await page.addInitScript(([key, width]) => localStorage.setItem(key, width), [
+    SIDEBAR_WIDTH_KEY,
+    String(MIN_SIDEBAR_WIDTH),
+  ] as const);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  expect(
+    await page
+      .locator(".sidebar")
+      .evaluate((e) => Math.round(e.getBoundingClientRect().width)),
+  ).toBe(MIN_SIDEBAR_WIDTH);
+
+  await page.evaluate(async (ticks) => {
+    const viewPath = "/src/game/session.ts";
+    const { view }: { view: GameView } = await import(
+      /* @vite-ignore */ viewPath
+    );
+    view.state.players[0].scanUntil = view.state.tick + ticks;
+  }, SCAN_TICKS);
+  await page.evaluate(() => window.__BAC__!.advance(1));
+  await expect(page.locator("#enemy-hq-value")).toHaveText("2,400 / 2,400");
+  await page.evaluate((ticks) => window.__BAC__!.advance(ticks), SCAN_TICKS);
+  await expect(page.locator("#enemy-hq-value")).toHaveText(
+    "2,400 / 2,400 · last seen",
+  );
+  await expectHeaderFits(page);
+  await page
+    .locator(".sidebar")
+    .screenshot({ path: test.info().outputPath("last-seen-narrowest.png") });
 });
