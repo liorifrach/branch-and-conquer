@@ -57,6 +57,7 @@ import { navyPlan } from "./navy";
 import { frontierPlan } from "./frontier";
 import { planWatchtower } from "./watchtower";
 import { planExtractor } from "./extractor";
+import { planDepotVisits, planRepairDepot } from "./repair-depot";
 import {
   planDefense,
   desiredDogCount,
@@ -102,6 +103,14 @@ export {
 export { desiredDogCount } from "./adaptation";
 export { WATCHTOWER_FROM_TICK, planWatchtower } from "./watchtower";
 export { EXTRACTOR_FROM_TICK, planExtractor } from "./extractor";
+export {
+  DEPOT_CALM_TICKS,
+  DEPOT_DANGER_RADIUS,
+  DEPOT_HEALTH_SHARE,
+  REPAIR_DEPOT_FROM_TICK,
+  planDepotVisits,
+  planRepairDepot,
+} from "./repair-depot";
 export { chooseNextUnit, planHeadquartersProduction } from "./production";
 export {
   FIRST_PRESSURE,
@@ -144,6 +153,39 @@ import { desiredHelicopterCount, enemyFlyers, helicopterCommands } from "./air";
  * player's headquarters. Like a human player, the opponent knows the map's
  * layout but not what stands on unexplored ground.
  */
+/**
+ * Adds the Repair Depot plans (#747) after every other plan of this decision,
+ * at every difficulty: one depot once the army has vehicles, then damaged
+ * vehicles sent there between fights. Last, so a vehicle it picks is not
+ * sent elsewhere by an earlier order in the same tick.
+ */
+function withRepairDepotPlan(
+  seen: Readonly<GameState>,
+  playerId: PlayerId,
+  hq: Entity,
+  commands: GameCommand[],
+): GameCommand[] {
+  const enemy = headquarters(seen, other(playerId)) ?? mirroredStart(seen, hq);
+  const credits =
+    availableCredits(seen, playerId) -
+    commands.reduce(
+      (spent, command) => spent + commandCost(seen, command, playerId),
+      0,
+    );
+  return [
+    ...commands,
+    ...planRepairDepot(
+      seen,
+      playerId,
+      hq,
+      enemy,
+      credits,
+      commands.some((c) => c.type === "build"),
+    ),
+    ...planDepotVisits(seen, playerId, hq),
+  ];
+}
+
 function mirroredStart(state: Readonly<GameState>, hq: Point): Point {
   return {
     x: state.map.width * TILE - hq.x,
@@ -524,10 +566,14 @@ export class SkirmishOpponent implements OpponentStrategy {
     // After an enemy blast, fighters go home until the next attack wave.
     result.push(...regroupAfterBlast(seen, playerId));
     if (difficulty === "normal")
-      return withGarrisonPlan(seen, playerId, [
-        ...result,
-        ...normalCommands(state, seen, playerId, hq),
-      ]);
+      return withGarrisonPlan(
+        seen,
+        playerId,
+        withRepairDepotPlan(seen, playerId, hq, [
+          ...result,
+          ...normalCommands(state, seen, playerId, hq),
+        ]),
+      );
 
     const enemyHq = headquarters(seen, other(playerId));
     const enemy: Point = enemyHq ?? mirroredStart(seen, hq);
@@ -733,7 +779,11 @@ export class SkirmishOpponent implements OpponentStrategy {
     }
     result.push(...droneCommands(seen, playerId, hq, base));
     result.push(...reconCommands(seen, playerId, hq, enemy, base, result));
-    return withGarrisonPlan(seen, playerId, result);
+    return withGarrisonPlan(
+      seen,
+      playerId,
+      withRepairDepotPlan(seen, playerId, hq, result),
+    );
   }
 }
 export { SurvivalOpponent } from "./survival";
