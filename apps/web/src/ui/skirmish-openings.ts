@@ -56,13 +56,34 @@ export function bindSkirmishOpenings(): void {
   const name = $("opening-summary-name");
   const roster = $("opening-summary-roster");
   const credits = $("opening-summary-credits");
-  fieldset.addEventListener("keydown", (event) => event.stopPropagation());
-  fieldset.addEventListener("change", () => {
-    const kind = chosenOpening();
+  let displayed = chosenOpening();
+  const showDetails = (kind: OpeningKind) => {
+    if (displayed === kind) return;
+    displayed = kind;
     name.textContent = OPENINGS[kind].name;
     roster.textContent = openingRoster(kind);
     credits.textContent = creditsRemaining(kind);
+  };
+  const showSelected = () => showDetails(chosenOpening());
+
+  for (const card of fieldset.querySelectorAll<HTMLLabelElement>(
+    ".opening-card",
+  )) {
+    const kind = card.control?.getAttribute("value");
+    if (!isOpeningKind(kind)) continue;
+    card.addEventListener("pointerenter", (event) => {
+      if (event.pointerType !== "touch") showDetails(kind);
+    });
+    card.addEventListener("pointerleave", showSelected);
+  }
+
+  // Keyboard navigation takes precedence over a stationary mouse preview.
+  $("start-screen").addEventListener("focusin", showSelected);
+  fieldset.addEventListener("keydown", (event) => {
+    showSelected();
+    event.stopPropagation();
   });
+  fieldset.addEventListener("change", showSelected);
 }
 
 export function chosenOpening(): OpeningKind {

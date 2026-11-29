@@ -38,6 +38,45 @@ async function recordCategory(page: import("@playwright/test").Page) {
   });
 }
 
+test("opening preview follows the pointer and restores the keyboard selection", async ({
+  page,
+}) => {
+  await page.goto("/?seed=2026");
+  const standard = page.getByRole("radio", { name: /^Standard/ });
+  const economy = page.getByRole("radio", { name: /^Economy/ });
+  const armored = page.getByRole("radio", { name: /^Armored Defense/ });
+  const summary = page.locator(".opening-summary");
+  const start = page.getByRole("button", { name: "Start skirmish" });
+  await expect(start).toBeEnabled();
+  const startBounds = await start.boundingBox();
+
+  await standard.focus();
+  await page.getByText("Start with a Tank", { exact: true }).hover();
+  await expect(summary).toContainText("1 Harvester · 1 Sentinel · 1 Tank");
+  await expect(summary).toContainText("240 credits left");
+  await expect(standard).toBeChecked();
+  await expect(armored).not.toBeChecked();
+
+  await start.hover();
+  await expect(summary).toContainText("360 credits left");
+  await page.getByText("Start with a Tank", { exact: true }).hover();
+  await expect(summary).toContainText("240 credits left");
+  await page.keyboard.press("ArrowRight");
+  await expect(economy).toBeChecked();
+  await expect(economy).toBeFocused();
+  await expect(summary).toContainText("2 Harvesters · 1 Sentinel");
+  await expect(summary).toContainText("320 credits left");
+
+  for (let remaining = 12; remaining > 0; remaining--) {
+    await page.keyboard.press("Tab");
+    if (await start.evaluate((button) => button === document.activeElement))
+      break;
+  }
+  await expect(start).toBeFocused();
+  await expect(summary).toContainText("320 credits left");
+  expect(await start.boundingBox()).toEqual(startBounds);
+});
+
 test("native Economy selection, symmetric deployment, restart and result replay", async ({
   page,
 }, info) => {
