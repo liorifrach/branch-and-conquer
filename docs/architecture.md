@@ -443,7 +443,7 @@ Fortification research costs 300 credits and takes 600 ticks. A living headquart
 
 ## Iron Curtain (#810)
 
-The headquarters' `iron-curtain` command follows the Smoke Screen's (#630) shape: an own living headquarters, an explored tile, 600 credits held back while queued, and one public `state.ironCurtains` entry per side that stays for the 3-minute cooldown. Casting flags every own surface entity whose centre is within 2.5 tiles with `ironCurtain`; the flag follows it and is lifted at the end of the curtain's tenth second (`endIronCurtains`, last in `step`), so a snapshot never holds a stale flag. Later arrivals are not covered.
+The headquarters' `iron-curtain` command follows the Smoke Screen's (#630) shape: an own living headquarters, an explored tile, 600 credits held back while queued, and one public `state.ironCurtains` entry per side that stays for the 3-minute cooldown. Casting flags every own surface entity whose centre is within 3 tiles with `ironCurtain`; the flag follows it and is lifted at the end of the curtain's tenth second (`endIronCurtains`, last in `step`), so a snapshot never holds a stale flag. Later arrivals are not covered.
 
 `applyDamage` returns early for a flagged entity, so every source that uses it (shots, splash, airstrikes, mines, storms, drones, wrecks, burns) hits harmlessly; a mine is still spent and a hit still reveals camouflage. `ignite` and crushing skip flagged units. The remaining direct health paths cannot meet one: boarding a transport, strongpoint or cable car drops the flag. A tunnel entrance still falls with its collapsed network, Base Blast still costs its headquarters health, and an Attack Dog's pin or a Cryo Trooper's freeze still holds: none of these is damage.
 

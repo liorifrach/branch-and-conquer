@@ -13,6 +13,7 @@ import {
 } from "../rendering/smoke-screens";
 import { drawnIronCurtainAim } from "../rendering/iron-curtain";
 import {
+  drawnIronCurtainPreview,
   drawnIronCurtains,
   type DrawnIronCurtain,
 } from "../rendering/iron-curtain-tint";
@@ -53,6 +54,8 @@ declare global {
       smokeScreens: () => DrawnSmokeScreen[];
       /** Entities drawn glowing under an Iron Curtain in the last frame (#810). */
       ironCurtains: () => DrawnIronCurtain[];
+      /** Own entities the Iron Curtain's aim drew pink last frame (#810). */
+      ironCurtainPreview: () => number[];
       /** The tile the Iron Curtain's aiming preview circled last frame. */
       ironCurtainAim: () => { tileX: number; tileY: number } | undefined;
       /** The Observation Tower reveal ring the last preview frame drew (#351). */
@@ -119,6 +122,7 @@ export function installObservations(battle: BattleScene): void {
     hulls: () => drawnHulls().map((hull) => ({ ...hull })),
     smokeScreens: () => drawnSmokeScreens().map((cloud) => ({ ...cloud })),
     ironCurtains: () => drawnIronCurtains().map((glow) => ({ ...glow })),
+    ironCurtainPreview: () => [...drawnIronCurtainPreview()],
     ironCurtainAim: () => {
       const aim = drawnIronCurtainAim();
       return aim && { ...aim };

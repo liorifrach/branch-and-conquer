@@ -58,7 +58,7 @@ export function toggleIronCurtain(): void {
   enterTargeting("iron-curtain");
   targetingHQ = hq.id;
   view.message =
-    "Click explored ground to protect your units and buildings there. Escape or right click cancels.";
+    "Click explored ground: your units and buildings whose centre is inside the circle turn pink and will be protected. Escape or right click cancels.";
 }
 
 export function handleIronCurtainClick(

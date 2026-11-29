@@ -58,6 +58,10 @@ test("casts an Iron Curtain from the headquarters and its units turn red and tak
   await expect
     .poll(() => page.evaluate(() => window.__BAC__!.ironCurtainAim()))
     .toBeTruthy();
+  // While aiming, what the circle would protect is previewed in pink.
+  await expect
+    .poll(() => page.evaluate(() => window.__BAC__!.ironCurtainPreview()))
+    .toContain(sentinel.id);
   await page.mouse.click(at.x, at.y);
   await expect
     .poll(async () => (await snapshot(page)).ironCurtains.length)
@@ -75,6 +79,13 @@ test("casts an Iron Curtain from the headquarters and its units turn red and tak
       ),
     )
     .toEqual(expect.arrayContaining(covered));
+  // Once cast, the circle and the pink preview are gone.
+  await expect
+    .poll(() => page.evaluate(() => window.__BAC__!.ironCurtainAim()))
+    .toBeUndefined();
+  expect(
+    await page.evaluate(() => window.__BAC__!.ironCurtainPreview()),
+  ).toEqual([]);
 
   // An enemy Turret right beside them, within range.
   await pause(page);

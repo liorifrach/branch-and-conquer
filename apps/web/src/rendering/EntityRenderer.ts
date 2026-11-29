@@ -28,8 +28,11 @@ import { settings } from "../settings";
 import { orient } from "./orientation";
 import { drawIronDomeEffects } from "./iron-dome";
 import {
+  IRON_CURTAIN_PREVIEW_TINT,
+  ironCurtainPreviewed,
   ironCurtainShare,
   ironCurtainTint,
+  markIronCurtainPreview,
   markIronCurtain,
 } from "./iron-curtain-tint";
 import { drawRotorWash, FallingWrecks, HelicopterRotors } from "./helicopter";
@@ -309,6 +312,10 @@ export class EntityRenderer {
           .setTint(ironCurtainTint(time, reduced))
           .setTintMode(TINT_OVERLAY);
         markIronCurtain(entity.id, curtain);
+      } else if (tintable && ironCurtainPreviewed(entity)) {
+        // While aiming, what the circle would protect turns pink.
+        sprite.setTint(IRON_CURTAIN_PREVIEW_TINT).setTintMode(TINT_OVERLAY);
+        markIronCurtainPreview(entity.id);
       }
       // A direct hit lights the target up for a moment (#493), so it is clear
       // who is being hurt.

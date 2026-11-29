@@ -351,7 +351,7 @@ export class SelectionPanel {
         view.state.outcome !== "playing" ||
         (!shielding && !ready.ok);
       curtainButton.title = ready.ok
-        ? `Click explored ground: your units and buildings within ${IRON_CURTAIN_RADIUS / TILE} tiles take no damage for ${IRON_CURTAIN_TICKS / TICKS_PER_SECOND} seconds, and still move and fight. A protected building cannot be captured.`
+        ? `Click explored ground: your units and buildings whose centre is within ${IRON_CURTAIN_RADIUS / TILE} tiles take no damage for ${IRON_CURTAIN_TICKS / TICKS_PER_SECOND} seconds, and still move and fight. A protected building cannot be captured.`
         : ready.reason;
       curtainButton.setAttribute("aria-description", curtainButton.title);
       $("iron-curtain-status").textContent = ironCurtainStatus(view.state, 0);

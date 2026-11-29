@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  FOOTPRINT,
   IRON_CURTAIN_RADIUS,
   IRON_CURTAIN_TICKS,
   tileCenter,
 } from "@bac/content";
+import { TILE } from "@bac/shared";
 import {
   hashState,
   headquarters,
@@ -78,6 +80,39 @@ describe("who an Iron Curtain covers (#810)", () => {
     applyDamage(hq, 500);
     expect(hq.health).toBe(health);
   });
+
+  it.each(OWNERS)(
+    "covers a building only once the circle reaches its centre, not when it covers part of it (owner %i)",
+    (owner) => {
+      const state = emptyCurtainGame();
+      const hq = headquarters(state, owner)!;
+      // Casts along the row, away from the map edge, ordered by distance.
+      const away = owner === 0 ? 1 : -1;
+      const hx = Math.floor(hq.x / TILE),
+        hy = Math.floor(hq.y / TILE);
+      const casts = [1, 2, 3, 4, 5, 6].map((d) => {
+        const tileX = hx + away * d;
+        const c = tileCenter(tileX, hy);
+        return {
+          owner,
+          tileX,
+          tileY: hy,
+          reach: Math.hypot(c.x - hq.x, c.y - hq.y),
+        };
+      });
+      // The footprint reaches 1.5 tiles out from the centre (a 3×3 building).
+      const edge = (FOOTPRINT.headquarters + 0.5) * TILE;
+      const partly = casts.find(
+        (c) =>
+          c.reach > IRON_CURTAIN_RADIUS && c.reach - edge < IRON_CURTAIN_RADIUS,
+      )!;
+      const centred = casts.find((c) => c.reach <= IRON_CURTAIN_RADIUS)!;
+      expect(partly).toBeDefined();
+      expect(centred).toBeDefined();
+      expect(ironCurtainCovers(partly, hq)).toBe(false);
+      expect(ironCurtainCovers(centred, hq)).toBe(true);
+    },
+  );
 });
 
 describe("what an Iron Curtain does (#810)", () => {

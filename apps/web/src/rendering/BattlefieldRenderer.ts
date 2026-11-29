@@ -364,7 +364,7 @@ export class BattlefieldRenderer {
     drawAirstrikes(g, state, interpolation);
     drawStorms(g, state);
     drawSmokeScreens(g, state, state.tick + interpolation);
-    drawIronCurtains(g, state, interpolation);
+    drawIronCurtains(g);
     this.rain.render(state, state.tick + interpolation);
     drawBaseBlasts(
       g,

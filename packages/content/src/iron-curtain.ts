@@ -13,4 +13,4 @@ export const IRON_CURTAIN_TICKS = 10 * TICKS_PER_SECOND;
 /** Ticks from casting one Iron Curtain until the same side may cast another. */
 export const IRON_CURTAIN_COOLDOWN_TICKS = 180 * TICKS_PER_SECOND;
 /** An entity whose centre is this close to the circle's centre is covered. */
-export const IRON_CURTAIN_RADIUS = 2.5 * TILE;
+export const IRON_CURTAIN_RADIUS = 3 * TILE;

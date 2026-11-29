@@ -1,6 +1,6 @@
 import { TICKS_PER_SECOND, type Entity, type GameState } from "@bac/shared";
 import { IRON_CURTAIN_TICKS } from "@bac/content";
-import { ironCurtainTicksLeft } from "@bac/simulation";
+import { ironCurtainCovers, ironCurtainTicksLeft } from "@bac/simulation";
 
 // How a unit or building under an Iron Curtain is painted (#810). Kept apart
 // from the cast and aiming drawing so the entity renderer needs no session.
@@ -25,10 +25,48 @@ export function markIronCurtain(id: number, left: number): void {
   drawing.push({ id, left });
 }
 
-/** Ends the frame: the entities painted in it become `drawnIronCurtains`. */
+let aim: { tileX: number; tileY: number } | undefined;
+let previewed: number[] = [];
+let previewing: number[] = [];
+
+/** The player's own entities drawn pink as "would be covered" last frame. */
+export function drawnIronCurtainPreview(): readonly number[] {
+  return previewed;
+}
+
+/**
+ * Sets the tile the player is aiming the Iron Curtain at, or none. The
+ * entity renderer previews it on the next frame.
+ */
+export function setIronCurtainPreview(
+  tile: { tileX: number; tileY: number } | undefined,
+): void {
+  aim = tile;
+}
+
+/**
+ * Whether the player's aim would cover `entity` (#810): one of their own,
+ * alive and on the surface, within the circle, and not already protected.
+ */
+export function ironCurtainPreviewed(entity: Readonly<Entity>): boolean {
+  return (
+    aim !== undefined &&
+    !entity.ironCurtain &&
+    ironCurtainCovers({ owner: 0, ...aim }, entity)
+  );
+}
+
+/** Records an entity drawn as previewed this frame (called by the entity renderer). */
+export function markIronCurtainPreview(id: number): void {
+  previewing.push(id);
+}
+
+/** Ends the frame: the entities painted in it become the drawn lists. */
 export function publishIronCurtains(): void {
   drawn = drawing;
   drawing = [];
+  previewed = previewing;
+  previewing = [];
 }
 
 /**
@@ -60,3 +98,9 @@ export function ironCurtainTint(time: number, reduced: boolean): number {
   const other = Math.round(0x10 + 0x40 * wave);
   return (red << 16) | (other << 8) | other;
 }
+
+/**
+ * The light, steady pink of a unit or building the aiming circle would
+ * protect: clearly lighter than the real curtain's pulsing red.
+ */
+export const IRON_CURTAIN_PREVIEW_TINT = 0xffa0b4;
