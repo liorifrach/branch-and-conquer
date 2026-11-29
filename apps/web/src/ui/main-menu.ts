@@ -15,6 +15,11 @@ import { bindLaboratory } from "./laboratory";
 import { startScreenBrand } from "./brand-logo";
 import { skirmishOpenings, chosenOpening } from "./skirmish-openings";
 import { bindSavedGame, refreshContinue } from "./saved-game-ui";
+import {
+  bindReplayFile,
+  replayFileButton,
+  replayFileNote,
+} from "./replay-file-ui";
 import { mapPreviewCardMarkup, syncMapPreviewCard } from "./map-preview-card";
 import {
   bindMapSelectModal,
@@ -93,6 +98,7 @@ export function mainMenu(): string {
           <div class="menu-utility-actions">
             <button id="start-laboratory" type="button" class="secondary-button" disabled title="Compare two small squads under the real combat rules.">Combat laboratory</button>
             <button id="start-tutorial" type="button" class="secondary-button learn-button" disabled>Learn to play</button>
+            ${replayFileButton()}
           </div>
           <div class="menu-utility-actions">
             <button id="menu-settings" type="button" class="secondary-button">Settings</button>
@@ -101,6 +107,7 @@ export function mainMenu(): string {
             ${fullscreenButton("menu-fullscreen", "secondary-button")}
           </div>
         </div>
+        ${replayFileNote()}
       </nav>
     </section>
   </div>
@@ -299,6 +306,7 @@ export function bindMainMenu(battle: BattleScene): void {
   });
   $("result-menu").addEventListener("click", toMenu);
   bindSavedGame(battle, toMenu);
+  bindReplayFile(battle);
   syncAll();
 }
 
