@@ -191,8 +191,12 @@ test("cliff-blocked unloading stays disabled until a legal ramp connects the exi
   const unload = page.locator("#unload");
   await expect(page.locator("#selection-title")).toHaveText("Troop Transport");
   await expect(unload).toBeDisabled();
-  await pause(page);
+  // Capture the actual blocked reason while running, rather than "Match
+  // paused" behind the pause menu. Scroll only the bounded action list.
+  await unload.scrollIntoViewIfNeeded();
+  await expect(unload).toBeInViewport();
   await page.screenshot({ path: info.outputPath("cliff-unload-blocked.png") });
+  await pause(page);
   const blocked = await snapshot(page);
   expect(
     blocked.entities.find((e) => e.id === fixture.jeep)!.passengers![0]!.id,
@@ -205,6 +209,9 @@ test("cliff-blocked unloading stays disabled until a legal ramp connects the exi
   }, TERRAIN_RAMP);
   await resume(page);
   await expect(unload).toBeEnabled();
+  await unload.scrollIntoViewIfNeeded();
+  await expect(unload).toBeInViewport();
+  await page.screenshot({ path: info.outputPath("ramp-unload-available.png") });
   await unload.click();
   await pause(page);
   await advance(page, 2);
