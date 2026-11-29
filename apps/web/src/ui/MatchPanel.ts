@@ -116,6 +116,7 @@ export class MatchPanel {
     if (bannerHidden) disarmRestart();
     // The tutorial's director lives outside the saved state (#147).
     $("pause-save").hidden = view.practice;
+    $("pause-checkpoint").hidden = view.practice;
     $("pause").innerHTML = `${paused ? "Resume" : "Pause"} <kbd>SPACE</kbd>`;
     $("message").textContent = view.patrolMode
       ? "Click the far end of the patrol route. Esc cancels."

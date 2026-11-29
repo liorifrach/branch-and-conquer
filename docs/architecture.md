@@ -83,6 +83,8 @@ two-tab ownership handover at one size. It attaches checkpoint timing JSON
 for initial and staged full-army states using actual localStorage, without
 asserting a machine-specific latency threshold.
 
+"Save" in the pause banner (#722, `apps/web/src/save-checkpoint.ts`) stores the same record as a checkpoint and keeps the player in the paused match. It uses the same two-slot picker and replace confirmation, titled "Save this match" and confirmed with "Replace and save". Selection, camera and pause are untouched, and the status line reports "Saved to Slot N at MM:SS". A refused write keeps the previous save. Saving over this match's own last checkpoint, or over the slot it was continued from while that slot is unchanged, needs no confirmation. When a continued match ends, its slot is cleared only while it still holds the exact text that was loaded (`loadedSaveUnchanged`), so a checkpoint saved over it is kept and can be reloaded.
+
 ## Tick and state model
 
 A tick is 50 ms: the simulation runs at 20 ticks per second. Updates apply queued commands in submission order, process production, update mobile entities in stable entity order, remove destroyed entities, reveal what each side can see, and check the outcome. A unit killed earlier in a tick does not fire later in that tick.
