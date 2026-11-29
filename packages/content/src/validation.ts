@@ -210,17 +210,24 @@ export function validateDefinitions(
         definition.movement === undefined)
     )
       throw new Error(`Invalid ${kind}.behavior`);
-    // The Troop Transport's rules (#392): only a transport carries, and its
-    // capacity is a positive whole count. It never fights.
+    // Ground transports are unarmed. Surface combat ships may carry a
+    // landing party; capacity remains an explicit positive whole count.
     if (
-      (definition.behavior === "transport") !==
-      (definition.transport !== undefined)
+      definition.behavior === "transport" &&
+      definition.transport === undefined
     )
       throw new Error(`Invalid ${kind}.transport`);
     if (
       definition.transport !== undefined &&
       (definition.category !== "unit" ||
-        weapon ||
+        (definition.behavior !== "transport" &&
+          !(
+            definition.behavior === "combat" && definition.domain === "water"
+          )) ||
+        (weapon !== undefined &&
+          !(
+            definition.behavior === "combat" && definition.domain === "water"
+          )) ||
         definition.layer === "air" ||
         !positiveInteger(definition.transport.capacity))
     )
