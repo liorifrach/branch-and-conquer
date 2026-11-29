@@ -72,7 +72,7 @@ test("Pontoon Bridgelayer deploys, carries infantry, and collapses after damage 
   expect(
     await page.evaluate(
       ([x, y]) => !!document.elementFromPoint(x, y)?.closest("#game"),
-      [bank.x, bank.y],
+      [bank.x, bank.y] as const,
     ),
   ).toBe(true);
   await page.mouse.click(bank.x, bank.y, { button: "right" });
