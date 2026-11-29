@@ -1,3 +1,4 @@
+import { restoreFreezeShots } from "./systems/freeze-shot";
 import { FLAME_BURN_TICKS } from "@bac/content";
 import { validScatteredTargets } from "./systems/airstrikes";
 import {
@@ -505,6 +506,7 @@ export function restore(snapshot: string): GameState {
     ...garrisonOccupants(state),
     ...repairBayOccupants(state),
   ];
+  restoreFreezeShots(state, [...state.entities, ...passengers]);
   restorePins(
     state,
     [...state.entities, ...passengers].filter(

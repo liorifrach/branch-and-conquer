@@ -95,6 +95,8 @@ two-tab ownership handover at one size. It attaches checkpoint timing JSON
 for initial and staged full-army states using actual localStorage, without
 asserting a machine-specific latency threshold.
 
+"Save" in the pause banner (#722, `apps/web/src/save-checkpoint.ts`) stores the same record as a checkpoint and keeps the player in the paused match. It uses the same two-slot picker and replace confirmation, titled "Save this match" and confirmed with "Replace and save". Selection, camera and pause are untouched, and the status line reports "Saved to Slot N at MM:SS". A refused write keeps the previous save. Save is hidden in the tutorial, as "Save and leave" is, and also in Combat laboratory, whose fights are never saved. Once this match has a checkpoint, Save overwrites that slot directly without opening the picker: an intended quick-save. The same applies to the slot it was continued from while that slot is unchanged. Neither needs a confirmation. When a continued match ends, its slot is cleared only while it still holds the exact text that was loaded (`loadedSaveUnchanged`), so a checkpoint saved over it is kept and can be reloaded.
+
 ### Tank crushing (#755)
 
 `systems/crushing.ts` supplies one eligibility predicate for Tank collision
@@ -451,6 +453,10 @@ Naval mode composes with Random map selection and the local Save/Continue slot. 
 
 A Sentinel can fill a friendly trench on its tile or an adjacent tile with the deterministic `fill-trench` command. Validation checks ownership, range and pending duplicates; execution rechecks before removing the trench and refunding half its cost. Infantry remain on the tile and no longer receive cover. The command shape is accepted by saved games, and older snapshots require no new state.
 
+Bulldozers can clear explored enemy trenches through the existing `clear-obstacle` command. They approach the same adjacent working range as for rocks and spend `OBSTACLE_CLEAR_TICKS` (60 ticks / three seconds) working. Each Bulldozer has its own progress, so multiple workers do not accelerate a breach. Completion removes the trench once, opens vehicle traversal and removes infantry cover without moving or damaging the occupants or refunding either player. Stop or a replacement order discards progress; a removed target ends the action. Friendly trenches retain the Sentinel fill action and refund. Copper Spring cliffs remain protected, while enemy trenches on that map can be cleared normally.
+
+The optional owner argument of `isClearableTile` adds explored enemy trenches to the existing rock query; command validation, the targeting preview and right-click input use that query. The existing clear order and progress fields provide snapshot/replay continuation without a new command or trench-health field. Both owners use the same rules; this does not add an autonomous trench-selection policy to the opponent.
+
 ## Infantry strongpoints (#632)
 
 Skirmish on Verdant Divide adds two half-turn-symmetric abandoned strongpoints at tiles (30,7) and (41,40), beside the flank crossings. A separate `GameState.garrisons` record stores each shell, nullable owner and contained Sentinel entities. Ordinary `Entity.owner` is unchanged. The trial values are three Sentinels and 600 shell health (`content/src/garrisons.ts`). The 3×3 footprint blocks walking and construction until collapse; it is unrelated to decorative scenery. Other maps and modes do not add strongpoints.
@@ -466,6 +472,10 @@ The shell is the only external damage recipient. Grenades, capped secondary weap
 The opponent's focused `garrisons.ts` policy uses its observation and ordinary validated commands: it may commit up to three nearby Sentinels while retaining a surface force, keeps their approach orders, evacuates a shell at one-third health and directs at most two nearby Tanks against an observed hostile shell. Capacity and shell health remain trial balance values; the feature diagnostics cover both desktop sizes and simulation interactions.
 
 The web renderer uses an original baked military pillbox with three fixed-anchor frames: intact, damaged at half shell health, and collapsed. The ruin is drawn under units and is traversable. The selection portrait uses the same artwork. `tools/render-studio/bake-strongpoint.mjs` rebuilds the sheet from procedural geometry with the same camera and lighting as the terrain props; no Three.js code enters the game runtime.
+
+### Freeze Shot
+
+The Cryo Trooper (#422) launches a manually targeted projectile at one visible enemy ground unit. A valid shot stops movement before launch. The five-second cooldown starts on launch. After eight simulation ticks, a still-eligible target stops acting for two seconds and then has three seconds of immunity. Freeze and Attack Dog pins respect both immunity windows. Freeze preserves orders, so they continue after thaw if still legal. The authoritative snapshot includes in-flight shots and freeze timers. The browser draws the projectile and a frost duration bar from observed state.
 
 ## Personal bests
 

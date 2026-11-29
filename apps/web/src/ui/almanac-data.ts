@@ -96,12 +96,14 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "A cheap, fast, fragile dog that bites enemy infantry. A bite does little damage but pins the soldier for 3 seconds: it cannot move, though it keeps firing. Then no dog can pin that soldier again for 8 seconds. Send it at a dangerous infantry unit so your troops can focus it down or slip past; it never bites vehicles or buildings.",
   "rpg-soldier":
     "Hunts vehicles. Its rockets hit only Tanks, Flak Trucks, Artillery and Harvesters by themselves, and buildings when you order it, but it never fires at infantry, so keep Sentinels around it. It outranges a Tank yet reloads slowly: a Tank that charges it, or infantry, still wins.",
+  "cryo-trooper":
+    "Use Freeze Shot from a standstill to stop one enemy ground unit temporarily.",
   grenadier:
     "Breaks up crowds. Each grenade bursts on its target and hurts every enemy in the blast, units and buildings alike, but never your own troops. It throws as far as a Sentinel shoots, while Tanks, Medics, Turrets, Sniper Towers and Artillery outrange it, and it reloads slowly, so send it at clustered infantry and keep it away from Tanks and defenses.",
   harvester:
     "Your income. Gathers crystals and delivers them automatically, so each extra Harvester raises your credits per minute. It cannot fight, so protect it.",
   bulldozer:
-    "Heavy engineering vehicle. Right-click a rock obstacle (or press C) to clear it into open ground, opening shorter attack lanes and new space for buildings. Unarmed, so escort it near the front.",
+    "Heavy engineering vehicle. Right-click a rock obstacle or enemy trench (or press C) to clear it after three seconds of work. Opens routes for vehicles; troops in a cleared trench stay put and lose cover. Unarmed, so escort it near the front.",
   "heavy-harvester":
     "The Harvester 3000 Pro Max, a Heavy Harvester. It carries three loads per trip, so it makes fewer of the slow trips to a far crystal field, and its heavy armor shrugs off rifle fire. It is slower and much more expensive, and it fills up no faster than a Harvester, so close to your base a regular Harvester earns as much for far less.",
   headquarters:
