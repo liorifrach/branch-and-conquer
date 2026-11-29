@@ -10,9 +10,11 @@ import {
   siegeStatus,
 } from "@bac/simulation";
 import {
+  CRIPPLED_SPEED_PERCENT,
   DEFINITIONS,
   cargoCapacity,
   hasWeapon,
+  isCrippled,
   OBSTACLE_CLEAR_TICKS,
   transportAvailableInMode,
   domainOf,
@@ -21,6 +23,16 @@ const SIEGE_LABELS = {
   firing: "Engaging enemy",
   "needs-spotter": "Holding fire · needs a spotter",
 } as const;
+
+/**
+ * The selection panel's note for a crippled vehicle (#829), so the slowdown
+ * is explained in words and not only by the damage smoke. Empty otherwise.
+ */
+export function crippledNote(entity: Entity): string {
+  return isCrippled(entity)
+    ? ` · Crippled (${CRIPPLED_SPEED_PERCENT}% speed until repaired)`
+    : "";
+}
 
 /**
  * The selected entity's activity. With `state`, a siege weapon's attack
