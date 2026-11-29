@@ -37,6 +37,17 @@ export function recoveryDialog(): string {
   </dialog>`;
 }
 
+let saveNowHandler: (() => boolean) | null = null;
+
+/**
+ * Saves the live match as the recovery checkpoint right now (#799). Returns
+ * false when recovery is not active for it (practice, replay, another tab
+ * owns it) or the write failed; the previous checkpoint is then unchanged.
+ */
+export function saveRecoveryNow(): boolean {
+  return saveNowHandler?.() ?? false;
+}
+
 function summary(text: string | null): string {
   const saved = peekSavedGame(recoverySaveStore(text));
   return saved
@@ -96,6 +107,8 @@ export function bindRecovery(battle: BattleScene): RecoveryControls {
       });
     },
   });
+
+  saveNowHandler = () => checkpoint.saveNow(view.state);
 
   const refresh = () => {
     try {
