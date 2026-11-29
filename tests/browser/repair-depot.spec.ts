@@ -81,7 +81,8 @@ test("builds a Repair Depot, sends a damaged Tank in with a right click, and it 
   await drawn(page);
   await pause(page);
 
-  // A site 3 to 6 tiles from the headquarters that its own rules accept,
+  // A centre 5 to 7 tiles from the headquarters that its own rules accept
+  // for the 3×3 hangar,
   // found from the state alone, east of it first, clear of the forest
   // (whose canopy is drawn over buildings), and only where the battlefield itself
   // (not a panel over it) is under the pointer.
@@ -100,7 +101,7 @@ test("builds a Repair Depot, sends a damaged Tank in with a right click, and it 
       ),
     );
   let site: { x: number; y: number } | undefined;
-  for (let r = 3; r <= 6 && !site; r++)
+  for (let r = 5; r <= 7 && !site; r++)
     for (let dx = r; dx >= -r && !site; dx--)
       for (let dy = -r; dy <= r && !site; dy++) {
         if (

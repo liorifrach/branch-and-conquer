@@ -380,9 +380,9 @@ The web renderer uses an original baked military pillbox with three fixed-anchor
 
 ## Repair Depot (#747)
 
-The Repair Depot is a 1-tile building, built from the headquarters on connected territory, that ground vehicles drive into to be repaired. `enter-repair-depot` (`simulation/src/commands/repair-depot.ts`) accepts the player's own damaged Tanks, Attack Jeeps, Artillery, Flak Trucks, Harvesters, Bulldozers and empty Troop Transports (`canEnterRepairDepot`: the `vehicle` target class on the ground domain) and their own finished depot. Each vehicle walks to the depot's edge with `moveIntoArea`, like an Engineer's capture approach. The first to arrive leaves `state.entities` and becomes the depot's `repairBay`, keeping its id, owner and health, as a transport passenger does. Others wait beside it, keeping their order, and take their turn in entity order.
+The Repair Depot is a 3×3 hangar (`FOOTPRINT` 1, large enough for the Artillery, the largest vehicle), built from the headquarters on connected territory, that ground vehicles drive into to be repaired. `enter-repair-depot` (`simulation/src/commands/repair-depot.ts`) accepts the player's own damaged Tanks, Attack Jeeps, Artillery, Flak Trucks, Harvesters, Bulldozers and empty Troop Transports (`canEnterRepairDepot`: the `vehicle` target class on the ground domain) and their own finished depot. Each vehicle walks to the depot's edge with `moveIntoArea`, like an Engineer's capture approach. The first to arrive leaves `state.entities` and becomes the depot's `repairBay`, keeping its id, owner and health, as a transport passenger does. Others wait beside it, keeping their order, and take their turn in entity order.
 
-`resolveRepairDepots` (`simulation/src/systems/repair-depot.ts`), run right after `resolveRepairs`, restores `REPAIR_DEPOT.percent` of the vehicle's maximum health on ticks divisible by `REPAIR_DEPOT.intervalTicks`, for free. A whole vehicle drives out to the first free tile of the Troop Transport's unload ring, or stays inside until one clears. The rhythm comes from the tick count, so snapshots carry no extra repair state.
+`resolveRepairDepots` (`simulation/src/systems/repair-depot.ts`), run right after `resolveRepairs`, restores `REPAIR_DEPOT.percent` of the vehicle's maximum health on ticks divisible by `REPAIR_DEPOT.intervalTicks`, for free. A whole vehicle drives out to the first free tile of the two rings just outside the footprint (the Troop Transport's `unloadSlots`, given those rings), or stays inside until one clears. The rhythm comes from the tick count, so snapshots carry no extra repair state.
 
 The vehicle inside:
 
@@ -395,7 +395,7 @@ The vehicle inside:
 
 The computer opponent (`computer-ai/src/repair-depot.ts`) uses the same commands at every difficulty.
 
-- **Building:** it builds one depot 3 to 7 tiles from its headquarters, on the side away from the enemy, once it fields two vehicles besides Harvesters.
+- **Building:** it builds one depot with its centre 5 to 7 tiles from its headquarters and its whole footprint on its own ground, on the side away from the enemy, once it fields two vehicles besides Harvesters.
 - **Sending vehicles:** it sends a vehicle below half health there only between fights:
   - the vehicle has not been hit for 5 seconds,
   - no enemy fighter is within 8 tiles,

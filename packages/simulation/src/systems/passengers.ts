@@ -101,14 +101,20 @@ export function pointFree(
 
 /**
  * Walkable tile centers around the transport, nearest ring first, in a
- * fixed order. A Repair Depot uses the same ring to let its vehicle out (#747).
+ * fixed order, from `firstRing` to `lastRing` tiles out. A Repair Depot uses
+ * the rings just outside its footprint to let its vehicle out (#747).
  */
-export function unloadSlots(state: GameState, transport: Entity): Point[] {
+export function unloadSlots(
+  state: GameState,
+  transport: Entity,
+  firstRing = 1,
+  lastRing = UNLOAD_RINGS,
+): Point[] {
   if (domainOf(transport.kind) === "water")
     return navalLandingSlots(state, transport);
   const { tileX, tileY } = tileOf(transport);
   const slots: Point[] = [];
-  for (let ring = 1; ring <= UNLOAD_RINGS; ring++)
+  for (let ring = firstRing; ring <= lastRing; ring++)
     for (let dy = -ring; dy <= ring; dy++)
       for (let dx = -ring; dx <= ring; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;

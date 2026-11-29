@@ -1,6 +1,12 @@
 import type { Entity, GameState } from "@bac/shared";
 import { TILE } from "@bac/shared";
-import { DEFINITIONS, REPAIR_DEPOT, domainOf, targetClass } from "@bac/content";
+import {
+  DEFINITIONS,
+  FOOTPRINT,
+  REPAIR_DEPOT,
+  domainOf,
+  targetClass,
+} from "@bac/content";
 import { isUnit } from "../buildings/occupancy";
 import { setOrder } from "../orders";
 import { moveIntoArea } from "./movement";
@@ -91,12 +97,14 @@ export function approachRepairDepot(state: GameState, unit: Entity): void {
 
 /**
  * Puts the vehicle inside `depot` back on the field, on the first free tile
- * around it, idle. Returns false, leaving it inside, when no tile is free.
+ * of the two rings just outside its footprint, idle. Returns false, leaving
+ * it inside, when no tile is free.
  */
 export function releaseRepairBay(state: GameState, depot: Entity): boolean {
   const unit = depot.repairBay;
   if (!unit) return false;
-  const slot = unloadSlots(state, depot).find((point) =>
+  const edge = FOOTPRINT["repair-depot"] + 1;
+  const slot = unloadSlots(state, depot, edge, edge + 1).find((point) =>
     pointFree(state, point, unit),
   );
   if (!slot) return false;

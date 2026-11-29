@@ -1,20 +1,21 @@
 import type { UnitDefinition } from "@bac/shared";
 
 /**
- * A garage for ground vehicles (#747). A damaged vehicle ordered into it
- * drives in and leaves the field, is repaired for free while hidden inside,
- * and drives out once whole. It holds one vehicle at a time; others wait
- * beside it. It does not fight. First balance guess, to be tuned by playing.
+ * A 3×3 hangar for ground vehicles (#747), large enough for the biggest of
+ * them, the Artillery. A damaged vehicle ordered into it drives in and
+ * leaves the field, is repaired for free while hidden inside, and drives out
+ * once whole. It holds one vehicle at a time; others wait beside it. It does
+ * not fight. First balance guess, to be tuned by playing.
  */
 export const repairDepotDefinition: UnitDefinition = {
   name: "Repair Depot",
-  description: "Garage where damaged vehicles drive in to be repaired",
+  description: "Hangar where damaged vehicles drive in to be repaired",
   category: "building",
   behavior: "stationary",
-  health: 500,
+  health: 1000,
   cost: 400,
   buildTicks: 300,
-  radius: 450,
+  radius: 1300,
   vision: 4000,
   shield: 0,
   armor: "structure",

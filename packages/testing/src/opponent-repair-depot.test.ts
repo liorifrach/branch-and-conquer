@@ -45,7 +45,7 @@ function redDepot(state: GameState): Entity {
   const hq = redHq(state);
   const hx = Math.floor(hq.x / TILE),
     hy = Math.floor(hq.y / TILE);
-  for (let r = 3; r <= 7; r++)
+  for (let r = 5; r <= 7; r++)
     for (let dy = -r; dy <= r; dy++)
       for (let dx = -r; dx <= r; dx++)
         if (
@@ -75,7 +75,7 @@ const plan = (state: GameState, building = false) =>
   );
 
 describe("the computer opponent builds a Repair Depot (#747)", () => {
-  it("builds one, 3 to 7 tiles from its headquarters, on the side away from the enemy", () => {
+  it("builds one, its 3×3 footprint 5 to 7 tiles from its headquarters, on the side away from the enemy", () => {
     const state = field();
     redUnit(state, "tank", 3);
     redUnit(state, "attack-jeep", 5);
@@ -91,7 +91,7 @@ describe("the computer opponent builds a Repair Depot (#747)", () => {
       Math.abs(command.tileX - Math.floor(hq.x / TILE)),
       Math.abs(command.tileY - Math.floor(hq.y / TILE)),
     );
-    expect(ring).toBeGreaterThanOrEqual(3);
+    expect(ring).toBeGreaterThanOrEqual(5);
     expect(ring).toBeLessThanOrEqual(7);
     // Farther from the enemy headquarters than its own headquarters is.
     const site = tileCenter(command.tileX, command.tileY);

@@ -108,7 +108,7 @@ const ROLES: Partial<Record<EntityKind, string>> = {
   "observation-tower":
     "Eyes, not guns. It reveals a wide circle around it once built, so a raid on your Harvesters or base is seen well before it arrives. It cannot fight back, so put it where your army can answer what it spots. What it has revealed stays revealed after it falls.",
   "repair-depot":
-    "A garage that keeps your vehicles in the fight. Right-click it with damaged Tanks, Harvesters or other ground vehicles: one at a time drives in, is repaired for free out of sight, and drives out whole while the rest wait beside it. Build it away from the front: a vehicle inside is lost if the Depot falls.",
+    "A 3×3 hangar, big enough for an Artillery, that keeps your vehicles in the fight. Right-click it with damaged Tanks, Harvesters or other ground vehicles: one at a time drives in, is repaired for free out of sight, and drives out whole while the rest wait beside it. Build it away from the front: a vehicle inside is lost if the Depot falls.",
   "crystal-extractor":
     "An exposed money machine. Build it within 2 tiles of a crystal field no other extractor mines, and once finished it takes 10 crystals from that field every 2 seconds and credits them straight away, with no Harvester trips. It never moves to another field: when its field is empty it stands depleted, so sell it then. It costs a lot and cannot flee, so guard it or expect raids.",
   refinery:

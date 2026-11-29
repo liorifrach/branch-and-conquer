@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFINITIONS, REPAIR_DEPOT, tileCenter } from "@bac/content";
+import { DEFINITIONS, FOOTPRINT, REPAIR_DEPOT, tileCenter } from "@bac/content";
 import {
   countRepairDepotOccupants,
   createGame,
@@ -37,12 +37,12 @@ function field(): GameState {
   return state;
 }
 
-/** The first tile 3 to 7 tiles from blue's headquarters a depot may use. */
+/** The first centre tile 5 to 7 tiles from blue's headquarters a depot may use. */
 function depotSite(state: GameState): { x: number; y: number } {
   const hq = headquarters(state, 0)!;
   const hx = Math.floor(hq.x / TILE),
     hy = Math.floor(hq.y / TILE);
-  for (let r = 3; r <= 7; r++)
+  for (let r = 5; r <= 7; r++)
     for (let dy = -r; dy <= r; dy++)
       for (let dx = -r; dx <= r; dx++)
         if (
@@ -148,14 +148,18 @@ describe("vehicles drive into a Repair Depot to be repaired (#747)", () => {
     for (let i = 0; i < PULSE; i++) step(state);
     expect(tank.health - before).toBe(repairDepotAmount(tank.maxHealth));
     expect(repairDepotAmount(tank.maxHealth)).toBe(23);
-    // Out once whole, on a free tile beside the depot, idle and at full health.
+    // Out once whole, on a free tile just outside the 3×3 hangar, idle and
+    // at full health.
     until(state, () => !depot.repairBay);
     expect(state.entities).toContain(tank);
     expect(tank.health).toBe(tank.maxHealth);
     expect(tank.order).toEqual({ type: "idle" });
-    expect(Math.hypot(tank.x - depot.x, tank.y - depot.y)).toBeLessThan(
-      3 * TILE,
+    const ring = Math.max(
+      Math.abs(Math.floor(tank.x / TILE) - Math.floor(depot.x / TILE)),
+      Math.abs(Math.floor(tank.y / TILE) - Math.floor(depot.y / TILE)),
     );
+    expect(ring).toBeGreaterThanOrEqual(2);
+    expect(ring).toBeLessThanOrEqual(3);
     expect(state.players[0].credits).toBe(credits);
   });
 
@@ -206,6 +210,34 @@ describe("vehicles drive into a Repair Depot to be repaired (#747)", () => {
         { ok: true },
       );
     }
+  });
+
+  it("is a 3×3 hangar that takes in, repairs and lets out the largest vehicle, the Artillery", () => {
+    const state = field();
+    const depot = finishedDepot(state);
+    const largest = (
+      [
+        "tank",
+        "attack-jeep",
+        "artillery",
+        "flak-truck",
+        "harvester",
+        "heavy-harvester",
+        "bulldozer",
+        "troop-transport",
+      ] as const
+    ).reduce((a, b) => (DEFINITIONS[b].radius > DEFINITIONS[a].radius ? b : a));
+    expect(largest).toBe("artillery");
+    expect(FOOTPRINT["repair-depot"]).toBe(1);
+    const artillery = idle(state, "artillery", depot, 6);
+    artillery.health = 40;
+    expect(submitCommand(state, enter(state, [artillery], depot))).toEqual({
+      ok: true,
+    });
+    until(state, () => inside(depot, artillery));
+    until(state, () => !depot.repairBay);
+    expect(state.entities).toContain(artillery);
+    expect(artillery.health).toBe(artillery.maxHealth);
   });
 
   it("refuses infantry, ships, aircraft, whole vehicles, a loaded Troop Transport, and an unfinished or enemy depot", () => {
@@ -290,7 +322,7 @@ describe("a Repair Depot with a vehicle inside (#747)", () => {
   it("lets its vehicle out, still its owner's, when an Engineer captures it", () => {
     const { state, depot, tank } = occupied();
     depot.health = 100;
-    const engineer = idle(state, "engineer", depot, 1, 1);
+    const engineer = idle(state, "engineer", depot, 3, 1);
     engineer.order = { type: "capture", buildingId: depot.id };
     until(state, () => depot.owner === 1);
     expect(depot.repairBay).toBeUndefined();

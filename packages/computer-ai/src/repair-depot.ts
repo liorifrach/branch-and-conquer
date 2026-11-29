@@ -1,6 +1,12 @@
 import type { Entity, GameCommand, GameState, PlayerId } from "@bac/shared";
 import { TILE, type Point } from "@bac/shared";
-import { DEFINITIONS, hasWeapon, isHarvester } from "@bac/content";
+import {
+  DEFINITIONS,
+  FOOTPRINT,
+  HEADQUARTERS_CLEARANCE_TILES,
+  hasWeapon,
+  isHarvester,
+} from "@bac/content";
 import { canEnterRepairDepot, distance, placementCheck } from "@bac/simulation";
 import { findHomeThreat } from "./raids";
 
@@ -12,6 +18,16 @@ const EVERY_TICKS = 100;
 const RESERVE = 200;
 /** Sites it tries, farthest from the enemy first. */
 const CANDIDATES = 40;
+/** Half the depot's side, in tiles: a 3×3 hangar has 1. */
+const DEPOT_HALF = FOOTPRINT["repair-depot"];
+/**
+ * The nearest ring a depot's centre can use: past the headquarters'
+ * footprint, its kept-clear exits and the depot's own half (5 tiles).
+ */
+const NEAREST_RING =
+  FOOTPRINT.headquarters + HEADQUARTERS_CLEARANCE_TILES + DEPOT_HALF + 1;
+/** The farthest ring it looks at, still inside its starting ground. */
+const FARTHEST_RING = 7;
 /** Vehicles other than Harvesters it fields before a depot is worth it. */
 const MIN_VEHICLES = 2;
 /** A vehicle below this share of its health is worth repairing. */
@@ -27,9 +43,10 @@ const DEPOT_SLOTS = 2;
  * The opponent's Repair Depot (#747): at most one, once it fields at least
  * two vehicles besides Harvesters, after the opening, with credits to spare
  * and nothing else under construction this tick. It looks every 100 ticks
- * for a site on its own ground 3 to 7 tiles from its headquarters, farthest
- * from the enemy first, so the depot and the vehicle inside are safer, and
- * takes the first one the player's own placement rules accept.
+ * for a site whose whole 3×3 footprint is its own ground, 5 to 7 tiles from
+ * its headquarters, farthest from the enemy first, so the depot and the
+ * vehicle inside are safer, and takes the first one the player's own
+ * placement rules accept.
  */
 export function planRepairDepot(
   seen: Readonly<GameState>,
@@ -55,22 +72,24 @@ export function planRepairDepot(
   const ex = Math.floor(enemy.x / TILE),
     ey = Math.floor(enemy.y / TILE);
   const sites: { x: number; y: number; away: number }[] = [];
-  for (let dy = -7; dy <= 7; dy++)
-    for (let dx = -7; dx <= 7; dx++) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 3) continue;
+  const owned = (x: number, y: number) =>
+    x >= 0 &&
+    y >= 0 &&
+    x < seen.map.width &&
+    y < seen.map.height &&
+    seen.territory?.owner[y * seen.map.width + x] === playerId;
+  for (let dy = -FARTHEST_RING; dy <= FARTHEST_RING; dy++)
+    for (let dx = -FARTHEST_RING; dx <= FARTHEST_RING; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < NEAREST_RING) continue;
       const x = hx + dx,
         y = hy + dy;
-      // Only its own ground can take a building (#365): a cheap filter
-      // before the full placement check.
-      if (
-        x < 0 ||
-        y < 0 ||
-        x >= seen.map.width ||
-        y >= seen.map.height ||
-        seen.territory?.owner[y * seen.map.width + x] !== playerId
-      )
-        continue;
-      sites.push({ x, y, away: (x - ex) ** 2 + (y - ey) ** 2 });
+      // Only its own ground can take a building (#365): a cheap filter over
+      // the whole footprint before the full placement check.
+      let mine = true;
+      for (let fy = -DEPOT_HALF; fy <= DEPOT_HALF && mine; fy++)
+        for (let fx = -DEPOT_HALF; fx <= DEPOT_HALF && mine; fx++)
+          mine = owned(x + fx, y + fy);
+      if (mine) sites.push({ x, y, away: (x - ex) ** 2 + (y - ey) ** 2 });
     }
   sites.sort((a, b) => b.away - a.away || a.y - b.y || a.x - b.x);
   for (const { x, y } of sites.slice(0, CANDIDATES))

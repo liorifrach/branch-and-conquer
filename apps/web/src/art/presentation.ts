@@ -356,9 +356,9 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
   "repair-depot": {
     draw: drawRepairDepot,
     textureSize: 96,
-    displaySize: 62,
-    selectionRadius: 26,
-    hitRadius: 650,
+    displaySize: 136,
+    selectionRadius: 52,
+    hitRadius: 1350,
     symbol: "⚒",
     damageMarks: true,
   },
