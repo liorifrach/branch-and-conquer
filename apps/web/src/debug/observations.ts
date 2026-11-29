@@ -14,6 +14,7 @@ import {
 import { drawnSightPreview } from "../rendering/buildings";
 import { drawnExtractorClaim } from "../rendering/buildings";
 import { $ } from "../ui/dom";
+import { versionWatch } from "../ui/version-notice";
 declare global {
   interface Window {
     __BAC__?: {
@@ -27,6 +28,11 @@ declare global {
        * browser tests only; development builds only.
        */
       advance: (ticks: number) => StepResult;
+      /**
+       * Checks for a newer live build now, without the usual one-minute and
+       * five-minute spacing (#816). For browser tests only.
+       */
+      checkVersion: () => Promise<void>;
       /** The event-feed lines on show now, newest first. */
       eventFeed: () => FeedLine[];
       /** Tiles the airstrike aiming preview outlined in the last rendered frame. */
@@ -93,6 +99,7 @@ export function installObservations(battle: BattleScene): void {
     snapshot: () =>
       structuredClone({ state: view.state, selected: view.selected }),
     advance: (ticks: number) => battle.stepTicks(ticks),
+    checkVersion: async () => versionWatch()?.check(),
     eventFeed: () =>
       eventFeed
         .visible(view.state.tick)

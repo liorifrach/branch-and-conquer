@@ -28,10 +28,13 @@ import { handlePatrolClick } from "./input/patrol";
 import { observed, view } from "./game/session";
 import { $ } from "./ui/dom";
 import { initSettings } from "./settings";
+import { bindVersionNotice } from "./ui/version-notice";
 import { bindSidebarResize } from "./ui/sidebar-resize";
 initSettings();
 mountLayout(document.querySelector<HTMLDivElement>("#app")!);
 const game = startRenderer($("game"));
+// Tell the player when a newer build is live (#816).
+bindVersionNotice();
 if (game) {
   void battle.ready.then(() => {
     showProductionPortraits(battle);
