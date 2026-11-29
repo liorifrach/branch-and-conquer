@@ -28,6 +28,11 @@ export type GameCommand =
       tileY: number;
     })
   | (CommandBase & { type: "capture"; entityIds: number[]; buildingId: number })
+  | (CommandBase & {
+      type: "infiltrate";
+      entityIds: number[];
+      refineryId: number;
+    })
   | (CommandBase & { type: "set-ambush"; entityIds: number[]; center: Point })
   | (CommandBase & { type: "cancel-ambush"; entityIds: number[] })
   | (CommandBase & {

@@ -44,6 +44,7 @@ export {
   isUnitKind,
   producerKindOf,
 } from "./units";
+export { THIEF_STEAL_CAP, THIEF_STEAL_PERCENT, thiefTake } from "./units/thief";
 export { validateDefinitions, validateSplash, validateTargetRules };
 export { tileCenter } from "./coordinates";
 export { createBattlefield };

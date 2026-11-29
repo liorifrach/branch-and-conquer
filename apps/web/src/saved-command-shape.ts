@@ -98,6 +98,7 @@ const COMMAND_SHAPES: {
   "enter-repair-depot": { entityIds: "ids", depotId: "id" },
   "enter-garrison": { entityIds: "ids", garrisonId: "id" },
   capture: { entityIds: "ids", buildingId: "id" },
+  infiltrate: { entityIds: "ids", refineryId: "id" },
   "attack-garrison": { entityIds: "ids", garrisonId: "id" },
   "exit-garrison": { garrisonId: "id" },
   unload: { entityIds: "ids" },
