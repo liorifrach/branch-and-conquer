@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createGame,
+  createLaboratory,
   hashState,
   headquarters,
   restore,
@@ -8,7 +9,9 @@ import {
   step,
   submitCommand,
 } from "@bac/simulation";
+import { playLaboratory } from "@bac/computer-ai";
 import type { GameState } from "@bac/shared";
+import { laboratoryResultText } from "../../../apps/web/src/ui/laboratory-result";
 import {
   ECONOMY_GAP_RATIO,
   LOSSES_MIN,
@@ -249,6 +252,25 @@ describe("match tip", () => {
       expect(survival.mode).toBe("survival");
       expect(matchTip(survival), outcome).toBeNull();
     }
+  });
+
+  it("gives no tip after a Combat Laboratory fight", () => {
+    const fight = createLaboratory({ squads: [["soldier"], ["soldier"]] });
+    playLaboratory(fight);
+    // Guard the fixture: a finished laboratory fight, as the card shows it.
+    expect(fight.mode).toBe("laboratory");
+    expect(fight.outcome).not.toBe("playing");
+    expect(laboratoryResultText(fight)).not.toBeNull();
+    // Counters that earn the unspent-credits tip in a skirmish.
+    Object.assign(fight.players[0], ZERO, { credits: 1000 });
+    Object.assign(fight.players[1], ZERO, { produced: 5 });
+    const skirmish = finished(
+      { credits: 1000 },
+      { produced: 5 },
+      fight.outcome,
+    );
+    expect(matchTip(skirmish)?.rule).toBe("unspent-credits");
+    expect(matchTip(fight)).toBeNull();
   });
 
   it("reads state without mutating it and survives snapshot continuation", () => {

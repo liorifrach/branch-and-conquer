@@ -688,6 +688,42 @@ test("each result is announced once to screen readers, without stale advice", as
   expect(errors).toEqual([]);
 });
 
+test("a Combat Laboratory result shows no coaching tip and announces none", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__BAC__);
+  const open = page.locator("#start-laboratory");
+  await expect(open).toBeEnabled();
+  await open.click();
+  await page.locator("#laboratory-fight").click();
+  await expect(page.locator("#laboratory-dialog")).toBeHidden();
+  // Counters that would earn the unspent-credits tip in a skirmish.
+  const { you, red } = LONGEST_TIPS["unspent-credits"];
+  await stageCounters(page, you, red);
+  // The laboratory's tick limit is 3,600 ticks; play the fight to its end.
+  await page.evaluate(() => {
+    for (
+      let step = 0;
+      step < 10 && window.__BAC__!.snapshot().state.outcome === "playing";
+      step++
+    )
+      window.__BAC__!.advance(500);
+  });
+  await expect(page.locator("#result-screen")).toBeVisible();
+  await expect(page.locator("#result-eyebrow")).toHaveText("COMBAT LABORATORY");
+  await expect(page.locator("#result-tip")).toBeHidden();
+  await expect(page.locator("#result-tip")).toHaveText("");
+  // The screen-reader announcement still reads the result, without a tip.
+  const region = page.locator("#result-announcement");
+  await expect(region).toHaveText(/^Combat laboratory\. /);
+  await expect(region).not.toContainText("Tip");
+  await expect(region).toHaveText(await cardAnnouncement(page));
+  expect(errors).toEqual([]);
+});
+
 test.describe("in a German browser", () => {
   test.use({ locale: "de-DE" });
 
