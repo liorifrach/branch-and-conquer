@@ -505,11 +505,11 @@ export class BattlefieldInput {
   /**
    * With the headquarters selected, R/T/C queue units and F/Q/Z start (or
    * cancel) building placement; with other selections C toggles a Bulldozer's
-   * Clear obstacle; G selects combat units; V camouflages selected Sentinels;
-   * U centres on the latest alert. The action is resolved from the selection
-   * before the press is consumed, because C has two meanings and the guard
-   * accepts each press only once (#453). Each calls the same function as its
-   * button or feed line, once per press.
+   * Clear obstacle; G selects combat units; V camouflages selected Sentinels.
+   * The action is resolved from the selection before the press is consumed,
+   * because C has two meanings and the guard accepts each press only once
+   * (#453). Each calls the same function as its button, once per press.
+   * U centres on the latest alert, as clicking its feed line does (#641).
    */
   private actionShortcutKey(event: KeyboardEvent): void {
     const action = battlefieldShortcut(event, {
