@@ -11,7 +11,13 @@ import {
   isHarvester,
   transportAvailableInMode,
 } from "@bac/content";
-import { distance, isBuilding, isClearableTile, isUnit } from "@bac/simulation";
+import {
+  canEnterRepairDepot,
+  distance,
+  isBuilding,
+  isClearableTile,
+  isUnit,
+} from "@bac/simulation";
 import {
   buildFromShortcut,
   cancelPlacement,
@@ -763,7 +769,7 @@ export class BattlefieldInput {
       return;
     }
     this.box = null;
-    // Unexplored ground hides enemies, so a click there cannot pick one.
+    // Enemies out of sight are not observed, so a click there cannot pick one.
     const target = this.pickObservedAt(destination);
     // Like other targeting modes, a right-click only cancels an armed shot.
     if (start.button !== 0 ? cancelFreezeShot() : fireFreezeShotAt(target))
@@ -875,6 +881,32 @@ export class BattlefieldInput {
       });
       return;
     }
+    // Right click on your own Repair Depot sends the selected damaged
+    // vehicles in to be repaired, one at a time (#747). With no ground
+    // vehicle selected it gives no order, so infantry do not walk up to it
+    // as if they could enter.
+    const vehicles = units.filter(canEnterRepairDepot);
+    if (
+      start.button === 2 &&
+      !view.attackMode &&
+      !p.event.shiftKey &&
+      target?.owner === 0 &&
+      target.kind === "repair-depot"
+    ) {
+      if (!vehicles.length) {
+        view.message = "Only ground vehicles can enter the Repair Depot.";
+        return;
+      }
+      const damaged = vehicles.filter((e) => e.health < e.maxHealth);
+      if (damaged.length)
+        issue({
+          type: "enter-repair-depot",
+          entityIds: damaged.map((e) => e.id),
+          depotId: target.id,
+        });
+      else view.message = "The selected vehicles are already at full health.";
+      return;
+    }
     if (
       start.button === 2 &&
       !view.attackMode &&
@@ -937,7 +969,7 @@ export class BattlefieldInput {
         bulldozers.length &&
         !view.attackMode &&
         !p.event.shiftKey &&
-        isClearableTile(view.state, tileX, tileY)
+        isClearableTile(view.state, tileX, tileY, 0)
       ) {
         issue({
           type: "clear-obstacle",

@@ -903,6 +903,13 @@
   color: #6f7f68;
   font-style: italic;
 }
+/* A remembered value (#765) is muted so it does not read as live health. */
+.enemy-hq[data-status="last-seen"] .enemy-hq-row span:last-child {
+  color: #8ea081;
+}
+.enemy-hq[data-status="last-seen"] .enemy-hq-track > span {
+  opacity: 0.55;
+}
 .enemy-hq-track {
   margin-top: 4px;
   height: 3px;
@@ -940,6 +947,25 @@
   font-weight: 600;
   color: #d4e0c8;
 }
+#quick-select-options > summary {
+  list-style: none;
+}
+#quick-select-options > summary::-webkit-details-marker {
+  display: none;
+}
+#quick-select-options > summary::before {
+  content: "";
+  width: 0;
+  height: 0;
+  flex: 0 0 auto;
+  margin-right: 6px;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 5px solid currentColor;
+}
+#quick-select-options[open] > summary::before {
+  transform: rotate(90deg);
+}
 .army-button > span {
   color: var(--accent);
   font-variant-numeric: tabular-nums;
@@ -966,7 +992,8 @@
   object-fit: contain;
   filter: drop-shadow(0 3px 5px #000000cc);
 }
-.sidebar button:focus-visible {
+.sidebar button:focus-visible,
+.sidebar #quick-select-options > summary:focus-visible {
   outline: 3px solid #a9e7ef;
   outline-offset: 2px;
 }
