@@ -26,6 +26,7 @@ import { updateIdleHarvestersButton } from "./idle-harvesters-button";
 import { idleCombatUnits } from "../input/idle-combat-units";
 import { selectArmyShortcutAllowed } from "../input/action-shortcuts";
 import { disarmRestart } from "./restart-confirmation";
+import { restartBannerSuppressed } from "./restart-flash";
 import { updateSurvivalHud } from "./survival";
 import { settleSavedGame } from "./saved-game-ui";
 export class MatchPanel {
@@ -106,7 +107,11 @@ export class MatchPanel {
 
     const paused = view.replay ? view.replay.paused : view.paused;
     const bannerHidden =
-      !paused || !view.started || state.outcome !== "playing" || !!view.replay;
+      !paused ||
+      !view.started ||
+      state.outcome !== "playing" ||
+      !!view.replay ||
+      restartBannerSuppressed();
     $("paused-banner").hidden = bannerHidden;
     if (bannerHidden) disarmRestart();
     // The tutorial's director lives outside the saved state (#147).
