@@ -1,4 +1,4 @@
-import { isPinned } from "./pin";
+import { isFrozen, isPinned } from "./pin";
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import {
   DEFINITIONS,
@@ -301,7 +301,7 @@ function navigate(
     return "arrived";
   }
   // A pinned unit (#423) holds its ground but keeps its order and its path.
-  if (isPinned(state, entity)) return "moving";
+  if (isFrozen(state, entity) || isPinned(state, entity)) return "moving";
   const domain = domainOf(entity.kind);
   const key =
     goal.kind === "area"
