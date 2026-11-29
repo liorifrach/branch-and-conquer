@@ -17,8 +17,14 @@
   .resources {
     gap: 4px;
   }
+  /* Hidden visually only, so the credits keep their name for screen readers. */
   .credit-label {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .population-status,
   .match-clock,
