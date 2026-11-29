@@ -100,3 +100,4 @@ export {
   FLAME_BURN_INTERVAL,
   FLAME_BURN_DAMAGE,
 } from "./units/flame-trooper";
+export { REPAIR_DEPOT } from "./units/repair-depot";

@@ -20,6 +20,7 @@ import { sniperTowerDefinition } from "./sniper-tower";
 import { wallDefinition } from "./wall";
 import { refineryDefinition } from "./refinery";
 import { observationTowerDefinition } from "./observation-tower";
+import { repairDepotDefinition } from "./repair-depot";
 import { crystalExtractorDefinition } from "./crystal-extractor";
 import { medicDefinition } from "./medic";
 import { stormBeaconDefinition } from "./storm-beacon";
@@ -75,6 +76,7 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   warship: warshipDefinition,
   "attack-dog": attackDogDefinition,
   "observation-tower": observationTowerDefinition,
+  "repair-depot": repairDepotDefinition,
   "crystal-extractor": crystalExtractorDefinition,
   engineer: engineerDefinition,
 };

@@ -37,7 +37,8 @@ export type EntityKind =
   | "attack-dog"
   | "observation-tower"
   | "crystal-extractor"
-  | "engineer";
+  | "engineer"
+  | "repair-depot";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind =
@@ -51,7 +52,8 @@ export type BuildingKind =
   | "refinery"
   | "storm-beacon"
   | "observation-tower"
-  | "crystal-extractor";
+  | "crystal-extractor"
+  | "repair-depot";
 
 /** Mobile kinds produced at a headquarters or a port (see `producer`). */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;

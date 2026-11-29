@@ -17,6 +17,7 @@ import { drawSniperTower } from "./units/sniper-tower";
 import { drawWall } from "./units/wall";
 import { drawRefinery } from "./units/refinery";
 import { drawObservationTower } from "./units/observation-tower";
+import { drawRepairDepot } from "./units/repair-depot";
 import { drawCrystalExtractor } from "./units/crystal-extractor";
 import { drawMedic } from "./units/medic";
 import { drawArtillery } from "./units/artillery";
@@ -351,6 +352,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 26,
     hitRadius: 650,
     symbol: "◆",
+  },
+  "repair-depot": {
+    draw: drawRepairDepot,
+    textureSize: 96,
+    displaySize: 62,
+    selectionRadius: 26,
+    hitRadius: 650,
+    symbol: "⚒",
+    damageMarks: true,
   },
   turret: {
     draw: drawTurret,

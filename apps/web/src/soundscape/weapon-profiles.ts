@@ -68,6 +68,7 @@ export const WEAPON_PROFILES: Readonly<
   // Unarmed (#142).
   engineer: null,
   "observation-tower": null,
+  "repair-depot": null,
   "tunnel-entrance": null,
   "anti-tank-drone": null,
   wall: null,
