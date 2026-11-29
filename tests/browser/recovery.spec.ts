@@ -135,6 +135,14 @@ test("automatic recovery survives reload, resumes paused, retains manual slots, 
     "Verdant Divide",
   );
   const overlay = page.locator("#start-screen");
+  await expect(page.locator("#open-replay")).toBeEnabled();
+  await page.locator("#replay-file-input").setInputFiles({
+    name: "invalid.bacreplay",
+    mimeType: "application/json",
+    buffer: Buffer.from("{}"),
+  });
+  await expect(page.locator("#replay-file-note")).not.toBeEmpty();
+  expect(await stored(page)).toBe(saved);
   expect(
     await overlay.evaluate((el) => el.scrollHeight <= el.clientHeight),
   ).toBe(true);
