@@ -149,6 +149,11 @@ test("the announcer speaks the player's own events through SpeechSynthesis", asy
 }) => {
   test.setTimeout(180000);
   await stubSpeech(page, true);
+  // A saved master volume of 35%: speech must follow it.
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("bac-settings"))
+      localStorage.setItem("bac-settings", JSON.stringify({ volume: 35 }));
+  });
   const errors = await startSkirmish(page);
 
   // Unit ready: a Sentinel ordered with the real production button.
@@ -156,7 +161,7 @@ test("the announcer speaks the player's own events through SpeechSynthesis", asy
   await page.locator("#produce-soldier").click();
   await advanceUntil(page, "state.players[0].produced >= 1");
   await expect.poll(() => said(page)).toEqual(["Unit ready"]);
-  expect((await speech(page)).spoken[0]!.volume).toBeCloseTo(0.8);
+  expect((await speech(page)).spoken[0]!.volume).toBeCloseTo(0.35);
 
   // Construction complete: a Turret placed with a native click.
   await selectHeadquarters(page);
@@ -186,11 +191,11 @@ test("the announcer speaks the player's own events through SpeechSynthesis", asy
   await stage(
     page,
     `const turret = state.entities.find(e => e.kind === "turret" && e.owner === 0);
-     turret.nextAttack = Number.MAX_SAFE_INTEGER;
+     turret.weapon.nextAttack = Number.MAX_SAFE_INTEGER;
      const raider = state.entities.find(e => e.kind === "soldier" && e.owner === 1);
      raider.x = turret.x + 2500; raider.y = turret.y; raider.path = [];
      raider.order = { type: "attack", targetId: turret.id };
-     raider.nextAttack = state.tick;`,
+     raider.weapon.nextAttack = state.tick;`,
   );
   await advanceUntil(
     page,
@@ -237,7 +242,7 @@ test("speech stops on pause, restart and the main menu, and follows Sound and th
      raider.health = raider.maxHealth = 100000;
      raider.x = hq.x + 3500; raider.y = hq.y; raider.path = [];
      raider.order = { type: "attack", targetId: hq.id };
-     raider.nextAttack = state.tick;`,
+     raider.weapon.nextAttack = state.tick;`,
   );
   await advanceUntil(
     page,
@@ -268,9 +273,9 @@ test("speech stops on pause, restart and the main menu, and follows Sound and th
   await menu.getByRole("button", { name: "Settings" }).click();
   const voice = page.getByLabel("Voice announcer");
   await expect(voice).toBeChecked();
-  await page.getByLabel("Sound effects").uncheck();
+  await page.getByLabel("Sound", { exact: true }).uncheck();
   await expect(voice).toBeDisabled();
-  await page.getByLabel("Sound effects").check();
+  await page.getByLabel("Sound", { exact: true }).check();
   await voice.uncheck();
   expect(
     await page.evaluate(() =>
@@ -296,7 +301,7 @@ test("speech stops on pause, restart and the main menu, and follows Sound and th
   await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
   await menu.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByLabel("Voice announcer")).toBeChecked();
-  await expect(page.getByLabel("Sound effects")).not.toBeChecked();
+  await expect(page.getByLabel("Sound", { exact: true })).not.toBeChecked();
   expect(errors).toEqual([]);
 });
 

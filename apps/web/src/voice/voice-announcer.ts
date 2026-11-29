@@ -38,7 +38,8 @@ export function resetVoice(): void {
 
 /**
  * Whether lines may be heard now: Sound and Voice announcer on, a match
- * running, not paused or ended, and the page visible.
+ * the player is playing (not a replay or the combat laboratory), not paused
+ * or ended, and the page visible.
  */
 function audible(): boolean {
   const current = settings();
@@ -47,6 +48,10 @@ function audible(): boolean {
     current.voiceAnnouncer &&
     view.started &&
     !view.paused &&
+    // A replay is watched, not played, and so is the combat laboratory,
+    // whose squads are not the player's own.
+    !view.replay &&
+    view.state.mode !== "laboratory" &&
     view.state.outcome === "playing" &&
     globalThis.document?.hidden !== true
   );

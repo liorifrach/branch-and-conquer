@@ -190,7 +190,7 @@ describe("Our base is under attack!", () => {
     const { heard, tick } = harness(state);
     const turret = add(state, "turret", 0, 15, 12);
     turret.construction = 0;
-    turret.nextAttack = Number.MAX_SAFE_INTEGER; // it does not shoot back
+    turret.weapon!.nextAttack = Number.MAX_SAFE_INTEGER; // it does not shoot back
     const raider = add(state, "soldier", 1, 18, 12);
     raider.order = { type: "attack", targetId: turret.id };
     tick(200);
@@ -207,10 +207,10 @@ describe("Our base is under attack!", () => {
     const sentinel = add(state, "soldier", 0, 30, 20);
     const raider = add(state, "soldier", 1, 33, 20);
     raider.order = { type: "attack", targetId: sentinel.id };
-    sentinel.nextAttack = Number.MAX_SAFE_INTEGER;
+    sentinel.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     const enemyTurret = add(state, "turret", 1, 50, 30);
     enemyTurret.construction = 0;
-    enemyTurret.nextAttack = Number.MAX_SAFE_INTEGER;
+    enemyTurret.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
     const ours = add(state, "soldier", 0, 47, 30);
     ours.order = { type: "attack", targetId: enemyTurret.id };
     tick(120);
@@ -295,7 +295,7 @@ describe("Our base is under attack!", () => {
     const { lines, tick } = harness(state);
     const turret = add(state, "turret", 0, 15, 12);
     turret.construction = 0;
-    turret.nextAttack = Number.MAX_SAFE_INTEGER; // it does not shoot it down
+    turret.weapon!.nextAttack = Number.MAX_SAFE_INTEGER; // it does not shoot it down
     state.players[1].drones = 1;
     expect(
       submitCommand(state, {
@@ -310,6 +310,32 @@ describe("Our base is under attack!", () => {
     tick(600);
     expect(turret.health).toBeLessThan(turret.maxHealth);
     expect(lines()).toContain("base-under-attack");
+  });
+
+  it.each([
+    [0, "is not cued for the player's own storm"],
+    [1, "is cued for the enemy's storm"],
+  ] as const)("beside the player's building, owner %i: %s", (owner) => {
+    const state = quiet();
+    const { lines, tick } = harness(state);
+    const turret = add(state, "turret", 0, 15, 12);
+    turret.construction = 0;
+    const beacon = add(state, "storm-beacon", owner, owner ? 50 : 20, 20);
+    beacon.construction = 0;
+    beacon.charge = 0;
+    expect(
+      submitCommand(state, {
+        type: "storm-strike",
+        playerId: owner,
+        tick: state.tick,
+        beaconId: beacon.id,
+        tileX: 16, // one tile beside the Turret, inside the storm square
+        tileY: 12,
+      }),
+    ).toEqual({ ok: true });
+    tick(200);
+    expect(turret.health).toBeLessThan(turret.maxHealth);
+    expect(lines().includes("base-under-attack")).toBe(owner === 1);
   });
 
   it("is not cued after the match has ended", () => {

@@ -6,6 +6,7 @@ import {
   type PlayerId,
   type TunnelConnection,
 } from "@bac/shared";
+import { releasePin } from "../systems/pin";
 import {
   DEFINITIONS,
   TUNNEL_SPEED_PERCENT,
@@ -26,6 +27,7 @@ import { tunnelForEntrance } from "./construction";
 import { isGroundUnit } from "../buildings/occupancy";
 import { canTraverseElevation } from "../topography";
 import { canObserve } from "../observation";
+import { reveal } from "../systems/camouflage";
 
 export function tunnelOpen(
   state: Readonly<GameState>,
@@ -208,7 +210,9 @@ export function updateTunnelUnit(
     )
       return;
     e.tunnel = { id: t.id, entry, progress };
-    e.path = [];
+    // Going underground leaves the field and ends a dog's pin (#423).
+    releasePin(state, e);
+    e.movement!.path = [];
     Object.assign(e, tunnelPoint(t.route, progress));
     return;
   }
@@ -229,15 +233,18 @@ export function updateTunnelUnit(
         other.owner !== e.owner &&
         other.health > 0 &&
         other.tunnel?.id === t.id &&
-        battleDistance(e, other) <= def.range + DEFINITIONS[other.kind].radius,
+        battleDistance(e, other) <=
+          def.weapon!.range + DEFINITIONS[other.kind].radius,
     )
     .sort(
       (a, b) => battleDistance(e, a) - battleDistance(e, b) || a.id - b.id,
     )[0];
   if (target) {
-    if (e.nextAttack <= state.tick) {
-      applyDamage(target, shotDamage(state, e, target), observer);
-      e.nextAttack = state.tick + def.cooldown;
+    if (e.weapon!.nextAttack <= state.tick) {
+      // Firing gives a camouflaged unit away, inside a tunnel too (#321).
+      reveal(e);
+      applyDamage(target, shotDamage(state, e, target, true), observer);
+      e.weapon!.nextAttack = state.tick + def.weapon!.cooldown;
       event(state, "shot", e, target);
       releaseHealPulse(state, e);
     }
@@ -246,7 +253,7 @@ export function updateTunnelUnit(
   treatWounded(state, e);
   const direction = transit.entry === 0 ? 1 : -1;
   let step = Math.min(
-    Math.floor((def.speed * TUNNEL_SPEED_PERCENT) / 100),
+    Math.floor((def.movement!.speed * TUNNEL_SPEED_PERCENT) / 100),
     Math.abs(destination - transit.progress),
   );
   for (const other of state.entities) {
@@ -262,5 +269,9 @@ export function updateTunnelUnit(
   const before = { x: e.x, y: e.y };
   transit.progress += step * direction;
   Object.assign(e, tunnelPoint(t.route, transit.progress));
-  if (step > 0) e.facing = Math.atan2(e.y - before.y, e.x - before.x);
+  if (step > 0) {
+    e.facing = Math.atan2(e.y - before.y, e.x - before.x);
+    // Underground too, the chassis follows its steps (#633).
+    if (e.hullFacing !== undefined) e.hullFacing = e.facing;
+  }
 }

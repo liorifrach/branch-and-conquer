@@ -1,5 +1,10 @@
 import { TILE, type EntityKind, type GameState, type Point } from "@bac/shared";
-import { DRONE_BLAST_TILES, FOOTPRINT, isBuildingKind } from "@bac/content";
+import {
+  DRONE_BLAST_TILES,
+  FOOTPRINT,
+  STORM_RADIUS_TILES,
+  isBuildingKind,
+} from "@bac/content";
 import type { FeedLine } from "../game/event-feed";
 import type { VoiceLine } from "./announcer";
 
@@ -36,6 +41,16 @@ interface Hit extends Point {
 }
 
 const tileOf = (v: number) => Math.floor(v / TILE);
+
+/**
+ * The player's own area weapons that also damage their own buildings, by
+ * impact event, with how many tiles around the impact tile they reach.
+ */
+const OWN_AREA_WEAPONS: Partial<Record<string, number>> = {
+  "airstrike-impact": 0,
+  "strike-drone-impact": DRONE_BLAST_TILES,
+  "storm-impact": STORM_RADIUS_TILES,
+};
 
 /**
  * Whether a building of `kind` centred at `at` covers tile (x, y), or comes
@@ -82,20 +97,15 @@ export class VoiceCues {
     const tick = seen.tick - 1;
     const cues: VoiceLine[] = [];
     const events = seen.events.filter((e) => e.tick === tick && e.owner === 0);
-    // A player's own airstrike damages everything on its tiles, and their
-    // own strike drone everything within DRONE_BLAST_TILES of its target,
-    // their own buildings included. That is not an attack on the base.
-    const ownStrikes = events.flatMap((e) =>
-      e.type === "airstrike-impact" || e.type === "strike-drone-impact"
-        ? [
-            {
-              x: tileOf(e.from.x),
-              y: tileOf(e.from.y),
-              reach: e.type === "strike-drone-impact" ? DRONE_BLAST_TILES : 0,
-            },
-          ]
-        : [],
-    );
+    // A player's own airstrike, strike drone and storm damage everything in
+    // their area, their own buildings included. That is not an attack on the
+    // base. An event's `from` is the centre tile; the reach is in tiles.
+    const ownStrikes = events.flatMap((e) => {
+      const reach = OWN_AREA_WEAPONS[e.type];
+      return reach === undefined
+        ? []
+        : [{ x: tileOf(e.from.x), y: tileOf(e.from.y), reach }];
+    });
     if (
       hits.some(
         (hit) =>

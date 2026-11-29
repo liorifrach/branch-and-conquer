@@ -1,30 +1,41 @@
+import type { OpeningKind } from "./openings";
 import type { PlayerId, Point, Battlefield } from "./world";
-import type { Entity, EntityKind } from "./entities";
+import type { Entity, EntityKind, UnitKind } from "./entities";
 import type { GameCommand } from "./commands";
 import type { TunnelConnection } from "./tunnels";
 
 /** How a match is played; a skirmish is the default. */
-export type GameMode = "skirmish" | "survival";
+export type GameMode = "skirmish" | "survival" | "naval" | "laboratory";
 
 /** One-time research a player can buy at its headquarters. */
-export type UpgradeKind = "sentinel-weapons" | "production-efficiency";
+export type UpgradeKind =
+  "sentinel-weapons" | "production-efficiency" | "fortification";
 
 export interface PlayerState {
+  /** Private owner-local group sequence, initialized on the first ambush. */
+  nextAmbushId?: number;
   credits: number;
   gathered: number;
   lost: number;
   produced: number;
   /** First tick at which this player may place another building. */
   nextBuildTick: number;
+  /** Camouflage gathered and not yet spent (#321), at most the stock limit. */
+  camouflage: number;
+  /** Strike drones ready to launch (#159). */
+  drones: number;
+  /** Tick at which the next drone is earned while below the maximum. */
+  nextDroneTick: number;
   /**
    * Research bought by this player: the tick at which each upgrade takes
    * effect. A missing key means the upgrade has not been bought.
    */
   upgrades: Partial<Record<UpgradeKind, number>>;
-  /** Strike drones ready to launch (#159). */
-  drones: number;
-  /** Tick at which the next drone is earned while below the maximum. */
-  nextDroneTick: number;
+  /**
+   * The map scan lasts while `state.tick < scanUntil`. Optional so snapshots
+   * made before scans existed restore as if no scan was ever bought.
+   */
+  scanUntil?: number;
 }
 
 export type BattleEvent = {
@@ -39,6 +50,13 @@ export type BattleEvent = {
     shield: "none" | "absorbed" | "broken";
   };
   entityId: number;
+  /**
+   * For a heal: the unit healed (#321), so a heal on a camouflaged unit stays
+   * hidden from the enemy wherever that unit has moved since. The other
+   * side sees it only while it can observe that unit. Older snapshots' heals
+   * have none.
+   */
+  healedId?: number;
   from: Point;
   to: Point;
   owner: PlayerId;
@@ -51,12 +69,16 @@ export type BattleEvent = {
     }
   | {
       type:
+        | "ambush-triggered"
         | "shot"
         | "destroyed"
+        | "crushed"
         | "produced"
         | "crystal-pickup"
         | "airstrike-impact"
         | "drone-launch"
+        | "recon-launch"
+        | "recon-down"
         | "strike-drone-impact"
         | "drone-down"
         | "intercept"
@@ -66,6 +88,8 @@ export type BattleEvent = {
         | "wreck-impact"
         | "heal"
         | "heal-pulse"
+        | "storm-impact"
+        | "airstrike-intercepted"
         | "base-blast"
         | "clear-unreachable"
         | "obstacle-cleared";
@@ -85,11 +109,19 @@ export interface Trench {
 }
 
 export interface AirstrikeFlight {
+  targets?: { tileX: number; tileY: number }[];
   owner: PlayerId;
   headquartersId: number;
   tileX: number;
   tileY: number;
   startTick: number;
+  /**
+   * The age (ticks since the plane entered) at which an Iron Dome shot the
+   * plane down. Absent while the plane flies, and in snapshots made before the
+   * Iron Dome. The plane releases nothing from that age on; missiles it had
+   * already released still land.
+   */
+  downedAge?: number;
 }
 
 export type CableCarStation = 0 | 1;
@@ -168,13 +200,80 @@ export interface SupplyDrop {
   progress: number;
 }
 
+/**
+ * A Smoke Screen (#630), public to both players. The cloud covers the tile's
+ * surroundings from `startTick` for SMOKE_SCREEN_TICKS; the entry stays
+ * listed until SMOKE_SCREEN_COOLDOWN_TICKS have passed, so it also holds its
+ * owner's cooldown.
+ */
+export interface SmokeScreen {
+  owner: PlayerId;
+  /** Centre tile of the cloud. */
+  tileX: number;
+  tileY: number;
+  /** The tick it was laid. */
+  startTick: number;
+}
+
+/** A storm called from a Storm Beacon, visible to both players until it lands. */
+export interface StormStrike {
+  owner: PlayerId;
+  beaconId: number;
+  /** Centre tile of the struck square. */
+  tileX: number;
+  tileY: number;
+  /** The tick on which damage resolves. */
+  impactTick: number;
+}
+
+/** A waypoint of a recon drone's route. */
+export interface RouteTile {
+  tileX: number;
+  tileY: number;
+}
+
+/**
+ * A recon drone (#370) flying one pass along its route. `leg` is the index of
+ * the waypoint it is flying to; it is removed at the last waypoint or at
+ * `endTick`, whichever comes first.
+ */
+export interface ReconFlight {
+  /** Unique within the match, taken from the entity id sequence. */
+  id: number;
+  owner: PlayerId;
+  headquartersId: number;
+  /** Current position, in world units. */
+  x: number;
+  y: number;
+  route: RouteTile[];
+  leg: number;
+  health: number;
+  launchTick: number;
+  endTick: number;
+}
+
+/**
+ * The territory border (#365), row-major like `explored`. `owner` is -1 for
+ * a neutral tile, otherwise the owning player. `progress` is the capture in
+ * progress: positive toward player 0, negative toward player 1.
+ */
+export interface TerritoryState {
+  owner: number[];
+  progress: number[];
+}
+
 export interface GameState {
+  /** Absent in old snapshots: those games keep their original, shelter-free map. */
+  garrisons?: import("./garrisons").Garrison[];
   tunnels: TunnelConnection[];
   cableCar?: CableCarState;
   airstrikes: AirstrikeFlight[];
+  storms: StormStrike[];
+  smokeScreens: SmokeScreen[];
   wrecks: FallingWreck[];
   baseBlasts: BaseBlast[];
   drones: DroneFlight[];
+  recons: ReconFlight[];
   mines: CrystalMine[];
   trenches: Trench[];
   /**
@@ -183,6 +282,8 @@ export interface GameState {
    */
   explored: [number[], number[]];
   supplyDrop: SupplyDrop | null;
+  /** Absent only in snapshots made before territory; `restore` fills it. */
+  territory?: TerritoryState;
   version: 1;
   seed: number;
   difficulty: Difficulty;
@@ -200,9 +301,27 @@ export interface GameState {
    * Game mode. Absent means a skirmish, so skirmish states and snapshots made
    * before modes existed are unchanged.
    */
-  mode?: "survival";
-  /** Survival progress (issue #230); present exactly when `mode` is set. */
+  mode?: "survival" | "naval" | "laboratory";
+  /** Skirmish start; absent in legacy/Standard snapshots and other modes. */
+  opening?: OpeningKind;
+  /** Survival progress (issue #230); present exactly when `mode` is `"survival"`. */
   survival?: SurvivalState;
+  /** Combat laboratory setup (issue #629); present exactly when `mode` is `"laboratory"`. */
+  laboratory?: LaboratoryState;
+}
+
+/** The two squads of a combat laboratory fight, blue's first. */
+export interface LaboratorySetup {
+  /** Each side's unit kinds; a unit's place in its list picks its starting tile. */
+  squads: [UnitKind[], UnitKind[]];
+}
+
+/**
+ * Only the setup is stored: credit values, survivors and elapsed time follow
+ * from it and the match, so a rerun of the same setup is the same fight.
+ */
+export interface LaboratoryState {
+  setup: LaboratorySetup;
 }
 
 /** One survival wave whose budget has been credited to red. */

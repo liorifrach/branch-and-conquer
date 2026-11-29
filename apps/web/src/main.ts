@@ -10,6 +10,7 @@ import { showProductionPortraits } from "./ui/production-portraits";
 import { mountLayout } from "./ui/layout";
 import { bindControls } from "./ui/controls";
 import { CommandPanel } from "./ui/CommandPanel";
+import { TacticalMarkerControls } from "./ui/tactical-marker-controls";
 import { TutorialCard } from "./ui/tutorial-card";
 import { returnToMenu } from "./ui/main-menu";
 import { installObservations } from "./debug/observations";
@@ -18,6 +19,11 @@ import type { BattlefieldCamera } from "./camera/BattlefieldCamera";
 import { cancelAirstrike, targetingAirstrike } from "./input/airstrike";
 import { cancelPlacement, placingBuilding } from "./input/building";
 import { issueGroundOrder } from "./input/ground-order";
+import { handleAmbushClick } from "./input/ambush";
+import {
+  abandonCategoryRally,
+  handleCategoryRallyClick,
+} from "./input/category-rally";
 import { handlePatrolClick } from "./input/patrol";
 import { observed, view } from "./game/session";
 import { $ } from "./ui/dom";
@@ -30,16 +36,18 @@ if (game) {
   void battle.ready.then(() => {
     showProductionPortraits(battle);
     $<HTMLButtonElement>("start").disabled = false;
-    $<HTMLButtonElement>("start-survival").disabled = false;
+    $<HTMLButtonElement>("start-laboratory").disabled = false;
     $<HTMLButtonElement>("home").disabled = false;
   });
   $("game").querySelector("canvas")?.setAttribute("aria-label", "Battlefield");
   bindControls(battle);
   const unbindVoice = bindVoiceAnnouncer();
   const panel = new CommandPanel(battle, () => battle.camera);
+  const markerControls = new TacticalMarkerControls(() => battle.camera);
   const tutorialCard = new TutorialCard(battle, () => returnToMenu(battle));
   const uiTimer = window.setInterval(() => {
     panel.update();
+    markerControls.update();
     tutorialCard.update();
     updateVoice();
   }, 100);
@@ -49,6 +57,7 @@ if (game) {
     (destination, queued) => {
       if (!view.started || view.paused || view.state.outcome !== "playing")
         return;
+      if (handleAmbushClick(2, false, destination)) return;
       if (placingBuilding() || targetingAirstrike()) {
         if (placingBuilding()) {
           cancelPlacement();
@@ -60,6 +69,8 @@ if (game) {
         }
         return;
       }
+      // A minimap right-click cancels aiming a category rally point (#544).
+      if (abandonCategoryRally()) return;
       // Like a right-click on the battlefield, a minimap right-click cancels
       // patrol targeting instead of sending a plain move (#380).
       if (view.patrolMode) {
@@ -73,12 +84,16 @@ if (game) {
     (destination, queued) => {
       if (!view.started || view.paused || view.state.outcome !== "playing")
         return false;
+      if (handleCategoryRallyClick(0, false, destination)) return true;
       if (view.attackMode) {
         if (issueGroundOrder(destination, queued))
           battle.markOrder(destination);
         return true;
       }
-      return handlePatrolClick(0, false, destination);
+      return (
+        handleAmbushClick(0, false, destination) ||
+        handlePatrolClick(0, false, destination)
+      );
     },
   );
   let minimapFrame = 0;
