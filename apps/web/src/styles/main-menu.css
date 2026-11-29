@@ -8,6 +8,20 @@
   font-size: 12px;
   color: #d0dfb8;
 }
+.recovery-actions {
+  display: flex;
+  gap: 6px;
+}
+#recovery-banner .secondary-button {
+  padding: 6px 10px;
+}
+#recovery-summary {
+  display: block;
+  margin-top: 4px;
+}
+#recovery-note:empty {
+  display: none;
+}
 .difficulty-choice {
   background: transparent;
   border: 1px solid #a7bc8155;
@@ -128,6 +142,45 @@
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+/* Full-screen flash after confirmed pause restart (#714). */
+.restart-flash--hidden {
+  display: none !important;
+}
+.restart-flash {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 45%,
+    #ffffff 0%,
+    #f6f4ec 55%,
+    #e8e4d8 100%
+  );
+  opacity: 0;
+  filter: brightness(1);
+  /* Opacity is driven by Web Animations API (#714); CSS transitions fought it. */
+  transition: filter 0.45s cubic-bezier(0.33, 1, 0.68, 1);
+}
+.restart-flash.fade-in {
+  opacity: unset;
+  filter: brightness(1.08);
+}
+.restart-flash.fade-out {
+  opacity: unset;
+  filter: brightness(1);
+  transition: filter 0.65s cubic-bezier(0.32, 0, 0.67, 0);
+}
+.restart-flash.restart-flash-blocking {
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .restart-flash {
+    transition: none;
+  }
 }
 
 #settings-dialog {
