@@ -269,6 +269,8 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     symbol: "❄",
   },
   "flame-trooper": {
+    // Drawn from its baked sheet (units3d, #749); this flat figure is only
+    // the fallback texture.
     draw: drawFlameTrooper,
     textureSize: 64,
     displaySize: 58,
