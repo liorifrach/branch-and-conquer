@@ -1,6 +1,7 @@
 import { FREEZE_RANGE } from "@bac/content";
 import { TICKS_PER_SECOND, type Entity } from "@bac/shared";
 import { issue, view } from "../game/session";
+import { enterTargeting, registerTargeting } from "./targeting";
 
 let armed: number | undefined;
 
@@ -12,8 +13,11 @@ export function freezeAimRing(entities: readonly Entity[]) {
 export function cancelFreezeShot(): boolean {
   if (armed === undefined) return false;
   armed = undefined;
+  view.message = "Freeze Shot cancelled.";
   return true;
 }
+
+registerTargeting("freeze-shot", cancelFreezeShot);
 
 export function toggleFreezeShot(): void {
   if (cancelFreezeShot()) return;
@@ -25,6 +29,7 @@ export function toggleFreezeShot(): void {
       view.selected.includes(entity.id),
   );
   if (!unit) return;
+  enterTargeting("freeze-shot");
   armed = unit.id;
   view.message =
     "Click an enemy ground unit in the blue ring to stop and fire. Esc cancels.";

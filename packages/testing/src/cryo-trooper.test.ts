@@ -203,3 +203,80 @@ it("keeps moving after an out-of-range click and stops to launch at a valid targ
   expect(trooper.x).toBe(x);
   expect(state.freezeShots?.[0]?.targetId).toBe(near.id);
 });
+
+it.each([0, 1] as const)(
+  "rejects unload at freeze impact and until thaw, transport owner %i",
+  (owner) => {
+    const state = exploreAll(createGame());
+    state.entities = state.entities.filter(
+      (unit) => unit.kind === "headquarters",
+    );
+    state.map.terrain.fill(0);
+    const transport = spawnEntity(
+      state,
+      "troop-transport",
+      owner,
+      tileCenter(26, 22),
+    );
+    const passenger = spawnEntity(state, "soldier", owner, tileCenter(26, 22));
+    const enemy = owner === 0 ? 1 : 0;
+    const source = spawnEntity(
+      state,
+      "cryo-trooper",
+      enemy,
+      tileCenter(25, 22),
+    );
+    expect(
+      submitCommand(state, {
+        type: "board",
+        playerId: owner,
+        tick: state.tick,
+        entityIds: [passenger.id],
+        transportId: transport.id,
+      }).ok,
+    ).toBe(true);
+    step(state);
+    expect(transport.passengers?.map((unit) => unit.id)).toEqual([
+      passenger.id,
+    ]);
+    const impact = state.tick + FREEZE_FLIGHT_TICKS;
+    expect(
+      submitCommand(state, {
+        type: "freeze-shot",
+        playerId: enemy,
+        tick: state.tick,
+        trooperId: source.id,
+        targetId: transport.id,
+      }).ok,
+    ).toBe(true);
+    const unload = () =>
+      submitCommand(state, {
+        type: "unload",
+        playerId: owner,
+        tick: state.tick,
+        entityIds: [transport.id],
+      });
+    while (state.tick < impact) step(state);
+    // At submission the projectile has not hit. Execution revalidates after impact.
+    expect(unload().ok).toBe(true);
+    const order = structuredClone(transport.order);
+    step(state);
+    expect(transport.frozenUntil).toBe(impact + FREEZE_TICKS);
+    expect(transport.order).toEqual(order);
+    expect(transport.passengers?.map((unit) => unit.id)).toEqual([
+      passenger.id,
+    ]);
+    expect(state.entities).not.toContain(passenger);
+    const before = hashState(state);
+    expect(unload()).toEqual({
+      ok: false,
+      reason: "The Troop Transport is frozen.",
+    });
+    expect(hashState(state)).toBe(before);
+    while (state.tick < impact + FREEZE_TICKS) step(state);
+    expect(unload().ok).toBe(true);
+    step(state);
+    expect(transport.passengers).toBeUndefined();
+    expect(state.entities).toContain(passenger);
+  },
+);
