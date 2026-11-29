@@ -7,6 +7,7 @@ import {
   HARVESTER_PRICE_STEP,
   REPAIR_DEPOT,
   TERRAIN_RAMP,
+  TERRITORY,
   tileCenter,
 } from "@bac/content";
 import {
@@ -25,6 +26,7 @@ import {
   spawnEntity,
   step,
   submitCommand,
+  updateTerritory,
   validateCommand,
   walkable,
 } from "@bac/simulation";
@@ -36,6 +38,7 @@ import {
   type PlayerId,
 } from "@bac/shared";
 import { exploreAll } from "./explore";
+import { stageFlip } from "./building-capture-helpers";
 
 const PULSE = REPAIR_DEPOT.intervalTicks;
 
@@ -343,44 +346,44 @@ describe("vehicles drive into a Repair Depot to be repaired (#747)", () => {
   });
 });
 
-describe("a repaired vehicle leaves the Repair Depot only by a legal ground exit (#747)", () => {
-  const centre = (depot: Entity) => ({
-    x: Math.floor(depot.x / TILE),
-    y: Math.floor(depot.y / TILE),
-  });
-  /** Tiles exactly `r` tiles (Chebyshev) from the depot's centre tile. */
-  const ring = (depot: Entity, r: number) => {
-    const c = centre(depot);
-    const tiles: { x: number; y: number }[] = [];
-    for (let dy = -r; dy <= r; dy++)
-      for (let dx = -r; dx <= r; dx++)
-        if (Math.max(Math.abs(dx), Math.abs(dy)) === r)
-          tiles.push({ x: c.x + dx, y: c.y + dy });
-    return tiles;
-  };
-  /** A whole Tank inside the depot, so it tries to leave on the next tick. */
-  function wholeInside(state: GameState, depot: Entity): Entity {
-    const tank = spawnEntity(state, "tank", 0, { x: depot.x, y: depot.y });
-    tank.order = { type: "idle" };
-    state.entities = state.entities.filter((e) => e !== tank);
-    depot.repairBay = tank;
-    return tank;
-  }
-  /** Walls on every walkable tile of the ring just outside the footprint but `gap`. */
-  function sealWithWalls(
-    state: GameState,
-    depot: Entity,
-    gap?: { x: number; y: number },
-  ) {
-    for (const t of ring(depot, FOOTPRINT["repair-depot"] + 1))
-      if (walkable(state, t.x, t.y) && !(gap && t.x === gap.x && t.y === gap.y))
-        spawnEntity(state, "wall", 0, tileCenter(t.x, t.y)).construction = 0;
-  }
-  const tileOfUnit = (unit: Entity) => ({
-    x: Math.floor(unit.x / TILE),
-    y: Math.floor(unit.y / TILE),
-  });
+const centre = (depot: Entity) => ({
+  x: Math.floor(depot.x / TILE),
+  y: Math.floor(depot.y / TILE),
+});
+/** Tiles exactly `r` tiles (Chebyshev) from the depot's centre tile. */
+const ring = (depot: Entity, r: number) => {
+  const c = centre(depot);
+  const tiles: { x: number; y: number }[] = [];
+  for (let dy = -r; dy <= r; dy++)
+    for (let dx = -r; dx <= r; dx++)
+      if (Math.max(Math.abs(dx), Math.abs(dy)) === r)
+        tiles.push({ x: c.x + dx, y: c.y + dy });
+  return tiles;
+};
+/** A whole Tank inside the depot, so it tries to leave on the next tick. */
+function wholeInside(state: GameState, depot: Entity): Entity {
+  const tank = spawnEntity(state, "tank", 0, { x: depot.x, y: depot.y });
+  tank.order = { type: "idle" };
+  state.entities = state.entities.filter((e) => e !== tank);
+  depot.repairBay = tank;
+  return tank;
+}
+/** Walls on every walkable tile of the ring just outside the footprint but `gap`. */
+function sealWithWalls(
+  state: GameState,
+  depot: Entity,
+  gap?: { x: number; y: number },
+) {
+  for (const t of ring(depot, FOOTPRINT["repair-depot"] + 1))
+    if (walkable(state, t.x, t.y) && !(gap && t.x === gap.x && t.y === gap.y))
+      spawnEntity(state, "wall", 0, tileCenter(t.x, t.y)).construction = 0;
+}
+const tileOfUnit = (unit: Entity) => ({
+  x: Math.floor(unit.x / TILE),
+  y: Math.floor(unit.y / TILE),
+});
 
+describe("a repaired vehicle leaves the Repair Depot only by a legal ground exit (#747)", () => {
   it("keeps it inside when walls seal the ring around the depot, even with free ground beyond", () => {
     const state = field();
     const depot = finishedDepot(state);
@@ -546,6 +549,99 @@ describe("a Repair Depot with a vehicle inside (#747)", () => {
     expect(depot.repairBay).toBeUndefined();
     expect(state.entities).toContain(tank);
     expect(tank.owner).toBe(0);
+  });
+
+  /**
+   * A whole vehicle inside a depot whose only legal exit is one tile on the
+   * ring just outside it, with walls beyond, so whoever stands on that tile
+   * blocks the last way out. Returns the exit tile and the wall to clear.
+   */
+  function lastExit(state: GameState, depot: Entity) {
+    const c = centre(depot);
+    const edge = FOOTPRINT["repair-depot"] + 1;
+    const [dx, dy] = (
+      [
+        [0, 1],
+        [-1, 0],
+        [1, 0],
+        [0, -1],
+      ] as const
+    ).find(
+      ([sx, sy]) =>
+        walkable(state, c.x + sx * edge, c.y + sy * edge) &&
+        walkable(state, c.x + sx * (edge + 1), c.y + sy * (edge + 1)),
+    )!;
+    const gap = { x: c.x + dx * edge, y: c.y + dy * edge };
+    sealWithWalls(state, depot, gap);
+    const plug = spawnEntity(
+      state,
+      "wall",
+      0,
+      tileCenter(c.x + dx * (edge + 1), c.y + dy * (edge + 1)),
+    );
+    plug.construction = 0;
+    return { gap, plug, tank: wholeInside(state, depot) };
+  }
+
+  it("makes an Engineer wait instead of capturing it while its vehicle cannot get out, then capture once it can", () => {
+    const state = field();
+    const depot = finishedDepot(state);
+    const { gap, plug, tank } = lastExit(state, depot);
+    depot.health = 100;
+    // The Engineer stands on the last free exit tile.
+    const engineer = spawnEntity(
+      state,
+      "engineer",
+      1,
+      tileCenter(gap.x, gap.y),
+    );
+    engineer.order = { type: "capture", buildingId: depot.id };
+    const lost = () => [state.players[0].lost, state.players[1].lost];
+    const lostBefore = lost();
+    for (let i = 0; i < 3 * PULSE; i++) step(state);
+    expect(depot.owner).toBe(0);
+    expect(state.entities).toContain(engineer);
+    expect(engineer.order).toEqual({ type: "capture", buildingId: depot.id });
+    expect(depot.repairBay?.id).toBe(tank.id);
+    expect(tank.owner).toBe(0);
+    expect(lost()).toEqual(lostBefore);
+    // Clearing the wall beyond opens a legal exit: the vehicle comes out,
+    // still blue's, and the capture completes.
+    state.entities = state.entities.filter((e) => e !== plug);
+    until(state, () => depot.owner === 1, 200);
+    expect(depot.repairBay).toBeUndefined();
+    expect(state.entities).toContain(tank);
+    expect(tank.owner).toBe(0);
+    expect(lost()).toEqual(lostBefore);
+  });
+
+  it("keeps its tile one step short of flipping instead of capturing it while its vehicle cannot get out, then capture once it can", () => {
+    const state = field();
+    const depot = finishedDepot(state);
+    sealWithWalls(state, depot);
+    const tank = wholeInside(state, depot);
+    const c = centre(depot);
+    const i = c.y * state.map.width + c.x;
+    state.territory!.owner[i] = 0;
+    stageFlip(state, c, 1);
+    const lost = () => [state.players[0].lost, state.players[1].lost];
+    const lostBefore = lost();
+    updateTerritory(state);
+    expect(depot.owner).toBe(0);
+    expect(state.territory!.owner[i]).toBe(0);
+    expect(state.territory!.progress[i]).toBe(-(TERRITORY.enemyThreshold - 1));
+    expect(depot.repairBay?.id).toBe(tank.id);
+    expect(lost()).toEqual(lostBefore);
+    // A save taken while it waits is valid and continues the same way.
+    expect(hashState(restore(serialize(state)))).toBe(hashState(state));
+    // Without the walls the vehicle can get out: the next update captures.
+    state.entities = state.entities.filter((e) => e.kind !== "wall");
+    updateTerritory(state);
+    expect(depot.owner).toBe(1);
+    expect(state.territory!.owner[i]).toBe(1);
+    expect(state.entities).toContain(tank);
+    expect(tank.owner).toBe(0);
+    expect(lost()).toEqual(lostBefore);
   });
 
   it("hides the vehicle from the enemy but counts it against its owner's unit limit", () => {

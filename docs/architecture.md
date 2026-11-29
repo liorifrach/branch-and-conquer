@@ -477,7 +477,7 @@ The vehicle inside:
 
 - **Dies with the depot.** A destroyed depot loses it, and it counts as lost with no public event.
 - **Blocks a sale.** The depot cannot be sold until the vehicle drives out.
-- **Gets out before a capture.** `transferBuilding` lets it out, still its owner's, before the depot changes hands. With no free tile around the depot, it is lost.
+- **Gets out before a capture.** `transferBuilding` lets it out, still its owner's, before the depot changes hands. When it cannot legally get out, the capture waits instead of destroying it: `transferBuilding` returns false and changes nothing, the Engineer waits beside the depot keeping its order, and `updateTerritory` leaves the depot's tile with its owner one step short of flipping, so the next update tries again while the challenger stays.
 - **Counts against the unit limit.**
 - **Is hidden from the enemy.** `observe` strips the `repairBay` from the enemy's view, so only the owner sees the progress bar and the description.
 - **Is checked on restore.** `restoreRepairBays` accepts only one idle vehicle that could have entered, of the depot's owner, with a unique id.
