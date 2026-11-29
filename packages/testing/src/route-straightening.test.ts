@@ -15,6 +15,7 @@ import {
 } from "@bac/simulation";
 import { DEFINITIONS, tileCenter } from "@bac/content";
 import {
+  TERRAIN_MUD,
   TILE,
   type Entity,
   type GameState,
@@ -293,4 +294,42 @@ describe("straight routes at any angle (#288)", () => {
       expect(Number.isInteger(e.y)).toBe(true);
     }
   });
+
+  it.each([0, 1] as const)(
+    "keeps the terrain-weighted detour round mud even when it starts on mud (#686), for owner %i",
+    (owner) => {
+      // A Sentinel on a mud tile (18, 20) is sent along row 20, across a
+      // separate band of mud (x 22-37, y 17-23). The search goes round the
+      // band; a shortcut from its mud start must not cut back through it.
+      // Half-turned for the second player.
+      const state = openField();
+      state.garrisons = [];
+      const { width, height } = state.map;
+      const at = (x: number, y: number): [number, number] =>
+        owner === 0 ? [x, y] : [width - 1 - x, height - 1 - y];
+      const point = (x: number, y: number): Point =>
+        owner === 0 ? { x, y } : { x: width * TILE - x, y: height * TILE - y };
+      const mud = (x: number, y: number) => {
+        const [mx, my] = at(x, y);
+        state.map.terrain[my * width + mx] = TERRAIN_MUD;
+      };
+      mud(18, 20);
+      for (let y = 17; y <= 23; y++) for (let x = 22; x <= 37; x++) mud(x, y);
+      const unit = spawnEntity(state, "soldier", owner, point(18500, 20500));
+      unit.order = { type: "idle" };
+      const goal = point(42500, 20500);
+      order(state, unit, goal);
+      let ticks = 0;
+      while (
+        Math.hypot(unit.x - goal.x, unit.y - goal.y) > 160 &&
+        ticks < 600
+      ) {
+        step(state);
+        ticks++;
+      }
+      // The weighted detour arrives in 327 ticks with tile paths; the line
+      // through the band took 437. Straightening may only make it sooner.
+      expect(ticks).toBeLessThanOrEqual(327);
+    },
+  );
 });

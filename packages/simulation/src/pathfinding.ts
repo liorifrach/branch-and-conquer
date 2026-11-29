@@ -649,19 +649,28 @@ function straighten(
   let anchor = from;
   for (let i = 0; i < path.length;) {
     const level = sameLevel(state, domain, anchor, open);
-    // The tile path weighs terrain speed: a shortcut may cross no tile
-    // slower than the slowest one the path itself crosses up to there, so
-    // it never cuts back through mud the search went around.
-    let slowest = tileSpeed(state, domain, anchor);
+    // The tile path weighs terrain speed (#686), so a shortcut must not
+    // undo its detours round mud or sparse forest:
+    // - it takes no longer to walk than the waypoints it skips
+    //   (`travelCost`), whatever ground the unit starts on;
+    // - its swept body touches no tile slower than the slowest of the tile
+    //   path's own waypoints it replaces. The unit's own tile does not count,
+    //   so starting on mud never opens a way through other mud.
+    // On open ground neither rule applies, so straightening is unaffected.
+    let skipped = travelCost(state, domain, anchor, path[i]!);
+    let slowest = tileSpeed(state, domain, path[i]!);
     let j = i;
     while (j + 1 < path.length) {
-      const next = Math.min(slowest, tileSpeed(state, domain, path[j + 1]!));
+      const next = path[j + 1]!;
+      skipped += travelCost(state, domain, path[j]!, next);
+      const floor = Math.min(slowest, tileSpeed(state, domain, next));
       const fast: Passable =
         domain === "ground"
-          ? (x, y) => level(x, y) && speedAt(state, x, y) >= next
+          ? (x, y) => level(x, y) && speedAt(state, x, y) >= floor
           : level;
-      if (!sweepIsClear(fast, anchor, path[j + 1]!, clearance)) break;
-      slowest = next;
+      if (!sweepIsClear(fast, anchor, next, clearance)) break;
+      if (travelCost(state, domain, anchor, next) > skipped) break;
+      slowest = floor;
       j++;
     }
     route.push(path[j]!);
@@ -679,6 +688,38 @@ function tileSpeed(state: GameState, domain: Domain, point: Point): number {
 
 function speedAt(state: GameState, x: number, y: number): number {
   return terrainSpeedPercent(state.map.terrain[y * state.map.width + x] ?? 0);
+}
+
+/** Samples per tile when weighing a straight line's terrain (`travelCost`). */
+const COST_SAMPLES_PER_TILE = 8;
+
+/**
+ * How long a straight line from `a` to `b` takes to walk, in the search's
+ * terrain-cost units per world unit: its length, each stretch weighted by the
+ * tile under it (`terrainCost`, the reciprocal of its speed). Sampled at
+ * evenly spaced midpoints, so it is deterministic. Ships ignore terrain.
+ */
+function travelCost(
+  state: GameState,
+  domain: Domain,
+  a: Point,
+  b: Point,
+): number {
+  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  if (domain !== "ground") return length * TRAVEL_SCALE;
+  const samples = Math.max(
+    1,
+    Math.ceil((length * COST_SAMPLES_PER_TILE) / TILE),
+  );
+  const { width, terrain } = state.map;
+  let weight = 0;
+  for (let k = 0; k < samples; k++) {
+    const t = (k + 0.5) / samples;
+    const x = Math.floor((a.x + (b.x - a.x) * t) / TILE),
+      y = Math.floor((a.y + (b.y - a.y) * t) / TILE);
+    weight += terrainCost(terrain[y * width + x] ?? 0);
+  }
+  return (length * weight) / samples;
 }
 
 /**

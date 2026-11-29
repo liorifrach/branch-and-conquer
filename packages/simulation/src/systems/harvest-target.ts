@@ -6,7 +6,7 @@ import {
   type Point,
 } from "@bac/shared";
 import { distance } from "../geometry";
-import { findPath } from "../pathfinding";
+import { findPathToNearest } from "../pathfinding";
 
 type Deposit = GameState["map"]["deposits"][number];
 const NO_REACHABLE_FIELD = "harvest:none";
@@ -25,6 +25,22 @@ export function canMine(entity: Point, deposit: Point): boolean {
     Math.abs(entity.x - deposit.x) <= TILE &&
     Math.abs(entity.y - deposit.y) <= TILE
   );
+}
+
+/** Tile indices of the eight tiles around a deposit, the ones `canMine` accepts. */
+function miningTiles(state: GameState, deposit: Point): number[] {
+  const { width, height } = state.map;
+  const x = Math.floor(deposit.x / TILE),
+    y = Math.floor(deposit.y / TILE);
+  const tiles: number[] = [];
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++) {
+      const tx = x + dx,
+        ty = y + dy;
+      if ((dx || dy) && tx >= 0 && ty >= 0 && tx < width && ty < height)
+        tiles.push(ty * width + tx);
+    }
+  return tiles;
 }
 
 /**
@@ -48,13 +64,21 @@ export function nextHarvestDeposit(
   for (const deposit of [...candidates].sort(
     (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
   )) {
-    // Within mining reach (`canMine`): the deposit's own tile is solid
-    // (#288), so a path ends beside it, on a diagonal tile as often as not.
-    const inReach = canMine(entity, deposit);
-    const end = inReach
-      ? undefined
-      : findPath(state, entity, deposit, undefined, entity).at(-1);
-    if (inReach || (end && canMine(end, deposit))) {
+    // Reachable means some tile it can mine from (`canMine`) is reachable:
+    // the deposit's own tile is solid (#288), so the field has up to eight
+    // sides, and the one nearest its center may be walled in while another
+    // is open. The same area the Harvester then walks into; units ignored.
+    const reachable =
+      canMine(entity, deposit) ||
+      findPathToNearest(
+        state,
+        entity,
+        miningTiles(state, deposit),
+        undefined,
+        "ground",
+        entity,
+      ).length > 0;
+    if (reachable) {
       route.path = [];
       route.pathGoal = "";
       route.blockedTicks = 0;

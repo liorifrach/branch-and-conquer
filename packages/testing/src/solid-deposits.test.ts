@@ -29,6 +29,7 @@ import {
   type Point,
 } from "@bac/shared";
 import { advance } from "./index";
+import { nextHarvestDeposit } from "../../simulation/src/systems/harvest-target";
 
 const tile = (p: Point): [number, number] => [
   Math.floor(p.x / TILE),
@@ -257,6 +258,59 @@ describe("solid crystal deposits (#288)", () => {
     expect(mined).toBe(true);
     expect(tile(harvester)).toEqual([x + 1, y - 1]);
   });
+
+  it.each([0, 1] as const)(
+    "picks a field whose nearest side is walled in when another side is open, for owner %i",
+    (owner) => {
+      // A flat map with one field at (20, 20) (half-turned for the second
+      // player). Rocks wall in the tile north of it, which is still open and
+      // the side nearest its center from up there, while the south side, the
+      // Harvester's own, is reachable. The selector must judge the field by
+      // the sides it can be mined from (`canMine`), not by one end tile.
+      const state = emptyGame();
+      const { width, height } = state.map;
+      const at = (x: number, y: number): [number, number] =>
+        owner === 0 ? [x, y] : [width - 1 - x, height - 1 - y];
+      state.map.terrain.fill(0);
+      state.map.elevation?.fill(0);
+      state.garrisons = [];
+      state.trenches = [];
+      const field = {
+        ...homeField(state),
+        ...tileCenter(...at(20, 20)),
+      };
+      state.map.deposits = [field];
+      for (const [x, y] of [
+        [19, 19],
+        [21, 19],
+        [20, 18],
+      ] as const) {
+        const [rx, ry] = at(x, y);
+        state.map.terrain[ry * width + rx] = 1;
+      }
+      // The enclosed north tile is open, but nothing outside can reach it.
+      const [nx, ny] = at(20, 19);
+      expect(walkable(state, nx, ny)).toBe(true);
+      const harvester = spawnEntity(
+        state,
+        "harvester",
+        owner,
+        tileCenter(...at(20, 25)),
+      );
+      expect(nextHarvestDeposit(state, harvester, [field])).toBe(field);
+
+      // And an automatic harvest order (no field yet) gets it mining there,
+      // from the open south side.
+      harvester.order = { type: "harvest", depositId: null };
+      let mined = false;
+      for (let t = 0; t < 600 && !mined; t++) {
+        step(state);
+        mined = harvester.cargo > 0;
+      }
+      expect(mined).toBe(true);
+      expect(tile(harvester)).toEqual(at(20, 21));
+    },
+  );
 
   it("gets a Harvester standing on a deposit off it and back to work", () => {
     // As in a snapshot from before deposits were solid.
