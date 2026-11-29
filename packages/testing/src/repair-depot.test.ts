@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFINITIONS,
+  ELEVATION_HIGH_GROUND,
+  ELEVATION_PLAIN,
   FOOTPRINT,
   HARVESTER_PRICE_STEP,
   REPAIR_DEPOT,
+  TERRAIN_RAMP,
   tileCenter,
 } from "@bac/content";
 import {
@@ -23,6 +26,7 @@ import {
   step,
   submitCommand,
   validateCommand,
+  walkable,
 } from "@bac/simulation";
 import {
   TILE,
@@ -336,6 +340,105 @@ describe("vehicles drive into a Repair Depot to be repaired (#747)", () => {
       ok: false,
       reason: "Select your finished Repair Depot.",
     });
+  });
+});
+
+describe("a repaired vehicle leaves the Repair Depot only by a legal ground exit (#747)", () => {
+  const centre = (depot: Entity) => ({
+    x: Math.floor(depot.x / TILE),
+    y: Math.floor(depot.y / TILE),
+  });
+  /** Tiles exactly `r` tiles (Chebyshev) from the depot's centre tile. */
+  const ring = (depot: Entity, r: number) => {
+    const c = centre(depot);
+    const tiles: { x: number; y: number }[] = [];
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++)
+        if (Math.max(Math.abs(dx), Math.abs(dy)) === r)
+          tiles.push({ x: c.x + dx, y: c.y + dy });
+    return tiles;
+  };
+  /** A whole Tank inside the depot, so it tries to leave on the next tick. */
+  function wholeInside(state: GameState, depot: Entity): Entity {
+    const tank = spawnEntity(state, "tank", 0, { x: depot.x, y: depot.y });
+    tank.order = { type: "idle" };
+    state.entities = state.entities.filter((e) => e !== tank);
+    depot.repairBay = tank;
+    return tank;
+  }
+  /** Walls on every walkable tile of the ring just outside the footprint but `gap`. */
+  function sealWithWalls(
+    state: GameState,
+    depot: Entity,
+    gap?: { x: number; y: number },
+  ) {
+    for (const t of ring(depot, FOOTPRINT["repair-depot"] + 1))
+      if (walkable(state, t.x, t.y) && !(gap && t.x === gap.x && t.y === gap.y))
+        spawnEntity(state, "wall", 0, tileCenter(t.x, t.y)).construction = 0;
+  }
+  const tileOfUnit = (unit: Entity) => ({
+    x: Math.floor(unit.x / TILE),
+    y: Math.floor(unit.y / TILE),
+  });
+
+  it("keeps it inside when walls seal the ring around the depot, even with free ground beyond", () => {
+    const state = field();
+    const depot = finishedDepot(state);
+    sealWithWalls(state, depot);
+    // Free ground one ring further out, where the old search would exit.
+    expect(
+      ring(depot, FOOTPRINT["repair-depot"] + 2).some((t) =>
+        walkable(state, t.x, t.y),
+      ),
+    ).toBe(true);
+    const tank = wholeInside(state, depot);
+    for (let i = 0; i < 3 * PULSE; i++) step(state);
+    expect(depot.repairBay?.id).toBe(tank.id);
+    expect(state.entities).not.toContain(tank);
+  });
+
+  it("lets it out through the one gap in the walls (control)", () => {
+    const state = field();
+    const depot = finishedDepot(state);
+    const c = centre(depot);
+    const gap = ring(depot, FOOTPRINT["repair-depot"] + 1).find(
+      (t) => t.y === c.y + 2 && walkable(state, t.x, t.y),
+    )!;
+    expect(gap).toBeDefined();
+    sealWithWalls(state, depot, gap);
+    const tank = wholeInside(state, depot);
+    step(state);
+    expect(depot.repairBay).toBeUndefined();
+    expect(state.entities).toContain(tank);
+    expect(tileOfUnit(tank)).toEqual(gap);
+  });
+
+  it("does not drop it off a cliff around the depot, but uses a ramp (control)", () => {
+    const state = field();
+    const depot = finishedDepot(state);
+    const { width, height } = state.map;
+    const elevation = (state.map.elevation ??= new Array<number>(
+      width * height,
+    ).fill(ELEVATION_PLAIN));
+    const c = centre(depot);
+    const floor = elevation[c.y * width + c.x]!;
+    const cliff = floor === ELEVATION_HIGH_GROUND ? floor - 1 : floor + 1;
+    const half = FOOTPRINT["repair-depot"];
+    // The hangar floor on one level, everything around it one level away.
+    for (let r = 0; r <= half + 3; r++)
+      for (const t of r === 0 ? [c] : ring(depot, r))
+        elevation[t.y * width + t.x] = r <= half ? floor : cliff;
+    const tank = wholeInside(state, depot);
+    for (let i = 0; i < 3 * PULSE; i++) step(state);
+    expect(depot.repairBay?.id).toBe(tank.id);
+
+    // A ramp on the ring just outside joins the two levels.
+    const ramp = { x: c.x, y: c.y + half + 1 };
+    expect(walkable(state, ramp.x, ramp.y)).toBe(true);
+    state.map.terrain[ramp.y * width + ramp.x] = TERRAIN_RAMP;
+    step(state);
+    expect(depot.repairBay).toBeUndefined();
+    expect(tileOfUnit(tank)).toEqual(ramp);
   });
 });
 

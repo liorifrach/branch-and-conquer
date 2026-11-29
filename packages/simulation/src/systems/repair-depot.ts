@@ -11,6 +11,7 @@ import {
 import type { DamageObserver } from "../entities";
 import { isUnit, tileOf } from "../buildings/occupancy";
 import { walkable } from "../pathfinding";
+import { canTraverseElevation } from "../topography";
 import { setOrder } from "../orders";
 import { holdAndFire } from "./combat";
 import { moveIntoArea } from "./movement";
@@ -106,32 +107,73 @@ export function approachRepairDepot(
 }
 
 /**
- * Walkable tile centres on the two rings just outside the depot's footprint,
- * nearest ring first, in a fixed order.
+ * Cardinal steps only, so an exit never cuts a corner between blocked tiles.
+ * The front (+y, where the door is drawn) comes first, then the sides, then
+ * the back, so a vehicle drives out of the door when it can.
  */
-function depotExitSlots(state: GameState, depot: Entity): Point[] {
+const EXIT_STEPS = [
+  [0, 1],
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+] as const;
+
+/**
+ * Where `unit` may leave `depot` (#747): tile centres on the two rings just
+ * outside its footprint that a ground vehicle can actually drive to from
+ * inside. A bounded flood fill starts on the depot's centre tile, crosses
+ * the hangar floor to its edge, then takes only legal ground steps
+ * (`walkable`: no wall, rock or trench; `canTraverseElevation`: no cliff,
+ * ramps allowed), so a vehicle never comes out beyond a sealed ring or on
+ * the far side of a cliff. Tiles come in the order the fill reaches them,
+ * the nearest along the way out first, from the door side: a fixed order.
+ * Empty when every exit is blocked: the vehicle then stays inside.
+ */
+export function depotExitSlots(
+  state: GameState,
+  depot: Entity,
+  unit: Entity,
+): Point[] {
+  const half = FOOTPRINT["repair-depot"];
+  const reach = half + 2;
   const { tileX, tileY } = tileOf(depot);
-  const edge = FOOTPRINT["repair-depot"] + 1;
-  const slots: Point[] = [];
-  for (let ring = edge; ring <= edge + 1; ring++)
-    for (let dy = -ring; dy <= ring; dy++)
-      for (let dx = -ring; dx <= ring; dx++) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
-        if (walkable(state, tileX + dx, tileY + dy))
-          slots.push(tileCenter(tileX + dx, tileY + dy));
-      }
-  return slots;
+  const { width } = state.map;
+  const ring = (x: number, y: number) =>
+    Math.max(Math.abs(x - tileX), Math.abs(y - tileY));
+  const reachable = new Set([tileY * width + tileX]);
+  const queue = [{ x: tileX, y: tileY }];
+  for (let i = 0; i < queue.length; i++) {
+    const { x, y } = queue[i]!;
+    for (const [dx, dy] of EXIT_STEPS) {
+      const nx = x + dx,
+        ny = y + dy;
+      const key = ny * width + nx;
+      if (ring(nx, ny) > reach || reachable.has(key)) continue;
+      // Across the hangar floor, then out only by legal ground steps; never
+      // back in through another side.
+      const legal =
+        ring(nx, ny) <= half
+          ? ring(x, y) <= half
+          : walkable(state, nx, ny, unit);
+      if (!legal || !canTraverseElevation(state, x, y, nx, ny)) continue;
+      reachable.add(key);
+      queue.push({ x: nx, y: ny });
+    }
+  }
+  return queue
+    .filter(({ x, y }) => ring(x, y) > half)
+    .map(({ x, y }) => tileCenter(x, y));
 }
 
 /**
  * Puts the vehicle inside `depot` back on the field, on the first free tile
- * of the two rings just outside its footprint, idle. Returns false, leaving
- * it inside, when no tile is free.
+ * it can legally drive to just outside the footprint (`depotExitSlots`),
+ * idle. Returns false, leaving it inside, when no such tile is free.
  */
 export function releaseRepairBay(state: GameState, depot: Entity): boolean {
   const unit = depot.repairBay;
   if (!unit) return false;
-  const slot = depotExitSlots(state, depot).find((point) =>
+  const slot = depotExitSlots(state, depot, unit).find((point) =>
     pointFree(state, point, unit),
   );
   if (!slot) return false;
