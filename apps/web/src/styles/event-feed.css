@@ -1,6 +1,8 @@
-/* A compact overlay above the Headquarters button; hidden until it has lines. */
+/* Upper-left, below the map title; only the feed intercepts battlefield input. */
 .event-feed {
+  pointer-events: auto;
   width: 230px;
+  max-width: 100%;
   padding: 6px 4px 4px;
   border: 1px solid #d0dec52a;
   background: #14251dde;
@@ -51,4 +53,28 @@
 .event-feed-list [data-kind="unit-lost"] span,
 .event-feed-list [data-kind="building-lost"] span {
   color: #ff8e7a;
+}
+
+.event-history {
+  pointer-events: auto;
+  width: 230px;
+  color: #e2e9df;
+  background: #14251df5;
+  border: 1px solid #d0dec52a;
+  border-radius: 3px;
+  padding: 6px;
+  font-size: 11px;
+}
+.event-history summary {
+  cursor: pointer;
+}
+.event-history select {
+  margin: 6px 0;
+}
+.event-history ol {
+  max-height: min(240px, 35vh);
+  overflow-y: auto;
+}
+.event-history p {
+  margin: 6px 0;
 }

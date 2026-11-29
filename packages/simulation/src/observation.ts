@@ -4,8 +4,12 @@ import { DEFINITIONS } from "@bac/content";
 import { battleDistance } from "./layers";
 import { isExplored, isVisible } from "./systems/vision";
 import { footprintVisible, pointVisible } from "./systems/sight-memory";
+import { scanActive } from "./scan";
 import { inBuildArea } from "./buildings/placement";
 import { isCamouflaged } from "./systems/camouflage";
+import { reconSees } from "./systems/recon";
+import { observedUnitUpgrade } from "./commands/unit-upgrade";
+import { garrisonOccupants } from "./garrisons/state";
 
 export { pointVisible };
 
@@ -25,13 +29,22 @@ export function pointExplored(
 /** Every tile marked, kept per map so finished-match frames allocate nothing. */
 const allExplored = new WeakMap<GameState["map"], number[]>();
 
-/** The whole battlefield, unhidden, for a match that has ended. */
-function revealed(state: Readonly<GameState>): GameState {
+function allExploredTiles(state: Readonly<GameState>): number[] {
   let tiles = allExplored.get(state.map);
   if (!tiles) {
     tiles = state.map.terrain.map(() => 1);
     allExplored.set(state.map, tiles);
   }
+  return tiles;
+}
+
+/**
+ * The whole battlefield, unhidden: explored and in sight everywhere, so
+ * nothing needs remembering (#358). For a match that has ended, and for the
+ * player's own view during a map scan.
+ */
+function revealed(state: Readonly<GameState>): GameState {
+  const tiles = allExploredTiles(state);
   return {
     ...state,
     explored: [tiles, tiles],
@@ -41,10 +54,25 @@ function revealed(state: Readonly<GameState>): GameState {
 }
 
 /**
+ * A scan changes only what this player's observation treats as explored and
+ * in sight.
+ * Combat, targeting, Artillery spotters and the opponent keep reading the
+ * authoritative state, whose permanent exploration is never written here.
+ */
+function scanned(
+  state: Readonly<GameState>,
+  player: PlayerId,
+): Readonly<GameState> {
+  return scanActive(state, player) ? revealed(state) : state;
+}
+
+/**
  * Whether `player` can see `entity` now: always for their own, otherwise
  * when it stands on a tile in the player's current sight (a building on any
- * tile of its footprint). With live sight (#358) ground explored earlier
- * does not count; without it, every explored tile is in sight (`sightOf`).
+ * tile of its footprint), or while one of the player's recon drones (#370)
+ * has it in sight. With live sight (#358) ground explored earlier does not
+ * count; without it, every explored tile is in sight (`sightOf`). A recon
+ * drone's sight is live in both modes: it explores nothing.
  * Tunnels have their own rules: a unit underground is seen only by the
  * player's own units underground within their vision, and both entrances of
  * a tunnel the player has discovered stay known.
@@ -55,6 +83,8 @@ export function canObserve(
   entity: Entity,
 ): boolean {
   if (entity.owner === player) return true;
+  if (garrisonOccupants(state).some((unit) => unit.id === entity.id))
+    return false;
   // A camouflaged enemy is hidden even on explored ground, and with live
   // sight even in sight (#321, #358).
   if (isCamouflaged(state, entity)) return false;
@@ -72,6 +102,9 @@ export function canObserve(
     );
     if (connection && knownTunnel(state, player, connection)) return true;
   }
+  // A recon drone (#370) sees only what is above ground: units in a tunnel
+  // stay hidden from it, as from any surface sight.
+  if (reconSees(state, player, entity)) return true;
   return footprintVisible(state, player, entity);
 }
 
@@ -120,6 +153,13 @@ function knownTunnel(
  *   where it came from or what fired it. Either way the shot loses its hit
  *   details (shooter and target kind and id), drawing as a plain shot.
  *
+ * While a player's map scan is active, every tile counts as explored for that
+ * player's observation only: enemy entities, deposits, events and the crate's
+ * holder become visible for five seconds, then the returned fog is exactly the
+ * real exploration. Mines, the opponent's credits, research and commands stay
+ * hidden. Nothing in the authoritative state is written, so weapons, spotters
+ * and the other player's observation do not gain any vision from the scan.
+ *
  * Once the match has ended, nothing is hidden any more: both players see the
  * whole battlefield, every entity, mine and event, as the result screen's
  * battlefield inspection shows it.
@@ -131,6 +171,7 @@ export function observe(
   player: PlayerId,
 ): GameState {
   if (state.outcome !== "playing") return revealed(state);
+  const view = scanned(state, player);
   const hidden = {
     credits: 0,
     gathered: 0,
@@ -148,7 +189,7 @@ export function observe(
   /** The player's own value in its slot, `none` in the other's. */
   const own = <T>(value: T, none: T): [T, T] =>
     player === 0 ? [value, none] : [none, value];
-  const seen = (point: Point) => pointVisible(state, player, point);
+  const seen = (point: Point) => pointVisible(view, player, point);
   // The other side's events that involve one of its camouflaged units, by
   // id (a Medic healing one, say), would give it away, so they are left out
   // for as long as it stays hidden, wherever it has moved since (#321). A
@@ -167,20 +208,44 @@ export function observe(
   const car = state.cableCar;
   const journey = car?.journey;
   const entities = state.entities
-    .filter((e) => canObserve(state, player, e))
+    .filter((e) => canObserve(view, player, e))
     .map((e) => {
       let visible = e;
       // Own units remember who shot them; keep that id only while the
       // attacker itself is observable, so it reveals nothing hidden.
       if (e.lastAttackerId !== null) {
         const attacker = state.entities.find((a) => a.id === e.lastAttackerId);
-        if (!attacker || !canObserve(state, player, attacker))
+        if (!attacker || !canObserve(view, player, attacker))
           visible = { ...visible, lastAttackerId: null, lastAttackedTick: -1 };
       }
       // A formation's private plan can identify members still in the shroud.
       if (e.owner !== player && e.passageMove) {
         visible = { ...visible };
         delete visible.passageMove;
+      }
+      if (e.owner !== player && e.scoutNavigation) {
+        visible = { ...visible };
+        delete visible.scoutNavigation;
+      }
+      // Where the enemy gathers each category (#544) is its own plan.
+      if (e.owner !== player && e.rallyOverrides) {
+        visible = { ...visible };
+        delete visible.rallyOverrides;
+      }
+      // Who rides in an enemy Troop Transport (#392) is hidden.
+      if (e.owner !== player && e.passengers) {
+        visible = { ...visible };
+        delete visible.passengers;
+      }
+      // So is the vehicle inside an enemy Repair Depot (#747).
+      if (e.owner !== player && e.repairBay) {
+        visible = { ...visible };
+        delete visible.repairBay;
+      }
+      if (e.owner !== player) visible = observedUnitUpgrade(state, visible);
+      if (e.owner !== player && visible.ambush) {
+        visible = { ...visible };
+        delete visible.ambush;
       }
       return visible;
     });
@@ -213,16 +278,24 @@ export function observe(
         }
       : {}),
     entities,
-    tunnels: state.tunnels.filter((t) => knownTunnel(state, player, t)),
+    garrisons: (state.garrisons ?? [])
+      .filter((building) => building.owner === player || seen(building))
+      .map((building) =>
+        building.owner === player
+          ? building
+          : { ...building, occupants: [], exitBlocked: false },
+      ),
+    tunnels: state.tunnels.filter((t) => knownTunnel(view, player, t)),
     mines: state.mines.filter(
       (m) => m.owner === player || inBuildArea(state, player, m.tileX, m.tileY),
     ),
     trenches: state.trenches.filter(
-      (t) => t.owner === player || isExplored(state, player, t.tileX, t.tileY),
+      (t) => t.owner === player || isExplored(view, player, t.tileX, t.tileY),
     ),
     commands: state.commands.filter((c) => c.playerId === player),
     events: state.events.flatMap((e) => {
       if (e.owner === player) return [e];
+      if (e.type === "ambush-triggered") return [];
       if (concealed(e)) return [];
       // Which unit the other side healed is kept only while the player can
       // observe that unit, as for a remembered attacker, so no hidden unit's
@@ -237,7 +310,7 @@ export function observe(
       if (e.tunnelId !== undefined) {
         const source = state.entities.find((unit) => unit.id === e.entityId);
         return source?.tunnel?.id === e.tunnelId &&
-          canObserve(state, player, source)
+          canObserve(view, player, source)
           ? [e]
           : [];
       }
@@ -256,9 +329,25 @@ export function observe(
       (b) =>
         b.owner === player || entities.some((e) => e.id === b.headquartersId),
     ),
-    airstrikes: state.airstrikes.filter(
-      (a) => a.owner === player || isVisible(state, player, a.tileX, a.tileY),
-    ),
+    airstrikes: state.airstrikes.flatMap((strike) => {
+      if (strike.owner === player) return [strike];
+      if (!strike.targets)
+        return isVisible(view, player, strike.tileX, strike.tileY)
+          ? [strike]
+          : [];
+      const targets = strike.targets.filter(({ tileX, tileY }) =>
+        isVisible(view, player, tileX, tileY),
+      );
+      return targets.length
+        ? [{ ...strike, targets, tileX: targets[0]!.tileX }]
+        : [];
+    }),
+    ...(state.freezeShots && {
+      freezeShots: state.freezeShots.filter((shot) => {
+        const target = entities.find((unit) => unit.id === shot.targetId);
+        return target && (shot.owner === player || seen(shot.from));
+      }),
+    }),
     wrecks: state.wrecks.filter((w) => w.owner === player || seen(w)),
     // Strike drones (#159): your own always; an enemy drone while it flies
     // over ground in sight or is aimed at a tile in sight (#358), so the
@@ -267,21 +356,33 @@ export function observe(
     // headquarters is observed.
     drones: state.drones.flatMap((d) => {
       if (d.owner === player) return [d];
-      if (!seen(d) && !isVisible(state, player, d.tileX, d.tileY)) return [];
+      if (!seen(d) && !isVisible(view, player, d.tileX, d.tileY)) return [];
       const base = state.entities.find((e) => e.id === d.headquartersId);
       return [
-        base && canObserve(state, player, base)
+        base && canObserve(view, player, base)
           ? d
           : { ...d, headquartersId: HIDDEN_SOURCE },
       ];
     }),
-    supplyDrop: observedSupplyDrop(state, player),
+    // Recon drones (#370): your own always; an enemy one while it is over
+    // ground you have explored or in sight of your own recon drone.
+    recons: state.recons.flatMap((r) => {
+      if (r.owner === player) return [r];
+      if (!seen(r) && !reconSees(state, player, r)) return [];
+      const base = state.entities.find((e) => e.id === r.headquartersId);
+      return [
+        base && canObserve(view, player, base)
+          ? r
+          : { ...r, headquartersId: HIDDEN_SOURCE },
+      ];
+    }),
+    supplyDrop: observedSupplyDrop(view, player),
     players,
-    explored: own(state.explored[player], []),
-    visible: own(state.visible[player], []),
+    explored: own(view.explored[player], []),
+    visible: own(view.visible[player], []),
     // Only buildings not seen now: a building in sight is in `entities`.
     rememberedBuildings: own(
-      state.rememberedBuildings[player].filter(
+      view.rememberedBuildings[player].filter(
         (b) => !entities.some((e) => e.id === b.id),
       ),
       [],

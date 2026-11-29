@@ -50,8 +50,14 @@ function idle(
 ): Entity {
   const unit = spawnEntity(state, "soldier", owner, at);
   unit.order = { type: "idle" };
-  unit.nextAttack = Number.MAX_SAFE_INTEGER;
+  unit.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
   return unit;
+}
+
+/** Moves `unit` back onto its own headquarters' position, out of sight of the middle. */
+function goHome(state: GameState, unit: Entity): void {
+  const home = headquarters(state, unit.owner)!;
+  Object.assign(unit, { x: home.x, y: home.y });
 }
 
 /**
@@ -66,7 +72,7 @@ function scene(live: boolean, watcher: PlayerId) {
   const scout = idle(state, watcher, tileCenter(tile.x, tile.y));
   revealVision(state);
   expect(state.explored[watcher][index]).toBe(1);
-  Object.assign(scout, headquarters(state, watcher)!);
+  goHome(state, scout);
   revealVision(state);
   const enemy = idle(state, other(watcher), tileCenter(tile.x, tile.y));
   revealVision(state);
@@ -103,7 +109,7 @@ describe("territory with live sight (#358, #365)", () => {
       step(state);
       expect(state.visible[watcher][index]).toBe(1);
       expect(seen().owner[index]).toBe(other(watcher));
-      Object.assign(scout, headquarters(state, watcher)!);
+      goHome(state, scout);
       revealVision(state);
       expect(state.visible[watcher][index]).toBe(0);
       expect(seen().owner[index]).toBe(other(watcher));
@@ -224,7 +230,7 @@ describe("harvest orders and what the player knows (#358, #365, #401)", () => {
       revealVision(state);
       expect(state.visible[watcher][tile]).toBe(1);
       expect(order(field.id)).toEqual({ ok: false, reason: ENEMY_GROUND });
-      Object.assign(scout, headquarters(state, watcher)!);
+      goHome(state, scout);
       revealVision(state);
       // Out of sight again, the owner it saw is remembered.
       expect(order(field.id)).toEqual({ ok: false, reason: ENEMY_GROUND });

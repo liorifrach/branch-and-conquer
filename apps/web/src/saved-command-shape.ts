@@ -1,5 +1,19 @@
-import { isConstructibleKind, isUnitKind, isUpgradeKind } from "@bac/content";
-import { TILE, type GameCommand, type GameState } from "@bac/shared";
+import {
+  RALLY_CATEGORIES,
+  RECON_MAX_WAYPOINTS,
+  RECON_MIN_WAYPOINTS,
+  isConstructibleKind,
+  isUnitKind,
+  isUnitUpgradeKind,
+  isUpgradeKind,
+} from "@bac/content";
+import { validScatteredTargets } from "@bac/simulation";
+import {
+  TILE,
+  type GameCommand,
+  type GameState,
+  type RallyCategory,
+} from "@bac/shared";
 
 /**
  * What each field of a saved pending command must be (issue #147). A pending
@@ -16,13 +30,19 @@ type FieldRule =
   | "ids"
   | "optionalBoolean"
   | "point"
+  | "optionalPoint"
   | "tileX"
   | "tileY"
   | "tunnelTile"
+  | "route"
+  | "strikeTargets"
   | "station"
   | "unitKind"
   | "constructibleKind"
-  | "upgrade";
+  | "upgrade"
+  | "unitUpgrade"
+  | "rallyCategory"
+  | "optionalRallyCategory";
 
 type CommandType = GameCommand["type"];
 /** The fields of one command variant besides the common ones. */
@@ -43,32 +63,62 @@ const COMMAND_SHAPES: {
   "enter-tunnel": { entityIds: "ids", entranceId: "id" },
   "place-mine": { sentinelId: "id" },
   "base-blast": { headquartersId: "id" },
+  "storm-strike": { beaconId: "id", tileX: "tileX", tileY: "tileY" },
   "dig-trench": { sentinelId: "id", tileX: "tileX", tileY: "tileY" },
+  "fill-trench": { sentinelId: "id", tileX: "tileX", tileY: "tileY" },
+  "scattered-airstrike": { headquartersId: "id", targets: "strikeTargets" },
   airstrike: { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
+  "smoke-screen": { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
   "launch-drone": { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
-  move: { entityIds: "ids", destination: "point", queued: "optionalBoolean" },
+  "launch-recon": { headquartersId: "id", route: "route" },
+  scan: { headquartersId: "id" },
+  move: {
+    entityIds: "ids",
+    destination: "point",
+    lineEnd: "optionalPoint",
+    queued: "optionalBoolean",
+  },
   "attack-move": {
     entityIds: "ids",
     destination: "point",
+    lineEnd: "optionalPoint",
     queued: "optionalBoolean",
   },
   patrol: { entityIds: "ids", destination: "point" },
+  "set-ambush": { entityIds: "ids", center: "point" },
+  "cancel-ambush": { entityIds: "ids" },
+  "freeze-shot": { trooperId: "id", targetId: "id" },
   attack: { entityIds: "ids", targetId: "id" },
   escort: { entityIds: "ids", targetId: "id" },
   harvest: { entityIds: "ids", depositId: "id" },
   "clear-obstacle": { entityIds: "ids", tileX: "tileX", tileY: "tileY" },
   "return-cargo": { harvesterId: "id" },
+  board: { entityIds: "ids", transportId: "id" },
+  "enter-repair-depot": { entityIds: "ids", depotId: "id" },
+  "enter-garrison": { entityIds: "ids", garrisonId: "id" },
+  capture: { entityIds: "ids", buildingId: "id" },
+  "attack-garrison": { entityIds: "ids", garrisonId: "id" },
+  "exit-garrison": { garrisonId: "id" },
+  unload: { entityIds: "ids" },
+  rearm: { entityIds: "ids" },
   stop: { entityIds: "ids" },
+  "hold-position": { entityIds: "ids" },
   camouflage: { entityIds: "ids" },
   "board-cable-car": { station: "station", entityIds: "ids" },
   sell: { entityIds: "ids" },
+  "upgrade-unit": { upgrade: "unitUpgrade", entityIds: "ids" },
   produce: { headquartersId: "id", kind: "unitKind" },
   cancel: { headquartersId: "id", productionId: "optionalId" },
   build: { buildingKind: "constructibleKind", tileX: "tileX", tileY: "tileY" },
   "cancel-build": { buildingId: "id" },
   repair: { buildingId: "id" },
   research: { headquartersId: "id", upgrade: "upgrade" },
-  "set-rally": { headquartersId: "id", destination: "point" },
+  "set-rally": {
+    headquartersId: "id",
+    destination: "point",
+    category: "optionalRallyCategory",
+  },
+  "clear-rally": { headquartersId: "id", category: "rallyCategory" },
 };
 
 const int = (value: unknown, min = 0): value is number =>
@@ -101,6 +151,16 @@ function fieldOk(rule: FieldRule, value: unknown, state: GameState): boolean {
         int(record.y) &&
         record.y < height * TILE
       );
+    case "optionalPoint":
+      return (
+        value === undefined ||
+        (typeof value === "object" &&
+          value !== null &&
+          int(record.x) &&
+          record.x < width * TILE &&
+          int(record.y) &&
+          record.y < height * TILE)
+      );
     case "tileX":
       return int(value) && value < width;
     case "tileY":
@@ -113,14 +173,44 @@ function fieldOk(rule: FieldRule, value: unknown, state: GameState): boolean {
         int(record.tileY) &&
         record.tileY < height
       );
+    case "strikeTargets":
+      return validScatteredTargets(state, value);
+    case "route":
+      // A recon drone's waypoints (#370): 2 to 4 tiles on the battlefield,
+      // each exactly { tileX, tileY }, as validateCommand requires.
+      return (
+        Array.isArray(value) &&
+        value.length >= RECON_MIN_WAYPOINTS &&
+        value.length <= RECON_MAX_WAYPOINTS &&
+        value.every((tile: unknown) => {
+          if (!tile || typeof tile !== "object" || Array.isArray(tile))
+            return false;
+          const t = tile as Record<string, unknown>;
+          return (
+            Object.keys(t).length === 2 &&
+            int(t.tileX) &&
+            t.tileX < width &&
+            int(t.tileY) &&
+            t.tileY < height
+          );
+        })
+      );
     case "station":
       return value === 0 || value === 1;
+    case "rallyCategory":
+      return RALLY_CATEGORIES.includes(value as RallyCategory);
+    case "optionalRallyCategory":
+      return (
+        value === undefined || RALLY_CATEGORIES.includes(value as RallyCategory)
+      );
     case "unitKind":
       return isUnitKind(value);
     case "constructibleKind":
       return isConstructibleKind(value);
     case "upgrade":
       return isUpgradeKind(value);
+    case "unitUpgrade":
+      return isUnitUpgradeKind(value);
   }
 }
 

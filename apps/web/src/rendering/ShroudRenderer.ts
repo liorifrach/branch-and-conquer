@@ -10,14 +10,15 @@ import { fogTerrain } from "./fog-terrain";
  */
 export const SHROUD_COLOR = "rgba(34, 42, 54, 0.58)";
 /** Unexplored ground on the minimap without live sight: the clouds' darkest shade. */
-export const CLOUD_SHROUD_COLOR = "#3e4652";
+export const CLOUD_SHROUD_COLOR = "#242c34";
 /**
- * Cloud shades, dark to light, for the permanent shroud (#313): a light
- * blue-grey, never green. Opaque, so the shroud still blocks the view; light,
- * so it reads as cloud, not night.
+ * Cloud shades, dark to light, for the permanent shroud (#313): atmospheric
+ * tactical blue-slate mist, never green. Opaque, so the shroud still blocks
+ * the view; deep enough to harmonize with the unified PBR battlefield
+ * lighting.
  */
-export const CLOUD_DARK = [62, 70, 82] as const,
-  CLOUD_LIGHT = [150, 160, 176] as const;
+export const CLOUD_DARK = [36, 44, 52] as const,
+  CLOUD_LIGHT = [104, 114, 128] as const;
 /** How opaque a remembered enemy building is drawn: a faded ghost (#358). */
 export const REMEMBERED_ALPHA = 0.45;
 /**
@@ -35,7 +36,7 @@ export const CLOUD_PIXELS_PER_TILE = 10;
  * fade follows a rounded distance rather than the tiles' square outline.
  * Tiles in sight are never fogged.
  */
-const EDGE = 1.3;
+const EDGE = 1.55;
 const EDGE_REACH = 2;
 /** A fixed hash of a lattice point to [0, 1): the same clouds every match. */
 function lattice(x: number, y: number): number {

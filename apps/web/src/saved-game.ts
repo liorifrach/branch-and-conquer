@@ -3,11 +3,16 @@ import {
   BATTLEFIELDS,
   DAMAGE_PERCENT,
   DEFINITIONS,
+  crystalCreditValue,
+  depositTierOf,
   isClearableTerrain,
 } from "@bac/content";
 import {
+  DEFAULT_DIFFICULTY,
   TILE,
+  isDifficulty,
   type BattlefieldId,
+  type Difficulty,
   type GameMode,
   type GameState,
 } from "@bac/shared";
@@ -93,9 +98,21 @@ export function rulesFingerprint(): string {
   return fingerprint;
 }
 
+/**
+ * The capability migration changed the JSON layout of the same 27 unit
+ * definitions. Only this exact before/after rules pair can share old slots.
+ * Changes to balance, maps or the roster still invalidate the slot.
+ */
+export function savedRulesMatch(saved: string, current: string): boolean {
+  return saved === current || (saved === "0a9d0c0c" && current === "413a7097");
+}
+
 /** Whether a match in this state can be saved at all. */
 export function canSave(state: GameState, practice: boolean): boolean {
-  return !practice && state.outcome === "playing";
+  // A laboratory fight is rerun from its setup, not saved (#629).
+  return (
+    !practice && state.outcome === "playing" && state.mode !== "laboratory"
+  );
 }
 
 /**
@@ -132,14 +149,61 @@ export function saveGame(
   }
 }
 
+/** The two save slots of the main menu (#712). */
+export const SAVE_SLOTS = [1, 2] as const;
+export type SaveSlot = (typeof SAVE_SLOTS)[number];
+
+/**
+ * The store of one slot. Slot 1 keeps the original key, so saves made before
+ * there were two slots stay where they were; Slot 2 has its own key.
+ */
+export function saveSlotStore(
+  slot: SaveSlot,
+  store: SaveStore | undefined = browserSaveStore(),
+): SaveStore | undefined {
+  if (!store || slot === 1) return store;
+  const key = `${SAVE_KEY}-2`;
+  return {
+    getItem: () => store.getItem(key),
+    setItem: (_, value) => store.setItem(key, value),
+    removeItem: () => store.removeItem(key),
+  };
+}
+
+/**
+ * Removes the slot. Returns false when storage is missing or refuses; a
+ * stale slot left behind is rejected when it is loaded.
+ */
 export function clearSave(
   store: SaveStore | undefined = browserSaveStore(),
-): void {
+): boolean {
+  if (!store) return false;
   try {
-    store?.removeItem(SAVE_KEY);
+    store.removeItem(SAVE_KEY);
+    return true;
   } catch {
-    // Nothing more to do: a stale slot is rejected when it is loaded.
+    return false;
   }
+}
+
+/**
+ * Deletes a slot the player confirmed (#721), only if it still holds exactly
+ * the text they were shown: `changed` means it was replaced or emptied
+ * meanwhile and nothing was removed, `unavailable` that storage refused.
+ */
+export function deleteSavedGame(
+  expected: string,
+  store: SaveStore | undefined = browserSaveStore(),
+): "deleted" | "changed" | "unavailable" {
+  let current: string | null;
+  try {
+    if (!store) return "unavailable";
+    current = store.getItem(SAVE_KEY);
+  } catch {
+    return "unavailable";
+  }
+  if (current !== expected) return "changed";
+  return clearSave(store) ? "deleted" : "unavailable";
 }
 
 const isInt = (value: unknown, min = 0): value is number =>
@@ -183,8 +247,13 @@ function sameLayout(state: GameState, fresh: GameState): boolean {
         deposit.id === start.id &&
         deposit.x === start.x &&
         deposit.y === start.y &&
+        depositTierOf(deposit) === depositTierOf(start) &&
         isInt(deposit.amount) &&
-        deposit.amount <= start.amount
+        deposit.amount <= start.amount &&
+        (deposit.creditValue === undefined ||
+          (isInt(deposit.creditValue) &&
+            deposit.creditValue >= deposit.amount &&
+            deposit.creditValue <= crystalCreditValue(deposit.amount, "rich")))
       );
     })
   );
@@ -232,18 +301,25 @@ function checkBounds(state: GameState): string | null {
     // A rally point only has to be a point. A new entity gets a fixed default
     // (`createEntity`, built for the 72x48 map) that lies outside the smaller
     // battlefields, and the engine checks the ones a player sets.
-    if (!inside(entity) || !isPoint(entity.rally)) return "entity position";
     if (
-      !Array.isArray(entity.path) ||
-      entity.path.length > state.map.width * state.map.height ||
-      !entity.path.every(inside)
+      !inside(entity) ||
+      !isPoint(entity.rally) ||
+      (entity.guardPost !== undefined && !inside(entity.guardPost))
+    )
+      return "entity position";
+    if (
+      entity.movement &&
+      (entity.movement.path.length > state.map.width * state.map.height ||
+        !entity.movement.path.every(inside))
     )
       return "entity path";
     if (
       !isInt(entity.cargo) ||
+      (entity.cargoValue !== undefined &&
+        (!isInt(entity.cargoValue) ||
+          entity.cargoValue < entity.cargo ||
+          entity.cargoValue > crystalCreditValue(entity.cargo, "rich"))) ||
       !isInt(entity.harvestProgress) ||
-      !isInt(entity.nextAttack) ||
-      !isInt(entity.blockedTicks) ||
       !isInt(entity.construction)
     )
       return "entity counters";
@@ -295,13 +371,23 @@ export function parseSavedGame(text: string | null): LoadResult {
       value.mode !== "naval")
   )
     return fail("The saved game is damaged.");
-  if (value.rules !== rulesFingerprint())
+  if (!savedRulesMatch(value.rules, rulesFingerprint()))
     return fail("The saved game was made with different game rules.");
   const saved = value as SavedGame;
   let state: GameState;
   try {
     state = restore(saved.snapshot);
-  } catch {
+  } catch (error) {
+    // Keep rejected capability details available to diagnose a failed load.
+    // JSON parse errors can contain excerpts of the slot; never log those.
+    if (
+      error instanceof Error &&
+      /^Invalid (movement|weapon) state for entity [0-9]+ \([a-z-]+\)(: |$)/.test(
+        error.message,
+      )
+    ) {
+      console.warn("[saved-game] Restore rejected:", error.message);
+    }
     return fail("The saved game is damaged.");
   }
   try {
@@ -340,13 +426,36 @@ export function loadSavedGame(
 }
 
 /**
- * What the main menu shows for the slot: the envelope only, without
- * restoring the snapshot. Null when the slot is empty, unreadable or not a
- * saved-game envelope; the full checks run when the player continues.
+ * The saved match's opponent difficulty, for the menu. It lives inside the
+ * snapshot rather than on the slot (#572). A snapshot from before difficulty
+ * existed means Normal, as `restore` reads it; anything unreadable is left
+ * out rather than guessed.
+ */
+function snapshotDifficulty(snapshot: unknown): Difficulty | undefined {
+  if (typeof snapshot !== "string") return undefined;
+  try {
+    const state = JSON.parse(snapshot) as Record<string, unknown> | null;
+    if (!state || typeof state !== "object") return undefined;
+    if (!Object.hasOwn(state, "difficulty")) return DEFAULT_DIFFICULTY;
+    return isDifficulty(state.difficulty) ? state.difficulty : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * What the main menu shows for the slot: the envelope and the snapshot's
+ * difficulty, without restoring the snapshot. Null when the slot is empty,
+ * unreadable or not a saved-game envelope; the full checks run when the
+ * player continues.
  */
 export function peekSavedGame(
   store: SaveStore | undefined = browserSaveStore(),
-): Pick<SavedGame, "battlefield" | "mode" | "tick" | "savedAt"> | null {
+):
+  | (Pick<SavedGame, "battlefield" | "mode" | "tick" | "savedAt"> & {
+      difficulty?: Difficulty;
+    })
+  | null {
   try {
     const text = store?.getItem(SAVE_KEY) ?? null;
     if (text === null || text.length > MAX_SAVE_CHARS) return null;
@@ -370,6 +479,7 @@ export function peekSavedGame(
       mode: value.mode,
       tick: value.tick,
       savedAt: value.savedAt,
+      difficulty: snapshotDifficulty(value.snapshot),
     };
   } catch {
     return null;

@@ -1,5 +1,10 @@
 import type { PlayerId, Point } from "./world";
-import type { ConstructibleKind, UnitKind } from "./entities";
+import type {
+  ConstructibleKind,
+  RallyCategory,
+  UnitKind,
+  UnitUpgradeKind,
+} from "./entities";
 import type { TunnelTile } from "./tunnels";
 import type { CableCarStation, UpgradeKind } from "./state";
 
@@ -9,6 +14,26 @@ export interface CommandBase {
 }
 
 export type GameCommand =
+  | (CommandBase & {
+      type: "smoke-screen";
+      headquartersId: number;
+      tileX: number;
+      tileY: number;
+    })
+  | (CommandBase & { type: "capture"; entityIds: number[]; buildingId: number })
+  | (CommandBase & { type: "set-ambush"; entityIds: number[]; center: Point })
+  | (CommandBase & { type: "cancel-ambush"; entityIds: number[] })
+  | (CommandBase & {
+      type: "enter-garrison";
+      entityIds: number[];
+      garrisonId: number;
+    })
+  | (CommandBase & {
+      type: "attack-garrison";
+      entityIds: number[];
+      garrisonId: number;
+    })
+  | (CommandBase & { type: "exit-garrison"; garrisonId: number })
   | (CommandBase & { type: "build-tunnel"; start: TunnelTile; end: TunnelTile })
   | (CommandBase & {
       type: "enter-tunnel";
@@ -24,10 +49,32 @@ export type GameCommand =
       tileY: number;
     })
   | (CommandBase & {
+      type: "fill-trench";
+      sentinelId: number;
+      tileX: number;
+      tileY: number;
+    })
+  | (CommandBase & {
       type: "airstrike";
       headquartersId: number;
       tileX: number;
       tileY: number;
+    })
+  | (CommandBase & {
+      type: "scattered-airstrike";
+      headquartersId: number;
+      targets: { tileX: number; tileY: number }[];
+    })
+  | (CommandBase & {
+      type: "storm-strike";
+      beaconId: number;
+      tileX: number;
+      tileY: number;
+    })
+  | (CommandBase & {
+      type: "launch-recon";
+      headquartersId: number;
+      route: { tileX: number; tileY: number }[];
     })
   | (CommandBase & {
       type: "launch-drone";
@@ -39,9 +86,11 @@ export type GameCommand =
       type: "move" | "attack-move";
       entityIds: number[];
       destination: Point;
+      lineEnd?: Point;
       queued?: boolean;
     })
   | (CommandBase & { type: "patrol"; entityIds: number[]; destination: Point })
+  | (CommandBase & { type: "freeze-shot"; trooperId: number; targetId: number })
   | (CommandBase & { type: "attack"; entityIds: number[]; targetId: number })
   | (CommandBase & { type: "escort"; entityIds: number[]; targetId: number })
   | (CommandBase & { type: "harvest"; entityIds: number[]; depositId: number })
@@ -52,7 +101,24 @@ export type GameCommand =
       tileY: number;
     })
   | (CommandBase & { type: "return-cargo"; harvesterId: number })
+  /** Sends Sentinels to board a Troop Transport (#392). */
+  | (CommandBase & {
+      type: "board";
+      entityIds: number[];
+      transportId: number;
+    })
+  /** Sends damaged vehicles into the player's Repair Depot (#747). */
+  | (CommandBase & {
+      type: "enter-repair-depot";
+      entityIds: number[];
+      depotId: number;
+    })
+  /** Puts every Sentinel aboard a Troop Transport back on the field (#392). */
+  | (CommandBase & { type: "unload"; entityIds: number[] })
+  /** Sends UAVs home to rearm before their munitions run out (#589). */
+  | (CommandBase & { type: "rearm"; entityIds: number[] })
   | (CommandBase & { type: "stop"; entityIds: number[] })
+  | (CommandBase & { type: "hold-position"; entityIds: number[] })
   | (CommandBase & { type: "camouflage"; entityIds: number[] })
   | (CommandBase & {
       type: "board-cable-car";
@@ -60,6 +126,11 @@ export type GameCommand =
       entityIds: number[];
     })
   | (CommandBase & { type: "sell"; entityIds: number[] })
+  | (CommandBase & {
+      type: "upgrade-unit";
+      upgrade: UnitUpgradeKind;
+      entityIds: number[];
+    })
   | (CommandBase & { type: "produce"; headquartersId: number; kind: UnitKind })
   | (CommandBase & {
       type: "cancel";
@@ -80,9 +151,21 @@ export type GameCommand =
       upgrade: UpgradeKind;
     })
   | (CommandBase & {
+      type: "scan";
+      headquartersId: number;
+    })
+  | (CommandBase & {
       type: "set-rally";
       headquartersId: number;
       destination: Point;
+      /** Set only this category's rally point (#544), not the default. */
+      category?: RallyCategory;
+    })
+  | (CommandBase & {
+      /** Drops a category's rally point (#544): it uses the default again. */
+      type: "clear-rally";
+      headquartersId: number;
+      category: RallyCategory;
     });
 
 export type CommandResult = { ok: true } | { ok: false; reason: string };

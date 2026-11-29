@@ -31,8 +31,11 @@ import {
   MINIMAP_TERRITORY_ALPHA,
   territorySignature,
 } from "../rendering/TerritoryRenderer";
+import { isReconContact } from "../rendering/recon-contacts";
 import { drawMinimapTeamMarker } from "../rendering/team-markers";
 import { settings } from "../settings";
+import { tacticalMarkers } from "../game/tactical-markers";
+import { flagCloth, minimapRallyFlags } from "../rendering/rally-flags";
 
 /** Minimap pixels per battlefield tile. */
 const TILE_SIZE = 4;
@@ -41,8 +44,9 @@ const TILE_SIZE = 4;
  * Overview of the battlefield as the player knows it: the terrain and crystal
  * fields everywhere, both armies where the player sees now, ground out of
  * sight washed blue-grey (#358), and the current
- * camera view. Clicking or dragging moves the camera; it never
- * issues orders or changes the selection.
+ * camera view. Clicking or dragging moves the camera, and a double-click also
+ * zooms in to a close-up there (#602); it never issues orders or changes the
+ * selection.
  */
 export class Minimap {
   private readonly context: CanvasRenderingContext2D;
@@ -50,12 +54,19 @@ export class Minimap {
   private terrainMap: Battlefield | null = null;
   private terrainObstacles = -1;
   private dragging = false;
+  /**
+   * Left presses in a row that moved the camera. A double-click zooms in only
+   * when both of its presses did, so a press taken by an armed Attack move or
+   * Patrol never ends in a zoom.
+   */
+  private cameraPresses = 0;
   private readonly alerts = new AttackAlertDisplay();
   private readonly blastWarning = $("base-blast-alert");
   private readonly supplyDrop = new SupplyDropMinimap();
   private lastKey = "";
   private lastDraw = 0;
   private lastTeamMarkers = false;
+  private lastTacticalRevision = -1;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -78,15 +89,28 @@ export class Minimap {
         e.button === 0 &&
         this.terrainMap &&
         this.onTarget?.(this.toWorld(e, this.terrainMap), e.shiftKey)
-      )
+      ) {
+        this.cameraPresses = 0;
         return;
+      }
       if (e.button === 0) {
+        this.cameraPresses++;
         this.dragging = true;
         canvas.setPointerCapture(e.pointerId);
         this.moveCamera(e);
-      } else if (e.button === 2 && this.terrainMap && this.onOrder) {
-        this.onOrder(this.toWorld(e, this.terrainMap), e.shiftKey);
+      } else {
+        this.cameraPresses = 0;
+        if (e.button === 2 && this.terrainMap && this.onOrder)
+          this.onOrder(this.toWorld(e, this.terrainMap), e.shiftKey);
       }
+    });
+    canvas.addEventListener("dblclick", (e) => {
+      const presses = this.cameraPresses;
+      this.cameraPresses = 0;
+      if (e.button !== 0 || presses < 2) return;
+      const camera = this.camera();
+      if (camera && this.terrainMap)
+        camera.closeUpOnScreenPoint(this.toBattlefield(e, this.terrainMap));
     });
     canvas.addEventListener("pointermove", (e) => {
       if (this.dragging) this.moveCamera(e);
@@ -100,7 +124,7 @@ export class Minimap {
     canvas.addEventListener("pointercancel", stop);
   }
 
-  private pointerFraction(e: PointerEvent): Point {
+  private pointerFraction(e: MouseEvent): Point {
     return minimapFraction(
       this.canvas,
       getComputedStyle(this.canvas),
@@ -110,7 +134,7 @@ export class Minimap {
   }
 
   /** Converts a pointer position on the minimap to a battlefield position in screen pixels at zoom 1. */
-  private toBattlefield(e: PointerEvent, map: Battlefield): Point {
+  private toBattlefield(e: MouseEvent, map: Battlefield): Point {
     const f = this.pointerFraction(e);
     return {
       x: f.x * map.width * TILE_PIXELS,
@@ -197,6 +221,8 @@ export class Minimap {
     const view = area ? `${area.x},${area.y},${area.width}` : "";
     const teamMarkers = settings().teamMarkers;
     const sameMarkers = teamMarkers === this.lastTeamMarkers;
+    const sameTacticalMarkers =
+      tacticalMarkers.revision === this.lastTacticalRevision;
     // The observed state is a fresh object each frame, so compare stable
     // parts: the terrain array, the tick and a fingerprint of what is in
     // sight (sight can change without a tick, as staged in tests).
@@ -216,8 +242,10 @@ export class Minimap {
     const sameMap =
       this.terrainMap?.terrain === state.map.terrain &&
       obstacles === this.terrainObstacles;
-    if (sameMarkers && key === this.lastKey && sameMap) return;
+    if (sameTacticalMarkers && sameMarkers && key === this.lastKey && sameMap)
+      return;
     if (
+      sameTacticalMarkers &&
       sameMarkers &&
       sameMap &&
       now - this.lastDraw < 100 &&
@@ -227,6 +255,7 @@ export class Minimap {
     this.lastKey = key;
     this.lastDraw = now;
     this.lastTeamMarkers = teamMarkers;
+    this.lastTacticalRevision = tacticalMarkers.revision;
     const map = state.map,
       c = this.context;
     if (!sameMap) {
@@ -270,7 +299,7 @@ export class Minimap {
 
     for (const deposit of map.deposits) {
       if (deposit.salvage) {
-        // A salvage pile: an amber square, unlike a field's round green dot.
+        // A salvage pile: an amber square, unlike a field's green dot or rich violet diamond.
         const x = deposit.x * toMini,
           y = deposit.y * toMini;
         c.fillStyle = "#d9a441";
@@ -280,10 +309,27 @@ export class Minimap {
         c.strokeRect(x - 2.5, y - 2.5, 5, 5);
         continue;
       }
-      c.fillStyle = deposit.amount > 0 ? "#d4ec8c" : "#6d7b63";
-      c.beginPath();
-      c.arc(deposit.x * toMini, deposit.y * toMini, 3, 0, Math.PI * 2);
-      c.fill();
+      const dx = deposit.x * toMini;
+      const dy = deposit.y * toMini;
+      if (deposit.tier === "rich") {
+        // Violet diamond distinguishes rich crystal fields by both shape and color (#300).
+        c.fillStyle = deposit.amount > 0 ? "#c084fc" : "#6d7b63";
+        c.strokeStyle = "#0b1410";
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(dx, dy - 4);
+        c.lineTo(dx + 4, dy);
+        c.lineTo(dx, dy + 4);
+        c.lineTo(dx - 4, dy);
+        c.closePath();
+        c.fill();
+        c.stroke();
+      } else {
+        c.fillStyle = deposit.amount > 0 ? "#d4ec8c" : "#6d7b63";
+        c.beginPath();
+        c.arc(dx, dy, 3, 0, Math.PI * 2);
+        c.fill();
+      }
     }
 
     for (const vp of map.vantagePoints ?? []) {
@@ -346,6 +392,61 @@ export class Minimap {
       }
     }
     c.globalAlpha = 1;
+
+    // Recon contacts (#370): enemies a recon drone sees on ground out of the
+    // player's own sight are drawn again over the shroud or wash, ringed,
+    // while they are seen.
+    for (const entity of state.entities) {
+      if (!isReconContact(state, entity)) continue;
+      const x = entity.x * toMini,
+        y = entity.y * toMini;
+      c.fillStyle = TEAM_COLORS[entity.owner];
+      c.fillRect(x - 2, y - 2, 4, 4);
+      c.strokeStyle = "#f4f7f2";
+      c.lineWidth = 1;
+      c.strokeRect(x - 3, y - 3, 6, 6);
+    }
+
+    // Draw personal flags after the fog overlay. Flags are player
+    // annotations; they never expose units or unexplored terrain.
+    for (const marker of tacticalMarkers.markers) {
+      const x = marker.x * toMini;
+      const y = marker.y * toMini;
+
+      c.strokeStyle = "#18251b";
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(x - 3, y + 4);
+      c.lineTo(x - 3, y - 5);
+      c.stroke();
+
+      c.fillStyle = "#f6d16d";
+      c.beginPath();
+      c.moveTo(x - 3, y - 5);
+      c.lineTo(x + 6, y - 2);
+      c.lineTo(x - 3, y + 1);
+      c.closePath();
+      c.fill();
+    }
+
+    // Category rally points (#544), so the player sees where each gathers.
+    for (const flag of minimapRallyFlags(state)) {
+      const x = flag.point.x * toMini;
+      const y = flag.point.y * toMini;
+      c.strokeStyle = "#18251b";
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(x - 3, y + 4);
+      c.lineTo(x - 3, y - 5);
+      c.stroke();
+      c.fillStyle = `#${flag.color.toString(16).padStart(6, "0")}`;
+      c.beginPath();
+      flagCloth(flag.shape, 9).forEach(([dx, dy], k) =>
+        k ? c.lineTo(x - 3 + dx, y - 5 + dy) : c.moveTo(x - 3 + dx, y - 5 + dy),
+      );
+      c.closePath();
+      c.fill();
+    }
 
     const camera = this.camera();
     if (camera) {

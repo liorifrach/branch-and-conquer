@@ -13,6 +13,7 @@ import {
 } from "@bac/content";
 import { headquarters } from "../entities";
 import { tileOf } from "../buildings/occupancy";
+import { captureBuildings } from "./capture";
 import { isExplored } from "./vision";
 import { isCamouflaged } from "./camouflage";
 
@@ -202,6 +203,9 @@ export function updateTerritory(
   const [blue, red] = presence(state, rules);
   const core = rules.coreRadiusTiles ** 2;
   const { owner, progress } = territory;
+  const flipped: number[] = [];
+  // What each flipped tile was, so a deferred capture can be undone.
+  const before = new Map<number, { owner: number; progress: number }>();
   const decay = (i: number) => {
     const p = progress[i] ?? 0;
     progress[i] =
@@ -240,10 +244,20 @@ export function updateTerritory(
       const limit =
         owner[i] === -1 ? rules.neutralThreshold : rules.enemyThreshold;
       if (direction * next >= limit) {
+        before.set(i, { owner: owner[i]!, progress: direction * (limit - 1) });
         owner[i] = challenger;
         progress[i] = 0;
+        flipped.push(i);
       }
     }
+  // A building that cannot change hands yet (a Repair Depot whose vehicle
+  // cannot get out, #747) keeps its tile, one step short of flipping, so the
+  // capture is tried again on the next update while the challenger stays.
+  for (const i of captureBuildings(state, flipped)) {
+    const was = before.get(i)!;
+    owner[i] = was.owner;
+    progress[i] = was.progress;
+  }
 }
 
 /**

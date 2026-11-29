@@ -8,6 +8,7 @@ import {
 import type { PlayerId } from "@bac/shared";
 import { DEFINITIONS, DRONE_VISION } from "@bac/content";
 import { rememberSight } from "./sight-memory";
+import { garrisonOccupants } from "../garrisons/state";
 
 /** A fresh, fully unexplored tile list for each player. */
 export function unexplored(map: Battlefield): [number[], number[]] {
@@ -27,6 +28,17 @@ export function isExplored(
   return state.explored[player][tileY * width + tileX] === 1;
 }
 
+/**
+ * How far `entity` sees now: its definition's vision, or its construction
+ * sight while it is still being built (the Observation Tower, #351).
+ */
+export function visionOf(entity: Readonly<Entity>): number {
+  const def = DEFINITIONS[entity.kind];
+  return entity.construction > 0 && def.constructionVision !== undefined
+    ? def.constructionVision
+    : def.vision;
+}
+
 /** Whether a tile's centre lies within `entity`'s vision, as exploration uses. */
 export function seesTile(
   entity: Readonly<Entity>,
@@ -34,7 +46,7 @@ export function seesTile(
   tileY: number,
 ): boolean {
   if (entity.tunnel) return false;
-  const vision = DEFINITIONS[entity.kind].vision;
+  const vision = visionOf(entity);
   const dx = tileX * TILE + TILE / 2 - entity.x,
     dy = tileY * TILE + TILE / 2 - entity.y;
   return dx * dx + dy * dy <= vision * vision;
@@ -66,8 +78,8 @@ export function isVisible(
 
 /**
  * Recomputes each player's sight for this tick and marks it explored: every
- * tile whose centre lies within the vision of a living entity, or of a strike
- * drone still in flight, is visible to its owner, and explored from then on.
+ * tile whose centre lies within the vision of a living entity (`visionOf`,
+ * garrisoned Sentinels included), or of a strike drone still in flight, is visible to its owner, and explored from then on.
  * Then updates what each player remembers of enemy buildings and crystal
  * fields (`rememberSight`). Integer arithmetic over a fixed entity and drone
  * order keeps it deterministic; exploration is never undone, while sight is
@@ -80,10 +92,11 @@ export function isVisible(
 export function revealVision(state: GameState): void {
   state.visible[0].fill(0);
   state.visible[1].fill(0);
-  // Units underground in a tunnel see nothing above it.
-  for (const entity of state.entities)
+  // Units underground in a tunnel see nothing above it; Sentinels inside a
+  // strongpoint see from it.
+  for (const entity of [...state.entities, ...garrisonOccupants(state)])
     if (entity.health > 0 && !entity.tunnel)
-      see(state, entity.owner, entity, DEFINITIONS[entity.kind].vision);
+      see(state, entity.owner, entity, visionOf(entity));
   for (const drone of state.drones)
     see(state, drone.owner, drone, DRONE_VISION);
   if (state.liveSight) rememberSight(state);

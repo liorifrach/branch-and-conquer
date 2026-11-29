@@ -168,7 +168,7 @@ describe("the fog-of-war rule chosen for a match", () => {
       );
       for (const unit of [scout, hidden]) {
         unit.order = { type: "idle" };
-        unit.nextAttack = Number.MAX_SAFE_INTEGER;
+        unit.weapon!.nextAttack = Number.MAX_SAFE_INTEGER;
       }
       hidden.camouflagedUntil = state.tick + 50;
       step(state);

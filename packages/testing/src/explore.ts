@@ -22,6 +22,6 @@ export function exploreAll(state: GameState): GameState {
 export function createLiveGame(
   ...args: Partial<Parameters<typeof createGame>>
 ): GameState {
-  const [seed, battlefield, mode, difficulty] = args;
-  return createGame(seed, battlefield, mode, difficulty, true);
+  const [seed, battlefield, mode, difficulty, opening] = args;
+  return createGame(seed, battlefield, mode, difficulty, opening, true);
 }

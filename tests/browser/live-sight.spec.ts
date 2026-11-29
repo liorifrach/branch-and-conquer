@@ -328,6 +328,9 @@ test("the main menu offers Classic fog (the default) or live sight, kept across 
 
   await page.locator("#pause").click();
   await page.getByRole("button", { name: "Main menu", exact: true }).click();
+  // Leaving a match under way asks first; confirm it.
+  await expect(page.locator("#leave-match-dialog")).toBeVisible();
+  await page.locator("#leave-match-confirm").click();
   await live.click();
   await expect(live).toHaveAttribute("aria-pressed", "true");
   await expect(classic).toHaveAttribute("aria-pressed", "false");
@@ -343,6 +346,9 @@ test("the main menu offers Classic fog (the default) or live sight, kept across 
   expect((await snapshot(page)).state.liveSight).toBe(true);
   await page.locator("#pause").click();
   await page.getByRole("button", { name: "Main menu", exact: true }).click();
+  // Leaving a match under way asks first; confirm it.
+  await expect(page.locator("#leave-match-dialog")).toBeVisible();
+  await page.locator("#leave-match-confirm").click();
   await expect(live).toHaveAttribute("aria-pressed", "true");
   await classic.click();
   await start.click();
