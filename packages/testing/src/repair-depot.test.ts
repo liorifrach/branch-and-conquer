@@ -1,0 +1,341 @@
+import { describe, expect, it } from "vitest";
+import { DEFINITIONS, REPAIR_DEPOT, tileCenter } from "@bac/content";
+import {
+  countRepairDepotOccupants,
+  createGame,
+  hashState,
+  headquarters,
+  nearestWalkable,
+  observe,
+  repairDepotAmount,
+  restore,
+  sellCheck,
+  serialize,
+  siteCheck,
+  spawnEntity,
+  step,
+  submitCommand,
+  validateCommand,
+} from "@bac/simulation";
+import {
+  TILE,
+  type Entity,
+  type EntityKind,
+  type GameState,
+  type PlayerId,
+} from "@bac/shared";
+import { exploreAll } from "./explore";
+
+const PULSE = REPAIR_DEPOT.intervalTicks;
+
+/** Verdant Divide with only the headquarters, everything explored. */
+function field(): GameState {
+  const state = createGame(1);
+  state.entities = state.entities.filter((e) => e.kind === "headquarters");
+  exploreAll(state);
+  state.players[0].credits = 5000;
+  return state;
+}
+
+/** The first tile 3 to 7 tiles from blue's headquarters a depot may use. */
+function depotSite(state: GameState): { x: number; y: number } {
+  const hq = headquarters(state, 0)!;
+  const hx = Math.floor(hq.x / TILE),
+    hy = Math.floor(hq.y / TILE);
+  for (let r = 3; r <= 7; r++)
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++)
+        if (
+          Math.max(Math.abs(dx), Math.abs(dy)) === r &&
+          siteCheck(state, 0, "repair-depot", hx + dx, hy + dy).ok
+        )
+          return { x: hx + dx, y: hy + dy };
+  throw new Error("no depot site");
+}
+
+function finishedDepot(state: GameState, owner: PlayerId = 0): Entity {
+  const site = depotSite(state);
+  const depot = spawnEntity(
+    state,
+    "repair-depot",
+    owner,
+    tileCenter(site.x, site.y),
+  );
+  depot.construction = 0;
+  return depot;
+}
+
+/** An idle unit on walkable ground about `tiles` east of `from`. */
+function idle(
+  state: GameState,
+  kind: EntityKind,
+  from: Entity,
+  tiles: number,
+  owner: PlayerId = 0,
+): Entity {
+  const at = nearestWalkable(state, { x: from.x + tiles * TILE, y: from.y })!;
+  const unit = spawnEntity(state, kind, owner, at);
+  unit.order = { type: "idle" };
+  return unit;
+}
+
+const enter = (
+  state: GameState,
+  units: Entity[],
+  depot: Entity,
+  playerId: PlayerId = 0,
+) => ({
+  playerId,
+  tick: state.tick,
+  type: "enter-repair-depot" as const,
+  entityIds: units.map((u) => u.id),
+  depotId: depot.id,
+});
+
+/** Steps until `done` holds, at most `limit` ticks; returns the ticks taken. */
+function until(state: GameState, done: () => boolean, limit = 2000): number {
+  for (let i = 0; i < limit; i++) {
+    if (done()) return i;
+    step(state);
+  }
+  throw new Error("condition not reached");
+}
+
+const inside = (depot: Entity, unit: Entity) => depot.repairBay?.id === unit.id;
+
+describe("the Repair Depot building (#747)", () => {
+  it("is built from the headquarters on its own territory for its price", () => {
+    const state = field();
+    const site = depotSite(state);
+    const credits = state.players[0].credits;
+    expect(
+      submitCommand(state, {
+        playerId: 0,
+        tick: state.tick,
+        type: "build",
+        buildingKind: "repair-depot",
+        tileX: site.x,
+        tileY: site.y,
+      }),
+    ).toEqual({ ok: true });
+    for (let i = 0; i <= DEFINITIONS["repair-depot"].buildTicks + 1; i++)
+      step(state);
+    const depot = state.entities.find((e) => e.kind === "repair-depot")!;
+    expect(depot.construction).toBe(0);
+    expect(state.players[0].credits).toBe(
+      credits - DEFINITIONS["repair-depot"].cost,
+    );
+  });
+});
+
+describe("vehicles drive into a Repair Depot to be repaired (#747)", () => {
+  it("hides a damaged Tank inside, repairs it 5% per second for free, and lets it out whole", () => {
+    const state = field();
+    const depot = finishedDepot(state);
+    const tank = idle(state, "tank", depot, 6);
+    tank.health = 100;
+    const credits = state.players[0].credits;
+    expect(submitCommand(state, enter(state, [tank], depot))).toEqual({
+      ok: true,
+    });
+    until(state, () => inside(depot, tank));
+    // Hidden: off the field and out of the enemy's sight.
+    expect(state.entities).not.toContain(tank);
+    expect(tank.order).toEqual({ type: "idle" });
+    // Repaired on every pulse by 5% of its maximum health, rounded up.
+    until(state, () => state.tick % PULSE === 1);
+    const before = tank.health;
+    for (let i = 0; i < PULSE; i++) step(state);
+    expect(tank.health - before).toBe(repairDepotAmount(tank.maxHealth));
+    expect(repairDepotAmount(tank.maxHealth)).toBe(23);
+    // Out once whole, on a free tile beside the depot, idle and at full health.
+    until(state, () => !depot.repairBay);
+    expect(state.entities).toContain(tank);
+    expect(tank.health).toBe(tank.maxHealth);
+    expect(tank.order).toEqual({ type: "idle" });
+    expect(Math.hypot(tank.x - depot.x, tank.y - depot.y)).toBeLessThan(
+      3 * TILE,
+    );
+    expect(state.players[0].credits).toBe(credits);
+  });
+
+  it("makes a second vehicle wait beside a busy depot, then take its turn", () => {
+    const state = field();
+    const depot = finishedDepot(state);
+    const first = idle(state, "tank", depot, 4);
+    const second = idle(state, "attack-jeep", depot, 7);
+    first.health = 60;
+    second.health = 40;
+    submitCommand(state, enter(state, [first, second], depot));
+    until(state, () => inside(depot, first));
+    // The second one waits beside it, keeping its order.
+    until(
+      state,
+      () =>
+        Math.hypot(second.x - depot.x, second.y - depot.y) <=
+        DEFINITIONS["repair-depot"].radius + TILE,
+    );
+    for (let i = 0; i < 2 * PULSE; i++) step(state);
+    expect(state.entities).toContain(second);
+    expect(second.order).toEqual({
+      type: "enter-repair-depot",
+      depotId: depot.id,
+    });
+    // Its turn comes once the first drives out.
+    until(state, () => inside(depot, second));
+    expect(state.entities).toContain(first);
+    expect(first.health).toBe(first.maxHealth);
+  });
+
+  it("repairs every ground vehicle kind, including an empty Troop Transport", () => {
+    for (const kind of [
+      "tank",
+      "attack-jeep",
+      "artillery",
+      "flak-truck",
+      "harvester",
+      "heavy-harvester",
+      "bulldozer",
+      "troop-transport",
+    ] as const) {
+      const state = field();
+      const depot = finishedDepot(state);
+      const unit = idle(state, kind, depot, 5);
+      unit.health = 1;
+      expect(validateCommand(state, enter(state, [unit], depot)), kind).toEqual(
+        { ok: true },
+      );
+    }
+  });
+
+  it("refuses infantry, ships, aircraft, whole vehicles, a loaded Troop Transport, and an unfinished or enemy depot", () => {
+    const state = field();
+    const depot = finishedDepot(state);
+    const refused = (units: Entity[], target = depot) =>
+      validateCommand(state, enter(state, units, target));
+    const soldier = idle(state, "soldier", depot, 4);
+    soldier.health = 10;
+    expect(refused([soldier])).toEqual({
+      ok: false,
+      reason: "Only ground vehicles can enter the Repair Depot.",
+    });
+    for (const kind of ["gunboat", "aircraft"] as const) {
+      const unit = spawnEntity(state, kind, 0, { x: depot.x, y: depot.y });
+      unit.health = 10;
+      expect(refused([unit]), kind).toEqual({
+        ok: false,
+        reason: "Only ground vehicles can enter the Repair Depot.",
+      });
+    }
+    const whole = idle(state, "tank", depot, 5);
+    expect(refused([whole])).toEqual({
+      ok: false,
+      reason: "Already at full health.",
+    });
+    const transport = idle(state, "troop-transport", depot, 6);
+    transport.health = 10;
+    transport.passengers = [spawnEntity(state, "soldier", 0, depot)];
+    state.entities = state.entities.filter(
+      (e) => e !== transport.passengers![0],
+    );
+    expect(refused([transport])).toEqual({
+      ok: false,
+      reason: "Unload the Troop Transport before repairs.",
+    });
+    const tank = idle(state, "tank", depot, 7);
+    tank.health = 10;
+    depot.construction = 10;
+    expect(refused([tank])).toEqual({
+      ok: false,
+      reason: "Select your finished Repair Depot.",
+    });
+    depot.construction = 0;
+    depot.owner = 1;
+    expect(refused([tank])).toEqual({
+      ok: false,
+      reason: "Select your finished Repair Depot.",
+    });
+  });
+});
+
+describe("a Repair Depot with a vehicle inside (#747)", () => {
+  function occupied(): { state: GameState; depot: Entity; tank: Entity } {
+    const state = field();
+    const depot = finishedDepot(state);
+    const tank = idle(state, "tank", depot, 5);
+    tank.health = 50;
+    submitCommand(state, enter(state, [tank], depot));
+    until(state, () => inside(depot, tank));
+    return { state, depot, tank };
+  }
+
+  it("loses the vehicle with it when destroyed, counting both as lost", () => {
+    const { state, depot, tank } = occupied();
+    const lost = state.players[0].lost;
+    depot.health = 0;
+    step(state);
+    expect(state.entities).not.toContain(depot);
+    expect(state.entities).not.toContain(tank);
+    expect(state.players[0].lost).toBe(lost + 2);
+  });
+
+  it("cannot be sold until the vehicle inside is repaired", () => {
+    const { state, depot } = occupied();
+    expect(sellCheck(state, 0, depot.id)).toEqual({
+      ok: false,
+      reason: "Wait until the vehicle inside is repaired before selling.",
+    });
+  });
+
+  it("lets its vehicle out, still its owner's, when an Engineer captures it", () => {
+    const { state, depot, tank } = occupied();
+    depot.health = 100;
+    const engineer = idle(state, "engineer", depot, 1, 1);
+    engineer.order = { type: "capture", buildingId: depot.id };
+    until(state, () => depot.owner === 1);
+    expect(depot.repairBay).toBeUndefined();
+    expect(state.entities).toContain(tank);
+    expect(tank.owner).toBe(0);
+  });
+
+  it("hides the vehicle from the enemy but counts it against its owner's unit limit", () => {
+    const { state, depot, tank } = occupied();
+    const enemyView = observe(state, 1);
+    const seenDepot = enemyView.entities.find((e) => e.id === depot.id)!;
+    expect(seenDepot).toBeDefined();
+    expect(seenDepot.repairBay).toBeUndefined();
+    expect(JSON.stringify(enemyView.entities)).not.toContain(
+      `"id":${tank.id},`,
+    );
+    expect(
+      observe(state, 0).entities.find((e) => e.id === depot.id)!.repairBay?.id,
+    ).toBe(tank.id);
+    expect(countRepairDepotOccupants(state, 0)).toBe(1);
+  });
+
+  it("continues identically after saving and restoring mid-repair", () => {
+    const { state } = occupied();
+    for (let i = 0; i < PULSE / 2 + 3; i++) step(state);
+    const copy = restore(serialize(state));
+    for (let i = 0; i < 20 * PULSE; i++) {
+      step(state);
+      step(copy);
+    }
+    expect(hashState(copy)).toBe(hashState(state));
+  });
+
+  it("rejects a snapshot with something inside that could not have entered", () => {
+    const { state, depot, tank } = occupied();
+    const soldier = idle(state, "soldier", depot, 8);
+    state.entities = state.entities.filter((e) => e !== soldier);
+    depot.repairBay = soldier;
+    expect(() => restore(serialize(state))).toThrow(
+      "Invalid Repair Depot occupant in snapshot",
+    );
+    depot.repairBay = tank;
+    tank.owner = 1;
+    expect(() => restore(serialize(state))).toThrow(
+      "Invalid Repair Depot occupant in snapshot",
+    );
+  });
+});
