@@ -37,6 +37,7 @@ import {
 } from "./mode-selector";
 import { GameSetupState } from "./setup-state";
 import { bindRecovery, recoveryDialog, recoveryMenu } from "./recovery-ui";
+import { bindCrashDialog, crashDialog } from "./crash-dialog";
 
 let activeSetup: GameSetupState | null = null;
 let activeModal: MapModalController | null = null;
@@ -117,7 +118,8 @@ export function mainMenu(): string {
     </section>
   </div>
   ${mapSelectModalMarkup()}
-  ${recoveryDialog()}`;
+  ${recoveryDialog()}
+  ${crashDialog()}`;
 }
 
 export function leaveMatchConfirmationDialog(): string {
@@ -310,7 +312,8 @@ export function bindMainMenu(battle: BattleScene): void {
   });
   $("result-menu").addEventListener("click", toMenu);
   bindSavedGame(battle, toMenu);
-  bindRecovery(battle);
+  const recovery = bindRecovery(battle);
+  bindCrashDialog({ recovery, returnToMenu: () => returnToMenu(battle) });
   bindReplayFile(battle);
   syncAll();
 }

@@ -33,6 +33,11 @@ declare global {
        * browser tests only; development builds only.
        */
       advance: (ticks: number) => StepResult;
+      /**
+       * Makes the next battle frame throw, as a defect would, to exercise the
+       * crash screen (#793). For browser tests only; development builds only.
+       */
+      crashNextFrame: () => void;
       /** The event-feed lines on show now, newest first. */
       eventFeed: () => FeedLine[];
       /** Tiles the airstrike aiming preview outlined in the last rendered frame. */
@@ -99,6 +104,7 @@ export function installObservations(battle: BattleScene): void {
     snapshot: () =>
       structuredClone({ state: view.state, selected: view.selected }),
     advance: (ticks: number) => battle.stepTicks(ticks),
+    crashNextFrame: () => battle.crashNextFrame(),
     eventFeed: () =>
       eventFeed
         .visible(view.state.tick)
