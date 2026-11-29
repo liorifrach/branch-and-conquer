@@ -2,20 +2,36 @@ import { describe, expect, it } from "vitest";
 import {
   CLEAR_TICKS,
   CRIPPLED_SPEED_PERCENT,
+  DEFINITIONS,
+  MUD_SPEED_PERCENT,
+  RAIN_SPEED_PERCENT,
   canBeCrippled,
   isCrippled,
   tileCenter,
 } from "@bac/content";
-import type { EntityKind, GameState, PlayerId } from "@bac/shared";
 import {
+  TERRAIN_MUD,
+  TILE,
+  type Entity,
+  type EntityKind,
+  type GameState,
+  type PlayerId,
+} from "@bac/shared";
+import {
+  createGame,
   hashState,
+  headquarters,
+  nearestWalkable,
   restore,
   serialize,
+  siteCheck,
   spawnEntity,
+  step,
   submitCommand,
 } from "@bac/simulation";
 import { advance } from "./index";
 import { createTunnelTestGame } from "./tunnel-fixtures";
+import { exploreAll } from "./explore";
 
 const OWNERS = [0, 1] as const;
 const TICKS = 40;
@@ -165,5 +181,102 @@ describe("crippled vehicles (#829)", () => {
     advance(state, 30);
     advance(copy, 30);
     expect(hashState(copy)).toBe(hashState(state));
+  });
+
+  it.each(OWNERS)(
+    "in mud during rain, player %i's crippled Tank moves at the product of all three slowdowns",
+    (owner) => {
+      const state = field();
+      state.tick = CLEAR_TICKS + 10;
+      // The whole field, so the route can't step around the mud.
+      state.map.terrain.fill(TERRAIN_MUD);
+      const unit = mover(state, "tank", owner, 20);
+      advance(state, 1);
+      const start = unit.x;
+      advance(state, 10);
+      const expected = Math.round(
+        (DEFINITIONS.tank.movement!.speed *
+          MUD_SPEED_PERCENT *
+          RAIN_SPEED_PERCENT *
+          CRIPPLED_SPEED_PERCENT) /
+          1_000_000,
+      );
+      expect(unit.x - start).toBe(10 * expected);
+    },
+  );
+
+  it("a crippled Tank repaired in a real Repair Depot drives out at full speed", () => {
+    const state = createGame(1);
+    state.entities = state.entities.filter((e) => e.kind === "headquarters");
+    exploreAll(state);
+    const hq = headquarters(state, 0)!;
+    const hx = Math.floor(hq.x / TILE),
+      hy = Math.floor(hq.y / TILE);
+    let site: { x: number; y: number } | undefined;
+    for (let r = 5; r <= 7 && !site; r++)
+      for (let dy = -r; dy <= r && !site; dy++)
+        for (let dx = -r; dx <= r && !site; dx++)
+          if (
+            Math.max(Math.abs(dx), Math.abs(dy)) === r &&
+            siteCheck(state, 0, "repair-depot", hx + dx, hy + dy).ok
+          )
+            site = { x: hx + dx, y: hy + dy };
+    const depot = spawnEntity(
+      state,
+      "repair-depot",
+      0,
+      tileCenter(site!.x, site!.y),
+    );
+    depot.construction = 0;
+    const tank = spawnEntity(
+      state,
+      "tank",
+      0,
+      nearestWalkable(state, { x: depot.x + 4 * TILE, y: depot.y })!,
+    );
+    tank.order = { type: "idle" };
+    tank.health = Math.floor(tank.maxHealth * 0.2);
+    expect(isCrippled(tank)).toBe(true);
+    const credits = state.players[0].credits;
+    expect(
+      submitCommand(state, {
+        type: "enter-repair-depot",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: [tank.id],
+        depotId: depot.id,
+      }).ok,
+    ).toBe(true);
+    let ticks = 0;
+    const back = () =>
+      state.entities.includes(tank) && tank.health === tank.maxHealth;
+    while (!back() && ticks < 6000) {
+      step(state);
+      ticks++;
+    }
+    expect(ticks).toBeLessThan(6000);
+    expect(isCrippled(tank)).toBe(false);
+    expect(state.players[0].credits).toBe(credits);
+
+    // Same drive from the same spot, repaired vs. still crippled.
+    const drive = (game: GameState, unit: Entity) => {
+      const from = { x: unit.x, y: unit.y };
+      submitCommand(game, {
+        type: "move",
+        playerId: 0,
+        tick: game.tick,
+        entityIds: [unit.id],
+        destination: nearestWalkable(game, {
+          x: unit.x - 8 * TILE,
+          y: unit.y,
+        })!,
+      });
+      advance(game, 20);
+      return Math.hypot(unit.x - from.x, unit.y - from.y);
+    };
+    const copy = restore(serialize(state));
+    const damaged = copy.entities.find((e) => e.id === tank.id)!;
+    damaged.health = Math.floor(damaged.maxHealth * 0.2);
+    expect(drive(state, tank)).toBeGreaterThan(drive(copy, damaged));
   });
 });
