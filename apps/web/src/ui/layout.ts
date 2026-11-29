@@ -80,14 +80,27 @@ export function mountLayout(root: HTMLElement): void {
           <button id="pause-settings" class="pause-card" type="button">Settings</button>
           <button id="pause-almanac" class="pause-card" type="button">Almanac</button>
           ${fullscreenButton("pause-fullscreen", "pause-card")}
-          <button
-            id="restart-match"
-            class="pause-card pause-restart"
-            type="button"
-            title="Discard this match and start again (requires confirmation)"
-          >
-            Restart skirmish
-          </button>
+          <div id="pause-restart-cluster" class="pause-restart-cluster">
+            <button
+              id="restart-match"
+              class="pause-card pause-restart"
+              type="button"
+              title="Discard this match and start again (requires confirmation)"
+            >
+              Restart skirmish
+            </button>
+            <div class="pause-restart-followup" aria-live="polite">
+              <button
+                id="restart-nuke"
+                class="pause-card pause-restart-nuke"
+                type="button"
+                hidden
+                title="Nuclear restart (one click while restart is armed; skirmish only)"
+              >
+                Restart Nuke
+              </button>
+            </div>
+          </div>
           <button id="pause-save" class="pause-card" type="button" title="Save this match and return to the main menu">Save and leave</button>
           <button id="pause-checkpoint" class="pause-card" type="button" title="Save this match to a slot and stay in it">Save</button>
           <button id="pause-menu" class="pause-card" type="button">Main menu</button>
@@ -123,6 +136,10 @@ export function mountLayout(root: HTMLElement): void {
       </section>
       <button id="select-army" class="army-button"${keyShortcuts(SELECT_ARMY_SHORTCUT)}>Select combat units <kbd>${SELECT_ARMY_SHORTCUT}</kbd><span id="army-count">03</span></button>
       <button id="select-idle-combat" class="army-button" type="button"${keyShortcuts(`Shift+${SELECT_ARMY_SHORTCUT}`)} disabled title="Select idle combat units (Shift+G)">Select idle combat units <kbd>SHIFT+G</kbd><span id="idle-combat-count">00</span></button>
+      <details id="quick-select-options">
+        <summary class="army-button">More selection options</summary>
+        <button id="select-damaged-combat" class="army-button" type="button" disabled>Select damaged combat units <span id="damaged-combat-count">00</span></button>
+      </details>
       <div class="minimap-panel">${tacticalMarkerMarkup()}<div class="camera-guide">WASD <span>Pan</span> · ALT+DRAG <span>Pan</span> · SCROLL <span>Zoom</span></div><div class="minimap-dock"><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the battlefield; unexplored ground is dark. Click or drag to move the camera."></canvas>${cameraControlsMarkup()}</div></div>
     </aside>
     ${sidebarDivider()}
@@ -139,5 +156,18 @@ export function mountLayout(root: HTMLElement): void {
   ${almanacDialog()}
   ${laboratoryDialog()}
   <div id="restart-flash" class="restart-flash restart-flash--hidden" aria-hidden="true"></div>
+  <div id="restart-nuke-layer" class="restart-nuke-layer restart-nuke--hidden" aria-hidden="true">
+    <div id="restart-nuke-warhead" class="restart-nuke-warhead" hidden aria-hidden="true">
+      <img
+        class="restart-nuke-sprite"
+        src="/restart-nuke.png"
+        width="96"
+        height="120"
+        alt=""
+        draggable="false"
+      />
+    </div>
+    <div id="restart-nuke-flash" class="restart-nuke-flash"></div>
+  </div>
 `;
 }
