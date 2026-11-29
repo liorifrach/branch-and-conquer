@@ -32,6 +32,7 @@ import {
   syncModeSelector,
 } from "./mode-selector";
 import { GameSetupState } from "./setup-state";
+import { bindRecovery, recoveryDialog, recoveryMenu } from "./recovery-ui";
 
 let activeSetup: GameSetupState | null = null;
 let activeModal: MapModalController | null = null;
@@ -64,6 +65,7 @@ export function mainMenu(): string {
             ${skirmishOpenings()}
           </div>
           <div class="start-setup-col">
+            ${recoveryMenu()}
             <div id="continue-banner" class="continue-banner" hidden>
               <div class="continue-actions">
                 <button id="continue-game" type="button" class="secondary-button continue-button" hidden>
@@ -111,7 +113,8 @@ export function mainMenu(): string {
       </nav>
     </section>
   </div>
-  ${mapSelectModalMarkup()}`;
+  ${mapSelectModalMarkup()}
+  ${recoveryDialog()}`;
 }
 
 export function leaveMatchConfirmationDialog(): string {
@@ -306,6 +309,7 @@ export function bindMainMenu(battle: BattleScene): void {
   });
   $("result-menu").addEventListener("click", toMenu);
   bindSavedGame(battle, toMenu);
+  bindRecovery(battle);
   bindReplayFile(battle);
   syncAll();
 }
