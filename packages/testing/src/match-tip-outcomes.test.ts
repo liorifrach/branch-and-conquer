@@ -11,24 +11,36 @@ import {
 import { advance } from "./index";
 import { fmt, outProduced } from "./match-tip-fixtures";
 
-// Complete matches played to an outcome (bounded by 18,000 and 12,000 ticks).
-// They run in the "skirmish" Vitest project with its full-match deadline;
-// the rule and threshold cases stay in match-tip.test.ts.
+// Outcome scenarios: a bounded stretch of real play with legal commands, then
+// a staged end (Blue's headquarters set to zero health), so they stay short
+// enough for the unit deadline without whole matches (#528). The rule and
+// threshold cases stay in match-tip.test.ts.
+
+/** Staged defeat: the next step removes Blue's headquarters and ends the match. */
+function stageDefeat(state: GameState): void {
+  headquarters(state, 0)!.health = 0;
+  step(state);
+}
 
 /**
  * Blue follows a fixed plan with legal commands against the skirmish
- * opponent until the match ends: first `harvesters` extra Harvesters, then a
- * Sentinel whenever one can be paid for. With `attackEvery`, every Sentinel
- * is sent to attack-move onto Red's headquarters at that interval.
+ * opponent for `ticks` ticks, then loses its headquarters (staged): first
+ * `harvesters` extra Harvesters, then a Sentinel whenever one can be paid
+ * for. With `attackEvery`, every Sentinel is sent to attack-move onto Red's
+ * headquarters at that interval.
  */
-function scriptedMatch(harvesters: number, attackEvery?: number): GameState {
+function scriptedMatch(
+  harvesters: number,
+  ticks: number,
+  attackEvery?: number,
+): GameState {
   const state = createGame();
   const opponent = new SkirmishOpponent();
   const blueHq = headquarters(state, 0)!.id;
   const redHq = headquarters(state, 1)!;
   const target = { x: redHq.x, y: redHq.y };
   let ordered = 0;
-  while (state.outcome === "playing" && state.tick < 18000) {
+  while (state.outcome === "playing" && state.tick < ticks) {
     if (state.tick % 20 === 0) {
       const kind = ordered < harvesters ? "harvester" : "soldier";
       const result = submitCommand(state, {
@@ -57,13 +69,15 @@ function scriptedMatch(harvesters: number, attackEvery?: number): GameState {
       submitCommand(state, command);
     step(state);
   }
+  stageDefeat(state);
   return state;
 }
 
-describe("match tip after complete matches", () => {
+describe("match tip after a bounded match and a staged end", () => {
   it("economy loss: one Harvester against Red's economy", () => {
-    // Blue spends every credit on Sentinels and never adds a Harvester.
-    const state = scriptedMatch(0);
+    // Blue spends every credit on Sentinels and never adds a Harvester, for
+    // 1,800 ticks (90 seconds).
+    const state = scriptedMatch(0, 1800);
     expect(state.outcome).toBe("red");
     const [you, red] = state.players;
     // Guard the fixture: production and spending kept up, income did not.
@@ -80,8 +94,8 @@ describe("match tip after complete matches", () => {
 
   it("army loss: Sentinels sent piecemeal into Red's base", () => {
     // Blue matches Red's economy, then sends its Sentinels to the front every
-    // 100 ticks (5 seconds), so they arrive in small groups.
-    const state = scriptedMatch(2, 100);
+    // 100 ticks (5 seconds), so they arrive in small groups, for 3,000 ticks.
+    const state = scriptedMatch(2, 3000, 100);
     expect(state.outcome).toBe("red");
     const [you, red] = state.players;
     // Guard the fixture: a banked reserve, but no production or income gap.
@@ -95,9 +109,10 @@ describe("match tip after complete matches", () => {
     });
   });
 
-  it("real defeat: idle Blue banks credits while Red out-produces it", () => {
+  it("idle defeat: Blue banks credits while Red out-produces it", () => {
     const state = createGame();
-    advance(state, 12000, [1]);
+    advance(state, 1800, [1]);
+    stageDefeat(state);
     expect(state.outcome).toBe("red");
     const [you, red] = state.players;
     expect(you.credits).toBeGreaterThanOrEqual(UNSPENT_CREDITS_MIN);

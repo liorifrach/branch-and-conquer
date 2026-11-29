@@ -85,15 +85,22 @@ test("build a Port on a river bank, train a Gunboat there, and it sails on the w
     page,
     `const s = session.view.state;
      s.players[0].credits = 5000;
-     s.explored[0] = s.explored[0].map(() => 1);`,
+     s.explored[0] = s.explored[0].map(() => 1);
+     // Territory (#365): a Port needs connected territory, so blue holds the
+     // land (not water or rock) as if its army had pushed to the river.
+     s.territory.owner = s.territory.owner.map((o, i) =>
+       s.map.terrain[i] === 1 || s.map.terrain[i] === 2 ? -1 : 0);`,
   );
 
-  // The nearest bank within the Port radius, found from the map alone.
-  const { width, terrain, entities } = await snapshot(page).then((s) => ({
-    width: s.map.width,
-    terrain: s.map.terrain as number[],
-    entities: s.entities as unknown as Entity[],
-  }));
+  // The nearest bank, found from the map alone.
+  const { width, height, terrain, entities } = await snapshot(page).then(
+    (s) => ({
+      width: s.map.width,
+      height: s.map.height,
+      terrain: s.map.terrain as number[],
+      entities: s.entities as unknown as Entity[],
+    }),
+  );
   const hq = entities.find((e) => e.owner === 0 && e.kind === "headquarters")!;
   const home = { x: Math.floor(hq.x / 1000), y: Math.floor(hq.y / 1000) };
   const banks: { x: number; y: number; reach: number }[] = [];
@@ -106,7 +113,17 @@ test("build a Port on a river bank, train a Gunboat there, and it sails on the w
       [-1, 0],
       [0, 1],
       [0, -1],
-    ].some(([dx, dy]) => terrain[(y + dy!) * width + x + dx!] === 2);
+    ].some(([dx, dy]) => {
+      const neighborX = x + dx!;
+      const neighborY = y + dy!;
+      return (
+        neighborX >= 0 &&
+        neighborX < width &&
+        neighborY >= 0 &&
+        neighborY < height &&
+        terrain[neighborY * width + neighborX] === 2
+      );
+    });
     if (wet) banks.push({ x, y, reach: Math.hypot(x - home.x, y - home.y) });
   }
   const site = banks
@@ -121,14 +138,18 @@ test("build a Port on a river bank, train a Gunboat there, and it sails on the w
   // Zoom out so the headquarters and the bank are both on screen.
   const center = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.move(center.x, center.y);
-  for (let step = 0; step < 6; step++) await page.mouse.wheel(0, 200);
+  const zoomLevel = page.getByLabel("Zoom level");
+  await expect(zoomLevel).toHaveText("100%");
+  for (let step = 0; step < 7; step++) await page.mouse.wheel(0, 200);
+  await expect(zoomLevel).toHaveText("51%");
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
   await frames(page);
 
-  // Select the headquarters, press Build Port, and the status line says where.
+  // Open the Buildings tab, press Build Port, and the status line says where.
   const hqAt = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
   await page.mouse.click(hqAt.x, hqAt.y);
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
+  await page.locator("#production-group-toggle-buildings").click();
   const buildPort = page.getByRole("button", { name: /Build Port/ });
   await expect(buildPort).toBeVisible();
   await expect(buildPort).toBeEnabled();
@@ -178,6 +199,46 @@ test("build a Port on a river bank, train a Gunboat there, and it sails on the w
   await expect(gunboat).toBeVisible();
   await expect(gunboat).toBeEnabled();
   await expect(page.locator("#produce-soldier")).toBeHidden();
+  // The detail line speaks only for the ships shown, not the hidden base
+  // units the Port cannot train (#347).
+  await page.locator("#selection-title").hover();
+  await expect(page.locator("#production-detail")).toHaveText(
+    "Point or tab to a unit for details.",
+  );
+
+  // Switching producers with a control-group key hides the tile under a
+  // resting pointer; the line must not keep describing it (#403).
+  const detail = page.locator("#production-detail");
+  await page.keyboard.press("Shift+Digit2");
+  const hqNow = await page.evaluate(() => window.__BAC__!.screenPoint(1)!);
+  await page.mouse.click(hqNow.x, hqNow.y);
+  await expect(page.locator("#selection-title")).toHaveText("Headquarters");
+  await page.keyboard.press("Shift+Digit1");
+  await page.keyboard.press("Digit2");
+  await expect(page.locator("#production-title")).toHaveText("Port production");
+  await frames(page);
+  await gunboat.hover();
+  await expect(detail).toContainText(DEFINITIONS.gunboat.name);
+  await page.keyboard.press("Digit1");
+  await expect(page.locator("#production-title")).toHaveText("Base production");
+  // (It shows the idle summary, or a base unit if the browser re-checks
+  // the element under the resting pointer.)
+  await expect(detail).not.toContainText(DEFINITIONS.gunboat.name);
+  // The other way: hover Sentinel at the headquarters (the sidebar scrolls
+  // to it), then recall the Port. At 1366x768 the pointer then rests inside
+  // the Port's grid without a pointer move, and main kept saying Sentinel.
+  await page.locator("#production-group-toggle-infantry").click();
+  await page.locator("#produce-soldier").hover();
+  await expect(detail).toContainText(DEFINITIONS.soldier.name);
+  await page.keyboard.press("Digit2");
+  await expect(page.locator("#production-title")).toHaveText("Port production");
+  await expect(detail).not.toContainText(DEFINITIONS.soldier.name);
+  // Moving onto Gunboat describes it again.
+  await frames(page);
+  const tile = (await gunboat.boundingBox())!;
+  await page.mouse.move(tile.x + tile.width / 2 + 4, tile.y + tile.height / 2);
+  await expect(detail).toContainText(DEFINITIONS.gunboat.name);
+
   const credits = (await snapshot(page)).players[0].credits as number;
   await gunboat.click();
   await expect

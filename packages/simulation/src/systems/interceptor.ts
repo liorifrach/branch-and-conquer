@@ -12,13 +12,15 @@ import { applyDamage, type DamageObserver } from "../entities";
 import { distance } from "../geometry";
 import { canObserve } from "../observation";
 import { advanceMoveOrder, setOrder } from "../orders";
+import { canTarget } from "../targeting";
 
 const drone = DEFINITIONS["anti-tank-drone"];
+const IMPACT_REACH = 180;
 
 function fly(entity: Entity, destination: Point): void {
   const remaining = distance(entity, destination);
   if (remaining === 0) return;
-  const fraction = Math.min(1, drone.speed / remaining);
+  const fraction = Math.min(1, drone.movement!.speed / remaining);
   const dx = destination.x - entity.x;
   const dy = destination.y - entity.y;
   entity.facing = Math.atan2(dy, dx);
@@ -40,6 +42,7 @@ function infantryNeighbors(
       entity.owner !== target.owner ||
       entity.health <= 0 ||
       !isInfantry(entity.kind) ||
+      !canTarget(target, entity) ||
       !canObserve(state, owner, entity)
     )
       continue;
@@ -85,6 +88,7 @@ export function updateInterceptor(
       isDroneTarget(e.kind) &&
       e.owner !== entity.owner &&
       e.health > 0 &&
+      canTarget(entity, e) &&
       canObserve(state, entity.owner, e),
   );
   if (!target) {
@@ -92,7 +96,7 @@ export function updateInterceptor(
     return;
   }
   fly(entity, target);
-  if (distance(entity, target) > drone.range + DEFINITIONS[target.kind].radius)
+  if (distance(entity, target) > IMPACT_REACH + DEFINITIONS[target.kind].radius)
     return;
 
   const infantry = isInfantry(target.kind);

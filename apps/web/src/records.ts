@@ -40,43 +40,80 @@ export const RECORD_LIMIT = 20;
 const OUTCOMES: readonly Outcome[] = ["blue", "red", "draw"];
 
 /** FNV-1a: a short, stable fingerprint of a string. */
-function fingerprint(text: string): string {
-  let hash = 0x811c9dc5;
+function hashText(text: string, seed = 0x811c9dc5): number {
+  let hash = seed;
   for (let i = 0; i < text.length; i++) {
     hash ^= text.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193);
   }
-  return (hash >>> 0).toString(16).padStart(8, "0");
+  return hash >>> 0;
 }
 
-let contentText: string | undefined;
+function fingerprint(text: string, seed?: number): string {
+  return hashText(text, seed).toString(16).padStart(8, "0");
+}
 
-/**
- * Identifies the rules a match was played under: every unit, building and
- * rule value in the game content, plus the battlefield size. A balance change
- * or a new map gives a new identity, so its results are not ranked against
- * matches played under other rules.
- */
-export function rulesetId(
-  map: Pick<Battlefield, "width" | "height" | "id">,
-): string {
+let contentHash: number | undefined;
+
+function recordContentHash(): number {
+  if (contentHash !== undefined) return contentHash;
+
   // Map metadata is represented separately below. Keep existing records for
   // Verdant Divide when the catalog or art for another map changes.
-  contentText ??= JSON.stringify(content, (key, value: unknown) => {
+  const contentText = JSON.stringify(content, (key, value: unknown) => {
     switch (key) {
+      case "OPENINGS":
+      case "OPENING_BUDGET":
       case "BATTLEFIELDS":
       case "DEFAULT_BATTLEFIELD":
       case "COPPER_MESA":
       case "TERRAIN_ROCK":
       case "TERRAIN_WATER":
+      case "RANDOM_MAP_VERSION":
         return undefined;
+      case "SUPPLY_SITES":
+        return Object.fromEntries(
+          Object.entries(content.SUPPLY_SITES).filter(
+            ([id]) => id !== "alpine-spring",
+          ),
+        );
       default:
         return value;
     }
   });
+  const hash = hashText(contentText);
+  // Same gameplay values before/after the movement and weapon migration.
+  // Continue hashing the map suffix from the old seed so existing records
+  // stay comparable, including different random-map generator versions.
+  contentHash = hash === 0xc8481063 ? 0xa5000172 : hash;
+  return contentHash;
+}
+
+/**
+ * Identifies the rules a match was played under: every unit, building and
+ * rule value in the game content, plus the battlefield size and map identity. A balance change
+ * or a new map gives a new identity, so its results are not ranked against
+ * matches played under other rules.
+ */
+export function rulesetId(
+  map: Pick<Battlefield, "width" | "height" | "id" | "generatorVersion">,
+): string {
+  const versionSuffix =
+    map.id === "random" && map.generatorVersion
+      ? `:v${map.generatorVersion}`
+      : "";
   const mapKey =
-    map.id && map.id !== content.DEFAULT_BATTLEFIELD ? `|${map.id}` : "";
-  return fingerprint(`${contentText}|${map.width}x${map.height}${mapKey}`);
+    map.id && map.id !== content.DEFAULT_BATTLEFIELD
+      ? `|${map.id}${versionSuffix}`
+      : "";
+  const alpineSupplySites =
+    map.id === "alpine-spring"
+      ? `|${JSON.stringify(content.SUPPLY_SITES[map.id])}`
+      : "";
+  return fingerprint(
+    `|${map.width}x${map.height}${mapKey}${alpineSupplySites}`,
+    recordContentHash(),
+  );
 }
 
 const count = (value: unknown): value is number =>
@@ -124,8 +161,13 @@ export function parseRecords(raw: unknown): MatchRecord[] {
 
 /** The record of a finished match, read from its final state. */
 export function recordOf(state: GameState): MatchRecord | undefined {
-  // Survival matches are not skirmish records (issue #230).
-  if (state.outcome === "playing" || state.mode === "survival")
+  // Each mode has different victory pacing. Only ordinary skirmishes share records.
+  if (
+    state.outcome === "playing" ||
+    state.mode === "survival" ||
+    state.mode === "naval" ||
+    state.mode === "laboratory"
+  )
     return undefined;
   const side = ({ gathered, produced, lost }: SideRecord) => ({
     gathered,
@@ -135,7 +177,11 @@ export function recordOf(state: GameState): MatchRecord | undefined {
   return {
     outcome: state.outcome,
     tick: state.tick,
-    ruleset: rulesetId(state.map),
+    ruleset:
+      rulesetId(state.map) +
+      (state.opening && state.opening !== "standard"
+        ? `:opening-${state.opening}-${fingerprint(JSON.stringify(content.OPENINGS[state.opening]))}`
+        : ""),
     you: side(state.players[0]),
     red: side(state.players[1]),
   };

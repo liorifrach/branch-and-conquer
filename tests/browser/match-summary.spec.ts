@@ -477,9 +477,20 @@ test("Tab reaches every result action under the longest tip at 1366x768", async 
     expect(presses, "Tab presses before Play again").toBeLessThan(100);
     await page.keyboard.press("Tab");
   }
-  // The three actions follow each other in tab order, each fully visible and
-  // reachable by scrolling the result overlay.
-  const actions = ["#restart", "#inspect-battlefield", "#result-menu"];
+  // Every visible result action follows in tab order (main may add more, such
+  // as the replay buttons): Play again first, then Inspect battlefield, Main
+  // menu last. Each is fully visible and reachable by scrolling the overlay.
+  const actions = await page.evaluate(() =>
+    [
+      ...document.querySelectorAll<HTMLButtonElement>(
+        "#result-screen .result-actions button",
+      ),
+    ]
+      .filter((button) => !button.hidden)
+      .map((button) => `#${button.id}`),
+  );
+  expect(actions.slice(0, 2)).toEqual(["#restart", "#inspect-battlefield"]);
+  expect(actions.at(-1)).toBe("#result-menu");
   for (const [index, selector] of actions.entries()) {
     if (index > 0) await page.keyboard.press("Tab");
     const action = page.locator(selector);
@@ -516,7 +527,9 @@ test("a Survival result shows no coaching tip, even right after a skirmish tip",
 
   // Survival with the same counters: no tip, and nothing left from above.
   await page.getByRole("button", { name: "Main menu" }).click();
-  await page.getByRole("button", { name: /Survival/ }).click();
+  await page.locator("#mode-survival").click();
+  await expect(page.locator("#start")).toContainText("Start survival");
+  await page.locator("#start").click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   await stageCounters(page, you, red);
   await stageHeadquartersLoss(page, [0]);
@@ -656,7 +669,9 @@ test("each result is announced once to screen readers, without stale advice", as
   // Result 3, Survival with counters that would earn a skirmish tip.
   await page.getByRole("button", { name: "Main menu" }).click();
   await expect.poll(() => announcements(page)).toEqual([first, "", second, ""]);
-  await page.getByRole("button", { name: /Survival/ }).click();
+  await page.locator("#mode-survival").click();
+  await expect(page.locator("#start")).toContainText("Start survival");
+  await page.locator("#start").click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   await stageCounters(page, you, red);
   await stageHeadquartersLoss(page, [0]);

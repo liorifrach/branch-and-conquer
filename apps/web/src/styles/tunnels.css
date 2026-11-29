@@ -1,0 +1,62 @@
+#tunnel-panel {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+#tunnel-panel h2 {
+  font-size: 16px;
+  color: #e1ecbf;
+  margin: 0 0 8px;
+}
+#tunnel-panel p {
+  font-size: 11px;
+  line-height: 1.5;
+  color: #afbdad;
+  margin: 7px 0;
+}
+.tunnel-summary {
+  padding: 10px;
+  margin-top: 9px;
+  border: 1px dashed #b8a47a;
+  border-radius: 3px;
+}
+.tunnel-summary strong {
+  font-size: 12px;
+  color: #e2d1a3;
+}
+#tunnel-quote {
+  color: #e8cf88 !important;
+  font-variant-numeric: tabular-nums;
+}
+.tunnel-traveler {
+  padding-left: 6px;
+  border-left: 2px solid #b8a47a;
+}
+#build-tunnel {
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 22px;
+  padding: 2px 6px;
+  margin: 0;
+  border: 1px dashed #b8a47a;
+  border-radius: var(--radius-sm);
+  color: #e2d1a3;
+  background: #26312a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+#build-tunnel[hidden] {
+  display: none;
+}
+#build-tunnel[aria-pressed="true"] {
+  outline: 2px solid #d2b77f;
+  outline-offset: -2px;
+}
+#build-tunnel:focus-visible {
+  outline-offset: -2px;
+}

@@ -1,6 +1,7 @@
 import type { GameState } from "@bac/shared";
 import { view } from "../game/session";
 import { $ } from "./dom";
+import { isRestartFlashPending } from "./restart-flash";
 
 /**
  * The pause banner's Restart skirmish asks for a second, deliberate
@@ -27,6 +28,7 @@ let swallowingEscape = false;
 const button = () => $<HTMLButtonElement>("restart-match");
 
 function arm(): void {
+  if (isRestartFlashPending()) return;
   armedFor = { state: view.state, tick: view.state.tick };
   button().textContent = ARMED_LABEL;
   button().classList.add("armed");
@@ -35,9 +37,10 @@ function arm(): void {
 
 /** Puts the button back to its first step. Safe to call at any time. */
 export function disarmRestart(): void {
+  button().textContent =
+    view.state.mode === "naval" ? "Restart Naval Warfare" : LABEL;
   if (!armedFor) return;
   armedFor = null;
-  button().textContent = LABEL;
   button().classList.remove("armed");
   $("restart-note").textContent = "";
 }
@@ -66,6 +69,7 @@ export function bindRestartConfirmation(restart: () => void): void {
     }
     // The second click of a double-click is part of the first gesture.
     if (event.detail > 1) return;
+    if (isRestartFlashPending()) return;
     disarmRestart();
     restart();
   });

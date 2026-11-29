@@ -39,12 +39,16 @@ export function drawHealAura(
   if (!profile) return;
   let pulse = -Infinity;
   for (const event of state.events)
-    if (event.type === "heal-pulse" && event.entityId === entity.id)
+    if (
+      event.type === "heal-pulse" &&
+      event.tunnelId === undefined &&
+      event.entityId === entity.id
+    )
       pulse = Math.max(pulse, event.tick);
   // The event is stamped with the tick it happened in; step() has advanced
   // past it, so a pulse starts at age 0 on the first frame that shows it.
   const age = state.tick - 1 - pulse + interpolation;
-  const fade = DEFINITIONS[entity.kind].cooldown;
+  const fade = DEFINITIONS[entity.kind].weapon!.cooldown;
   if (age < 0 || age >= fade) return;
   const reduced = prefersReducedMotion();
   const t = age / fade,

@@ -1,56 +1,113 @@
 import type Phaser from "phaser";
-import classicMeadowUrl from "./verdant-meadow.webp";
 import type { Battlefield } from "@bac/shared";
 import meadowUrl from "./verdant-meadow.jpg";
 import meadowDetailUrl from "./meadow-detail.jpg";
-import type { TerrainStyle } from "../settings";
+import pbrGrassLushUrl from "./pbr/grass-lush.jpg";
+import pbrGrassSparseUrl from "./pbr/grass-sparse.jpg";
+import pbrDirtMudUrl from "./pbr/dirt-mud.jpg";
+import pbrGraniteRockUrl from "./pbr/granite-rock.jpg";
+import pbrConcreteWornUrl from "./pbr/concrete-worn.jpg";
 import { TILE_PIXELS } from "../rendering/metrics";
 import { TEAM_COLORS } from "./entity-textures";
-import { BATTLEFIELDS } from "@bac/content";
+import { BATTLEFIELDS, DEFAULT_BATTLEFIELD } from "@bac/content";
+import { preloadAlpine } from "./alpine-surface";
 import {
   drawCopperSurface,
   preloadCopperSurface,
 } from "./copper-spring/surface";
+import { drawConvoyRoadNetwork, type RoadRoute } from "./battlefield-roads";
+import { drawHeadquartersApron } from "./battlefield-aprons";
 
-const CLASSIC_MEADOW = "verdant-meadow-classic";
 const MEADOW = "verdant-meadow";
 const MEADOW_DETAIL = "meadow-detail";
-const MEADOW_DETAIL_REPEAT = 256;
+const PBR_GRASS_LUSH = "pbr-grass-lush";
+const PBR_GRASS_SPARSE = "pbr-grass-sparse";
+const PBR_DIRT_MUD = "pbr-dirt-mud";
+const PBR_GRANITE_ROCK = "pbr-granite-rock";
+const PBR_CONCRETE_WORN = "pbr-concrete-worn";
 
 export function preloadSurface(scene: Phaser.Scene): void {
-  scene.load.image(CLASSIC_MEADOW, classicMeadowUrl);
   preloadCopperSurface(scene);
   scene.load.image(MEADOW, meadowUrl);
   scene.load.image(MEADOW_DETAIL, meadowDetailUrl);
+  scene.load.image(PBR_GRASS_LUSH, pbrGrassLushUrl);
+  scene.load.image(PBR_GRASS_SPARSE, pbrGrassSparseUrl);
+  scene.load.image(PBR_DIRT_MUD, pbrDirtMudUrl);
+  scene.load.image(PBR_GRANITE_ROCK, pbrGraniteRockUrl);
+  scene.load.image(PBR_CONCRETE_WORN, pbrConcreteWornUrl);
+  preloadAlpine(scene);
 }
 
-function createUnderlayStamp(
+function createTexturedUnderlay(
+  scene: Phaser.Scene,
   radius: number,
   innerColor: string,
   outerColor: string,
+  textureKey: string,
+  texScale: number,
+  texAlpha: number,
 ) {
   const size = Math.ceil(radius * 2);
   const stamp = document.createElement("canvas");
   stamp.width = size;
   stamp.height = size;
   const sc = stamp.getContext("2d")!;
-  const g = sc.createRadialGradient(radius, radius, 6, radius, radius, radius);
+  const g = sc.createRadialGradient(radius, radius, 8, radius, radius, radius);
   g.addColorStop(0, innerColor);
+  g.addColorStop(0.65, innerColor);
   g.addColorStop(1, outerColor);
   sc.fillStyle = g;
   sc.fillRect(0, 0, size, size);
+
+  if (scene.textures.exists(textureKey)) {
+    const img = scene.textures
+      .get(textureKey)
+      .getSourceImage() as HTMLImageElement;
+    const pat = sc.createPattern(img, "repeat");
+    if (pat) {
+      pat.setTransform(new DOMMatrix().scale(texScale / img.width));
+      sc.save();
+      sc.globalCompositeOperation = "source-atop";
+      sc.globalAlpha = texAlpha;
+      sc.fillStyle = pat;
+      sc.fillRect(0, 0, size, size);
+      sc.restore();
+    }
+  }
   return stamp;
 }
 
-/** Subtly tints the earth under mountain ridges and dense woodland groves. */
-function biomeUnderlays(c: CanvasRenderingContext2D, map: Battlefield) {
-  const rockRadius = TILE_PIXELS * 1.1;
-  const forestRadius = TILE_PIXELS * 1.05;
-  const rockStamp = createUnderlayStamp(rockRadius, "#383d3066", "#383d3000");
-  const forestStamp = createUnderlayStamp(
+/**
+ * Grounds connected rock outcrops on a rugged dark-earth/gravel scree bed and
+ * woodland groves on a deep shaded conifer pine-needle floor so scenery never
+ * floats directly on bright meadow grass.
+ */
+function biomeUnderlays(
+  scene: Phaser.Scene,
+  c: CanvasRenderingContext2D,
+  map: Battlefield,
+) {
+  const rockRadius = TILE_PIXELS * 1.38;
+  const forestRadius = TILE_PIXELS * 1.48;
+  const rockStamp = createTexturedUnderlay(
+    scene,
+    rockRadius,
+    "#3c3d37c8",
+    "#3c3d3700",
+    scene.textures.exists(PBR_GRANITE_ROCK)
+      ? PBR_GRANITE_ROCK
+      : "copper-spring-cliff",
+    170,
+    0.58,
+  );
+  const forestStamp = createTexturedUnderlay(
+    scene,
     forestRadius,
-    "#1c33185e",
-    "#1c331800",
+    "#1c2715c6",
+    "#1c271500",
+    scene.textures.exists(PBR_DIRT_MUD) ? PBR_DIRT_MUD : "copper-spring-sand",
+    160,
+    0.26,
   );
   for (let y = 0; y < map.height; y++) {
     for (let x = 0; x < map.width; x++) {
@@ -64,40 +121,8 @@ function biomeUnderlays(c: CanvasRenderingContext2D, map: Battlefield) {
   }
 }
 
-function strokeRoad(
-  c: CanvasRenderingContext2D,
-  route: Path2D,
-  outerScale = 1,
-) {
-  c.save();
-  c.lineCap = "round";
-  c.lineJoin = "round";
-  for (const [width, color] of [
-    [68 * outerScale, "#7a583816"],
-    [54 * outerScale, "#a4895628"],
-    [42 * outerScale, "#b89a6c3e"],
-    [30 * outerScale, "#b1966d66"],
-  ] as const) {
-    c.lineWidth = width;
-    c.strokeStyle = color;
-    c.stroke(route);
-  }
-  for (const track of [-8 * outerScale, 8 * outerScale]) {
-    c.save();
-    c.translate(0, track);
-    c.lineWidth = 3.6 * outerScale;
-    c.strokeStyle = "#4c3b2c52";
-    c.stroke(route);
-    c.translate(0, 1.8);
-    c.lineWidth = 1.4;
-    c.strokeStyle = "#dec39266";
-    c.stroke(route);
-    c.restore();
-  }
-  c.restore();
-}
-
 function roadNetwork(
+  scene: Phaser.Scene,
   c: CanvasRenderingContext2D,
   random: () => number,
   map: Battlefield,
@@ -111,6 +136,8 @@ function roadNetwork(
   const midCenter = pt(35.5, 23.5);
   const eastBridge = pt(43.5, 23.0);
   const red = pt(63.5, 10.5);
+
+  const routes: RoadRoute[] = [];
 
   // Main armored highway passing through the two Mid-Island bridges
   const mainHighway = new Path2D();
@@ -129,7 +156,7 @@ function roadNetwork(
     red.x,
     red.y,
   );
-  strokeRoad(c, mainHighway, 1);
+  routes.push({ path: mainHighway, scale: 1.05, hasMedian: true });
 
   // Secondary flank trails routing cleanly over the canal & flank bridges
   const northFlank = new Path2D();
@@ -148,7 +175,7 @@ function roadNetwork(
   );
   northFlank.lineTo(25.5 * TILE_PIXELS, 8 * TILE_PIXELS);
   northFlank.quadraticCurveTo(41 * TILE_PIXELS, 6 * TILE_PIXELS, red.x, red.y);
-  strokeRoad(c, northFlank, 0.72);
+  routes.push({ path: northFlank, scale: 0.78, hasMedian: true });
 
   const southFlank = new Path2D();
   southFlank.moveTo(red.x, red.y);
@@ -171,7 +198,7 @@ function roadNetwork(
     blue.x,
     blue.y,
   );
-  strokeRoad(c, southFlank, 0.72);
+  routes.push({ path: southFlank, scale: 0.78, hasMedian: true });
 
   // Curved two-track dirt ramp spurs branching from the main roads onto each hill summit
   const addSpur = (
@@ -190,7 +217,7 @@ function roadNetwork(
       x1 * TILE_PIXELS,
       y1 * TILE_PIXELS,
     );
-    strokeRoad(c, spur, 0.56);
+    routes.push({ path: spur, scale: 0.58 });
   };
   addSpur(19.5, 28.2, 20.8, 24.2, 20.5, 21.3);
   addSpur(52.5, 19.8, 51.2, 23.8, 51.5, 26.7);
@@ -204,31 +231,80 @@ function roadNetwork(
   addSpur(8.2, 38.2, 6.8, 42.2, 6.5, 45.0);
   addSpur(63.8, 9.8, 65.2, 5.8, 65.5, 3.0);
 
-  // Grit & gravel speckles along the main axis
-  c.save();
-  for (let i = 0; i < 2800; i++) {
-    const t = random();
-    const x =
-      blue.x + (red.x - blue.x) * t + (random() - 0.5) * TILE_PIXELS * 3.2;
-    const y =
-      blue.y +
-      (red.y - blue.y) * t +
-      (random() - 0.5) * TILE_PIXELS * 2.4 +
-      Math.sin(t * Math.PI * 2) * 18;
-    if (
-      x < 0 ||
-      y < 0 ||
-      x >= map.width * TILE_PIXELS ||
-      y >= map.height * TILE_PIXELS
-    )
-      continue;
-    c.fillStyle = random() < 0.5 ? "#4a3b2a3c" : "#ebd4a03a";
-    c.fillRect(x, y, 0.8 + random() * 2.8, 1);
+  drawConvoyRoadNetwork(scene, c, routes, random, map);
+}
+
+/**
+ * Traces smooth organic shoreline contours around all aquatic regions (water +
+ * bridges) by walking directed boundary edges and rounding corners with
+ * quadratic curves — eliminating jagged rectangular tile staircases while
+ * keeping exact simulation tile geometry untouched.
+ */
+function buildOrganicWaterPath(map: Battlefield): Path2D {
+  const { width, height } = map;
+  const isAquatic = (tx: number, ty: number) => {
+    if (tx < 0 || ty < 0 || tx >= width || ty >= height) return false;
+    const t = map.terrain[ty * width + tx]!;
+    return t === 2 || t === 3;
+  };
+  const stride = width + 1;
+  const nextEdges = new Map<number, number[]>();
+  const addEdge = (from: number, to: number) => {
+    let list = nextEdges.get(from);
+    if (!list) {
+      list = [];
+      nextEdges.set(from, list);
+    }
+    list.push(to);
+  };
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!isAquatic(x, y)) continue;
+      const c00 = y * stride + x;
+      const c10 = c00 + 1;
+      const c01 = c00 + stride;
+      const c11 = c01 + 1;
+      if (!isAquatic(x, y - 1)) addEdge(c00, c10);
+      if (!isAquatic(x + 1, y)) addEdge(c10, c11);
+      if (!isAquatic(x, y + 1)) addEdge(c11, c01);
+      if (!isAquatic(x - 1, y)) addEdge(c01, c00);
+    }
   }
-  c.restore();
+
+  const waterPath = new Path2D();
+  for (const [start, outs] of nextEdges) {
+    while (outs.length > 0) {
+      const pts: { x: number; y: number }[] = [];
+      let cur = start;
+      let guard = 0;
+      while (guard++ < width * height * 4) {
+        const list = nextEdges.get(cur);
+        if (!list || list.length === 0) break;
+        const nxt = list.pop()!;
+        pts.push({
+          x: (cur % stride) * TILE_PIXELS,
+          y: Math.floor(cur / stride) * TILE_PIXELS,
+        });
+        cur = nxt;
+        if (cur === start) break;
+      }
+      if (pts.length < 3) continue;
+      const last = pts[pts.length - 1]!;
+      const first = pts[0]!;
+      waterPath.moveTo((last.x + first.x) / 2, (last.y + first.y) / 2);
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i]!;
+        const n = pts[(i + 1) % pts.length]!;
+        waterPath.quadraticCurveTo(p.x, p.y, (p.x + n.x) / 2, (p.y + n.y) / 2);
+      }
+      waterPath.closePath();
+    }
+  }
+  return waterPath;
 }
 
 function waterAndBridges(
+  scene: Phaser.Scene,
   c: CanvasRenderingContext2D,
   random: () => number,
   map: Battlefield,
@@ -238,115 +314,119 @@ function waterAndBridges(
       ? -1
       : map.terrain[ty * map.width + tx]!;
 
-  const isAquatic = (tx: number, ty: number) => {
-    const t = tileAt(tx, ty);
-    return t === 2 || t === 3;
-  };
+  const waterPath = buildOrganicWaterPath(map);
+  const width = map.width * TILE_PIXELS;
+  const height = map.height * TILE_PIXELS;
 
   c.save();
+  c.lineJoin = "round";
+  c.lineCap = "round";
 
-  // Pass 1: Continuous organic shoreline dry bank + wet bank (batched into 2 path fills)
-  const dryR = TILE_PIXELS * 0.76;
-  const wetR = TILE_PIXELS * 0.65;
-  c.fillStyle = "#6c6445";
-  c.beginPath();
-  for (let y = 0; y < map.height; y++) {
-    for (let x = 0; x < map.width; x++) {
-      if (!isAquatic(x, y)) continue;
-      if (
-        isAquatic(x, y - 1) &&
-        isAquatic(x, y + 1) &&
-        isAquatic(x - 1, y) &&
-        isAquatic(x + 1, y)
-      )
-        continue;
-      const cx = (x + 0.5) * TILE_PIXELS,
-        cy = (y + 0.5) * TILE_PIXELS;
-      c.moveTo(cx + dryR, cy);
-      c.arc(cx, cy, dryR, 0, Math.PI * 2);
-    }
-  }
-  c.fill();
+  const isCoastal = map.id === "tidal-reach";
 
-  c.fillStyle = "#3f4630";
-  c.beginPath();
-  for (let y = 0; y < map.height; y++) {
-    for (let x = 0; x < map.width; x++) {
-      if (!isAquatic(x, y)) continue;
-      if (
-        isAquatic(x, y - 1) &&
-        isAquatic(x, y + 1) &&
-        isAquatic(x - 1, y) &&
-        isAquatic(x + 1, y)
-      )
-        continue;
-      const cx = (x + 0.5) * TILE_PIXELS,
-        cy = (y + 0.5) * TILE_PIXELS;
-      c.moveTo(cx + wetR, cy);
-      c.arc(cx, cy, wetR, 0, Math.PI * 2);
-    }
-  }
-  c.fill();
-
-  // Pass 2: Seamless deep teal water fill (+1px overlap eliminates grid lines completely)
-  c.fillStyle = "#194f68";
-  for (let y = 0; y < map.height; y++) {
-    for (let x = 0; x < map.width; x++) {
-      if (!isAquatic(x, y)) continue;
-      c.fillRect(
-        x * TILE_PIXELS - 1,
-        y * TILE_PIXELS - 1,
-        TILE_PIXELS + 2,
-        TILE_PIXELS + 2,
-      );
-    }
-  }
-
-  // Pass 3: Deep channel center + shallow coastal highlight ONLY against dry land
-  for (let y = 0; y < map.height; y++) {
-    for (let x = 0; x < map.width; x++) {
-      if (!isAquatic(x, y)) continue;
-      const px = x * TILE_PIXELS,
-        py = y * TILE_PIXELS;
-      const n = isAquatic(x, y - 1),
-        s = isAquatic(x, y + 1),
-        w = isAquatic(x - 1, y),
-        e = isAquatic(x + 1, y);
-
-      if (n && s && w && e) {
-        c.fillStyle = "#123c5299";
-        c.fillRect(px - 1, py - 1, TILE_PIXELS + 2, TILE_PIXELS + 2);
+  // Pass 1: Organic wet-mud riverbanks or warm coastal sand/shingle beach collar
+  if (isCoastal) {
+    c.strokeStyle = "rgba(188, 170, 128, 0.72)";
+    c.lineWidth = 34;
+    c.stroke(waterPath);
+    c.strokeStyle = "rgba(118, 108, 82, 0.78)";
+    c.lineWidth = 14;
+    c.stroke(waterPath);
+  } else {
+    if (scene.textures.exists(PBR_DIRT_MUD)) {
+      const img = scene.textures
+        .get(PBR_DIRT_MUD)
+        .getSourceImage() as HTMLImageElement;
+      const pat = c.createPattern(img, "repeat");
+      if (pat) {
+        pat.setTransform(new DOMMatrix().scale(190 / img.width));
+        c.save();
+        c.strokeStyle = pat;
+        c.lineWidth = 30;
+        c.globalAlpha = 0.72;
+        c.stroke(waterPath);
+        c.restore();
       }
+    }
+    c.strokeStyle = "rgba(54, 48, 34, 0.78)";
+    c.lineWidth = 14;
+    c.stroke(waterPath);
+  }
 
-      // Coastal shallows along land borders only
-      c.fillStyle = "#2d7c9988";
-      if (!n) c.fillRect(px, py, TILE_PIXELS, 8);
-      if (!s) c.fillRect(px, py + TILE_PIXELS - 8, TILE_PIXELS, 8);
-      if (!w) c.fillRect(px, py, 8, TILE_PIXELS);
-      if (!e) c.fillRect(px + TILE_PIXELS - 8, py, 8, TILE_PIXELS);
+  // Pass 2: Deep natural river or coastal ocean water fill clipped cleanly inside the smoothed contour
+  const waterGrad = c.createLinearGradient(0, 0, width, height);
+  if (isCoastal) {
+    waterGrad.addColorStop(0, "#0b3145");
+    waterGrad.addColorStop(0.5, "#124c66");
+    waterGrad.addColorStop(1, "#08283a");
+  } else {
+    waterGrad.addColorStop(0, "#174659");
+    waterGrad.addColorStop(0.5, "#1b556b");
+    waterGrad.addColorStop(1, "#123a4c");
+  }
+  c.fillStyle = waterGrad;
+  c.fill(waterPath);
 
-      c.fillStyle = "#91b8ad66";
-      if (!n) c.fillRect(px, py, TILE_PIXELS, 2);
-      if (!s) c.fillRect(px, py + TILE_PIXELS - 2, TILE_PIXELS, 2);
-      if (!w) c.fillRect(px, py, 2, TILE_PIXELS);
-      if (!e) c.fillRect(px + TILE_PIXELS - 2, py, 2, TILE_PIXELS);
+  // Pass 3: Coastal turquoise shallows, shoreline foam & subtle sunlight ripples
+  c.save();
+  c.clip(waterPath);
+  if (isCoastal) {
+    c.strokeStyle = "rgba(38, 128, 148, 0.52)";
+    c.lineWidth = 42;
+    c.stroke(waterPath);
+    c.strokeStyle = "rgba(76, 170, 178, 0.62)";
+    c.lineWidth = 20;
+    c.stroke(waterPath);
+    c.strokeStyle = "rgba(210, 238, 236, 0.56)";
+    c.lineWidth = 4;
+    c.stroke(waterPath);
+  } else {
+    c.strokeStyle = "rgba(56, 134, 146, 0.62)";
+    c.lineWidth = 18;
+    c.stroke(waterPath);
+    c.strokeStyle = "rgba(156, 198, 192, 0.42)";
+    c.lineWidth = 3;
+    c.stroke(waterPath);
+  }
 
-      // Diagonal cel-shaded river flow shimmer & ripples on water tiles
-      if (tileAt(x, y) === 2) {
-        c.fillStyle = "#7ed0ed34";
-        const rx = px + 6 + random() * 18;
-        const ry = py + 8 + random() * 24;
-        c.fillRect(rx, ry, 10 + random() * 14, 2);
-        if (random() < 0.55) {
-          c.fillStyle = "#0b2a3b44";
-          c.fillRect(px + 8 + random() * 16, py + 14 + random() * 18, 12, 2);
-        }
+  for (let y = 0; y < map.height; y++) {
+    for (let x = 0; x < map.width; x++) {
+      if (tileAt(x, y) !== 2) continue;
+      const px = x * TILE_PIXELS;
+      const py = y * TILE_PIXELS;
+      if (random() < 0.65) {
+        c.fillStyle = "rgba(146, 212, 228, 0.2)";
+        c.beginPath();
+        c.ellipse(
+          px + 8 + random() * 18,
+          py + 8 + random() * 18,
+          7 + random() * 9,
+          1.4,
+          -0.25,
+          0,
+          Math.PI * 2,
+        );
+        c.fill();
+      }
+      if (random() < 0.4) {
+        c.fillStyle = "rgba(8, 28, 40, 0.28)";
+        c.beginPath();
+        c.ellipse(
+          px + 6 + random() * 20,
+          py + 12 + random() * 16,
+          6 + random() * 8,
+          1.5,
+          -0.25,
+          0,
+          Math.PI * 2,
+        );
+        c.fill();
       }
     }
   }
 
   // Pass 4: Water cast shadows under bridges
-  c.fillStyle = "#081c2866";
+  c.fillStyle = "rgba(7, 22, 32, 0.46)";
   for (let y = 0; y < map.height; y++) {
     for (let x = 0; x < map.width; x++) {
       if (tileAt(x, y) !== 3) continue;
@@ -358,6 +438,7 @@ function waterAndBridges(
       );
     }
   }
+  c.restore();
 
   // Pass 5: the bridge decks. They are also drawn again over the ships that
   // sail under them (see `bridgeDeckPatches`).
@@ -526,61 +607,184 @@ export function bridgeDeckPatches(map: Battlefield): TileRegion[] {
   return patches;
 }
 
-function motorPool(
+/**
+ * The ground of a headquarters (#316): a sandy army yard with tonal
+ * variation, wind ripples, grain, mud, tire tracks and a painted launch lane
+ * on the side its new units leave from. It is drawn on its own
+ * canvas and cut out with a blurred, irregular mask, so its edge fades into
+ * the grass instead of ending at a hard border. It stays inside the
+ * headquarters' clearance ring. Deterministic: every variation comes from a
+ * fixed hash, not the surface's random generator.
+ */
+function armyYard(
   c: CanvasRenderingContext2D,
   x: number,
   y: number,
   team: 0 | 1,
 ) {
-  c.save();
-  c.translate(x, y);
-  const pad = new Path2D();
-  pad.moveTo(-71, -56);
-  pad.lineTo(-59, -68);
-  pad.lineTo(59, -68);
-  pad.lineTo(71, -56);
-  pad.lineTo(71, 56);
-  pad.lineTo(59, 68);
-  pad.lineTo(-59, 68);
-  pad.lineTo(-71, 56);
-  pad.closePath();
-  c.fillStyle = "#363d39";
-  c.fill(pad);
-  c.lineWidth = 4;
-  c.strokeStyle = "#464437";
-  c.stroke(pad);
-  c.save();
-  c.clip(pad);
-  for (let row = 0; row < 4; row++)
-    for (let col = 0; col < 4; col++) {
-      const sx = -72 + col * 36,
-        sy = -68 + row * 34;
-      c.fillStyle = (row + col) % 3 === 0 ? "#676c61" : "#62675d";
-      c.fillRect(sx + 1, sy + 1, 35, 33);
-      c.fillStyle = "#a8ad9638";
-      c.fillRect(sx + 2, sy + 2, 33, 1);
-      c.fillStyle = "#363f3b";
-      c.fillRect(sx + 4, sy + 4, 2, 2);
-    }
-  for (const sign of [-1, 1]) {
-    c.fillStyle = "#303932";
-    c.fillRect(sign < 0 ? -73 : 62, -38, 11, 76);
-    for (let j = -35; j < 36; j += 13) {
-      c.fillStyle = "#b5a772";
-      c.save();
-      c.translate(sign < 0 ? -71 : 64, j);
-      c.transform(1, -0.5, 0, 1, 0, 0);
-      c.fillRect(0, 0, 7, 5);
-      c.restore();
-    }
-    c.fillStyle = TEAM_COLORS[team];
-    c.fillRect(-18, sign * 59 - 1, 36, 3);
-    c.fillStyle = "#d1d2af";
-    c.fillRect(-30, sign * 59 - 1, 6, 3);
-    c.fillRect(24, sign * 59 - 1, 6, 3);
+  const R = 110,
+    margin = 40,
+    size = (R + margin) * 2;
+  const hash = (n: number) => {
+    const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext("2d")!;
+  g.translate(size / 2, size / 2);
+  // New units leave a headquarters on its enemy-facing side (east for blue,
+  // west for red; see productionExits), so red's yard is drawn mirrored and
+  // its launch lane faces west.
+  g.scale(team === 0 ? 1 : -1, 1);
+  const blob = (
+    bx: number,
+    by: number,
+    radius: number,
+    color: string,
+    alpha: number,
+  ) => {
+    const gradient = g.createRadialGradient(bx, by, 0, bx, by, radius);
+    gradient.addColorStop(0, color + alpha.toString(16).padStart(2, "0"));
+    gradient.addColorStop(1, color + "00");
+    g.fillStyle = gradient;
+    g.fillRect(bx - radius, by - radius, radius * 2, radius * 2);
+  };
+  const span = R + margin;
+  g.fillStyle = "#b39c6c";
+  g.fillRect(-span, -span, span * 2, span * 2);
+  // Broad tonal variation: sun-bleached and darker, damper sand.
+  for (let i = 0; i < 90; i++) {
+    const bx = (hash(i) * 2 - 1) * span,
+      by = (hash(i + 700) * 2 - 1) * span,
+      light = hash(i + 1400) < 0.5;
+    blob(
+      bx,
+      by,
+      16 + hash(i + 2100) * 34,
+      light ? "#d2bc8c" : "#8e7a52",
+      light ? 0x55 : 0x40,
+    );
   }
-  c.restore();
-  c.restore();
+  // Wind ripples: short wavy crests with a lit side and a shaded side.
+  g.lineWidth = 1;
+  for (let i = 0; i < 52; i++) {
+    const rx = (hash(i + 3000) * 2 - 1) * R,
+      ry = (hash(i + 3100) * 2 - 1) * R,
+      length = 14 + hash(i + 3200) * 22;
+    for (const [dy, color] of [
+      [0, "#e0cfa255"],
+      [1.2, "#7c6a4655"],
+    ] as const) {
+      g.strokeStyle = color;
+      g.beginPath();
+      g.moveTo(rx, ry + dy);
+      g.quadraticCurveTo(rx + length / 2, ry + dy - 3, rx + length, ry + dy);
+      g.stroke();
+    }
+  }
+  // Fine grain: single light and dark sand grains.
+  for (let i = 0; i < 3400; i++) {
+    const gx = (hash(i + 5000) * 2 - 1) * span,
+      gy = (hash(i + 9000) * 2 - 1) * span,
+      tone = hash(i + 13000);
+    g.fillStyle =
+      tone < 0.4 ? "#7d6a4677" : tone < 0.75 ? "#d8c595aa" : "#a28b5e99";
+    g.fillRect(gx, gy, tone > 0.92 ? 2 : 1, tone > 0.92 ? 2 : 1);
+  }
+  // Mud where vehicles churn the ground: wet dark centres, drier rims.
+  for (const [mx, my, rx, ry] of [
+    [-58, 62, 28, 15],
+    [40, 72, 30, 12],
+    [74, -6, 15, 24],
+  ] as const) {
+    g.fillStyle = "#7d65408c";
+    g.beginPath();
+    g.ellipse(mx, my, rx, ry, 0.3, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#5a4529b0";
+    g.beginPath();
+    g.ellipse(mx + 2, my + 1, rx * 0.6, ry * 0.55, 0.3, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#c9b48a66";
+    g.beginPath();
+    g.ellipse(
+      mx - rx * 0.2,
+      my - ry * 0.25,
+      rx * 0.25,
+      ry * 0.15,
+      0.3,
+      0,
+      Math.PI * 2,
+    );
+    g.fill();
+  }
+  // Tire tracks running out through the front of the yard, with treads.
+  for (const offset of [-9, 9]) {
+    g.lineWidth = 4;
+    g.strokeStyle = "#7a664488";
+    g.beginPath();
+    g.moveTo(span, 40 + offset);
+    g.bezierCurveTo(60, 40 + offset, 30, 70 + offset, -20 + offset, span);
+    g.stroke();
+    g.lineWidth = 1;
+    g.setLineDash([2, 3]);
+    g.strokeStyle = "#5f4f3399";
+    g.stroke();
+    g.setLineDash([]);
+  }
+  // The launch lane on the side new units leave from: two dashed edge lines
+  // and team-colored chevrons pointing out, readable when units gather there.
+  g.lineWidth = 2;
+  g.setLineDash([6, 5]);
+  g.strokeStyle = "#ece2c0aa";
+  for (const ly of [-34, 34]) {
+    g.beginPath();
+    g.moveTo(58, ly);
+    g.lineTo(R + 6, ly);
+    g.stroke();
+  }
+  g.setLineDash([]);
+  g.fillStyle = TEAM_COLORS[team];
+  for (const cx of [66, 82, 98]) {
+    g.beginPath();
+    g.moveTo(cx, -16);
+    g.lineTo(cx + 9, 0);
+    g.lineTo(cx, 16);
+    g.lineTo(cx - 5, 16);
+    g.lineTo(cx + 4, 0);
+    g.lineTo(cx - 5, -16);
+    g.closePath();
+    g.fill();
+  }
+  // Cut the yard out with an irregular, blurred mask: a rounded square whose
+  // edge wanders, softened so the sand fades into the grass.
+  const edge = new Path2D();
+  const points = 96;
+  for (let i = 0; i <= points; i++) {
+    const a = (i / points) * Math.PI * 2,
+      cos = Math.cos(a),
+      sin = Math.sin(a);
+    // A superellipse: square-ish with rounded corners.
+    const square = Math.pow(
+      Math.pow(Math.abs(cos), 5) + Math.pow(Math.abs(sin), 5),
+      -1 / 5,
+    );
+    const radius =
+      R * square * 0.97 +
+      (hash(i + 20000) - 0.5) * 18 +
+      Math.sin(a * 7 + team) * 5;
+    if (i === 0) edge.moveTo(cos * radius, sin * radius);
+    else edge.lineTo(cos * radius, sin * radius);
+  }
+  edge.closePath();
+  g.globalCompositeOperation = "destination-in";
+  g.filter = "blur(9px)";
+  g.fillStyle = "#000";
+  g.fill(edge);
+  g.filter = "none";
+  g.globalCompositeOperation = "source-over";
+  c.drawImage(canvas, x - size / 2, y - size / 2);
 }
 
 export function drawSurface(
@@ -588,54 +792,111 @@ export function drawSurface(
   c: CanvasRenderingContext2D,
   random: () => number,
   map: Battlefield,
-  style: TerrainStyle = "classic",
 ): void {
   if (map.id === "copper-spring") {
     drawCopperSurface(scene, c, random, map);
     for (const team of [0, 1] as const) {
       const [x, y] = BATTLEFIELDS[map.id].headquarters[team];
-      motorPool(c, (x + 0.5) * TILE_PIXELS, (y + 0.5) * TILE_PIXELS, team);
+      const hx = (x + 0.5) * TILE_PIXELS;
+      const hy = (y + 0.5) * TILE_PIXELS;
+      armyYard(c, hx, hy, team);
+      drawHeadquartersApron(scene, c, hx, hy, team, "copper");
     }
     return;
   }
   const width = map.width * TILE_PIXELS;
   const height = map.height * TILE_PIXELS;
-  c.fillStyle = "#566341";
-  c.fillRect(0, 0, width, height);
-  const meadowKey = style === "realistic" ? MEADOW : CLASSIC_MEADOW;
-  if (scene.textures.exists(meadowKey)) {
+  const battlefieldId = map.id ?? DEFAULT_BATTLEFIELD;
+  // Verdant Divide uses our full 3D PBR backdrop baked directly by tools/render-studio/
+  // (2K PBR grass, roads, granite cliffs, depth-aware river, 3D PBR bridges, organic mud, and HQ aprons).
+  if (battlefieldId === "verdant-divide" && scene.textures.exists(MEADOW)) {
     c.drawImage(
-      scene.textures.get(meadowKey).getSourceImage() as HTMLImageElement,
+      scene.textures.get(MEADOW).getSourceImage() as HTMLImageElement,
       0,
       0,
       width,
       height,
     );
-    c.fillStyle = "#233d3530";
-    c.fillRect(0, 0, width, height);
+    return;
   }
-  if (style === "realistic" && scene.textures.exists(MEADOW_DETAIL)) {
-    const detail = scene.textures
-      .get(MEADOW_DETAIL)
+
+  // Procedural / future maps (e.g. Random Map): grounded v5 PBR tile splatting
+  c.fillStyle = "#4f622c";
+  c.fillRect(0, 0, width, height);
+
+  // Dual-scale non-tiling blend of pre-lit PBR lush grass + rotated sparse grass
+  if (scene.textures.exists(PBR_GRASS_LUSH)) {
+    const lush = scene.textures
+      .get(PBR_GRASS_LUSH)
       .getSourceImage() as HTMLImageElement;
-    const pattern = c.createPattern(detail, "repeat");
-    if (pattern) {
-      const scale = MEADOW_DETAIL_REPEAT / detail.width;
-      pattern.setTransform(new DOMMatrix().scale(scale));
+    const pat1 = c.createPattern(lush, "repeat");
+    if (pat1) {
+      pat1.setTransform(new DOMMatrix().scale(220 / lush.width));
+      c.fillStyle = pat1;
+      c.fillRect(0, 0, width, height);
+    }
+  }
+  if (scene.textures.exists(PBR_GRASS_SPARSE)) {
+    const sparse = scene.textures
+      .get(PBR_GRASS_SPARSE)
+      .getSourceImage() as HTMLImageElement;
+    const pat2 = c.createPattern(sparse, "repeat");
+    if (pat2) {
+      // Rotated non-aligned scale eliminates repeating tile grid artifacts
+      pat2.setTransform(new DOMMatrix().rotate(34).scale(320 / sparse.width));
       c.save();
-      c.globalCompositeOperation = "soft-light";
-      c.globalAlpha = 0.56;
-      c.fillStyle = pattern;
+      c.globalAlpha = 0.42;
+      c.fillStyle = pat2;
       c.fillRect(0, 0, width, height);
       c.restore();
     }
   }
-  biomeUnderlays(c, map);
-  topographyRelief(c, map);
-  roadNetwork(c, random, map);
-  waterAndBridges(c, random, map);
-  motorPool(c, 8.5 * TILE_PIXELS, 37.5 * TILE_PIXELS, 0);
-  motorPool(c, 63.5 * TILE_PIXELS, 10.5 * TILE_PIXELS, 1);
+  // Gentle macro sunlit golden-olive crests vs shaded meadow troughs (matches v5!)
+  for (let i = 0; i < 56; i++) {
+    const bx = random() * width;
+    const by = random() * height;
+    const r = 110 + random() * 210;
+    const warm = random() < 0.54;
+    const grad = c.createRadialGradient(bx, by, 14, bx, by, r);
+    grad.addColorStop(
+      0,
+      warm ? "rgba(138, 134, 68, 0.22)" : "rgba(32, 48, 22, 0.22)",
+    );
+    grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    c.fillStyle = grad;
+    c.fillRect(bx - r, by - r, r * 2, r * 2);
+  }
+
+  biomeUnderlays(scene, c, map);
+  topographyRelief(c, map, scene);
+  if (map.id === "tidal-reach") {
+    for (const team of [0, 1] as const) {
+      const [x, y] = BATTLEFIELDS[map.id].headquarters[team];
+      drawHeadquartersApron(
+        scene,
+        c,
+        (x + 0.5) * TILE_PIXELS,
+        (y + 0.5) * TILE_PIXELS,
+        team,
+        "tidal",
+      );
+    }
+    // Paint water last so coastal yards stop at the shoreline.
+    waterAndBridges(scene, c, random, map);
+    return;
+  }
+  if (battlefieldId === "verdant-divide") roadNetwork(scene, c, random, map);
+  waterAndBridges(scene, c, random, map);
+  for (const team of [0, 1] as const) {
+    const [x, y] = BATTLEFIELDS[battlefieldId].headquarters[team];
+    drawHeadquartersApron(
+      scene,
+      c,
+      (x + 0.5) * TILE_PIXELS,
+      (y + 0.5) * TILE_PIXELS,
+      team,
+    );
+  }
 }
 
 function hash2(ix: number, iy: number, seed: number): number {
@@ -680,15 +941,38 @@ function fbm2D(x: number, y: number, seed: number, octaves = 4): number {
 }
 
 /**
- * Renders flat-topped elevated plateaus/mesas (+1) with a visible vertical cliff
- * drop-off and flat-floored sunken wadi depressions (-1) with a recessed cliff wall.
+ * Renders flat-topped elevated plateaus/mesas (+1) with a textured 2.5D granite
+ * cliff escarpment and sunlit highland grass crown, and sunken wadi depressions
+ * (-1) with stepped recessed canyon walls.
  */
 export function topographyRelief(
   c: CanvasRenderingContext2D,
   map: Battlefield,
+  scene?: Phaser.Scene,
 ): void {
   const { width, height, elevation } = map;
   if (!elevation) return;
+
+  // Sample pre-lit fractured grey-granite stone pixels for tactile 2.5D cliff faces
+  let cliffPixels: Uint8ClampedArray | null = null;
+  const cliffTexSize = 256;
+  const cliffKey = scene?.textures.exists(PBR_GRANITE_ROCK)
+    ? PBR_GRANITE_ROCK
+    : "copper-spring-cliff";
+  if (scene?.textures.exists(cliffKey)) {
+    const texCanvas = document.createElement("canvas");
+    texCanvas.width = cliffTexSize;
+    texCanvas.height = cliffTexSize;
+    const tc = texCanvas.getContext("2d", { willReadFrequently: true })!;
+    tc.drawImage(
+      scene.textures.get(cliffKey).getSourceImage() as HTMLImageElement,
+      0,
+      0,
+      cliffTexSize,
+      cliffTexSize,
+    );
+    cliffPixels = tc.getImageData(0, 0, cliffTexSize, cliffTexSize).data;
+  }
 
   const elevAt = (x: number, y: number): number => {
     if (x < 0 || y < 0 || x >= width || y >= height) return 0;
@@ -933,48 +1217,52 @@ export function topographyRelief(
         const ny = -dhy * invLen;
         const nz = invLen;
 
-        // NW sun direction (-0.65, -0.65, 0.39) for strong NW highlight vs deep SE cliff shadow
-        const dot = Math.max(0, nx * -0.65 + ny * -0.65 + nz * 0.39);
+        // NW sun direction (-0.68, -0.64, 0.36) for strong NW highlight vs deep SE cliff shadow
+        const dot = Math.max(0, nx * -0.68 + ny * -0.64 + nz * 0.36);
         const crevices = fbm2D(wx * 0.16, wy * 0.16, h.seed + 101, 3);
-        const strata = fbm2D(wx * 0.035, wy * 0.22, h.seed + 117, 2);
-        const footDarken = 0.6 + 0.4 * Math.min(1, hSlopeBuf[idx]!);
+        const strata = fbm2D(wx * 0.035, wy * 0.24, h.seed + 117, 2);
+        // Sample real CC0 fractured stone luminance so cliff faces have sharp rock grain
+        let stoneTex = 1.0;
+        if (cliffPixels) {
+          const tx = (wx * 2) & (cliffTexSize - 1);
+          const ty = (wy * 2) & (cliffTexSize - 1);
+          const tp = (ty * cliffTexSize + tx) * 4;
+          const lum =
+            (cliffPixels[tp]! * 0.3 +
+              cliffPixels[tp + 1]! * 0.59 +
+              cliffPixels[tp + 2]! * 0.11) /
+            255;
+          stoneTex = 0.52 + lum * 0.96;
+        }
         const rockLight =
-          (0.28 + dot * 1.3 + (crevices - 0.5) * 0.28 + (strata - 0.5) * 0.16) *
-          footDarken;
+          (0.46 +
+            dot * 0.96 +
+            (crevices - 0.5) * 0.34 +
+            (strata - 0.5) * 0.24) *
+          (0.72 + 0.28 * Math.min(1, hSlopeBuf[idx]!)) *
+          stoneTex;
 
-        // Alpine mountain granite palette for the steep outer cliff slopes
-        const rockR = Math.min(242, 152 * rockLight);
-        const rockG = Math.min(238, 146 * rockLight);
-        const rockB = Math.min(226, 134 * rockLight);
+        // Warm weathered olive-granite stone harmonized with moss-rocks outcrops
+        const rockR = Math.min(228, 138 * rockLight);
+        const rockG = Math.min(218, 127 * rockLight);
+        const rockB = Math.min(194, 101 * rockLight);
 
-        // 2) Spacious Flat Mountainous Rocky Summit Crown (מראה הררי — משטח סלע רמה שטוח ללא דשא)
-        const domeSlab = fbm2D(wx * 0.045, wy * 0.045, h.seed + 131, 3);
-        const domeGrain = fbm2D(wx * 0.14, wy * 0.14, h.seed + 157, 3);
-        const domeCrack =
-          1 - Math.abs(2 * fbm2D(wx * 0.08, wy * 0.08, h.seed + 179, 2) - 1);
-        // Subtle NW-to-SE directional light across the flat mountain summit
+        // 2) Sunlit highland grass summit (matches ground biome instead of flat gray blob!)
         const domeTilt =
           ((topCx - wx) / Math.max(40, topRx) +
             (topCy - wy) / Math.max(40, topRy)) *
           0.07;
-        const domeLight =
-          1.02 +
-          domeTilt +
-          (domeSlab - 0.5) * 0.22 +
-          (domeGrain - 0.5) * 0.14 -
-          Math.pow(1 - domeCrack, 3) * 0.18;
+        const grassWarm = 1.08 + domeTilt;
+        let topR = Math.min(255, src[p]! * grassWarm + 8);
+        let topG = Math.min(255, src[p + 1]! * grassWarm + 6);
+        let topB = Math.min(255, src[p + 2]! * (grassWarm - 0.03));
 
-        // Sunlit weathered mountain rock slab on the flat summit plateau
-        let topR = 166 * domeLight;
-        let topG = 158 * domeLight;
-        let topB = 142 * domeLight;
-
-        // Crisp rocky escarpment crest lip where the flat mountain crown drops off into the cliff
-        const rimBand = smoothstep(0.74, 0.9, dT) * smoothstep(1.03, 0.9, dT);
-        const rimLit = dot > 0.36 ? 1.24 : 0.72;
-        topR = mix(topR, 178 * rimLit, rimBand * 0.65);
-        topG = mix(topG, 170 * rimLit, rimBand * 0.65);
-        topB = mix(topB, 154 * rimLit, rimBand * 0.65);
+        // Sharp fractured granite escarpment rim lip where highland grass drops off
+        const rimBand = smoothstep(0.76, 0.91, dT) * smoothstep(1.03, 0.91, dT);
+        const rimLit = (dot > 0.34 ? 1.28 : 0.72) * stoneTex;
+        topR = mix(topR, Math.min(230, 152 * rimLit), rimBand * 0.84);
+        topG = mix(topG, Math.min(224, 146 * rimLit), rimBand * 0.84);
+        topB = mix(topB, Math.min(206, 124 * rimLit), rimBand * 0.84);
 
         const inTop = smoothstep(0.96, 0.8, dT);
         const skirtR = mix(src[p]!, rockR, inBase);

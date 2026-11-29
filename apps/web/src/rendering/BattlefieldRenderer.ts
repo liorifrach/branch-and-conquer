@@ -1,80 +1,111 @@
+import { drawLingeringFlames } from "./flame-effects";
+import { ownSelection } from "../input/own-selection";
+import { GarrisonRenderer } from "./garrisons";
 import type Phaser from "phaser";
 import type { BattlefieldInput } from "../input/BattlefieldInput";
-import { observed, view } from "../game/session";
+import { drawnMap, observed, view } from "../game/session";
+import { tacticalMarkers } from "../game/tactical-markers";
 import { createEntityTextures, createGround } from "../art";
 import type { PreviousPosition } from "./sentinel-stride";
 import { HealthOverlay } from "./HealthOverlay";
+import { PinOverlay } from "./pins";
 import { EntityRenderer } from "./EntityRenderer";
 import { EffectsRenderer } from "./EffectsRenderer";
+import { DecalRenderer } from "./DecalRenderer";
+import { WakeRenderer } from "./wakes";
 import { DeliveryEffects } from "./DeliveryEffects";
 import { SmokeTracker, drawSmoke } from "./smoke";
 import { RallyRenderer } from "./RallyRenderer";
+import { drawAmbushes } from "./ambush";
 import { drawMines } from "./mines";
+import { drawTrenchPreview, drawTrenches } from "./trenches";
 import { drawSupplyDrop } from "./supply-drop";
+import { SalvageRenderer } from "./salvage";
 import { drawAirstrikes } from "./airstrikes";
+import { drawStorms } from "./storms";
+import { drawHullMarkers } from "./hull-markers";
+import { drawSmokeScreens } from "./smoke-screens";
+import { RainOverlay } from "./rain";
+import { drawBaseBlasts } from "./base-blast";
 import { DroneSprites } from "./drones";
+import { ReconSprites } from "./recons";
+import { planningRecon } from "../input/recon";
 import { TerrainRenderer } from "./TerrainRenderer";
+import { AlpineTransit } from "./AlpineTransit";
 import { ShroudRenderer } from "./ShroudRenderer";
+import { TerritoryRenderer } from "./TerritoryRenderer";
 import { SceneryRenderer, drawnScenery, scenerySmoke } from "./scenery";
 import { drawPlacementPreview } from "./buildings";
 import { hoveredTile, placingBuilding } from "../input/building";
 import { hoveredClearTile, targetingClearObstacle } from "../input/clearing";
 import { isClearableTile } from "@bac/simulation";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
+import { drawTunnels, drawTunnelPreview } from "./tunnels";
+import { drawLineDeploymentPreview } from "./line-preview";
+import { activeLinePreview } from "../input/line-deploy";
 import { targetingAirstrike } from "../input/airstrike";
+import { targetingStorm } from "../input/storm";
+import {
+  hoveredTrenchTile,
+  targetingTrench,
+  trenchMode,
+} from "../input/trench";
 import { targetingDrone } from "../input/drone";
-import { onSettingsChange, settings, type TerrainStyle } from "../settings";
+import { settings } from "../settings";
 import {
   drawEnemyHoverRing,
   drawRangeRings,
   enemyHoverRangeRing,
   rangeRings,
+  rangeRingsHidden,
 } from "./range-rings";
 export class BattlefieldRenderer {
-  private ground: Phaser.GameObjects.Image;
-  private terrainStyle: TerrainStyle;
+  private ground: ReturnType<typeof createGround>;
   private readonly overlays: Phaser.GameObjects.Graphics;
   /** Drawn on the ground, under units and terrain objects (heal auras). */
   private readonly groundMarks: Phaser.GameObjects.Graphics;
   readonly entities: EntityRenderer;
   private readonly health: HealthOverlay;
+  private readonly pins: PinOverlay;
   private readonly terrain: TerrainRenderer;
   private readonly shroud: ShroudRenderer;
+  private readonly territory: TerritoryRenderer;
+  private readonly alpine: AlpineTransit;
   private readonly effects = new EffectsRenderer();
+  private readonly decals = new DecalRenderer();
+  private readonly wakes = new WakeRenderer();
   private readonly deliveries: DeliveryEffects;
   private readonly smoke = new SmokeTracker();
   private readonly rally = new RallyRenderer();
+  private readonly rain: RainOverlay;
   private readonly drones: DroneSprites;
+  private readonly recons: ReconSprites;
   private readonly scenery: SceneryRenderer;
+  private readonly garrisons: GarrisonRenderer;
+  private readonly salvage: SalvageRenderer;
   constructor(private readonly scene: Phaser.Scene) {
     createEntityTextures(scene);
-    this.terrainStyle = settings().terrainStyle;
-    this.ground = createGround(
-      scene,
-      view.state.map,
-      view.state.seed,
-      this.terrainStyle,
-    );
+    this.ground = createGround(scene, drawnMap(view.state), view.state.seed);
     this.terrain = new TerrainRenderer(
       scene,
-      view.state.map,
+      drawnMap(view.state),
       view.state.seed,
-      this.terrainStyle,
     );
+    this.alpine = new AlpineTransit(scene, view.state.map);
     this.shroud = new ShroudRenderer(scene);
+    this.territory = new TerritoryRenderer(scene);
     this.overlays = scene.add.graphics().setDepth(10000);
     this.groundMarks = scene.add.graphics().setDepth(-0.5);
     this.scenery = new SceneryRenderer(scene);
+    this.garrisons = new GarrisonRenderer(scene);
     this.entities = new EntityRenderer(scene);
     this.deliveries = new DeliveryEffects(scene);
     this.health = new HealthOverlay(scene);
+    this.pins = new PinOverlay(scene);
+    this.rain = new RainOverlay(scene);
+    this.salvage = new SalvageRenderer(scene);
     this.drones = new DroneSprites(scene);
-    const stop = onSettingsChange((next) => {
-      if (next.terrainStyle === this.terrainStyle) return;
-      this.terrainStyle = next.terrainStyle;
-      this.rebuildTerrain();
-    });
-    scene.events.once("shutdown", stop);
+    this.recons = new ReconSprites(scene);
   }
   render(
     previousPositions: ReadonlyMap<number, PreviousPosition>,
@@ -84,13 +115,19 @@ export class BattlefieldRenderer {
     // Only what the player has explored is drawn; see `observed`.
     const state = observed(),
       g = this.overlays;
+    const reduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
     g.clear();
     this.groundMarks.clear();
+    // Persistent battle scars & movement wakes sit on the ground under units,
+    // trenches, selection rings, and Fog of War (#523).
+    this.decals.render(state, this.groundMarks, reduced);
+    this.wakes.render(state, previousPositions, this.groundMarks, reduced);
     // Scenery is part of the ground, under every mark and unit (#315).
     this.scenery.render(state);
-    view.selected = view.selected.filter((id) =>
-      state.entities.some((e) => e.id === id),
-    );
+    this.garrisons.render(g, state);
+    view.selected = ownSelection(view.selected, state.entities);
     // Smoke goes first, so team, selection and target markers stay on top.
     this.smoke.update(state);
     drawSmoke(
@@ -98,7 +135,7 @@ export class BattlefieldRenderer {
       this.groundMarks,
       [...this.smoke.active(), ...scenerySmoke(drawnScenery(), state.tick)],
       state.tick,
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      reduced,
     );
     this.entities.render(
       state,
@@ -107,27 +144,64 @@ export class BattlefieldRenderer {
       interpolation,
       g,
       this.groundMarks,
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      reduced,
     );
     this.terrain.render(state);
+    this.territory.render(state);
+    this.alpine.render(state, interpolation, reduced);
     this.shroud.render(state);
+    this.salvage.render(state, this.groundMarks, g);
     for (const deposit of state.map.deposits) {
+      if (deposit.salvage) continue;
       const x = deposit.x * scale,
         y = deposit.y * scale;
+      const rich = deposit.tier === "rich";
       g.fillStyle(0x18251b, 0.8);
       g.fillRect(x - 23, y + 35, 46, 3);
-      g.fillStyle(deposit.amount > 0 ? 0xc3d78e : 0x74846c);
-      g.fillRect(
-        x - 23,
-        y + 35,
-        (46 * deposit.amount) / (deposit.id < 3 ? 9000 : 7000),
-        3,
+      g.fillStyle(deposit.amount > 0 ? (rich ? 0xc084fc : 0xc3d78e) : 0x74846c);
+      const ratio = Math.min(
+        1,
+        deposit.amount / (deposit.id < 3 ? 9000 : 10000),
       );
+      g.fillRect(x - 23, y + 35, 46 * ratio, 3);
+      if (rich) {
+        // Distinct violet diamond emblem beside the reserve bar (non-color cue, #300).
+        const dx = x - 29,
+          dy = y + 36.5,
+          r = 4;
+        g.fillStyle(deposit.amount > 0 ? 0xc084fc : 0x74846c, 0.95);
+        g.fillPoints(
+          [
+            { x: dx, y: dy - r },
+            { x: dx + r, y: dy },
+            { x: dx, y: dy + r },
+            { x: dx - r, y: dy },
+          ] as Phaser.Math.Vector2[],
+          true,
+        );
+        g.lineStyle(1, 0x18251b, 0.9);
+        g.strokePoints(
+          [
+            { x: dx, y: dy - r },
+            { x: dx + r, y: dy },
+            { x: dx, y: dy + r },
+            { x: dx - r, y: dy },
+          ] as Phaser.Math.Vector2[],
+          true,
+        );
+      }
     }
+    drawTrenches(this.groundMarks, state.trenches);
     drawMines(g, state.mines);
+    drawTunnels(g, state, view.selected);
+    drawTunnelPreview(g, state);
     drawSupplyDrop(g, state);
+    drawAmbushes(g, state, view.selected);
     const placing = placingBuilding();
+    const trenching = targetingTrench();
     if (placing) drawPlacementPreview(g, state, placing, hoveredTile());
+    if (trenching !== undefined)
+      drawTrenchPreview(g, state, trenching, hoveredTrenchTile(), trenchMode());
     if (targetingClearObstacle()) {
       const hover = hoveredClearTile();
       if (hover) {
@@ -140,12 +214,24 @@ export class BattlefieldRenderer {
         g.strokeRect(px + 1, py + 1, TILE_PIXELS - 2, TILE_PIXELS - 2);
       }
     }
+    const showAttackRangeRings = settings().showAttackRangeRings;
     drawRangeRings(
       g,
       rangeRings(
         state.entities.filter((e) => view.selected.includes(e.id)),
         {
-          hidden: !!placing || targetingAirstrike() || targetingDrone(),
+          // Each ring kind keeps its own mode predicate: friendly rings also
+          // hide while trench aiming, while an observed enemy's hover ring
+          // does not (#181).
+          hidden: rangeRingsHidden(
+            showAttackRangeRings,
+            !!placing ||
+              targetingAirstrike() ||
+              targetingDrone() ||
+              planningRecon() ||
+              trenching !== undefined ||
+              targetingStorm(),
+          ),
           position: (e) => {
             const previous = previousPositions.get(e.id) ?? e;
             return {
@@ -159,7 +245,13 @@ export class BattlefieldRenderer {
     drawEnemyHoverRing(
       g,
       enemyHoverRangeRing(feedback.hoveredEnemy(), {
-        hidden: !!placing || targetingAirstrike() || targetingDrone(),
+        hidden: rangeRingsHidden(
+          showAttackRangeRings,
+          !!placing ||
+            targetingAirstrike() ||
+            targetingDrone() ||
+            planningRecon(),
+        ),
         position: (e) => {
           const previous = previousPositions.get(e.id) ?? e;
           return {
@@ -170,6 +262,25 @@ export class BattlefieldRenderer {
       }),
     );
     this.rally.render(g);
+    const linePreview = activeLinePreview();
+    if (linePreview) drawLineDeploymentPreview(g, state, linePreview, reduced);
+    // Personal tactical flags use simulation positions, so they stay
+    // anchored to the map as the camera moves or zooms.
+    for (const marker of tacticalMarkers.markers) {
+      const x = marker.x * scale;
+      const y = marker.y * scale;
+
+      g.fillStyle(0x18251b, 0.55);
+      g.fillEllipse(x - 4, y + 9, 13, 5);
+      g.lineStyle(2.5, 0x1c281d, 1);
+      g.lineBetween(x - 4, y + 9, x - 4, y - 11);
+      g.lineStyle(1.5, 0xf6d16d, 1);
+      g.lineBetween(x - 4, y + 9, x - 4, y - 11);
+      g.fillStyle(0xf6d16d, 1);
+      g.fillTriangle(x - 4, y - 11, x + 10, y - 7, x - 4, y - 3);
+      g.lineStyle(1, 0x1c281d, 1);
+      g.strokeTriangle(x - 4, y - 11, x + 10, y - 7, x - 4, y - 3);
+    }
     if (feedback.box) {
       g.fillStyle(0xbad787, 0.12);
       g.fillRect(
@@ -204,34 +315,61 @@ export class BattlefieldRenderer {
       );
     }
     this.health.render(state, previousPositions, interpolation, g);
+    this.pins.render(state, previousPositions, interpolation, g);
+    drawHullMarkers(
+      state,
+      previousPositions,
+      interpolation,
+      g,
+      1 / this.scene.cameras.main.zoom,
+    );
     this.effects.render(state, g, interpolation);
+    drawLingeringFlames(state, previousPositions, interpolation, g);
     this.deliveries.render(state, g, interpolation);
     drawAirstrikes(g, state, interpolation);
+    drawStorms(g, state);
+    drawSmokeScreens(g, state, state.tick + interpolation);
+    this.rain.render(state, state.tick + interpolation);
+    drawBaseBlasts(
+      g,
+      this.groundMarks,
+      state,
+      state.tick + interpolation,
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    );
     this.drones.render(g, state, interpolation);
+    this.recons.render(g, state, interpolation);
   }
   private rebuildTerrain(): void {
     this.ground.destroy();
     this.scene.textures.remove("battlefield");
     this.ground = createGround(
       this.scene,
-      view.state.map,
+      drawnMap(view.state),
       view.state.seed,
-      this.terrainStyle,
     );
-    this.terrain.reset(view.state.map, view.state.seed, this.terrainStyle);
+    this.terrain.reset(drawnMap(view.state), view.state.seed);
     this.terrain.render(observed());
   }
 
   reset(): void {
     this.entities.reset();
     this.drones.reset();
+    this.recons.reset();
     this.shroud.reset();
+    this.territory.reset();
     this.health.reset();
+    this.pins.reset();
     this.effects.reset();
+    this.decals.reset();
+    this.wakes.reset();
     this.deliveries.reset();
     this.smoke.reset();
     this.scenery.reset();
-    this.terrainStyle = settings().terrainStyle;
+    this.garrisons.reset();
+    this.salvage.reset();
     this.rebuildTerrain();
+    this.alpine.reset(view.state.map);
+    this.rain.reset();
   }
 }

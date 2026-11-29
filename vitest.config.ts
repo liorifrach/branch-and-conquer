@@ -1,11 +1,5 @@
 import { configDefaults, defineConfig } from "vitest/config";
 
-// Complete headless matches, which need the longer full-match deadline.
-const skirmish = [
-  "packages/testing/src/opponent.test.ts",
-  "packages/testing/src/match-tip-outcomes.test.ts",
-];
-
 export default defineConfig({
   test: {
     environment: "node",
@@ -16,18 +10,8 @@ export default defineConfig({
         test: {
           name: "unit",
           include: ["packages/**/*.test.ts", "tests/unit/**/*.test.ts"],
-          exclude: [...configDefaults.exclude, ...skirmish],
+          exclude: configDefaults.exclude,
           testTimeout: 10000,
-          hookTimeout: 20000,
-          expect: { poll: { timeout: 2000 } },
-        },
-      },
-      {
-        test: {
-          name: "skirmish",
-          include: skirmish,
-          // Functional full-match scenarios have a tick bound, not a CPU target.
-          testTimeout: 60000,
           hookTimeout: 20000,
           expect: { poll: { timeout: 2000 } },
         },

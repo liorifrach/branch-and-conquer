@@ -1,5 +1,11 @@
-import type { Entity, GameState, Point, Production } from "@bac/shared";
-import { DEFINITIONS, domainOf, tileCenter } from "@bac/content";
+import type {
+  Entity,
+  GameState,
+  Point,
+  Production,
+  UnitKind,
+} from "@bac/shared";
+import { DEFINITIONS, UPGRADES, domainOf, tileCenter } from "@bac/content";
 import { distance } from "../geometry";
 import { spawnEntity } from "../entities";
 import { event } from "../events";
@@ -9,11 +15,46 @@ import { portExitTiles, productionExitTiles } from "./spawn-perimeter";
 import { isGroundUnit, tileOf } from "../buildings/occupancy";
 import { isAirborne } from "../targeting";
 import { rallyPosition } from "./rally-formation";
+import { researchComplete } from "../research";
 
+/** Duration for a job starting now, shared with production previews. */
+export function productionDuration(
+  state: Readonly<GameState>,
+  producer: Pick<Entity, "kind" | "owner"> | undefined,
+  kind: UnitKind,
+  base = DEFINITIONS[kind].buildTicks,
+): number {
+  if (
+    producer?.kind !== "headquarters" ||
+    !researchComplete(state, producer.owner, "production-efficiency")
+  )
+    return base;
+  const percent = UPGRADES["production-efficiency"].productionDurationPercent!;
+  return Math.max(1, Math.ceil((base * percent) / 100));
+}
+
+/** Older snapshots identify running jobs by progress already made. */
+export function productionHasStarted(item: Production): boolean {
+  return item.started ?? item.remaining < item.total;
+}
+
+/**
+ * Credits returned for cancelling a queued unit (#89), from the price the
+ * order was actually charged (harvest units can cost more, #278).
+ *
+ * - Still being built: the unbuilt share of that price, as before.
+ * - Finished but waiting at a blocked exit: the full price. The unit is paid
+ *   for and was never delivered, so the player has received nothing for it;
+ *   a proportional refund would make it worth 0, less than any unit still in
+ *   production.
+ *
+ * The full refund only returns what was paid, so building, blocking the exit
+ * and cancelling can never gain credits. It is the shared simulation rule, so
+ * the player and the computer opponent are refunded alike.
+ */
 export function productionRefund(item: Production): number {
-  return Math.floor(
-    (DEFINITIONS[item.kind].cost * item.remaining) / item.total,
-  );
+  if (item.remaining <= 0) return item.price;
+  return Math.floor((item.price * item.remaining) / item.total);
 }
 
 /**
@@ -25,6 +66,11 @@ export function productionRefund(item: Production): number {
 export function production(state: GameState, hq: Entity): void {
   const item = hq.queue[0];
   if (!item) return;
+  if (!productionHasStarted(item)) {
+    item.total = productionDuration(state, hq, item.kind, item.total);
+    item.remaining = item.total;
+  }
+  item.started = true;
   item.remaining = Math.max(0, item.remaining - 1);
   if (item.remaining > 0) return;
   let position: Point | undefined;
@@ -61,6 +107,7 @@ export function production(state: GameState, hq: Entity): void {
     }
   if (!position) return; // Ready units wait for a free exit; payment is never lost.
   const unit = spawnEntity(state, item.kind, hq.owner, position);
+  if (unit.kind === "scout") unit.scoutNavigation = {};
   // Ships have no rally point yet: they stay where they are built.
   if (
     hq.kind === "headquarters" &&
@@ -70,7 +117,14 @@ export function production(state: GameState, hq: Entity): void {
       type: "attack-move",
       destination: rallyPosition(state, hq, unit),
     });
-  if (DEFINITIONS[unit.kind].behavior === "intercept")
+  // Unarmed units walk to their rally point: an interceptor, and an
+  // Engineer (#142) to its category's point like the foot soldiers. A move,
+  // not an attack-move, and never an automatic capture.
+  if (
+    DEFINITIONS[unit.kind].behavior === "intercept" ||
+    (hq.kind === "headquarters" &&
+      DEFINITIONS[unit.kind].behavior === "capture")
+  )
     setOrder(unit, {
       type: "move",
       destination: rallyPosition(state, hq, unit),

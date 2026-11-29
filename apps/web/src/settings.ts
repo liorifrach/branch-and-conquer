@@ -4,21 +4,32 @@
  */
 export type PanSpeed = "slow" | "normal" | "fast";
 export type GameSpeed = "slow" | "normal" | "fast";
-export type TerrainStyle = "classic" | "realistic";
 
 export interface Settings {
   sound: boolean;
   /** Master volume from 0 to 100. */
   volume: number;
+  /** Background music volume from 0 to 100, relative to the master volume. */
+  musicVolume: number;
+  /** Shots and destruction, from 0 to 100, relative to the master volume. */
+  combatVolume: number;
+  /** Orders, purchases, unit-ready and alert sounds, from 0 to 100, relative to the master volume. */
+  interfaceVolume: number;
   panSpeed: PanSpeed;
+  edgeScroll: boolean;
   gameSpeed: GameSpeed;
   showControlHints: boolean;
+  /** Whether skirmishes show the "Next steps" checklist (#607). */
+  showNextSteps: boolean;
   teamMarkers: boolean;
-  terrainStyle: TerrainStyle;
+  /** Whether the game draws attack range rings (#181). */
+  showAttackRangeRings: boolean;
 }
 
+export type VolumeSetting =
+  "volume" | "musicVolume" | "combatVolume" | "interfaceVolume";
+
 export const PAN_SPEEDS: readonly PanSpeed[] = ["slow", "normal", "fast"];
-export const TERRAIN_STYLES: readonly TerrainStyle[] = ["classic", "realistic"];
 
 /** Camera pan in world pixels per millisecond at zoom 1. */
 export const PAN_SPEED_FACTORS: Record<PanSpeed, number> = {
@@ -41,12 +52,18 @@ export const GAME_SPEED_FACTORS: Record<GameSpeed, number> = {
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   sound: true,
-  volume: 80,
+  volume: 100,
+  // Full source level by default. Saved manual levels are retained.
+  musicVolume: 100,
+  combatVolume: 100,
+  interfaceVolume: 100,
   panSpeed: "normal",
+  edgeScroll: true,
   gameSpeed: "normal",
   showControlHints: true,
+  showNextSteps: true,
   teamMarkers: false,
-  terrainStyle: "classic",
+  showAttackRangeRings: true,
 };
 
 export const SETTINGS_KEY = "bac-settings";
@@ -66,13 +83,20 @@ export function parseSettings(
       : legacySound === "off"
         ? false
         : DEFAULT_SETTINGS.sound;
-  const volume =
-    typeof value.volume === "number" && Number.isFinite(value.volume)
-      ? Math.round(Math.min(100, Math.max(0, value.volume)))
-      : DEFAULT_SETTINGS.volume;
+  // Settings saved before a volume existed get its default.
+  const percent = (key: VolumeSetting) => {
+    const raw = value[key];
+    return typeof raw === "number" && Number.isFinite(raw)
+      ? Math.round(Math.min(100, Math.max(0, raw)))
+      : DEFAULT_SETTINGS[key];
+  };
   const panSpeed = PAN_SPEEDS.includes(value.panSpeed as PanSpeed)
     ? (value.panSpeed as PanSpeed)
     : DEFAULT_SETTINGS.panSpeed;
+  const edgeScroll =
+    typeof value.edgeScroll === "boolean"
+      ? value.edgeScroll
+      : DEFAULT_SETTINGS.edgeScroll;
   const gameSpeed = GAME_SPEEDS.includes(value.gameSpeed as GameSpeed)
     ? (value.gameSpeed as GameSpeed)
     : DEFAULT_SETTINGS.gameSpeed;
@@ -80,20 +104,28 @@ export function parseSettings(
     typeof value.showControlHints === "boolean"
       ? value.showControlHints
       : DEFAULT_SETTINGS.showControlHints;
+  const showNextSteps =
+    typeof value.showNextSteps === "boolean"
+      ? value.showNextSteps
+      : DEFAULT_SETTINGS.showNextSteps;
   const teamMarkers = value.teamMarkers === true;
-  const terrainStyle = TERRAIN_STYLES.includes(
-    value.terrainStyle as TerrainStyle,
-  )
-    ? (value.terrainStyle as TerrainStyle)
-    : DEFAULT_SETTINGS.terrainStyle;
+  const showAttackRangeRings =
+    typeof value.showAttackRangeRings === "boolean"
+      ? value.showAttackRangeRings
+      : DEFAULT_SETTINGS.showAttackRangeRings;
   return {
     sound,
-    volume,
+    volume: percent("volume"),
+    musicVolume: percent("musicVolume"),
+    combatVolume: percent("combatVolume"),
+    interfaceVolume: percent("interfaceVolume"),
     panSpeed,
+    edgeScroll,
     gameSpeed,
     showControlHints,
+    showNextSteps,
     teamMarkers,
-    terrainStyle,
+    showAttackRangeRings,
   };
 }
 
