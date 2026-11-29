@@ -6,7 +6,13 @@ import {
   isHarvester,
   transportAvailableInMode,
 } from "@bac/content";
-import { distance, isBuilding, isClearableTile, isUnit } from "@bac/simulation";
+import {
+  canEnterRepairDepot,
+  distance,
+  isBuilding,
+  isClearableTile,
+  isUnit,
+} from "@bac/simulation";
 import {
   buildFromShortcut,
   cancelPlacement,
@@ -862,6 +868,26 @@ export class BattlefieldInput {
         entityIds: units.filter((e) => e.kind === "soldier").map((e) => e.id),
         transportId: target.id,
       });
+      return;
+    }
+    // Right click on your own Repair Depot sends the selected damaged
+    // vehicles in to be repaired, one at a time (#747).
+    const vehicles = units.filter(canEnterRepairDepot);
+    if (
+      start.button === 2 &&
+      !view.attackMode &&
+      target?.owner === 0 &&
+      target.kind === "repair-depot" &&
+      vehicles.length
+    ) {
+      const damaged = vehicles.filter((e) => e.health < e.maxHealth);
+      if (damaged.length)
+        issue({
+          type: "enter-repair-depot",
+          entityIds: damaged.map((e) => e.id),
+          depotId: target.id,
+        });
+      else view.message = "The selected vehicles are already at full health.";
       return;
     }
     if (

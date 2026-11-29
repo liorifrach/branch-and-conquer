@@ -37,6 +37,9 @@ export function describeOrder(entity: Entity, state?: GameState): string {
   // An Engineer on its way to, or waiting at, a building to capture (#142).
   if (entity.order.type === "capture")
     return "Capturing · takes the building once it is below half health";
+  // A vehicle on its way to, or waiting at, a Repair Depot (#747).
+  if (entity.order.type === "enter-repair-depot")
+    return "Heading to the Repair Depot · waits its turn if another vehicle is inside";
   if (entity.order.type === "attack-garrison")
     return state && siegeStatus(state, entity) === "needs-spotter"
       ? "Holding fire · needs a spotter"
@@ -59,6 +62,15 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     return `Under construction · ${done}% · ${entity.kind === "tunnel-entrance" ? "protected from enemy attacks until both entrances finish" : "inactive until complete"}`;
   }
   if (entity.repair) return "Repairing · health restores over time";
+  if (entity.kind === "repair-depot") {
+    // The enemy's view never carries the vehicle inside (#747).
+    if (entity.owner !== 0) return "Enemy Repair Depot · repairs its vehicles";
+    const inside = entity.repairBay;
+    if (!inside)
+      return "Empty · right click it with damaged vehicles to repair them";
+    const percent = Math.floor((inside.health / inside.maxHealth) * 100);
+    return `Repairing ${DEFINITIONS[inside.kind].name} · ${percent}% · drives out when whole`;
+  }
   if (entity.kind === "storm-beacon")
     return (entity.charge ?? 0) > 0
       ? `Charging the storm · ready in ${Math.ceil((entity.charge ?? 0) / TICKS_PER_SECOND)} s`
