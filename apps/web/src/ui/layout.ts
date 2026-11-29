@@ -37,8 +37,10 @@ import { tunnelMarkup } from "./tunnel-panel";
 import { eventFeedSection } from "./event-feed-panel";
 import { survivalHud } from "./survival";
 import { tutorialCard } from "./tutorial-card";
+import { nextStepsPanel } from "./next-steps-panel";
 import { topbarBrand } from "./brand-logo";
 import { productionButtons } from "./production-buttons";
+import { sidebarDivider } from "./sidebar-resize";
 export function mountLayout(root: HTMLElement): void {
   root.innerHTML = `
   <header class="topbar">
@@ -61,6 +63,7 @@ export function mountLayout(root: HTMLElement): void {
       <div class="battlefield-info">
         <div class="map-heading"><span class="live-dot"></span><span><span id="map-name"></span><small id="map-details"></small><section class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><h2 id="objective-title">Break their command.</h2><p id="objective-detail">Destroy red HQ · Protect harvesters.</p></div></section></span></div>
         ${sandboxPanelMarkup()}
+        ${nextStepsPanel()}
         ${eventFeedSection()}
       </div>
       <div class="battlefield-actions">
@@ -123,6 +126,7 @@ export function mountLayout(root: HTMLElement): void {
       <button id="select-idle-combat" class="army-button" type="button"${keyShortcuts(`Shift+${SELECT_ARMY_SHORTCUT}`)} disabled title="Select idle combat units (Shift+G)">Select idle combat units <kbd>SHIFT+G</kbd><span id="idle-combat-count">00</span></button>
       <div class="minimap-panel">${tacticalMarkerMarkup()}<div class="camera-guide">WASD <span>Pan</span> · ALT+DRAG <span>Pan</span> · SCROLL <span>Zoom</span></div><div class="minimap-dock"><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the battlefield; unexplored ground is dark. Click or drag to move the camera."></canvas>${cameraControlsMarkup()}</div></div>
     </aside>
+    ${sidebarDivider()}
   </main>
   <footer class="statusbar"><div><span class="status-dot"></span><span id="message" role="status">Ready to take the field.</span></div><button id="toggle-control-hint" type="button" aria-controls="control-hint" aria-expanded="true" hidden>Hide control hint</button></footer>
   ${mainMenu()}
