@@ -59,7 +59,22 @@ test("Pontoon Bridgelayer deploys, carries infantry, and collapses after damage 
   // its near bank so the entire crossing is explored before placing it.
   await page.getByRole("button", { name: "Fit map" }).click();
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+  // At 1366 px the event feed covers this tile in fit-map view. Center it
+  // through the native minimap before issuing the battlefield order.
+  const bankMinimap = await page.locator("#minimap").boundingBox();
+  expect(bankMinimap).not.toBeNull();
+  await page.mouse.dblclick(
+    bankMinimap!.x + (bankMinimap!.width * 7.5) / 72,
+    bankMinimap!.y + (bankMinimap!.height * 19.5) / 48,
+  );
+  await page.waitForFunction(() => window.__BAC__?.viewDrawn());
   const bank = await page.evaluate(() => window.__BAC__!.screenTile(7, 19));
+  expect(
+    await page.evaluate(
+      ([x, y]) => !!document.elementFromPoint(x, y)?.closest("#game"),
+      [bank.x, bank.y],
+    ),
+  ).toBe(true);
   await page.mouse.click(bank.x, bank.y, { button: "right" });
   await expect
     .poll(
