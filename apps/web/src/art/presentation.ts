@@ -17,6 +17,7 @@ import { drawSniperTower } from "./units/sniper-tower";
 import { drawWall } from "./units/wall";
 import { drawRefinery } from "./units/refinery";
 import { drawObservationTower } from "./units/observation-tower";
+import { drawRepairDepot } from "./units/repair-depot";
 import { drawCrystalExtractor } from "./units/crystal-extractor";
 import { drawMedic } from "./units/medic";
 import { drawArtillery } from "./units/artillery";
@@ -251,6 +252,23 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     symbol: "➶",
     tracer: "rocket",
   },
+  "cryo-trooper": {
+    draw: (c, accent) => {
+      drawSoldier(c, accent, false);
+      c.fillStyle = "#26475d";
+      c.fillRect(11, 20, 13, 19);
+      c.fillStyle = "#70e3ff";
+      c.fillRect(13, 22, 6, 15);
+      c.fillRect(39, 26, 18, 7);
+      c.fillStyle = "#e9fbff";
+      c.fillRect(52, 27, 6, 4);
+    },
+    textureSize: 64,
+    displaySize: 52,
+    selectionRadius: 21,
+    hitRadius: 525,
+    symbol: "❄",
+  },
   "flame-trooper": {
     // Drawn from its baked sheet (units3d, #749); this flat figure is only
     // the fallback texture.
@@ -353,6 +371,15 @@ export const PRESENTATION: Record<EntityKind, EntityPresentation> = {
     selectionRadius: 26,
     hitRadius: 650,
     symbol: "◆",
+  },
+  "repair-depot": {
+    draw: drawRepairDepot,
+    textureSize: 96,
+    displaySize: 136,
+    selectionRadius: 52,
+    hitRadius: 1350,
+    symbol: "⚒",
+    damageMarks: true,
   },
   turret: {
     draw: drawTurret,
