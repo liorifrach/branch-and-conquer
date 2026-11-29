@@ -90,6 +90,7 @@ export type GameCommand =
       queued?: boolean;
     })
   | (CommandBase & { type: "patrol"; entityIds: number[]; destination: Point })
+  | (CommandBase & { type: "freeze-shot"; trooperId: number; targetId: number })
   | (CommandBase & { type: "attack"; entityIds: number[]; targetId: number })
   | (CommandBase & { type: "escort"; entityIds: number[]; targetId: number })
   | (CommandBase & { type: "harvest"; entityIds: number[]; depositId: number })
@@ -105,6 +106,12 @@ export type GameCommand =
       type: "board";
       entityIds: number[];
       transportId: number;
+    })
+  /** Sends damaged vehicles into the player's Repair Depot (#747). */
+  | (CommandBase & {
+      type: "enter-repair-depot";
+      entityIds: number[];
+      depotId: number;
     })
   /** Puts every Sentinel aboard a Troop Transport back on the field (#392). */
   | (CommandBase & { type: "unload"; entityIds: number[] })

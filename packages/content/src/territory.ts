@@ -63,6 +63,7 @@ export const TERRITORY: TerritoryRules = {
     scout: INFANTRY,
     "shielded-sentinel": INFANTRY,
     grenadier: INFANTRY,
+    "cryo-trooper": INFANTRY,
     "flame-trooper": INFANTRY,
     "rpg-soldier": INFANTRY,
     "attack-dog": INFANTRY,
@@ -81,6 +82,7 @@ export const TERRITORY: TerritoryRules = {
     port: DEFENSE,
     refinery: DEFENSE,
     "observation-tower": DEFENSE,
+    "repair-depot": DEFENSE,
     "crystal-extractor": DEFENSE,
     // A passive segment has a weaker, shorter presence than a defense.
     wall: { weight: 1, radiusTiles: 1 },
