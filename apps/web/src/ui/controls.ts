@@ -58,10 +58,12 @@ import { bindTunnelControls } from "./tunnel-panel";
 import { bindEventFeed } from "./event-feed-panel";
 import {
   bindRestartConfirmation,
+  bindRestartLava,
   bindRestartNuke,
   disarmRestart,
 } from "./restart-confirmation";
 import { playRestartFlash } from "./restart-flash";
+import { playRestartLava } from "./restart-lava";
 import { playRestartNuke } from "./restart-nuke";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
@@ -102,6 +104,10 @@ export function bindControls(battle: BattleScene): void {
   bindRestartNuke(() => {
     $("paused-banner").hidden = true;
     playRestartNuke(() => battle.restart());
+  });
+  bindRestartLava(() => {
+    $("paused-banner").hidden = true;
+    playRestartLava(() => battle.restart());
   });
   $("pause").addEventListener("click", togglePause);
   const pauseBanner = $("paused-banner");

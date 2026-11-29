@@ -95,9 +95,20 @@ export function mountLayout(root: HTMLElement): void {
                 class="pause-card pause-restart-nuke"
                 type="button"
                 hidden
-                title="Nuclear restart (one click while restart is armed; skirmish only)"
+                title="Cinematic restart · about 5 seconds (skirmish, armed only)"
               >
                 Restart Nuke
+              </button>
+            </div>
+            <div class="pause-lava-followup" aria-live="polite">
+              <button
+                id="restart-lava"
+                class="pause-card pause-restart-lava"
+                type="button"
+                hidden
+                title="Cinematic restart · about 6 seconds (skirmish, armed only)"
+              >
+                Restart Lava
               </button>
             </div>
           </div>
@@ -164,6 +175,10 @@ export function mountLayout(root: HTMLElement): void {
       />
     </div>
     <div id="restart-nuke-flash" class="restart-nuke-flash"></div>
+  </div>
+  <div id="restart-lava-layer" class="restart-lava-layer restart-lava--hidden" aria-hidden="true">
+    <div id="restart-lava-spread" class="restart-lava-spread"></div>
+    <div id="restart-lava-wash" class="restart-lava-wash"></div>
   </div>
 `;
 }
