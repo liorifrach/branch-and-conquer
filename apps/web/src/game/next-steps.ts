@@ -1,0 +1,143 @@
+import { TICKS_PER_SECOND, type GameState } from "@bac/shared";
+import { DEFINITIONS, isHarvester } from "@bac/content";
+import { enemyHqStatus } from "../ui/enemy-hq-status";
+
+/**
+ * The skirmish "Next steps" checklist (#607): a few hints about the ordinary
+ * flow of a match for players who have finished the tutorial. Each step is
+ * worked out from the state the player observes, so it never reveals more
+ * than the battlefield shows, and it only reads that state: it never issues
+ * orders, so it cannot change the simulation. The panel shows one step at a
+ * time, the first one still open (see `NextStepCue`).
+ */
+export type NextStepId = "harvesters" | "credits" | "scout" | "attack";
+
+export interface NextStep {
+  readonly id: NextStepId;
+  /** Short name shown in the list. */
+  readonly label: string;
+  /** What to do while the step is open, or what was done once it is. */
+  readonly detail: string;
+  readonly done: boolean;
+}
+
+const PLAYER = 0;
+
+/** Credits that count as "piling up" while nothing is being produced. */
+export const UNSPENT_CREDITS = 500;
+
+/**
+ * Combat units that make an army worth sending. The match starts with three,
+ * so this asks for a few reinforcements before suggesting the attack.
+ */
+export const ARMY_READY = 8;
+
+/**
+ * The checklist for the blue player. `observed` must be the player's own
+ * filtered view (see `observe` in the simulation).
+ */
+export function nextSteps(observed: Readonly<GameState>): NextStep[] {
+  const own = observed.entities.filter(
+    (entity) => entity.owner === PLAYER && entity.health > 0,
+  );
+
+  const idleHarvesters = own.filter(
+    (entity) => isHarvester(entity.kind) && entity.order.type === "idle",
+  ).length;
+
+  const credits = observed.players[PLAYER].credits;
+  const producing = own.some((entity) => entity.queue.length > 0);
+  const creditsPiling = credits >= UNSPENT_CREDITS && !producing;
+
+  const hqFound = enemyHqStatus(observed).kind !== "unknown";
+
+  const army = own.filter(
+    (entity) => DEFINITIONS[entity.kind].behavior === "combat",
+  );
+  const attacking = army.some(
+    (entity) =>
+      entity.order.type === "attack-move" || entity.order.type === "attack",
+  );
+
+  return [
+    {
+      id: "harvesters",
+      label: "Keep Harvesters busy",
+      detail: idleHarvesters
+        ? `${idleHarvesters} idle. Right-click crystals to send ${idleHarvesters === 1 ? "it" : "them"} back.`
+        : "Every Harvester is working.",
+      done: idleHarvesters === 0,
+    },
+    {
+      id: "credits",
+      label: "Spend your credits",
+      detail: creditsPiling
+        ? `${credits.toLocaleString()} credits unused. Train units or build a Turret.`
+        : producing
+          ? "Production is running."
+          : "No credits piling up.",
+      done: !creditsPiling,
+    },
+    {
+      id: "scout",
+      label: "Find the enemy HQ",
+      detail: hqFound
+        ? "Enemy HQ located."
+        : "Send a unit out to scout the map.",
+      done: hqFound,
+    },
+    {
+      id: "attack",
+      label: "Attack",
+      detail: attacking
+        ? "Your army is on the attack."
+        : !hqFound
+          ? "Find the enemy HQ first."
+          : army.length < ARMY_READY
+            ? `Build up your army (${army.length} / ${ARMY_READY}).`
+            : "Army ready. Select it and Attack move (E) toward red HQ.",
+      done: attacking,
+    },
+  ];
+}
+
+/**
+ * How long a step must stay the first open one before the panel shows it, so
+ * a Harvester that is idle for a moment between orders, or credits that pass
+ * the threshold just before the player queues something, do not flash a cue.
+ */
+export const CUE_DELAY_TICKS = TICKS_PER_SECOND;
+
+/**
+ * Picks the one step to show (#607 review). Presentation only: it is kept by
+ * the panel, outside the game state, and depends only on the ticks and steps
+ * it is given, so the same sequence always gives the same cues.
+ *
+ * - A step appears once it has been the first open step for
+ *   `CUE_DELAY_TICKS`.
+ * - It disappears on the first update where it is no longer open, so a cue
+ *   clears as soon as the player acts on it.
+ */
+export class NextStepCue {
+  private candidate: NextStepId | null = null;
+  private since = 0;
+
+  update(tick: number, steps: readonly NextStep[]): NextStep | null {
+    const open = steps.find((step) => !step.done) ?? null;
+    if (!open) {
+      this.reset();
+      return null;
+    }
+    // A new candidate, or a new match whose clock started again.
+    if (open.id !== this.candidate || tick < this.since) {
+      this.candidate = open.id;
+      this.since = tick;
+    }
+    return tick - this.since >= CUE_DELAY_TICKS ? open : null;
+  }
+
+  reset(): void {
+    this.candidate = null;
+    this.since = 0;
+  }
+}
