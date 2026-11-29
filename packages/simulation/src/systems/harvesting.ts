@@ -15,6 +15,7 @@ import { distance } from "../geometry";
 import { move } from "./movement";
 import { deliverCargo } from "./crystal-delivery";
 import { depositKnownOpenTo, depositOpenTo } from "./territory";
+import { nextHarvestDeposit } from "./harvest-target";
 
 /**
  * Credit value of the crystals currently carried by `entity`.
@@ -45,6 +46,13 @@ export function harvesting(
     setOrder(entity, { type: "harvest", depositId: order.depositId });
     return;
   }
+  // Finish a committed partial-load delivery before choosing another field.
+  // The delivery destination and route already survive snapshots.
+  const capacity = cargoCapacity(entity.kind);
+  if (entity.cargo >= capacity || (entity.cargo > 0 && order.delivery)) {
+    deliverCargo(state, entity, order);
+    return;
+  }
   // Unseen ownership cannot steer a remote route. Once explored, avoid enemy
   // ground; the real pickup rule below still applies before discovery.
   const open = (d: (typeof state.map.deposits)[number]) =>
@@ -54,15 +62,14 @@ export function harvesting(
   );
   if (!deposit) {
     // Salvage piles are only collected on an explicit order.
-    deposit = state.map.deposits
-      .filter((d) => !d.salvage && open(d))
-      .sort(
-        (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
-      )[0];
+    deposit = nextHarvestDeposit(
+      state,
+      entity,
+      state.map.deposits.filter((d) => !d.salvage && open(d)),
+    );
     order.depositId = deposit?.id ?? null;
   }
-  const capacity = cargoCapacity(entity.kind);
-  if (entity.cargo >= capacity || (!deposit && entity.cargo > 0)) {
+  if (!deposit && entity.cargo > 0) {
     deliverCargo(state, entity, order);
     return;
   }
@@ -101,5 +108,19 @@ export function harvesting(
       entity.harvestProgress = 0;
       event(state, "crystal-pickup", entity, deposit);
     }
-  } else move(state, entity, deposit);
+  } else if (move(state, entity, deposit) === "unreachable") {
+    // A once-reachable field may have been cut off. Leave ordinary traffic
+    // ("blocked") to movement, but recover from a disconnected target.
+    const next = nextHarvestDeposit(
+      state,
+      entity,
+      state.map.deposits.filter(
+        (candidate) =>
+          candidate.id !== deposit.id && !candidate.salvage && open(candidate),
+      ),
+    );
+    order.depositId = next?.id ?? null;
+    entity.harvestProgress = 0;
+    if (!next && entity.cargo > 0) deliverCargo(state, entity, order);
+  }
 }
