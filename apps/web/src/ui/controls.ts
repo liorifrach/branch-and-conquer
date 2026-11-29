@@ -39,7 +39,7 @@ import { bindCamouflageButton } from "./camouflage-button";
 import { bindClearObstacleButton } from "./clear-obstacle-button";
 import { bindResultInspection } from "./result-screen";
 import { bindReplay } from "./replay-bar";
-import { bindMainMenu } from "./main-menu";
+import { bindMainMenu, returnToMenu } from "./main-menu";
 import { bindFieldManual } from "./help-dialog";
 import { bindSettings } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
@@ -79,7 +79,7 @@ export function bindControls(battle: BattleScene): void {
   bindIdleHarvestersButton(() => battle.camera);
   bindEventFeed(() => battle.camera);
   bindResultInspection();
-  bindReplay(battle);
+  bindReplay(battle, () => returnToMenu(battle));
   bindPersonalBests();
   $("restart").addEventListener("click", () => {
     $("result-screen").hidden = true;
