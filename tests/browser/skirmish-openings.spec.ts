@@ -127,6 +127,9 @@ test("native Economy selection, symmetric deployment, restart and result replay"
 
 test("Armored Defense and mode isolation", async ({ page }) => {
   await page.goto("/?seed=2026");
+  const leaveMatch = page
+    .getByRole("dialog", { name: "Leave this match?" })
+    .getByRole("button", { name: "Leave match", exact: true });
   await page.getByRole("radio", { name: /^Armored Defense/ }).check();
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.getByRole("button", { name: /^Pause/ }).click();
@@ -138,6 +141,7 @@ test("Armored Defense and mode isolation", async ({ page }) => {
   ]);
   expect(initial.reserveAndQueue).toEqual([240, 240]);
   await page.locator("#pause-menu").click();
+  await leaveMatch.click();
   await startMode(page, "survival");
   await page.getByRole("button", { name: /^Pause/ }).click();
   const survival = await roster(page);
@@ -147,6 +151,7 @@ test("Armored Defense and mode isolation", async ({ page }) => {
     [],
   ]);
   await page.locator("#pause-menu").click();
+  await leaveMatch.click();
   await page.locator("#start-tutorial").click();
   await expect.poll(async () => (await roster(page)).opening).toBe("standard");
   expect((await roster(page)).units[0]).toEqual([
