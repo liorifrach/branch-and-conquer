@@ -42,7 +42,7 @@ import { droneAvailability, droneTargetExplored } from "../systems/drones";
 import { reconAvailability, validRoute } from "../systems/recon";
 import { canHoldPosition, escortTarget } from "../entities";
 import { LABORATORY_COMMANDS } from "../laboratory";
-import { validateSandboxSettings } from "../sandbox";
+import { sandboxBlocksRedCommand, validateSandboxSettings } from "../sandbox";
 import { validateCapture } from "../systems/engineering";
 import { validateSmokeScreen } from "../systems/smoke";
 import { placementCheck } from "../buildings/placement";
@@ -155,6 +155,11 @@ export function validateCommand(
     return { ok: false, reason: "Invalid player or command tick." };
   if (state.commands.length >= 512)
     return { ok: false, reason: "Command queue is full." };
+  if (sandboxBlocksRedCommand(state, c))
+    return {
+      ok: false,
+      reason: "Red plans nothing while the Sandbox opponent is Off or Passive.",
+    };
   if (
     state.mode === "laboratory" &&
     !LABORATORY_COMMANDS.has(c.type as GameCommand["type"])

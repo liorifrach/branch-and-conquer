@@ -89,6 +89,23 @@ export function sandboxOpponentSetting(
   return sandbox.opponent === "active" ? state.difficulty : sandbox.opponent;
 }
 
+/**
+ * Whether `command` is a red order a non-planning Sandbox opponent must not
+ * carry out. Checked when a command is accepted and again when it is applied,
+ * so a red order already due on the tick blue switches to Off or Passive is
+ * dropped if it comes after the switch, while orders applied before it stay.
+ */
+export function sandboxBlocksRedCommand(
+  state: Readonly<GameState>,
+  command: { playerId?: unknown },
+): boolean {
+  return (
+    state.mode === "sandbox" &&
+    state.sandbox?.opponent !== "active" &&
+    command.playerId === 1
+  );
+}
+
 /** Whether red currently plans: only an Active opponent does. */
 export function sandboxOpponentActive(state: Readonly<GameState>): boolean {
   return state.mode !== "sandbox" || state.sandbox?.opponent === "active";
@@ -131,8 +148,9 @@ export function applySandboxSettings(
       state.difficulty = opponent;
     } else {
       sandbox.opponent = opponent;
-      // Red stops planning now: orders it had sent but not applied are
-      // dropped, and its units go on holding position from this tick.
+      // Red stops planning now: queued orders are dropped here, orders already
+      // due this tick are skipped by `sandboxBlocksRedCommand` when applied,
+      // and its units go on holding position from this tick.
       state.commands = state.commands.filter((c) => c.playerId !== 1);
     }
   }

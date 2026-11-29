@@ -182,6 +182,78 @@ describe("Passive and Off opponents (#725)", () => {
   });
 });
 
+describe("Stopping red on the tick of its orders (#725)", () => {
+  /** A Hard Sandbox with a real bank, so red purchases are visible. */
+  function hardSandbox() {
+    const state = createSandbox({ opponent: "hard" });
+    expect(settings(state, { unlimitedCredits: false })).toEqual({ ok: true });
+    step(state);
+    const hq = headquarters(state, 1)!;
+    return { state, hq };
+  }
+  const redProduce = (state: GameState, hqId: number) =>
+    submitCommand(state, {
+      type: "produce",
+      playerId: 1,
+      tick: state.tick,
+      headquartersId: hqId,
+      kind: "soldier",
+    });
+  const redDrone = (state: GameState, hqId: number) => {
+    const hq = state.entities.find((e) => e.id === hqId)!;
+    return submitCommand(state, {
+      type: "launch-drone",
+      playerId: 1,
+      tick: state.tick,
+      headquartersId: hqId,
+      tileX: Math.floor(hq.x / 1000) - 3,
+      tileY: Math.floor(hq.y / 1000),
+    });
+  };
+
+  it.each(["passive", "off"] as const)(
+    "drops a red purchase and launch due on the same tick after switching to %s",
+    (opponent) => {
+      const { state, hq } = hardSandbox();
+      const credits = state.players[1].credits;
+      const drones = state.players[1].drones;
+      expect(settings(state, { opponent })).toEqual({ ok: true });
+      expect(redProduce(state, hq.id)).toEqual({ ok: true });
+      expect(redDrone(state, hq.id)).toEqual({ ok: true });
+      step(state);
+      expect(state.sandbox!.opponent).toBe(opponent);
+      expect(hq.queue).toHaveLength(0);
+      expect(state.players[1].credits).toBe(credits);
+      expect(state.players[1].drones).toBe(drones);
+      expect(state.drones.some((drone) => drone.owner === 1)).toBe(false);
+      expect(state.commands.some((c) => c.playerId === 1)).toBe(false);
+      // While red does not plan, a new red order is refused outright.
+      expect(redProduce(state, hq.id).ok).toBe(false);
+    },
+  );
+
+  it("keeps red orders applied before the switch on the same tick", () => {
+    const { state, hq } = hardSandbox();
+    const credits = state.players[1].credits;
+    expect(redProduce(state, hq.id)).toEqual({ ok: true });
+    expect(settings(state, { opponent: "passive" })).toEqual({ ok: true });
+    step(state);
+    expect(state.sandbox!.opponent).toBe("passive");
+    expect(hq.queue).toHaveLength(1);
+    expect(state.players[1].credits).toBe(credits - 90);
+  });
+
+  it("applies red orders while the opponent stays active", () => {
+    const { state, hq } = hardSandbox();
+    const drones = state.players[1].drones;
+    expect(redProduce(state, hq.id)).toEqual({ ok: true });
+    expect(redDrone(state, hq.id)).toEqual({ ok: true });
+    step(state);
+    expect(hq.queue).toHaveLength(1);
+    expect(state.players[1].drones).toBe(drones - 1);
+  });
+});
+
 describe("Sandbox economy, outcome and map (#725)", () => {
   it.each([0, 1] as const)(
     "refills player %i every tick, and turning it off resets both to the opening bank",

@@ -1,5 +1,5 @@
 import { applyAmbush } from "../systems/ambush";
-import { applySandboxSettings } from "../sandbox";
+import { applySandboxSettings, sandboxBlocksRedCommand } from "../sandbox";
 import { availableInMode } from "@bac/content";
 import { applyGarrisonEntry, exitGarrison } from "../garrisons/entry";
 import { applyGarrisonAttack } from "../garrisons/combat";
@@ -57,6 +57,8 @@ import { applyCapture } from "../systems/engineering";
 import { laySmokeScreen } from "../systems/smoke";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
+  // A red order due on the tick blue stopped the Sandbox opponent (#725).
+  if (sandboxBlocksRedCommand(state, command)) return;
   if (command.type === "sandbox-settings")
     return applySandboxSettings(state, command);
   if (command.type === "set-ambush" || command.type === "cancel-ambush")
