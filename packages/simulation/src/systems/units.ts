@@ -16,6 +16,7 @@ import { updateTransport } from "./transport";
 import { updateExtractor } from "./extraction";
 import { approachCapture, updateEngineer } from "./engineering";
 import { approachTransport } from "./passengers";
+import { approachRepairDepot } from "./repair-depot";
 import { approachGarrison } from "../garrisons/entry";
 import { updateScout } from "./scout";
 function updateHarvester(
@@ -81,6 +82,9 @@ export function updateUnit(
   // A Sentinel walking to a Troop Transport (#392) boards it on arrival.
   if (entity.order.type === "board-transport")
     return approachTransport(state, entity);
+  // A damaged vehicle driving to a Repair Depot (#747) enters on arrival.
+  if (entity.order.type === "enter-repair-depot")
+    return approachRepairDepot(state, entity, observer);
   // A UAV (#589) has its own flight, loiter and munitions rules.
   if (entity.uav) return updateUav(state, entity, observer);
   // Only the harvester behaviour reads the territory rules (#365).
