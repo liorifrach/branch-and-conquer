@@ -82,9 +82,10 @@ describe("the Troop Transport's definition (#392)", () => {
       expect(() =>
         validateDefinitions(withKind(KIND, { transport: { capacity } })),
       ).toThrow(`Invalid ${KIND}.transport`);
-    expect(() =>
-      validateDefinitions(withKind("soldier", { transport: { capacity: 4 } })),
-    ).toThrow("Invalid soldier.transport");
+    for (const kind of ["soldier", "harvester"] as const)
+      expect(() =>
+        validateDefinitions(withKind(kind, { transport: { capacity: 4 } })),
+      ).toThrow(`Invalid ${kind}.transport`);
     expect(() =>
       validateDefinitions(withKind(KIND, { transport: undefined })),
     ).toThrow(`Invalid ${KIND}.transport`);
