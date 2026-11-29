@@ -10,9 +10,11 @@
     right: -14px;
   }
   .selection-panel {
-    min-height: 112px;
     margin-top: 8px;
     padding: 10px;
+  }
+  .sidebar .selection-panel:not(.is-empty) {
+    min-height: 112px;
   }
   .selection-hero {
     grid-template-columns: 84px minmax(0, 1fr);
