@@ -1,3 +1,4 @@
+import { toggleFreezeShot } from "../input/freeze-shot";
 import type { BattleScene } from "../game/BattleScene";
 import { UNIT_KINDS } from "@bac/content";
 import { view, issue, togglePause } from "../game/session";
@@ -17,6 +18,7 @@ import {
 } from "../input/focused-control";
 import { toggleAttackMove } from "../input/attack-move";
 import { togglePatrol } from "../input/patrol";
+import { toggleLineDeploy } from "../input/line-deploy";
 import { holdSelected } from "../input/selection";
 import {
   activeProducer,
@@ -39,21 +41,31 @@ import { bindCamouflageButton } from "./camouflage-button";
 import { bindClearObstacleButton } from "./clear-obstacle-button";
 import { bindResultInspection } from "./result-screen";
 import { bindReplay } from "./replay-bar";
-import { bindMainMenu } from "./main-menu";
+import { bindMainMenu, returnToMenu } from "./main-menu";
 import { bindFieldManual } from "./help-dialog";
 import { bindSettings } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
+import { bindNextStepsPanel } from "./next-steps-panel";
 import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
 import { bindStormButton } from "./storm-status";
 import { toggleSmoke } from "../input/smoke";
 import { bindScanButton } from "./scan-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
-import { selectIdleCombatUnits } from "../input/selection";
+import {
+  selectDamagedCombatUnits,
+  selectIdleCombatUnits,
+} from "../input/selection";
 import { selectArmyShortcutAllowed } from "../input/action-shortcuts";
 import { bindTunnelControls } from "./tunnel-panel";
 import { bindEventFeed } from "./event-feed-panel";
-import { bindRestartConfirmation, disarmRestart } from "./restart-confirmation";
+import {
+  bindRestartConfirmation,
+  bindRestartNuke,
+  disarmRestart,
+} from "./restart-confirmation";
+import { playRestartFlash } from "./restart-flash";
+import { playRestartNuke } from "./restart-nuke";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
   trackPointerActivation(document);
@@ -75,21 +87,25 @@ export function bindControls(battle: BattleScene): void {
   bindSettings();
   bindFieldManual();
   bindControlHint();
+  bindNextStepsPanel();
   bindMainMenu(battle);
   bindIdleHarvestersButton(() => battle.camera);
   bindEventFeed(() => battle.camera);
   bindResultInspection();
-  bindReplay(battle);
+  bindReplay(battle, () => returnToMenu(battle));
   bindPersonalBests();
+  const quickSelectOptions = $<HTMLDetailsElement>("quick-select-options");
   $("restart").addEventListener("click", () => {
     $("result-screen").hidden = true;
     battle.restart();
   });
   bindRestartConfirmation(() => {
-    // Hide the banner now, like Start and Play again hide their screens, so a
-    // second key press cannot reach its still-focused button.
     $("paused-banner").hidden = true;
-    battle.restart();
+    playRestartFlash(() => battle.restart());
+  });
+  bindRestartNuke(() => {
+    $("paused-banner").hidden = true;
+    playRestartNuke(() => battle.restart());
   });
   $("pause").addEventListener("click", togglePause);
   const pauseBanner = $("paused-banner");
@@ -104,10 +120,18 @@ export function bindControls(battle: BattleScene): void {
   $("select-idle-combat").addEventListener("click", () => {
     if (selectArmyShortcutAllowed(view)) selectIdleCombatUnits();
   });
+  $("select-damaged-combat").addEventListener("click", () => {
+    if (selectArmyShortcutAllowed(view) && selectDamagedCombatUnits()) {
+      quickSelectOptions.open = false;
+      quickSelectOptions.querySelector("summary")?.focus();
+    }
+  });
   $("stop").addEventListener("click", () => battle.stopSelected());
+  $("freeze-shot").addEventListener("click", toggleFreezeShot);
   $("hold-position").addEventListener("click", () => {
     holdSelected();
   });
+  $("deploy-line").addEventListener("click", toggleLineDeploy);
   $("place-mine").addEventListener("click", () => {
     const [sentinelId] = view.selected;
     if (

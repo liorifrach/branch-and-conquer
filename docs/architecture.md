@@ -39,7 +39,96 @@ Commands identify the player and execution tick. Movement and combat orders iden
 
 Snapshots include paths, queues, cooldowns, and pending commands. Replay compatibility is defined for the same engine and content version. `restore` is an internal trusted-snapshot boundary, not a validated file-upload API.
 
-The browser keeps one local save slot (#147, `apps/web/src/saved-game.ts`, `bac-saved-game` in `localStorage`). "Save and leave" in the pause banner stores a skirmish or Survival match and returns to the main menu; Continue on the main menu resumes it paused, with selection, control groups, camera and settings-driven view state reset as in any new match. The slot is an untrusted boundary, so nothing replaces the live match until `parseSavedGame` accepts it: size limit, envelope shape and format, a rules fingerprint (a hash of the unit and building definitions, the damage table, every battlefield and the save format), the engine's `restore`, numeric bounds and unique ids, the battlefield compared with a freshly built one (edited terrain is refused; the only allowed difference is an obstacle a Bulldozer has cleared), a still-running match, and one trial step on a copy. A refused slot keeps the title screen and the stored text, and shows the reason. A failed write keeps the previous slot, because the browser leaves the old value when `setItem` throws. A tutorial run is not saveable: its director lives outside `GameState`. The opponents keep no state of their own, so they resume from the snapshot. A match continued from the slot clears it when it ends, so Continue never replays a finished match. The fingerprint covers game data only: a code change that alters behavior without changing that data does not invalidate old saves, so a continued match can then differ from the one that was saved.
+The browser keeps one local save slot (#147, `apps/web/src/saved-game.ts`, `bac-saved-game` in `localStorage`). "Save and leave" in the pause banner stores a skirmish or Survival match and returns to the main menu; Continue on the main menu resumes it paused, with selection, control groups, camera and settings-driven view state reset as in any new match. The slot is an untrusted boundary, so nothing replaces the live match until `parseSavedGame` accepts it: size limit, envelope shape and format, a rules fingerprint (a hash of the unit and building definitions, the damage table, every battlefield and the save format), the engine's `restore`, numeric bounds and unique ids, the battlefield compared with a freshly built one (edited terrain is refused; the only allowed difference is an obstacle a Bulldozer has cleared), a still-running match, and one trial step on a copy. A refused slot keeps the title screen and the stored text, and shows the reason. A failed write keeps the previous slot, because the browser leaves the old value when `setItem` throws. A tutorial run is not saveable: its director lives outside `GameState`. The opponents keep no state of their own, so they resume from the snapshot. A match continued from the slot clears it when it ends, so Continue never replays a finished match. The main menu's Manage saves picker deletes one slot (#721) through `deleteSavedGame`, which removes it only while it still holds the text the player confirmed: a slot that changed meanwhile is asked about again, and a storage failure removes nothing. Other slots, settings and personal bests use other keys and are untouched. The fingerprint covers game data only: a code change that alters behavior without changing that data does not invalidate old saves, so a continued match can then differ from the one that was saved.
+
+### Ground transport exits (#735)
+
+Ground transport unloading uses a bounded flood of the existing two-tile
+neighborhood, following walkable cardinal connections and the ordinary
+elevation/ramp rule. Exit candidates keep their existing ring order; passenger
+order and free-space checks are unchanged. A nearby tile behind a cliff or a
+disconnected obstacle is not an exit. Blocked passengers remain aboard; wreck
+survivors use the same legal exits and trapped passengers count as losses.
+Gunboats retain their separate coastal water-to-shore landing rules.
+This intentionally changes ground unloading outcomes from earlier builds;
+same-version snapshots and replays remain deterministic.
+
+### Automatic recovery (#742)
+
+`recovery/checkpoint.ts` keeps one `bac-recovery` entry separate from both
+manual save slots. It wraps the ordinary validated save envelope with a
+browser-only match ID and writes the wrapper with a single `setItem`.
+Every 1,200 simulation ticks (one minute), `ui/recovery-ui.ts` requests one
+latest-state checkpoint from its 250 ms presentation timer. Paused,
+not-started, tutorial-origin, laboratory and replay sessions do not save.
+There is no catch-up queue and no final write on page closure. A failure
+preserves previous bytes and warns once per enabled session, distinguishing
+quota exhaustion. Full serialize/validate/trial-step/write time is available
+as `lastWriteMs` for measurements.
+
+The main menu offers Recover and Dismiss with the battlefield and saved
+match time. Recover uses `parseSavedGame` and `BattleScene.loadSaved`, so it
+opens paused with fresh presentation state and no replay recording. It does
+not acquire a manual slot's cleanup identity. Menu exit and Save and leave
+retain the last automatic checkpoint. Match completion clears only an entry
+whose match ID and bytes still belong to that session. New/restarted/manual-
+continued matches ask before enabling replacement; refusal leaves the old
+entry intact and permits playing without automatic recovery. Consent does
+not delete the old entry: it survives until the first successful new write.
+
+One exclusive Web Lock (`bac-recovery-owner`) is held for the live eligible
+session, including pause. Other tabs may play, but receive a notice and an
+Enable recovery action in the pause banner instead of silently overwriting
+the slot. The browser releases the lock when the owner closes or crashes;
+the other tab can then retry explicitly, or recover the checkpoint from its
+menu. Exit to the menu also releases ownership. All write, recovery and
+dismiss operations use that same lock; no expiring storage lease or polling
+heartbeat is used. Browsers without Web Locks disable automatic recovery
+with a notice; manual saves are unaffected. Storage clearing, quota and the
+existing save compatibility rules limit recovery.
+
+Four focused unit scenarios cover cadence/continuation/isolation, failed
+writes, replacement/cross-tab ownership, and invalid data/stale asynchronous
+acquisition. The browser diagnostic `recovery.spec.ts` covers reload/recover/
+resume/retained menu exit/refusal/dismiss at both desktop sizes and a real
+two-tab ownership handover at one size. It attaches checkpoint timing JSON
+for initial and staged full-army states using actual localStorage, without
+asserting a machine-specific latency threshold.
+
+"Save" in the pause banner (#722, `apps/web/src/save-checkpoint.ts`) stores the same record as a checkpoint and keeps the player in the paused match. It uses the same two-slot picker and replace confirmation, titled "Save this match" and confirmed with "Replace and save". Selection, camera and pause are untouched, and the status line reports "Saved to Slot N at MM:SS". A refused write keeps the previous save. Save is hidden in the tutorial, as "Save and leave" is, and also in Combat laboratory, whose fights are never saved. Once this match has a checkpoint, Save overwrites that slot directly without opening the picker: an intended quick-save. The same applies to the slot it was continued from while that slot is unchanged. Neither needs a confirmation. When a continued match ends, its slot is cleared only while it still holds the exact text that was loaded (`loadedSaveUnchanged`), so a checkpoint saved over it is kept and can be reloaded.
+
+### Tank crushing (#755)
+
+`systems/crushing.ts` supplies one eligibility predicate for Tank collision
+permission, replanning occupancy and damage. Only exposed, living enemy
+`isInfantry` units outside trenches are eligible. Ordinary terrain/vehicle and
+friendly collision remain. Tank and infantry positions are captured just before
+the unit loop. After all units act, each surviving moving Tank checks swept
+circle contact against eligible infantry, using relative start-to-end motion
+over that tick. Both paths use the same time interval: moving aside before
+contact can save a soldier; moving clear only after contact does not. Contact
+also requires legal ground between the bodies, including diagonal corners.
+A stationary Tank never crushes. A unit leaving containment has no surface
+trajectory until the next tick. There is no crush pursuit order or automatic
+evasion.
+
+Tanks and victims are resolved by stable ID, with health checked again before
+each hit. Damage equals remaining health plus shield and uses `applyDamage`;
+ordinary outcome cleanup counts each loss once. A victim-owned position-only
+`crushed` event drives a short tread/dust effect and annotates the normal
+death feed entry without exposing a hidden Tank ID. Tick-local positions are
+not serialized. Same-build replay and snapshot continuation remain deterministic;
+movement/combat outcomes intentionally differ from pre-crushing builds.
+Existing sequential combat/traffic ordering is not otherwise changed (#343).
+
+A bounded 200-tick control (seed 42, guns held, one moving Tank against nine
+Sentinels) left all standing infantry alive before this change; with crushing,
+nine spaced and nine compactly grouped infantry died. All nine survived when
+given a move-aside order before contact. These controlled cases establish
+avoidability, not overall combat balance. The existing Dog pin prevents that
+escape while it lasts, so Dog/Tank combinations need balance playtesting.
+Cryo freezing is not implemented on this base and its interaction remains
+unvalidated; immobilization must not be assumed to preserve the escape choice.
 
 ## Tick and state model
 
@@ -68,7 +157,7 @@ The unarmed Scout (#673) leaves headquarters production and searches for the nea
 
 Both sides begin with a headquarters, one harvester, three Sentinels, and 360 credits. Harvesters collect crystals, carry up to 100, and return them automatically. The Harvester 3000 Pro Max (a Heavy Harvester) shares every harvest rule through the `harvest` behavior: code that treats Harvesters specially asks `isHarvester(kind)`, never the kind name, and each unit's load comes from `cargoCapacity(kind)` (its optional `cargoCapacity`, 300 for the Heavy Harvester, default `HARVEST_CAPACITY`). It fills at the same rate, so it earns no more than a Harvester near the base; it is slower, costs more and has heavy armor, which pays off on long routes under rifle raids, while cannons still beat it. Headquarters accepts deliveries and produces units. Completed friendly Refineries also accept crystals. Automatic deliveries take the shortest walkable route to an unloading tile, with stable tie-breaking. Harvesters reroute with their cargo intact if the selected drop-off is sold or destroyed. Manual Return cargo uses the same nearest reachable drop-off selection. The headquarters queue holds five units, and each side can have 60 mobile units. Production tries the enemy-facing edges two to four tiles from headquarters first. If all are blocked, it checks the other edges from the nearest ring outward. Newly produced combat units gather near their headquarters flag in compact 3-by-3 groups with passages between groups. Automatic slots leave the front production exits clear, skip terrain and buildings, and reserve friendly destinations as well as all living mobile units' positions. After reaching a slot, a recruit becomes idle: it fires only at enemies within weapon range, rather than continuing the wider acquisition and pursuit of attack-move. Players can issue new orders immediately. A completed unit waits in the queue until a tile clears if terrain, buildings or units block every exit. Each queue entry has a stable identifier and stores its `price`, the credits charged when the order was accepted. Harvest units escalate (#278, `content/src/harvester-price.ts`, `simulation/src/production-price.ts`): with `n` harvest units (`isHarvester`, so Heavy Harvesters count) alive or queued across the owner's producers, the next one costs `cost + HARVESTER_PRICE_STEP × max(0, n − BASE_PRICE_HARVESTERS + 1)` (100 and 2), so a player who starts with one Harvester pays 220, 320, 420 and so on; every other unit keeps its flat cost. Validation counts earlier pending harvest `produce` commands in submission order, `availableCredits` reserves the k-th of them at the k-th escalated price, and the order is priced again when it applies, so a unit that finished or died in between changes what it costs and an unaffordable order is dropped without a charge. The opponent checks affordability with the same `productionPrice` on its own observation, in both difficulty planners: Normal keeps two Harvesters and never pays the surcharge, while Hard's third Harvester (and a fourth against a turtling opponent) waits until it can pay the escalated price. `restore` gives every item of a snapshot without prices its definition cost (what it was charged then), and rejects a snapshot where only some items have a price, or a price that is not a safe integer, differs from the definition cost for other kinds, or for harvest kinds is not the cost plus a whole number of steps within the population bound; it cannot check a price against the state, because the units counted when it was charged may since have finished or died. Canceling a selected entry refunds the unbuilt fraction of its stored price and preserves the order of the remaining entries. If the entry is gone when the command executes, no other entry is canceled. Older cancellation commands without an identifier still cancel the last entry.
 
-Medics use the same combat behavior with a weak weapon; each shot, and each treatment while they have nothing to shoot, releases a heal pulse (`systems/healing.ts`, profile in `content/src/healing.ts`) that restores health to the most wounded friendly units around the Medic, up to a target limit. A healed unit is locked out of further pulses briefly (`nextHealTick`), so several Medics do not stack. A Medic heals itself only when another wounded friendly unit is in range. Treatment also runs while a Medic follows a move order: ordinary movement suppresses automatic shooting, not healing. Other kinds can become healers by adding a `HEALERS` entry.
+Medics use the same combat behavior with a weak weapon; each shot, and each treatment while they have nothing to shoot, releases a heal pulse (`systems/healing.ts`, profile in `content/src/healing.ts`) that restores health to the most wounded friendly units around the Medic, up to a target limit. A healed unit is locked out of further pulses briefly (`nextHealTick`), so several Medics do not stack. A Medic heals itself only when another wounded friendly unit is in range. Treatment also runs while a Medic follows a move order: ordinary movement suppresses automatic shooting, not healing. Other kinds can become healers by adding a `HEALERS` entry. Buildings can repair units around them too: a finished Port repairs its owner's ships (units of the `water` domain) within `REPAIR_STATIONS.port.radius`, restoring a share of each ship's maximum health every `intervalTicks`, for free (`resolveRepairStations` in `systems/repair-stations.ts`, run right after `resolveRepairs`; profile in `content/src/repair-stations.ts`, #743). A repaired ship takes the same `nextHealTick` lockout, so Ports and Medics never stack, and the rhythm comes from the tick count, so snapshots carry no extra repair state. Other buildings can become repair stations by adding a `REPAIR_STATIONS` entry.
 
 Sentinels and Tanks engage nearby enemies while holding position, pursue an explicit attack target, and engage enemies during attack move. Ordinary movement suppresses automatic combat. Every weapon shot records its shooter on the target (`lastAttackerId`, `lastAttackedTick`). An idle, attack-moving or patrolling combat unit with no enemy inside its own search range closes in on that attacker while it has fired within `RETALIATION_TICKS` (content `rules.ts`) and is still a target the unit could pick on its own: alive, observable by its owner (the same fog rule as an attack order) and one its weapon can hit (`canTarget`). Both `nearestEnemy` and the fallback share one eligibility rule, so a ground-only weapon such as Artillery never answers an Aircraft, and a ground unit never chases a flyer beyond its reach, so longer-ranged Tanks, Artillery and towers no longer destroy units that stand still. An enemy within reach is still chosen first; move orders, escorts and explicit attack orders are unchanged; mines and airstrikes record no attacker. Any new player order (`stop`, `move`, `attack-move`, `attack`, `escort`, `harvest`, `patrol`) clears the memory, so a unit told to stop or retreat does not turn back; a later hit starts a new memory. `observe` hides a remembered attacker's id while that attacker is not observable. The unit keeps its order and stops where the chase ends; returning to a post is not implemented. Only the unit that was hit reacts (no group alert), and a Medic that is hit also leaves its patients to answer. A Tank costs over three times as much as a Sentinel (300 against 90), takes three times as long to build, is slower, and fires a much heavier shot less often. Harvesters have no weapon. Turrets and Sniper Towers are placed near the headquarters, become active after construction, and fire at the nearest enemy in range without moving. Both use the `defense` behavior and differ only in content values (range, damage, reload) and presentation. Both players place buildings with the same `build` command; the computer's defensive building strategy is tracked in #58.
 
@@ -156,6 +245,8 @@ Naval Warfare (`mode: "naval"`) has its own menu entry and the fixed Tidal Reach
 
 `content/src/naval.ts` defines the mode's roster. Headquarters produce Harvesters and Sentinels, and Ports produce Gunboats, Sentinel Jet Skis and Warships. The two new hulls are Naval-only surface attackers: the Jet Ski is a fast light raider and the Warship a costly, slow heavy cannon ship with longer range. The Gunboat retains its ground/air targeting and reduced anti-air damage, giving it a distinct escort role. Construction supports Ports. Production validation, execution, construction readiness, and tunnel readiness enforce those rules as well as the interface. Existing Gunboat costs, spawning, combat, repairs, fog, and HQ abilities retain their existing contracts. Land supply crates are disabled in this mode because the home islands are separated. Naval results have their own heading and stay outside skirmish personal bests.
 
+Naval Ports also produce local Harvesters. Gunboats carry up to four Sentinels using the existing serializable passenger membership, with reachable coastal boarding and unloading. Landed infantry can secure island territory for Port construction without a land connection to headquarters. Completed Naval Ports receive local crystal deliveries, and the central island has symmetric contested deposits. These exceptions are confined to Naval Warfare; ordinary ground transport, construction and depot rules remain in other modes. See [Naval landings](naval-landings.md) for the player flow, loss rules and boundaries.
+
 `NavalOpponent` builds a home economy, searches the island's bank for a legal Port, gathers a mixed fleet, and replenishes losses. `navalRecruit` targets one Jet Ski, two Gunboats and one Warship, saving for a missing heavy hull while home income remains and buying an affordable hull once deposits are exhausted. Ship orders choose a coastal firing position for each hull's range. Normal uses two Harvesters and three-ship departures. Hard uses three Harvesters, four-ship departures and a larger fleet target. Both reuse the existing placement and ship-order helpers, observe their own fog, and submit ordinary validated commands. Port loss restarts the same construction plan using regular income.
 
 Snapshots retain the mode and map. Restore rejects a mismatched pair, forbidden entities/queues/orders, tunnels or a supply crate in a naval save. Legacy absent-mode snapshots still mean Skirmish. Restart repeats the selected mode and map, and returning to the menu resets its preview to the default battlefield. Submarines, sonar, sea mines and player-built bridges remain later coordinated extensions of #366.
@@ -241,7 +332,9 @@ The browser records every skirmish and Survival match it plays and offers it aga
 
 `Replayer` rebuilds the match with `createGame` and feeds the recorded commands back at the same ticks, running no opponent, so nothing is decided anew. It stops with a message instead of showing a different match when an order is refused, is out of sequence, a checkpoint hash differs, or the end differs from the record. The viewer runs the same `MatchLoop.tick` as live play, so the event feed, alerts and effects look the same; `view.replay` is set, `view.state` is the replay's own state and `view.paused` stays true, so every control that waits for an unpaused match refuses orders, and `issue` refuses them explicitly. The finished match is kept aside and shown again on "Back to results". Playback runs at 1x, 2x or 4x. A seek forward continues from the current tick and a seek backward starts again from tick 0, working a few milliseconds a frame without drawing, so a late seek costs the time to re-simulate the match; there are no stored snapshots. The replay shows Blue's view of the match, as the live match did.
 
-A recording is valid for the engine and content version that made it, like a snapshot. There is no replay file yet, and a match continued from a saved game has no recorded start, so it offers no replay.
+A recording is valid for the engine and content version that made it, like a snapshot. A match continued from a saved game has no recorded start, so it offers no replay.
+
+**Replay files (#740).** The result card's **Download replay** saves the recording as a `.bacreplay` JSON file (`apps/web/src/replay/replay-file.ts`): an envelope with a kind, a format number and the save slot's `rulesFingerprint`, around the unchanged `ReplayRecord`. **Open replay file** on the main menu reads one back into the same viewer. The file is an untrusted boundary, like the save slot: `parseReplayFile` refuses an oversized file before parsing (the menu also checks the file's size before reading it), malformed JSON, another kind or format, a build other than the one running (the record's `build` is the source revision, and `local` or `unknown` never match, because a replay is only guaranteed on the engine that made it), other rules, settings `createGame` would refuse, a match longer than `MAX_REPLAY_TICKS` (one hour, chosen from a measured 20-minute recording that takes about 12 s to play through without drawing, which a backward seek repeats), checkpoints that are not on checkpoint ticks in increasing order, more than `MAX_RECORDED_COMMANDS` commands, commands out of recording order, at or after the end tick, with a player other than 0 or 1, scheduled outside the engine's window (`MAX_COMMAND_LEAD` ticks after the recording tick), or with a shape `commandShapeOk` rejects. It does not judge what a command means against the match: `submitCommand` checks ownership, cost and fog when the replay plays, as it did live, and a refused order, a checkpoint or the end hash stops the replay with the existing message. Passing the parser therefore means well formed and compatible; only reaching the recorded end proves the file reproduces its match, and a hash detects divergence, not tampering. Only the current build can export a match within that limit, so the button is hidden for a `local` or `unknown` build. An opened file is labelled unverified until it reaches its recorded end hash. A replay opened from a file runs over the main menu's idle match (`ReplayPlayback.origin` is `"file"`), records nothing, saves nothing, never reaches the result card or personal bests, and its close button returns to the main menu.
 
 ### Replays and snapshots
 
@@ -360,6 +453,10 @@ Naval mode composes with Random map selection and the local Save/Continue slot. 
 
 A Sentinel can fill a friendly trench on its tile or an adjacent tile with the deterministic `fill-trench` command. Validation checks ownership, range and pending duplicates; execution rechecks before removing the trench and refunding half its cost. Infantry remain on the tile and no longer receive cover. The command shape is accepted by saved games, and older snapshots require no new state.
 
+Bulldozers can clear explored enemy trenches through the existing `clear-obstacle` command. They approach the same adjacent working range as for rocks and spend `OBSTACLE_CLEAR_TICKS` (60 ticks / three seconds) working. Each Bulldozer has its own progress, so multiple workers do not accelerate a breach. Completion removes the trench once, opens vehicle traversal and removes infantry cover without moving or damaging the occupants or refunding either player. Stop or a replacement order discards progress; a removed target ends the action. Friendly trenches retain the Sentinel fill action and refund. Copper Spring cliffs remain protected, while enemy trenches on that map can be cleared normally.
+
+The optional owner argument of `isClearableTile` adds explored enemy trenches to the existing rock query; command validation, the targeting preview and right-click input use that query. The existing clear order and progress fields provide snapshot/replay continuation without a new command or trench-health field. Both owners use the same rules; this does not add an autonomous trench-selection policy to the opponent.
+
 ## Infantry strongpoints (#632)
 
 Skirmish on Verdant Divide adds two half-turn-symmetric abandoned strongpoints at tiles (30,7) and (41,40), beside the flank crossings. A separate `GameState.garrisons` record stores each shell, nullable owner and contained Sentinel entities. Ordinary `Entity.owner` is unchanged. The trial values are three Sentinels and 600 shell health (`content/src/garrisons.ts`). The 3×3 footprint blocks walking and construction until collapse; it is unrelated to decorative scenery. Other maps and modes do not add strongpoints.
@@ -375,3 +472,35 @@ The shell is the only external damage recipient. Grenades, capped secondary weap
 The opponent's focused `garrisons.ts` policy uses its observation and ordinary validated commands: it may commit up to three nearby Sentinels while retaining a surface force, keeps their approach orders, evacuates a shell at one-third health and directs at most two nearby Tanks against an observed hostile shell. Capacity and shell health remain trial balance values; the feature diagnostics cover both desktop sizes and simulation interactions.
 
 The web renderer uses an original baked military pillbox with three fixed-anchor frames: intact, damaged at half shell health, and collapsed. The ruin is drawn under units and is traversable. The selection portrait uses the same artwork. `tools/render-studio/bake-strongpoint.mjs` rebuilds the sheet from procedural geometry with the same camera and lighting as the terrain props; no Three.js code enters the game runtime.
+
+### Freeze Shot
+
+The Cryo Trooper (#422) launches a manually targeted projectile at one visible enemy ground unit. A valid shot stops movement before launch. The five-second cooldown starts on launch. After eight simulation ticks, a still-eligible target stops acting for two seconds and then has three seconds of immunity. Freeze and Attack Dog pins respect both immunity windows. Freeze preserves orders, so they continue after thaw if still legal. The authoritative snapshot includes in-flight shots and freeze timers. The browser draws the projectile and a frost duration bar from observed state.
+
+## Personal bests
+
+`apps/web/src/records.ts` keeps two browser entries, both cleared by **Clear records**. `bac-records` is the bounded list of the newest 20 finished skirmishes. `bac-records-bests` (#779) keeps, per ruleset, the match count, the win count, the fastest victory and the victory with the fewest losses, so a best and "Matches played" outlive that list. The same tie-break rules apply as before: equal times rank fewer losses first, equal losses rank the faster victory first, and on a full tie the earlier match keeps the best. Only the 10 most recently played rulesets keep an entry, so storage stays bounded; the ids of up to 50 dropped rulesets are remembered. Totals that may miss matches are marked `partial`, and the result card then says they may not be all-time: a ruleset whose entry was dropped and is played again, storage from before #779 whose list was already full, or an unreadable entry. Seeding uses only the matches still listed, never invented counts, and a first remembered victory of a partial ruleset is not announced as a first best; beating its remembered best is congratulated as "New best among remembered matches", not as a personal best. Both entries are untrusted: invalid entries are skipped, and a write that storage refuses changes neither. Each finished match is recorded once per state object, so refreshing, inspecting or replaying the result card does not count it again, while Restart and Play again start a new match.
+
+## Repair Depot (#747)
+
+The Repair Depot is a 3×3 hangar (`FOOTPRINT` 1, large enough for the Artillery, the largest vehicle), built from the headquarters on connected territory, that ground vehicles drive into to be repaired. `enter-repair-depot` (`simulation/src/commands/repair-depot.ts`) accepts the player's own damaged Tanks, Attack Jeeps, Artillery, Flak Trucks, Harvesters, Bulldozers and empty Troop Transports (`canEnterRepairDepot`: the `vehicle` target class on the ground domain) and their own finished depot. Each vehicle walks to the depot's edge with `moveIntoArea`, like an Engineer's capture approach. The first to arrive leaves `state.entities` and becomes the depot's `repairBay`, keeping its id, owner and health, as a transport passenger does. Others wait beside it, keeping their order, and take their turn in entity order; while waiting they fight like Hold Position (`holdAndFire` in `systems/combat.ts`), firing at enemies in range without leaving their place.
+
+`resolveRepairDepots` (`simulation/src/systems/repair-depot.ts`), run right after `resolveRepairs`, restores `REPAIR_DEPOT.percent` of the vehicle's maximum health on ticks divisible by `REPAIR_DEPOT.intervalTicks`, for free. A whole vehicle drives out to the first free tile it can legally reach (`depotExitSlots`: a bounded flood fill from the depot's centre across the hangar floor and then by `walkable`, `canTraverseElevation` cardinal steps up to two rings out, nearest first from the door side), so it never comes out beyond a sealed ring or off a cliff, or stays inside until one clears. The rhythm comes from the tick count, so snapshots carry no extra repair state.
+
+The vehicle inside:
+
+- **Dies with the depot.** A destroyed depot loses it, and it counts as lost with no public event.
+- **Blocks a sale.** The depot cannot be sold until the vehicle drives out.
+- **Gets out before a capture.** `transferBuilding` lets it out, still its owner's, before the depot changes hands. When it cannot legally get out, the capture waits instead of destroying it: `transferBuilding` returns false and changes nothing, the Engineer waits beside the depot keeping its order, and `updateTerritory` leaves the depot's tile with its owner one step short of flipping, so the next update tries again while the challenger stays.
+- **Counts against the unit limit.**
+- **Is hidden from the enemy.** `observe` strips the `repairBay` from the enemy's view, so only the owner sees the progress bar and the description.
+- **Is checked on restore.** `restoreRepairBays` accepts only one idle vehicle that could have entered, of the depot's owner, with a unique id.
+
+The computer opponent (`computer-ai/src/repair-depot.ts`) uses the same commands at every difficulty.
+
+- **Building:** it builds one depot with its centre 5 to 7 tiles from its headquarters and its whole footprint on its own ground, on the side away from the enemy, once it fields two vehicles besides Harvesters.
+- **Sending vehicles:** it sends a vehicle below half health there only between fights:
+  - the vehicle has not been hit for 5 seconds,
+  - no enemy fighter is within 8 tiles,
+  - and `findHomeThreat` reports no threat to its base.
+- **Order:** the most damaged go first, at most two in or on their way.

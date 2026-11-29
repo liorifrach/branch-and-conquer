@@ -8,6 +8,12 @@ export {
 } from "./entities";
 export { distance, other } from "./geometry";
 export { submitCommand, validateCommand } from "./commands/validation";
+export {
+  computeLineDeploymentSlots,
+  LINE_GROUND_GAP,
+  type LineSlotAssignment,
+  type LineSlotStatus,
+} from "./commands/line-deployment";
 export { availableCredits, commandCost } from "./commands/available-credits";
 export { sellCheck, sellRefund, sellSummary } from "./commands/sell";
 export type { SellSummary } from "./commands/sell";
@@ -26,6 +32,12 @@ export {
   countCableCarPassengers,
 } from "./systems/cable-car";
 export { countTransportPassengers } from "./systems/passengers";
+export {
+  canEnterRepairDepot,
+  countRepairDepotOccupants,
+  repairDepotAmount,
+  repairDepotOf,
+} from "./systems/repair-depot";
 export { autoTargetable, orderTargetCheck } from "./target-rules";
 export { survivedAllWaves } from "./systems/survival";
 export {
@@ -196,6 +208,7 @@ export {
 } from "./systems/movement";
 export { isSetUp } from "./systems/combat";
 export { FLYER_SPACING } from "./systems/flight";
+export { canUnload } from "./systems/passengers";
 export {
   garrisonAt,
   garrisonOf,

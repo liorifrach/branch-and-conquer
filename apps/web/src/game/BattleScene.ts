@@ -28,9 +28,11 @@ import { preloadSurface } from "../art/battlefield-surface";
 import { preloadSheets } from "../art/units3d";
 import { preloadStrongpoint } from "../art/strongpoint";
 import { resetDiagnostics } from "../diagnostics";
+import { crashGuard } from "../crash/crash-guard";
+import { resetPanelScroll } from "../ui/panel-scroll";
 import { BUILD_INFO } from "../build-info";
 import { ReplayPlayback } from "../replay/playback";
-import { matchRecorder } from "../replay/record";
+import { matchRecorder, type ReplayRecord } from "../replay/record";
 import { WORLD_TO_SCREEN } from "../rendering/metrics";
 import type { BattlefieldId, Point } from "@bac/shared";
 export class BattleScene extends Phaser.Scene {
@@ -92,6 +94,24 @@ export class BattleScene extends Phaser.Scene {
     view.paused = true;
     this.enterOrLeaveReplay(
       "Replay: watch the match again; orders are disabled.",
+    );
+    return true;
+  }
+  /**
+   * Opens a replay read from a file (#740) over the main menu. `record` must
+   * already have passed `parseReplayFile`. Nothing is recorded, saved or
+   * counted toward personal bests: the viewer is the same one as above, and
+   * closing it returns to the main menu.
+   */
+  startFileReplay(record: ReplayRecord): boolean {
+    if (view.replay || view.started) return false;
+    const playback = new ReplayPlayback(record, view.state, "file");
+    view.replay = playback;
+    view.state = playback.state;
+    view.started = true;
+    view.paused = true;
+    this.enterOrLeaveReplay(
+      "Replay file, unverified until its end: orders are disabled.",
     );
     return true;
   }
@@ -230,6 +250,9 @@ export class BattleScene extends Phaser.Scene {
     }
     view.started = true;
     view.paused = false;
+    // Here, not in reset(): keyboard focus can still scroll the panel behind
+    // the main menu after the menu has reset the match.
+    resetPanelScroll();
     // The tutorial's start is scripted, so only real matches can be replayed.
     // A laboratory fight is replayed by Rerun from its setup instead.
     matchRecorder.begin(
@@ -280,6 +303,7 @@ export class BattleScene extends Phaser.Scene {
     view.started = true;
     view.paused = true;
     view.resumedFromSave = true;
+    resetPanelScroll();
     view.message = "Saved match loaded. Press Space to resume.";
     sound("order");
   }
@@ -330,7 +354,30 @@ export class BattleScene extends Phaser.Scene {
     this.battlefieldRenderer.reset();
     this.cameraController.reset();
   }
-  update(_time: number, delta: number): void {
+  /**
+   * Phaser requests its next frame only after this one returns, so an error
+   * escaping here would stop the game for good on a still picture (#793).
+   * Record it instead and hold the match still; the crash dialog takes over.
+   */
+  update(time: number, delta: number): void {
+    if (crashGuard.crashed) return;
+    try {
+      if (this.failNextFrame) {
+        this.failNextFrame = false;
+        throw new Error("Test crash requested by a browser test");
+      }
+      this.updateFrame(time, delta);
+    } catch (error) {
+      crashGuard.record(error, "match loop", view.state.tick);
+      console.error("[crash] The match stopped:", error);
+    }
+  }
+  /** Development test hook: the next frame throws, as a real defect would. */
+  crashNextFrame(): void {
+    this.failNextFrame = true;
+  }
+  private failNextFrame = false;
+  private updateFrame(_time: number, delta: number): void {
     this.audio.update({
       started: view.started,
       paused: view.paused,
