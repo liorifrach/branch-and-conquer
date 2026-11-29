@@ -1156,3 +1156,61 @@
     transition: none;
   }
 }
+
+/* Phone mode in the card header, beside the brand: above the fold on short
+   screens, where the setup controls below it are not. */
+.start-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+}
+.phone-mode-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Short screens (a phone on its side): the card scrolls inside the overlay, so
+   keep Start in reach instead of far below the fold.
+   - A sticky block cannot leave its containing block, and a tall header could
+     push Start past the overlay's edge. So at these heights the card is one
+     flex column and the grid and setup column join it (display: contents):
+     the card, which spans the whole scroll height, is Start's containing
+     block and Start can stick to the overlay's bottom edge from the first
+     screen, over the header if need be.
+   - The setup (mode, difficulty) comes before the map preview, and the Start
+     block is last: a sticky bottom block only stays in view when its natural
+     place is at the end of the scrolling content.
+   - overflow: clip keeps the card's clipping without making it a scroll
+     container, which would stop Start sticking to the overlay. */
+@media (max-height: 480px) {
+  #start-screen .start-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow: clip;
+  }
+  #start-screen .start-card .start-columns,
+  #start-screen .start-setup-col {
+    display: contents;
+  }
+  #start-screen .start-header {
+    order: -2;
+  }
+  #start-screen .start-setup-col > * {
+    order: -1;
+  }
+  #start-screen .start-setup-col > .start-cta-block {
+    order: 1;
+  }
+  #start-screen .start-cta-block {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding-top: 3px;
+    background: #131712;
+    border-top: 1px solid var(--border-subtle);
+  }
+}

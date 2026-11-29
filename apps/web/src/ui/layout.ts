@@ -92,6 +92,7 @@ export function mountLayout(root: HTMLElement): void {
       </section>
     </section>
     <aside class="sidebar" aria-label="Command panel">
+      <button id="sheet-handle" class="small-button sheet-handle" type="button" aria-expanded="false">Command panel <span class="sheet-chevron" aria-hidden="true">▲</span></button>
       <div class="sidebar-header"><span class="eyebrow">BLUE COMMAND</span>${enemyHqStatusMarkup()}</div>
       <section class="selection-panel">
         <section id="tunnel-panel" aria-label="Tunnel routes and underground troops" hidden></section>

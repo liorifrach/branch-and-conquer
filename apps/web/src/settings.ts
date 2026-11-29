@@ -22,6 +22,8 @@ export interface Settings {
   teamMarkers: boolean;
   /** Whether the game draws attack range rings (#181). */
   showAttackRangeRings: boolean;
+  /** Touch controls on the battlefield; off keeps mouse and keyboard play unchanged. */
+  phoneMode: boolean;
 }
 
 export type VolumeSetting =
@@ -61,6 +63,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   showControlHints: true,
   teamMarkers: false,
   showAttackRangeRings: true,
+  phoneMode: false,
 };
 
 export const SETTINGS_KEY = "bac-settings";
@@ -106,6 +109,7 @@ export function parseSettings(
     typeof value.showAttackRangeRings === "boolean"
       ? value.showAttackRangeRings
       : DEFAULT_SETTINGS.showAttackRangeRings;
+  const phoneMode = value.phoneMode === true;
   return {
     sound,
     volume: percent("volume"),
@@ -118,6 +122,7 @@ export function parseSettings(
     showControlHints,
     teamMarkers,
     showAttackRangeRings,
+    phoneMode,
   };
 }
 

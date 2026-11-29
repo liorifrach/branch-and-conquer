@@ -16,3 +16,6 @@
 @import "./styles/tunnels.css";
 @import "./styles/ambush.css";
 @import "./styles/replay.css";
+@import "./styles/phone-mode.css";
+@import "./styles/topbar-fit.css";
+@import "./styles/phone-mode-portrait.css";

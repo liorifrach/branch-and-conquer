@@ -10,6 +10,7 @@ import { view } from "../game/session";
 import { $ } from "./dom";
 import { bindFullscreen, fullscreenButton } from "./fullscreen";
 import { closeDialogsOnEscape, openPausingDialog } from "./settings-dialog";
+import { onSettingsChange, updateSettings } from "../settings";
 import { bindAlmanac } from "./almanac";
 import { bindLaboratory } from "./laboratory";
 import { startScreenBrand } from "./brand-logo";
@@ -51,7 +52,16 @@ export function mainMenu(): string {
   return `<div id="start-screen" class="screen-overlay">
     <section class="start-card start-card-wide" aria-labelledby="start-title">
       <header class="start-header">
-        ${startScreenBrand()}
+        <div class="start-brand-row">
+          ${startScreenBrand()}
+          <div id="phone-mode-control" class="phone-mode-control">
+            <span id="phone-mode-label" class="setup-label" title="Touch controls: tap to select and order, drag to pan, pinch to zoom.">Phone mode</span>
+            <div class="setting-choices" role="group" aria-labelledby="phone-mode-label">
+              <button id="phone-mode-off" type="button" class="difficulty-choice" aria-pressed="true">Off</button>
+              <button id="phone-mode-on" type="button" class="difficulty-choice" aria-pressed="false">On</button>
+            </div>
+          </div>
+        </div>
         <div class="start-heading-row">
           <h2 id="start-title">Take the field.</h2>
           <p class="start-intro">Choose your mode, battlefield, and difficulty — then take command.</p>
@@ -270,6 +280,19 @@ export function bindMainMenu(battle: BattleScene): void {
   });
 
   bindFullscreen();
+  // The same saved setting as the Settings dialog's Phone mode checkbox.
+  const phoneModeOff = $("phone-mode-off");
+  const phoneModeOn = $("phone-mode-on");
+  phoneModeOff.addEventListener("click", () =>
+    updateSettings({ phoneMode: false }),
+  );
+  phoneModeOn.addEventListener("click", () =>
+    updateSettings({ phoneMode: true }),
+  );
+  onSettingsChange(({ phoneMode }) => {
+    phoneModeOff.setAttribute("aria-pressed", String(!phoneMode));
+    phoneModeOn.setAttribute("aria-pressed", String(phoneMode));
+  });
   $("menu-settings").addEventListener("click", () =>
     openPausingDialog("settings-dialog"),
   );

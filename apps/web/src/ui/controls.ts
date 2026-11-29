@@ -43,6 +43,9 @@ import { bindReplay } from "./replay-bar";
 import { bindMainMenu, returnToMenu } from "./main-menu";
 import { bindFieldManual } from "./help-dialog";
 import { bindSettings } from "./settings-dialog";
+import { bindPhoneModeUi } from "./phone-mode-ui";
+import { bindSidebarSheet } from "./sidebar-sheet";
+import { bindTopbarHeight } from "./topbar-height";
 import { bindControlHint } from "./control-hint";
 import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
@@ -74,6 +77,9 @@ export function bindControls(battle: BattleScene): void {
     downloadDiagnostics(view.state),
   );
   bindSettings();
+  bindPhoneModeUi();
+  bindSidebarSheet();
+  bindTopbarHeight();
   bindFieldManual();
   bindControlHint();
   bindMainMenu(battle);
