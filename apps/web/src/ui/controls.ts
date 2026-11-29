@@ -59,6 +59,7 @@ import {
 import { selectArmyShortcutAllowed } from "../input/action-shortcuts";
 import { bindTunnelControls } from "./tunnel-panel";
 import { bindEventFeed } from "./event-feed-panel";
+import { markBattlefieldPress } from "../input/battlefield-press";
 import {
   bindRestartConfirmation,
   bindRestartLava,
@@ -71,6 +72,7 @@ import { playRestartNuke } from "./restart-nuke";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
   trackPointerActivation(document);
+  markBattlefieldPress(document.querySelector<HTMLElement>(".battlefield")!);
   // Buttons clicked mid-match, right before Space is pressed to pause: the
   // command panel (#483), and the top bar, the battlefield's Headquarters
   // button and the status bar (#563). Dialogs are excluded: a button inside
