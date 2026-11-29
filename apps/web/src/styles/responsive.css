@@ -14,7 +14,7 @@
     padding: 10px;
   }
   .sidebar .selection-panel:not(.is-empty) {
-    min-height: 112px;
+    min-height: 180px;
   }
   .selection-hero {
     grid-template-columns: 84px minmax(0, 1fr);
