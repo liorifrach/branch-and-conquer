@@ -165,6 +165,8 @@ test("the announcer speaks the player's own events through SpeechSynthesis", asy
 
   // Construction complete: a Turret placed with a native click.
   await selectHeadquarters(page);
+  // Buildings have their own command tab (main's command panel).
+  await page.locator("#production-group-toggle-buildings").click();
   await page.getByRole("button", { name: /Build Turret/ }).click();
   const site = await tilePoint(page, 13, 37);
   await page.mouse.click(site.x, site.y);
@@ -263,6 +265,7 @@ test("speech stops on pause, restart and the main menu, and follows Sound and th
   const cancels = (await speech(page)).cancels;
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.getByRole("button", { name: "Main menu", exact: true }).click();
+  await page.locator("#leave-match-confirm").click();
   await expect(page.locator("#start-screen")).toBeVisible();
   await expect
     .poll(async () => (await speech(page)).cancels, fast)

@@ -312,31 +312,31 @@ describe("Our base is under attack!", () => {
     expect(lines()).toContain("base-under-attack");
   });
 
-  it.each([
-    [0, "is not cued for the player's own storm"],
-    [1, "is cued for the enemy's storm"],
-  ] as const)("beside the player's building, owner %i: %s", (owner) => {
-    const state = quiet();
-    const { lines, tick } = harness(state);
-    const turret = add(state, "turret", 0, 15, 12);
-    turret.construction = 0;
-    const beacon = add(state, "storm-beacon", owner, owner ? 50 : 20, 20);
-    beacon.construction = 0;
-    beacon.charge = 0;
-    expect(
-      submitCommand(state, {
-        type: "storm-strike",
-        playerId: owner,
-        tick: state.tick,
-        beaconId: beacon.id,
-        tileX: 16, // one tile beside the Turret, inside the storm square
-        tileY: 12,
-      }),
-    ).toEqual({ ok: true });
-    tick(200);
-    expect(turret.health).toBeLessThan(turret.maxHealth);
-    expect(lines().includes("base-under-attack")).toBe(owner === 1);
-  });
+  it.each([0, 1] as const)(
+    "a storm called by player %i beside the player's building is announced only for the enemy",
+    (owner) => {
+      const state = quiet();
+      const { lines, tick } = harness(state);
+      const turret = add(state, "turret", 0, 15, 12);
+      turret.construction = 0;
+      const beacon = add(state, "storm-beacon", owner, owner ? 50 : 20, 20);
+      beacon.construction = 0;
+      beacon.charge = 0;
+      expect(
+        submitCommand(state, {
+          type: "storm-strike",
+          playerId: owner,
+          tick: state.tick,
+          beaconId: beacon.id,
+          tileX: 16, // one tile beside the Turret, inside the storm square
+          tileY: 12,
+        }),
+      ).toEqual({ ok: true });
+      tick(200);
+      expect(turret.health).toBeLessThan(turret.maxHealth);
+      expect(lines().includes("base-under-attack")).toBe(owner === 1);
+    },
+  );
 
   it("is not cued after the match has ended", () => {
     const cues = new VoiceCues();
