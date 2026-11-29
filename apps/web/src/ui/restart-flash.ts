@@ -32,6 +32,11 @@ export function isRestartFlashPending(): boolean {
   return pending !== null;
 }
 
+/** Keeps MatchPanel from showing the pause banner while the effect runs (#717). */
+export function restartBannerSuppressed(): boolean {
+  return pending !== null;
+}
+
 function cancelOverlayAnimations(overlay: HTMLElement): void {
   for (const animation of overlay.getAnimations()) animation.cancel();
 }

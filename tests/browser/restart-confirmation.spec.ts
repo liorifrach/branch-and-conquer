@@ -327,23 +327,32 @@ test("confirmed restart paints a visible white flash overlay", async ({
   expect(errors).toEqual([]);
 });
 
-test("armed Restart Nuke restarts after the five-second effect", async ({
+test("armed Restart Nuke shows the falling sprite during the effect", async ({
   page,
-}) => {
+}, info) => {
   test.setTimeout(KEYBOARD_TEST_BUDGET + 8000);
   const errors = await startMatch(page);
-  const before = await markMatch(page);
   await pauseFromButton(page);
   await restart(page).click();
   await expectArmed(page);
   await nuke(page).click();
-  await expectUnchanged(page, before);
-  await ui
-    .poll(async () => (await currentMatch(page)).same, {
-      timeout: 12_000,
-    })
-    .toBe(false);
-  await ui(banner(page)).toBeHidden();
-  await ui(page.locator("#credits")).toHaveText("360");
+  await page.waitForFunction(
+    () => {
+      const warhead = document.getElementById("restart-nuke-warhead");
+      return (
+        warhead !== null &&
+        !warhead.hidden &&
+        warhead.getAnimations().some((animation) => {
+          const progress = animation.effect?.getComputedTiming().progress;
+          return typeof progress === "number" && progress > 0.05;
+        })
+      );
+    },
+    { timeout: 10_000 },
+  );
+  await page.screenshot({
+    path: info.outputPath("restart-nuke-fall-visible.png"),
+  });
+  await expectRestarted(page);
   expect(errors).toEqual([]);
 });

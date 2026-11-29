@@ -66,7 +66,7 @@ const SOUNDS = {
   shot: { category: "combat", tones: [tone(180, 0.045, "triangle", 0.025)] },
   "heavy-shot": { category: "combat", tones: [tone(95, 0.12, "triangle")] },
   destroyed: { category: "combat", tones: [tone(75, 0.18, "triangle")] },
-  // Pause-menu restart effects (#714): low burst, then a lingering ear-ring.
+  // Pause-menu restart flash (#714): low burst, then a lingering ear-ring.
   "restart-blast": {
     category: "interface",
     tones: [

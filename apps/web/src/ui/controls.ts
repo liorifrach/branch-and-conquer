@@ -44,6 +44,7 @@ import { bindMainMenu, returnToMenu } from "./main-menu";
 import { bindFieldManual } from "./help-dialog";
 import { bindSettings } from "./settings-dialog";
 import { bindControlHint } from "./control-hint";
+import { bindNextStepsPanel } from "./next-steps-panel";
 import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
 import { bindStormButton } from "./storm-status";
@@ -82,6 +83,7 @@ export function bindControls(battle: BattleScene): void {
   bindSettings();
   bindFieldManual();
   bindControlHint();
+  bindNextStepsPanel();
   bindMainMenu(battle);
   bindIdleHarvestersButton(() => battle.camera);
   bindEventFeed(() => battle.camera);
@@ -92,15 +94,12 @@ export function bindControls(battle: BattleScene): void {
     $("result-screen").hidden = true;
     battle.restart();
   });
-  const hidePauseBanner = () => {
-    $("paused-banner").hidden = true;
-  };
   bindRestartConfirmation(() => {
-    hidePauseBanner();
+    $("paused-banner").hidden = true;
     playRestartFlash(() => battle.restart());
   });
   bindRestartNuke(() => {
-    hidePauseBanner();
+    $("paused-banner").hidden = true;
     playRestartNuke(() => battle.restart());
   });
   $("pause").addEventListener("click", togglePause);
