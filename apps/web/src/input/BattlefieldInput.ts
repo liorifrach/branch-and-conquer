@@ -832,7 +832,7 @@ export class BattlefieldInput {
         bulldozers.length &&
         !view.attackMode &&
         !p.event.shiftKey &&
-        isClearableTile(observed(), tileX, tileY, 0)
+        isClearableTile(view.state, tileX, tileY, 0)
       ) {
         issue({
           type: "clear-obstacle",

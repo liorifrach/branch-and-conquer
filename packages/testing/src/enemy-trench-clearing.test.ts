@@ -8,6 +8,7 @@ import {
   isEntrenched,
   observe,
   restore,
+  scanActive,
   serialize,
   spawnEntity,
   step,
@@ -48,6 +49,43 @@ function setup(
 }
 
 describe("Bulldozer enemy-trench clearing", () => {
+  it.each([0, 1] as const)(
+    "keeps scan-only trenches ineligible until normally explored for player %i",
+    (owner) => {
+      const { state, dozer, clear } = setup(owner);
+      dozer.x = 13_500;
+      dozer.y = 20_500;
+      state.explored[owner].fill(0);
+      state.players[owner].credits = 1000;
+      const hq = state.entities.find(
+        (entity) => entity.kind === "headquarters" && entity.owner === owner,
+      )!;
+      expect(
+        submitCommand(state, {
+          type: "scan",
+          playerId: owner,
+          tick: state.tick,
+          headquartersId: hq.id,
+        }),
+      ).toEqual({ ok: true });
+      step(state);
+      expect(scanActive(state, owner)).toBe(true);
+      expect(state.explored[owner][13 * state.map.width + 13]).toBe(0);
+      expect(observe(state, owner).trenches).toHaveLength(1);
+      expect(isClearableTile(state, 13, 13, owner)).toBe(false);
+      expect(clear().ok).toBe(false);
+      // Natural vision, while the same scan is active, makes this eligible.
+      dozer.y = 14_500;
+      step(state);
+      expect(scanActive(state, owner)).toBe(true);
+      expect(state.explored[owner][13 * state.map.width + 13]).toBe(1);
+      expect(isClearableTile(state, 13, 13, owner)).toBe(true);
+      expect(clear()).toEqual({ ok: true });
+      advance(state, OBSTACLE_CLEAR_TICKS);
+      expect(state.trenches).toEqual([]);
+    },
+  );
+
   it.each([0, 1] as const)(
     "opens the vehicle route after a full clearing action for player %i without a refund",
     (owner) => {
