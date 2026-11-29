@@ -13,7 +13,11 @@ import { closeDialogsOnEscape, openPausingDialog } from "./settings-dialog";
 import { bindAlmanac } from "./almanac";
 import { bindLaboratory } from "./laboratory";
 import { startScreenBrand } from "./brand-logo";
-import { skirmishOpenings, chosenOpening } from "./skirmish-openings";
+import {
+  bindSkirmishOpenings,
+  chosenOpening,
+  skirmishOpenings,
+} from "./skirmish-openings";
 import { bindSavedGame, refreshContinue } from "./saved-game-ui";
 import {
   bindReplayFile,
@@ -139,9 +143,7 @@ export function bindMainMenu(battle: BattleScene): void {
   const selectedMapCard = $("selected-map-card");
   const difficultySection = $("difficulty-section");
   const difficultyHint = $("difficulty-hint");
-  document
-    .querySelector(".skirmish-openings")!
-    .addEventListener("keydown", (event) => event.stopPropagation());
+  bindSkirmishOpenings();
   const difficultyButtons = document.querySelectorAll<HTMLButtonElement>(
     "button[data-difficulty]",
   );

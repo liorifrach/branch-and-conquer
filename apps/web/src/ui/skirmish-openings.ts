@@ -5,20 +5,64 @@ import {
   OPENING_BUDGET,
   openingCredits,
 } from "@bac/content";
+import { $ } from "./dom";
+
+const TRADEOFFS: Record<OpeningKind, string> = {
+  standard: "Balanced force",
+  economy: "Extra Harvester",
+  "armored-defense": "Start with a Tank",
+};
+
+function openingRoster(kind: OpeningKind): string {
+  const { units } = OPENINGS[kind];
+  return [...new Set(units)]
+    .map((unit) => {
+      const count = units.filter((entry) => entry === unit).length;
+      return `${count} ${DEFINITIONS[unit].name}${count === 1 ? "" : "s"}`;
+    })
+    .join(" · ");
+}
+
+function creditsRemaining(kind: OpeningKind): string {
+  return `${openingCredits(kind)} credits left`;
+}
 
 /** Native radios keep the choice usable with Tab, arrows and screen readers. */
 export function skirmishOpenings(): string {
-  const cards = OPENING_KINDS.map((kind) => {
-    const opening = OPENINGS[kind];
-    const roster = [...new Set(opening.units)]
-      .map((unit) => {
-        const count = opening.units.filter((entry) => entry === unit).length;
-        return `${count} ${DEFINITIONS[unit].name}${count === 1 ? "" : "s"}`;
-      })
-      .join(" · ");
-    return `<label class="opening-card"><input type="radio" name="skirmish-opening" value="${kind}"${kind === "standard" ? " checked" : ""}><span class="opening-details"><strong>${opening.name}</strong><span>${roster}</span><b>◆ ${openingCredits(kind)} credits left</b><span class="opening-description">${opening.description}</span></span></label>`;
-  }).join("");
-  return `<fieldset class="skirmish-openings"><legend>Skirmish opening <span>◆ ${OPENING_BUDGET} per army</span></legend><div class="opening-cards">${cards}</div><p>Both armies use this opening. Survival and Tutorial have their own starts.</p></fieldset>`;
+  const cards = OPENING_KINDS.map(
+    (kind) => `<label class="opening-card">
+      <input type="radio" name="skirmish-opening" value="${kind}"${kind === "standard" ? " checked" : ""}>
+      <span class="opening-card-copy">
+        <strong>${OPENINGS[kind].name}</strong>
+        <span>${TRADEOFFS[kind]}</span>
+        <span class="opening-check" aria-hidden="true">✓</span>
+      </span>
+    </label>`,
+  ).join("");
+  return `<fieldset id="skirmish-openings" class="skirmish-openings">
+    <legend>Skirmish opening <span>◆ ${OPENING_BUDGET} per army</span></legend>
+    <div class="opening-cards">${cards}</div>
+    <div class="opening-summary" aria-live="polite" aria-atomic="true">
+      <strong id="opening-summary-name">${OPENINGS.standard.name}</strong>
+      <span id="opening-summary-roster">${openingRoster("standard")}</span>
+      <b id="opening-summary-credits">${creditsRemaining("standard")}</b>
+    </div>
+    <p>Both armies use this opening. Survival and Tutorial have their own starts.</p>
+  </fieldset>`;
+}
+
+export function bindSkirmishOpenings(): void {
+  const fieldset = $("skirmish-openings");
+  const name = $("opening-summary-name");
+  const roster = $("opening-summary-roster");
+  const credits = $("opening-summary-credits");
+  fieldset.addEventListener("keydown", (event) => event.stopPropagation());
+  fieldset.addEventListener("change", () => {
+    const kind = chosenOpening();
+    name.textContent = OPENINGS[kind].name;
+    roster.textContent = openingRoster(kind);
+    credits.textContent = creditsRemaining(kind);
+  });
 }
 
 export function chosenOpening(): OpeningKind {
