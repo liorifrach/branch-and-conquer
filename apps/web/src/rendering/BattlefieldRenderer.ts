@@ -1,3 +1,5 @@
+import { freezeAimRing } from "../input/freeze-shot";
+import { drawFreezeEffects } from "./freeze-effects";
 import { drawLingeringFlames } from "./flame-effects";
 import { ownSelection } from "../input/own-selection";
 import { GarrisonRenderer } from "./garrisons";
@@ -205,7 +207,7 @@ export class BattlefieldRenderer {
     if (targetingClearObstacle()) {
       const hover = hoveredClearTile();
       if (hover) {
-        const valid = isClearableTile(state, hover.tileX, hover.tileY);
+        const valid = isClearableTile(view.state, hover.tileX, hover.tileY, 0);
         const px = hover.tileX * TILE_PIXELS;
         const py = hover.tileY * TILE_PIXELS;
         g.fillStyle(valid ? 0x82e09b : 0xf0786c, 0.25);
@@ -324,6 +326,16 @@ export class BattlefieldRenderer {
       1 / this.scene.cameras.main.zoom,
     );
     this.effects.render(state, g, interpolation);
+    drawFreezeEffects(state, previousPositions, interpolation, g);
+    const freezeRing = freezeAimRing(state.entities);
+    if (freezeRing) {
+      g.lineStyle(2, 0x80eaff, 0.85);
+      g.strokeCircle(
+        freezeRing.x * scale,
+        freezeRing.y * scale,
+        freezeRing.range * scale,
+      );
+    }
     drawLingeringFlames(state, previousPositions, interpolation, g);
     this.deliveries.render(state, g, interpolation);
     drawAirstrikes(g, state, interpolation);

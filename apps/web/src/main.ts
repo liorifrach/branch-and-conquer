@@ -28,6 +28,11 @@ import { handlePatrolClick } from "./input/patrol";
 import { observed, view } from "./game/session";
 import { $ } from "./ui/dom";
 import { initSettings } from "./settings";
+import { installGlobalCrashHandlers } from "./crash/crash-guard";
+import { bindSidebarResize } from "./ui/sidebar-resize";
+installGlobalCrashHandlers(window, () =>
+  view.started ? view.state.tick : null,
+);
 initSettings();
 mountLayout(document.querySelector<HTMLDivElement>("#app")!);
 const game = startRenderer($("game"));
@@ -40,6 +45,12 @@ if (game) {
   });
   $("game").querySelector("canvas")?.setAttribute("aria-label", "Battlefield");
   bindControls(battle);
+  // Follow a resized Command panel at once; Phaser otherwise only notices a
+  // parent size change on its periodic check (#188).
+  bindSidebarResize(() => {
+    game.scale.getParentBounds();
+    game.scale.refresh();
+  });
   const panel = new CommandPanel(battle, () => battle.camera);
   const markerControls = new TacticalMarkerControls(() => battle.camera);
   const tutorialCard = new TutorialCard(battle, () => returnToMenu(battle));
