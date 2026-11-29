@@ -41,6 +41,18 @@ Snapshots include paths, queues, cooldowns, and pending commands. Replay compati
 
 The browser keeps one local save slot (#147, `apps/web/src/saved-game.ts`, `bac-saved-game` in `localStorage`). "Save and leave" in the pause banner stores a skirmish or Survival match and returns to the main menu; Continue on the main menu resumes it paused, with selection, control groups, camera and settings-driven view state reset as in any new match. The slot is an untrusted boundary, so nothing replaces the live match until `parseSavedGame` accepts it: size limit, envelope shape and format, a rules fingerprint (a hash of the unit and building definitions, the damage table, every battlefield and the save format), the engine's `restore`, numeric bounds and unique ids, the battlefield compared with a freshly built one (edited terrain is refused; the only allowed difference is an obstacle a Bulldozer has cleared), a still-running match, and one trial step on a copy. A refused slot keeps the title screen and the stored text, and shows the reason. A failed write keeps the previous slot, because the browser leaves the old value when `setItem` throws. A tutorial run is not saveable: its director lives outside `GameState`. The opponents keep no state of their own, so they resume from the snapshot. A match continued from the slot clears it when it ends, so Continue never replays a finished match. The main menu's Manage saves picker deletes one slot (#721) through `deleteSavedGame`, which removes it only while it still holds the text the player confirmed: a slot that changed meanwhile is asked about again, and a storage failure removes nothing. Other slots, settings and personal bests use other keys and are untouched. The fingerprint covers game data only: a code change that alters behavior without changing that data does not invalidate old saves, so a continued match can then differ from the one that was saved.
 
+### Ground transport exits (#735)
+
+Ground transport unloading uses a bounded flood of the existing two-tile
+neighborhood, following walkable cardinal connections and the ordinary
+elevation/ramp rule. Exit candidates keep their existing ring order; passenger
+order and free-space checks are unchanged. A nearby tile behind a cliff or a
+disconnected obstacle is not an exit. Blocked passengers remain aboard; wreck
+survivors use the same legal exits and trapped passengers count as losses.
+Gunboats retain their separate coastal water-to-shore landing rules.
+This intentionally changes ground unloading outcomes from earlier builds;
+same-version snapshots and replays remain deterministic.
+
 ### Automatic recovery (#742)
 
 `recovery/checkpoint.ts` keeps one `bac-recovery` entry separate from both
