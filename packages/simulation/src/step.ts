@@ -1,3 +1,5 @@
+import { resolveFreezeShots } from "./systems/freeze-shot";
+import { isFrozen } from "./systems/pin";
 import type { DamageObserver } from "./entities";
 import type { GameState } from "@bac/shared";
 import { TERRITORY, type TerritoryRules } from "@bac/content";
@@ -8,6 +10,7 @@ import { fireGarrisons } from "./garrisons/combat";
 import { isProducer } from "./commands/producers";
 import { resolveFortification } from "./systems/fortification";
 import { resolveAmbushes } from "./systems/ambush";
+import { crushPositions, resolveCrushing } from "./systems/crushing";
 import { production } from "./systems/production";
 import { updateUnit } from "./systems/units";
 import { resolveOutcome } from "./systems/outcome";
@@ -20,6 +23,7 @@ import { separateFlyers } from "./systems/flight";
 import { resolveDrones } from "./systems/drones";
 import { resolveRecons } from "./systems/recon";
 import { resolveRepairs } from "./buildings/repair";
+import { resolveRepairStations } from "./systems/repair-stations";
 import { maintainTunnels, updateTunnelUnit } from "./tunnels/transit";
 import { resolveSupplyDrops } from "./systems/supply-drops";
 import { revealVision } from "./systems/vision";
@@ -50,6 +54,7 @@ export function step(
   // A Smoke Screen whose cooldown has ended leaves the list before this
   // tick's commands, so its side may lay the next one now (#630).
   updateSmokeScreens(state);
+  resolveFreezeShots(state);
   for (const command of ready) applyCommand(state, command);
   resolveFortification(state);
   if (state.tunnels.length) maintainTunnels(state, true);
@@ -62,11 +67,13 @@ export function step(
   resolveRecons(state);
   resolveAmbushes(state);
   const passages = passageActions(state);
+  const positionsBeforeMovement = crushPositions(state);
   for (const entity of state.entities)
     if (
       entity.kind !== "headquarters" &&
       entity.kind !== "tunnel-entrance" &&
-      entity.health > 0
+      entity.health > 0 &&
+      !isFrozen(state, entity)
     ) {
       if (entity.tunnel || entity.order.type === "enter-tunnel")
         updateTunnelUnit(state, entity, observer);
@@ -76,10 +83,13 @@ export function step(
         else updateUnit(state, entity, observer, territory);
       }
     }
+  resolveCrushing(state, positionsBeforeMovement, observer);
   // After every unit has moved: helicopters keep their distance (#328).
   separateFlyers(state);
   fireGarrisons(state, observer);
   resolveRepairs(state);
+  // Ports repair nearby friendly ships after this tick's fire (#743).
+  resolveRepairStations(state);
   resolveMines(state, observer);
   resolveAirstrikes(state, observer);
   resolveStorms(state, observer);

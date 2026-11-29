@@ -1,4 +1,8 @@
-import { replaceSaveDialog, saveSlotsDialog } from "./saved-game-ui";
+import {
+  deleteSaveDialog,
+  replaceSaveDialog,
+  saveSlotsDialog,
+} from "./saved-game-ui";
 import { ambushButtons } from "./ambush-panel";
 import { helpDialog } from "./help-dialog";
 import { MINE_COST, TRENCH_COST } from "@bac/content";
@@ -12,7 +16,7 @@ import { returnCargoButton } from "./return-cargo-button";
 import { rearmButton } from "./rearm-button";
 import { unloadButton } from "./unload-button";
 import { clearObstacleButton } from "./clear-obstacle-button";
-import { mainMenu } from "./main-menu";
+import { leaveMatchConfirmationDialog, mainMenu } from "./main-menu";
 import { resultScreen } from "./result-screen";
 import { replayBar } from "./replay-bar";
 import { fullscreenButton } from "./fullscreen";
@@ -32,8 +36,10 @@ import { tunnelMarkup } from "./tunnel-panel";
 import { eventFeedSection } from "./event-feed-panel";
 import { survivalHud } from "./survival";
 import { tutorialCard } from "./tutorial-card";
+import { nextStepsPanel } from "./next-steps-panel";
 import { topbarBrand } from "./brand-logo";
 import { productionButtons } from "./production-buttons";
+import { sidebarDivider } from "./sidebar-resize";
 export function mountLayout(root: HTMLElement): void {
   root.innerHTML = `
   <header class="topbar">
@@ -55,6 +61,7 @@ export function mountLayout(root: HTMLElement): void {
       <div id="game" aria-label="Real-time strategy battlefield"></div>
       <div class="battlefield-info">
         <div class="map-heading"><span class="live-dot"></span><span><span id="map-name"></span><small id="map-details"></small><section class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><h2 id="objective-title">Break their command.</h2><p id="objective-detail">Destroy red HQ · Protect harvesters.</p></div></section></span></div>
+        ${nextStepsPanel()}
         ${eventFeedSection()}
       </div>
       <div class="battlefield-actions">
@@ -82,6 +89,7 @@ export function mountLayout(root: HTMLElement): void {
             Restart skirmish
           </button>
           <button id="pause-save" class="pause-card" type="button" title="Save this match and return to the main menu">Save and leave</button>
+          <button id="pause-checkpoint" class="pause-card" type="button" title="Save this match to a slot and stay in it">Save</button>
           <button id="pause-menu" class="pause-card" type="button">Main menu</button>
         </div>
         <span id="restart-note" class="restart-note" role="status" aria-live="polite"></span>
@@ -105,7 +113,7 @@ export function mountLayout(root: HTMLElement): void {
         ${damageStat()}
         ${classesStat()}
         <p id="selection-ability" class="selection-ability" hidden></p>
-        <div class="order-actions"><button id="attack-move"${keyShortcuts("E")}>Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop"${keyShortcuts("X")}>Stop <kbd>X</kbd></button><button id="hold-position" aria-pressed="false"${keyShortcuts("Shift+X")} title="Hold position (Shift+X): stay anchored and fire only at enemies in range."><span>⚓ Hold</span> <kbd>⇧X</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="fill-trench" aria-pressed="false" hidden>Fill trench</button>${buildingSelectionButtons()}${stormButton()}${returnCargoButton()}${rearmButton()}${unloadButton()}${clearObstacleButton()}${unitUpgradeButtons()}${sellButton()}${ambushButtons()}</div><p id="ambush-status" class="ambush-status" role="status" hidden></p>
+        <div class="order-actions"><button id="attack-move"${keyShortcuts("E")}>Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop"${keyShortcuts("X")}>Stop <kbd>X</kbd></button><button id="hold-position" aria-pressed="false"${keyShortcuts("Shift+X")} title="Hold position (Shift+X): stay anchored and fire only at enemies in range."><span>⚓ Hold</span> <kbd>⇧X</kbd></button><button id="deploy-line" aria-pressed="false"${keyShortcuts("L")} title="Deploy Line (L) or Right-Drag: spread selected units along a line."><span>⋯ Deploy Line</span> <kbd>L</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="fill-trench" aria-pressed="false" hidden>Fill trench</button>${buildingSelectionButtons()}${stormButton()}${returnCargoButton()}${rearmButton()}${unloadButton()}${clearObstacleButton()}${unitUpgradeButtons()}${sellButton()}${ambushButtons()}<button id="freeze-shot" aria-pressed="false" hidden>Freeze Shot</button></div><p id="ambush-status" class="ambush-status" role="status" hidden></p>
       </section>
       <section class="production-panel">
         <div class="section-heading"><h2 id="production-title">Base production</h2><div class="production-heading-actions">${tunnelMarkup()}<div class="batch-toggle" role="group" aria-label="Production batch size"><button id="batch-1" type="button" class="batch-choice active" aria-pressed="true" title="Queue 1 unit per click">×1</button><button id="batch-5" type="button" class="batch-choice" aria-pressed="false" title="Queue up to 5 units per click (or Shift+click anytime)">×5</button></div></div></div>
@@ -117,15 +125,19 @@ export function mountLayout(root: HTMLElement): void {
       <button id="select-idle-combat" class="army-button" type="button"${keyShortcuts(`Shift+${SELECT_ARMY_SHORTCUT}`)} disabled title="Select idle combat units (Shift+G)">Select idle combat units <kbd>SHIFT+G</kbd><span id="idle-combat-count">00</span></button>
       <div class="minimap-panel">${tacticalMarkerMarkup()}<div class="camera-guide">WASD <span>Pan</span> · ALT+DRAG <span>Pan</span> · SCROLL <span>Zoom</span></div><div class="minimap-dock"><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the battlefield; unexplored ground is dark. Click or drag to move the camera."></canvas>${cameraControlsMarkup()}</div></div>
     </aside>
+    ${sidebarDivider()}
   </main>
   <footer class="statusbar"><div><span class="status-dot"></span><span id="message" role="status">Ready to take the field.</span></div><button id="toggle-control-hint" type="button" aria-controls="control-hint" aria-expanded="true" hidden>Hide control hint</button></footer>
   ${mainMenu()}
+  ${leaveMatchConfirmationDialog()}
   ${resultScreen()}
   ${helpDialog()}
   ${settingsDialog()}
   ${saveSlotsDialog()}
   ${replaceSaveDialog()}
+  ${deleteSaveDialog()}
   ${almanacDialog()}
   ${laboratoryDialog()}
+  <div id="restart-flash" class="restart-flash restart-flash--hidden" aria-hidden="true"></div>
 `;
 }

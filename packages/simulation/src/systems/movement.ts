@@ -1,4 +1,4 @@
-import { isPinned } from "./pin";
+import { isFrozen, isPinned } from "./pin";
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
 import {
   DEFINITIONS,
@@ -16,6 +16,7 @@ import { isGroundUnit, isUnit } from "../buildings/occupancy";
 import { canTraverseElevation, elevationAdjustedSpeed } from "../topography";
 import { isAirborne } from "../targeting";
 import { fly } from "./flight";
+import { canCrush } from "./crushing";
 
 export const ARRIVAL_DISTANCE = 160;
 /** How far from its destination a blocked unit may settle beside idle units. */
@@ -71,7 +72,8 @@ export function occupiedTiles(state: GameState, entity: Entity): Set<number> {
           e.id !== entity.id &&
           isGroundUnit(e) &&
           domainOf(e.kind) === domain &&
-          !passesThrough(entity, e),
+          !passesThrough(entity, e) &&
+          !canCrush(state, entity, e),
       )
       .map(
         (e) =>
@@ -152,7 +154,8 @@ function stepBlocked(state: GameState, entity: Entity, target: Point): boolean {
       e.id === entity.id ||
       !isGroundUnit(e) ||
       domainOf(e.kind) !== domain ||
-      passesThrough(entity, e)
+      passesThrough(entity, e) ||
+      canCrush(state, entity, e)
     )
       return false;
     const reach = DEFINITIONS[e.kind].radius + radius;
@@ -298,7 +301,7 @@ function navigate(
     return "arrived";
   }
   // A pinned unit (#423) holds its ground but keeps its order and its path.
-  if (isPinned(state, entity)) return "moving";
+  if (isFrozen(state, entity) || isPinned(state, entity)) return "moving";
   const domain = domainOf(entity.kind);
   const key =
     goal.kind === "area"
@@ -468,7 +471,10 @@ function navigate(
   // (x, y): same domain and overlapping, not one it may pass through (#226),
   // and not one it is already stepping away from. Crowd settling uses it too.
   const blocks = (x: number, y: number, e: Entity): boolean =>
-    overlaps(x, y, e) && !passesThrough(entity, e) && !movesApart(x, y, e);
+    overlaps(x, y, e) &&
+    !passesThrough(entity, e) &&
+    !canCrush(state, entity, e) &&
+    !movesApart(x, y, e);
   const canOccupy = (x: number, y: number): boolean =>
     standable(x, y) && !state.entities.some((e) => blocks(x, y, e));
   // A unit already overlapping another (a Harvester that stopped while
@@ -557,8 +563,11 @@ function navigate(
   }
   if (chosen) {
     entity.facing = Math.atan2(chosen.y - entity.y, chosen.x - entity.x);
-    // The chassis turns only with its own steps (#633), never to aim.
-    if (entity.hullFacing !== undefined) entity.hullFacing = entity.facing;
+    // The chassis turns only with its own forward steps (#633), never to aim
+    // and never with a sidestep or backoff in traffic, so a blocked Tank
+    // keeps its front armor toward where it was heading.
+    if (direct && entity.hullFacing !== undefined)
+      entity.hullFacing = entity.facing;
     entity.x = chosen.x;
     entity.y = chosen.y;
     if (DEFINITIONS[entity.kind].setupTicks) entity.movedAt = state.tick;

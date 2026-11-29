@@ -1,3 +1,4 @@
+import { freezeShotCheck } from "../systems/freeze-shot";
 import { ambushCheck } from "../systems/ambush";
 import { availableInMode, SCATTERED_AIRSTRIKE_COST } from "@bac/content";
 import {
@@ -23,7 +24,7 @@ import {
   isHarvester,
   isUnitKind,
   canMove,
-  producerKindOf,
+  producerSupports,
 } from "@bac/content";
 import { validateClearRally, validateRally } from "./rally";
 import { isProducer, queuedUnits } from "./producers";
@@ -105,10 +106,11 @@ export function validateCommand(
     repair: ["buildingId"],
     "set-rally": ["headquartersId", "destination", "category"],
     "clear-rally": ["headquartersId", "category"],
-    move: ["entityIds", "destination", "queued"],
-    "attack-move": ["entityIds", "destination", "queued"],
+    move: ["entityIds", "destination", "lineEnd", "queued"],
+    "attack-move": ["entityIds", "destination", "lineEnd", "queued"],
     patrol: ["entityIds", "destination"],
     attack: ["entityIds", "targetId"],
+    "freeze-shot": ["trooperId", "targetId"],
     escort: ["entityIds", "targetId"],
     harvest: ["entityIds", "depositId"],
     "clear-obstacle": ["entityIds", "tileX", "tileY"],
@@ -161,6 +163,8 @@ export function validateCommand(
       ok: false,
       reason: "The combat laboratory only takes movement and attack orders.",
     };
+  if (c.type === "freeze-shot")
+    return freezeShotCheck(state, c.playerId, c.trooperId, c.targetId);
   if (c.type === "capture")
     return validateCapture(state, c.playerId, c.entityIds, c.buildingId);
   if (c.type === "enter-garrison")
@@ -310,7 +314,7 @@ export function validateCommand(
         ok: false,
         reason: "This unit is unavailable in Naval Warfare.",
       };
-    if (producerKindOf(c.kind) !== hq.kind)
+    if (!producerSupports(c.kind, hq.kind, state.mode))
       return {
         ok: false,
         reason:
@@ -420,6 +424,22 @@ export function validateCommand(
       p.y >= state.map.height * TILE
     )
       return { ok: false, reason: "Destination is outside the battlefield." };
+    if (c.type !== "patrol" && c.lineEnd !== undefined) {
+      const end = c.lineEnd as Point | undefined;
+      if (
+        !end ||
+        !Number.isSafeInteger(end.x) ||
+        !Number.isSafeInteger(end.y) ||
+        end.x < 0 ||
+        end.y < 0 ||
+        end.x >= state.map.width * TILE ||
+        end.y >= state.map.height * TILE
+      )
+        return {
+          ok: false,
+          reason: "Line deployment endpoint is outside the battlefield.",
+        };
+    }
     if (c.type === "patrol") return validatePatrol(state, units, p);
   }
   if (c.type === "attack") {
