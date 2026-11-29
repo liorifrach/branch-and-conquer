@@ -23,7 +23,7 @@ interface ArmedSale {
   readonly refund: number;
   readonly cargoLost: number;
   /** The selection the sale was shown for. */
-  readonly selection: string;
+  readonly selected: readonly number[];
   readonly tick: number;
 }
 
@@ -43,7 +43,7 @@ export class SellConfirmation {
   /**
    * Decides a click on Sell from the live summary. `repeat` is the second
    * click of a double-click, which belongs to the first gesture and must
-   * never confirm.
+   * never sell.
    */
   click(
     summary: SellSummary,
@@ -55,23 +55,26 @@ export class SellConfirmation {
       this.disarm();
       return "ignore";
     }
-    if (!sellNeedsConfirmation(summary)) {
-      this.disarm();
-      return "sell";
-    }
-    if (this.armed && repeat) return "ignore";
-    if (this.matches(summary, tick, selection)) {
+    // Before anything that can sell: a repeat never does, armed or not.
+    if (repeat) return "ignore";
+    if (this.armed && !this.inWindow(this.armed, tick)) this.disarm();
+    if (
+      this.armed
+        ? this.confirms(summary, tick, selection)
+        : !sellNeedsConfirmation(summary)
+    ) {
       this.disarm();
       return "sell";
     }
     // Not armed yet, or the sale changed since it was shown (another
     // selection, a unit died, damage changed the refund): show the new sale
-    // and ask again instead of selling something the player did not see.
+    // and ask again, even if the new one is cheap. The first click was for a
+    // different sale, so it gives this one no permission (#796 review).
     this.armed = {
       ids: [...summary.ids].sort((a, b) => a - b),
       refund: summary.refund,
       cargoLost: summary.cargoLost,
-      selection: selectionKey(selection),
+      selected: [...selection],
       tick,
     };
     return "arm";
@@ -79,17 +82,18 @@ export class SellConfirmation {
 
   /**
    * Drops an arming the player has moved away from: another selection, the
-   * match paused or ended, or the confirm window ran out. Returns whether it
-   * disarmed, so the caller can refresh the button.
+   * match paused or ended, or the confirm window ran out. A selection that
+   * only lost members keeps it: the game drops dead units by itself, and the
+   * next click must then ask again rather than count as a fresh cheap sale.
    */
   expire(tick: number, selection: readonly number[], active: boolean): boolean {
     const armed = this.armed;
     if (!armed) return false;
     if (
       active &&
-      armed.selection === selectionKey(selection) &&
-      tick >= armed.tick &&
-      tick - armed.tick <= SELL_CONFIRM_TICKS
+      selection.length > 0 &&
+      selection.every((id) => armed.selected.includes(id)) &&
+      this.inWindow(armed, tick)
     )
       return false;
     this.disarm();
@@ -100,7 +104,12 @@ export class SellConfirmation {
     this.armed = null;
   }
 
-  private matches(
+  private inWindow(armed: ArmedSale, tick: number): boolean {
+    return tick >= armed.tick && tick - armed.tick <= SELL_CONFIRM_TICKS;
+  }
+
+  /** Whether a click now would confirm exactly the sale that was shown. */
+  confirms(
     summary: SellSummary,
     tick: number,
     selection: readonly number[],
@@ -109,9 +118,8 @@ export class SellConfirmation {
     if (!armed) return false;
     const ids = [...summary.ids].sort((a, b) => a - b);
     return (
-      armed.selection === selectionKey(selection) &&
-      tick >= armed.tick &&
-      tick - armed.tick <= SELL_CONFIRM_TICKS &&
+      selectionKey(armed.selected) === selectionKey(selection) &&
+      this.inWindow(armed, tick) &&
       armed.refund === summary.refund &&
       armed.cargoLost === summary.cargoLost &&
       armed.ids.length === ids.length &&

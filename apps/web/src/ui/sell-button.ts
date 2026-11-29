@@ -123,7 +123,9 @@ export function updateSellButton(selected: Entity[]): void {
   const sellable = summary.ids.length > 0;
   button.disabled = !active || !sellable;
   const text = sellButtonText(view.state, summary);
-  const armed = confirmation.isArmed;
+  // Only while a click would confirm exactly what the button shows.
+  const armed = confirmation.confirms(summary, view.state.tick, view.selected);
+  button.classList.toggle("armed", armed);
   $("sell-label").textContent = armed
     ? `Confirm ${text.label.charAt(0).toLowerCase()}${text.label.slice(1)}`
     : text.label;

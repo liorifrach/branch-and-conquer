@@ -69,7 +69,9 @@ describe("arming and confirming a sale (#776)", () => {
   it("re-arms when a unit died or damage changed the refund", () => {
     const died = new SellConfirmation();
     died.click(sale([4, 5]), 100, [4, 5]);
-    expect(died.click(sale([4]), 105, [4, 5])).toBe("sell"); // one left: no cargo
+    // One left is a cheap sale, but it is not the sale that was shown.
+    expect(died.click(sale([4]), 105, [4, 5])).toBe("arm");
+    expect(died.click(sale([4]), 106, [4, 5])).toBe("sell");
     const damaged = new SellConfirmation();
     damaged.click(sale([4, 5], 90), 100, [4, 5]);
     expect(damaged.click(sale([4, 5], 70), 105, [4, 5])).toBe("arm");
@@ -105,7 +107,7 @@ describe("dropping an arming the player moved away from (#776)", () => {
 
   it("drops it when the selection changes", () => {
     const confirm = armed();
-    expect(confirm.expire(101, [4], true)).toBe(true);
+    expect(confirm.expire(101, [6], true)).toBe(true);
     expect(confirm.isArmed).toBe(false);
   });
 
@@ -125,5 +127,52 @@ describe("dropping an arming the player moved away from (#776)", () => {
   it("drops it when a new match restarted the clock", () => {
     const confirm = armed();
     expect(confirm.expire(5, [4, 5], true)).toBe(true);
+  });
+});
+
+describe("an altered armed sale never inherits the first click (#796 review)", () => {
+  it.each([
+    ["two units to one", sale([4, 5]), [4, 5], sale([4]), [4, 5]],
+    ["two units to one, pruned", sale([4, 5]), [4, 5], sale([4]), [4]],
+    ["cargo to no cargo", sale([2], 110, 30), [2], sale([2], 110, 0), [2]],
+  ])("asks again: %s", (_name, before, selBefore, after, selAfter) => {
+    for (const repeat of [false, true]) {
+      const confirm = new SellConfirmation();
+      expect(confirm.click(before, 100, selBefore)).toBe("arm");
+      // The panel refreshes between the two clicks, as in the game.
+      confirm.expire(101, selAfter, true);
+      expect(confirm.click(after, 102, selAfter, repeat)).toBe(
+        repeat ? "ignore" : "arm",
+      );
+      if (repeat) expect(confirm.click(after, 103, selAfter)).toBe("arm");
+      expect(confirm.confirms(after, 104, selAfter)).toBe(true);
+      expect(confirm.click(after, 104, selAfter)).toBe("sell");
+    }
+  });
+
+  it("does not present a changed sale as ready to confirm", () => {
+    const confirm = new SellConfirmation();
+    confirm.click(sale([4, 5]), 100, [4, 5]);
+    expect(confirm.confirms(sale([4, 5]), 101, [4, 5])).toBe(true);
+    expect(confirm.confirms(sale([4]), 101, [4])).toBe(false);
+  });
+
+  it("never sells on a repeated click, even after the arming was dropped", () => {
+    const confirm = new SellConfirmation();
+    confirm.click(sale([4, 5]), 100, [4, 5]);
+    confirm.disarm();
+    expect(confirm.click(sale([4]), 101, [4], true)).toBe("ignore");
+  });
+
+  it("keeps the unarmed single sale one click", () => {
+    expect(new SellConfirmation().click(sale([4]), 100, [4])).toBe("sell");
+  });
+
+  it("drops the arming for a selection that is not part of it", () => {
+    const confirm = new SellConfirmation();
+    confirm.click(sale([4, 5]), 100, [4, 5]);
+    expect(confirm.expire(101, [4, 6], true)).toBe(true);
+    confirm.click(sale([4, 5]), 100, [4, 5]);
+    expect(confirm.expire(101, [], true)).toBe(true);
   });
 });

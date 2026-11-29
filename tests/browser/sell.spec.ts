@@ -402,3 +402,60 @@ test("E: selling one entity without cargo is still a single click (#776)", async
     "Sold Sentinel for 45 credits.",
   );
 });
+
+for (const repeat of [false, true])
+  test(`F: a unit lost between the clicks asks again${repeat ? ", in one double-click" : ""} (#796 review)`, async ({
+    page,
+  }) => {
+    test.setTimeout(120000);
+    const sell = page.locator("#sell");
+    const label = page.locator("#sell-label");
+    const alive = async () =>
+      (await state(page)).entities.some((e) => e.id === 4);
+    const first = await point(page, 3);
+    await page.mouse.click(first.x, first.y);
+    const second = await point(page, 4);
+    await page.keyboard.down("Shift");
+    await page.mouse.click(second.x, second.y);
+    await page.keyboard.up("Shift");
+    await expect(label).toHaveText("Sell 2 units");
+    await sell.click();
+    await expect(label).toHaveText("Confirm sell 2 units");
+
+    // Sentinel 3 dies; the game drops it from the selection by itself.
+    await page.evaluate(async () => {
+      const path = "/src/game/session.ts";
+      const { view } = await import(/* @vite-ignore */ path);
+      view.state.entities.find((e: { id: number }) => e.id === 3).health = 0;
+      window.__BAC__!.advance(1);
+    });
+    await expect.poll(() => selected(page)).toEqual([4]);
+    await expect(label).toHaveText("Sell Sentinel");
+    await expect(sell).not.toHaveClass(/armed/);
+
+    await sell.hover();
+    await page.mouse.down({ clickCount: repeat ? 2 : 1 });
+    await page.mouse.up({ clickCount: repeat ? 2 : 1 });
+    if (repeat) {
+      await expect(label).toHaveText("Sell Sentinel");
+    } else {
+      await expect(label).toHaveText("Confirm sell Sentinel");
+    }
+    await page.waitForTimeout(300);
+    expect(await alive()).toBe(true);
+  });
+
+test("G: one held Enter arms a group sale but never confirms it (#796 review)", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: /Select combat units/ }).click();
+  await expect(page.locator("#sell-label")).toHaveText("Sell 3 units");
+  await page.locator("#sell").focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.down("Enter");
+  await expect(page.locator("#sell-label")).toHaveText("Confirm sell 3 units");
+  await page.waitForTimeout(300);
+  await page.keyboard.up("Enter");
+  expect(
+    (await state(page)).entities.filter((e) => [3, 4, 5].includes(e.id)),
+  ).toHaveLength(3);
+});
