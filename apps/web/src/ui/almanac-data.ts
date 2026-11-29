@@ -212,7 +212,7 @@ export function damagePerSecond(kind: EntityKind): number | undefined {
 
 /** The escalating price of harvest units (#278), from the content rule. */
 function harvestPriceNote(): string {
-  return `Your first ${countWord(BASE_PRICE_HARVESTERS)} harvest units (Harvesters and Heavy Harvesters, alive or queued) cost their base price; beyond that the price rises by +◆${HARVESTER_PRICE_STEP} for each further one. Losing, selling or cancelling one lowers the price again. Selling refunds at most ${SELL_REFUND_RATIO * 100}% of the base price, whatever you paid.`;
+  return `Your first ${countWord(BASE_PRICE_HARVESTERS)} harvest units (Harvesters and Heavy Harvesters, alive, queued or inside a Repair Depot) cost their base price; beyond that the price rises by +◆${HARVESTER_PRICE_STEP} for each further one. Losing, selling or cancelling one lowers the price again. Selling refunds at most ${SELL_REFUND_RATIO * 100}% of the base price, whatever you paid.`;
 }
 
 export function almanacEntry(kind: EntityKind): AlmanacEntry {

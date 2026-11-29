@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { DEFINITIONS, FOOTPRINT, REPAIR_DEPOT, tileCenter } from "@bac/content";
+import {
+  DEFINITIONS,
+  FOOTPRINT,
+  HARVESTER_PRICE_STEP,
+  REPAIR_DEPOT,
+  tileCenter,
+} from "@bac/content";
 import {
   countRepairDepotOccupants,
   createGame,
@@ -7,6 +13,7 @@ import {
   headquarters,
   nearestWalkable,
   observe,
+  productionPrice,
   repairDepotAmount,
   restore,
   sellCheck,
@@ -329,6 +336,72 @@ describe("vehicles drive into a Repair Depot to be repaired (#747)", () => {
       ok: false,
       reason: "Select your finished Repair Depot.",
     });
+  });
+});
+
+describe("Harvester pricing with a Harvester in a Repair Depot (#747)", () => {
+  it("keeps the escalating price while a Harvester is inside, and charges and refunds a purchase queued meanwhile at that price", () => {
+    const state = field();
+    const depot = finishedDepot(state);
+    const hq = headquarters(state, 0)!;
+    const worker = idle(state, "harvester", depot, 5);
+    idle(state, "heavy-harvester", depot, 7);
+    worker.health = 50;
+    const cost = DEFINITIONS.harvester.cost;
+    const price = () => productionPrice(state, 0, "harvester");
+    // Two harvest units: the next Harvester costs one step more.
+    const before = price();
+    expect(before).toBe(cost + HARVESTER_PRICE_STEP);
+
+    submitCommand(state, enter(state, [worker], depot));
+    until(state, () => inside(depot, worker));
+    expect(state.entities).not.toContain(worker);
+    // Inside the depot it still counts: the price does not fall.
+    expect(price()).toBe(before);
+
+    // A purchase made meanwhile pays that price and is refunded exactly it.
+    // A Tank keeps the headquarters busy, so the Harvester waits unstarted.
+    expect(
+      submitCommand(state, {
+        type: "produce",
+        playerId: 0,
+        tick: state.tick,
+        headquartersId: hq.id,
+        kind: "tank",
+      }),
+    ).toEqual({ ok: true });
+    step(state);
+    const credits = state.players[0].credits;
+    expect(
+      submitCommand(state, {
+        type: "produce",
+        playerId: 0,
+        tick: state.tick,
+        headquartersId: hq.id,
+        kind: "harvester",
+      }),
+    ).toEqual({ ok: true });
+    step(state);
+    const item = hq.queue.at(-1)!;
+    expect(item.price).toBe(before);
+    expect(state.players[0].credits).toBe(credits - before);
+    expect(price()).toBe(before + HARVESTER_PRICE_STEP);
+    expect(
+      submitCommand(state, {
+        type: "cancel",
+        playerId: 0,
+        tick: state.tick,
+        headquartersId: hq.id,
+        productionId: item.id,
+      }),
+    ).toEqual({ ok: true });
+    step(state);
+    expect(state.players[0].credits).toBe(credits);
+
+    // Out again, the price is the same as before it went in.
+    until(state, () => !depot.repairBay);
+    expect(state.entities).toContain(worker);
+    expect(price()).toBe(before);
   });
 });
 
