@@ -1,5 +1,5 @@
 import type { GameState } from "@bac/shared";
-import { NextStepCue, nextSteps } from "../game/next-steps";
+import { NextStepCue, nextSteps, type NextStep } from "../game/next-steps";
 import { view } from "../game/session";
 import { settings, updateSettings } from "../settings";
 import { $ } from "./dom";
@@ -12,7 +12,7 @@ import { $ } from "./dom";
  * naval and the laboratory have different goals.
  */
 export function nextStepsPanel(): string {
-  return `<section id="next-steps" class="next-steps" aria-labelledby="next-steps-heading" hidden><div class="next-steps-heading"><h2 id="next-steps-heading">NEXT STEP</h2><span id="next-steps-progress" class="next-steps-progress"></span><button id="hide-next-steps" type="button" class="next-steps-hide" title="Hide next steps (turn back on in Settings)" aria-label="Hide next steps">×</button></div><p id="next-steps-cue" class="next-steps-cue" aria-live="polite"><strong id="next-steps-label"></strong> <span id="next-steps-detail"></span></p></section>`;
+  return `<section id="next-steps" class="next-steps" aria-labelledby="next-steps-heading" hidden><div class="next-steps-heading"><h2 id="next-steps-heading">NEXT STEP</h2><span id="next-steps-progress" class="next-steps-progress"></span><button id="hide-next-steps" type="button" class="next-steps-hide" title="Hide next steps (turn back on in Settings)" aria-label="Hide next steps">×</button></div><p id="next-steps-cue" class="next-steps-cue"><strong id="next-steps-label"></strong> <span id="next-steps-detail"></span></p></section><span id="next-steps-announce" class="next-steps-announce" role="status" aria-live="polite"></span>`;
 }
 
 export function bindNextStepsPanel(): void {
@@ -34,19 +34,36 @@ export function nextStepsApply(): boolean {
 
 const cue = new NextStepCue();
 let shown = "";
+let announced: string | null = null;
+
+/**
+ * Screen readers hear a cue once, when its step appears (#758 review). The
+ * visible text keeps updating (credits, army size) without being announced
+ * again on every delivery.
+ */
+function announce(step: NextStep | null): void {
+  const id = step?.id ?? null;
+  if (id === announced) return;
+  announced = id;
+  $("next-steps-announce").textContent = step
+    ? `Next step: ${step.label}. ${step.detail}`
+    : "";
+}
 
 /** Touches the DOM only when the cue's text changes. */
 export function updateNextStepsPanel(observed: Readonly<GameState>): void {
   const panel = $("next-steps");
   if (!nextStepsApply() || !settings().showNextSteps) {
     cue.reset();
+    announce(null);
     panel.hidden = true;
     shown = "";
     return;
   }
-  const steps = nextSteps(observed);
+  const steps = cue.remember(observed.tick, nextSteps(observed));
   const current = cue.update(observed.tick, steps);
   panel.hidden = !current;
+  announce(current);
   if (!current) {
     shown = "";
     return;

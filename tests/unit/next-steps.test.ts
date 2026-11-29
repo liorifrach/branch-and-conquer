@@ -215,3 +215,47 @@ describe("one next-step cue at a time (#607 review)", () => {
     expect(run()).toEqual(run());
   });
 });
+
+describe("the Attack step stays done once launched (#758 review)", () => {
+  const attackOpen = () => openSteps("attack");
+  const allDone = () => openSteps();
+
+  it("keeps Attack done after the attack-move ends and units go idle", () => {
+    const cue = new NextStepCue();
+    expect(
+      cue.remember(10, attackOpen()).find((s) => s.id === "attack")!.done,
+    ).toBe(false);
+    // Units are on an attack-move: the step is done.
+    cue.remember(20, allDone());
+    // They arrive and go idle: the raw step opens again, the cue keeps it done.
+    const after = cue.remember(30, attackOpen());
+    expect(after.find((s) => s.id === "attack")).toMatchObject({
+      done: true,
+      detail: "You've launched an attack.",
+    });
+    expect(cue.update(30 + CUE_DELAY_TICKS, after)).toBeNull();
+  });
+
+  it("does not keep the ongoing chores done", () => {
+    const cue = new NextStepCue();
+    cue.remember(10, allDone());
+    const later = cue.remember(20, openSteps("harvesters", "credits"));
+    expect(later.filter((s) => !s.done).map((s) => s.id)).toEqual([
+      "harvesters",
+      "credits",
+    ]);
+  });
+
+  it("forgets the attack in a new match", () => {
+    const cue = new NextStepCue();
+    cue.remember(500, allDone());
+    expect(
+      cue.remember(0, attackOpen()).find((s) => s.id === "attack")!.done,
+    ).toBe(false);
+    cue.remember(600, allDone());
+    cue.reset();
+    expect(
+      cue.remember(10, attackOpen()).find((s) => s.id === "attack")!.done,
+    ).toBe(false);
+  });
+});

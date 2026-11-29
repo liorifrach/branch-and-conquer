@@ -63,3 +63,13 @@
   font-weight: 600;
   color: #f0f4e8;
 }
+/* Screen-reader announcement of a new cue. It sits outside the panel, so it
+   exists before the panel appears and the first announcement is not lost. */
+.next-steps-announce {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

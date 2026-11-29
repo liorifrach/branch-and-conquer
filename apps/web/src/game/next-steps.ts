@@ -121,6 +121,28 @@ export const CUE_DELAY_TICKS = TICKS_PER_SECOND;
 export class NextStepCue {
   private candidate: NextStepId | null = null;
   private since = 0;
+  private attacked = false;
+  private lastTick = -1;
+
+  /**
+   * Keeps the Attack step done for the rest of the match once the player has
+   * launched one (#758 review). Units go idle when an attack-move arrives, and
+   * the counter should not drop back and ask again for something already done.
+   * The other steps are ongoing chores (an idle Harvester, credits piling up),
+   * so they may open again. A clock that went back means a new match.
+   */
+  remember(tick: number, steps: readonly NextStep[]): NextStep[] {
+    if (tick < this.lastTick) this.attacked = false;
+    this.lastTick = tick;
+    if (steps.some((step) => step.id === "attack" && step.done))
+      this.attacked = true;
+    if (!this.attacked) return [...steps];
+    return steps.map((step) =>
+      step.id === "attack" && !step.done
+        ? { ...step, done: true, detail: "You've launched an attack." }
+        : step,
+    );
+  }
 
   update(tick: number, steps: readonly NextStep[]): NextStep | null {
     const open = steps.find((step) => !step.done) ?? null;
@@ -139,5 +161,7 @@ export class NextStepCue {
   reset(): void {
     this.candidate = null;
     this.since = 0;
+    this.attacked = false;
+    this.lastTick = -1;
   }
 }
