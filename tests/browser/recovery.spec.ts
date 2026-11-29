@@ -155,6 +155,7 @@ test("automatic recovery survives reload, resumes paused, retains manual slots, 
   );
   await page.getByRole("button", { name: /^Pause/ }).click();
   await page.locator("#pause-menu").click();
+  await page.locator("#leave-match-confirm").click();
   await expect(overlay).toBeVisible();
   expect(await stored(page)).toBe(saved); // Intentional exit keeps checkpoint.
 
