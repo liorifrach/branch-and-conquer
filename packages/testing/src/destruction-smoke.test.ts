@@ -13,7 +13,7 @@ const entity = (id: number, kind: Entity["kind"]) =>
   ({ id, kind, x: id * 1000, y: 2000 }) as Entity;
 
 const happened = (
-  type: BattleEvent["type"],
+  type: Exclude<BattleEvent["type"], "delivered">,
   id: number,
   tick: number,
 ): BattleEvent => ({

@@ -61,38 +61,44 @@ export type BattleEvent = {
   from: Point;
   to: Point;
   owner: PlayerId;
-  /** Older snapshots can contain deliveries without these presentation details. */
-  amount?: number;
-  receiverKind?: EntityKind;
-  type:
-    | "delivered"
-    | "ambush-triggered"
-    | "shot"
-    | "destroyed"
-    | "produced"
-    | "crystal-pickup"
-    | "airstrike-impact"
-    | "drone-launch"
-    | "recon-launch"
-    | "recon-down"
-    | "strike-drone-impact"
-    | "drone-down"
-    | "intercept"
-    | "drone-impact"
-    | "drone-splash-hit"
-    | "splash-hit"
-    | "wreck-impact"
-    | "heal"
-    | "heal-pulse"
-    | "storm-impact"
-    | "airstrike-intercepted"
-    | "base-blast"
-    | "clear-unreachable"
-    | "obstacle-cleared"
-    | "pontoon-built"
-    | "pontoon-destroyed"
-    | "pontoon-blocked";
-};
+} & (
+  | {
+      type: "delivered";
+      /** Older snapshots can contain deliveries without these presentation details. */
+      amount?: number;
+      receiverKind?: EntityKind;
+    }
+  | {
+      type:
+        | "ambush-triggered"
+        | "shot"
+        | "destroyed"
+        | "crushed"
+        | "produced"
+        | "crystal-pickup"
+        | "airstrike-impact"
+        | "drone-launch"
+        | "recon-launch"
+        | "recon-down"
+        | "strike-drone-impact"
+        | "drone-down"
+        | "intercept"
+        | "drone-impact"
+        | "drone-splash-hit"
+        | "splash-hit"
+        | "wreck-impact"
+        | "heal"
+        | "heal-pulse"
+        | "storm-impact"
+        | "airstrike-intercepted"
+        | "base-blast"
+        | "clear-unreachable"
+        | "obstacle-cleared"
+        | "pontoon-built"
+        | "pontoon-destroyed"
+        | "pontoon-blocked";
+    }
+);
 
 export interface CrystalMine {
   owner: PlayerId;

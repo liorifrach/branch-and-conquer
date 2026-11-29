@@ -13,8 +13,17 @@ import { closeDialogsOnEscape, openPausingDialog } from "./settings-dialog";
 import { bindAlmanac } from "./almanac";
 import { bindLaboratory } from "./laboratory";
 import { startScreenBrand } from "./brand-logo";
-import { skirmishOpenings, chosenOpening } from "./skirmish-openings";
+import {
+  bindSkirmishOpenings,
+  chosenOpening,
+  skirmishOpenings,
+} from "./skirmish-openings";
 import { bindSavedGame, refreshContinue } from "./saved-game-ui";
+import {
+  bindReplayFile,
+  replayFileButton,
+  replayFileNote,
+} from "./replay-file-ui";
 import { mapPreviewCardMarkup, syncMapPreviewCard } from "./map-preview-card";
 import {
   bindMapSelectModal,
@@ -27,6 +36,7 @@ import {
   syncModeSelector,
 } from "./mode-selector";
 import { GameSetupState } from "./setup-state";
+import { bindRecovery, recoveryDialog, recoveryMenu } from "./recovery-ui";
 
 let activeSetup: GameSetupState | null = null;
 let activeModal: MapModalController | null = null;
@@ -49,7 +59,6 @@ export function mainMenu(): string {
         ${startScreenBrand()}
         <div class="start-heading-row">
           <h2 id="start-title">Take the field.</h2>
-          <p class="start-intro">Choose your mode, battlefield, and difficulty — then take command.</p>
         </div>
       </header>
       <nav class="start-menu-body" aria-label="Main menu">
@@ -59,6 +68,7 @@ export function mainMenu(): string {
             ${skirmishOpenings()}
           </div>
           <div class="start-setup-col">
+            ${recoveryMenu()}
             <div id="continue-banner" class="continue-banner" hidden>
               <div class="continue-actions">
                 <button id="continue-game" type="button" class="secondary-button continue-button" hidden>
@@ -82,7 +92,7 @@ export function mainMenu(): string {
             </div>
             <div class="start-cta-block">
               <p id="setup-summary" class="setup-summary" aria-live="polite"></p>
-              <button id="start" type="button" class="primary-button" disabled>
+              <button id="start" type="button" class="primary-button" aria-describedby="setup-summary" disabled>
                 <span id="start-label">Start skirmish</span>
                 <span class="primary-arrow" aria-hidden="true">↗</span>
               </button>
@@ -93,6 +103,7 @@ export function mainMenu(): string {
           <div class="menu-utility-actions">
             <button id="start-laboratory" type="button" class="secondary-button" disabled title="Compare two small squads under the real combat rules.">Combat laboratory</button>
             <button id="start-tutorial" type="button" class="secondary-button learn-button" disabled>Learn to play</button>
+            ${replayFileButton()}
           </div>
           <div class="menu-utility-actions">
             <button id="menu-settings" type="button" class="secondary-button">Settings</button>
@@ -101,10 +112,12 @@ export function mainMenu(): string {
             ${fullscreenButton("menu-fullscreen", "secondary-button")}
           </div>
         </div>
+        ${replayFileNote()}
       </nav>
     </section>
   </div>
-  ${mapSelectModalMarkup()}`;
+  ${mapSelectModalMarkup()}
+  ${recoveryDialog()}`;
 }
 
 export function leaveMatchConfirmationDialog(): string {
@@ -129,9 +142,7 @@ export function bindMainMenu(battle: BattleScene): void {
   const selectedMapCard = $("selected-map-card");
   const difficultySection = $("difficulty-section");
   const difficultyHint = $("difficulty-hint");
-  document
-    .querySelector(".skirmish-openings")!
-    .addEventListener("keydown", (event) => event.stopPropagation());
+  bindSkirmishOpenings();
   const difficultyButtons = document.querySelectorAll<HTMLButtonElement>(
     "button[data-difficulty]",
   );
@@ -299,6 +310,8 @@ export function bindMainMenu(battle: BattleScene): void {
   });
   $("result-menu").addEventListener("click", toMenu);
   bindSavedGame(battle, toMenu);
+  bindRecovery(battle);
+  bindReplayFile(battle);
   syncAll();
 }
 

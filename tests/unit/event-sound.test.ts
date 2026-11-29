@@ -15,7 +15,7 @@ const known = new Map<number, EntityKind>([
   [42, "iron-dome"],
   [0, "tank"],
 ]);
-const event = (type: BattleEvent["type"]): BattleEvent => ({
+const event = (type: Exclude<BattleEvent["type"], "delivered">): BattleEvent => ({
   type,
   tick: 10,
   entityId: 42,

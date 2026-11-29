@@ -8,6 +8,7 @@ import { fireGarrisons } from "./garrisons/combat";
 import { isProducer } from "./commands/producers";
 import { resolveFortification } from "./systems/fortification";
 import { resolveAmbushes } from "./systems/ambush";
+import { crushPositions, resolveCrushing } from "./systems/crushing";
 import { production } from "./systems/production";
 import { updateUnit } from "./systems/units";
 import { resolveOutcome } from "./systems/outcome";
@@ -64,6 +65,7 @@ export function step(
   resolveRecons(state);
   resolveAmbushes(state);
   const passages = passageActions(state);
+  const positionsBeforeMovement = crushPositions(state);
   for (const entity of state.entities)
     if (
       entity.kind !== "headquarters" &&
@@ -78,6 +80,7 @@ export function step(
         else updateUnit(state, entity, observer, territory);
       }
     }
+  resolveCrushing(state, positionsBeforeMovement, observer);
   // After every unit has moved: helicopters keep their distance (#328).
   separateFlyers(state);
   fireGarrisons(state, observer);
