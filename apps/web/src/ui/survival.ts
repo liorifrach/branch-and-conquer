@@ -78,7 +78,7 @@ export function updateSurvivalHud(state: Readonly<GameState>): void {
       : state.mode === "laboratory"
         ? "COMBAT LABORATORY"
         : state.mode === "sandbox"
-          ? "SANDBOX · PRACTICE ONLY"
+          ? "SANDBOX"
           : "SKIRMISH";
   if ($("operation-mode").textContent !== mode)
     $("operation-mode").textContent = mode;

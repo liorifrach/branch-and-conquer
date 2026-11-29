@@ -127,6 +127,15 @@ export class GameSetupState {
     return isFixedBattlefieldMode(this.mode);
   }
 
+  /**
+   * Whether the Skirmish opening choice configures the match. A Sandbox
+   * always starts from the Standard opening, so the menu hides the choice
+   * there and keeps the stored pick for a return to Skirmish.
+   */
+  openingApplies(): boolean {
+    return this.mode !== "sandbox";
+  }
+
   difficultyApplies(): boolean {
     return this.mode !== "survival";
   }

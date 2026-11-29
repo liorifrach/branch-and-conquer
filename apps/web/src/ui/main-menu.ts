@@ -189,6 +189,7 @@ export function bindMainMenu(battle: BattleScene): void {
         String(button.dataset.sandboxStart === setup.sandboxOpponent),
       );
     }
+    $("skirmish-openings").hidden = !setup.openingApplies();
     difficultyHint.textContent = setup.difficultyDescription();
     setupSummary.textContent = setup.summaryText();
     startLabel.textContent = startingMatch

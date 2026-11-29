@@ -11,7 +11,22 @@ test("Sandbox starts from the menu and its panel changes the opponent, credits a
   page,
 }, info) => {
   const errors = await openGame(page);
+  // Sandbox always starts from the Standard opening, so the Skirmish opening
+  // choice is hidden there and kept for a return to Skirmish.
+  const openings = page.locator("#skirmish-openings");
+  const economy = page.locator(
+    'input[name="skirmish-opening"][value="economy"]',
+  );
+  await ui(openings).toBeVisible();
+  await page.locator(".opening-card", { has: economy }).click();
+  await expect(economy).toBeChecked();
   await page.locator("#mode-sandbox").click();
+  await expect(openings).toBeHidden();
+  await page.locator("#mode-skirmish").click();
+  await expect(openings).toBeVisible();
+  await expect(economy).toBeChecked();
+  await page.locator("#mode-sandbox").click();
+  await expect(openings).toBeHidden();
   await expect(page.locator("#difficulty-group-label")).toHaveText("Opponent");
   await expect(page.locator("#sandbox-start-passive")).toHaveAttribute(
     "aria-pressed",
@@ -26,9 +41,7 @@ test("Sandbox starts from the menu and its panel changes the opponent, credits a
 
   const panel = page.locator("#sandbox-panel");
   await ui(panel).toBeVisible();
-  await expect(page.locator("#operation-mode")).toHaveText(
-    "SANDBOX · PRACTICE ONLY",
-  );
+  await expect(page.locator("#operation-mode")).toHaveText("SANDBOX");
   await expect(page.locator("#credits")).toHaveText(
     SANDBOX_CREDITS.toLocaleString(),
   );

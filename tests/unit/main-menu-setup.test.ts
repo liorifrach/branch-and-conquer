@@ -87,6 +87,15 @@ describe("GameSetupState mode-map memory & difficulty rules", () => {
     expect(setup.summaryText()).toBe("Skirmish · Verdant Divide · Hard");
   });
 
+  it("hides the Skirmish opening only in Sandbox (#725)", () => {
+    const setup = new GameSetupState("normal", 654321);
+    expect(setup.openingApplies()).toBe(true);
+    setup.selectMode("sandbox");
+    expect(setup.openingApplies()).toBe(false);
+    setup.selectMode("skirmish");
+    expect(setup.openingApplies()).toBe(true);
+  });
+
   it("formats Random Map seed in summary and renders deterministic procedural canvas", () => {
     const setup = new GameSetupState("normal", 424242);
     setup.selectBattlefield("random");
