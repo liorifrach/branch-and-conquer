@@ -234,70 +234,60 @@ test("Pontoon Bridgelayer deploys, carries infantry, and collapses after damage 
     path: `test-results/pontoon-crossed-${test.info().project.name}.png`,
   });
 
-  // Send the survivors back across, then collapse the bridge while one is
-  // physically on its water tiles. A partial hit also checks damage feedback.
-  const returnBank = await page.evaluate(() =>
-    window.__BAC__!.screenTile(7, 19),
+  // Return via the actual span, then collapse it while a soldier is on one
+  // of its tiles. Read and damage in one browser task so no live tick moves
+  // the occupant between the assertion and the collapse.
+  const returnSpan = await page.evaluate(() =>
+    window.__BAC__!.screenTile(7, 17),
   );
-  await page.mouse.click(returnBank.x, returnBank.y, { button: "right" });
-  await expect
-    .poll(
-      () =>
-        page.evaluate((ids) => {
-          window.__BAC__!.advance(5);
-          return window
-            .__BAC__!.snapshot()
-            .state.entities.some(
-              (e) =>
-                ids.includes(e.id) &&
-                e.health > 0 &&
-                Math.floor(e.x / 1000) === 7 &&
-                [16, 17].includes(Math.floor(e.y / 1000)),
-            );
-        }, soldiers),
-      { timeout: 60000 },
-    )
-    .toBe(true);
-  const before = await page.evaluate((soldierIds) => {
-    const state = window.__BAC__!.snapshot().state;
-    return {
-      id: state.pontoons![0]!.id,
-      health: state.pontoons![0]!.health,
-      version: state.pontoonVersion ?? 0,
-      occupants: state.entities
+  await page.mouse.click(returnSpan.x, returnSpan.y, { button: "right" });
+  const collapseHandle = await page.waitForFunction(
+    (soldierIds) => {
+      window.__BAC__!.advance(5);
+      const before = window.__BAC__!.snapshot().state;
+      const pontoon = before.pontoons?.[0];
+      if (!pontoon) return false;
+      const occupants = before.entities
         .filter(
-          (e) =>
-            soldierIds.includes(e.id) &&
-            e.health > 0 &&
-            Math.floor(e.x / 1000) === 7 &&
-            [16, 17].includes(Math.floor(e.y / 1000)),
+          (entity) =>
+            soldierIds.includes(entity.id) &&
+            entity.health > 0 &&
+            pontoon.tiles.some(
+              (tile) =>
+                tile.tileX === Math.floor(entity.x / 1000) &&
+                tile.tileY === Math.floor(entity.y / 1000),
+            ),
         )
-        .map((e) => e.id),
-    };
-  }, soldiers);
-  expect(before.occupants.length).toBeGreaterThan(0);
-  await page.evaluate(
-    ({ id }) => window.__BAC__!.damagePontoonForTest(id, 50),
-    before,
+        .map((entity) => entity.id);
+      if (!occupants.length) return false;
+      window.__BAC__!.damagePontoonForTest(pontoon.id, 50);
+      const partialHealth =
+        window.__BAC__!.snapshot().state.pontoons![0]!.health;
+      window.__BAC__!.damagePontoonForTest(pontoon.id, pontoon.health - 50);
+      return {
+        health: pontoon.health,
+        version: before.pontoonVersion ?? 0,
+        occupants,
+        partialHealth,
+        collapsed: window.__BAC__!.snapshot().state,
+      };
+    },
+    soldiers,
+    { timeout: 60000 },
   );
-  expect(
-    await page.evaluate(
-      () => window.__BAC__!.snapshot().state.pontoons![0]!.health,
-    ),
-  ).toBe(before.health - 50);
-  const collapsed = await page.evaluate(({ id, health }) => {
-    window.__BAC__!.damagePontoonForTest(id, health - 50);
-    // Read before another simulation tick removes dead occupants.
-    return window.__BAC__!.snapshot().state;
-  }, before);
+  const outcome = await collapseHandle.jsonValue();
+  if (!outcome) throw new Error("No soldier occupied the pontoon span.");
+  const { health, version, occupants, partialHealth, collapsed } = outcome;
+  expect(occupants.length).toBeGreaterThan(0);
+  expect(partialHealth).toBe(health - 50);
   expect(collapsed.pontoons).toHaveLength(0);
-  expect(collapsed.pontoonVersion).toBe(before.version + 1);
-  expect(collapsed.events.some((e) => e.type === "pontoon-destroyed")).toBe(
-    true,
-  );
-  for (const id of before.occupants)
+  expect(collapsed.pontoonVersion).toBe(version + 1);
+  expect(
+    collapsed.events.some((event) => event.type === "pontoon-destroyed"),
+  ).toBe(true);
+  for (const id of occupants)
     expect(
-      collapsed.entities.find((e) => e.id === id)?.health,
+      collapsed.entities.find((entity) => entity.id === id)?.health,
     ).toBeLessThanOrEqual(0);
   await page.screenshot({
     path: `test-results/pontoon-collapsed-${test.info().project.name}.png`,
