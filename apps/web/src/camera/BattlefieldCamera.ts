@@ -261,9 +261,8 @@ export class BattlefieldCamera {
     this.viewMoved = true;
     this.followedUnitId = null;
     const map = this.mapPixels;
-    this.camera.setZoom(
-      Math.min(MAX_ZOOM, Math.max(this.minZoom(), this.fitZoom())),
-    );
+    // Fit Map shows the whole map even below the Phone mode pinch limit.
+    this.camera.setZoom(Math.min(MAX_ZOOM, this.fitZoom()));
     this.updateBounds();
     this.centerOnScreenPoint({ x: map.width / 2, y: map.height / 2 });
     this.fittingMap = true;
@@ -409,3 +408,4 @@ export class BattlefieldCamera {
     camera.scrollY = camera.clampY(camera.scrollY + moveY * speed);
   }
 }
+
