@@ -3,6 +3,7 @@ import {
   DEPOT_CALM_TICKS,
   DEPOT_DANGER_RADIUS,
   REPAIR_DEPOT_FROM_TICK,
+  SkirmishOpponent,
   planDepotVisits,
   planRepairDepot,
 } from "@bac/computer-ai";
@@ -14,6 +15,8 @@ import {
   observe,
   placementCheck,
   spawnEntity,
+  step,
+  submitCommand,
 } from "@bac/simulation";
 import { TILE, type Entity, type GameState } from "@bac/shared";
 import { advance } from "./index";
@@ -226,6 +229,67 @@ describe("the computer opponent sends damaged vehicles to its Repair Depot betwe
     expect(visits(state)).toEqual([
       expect.objectContaining({ entityIds: [tanks[1]!.id] }),
     ]);
+  });
+
+  /** Red vehicles inside `depot` plus those ordered into it. */
+  const committed = (state: GameState, depot: Entity) =>
+    (depot.repairBay ? 1 : 0) +
+    state.entities.filter(
+      (e) =>
+        e.owner === 1 &&
+        e.order.type === "enter-repair-depot" &&
+        e.order.depotId === depot.id,
+    ).length;
+
+  it("does not send a newly more damaged vehicle when one is inside and an eligible one is already on its way", () => {
+    const state = field();
+    const depot = redDepot(state);
+    const inside = redUnit(state, "attack-jeep", 9);
+    inside.health = 50;
+    state.entities = state.entities.filter((e) => e !== inside);
+    depot.repairBay = inside;
+    // Still below half health and calm, so still a candidate.
+    const onTheWay = redUnit(state, "tank", 4);
+    onTheWay.health = 200;
+    onTheWay.order = { type: "enter-repair-depot", depotId: depot.id };
+    const worse = redUnit(state, "tank", 6);
+    worse.health = 60;
+    state.tick = 400;
+    for (const command of visits(state))
+      expect(submitCommand(state, command)).toEqual({ ok: true });
+    step(state);
+    expect(committed(state, depot)).toBeLessThanOrEqual(2);
+    expect(onTheWay.order).toEqual({
+      type: "enter-repair-depot",
+      depotId: depot.id,
+    });
+    expect(worse.order.type).not.toBe("enter-repair-depot");
+  });
+
+  it("keeps the vehicles inside and on their way within one plus one over repeated decisions", () => {
+    const state = field();
+    state.difficulty = "hard";
+    const depot = redDepot(state);
+    const tanks = [3, 5, 7, 9].map((tiles) => redUnit(state, "tank", tiles));
+    const ai = new SkirmishOpponent();
+    let worst = 0;
+    for (let t = 0; t < 1600; t++) {
+      // Every 4 seconds another Tank is hurt worse than the last, so each
+      // new one outranks the vehicles already sent.
+      if (t % 80 === 0) {
+        const k = t / 80;
+        const tank = tanks[k % tanks.length]!;
+        if (state.entities.includes(tank))
+          tank.health = Math.min(tank.health, Math.max(20, 200 - k * 15));
+      }
+      for (const command of ai.commands(state, 1))
+        submitCommand(state, command);
+      step(state);
+      worst = Math.max(worst, committed(state, depot));
+    }
+    expect(worst).toBeLessThanOrEqual(2);
+    // The limit is actually reached, so the run exercises it.
+    expect(worst).toBe(2);
   });
 
   for (const difficulty of ["normal", "hard"] as const)

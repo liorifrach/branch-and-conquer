@@ -117,7 +117,8 @@ export function planRepairDepot(
  * been hit for 5 seconds, no enemy fighter it can see is within 8 tiles, and
  * neither its headquarters nor a Harvester is under threat (then everyone
  * stays to defend). The most damaged go first, keeping at most two in or on
- * their way to the depot so the army stays in the field. Placed after its
+ * their way to the depot, counting every vehicle already sent, so the army
+ * stays in the field. Placed after its
  * other plans, its order wins for the vehicles it picks this decision.
  */
 export function planDepotVisits(
@@ -163,15 +164,29 @@ export function planDepotVisits(
     .sort(
       (a, b) => a.health / a.maxHealth - b.health / b.maxHealth || a.id - b.id,
     );
-  // A vehicle still on its way that is no longer a candidate (it was hit
-  // again) keeps its place until another plan sends it elsewhere.
-  const onTheirWay = units.filter(
-    (e) =>
-      e.order.type === "enter-repair-depot" &&
-      !candidates.some((c) => c.id === e.id),
-  ).length;
-  const slots = DEPOT_SLOTS - (depot.repairBay ? 1 : 0) - onTheirWay;
-  const chosen = candidates.slice(0, Math.max(0, slots));
+  // Every vehicle already ordered into this depot keeps its place, still a
+  // candidate or not, so new orders only fill what is left of one inside
+  // plus one on the way. Committed vehicles still worth repairing get their
+  // order again, so a plan earlier in this decision cannot pull them away;
+  // the free places go to the most damaged of the others.
+  const committed = new Set(
+    units
+      .filter(
+        (e) =>
+          e.order.type === "enter-repair-depot" && e.order.depotId === depot.id,
+      )
+      .map((e) => e.id),
+  );
+  const free = Math.max(
+    0,
+    DEPOT_SLOTS - (depot.repairBay ? 1 : 0) - committed.size,
+  );
+  const chosen = [
+    ...candidates.filter((e) => committed.has(e.id)),
+    ...candidates.filter((e) => !committed.has(e.id)).slice(0, free),
+  ].sort(
+    (a, b) => a.health / a.maxHealth - b.health / b.maxHealth || a.id - b.id,
+  );
   if (!chosen.length) return [];
   return [
     {
