@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-type Listener = (event: TransitionEvent) => void;
-
-const transitionListeners = new Set<Listener>();
+type MockAnimation = {
+  onfinish: (() => void) | null;
+  playState: string;
+  finish: () => void;
+  cancel: ReturnType<typeof vi.fn>;
+};
 
 const overlay = {
-  hidden: true,
   style: {
     opacity: "",
     removeProperty(name: string) {
@@ -23,20 +25,26 @@ const overlay = {
   },
   setAttribute: vi.fn(),
   getBoundingClientRect: () => ({ x: 0, y: 0, width: 1, height: 1 }),
-  addEventListener(type: string, listener: Listener) {
-    if (type === "transitionend") transitionListeners.add(listener);
-  },
-  removeEventListener(type: string, listener: Listener) {
-    if (type === "transitionend") transitionListeners.delete(listener);
-  },
+  getAnimations: () => [] as Animation[],
+  animate: vi.fn(),
 };
 
-function dispatchTransitionEnd(): void {
-  const event = {
-    target: overlay,
-    propertyName: "opacity",
-  } as unknown as TransitionEvent;
-  [...transitionListeners].forEach((listener) => listener(event));
+let lastFadeIn: MockAnimation | null = null;
+let lastFadeOut: MockAnimation | null = null;
+
+function makeAnim(targetOpacity: number): MockAnimation {
+  const anim: MockAnimation = {
+    onfinish: null,
+    playState: "running",
+    cancel: vi.fn(),
+    finish() {
+      this.playState = "finished";
+      this.onfinish?.();
+    },
+  };
+  if (targetOpacity === 1) lastFadeIn = anim;
+  else lastFadeOut = anim;
+  return anim;
 }
 
 vi.mock("../../apps/web/src/ui/dom", () => ({
@@ -62,10 +70,17 @@ import {
 let rafQueue: FrameRequestCallback[] = [];
 
 beforeEach(() => {
-  overlay.hidden = true;
   overlay.classList.classes.clear();
-  transitionListeners.clear();
+  overlay.classList.classes.add("restart-flash--hidden");
+  lastFadeIn = null;
+  lastFadeOut = null;
   rafQueue = [];
+  overlay.animate.mockImplementation(
+    (keyframes: { opacity?: number | null }[]) => {
+      const end = keyframes[keyframes.length - 1]?.opacity ?? 0;
+      return makeAnim(end);
+    },
+  );
   const matchMedia = vi.fn(() => ({
     matches: false,
     addEventListener: vi.fn(),
@@ -79,7 +94,7 @@ beforeEach(() => {
   vi.stubGlobal("cancelAnimationFrame", () => {});
   vi.stubGlobal(
     "getComputedStyle",
-    vi.fn(() => ({ opacity: "0" })),
+    vi.fn(() => ({ opacity: "0.5" })),
   );
   view.state = { tick: 0 } as (typeof view)["state"];
 });
@@ -97,14 +112,14 @@ function flushRaf(): void {
   }
 }
 
-/** Peak/safety timers register after fade-in begins; step past both deadlines. */
-function advanceFlashTimers(): void {
-  vi.advanceTimersByTime(1300);
+function completeFlashCycle(): void {
+  lastFadeIn?.finish();
+  flushRaf();
+  lastFadeOut?.finish();
 }
 
 describe("playRestartFlash lifecycle", () => {
   it("runs restart exactly once and ignores a second flash while pending", () => {
-    vi.useFakeTimers();
     let restarts = 0;
     playRestartFlash(() => {
       restarts += 1;
@@ -114,9 +129,11 @@ describe("playRestartFlash lifecycle", () => {
     playRestartFlash(() => {
       restarts += 1;
     });
-    advanceFlashTimers();
+    expect(lastFadeIn).not.toBeNull();
+    lastFadeIn!.finish();
+    flushRaf();
     expect(restarts).toBe(1);
-    vi.advanceTimersByTime(650);
+    lastFadeOut!.finish();
     expect(restarts).toBe(1);
     expect(isRestartFlashPending()).toBe(false);
   });
@@ -138,58 +155,56 @@ describe("playRestartFlash lifecycle", () => {
   });
 
   it("completes a second flash after the first safety fallback", () => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     let restarts = 0;
     const restart = () => {
       restarts += 1;
     };
     playRestartFlash(restart);
     flushRaf();
-    advanceFlashTimers();
+    vi.advanceTimersByTime(1300);
     expect(restarts).toBe(1);
     expect(isRestartFlashPending()).toBe(false);
 
     playRestartFlash(restart);
     flushRaf();
-    advanceFlashTimers();
+    completeFlashCycle();
+    flushRaf();
     expect(restarts).toBe(2);
-    vi.advanceTimersByTime(650);
     expect(isRestartFlashPending()).toBe(false);
   });
 
-  it("uses fade-in then fade-out transition events without cutting off fade-out", () => {
+  it("uses fade-in then fade-out animations without cutting off fade-out", () => {
     let restarts = 0;
     playRestartFlash(() => {
       restarts += 1;
     });
     flushRaf();
-    dispatchTransitionEnd();
+    lastFadeIn?.finish();
+    flushRaf();
     expect(restarts).toBe(1);
     expect(overlay.classList.classes.has("fade-out")).toBe(true);
-    dispatchTransitionEnd();
+    lastFadeOut?.finish();
     expect(isRestartFlashPending()).toBe(false);
   });
 
-  it("ignores stale transition handlers from an earlier run", () => {
-    vi.useFakeTimers();
+  it("ignores a stale fade-in finish from an earlier run", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     let restarts = 0;
     const restart = () => {
       restarts += 1;
     };
     playRestartFlash(restart);
     flushRaf();
-    const stale = [...transitionListeners];
-    advanceFlashTimers();
+    const stale = lastFadeIn;
+    vi.advanceTimersByTime(1300);
     expect(restarts).toBe(1);
 
     playRestartFlash(restart);
     flushRaf();
-    for (const listener of stale)
-      listener({
-        target: overlay,
-        propertyName: "opacity",
-      } as unknown as TransitionEvent);
-    advanceFlashTimers();
+    stale?.finish();
+    lastFadeIn?.finish();
+    flushRaf();
     expect(restarts).toBe(2);
   });
 });

@@ -3,20 +3,25 @@ import { sound } from "../audio";
 import { view } from "../game/session";
 import { $ } from "./dom";
 
-/** Must match .restart-flash fade-in / fade-out in main-menu.css (#714). */
+/** Must match fade durations in main-menu.css (#714). */
 const FADE_IN_MS = 450;
 const FADE_OUT_MS = 650;
 const SAFETY_MS = FADE_IN_MS + FADE_OUT_MS + 200;
+const FADE_IN_EASING = "cubic-bezier(0.33, 1, 0.68, 1)";
+const FADE_OUT_EASING = "cubic-bezier(0.32, 0, 0.67, 0)";
+/** Peak fallback after fade-in animation starts, not on confirm. */
+const FADE_IN_FALLBACK_MS = FADE_IN_MS + 80;
 
 type FlashRun = {
   id: number;
   match: GameState;
   restart: () => void;
   restartRan: boolean;
+  fadeInDone: boolean;
   timers: ReturnType<typeof setTimeout>[];
-  onFadeInEnd: ((event: TransitionEvent) => void) | null;
-  onFadeOutEnd: ((event: TransitionEvent) => void) | null;
   rafId: number | null;
+  fadeInAnim: Animation | null;
+  fadeOutAnim: Animation | null;
 };
 
 let pending: FlashRun | null = null;
@@ -32,22 +37,21 @@ export function restartBannerSuppressed(): boolean {
   return pending !== null;
 }
 
-function disposeOverlay(overlay: HTMLElement): void {
-  overlay.classList.remove("fade-in", "fade-out", "restart-flash-blocking");
-  overlay.style.removeProperty("opacity");
-  overlay.setAttribute("aria-hidden", "true");
-  overlay.hidden = true;
+function cancelOverlayAnimations(overlay: HTMLElement): void {
+  for (const animation of overlay.getAnimations()) animation.cancel();
 }
 
-function detachListeners(run: FlashRun, overlay: HTMLElement): void {
-  if (run.onFadeInEnd) {
-    overlay.removeEventListener("transitionend", run.onFadeInEnd);
-    run.onFadeInEnd = null;
-  }
-  if (run.onFadeOutEnd) {
-    overlay.removeEventListener("transitionend", run.onFadeOutEnd);
-    run.onFadeOutEnd = null;
-  }
+function disposeOverlay(overlay: HTMLElement): void {
+  cancelOverlayAnimations(overlay);
+  overlay.classList.remove(
+    "fade-in",
+    "fade-out",
+    "restart-flash-blocking",
+    "restart-flash--hidden",
+  );
+  overlay.classList.add("restart-flash--hidden");
+  overlay.style.removeProperty("opacity");
+  overlay.setAttribute("aria-hidden", "true");
 }
 
 function finishRun(runId: number): void {
@@ -56,7 +60,8 @@ function finishRun(runId: number): void {
   const overlay = $<HTMLElement>("restart-flash");
   for (const timer of run.timers) clearTimeout(timer);
   if (run.rafId !== null) cancelAnimationFrame(run.rafId);
-  detachListeners(run, overlay);
+  if (run.fadeInAnim) run.fadeInAnim.onfinish = null;
+  if (run.fadeOutAnim) run.fadeOutAnim.onfinish = null;
   disposeOverlay(overlay);
   pending = null;
 }
@@ -71,67 +76,92 @@ function runRestartOnce(runId: number): void {
   pending.restart();
 }
 
-function beginFadeOut(runId: number): void {
+function scheduleSafety(runId: number): void {
   if (!pending || pending.id !== runId) return;
-  const overlay = $<HTMLElement>("restart-flash");
-  const run = pending;
-  detachListeners(run, overlay);
-  overlay.classList.remove("fade-in");
-  overlay.classList.add("fade-out");
-
-  const onFadeOutEnd = (event: TransitionEvent) => {
-    if (event.target !== overlay || event.propertyName !== "opacity") return;
-    if (!pending || pending.id !== runId) return;
-    finishRun(runId);
-  };
-  run.onFadeOutEnd = onFadeOutEnd;
-  overlay.addEventListener("transitionend", onFadeOutEnd);
-
-  const endTimer = setTimeout(() => finishRun(runId), FADE_OUT_MS);
-  run.timers.push(endTimer);
-}
-
-function scheduleFlashTimers(runId: number, overlay: HTMLElement): void {
-  if (!pending || pending.id !== runId) return;
-  const run = pending;
-
-  const peakTimer = setTimeout(() => {
-    if (!pending || pending.id !== runId) return;
-    if (pending.onFadeInEnd) {
-      overlay.removeEventListener("transitionend", pending.onFadeInEnd);
-      pending.onFadeInEnd = null;
-    }
-    runRestartOnce(runId);
-    beginFadeOut(runId);
-  }, FADE_IN_MS);
-  run.timers.push(peakTimer);
-
   const safetyTimer = setTimeout(() => {
     if (!pending || pending.id !== runId) return;
     runRestartOnce(runId);
     finishRun(runId);
   }, SAFETY_MS);
-  run.timers.push(safetyTimer);
+  pending.timers.push(safetyTimer);
 }
 
-function beginFadeIn(runId: number, overlay: HTMLElement): void {
+function flashOpacity(overlay: HTMLElement): number {
+  return parseFloat(getComputedStyle(overlay).opacity);
+}
+
+function completeFadeIn(runId: number, overlay: HTMLElement): void {
+  if (!pending || pending.id !== runId || pending.fadeInDone) return;
+  pending.fadeInDone = true;
+  if (pending.fadeInAnim) pending.fadeInAnim.onfinish = null;
+  runRestartOnce(runId);
+  beginFadeOut(runId, overlay);
+}
+
+/** Restart only after compositor reports a visible opacity sample (dk8827 P2). */
+function finishFadeInAfterVisible(runId: number, overlay: HTMLElement): void {
+  if (!pending || pending.id !== runId || pending.fadeInDone) return;
+  const deadline = performance.now() + 2_000;
+  const step = () => {
+    if (!pending || pending.id !== runId || pending.fadeInDone) return;
+    if (flashOpacity(overlay) > 0.1) {
+      completeFadeIn(runId, overlay);
+      return;
+    }
+    if (performance.now() < deadline) {
+      pending.rafId = requestAnimationFrame(step);
+      return;
+    }
+    completeFadeIn(runId, overlay);
+  };
+  pending.rafId = requestAnimationFrame(step);
+}
+
+function beginFadeOut(runId: number, overlay: HTMLElement): void {
   if (!pending || pending.id !== runId) return;
   const run = pending;
-  overlay.classList.add("fade-in");
+  overlay.classList.remove("fade-in");
+  overlay.classList.add("fade-out");
+  cancelOverlayAnimations(overlay);
 
-  const onFadeInEnd = (event: TransitionEvent) => {
-    if (event.target !== overlay || event.propertyName !== "opacity") return;
+  const fadeOut = overlay.animate([{ opacity: 1 }, { opacity: 0 }], {
+    duration: FADE_OUT_MS,
+    fill: "forwards",
+    easing: FADE_OUT_EASING,
+  });
+  run.fadeOutAnim = fadeOut;
+  fadeOut.onfinish = () => {
     if (!pending || pending.id !== runId) return;
-    if (pending.onFadeInEnd) {
-      overlay.removeEventListener("transitionend", pending.onFadeInEnd);
-      pending.onFadeInEnd = null;
-    }
-    runRestartOnce(runId);
-    beginFadeOut(runId);
+    finishRun(runId);
   };
-  run.onFadeInEnd = onFadeInEnd;
-  overlay.addEventListener("transitionend", onFadeInEnd);
-  scheduleFlashTimers(runId, overlay);
+  const endTimer = setTimeout(() => finishRun(runId), FADE_OUT_MS + 80);
+  run.timers.push(endTimer);
+}
+
+function startFadeIn(runId: number, overlay: HTMLElement): void {
+  if (!pending || pending.id !== runId) return;
+  const run = pending;
+  cancelOverlayAnimations(overlay);
+  overlay.classList.remove("fade-out", "restart-flash--hidden");
+  overlay.classList.add("restart-flash-blocking", "fade-in");
+  overlay.style.removeProperty("opacity");
+  overlay.setAttribute("aria-hidden", "false");
+
+  const fadeIn = overlay.animate([{ opacity: 0 }, { opacity: 1 }], {
+    duration: FADE_IN_MS,
+    fill: "forwards",
+    easing: FADE_IN_EASING,
+  });
+  run.fadeInAnim = fadeIn;
+  fadeIn.onfinish = () => finishFadeInAfterVisible(runId, overlay);
+
+  const peakFallback = setTimeout(() => {
+    if (!pending || pending.id !== runId) return;
+    if (!pending.fadeInDone && fadeIn.playState !== "finished") fadeIn.finish();
+    else if (!pending.fadeInDone) finishFadeInAfterVisible(runId, overlay);
+  }, FADE_IN_FALLBACK_MS);
+  run.timers.push(peakFallback);
+  scheduleSafety(runId);
 }
 
 /**
@@ -159,30 +189,22 @@ export function playRestartFlash(restart: () => void): void {
     match,
     restart,
     restartRan: false,
+    fadeInDone: false,
     timers: [],
-    onFadeInEnd: null,
-    onFadeOutEnd: null,
     rafId: null,
+    fadeInAnim: null,
+    fadeOutAnim: null,
   };
 
   sound("restart-blast");
-  overlay.classList.remove("fade-out", "fade-in");
-  overlay.style.opacity = "0";
-  overlay.setAttribute("aria-hidden", "false");
-  overlay.hidden = false;
-  overlay.classList.add("restart-flash-blocking");
-  // Paint one frame at opacity 0 after leaving [hidden] before targeting opacity 1.
+  overlay.classList.add("restart-flash--hidden");
+  overlay.classList.remove("fade-in", "fade-out", "restart-flash-blocking");
   void overlay.getBoundingClientRect();
-  void getComputedStyle(overlay).opacity;
 
   pending.rafId = requestAnimationFrame(() => {
     if (!pending || pending.id !== runId) return;
-    pending.rafId = requestAnimationFrame(() => {
-      if (!pending || pending.id !== runId) return;
-      pending.rafId = null;
-      overlay.style.removeProperty("opacity");
-      beginFadeIn(runId, overlay);
-    });
+    pending.rafId = null;
+    startFadeIn(runId, overlay);
   });
 }
 

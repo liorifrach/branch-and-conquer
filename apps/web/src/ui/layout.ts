@@ -127,6 +127,6 @@ export function mountLayout(root: HTMLElement): void {
   ${replaceSaveDialog()}
   ${almanacDialog()}
   ${laboratoryDialog()}
-  <div id="restart-flash" class="restart-flash" hidden aria-hidden="true"></div>
+  <div id="restart-flash" class="restart-flash restart-flash--hidden" aria-hidden="true"></div>
 `;
 }

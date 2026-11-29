@@ -131,6 +131,9 @@
 }
 
 /* Full-screen flash after confirmed pause restart (#714). */
+.restart-flash--hidden {
+  display: none !important;
+}
 .restart-flash {
   display: block;
   position: fixed;
@@ -145,20 +148,17 @@
   );
   opacity: 0;
   filter: brightness(1);
-  transition:
-    opacity 0.45s cubic-bezier(0.33, 1, 0.68, 1),
-    filter 0.45s cubic-bezier(0.33, 1, 0.68, 1);
+  /* Opacity is driven by Web Animations API (#714); CSS transitions fought it. */
+  transition: filter 0.45s cubic-bezier(0.33, 1, 0.68, 1);
 }
 .restart-flash.fade-in {
-  opacity: 1;
+  opacity: unset;
   filter: brightness(1.08);
 }
 .restart-flash.fade-out {
-  opacity: 0;
+  opacity: unset;
   filter: brightness(1);
-  transition:
-    opacity 0.65s cubic-bezier(0.32, 0, 0.67, 0),
-    filter 0.65s cubic-bezier(0.32, 0, 0.67, 0);
+  transition: filter 0.65s cubic-bezier(0.32, 0, 0.67, 0);
 }
 .restart-flash.restart-flash-blocking {
   pointer-events: auto;
