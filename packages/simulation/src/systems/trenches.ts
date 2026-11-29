@@ -24,6 +24,7 @@ import {
   tileOf,
 } from "../buildings/occupancy";
 import { keepsMapConnected } from "../buildings/placement";
+import { garrisonAt } from "../garrisons/state";
 
 export function isInfantry(kind: EntityKind): boolean {
   return kind === "soldier" || kind === "shielded-sentinel" || kind === "medic";
@@ -86,7 +87,7 @@ export function trenchSiteCheck(
     )
       return { ok: false, reason: "Keep the headquarters exits clear." };
   }
-  if (structureAt(state, x, y))
+  if (structureAt(state, x, y) || garrisonAt(state, x, y))
     return { ok: false, reason: "A building is in the way." };
   return { ok: true };
 }
