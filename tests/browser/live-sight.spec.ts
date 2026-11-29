@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { resolve } from "node:path";
+import type * as Session from "../../apps/web/src/game/session";
 
 // Live sight (#358), chosen on the main menu: the terrain is always drawn,
 // blurred outside the player's current sight; enemies show only in sight,
@@ -311,6 +313,40 @@ test("shows the terrain on the minimap everywhere, washed out of sight", async (
   expect(errors).toEqual([]);
 });
 
+/**
+ * The running match's sight rule and the state that depends on it, and
+ * whether the match survives a save round trip (serialize, then restore)
+ * under the same rule.
+ */
+const sightRule = (page: Page) =>
+  page.evaluate(
+    async ({ session, simulation }) => {
+      const { view }: typeof Session = await import(/* @vite-ignore */ session);
+      const { serialize, restore } = (await import(
+        /* @vite-ignore */ simulation
+      )) as typeof import("../../packages/simulation/src");
+      const state = view.state;
+      const tiles = state.map.width * state.map.height;
+      let restored: boolean | string;
+      try {
+        restored = restore(serialize(state)).liveSight === true;
+      } catch (e) {
+        restored = (e as Error).message;
+      }
+      return {
+        live: state.liveSight === true,
+        territoryMemory:
+          state.rememberedTerritory?.map((list) => list.length === tiles) ??
+          null,
+        restored,
+      };
+    },
+    {
+      session,
+      simulation: `/@fs/${resolve("packages/simulation/src/index.ts").replaceAll("\\", "/")}`,
+    },
+  );
+
 test("the main menu offers Classic fog (the default) or live sight, kept across Play again and the main menu", async ({
   page,
 }) => {
@@ -322,37 +358,49 @@ test("the main menu offers Classic fog (the default) or live sight, kept across 
   await expect(classic).toHaveAttribute("aria-pressed", "true");
   await expect(live).toHaveAttribute("aria-pressed", "false");
   const start = page.getByRole("button", { name: "Start skirmish" });
-  await start.click();
-  await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
-  expect((await snapshot(page)).state.liveSight).toBeUndefined();
+  const started = () =>
+    page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
+  const toMenu = async () => {
+    await page.locator("#pause").click();
+    await page.getByRole("button", { name: "Main menu", exact: true }).click();
+    // Leaving a match under way asks first; confirm it.
+    await expect(page.locator("#leave-match-dialog")).toBeVisible();
+    await page.locator("#leave-match-confirm").click();
+  };
+  const liveMatch = {
+      live: true,
+      territoryMemory: [true, true],
+      restored: true,
+    },
+    classicMatch = { live: false, territoryMemory: null, restored: false };
 
-  await page.locator("#pause").click();
-  await page.getByRole("button", { name: "Main menu", exact: true }).click();
-  // Leaving a match under way asks first; confirm it.
-  await expect(page.locator("#leave-match-dialog")).toBeVisible();
-  await page.locator("#leave-match-confirm").click();
+  // Live sight chosen on the first menu, over the waiting Classic match: the
+  // match is created under live sight, with its territory memory, so enemy
+  // capture out of sight stays hidden and the match saves and restores.
   await live.click();
   await expect(live).toHaveAttribute("aria-pressed", "true");
   await expect(classic).toHaveAttribute("aria-pressed", "false");
   await start.click();
-  await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
-  expect((await snapshot(page)).state.liveSight).toBe(true);
+  await started();
+  expect(await sightRule(page)).toEqual(liveMatch);
 
   // Restarting keeps the choice, and so does going back to the menu.
   await page.locator("#pause").click();
   await page.getByRole("button", { name: "Restart skirmish" }).click();
   await page.getByRole("button", { name: "Confirm restart" }).click();
-  await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
-  expect((await snapshot(page)).state.liveSight).toBe(true);
-  await page.locator("#pause").click();
-  await page.getByRole("button", { name: "Main menu", exact: true }).click();
-  // Leaving a match under way asks first; confirm it.
-  await expect(page.locator("#leave-match-dialog")).toBeVisible();
-  await page.locator("#leave-match-confirm").click();
+  await started();
+  expect(await sightRule(page)).toEqual(liveMatch);
+  await toMenu();
   await expect(live).toHaveAttribute("aria-pressed", "true");
+
+  // Classic after a live-sight match, on the same map: no live-sight memory
+  // is left in the state, so it saves and restores as Classic.
   await classic.click();
+  await expect(classic).toHaveAttribute("aria-pressed", "true");
   await start.click();
-  await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
-  expect((await snapshot(page)).state.liveSight).toBeUndefined();
+  await started();
+  expect(await sightRule(page)).toEqual(classicMatch);
+  await toMenu();
+  await expect(classic).toHaveAttribute("aria-pressed", "true");
   expect(errors).toEqual([]);
 });

@@ -1,5 +1,4 @@
 import type { BattleScene } from "../game/BattleScene";
-import { view } from "../game/session";
 
 /**
  * The main menu's fog-of-war choice (#358): the permanent shroud (Classic,
@@ -17,9 +16,9 @@ export const SIGHT_CHOICE_MARKUP = `<div id="sight-section" class="setup-section
               </div>
             </div>`;
 
-/** Marks the button for the current match's sight rule as pressed. */
-export function renderSightChoice(): void {
-  const live = view.state.liveSight === true;
+/** Marks the button for the next match's sight rule as pressed. */
+export function renderSightChoice(battle: BattleScene): void {
+  const live = battle.liveSight;
   for (const button of document.querySelectorAll<HTMLButtonElement>(
     "button[data-live-sight]",
   ))
@@ -35,7 +34,7 @@ export function bindSightChoice(battle: BattleScene): void {
   ))
     button.addEventListener("click", () => {
       battle.setLiveSight(button.dataset.liveSight === "true");
-      renderSightChoice();
+      renderSightChoice(battle);
     });
-  renderSightChoice();
+  renderSightChoice(battle);
 }

@@ -179,7 +179,7 @@ export function bindMainMenu(battle: BattleScene): void {
       );
     }
     difficultyHint.textContent = setup.difficultyDescription();
-    renderSightChoice();
+    renderSightChoice(battle);
     setupSummary.textContent = setup.summaryText();
     startLabel.textContent = startingMatch
       ? "Preparing battlefield…"
