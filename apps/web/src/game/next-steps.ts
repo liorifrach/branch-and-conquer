@@ -147,7 +147,9 @@ export class NextStepCue {
   update(tick: number, steps: readonly NextStep[]): NextStep | null {
     const open = steps.find((step) => !step.done) ?? null;
     if (!open) {
-      this.reset();
+      // Nothing to suggest right now. Only the waiting cue is dropped; the
+      // match's history (an attack already launched) is kept.
+      this.clearCandidate();
       return null;
     }
     // A new candidate, or a new match whose clock started again.
@@ -158,9 +160,15 @@ export class NextStepCue {
     return tick - this.since >= CUE_DELAY_TICKS ? open : null;
   }
 
-  reset(): void {
+  /** Drops the cue waiting to appear, keeping what this match has done. */
+  clearCandidate(): void {
     this.candidate = null;
     this.since = 0;
+  }
+
+  /** Forgets everything, for a new match or when no match is running. */
+  reset(): void {
+    this.clearCandidate();
     this.attacked = false;
     this.lastTick = -1;
   }

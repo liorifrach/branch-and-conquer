@@ -54,7 +54,10 @@ function announce(step: NextStep | null): void {
 export function updateNextStepsPanel(observed: Readonly<GameState>): void {
   const panel = $("next-steps");
   if (!nextStepsApply() || !settings().showNextSteps) {
-    cue.reset();
+    // Hidden in Settings mid-match: keep the match's history for when it is
+    // turned back on. No match running: start fresh next time.
+    if (nextStepsApply()) cue.clearCandidate();
+    else cue.reset();
     announce(null);
     panel.hidden = true;
     shown = "";

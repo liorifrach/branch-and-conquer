@@ -236,6 +236,33 @@ describe("the Attack step stays done once launched (#758 review)", () => {
     expect(cue.update(30 + CUE_DELAY_TICKS, after)).toBeNull();
   });
 
+  it("keeps Attack done through the panel's real remember → update order", () => {
+    // The panel calls remember() then update() every frame. With every step
+    // done, update() must not wipe the attack the player just launched.
+    const cue = new NextStepCue();
+    const frame = (tick: number, raw: NextStep[]) => {
+      const steps = cue.remember(tick, raw);
+      return { steps, current: cue.update(tick, steps) };
+    };
+    frame(10, attackOpen());
+    expect(frame(20, allDone()).current).toBeNull();
+    // The attack-move arrives and the units go idle.
+    for (let tick = 21; tick <= 21 + 3 * CUE_DELAY_TICKS; tick++) {
+      const { steps, current } = frame(tick, attackOpen());
+      expect(steps.find((s) => s.id === "attack")!.done).toBe(true);
+      expect(current).toBeNull();
+    }
+  });
+
+  it("keeps the attack when only the waiting cue is cleared", () => {
+    const cue = new NextStepCue();
+    cue.remember(20, allDone());
+    cue.clearCandidate();
+    expect(
+      cue.remember(30, attackOpen()).find((s) => s.id === "attack")!.done,
+    ).toBe(true);
+  });
+
   it("does not keep the ongoing chores done", () => {
     const cue = new NextStepCue();
     cue.remember(10, allDone());
