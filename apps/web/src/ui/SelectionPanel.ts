@@ -11,6 +11,7 @@ import {
 } from "@bac/content";
 import {
   airstrikeAvailability,
+  smokeAvailability,
   canHoldPosition,
   entityElevation,
   hasVantageBonus,
@@ -41,6 +42,7 @@ import {
   targetingScatteredAirstrike,
 } from "../input/airstrike";
 import { targetingTrench, trenchMode } from "../input/trench";
+import { cancelLineDeploy, targetingLineDeploy } from "../input/line-deploy";
 import { observed, view } from "../game/session";
 import { describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
@@ -48,6 +50,8 @@ import { drawPortrait } from "../art/portraits";
 import { updateControlHint } from "./control-hint";
 import { updateResearchButton } from "./research-button";
 import { updateStormStatus } from "./storm-status";
+import { smokeStatus } from "./smoke-status";
+import { targetingSmoke } from "../input/smoke";
 import { updateScanButton } from "./scan-button";
 import { updateDamageStat } from "./selection-damage";
 import { updateClassesStat } from "./selection-classes";
@@ -308,6 +312,25 @@ export class SelectionPanel {
         : ready.reason;
       airstrike.setAttribute("aria-description", airstrike.title);
     }
+    // The Smoke Screen (#630), beside the airstrike.
+    const smokeButton = $<HTMLButtonElement>("smoke-screen");
+    smokeButton.hidden = !hq;
+    const smoking = targetingSmoke();
+    smokeButton.setAttribute("aria-pressed", String(smoking));
+    smokeButton.classList.toggle("active", smoking);
+    if (hq) {
+      const ready = smokeAvailability(view.state, 0, hq.id);
+      smokeButton.disabled =
+        !view.started ||
+        view.paused ||
+        view.state.outcome !== "playing" ||
+        (!smoking && !ready.ok);
+      smokeButton.title = ready.ok
+        ? "Lay a 15-second cloud on explored ground: ground units and buildings cannot fire directly across its edge, either way. Aircraft and area damage are unaffected."
+        : ready.reason;
+      smokeButton.setAttribute("aria-description", smokeButton.title);
+      $("smoke-screen-status").textContent = smokeStatus(view.state, 0);
+    }
     updateBaseBlastButton();
     updateDroneButton();
     updateReconButton(selected);
@@ -377,10 +400,22 @@ export class SelectionPanel {
     if (patrol.disabled) view.patrolMode = false;
     patrol.setAttribute("aria-pressed", String(view.patrolMode));
     patrol.classList.toggle("active", view.patrolMode);
+    const deployLine = $<HTMLButtonElement>("deploy-line");
+    const lineEligible = selected.some((e) => !e.tunnel && isUnit(e));
+    deployLine.disabled =
+      !lineEligible ||
+      !view.started ||
+      view.paused ||
+      view.state.outcome !== "playing";
+    if (deployLine.disabled && targetingLineDeploy()) cancelLineDeploy();
+    const lineActive = targetingLineDeploy();
+    deployLine.setAttribute("aria-pressed", String(lineActive));
+    deployLine.classList.toggle("active", lineActive);
     $("game").classList.toggle(
       "attack-cursor",
       view.attackMode ||
         view.patrolMode ||
+        lineActive ||
         targetingAmbush() ||
         targeting ||
         !!placement,

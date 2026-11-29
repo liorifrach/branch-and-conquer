@@ -14,6 +14,13 @@ export interface CommandBase {
 }
 
 export type GameCommand =
+  | (CommandBase & {
+      type: "smoke-screen";
+      headquartersId: number;
+      tileX: number;
+      tileY: number;
+    })
+  | (CommandBase & { type: "capture"; entityIds: number[]; buildingId: number })
   | (CommandBase & { type: "set-ambush"; entityIds: number[]; center: Point })
   | (CommandBase & { type: "cancel-ambush"; entityIds: number[] })
   | (CommandBase & {
@@ -79,6 +86,7 @@ export type GameCommand =
       type: "move" | "attack-move";
       entityIds: number[];
       destination: Point;
+      lineEnd?: Point;
       queued?: boolean;
     })
   | (CommandBase & { type: "patrol"; entityIds: number[]; destination: Point })

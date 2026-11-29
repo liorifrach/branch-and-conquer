@@ -8,6 +8,12 @@ export {
 } from "./entities";
 export { distance, other } from "./geometry";
 export { submitCommand, validateCommand } from "./commands/validation";
+export {
+  computeLineDeploymentSlots,
+  LINE_GROUND_GAP,
+  type LineSlotAssignment,
+  type LineSlotStatus,
+} from "./commands/line-deployment";
 export { availableCredits, commandCost } from "./commands/available-credits";
 export { sellCheck, sellRefund, sellSummary } from "./commands/sell";
 export type { SellSummary } from "./commands/sell";
@@ -118,7 +124,7 @@ export {
   weaponDamage,
 } from "./research";
 export { scanActive, scanCheck, scanQueued, scanRemaining } from "./scan";
-export { shotDamage } from "./damage";
+export { armorArc, shotDamage, type ArmorArc } from "./damage";
 export {
   unitUpgradeBonus,
   unitUpgradeCheck,
@@ -196,6 +202,7 @@ export {
 } from "./systems/movement";
 export { isSetUp } from "./systems/combat";
 export { FLYER_SPACING } from "./systems/flight";
+export { canUnload } from "./systems/passengers";
 export {
   garrisonAt,
   garrisonOf,
@@ -205,3 +212,9 @@ export { validateGarrisonEntry, validateGarrisonExit } from "./garrisons/entry";
 export { canAttackGarrison } from "./garrisons/combat";
 
 export { extractorClaim, extractorField } from "./systems/extraction";
+export {
+  smokeActive,
+  smokeAvailability,
+  validateSmokeScreen,
+} from "./systems/smoke";
+export { inSmoke, smokeBlocks, smokeBlocksPoint } from "./systems/smoke";

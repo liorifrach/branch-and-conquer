@@ -1,3 +1,4 @@
+import { drawLingeringFlames } from "./flame-effects";
 import { ownSelection } from "../input/own-selection";
 import { GarrisonRenderer } from "./garrisons";
 import type Phaser from "phaser";
@@ -22,6 +23,8 @@ import { drawSupplyDrop } from "./supply-drop";
 import { SalvageRenderer } from "./salvage";
 import { drawAirstrikes } from "./airstrikes";
 import { drawStorms } from "./storms";
+import { drawHullMarkers } from "./hull-markers";
+import { drawSmokeScreens } from "./smoke-screens";
 import { RainOverlay } from "./rain";
 import { drawBaseBlasts } from "./base-blast";
 import { DroneSprites } from "./drones";
@@ -38,6 +41,8 @@ import { hoveredClearTile, targetingClearObstacle } from "../input/clearing";
 import { isClearableTile } from "@bac/simulation";
 import { TILE_PIXELS, WORLD_TO_SCREEN as scale } from "./metrics";
 import { drawTunnels, drawTunnelPreview } from "./tunnels";
+import { drawLineDeploymentPreview } from "./line-preview";
+import { activeLinePreview } from "../input/line-deploy";
 import { targetingAirstrike } from "../input/airstrike";
 import { targetingStorm } from "../input/storm";
 import {
@@ -257,6 +262,8 @@ export class BattlefieldRenderer {
       }),
     );
     this.rally.render(g);
+    const linePreview = activeLinePreview();
+    if (linePreview) drawLineDeploymentPreview(g, state, linePreview, reduced);
     // Personal tactical flags use simulation positions, so they stay
     // anchored to the map as the camera moves or zooms.
     for (const marker of tacticalMarkers.markers) {
@@ -309,10 +316,19 @@ export class BattlefieldRenderer {
     }
     this.health.render(state, previousPositions, interpolation, g);
     this.pins.render(state, previousPositions, interpolation, g);
+    drawHullMarkers(
+      state,
+      previousPositions,
+      interpolation,
+      g,
+      1 / this.scene.cameras.main.zoom,
+    );
     this.effects.render(state, g, interpolation);
+    drawLingeringFlames(state, previousPositions, interpolation, g);
     this.deliveries.render(state, g, interpolation);
     drawAirstrikes(g, state, interpolation);
     drawStorms(g, state);
+    drawSmokeScreens(g, state, state.tick + interpolation);
     this.rain.render(state, state.tick + interpolation);
     drawBaseBlasts(
       g,

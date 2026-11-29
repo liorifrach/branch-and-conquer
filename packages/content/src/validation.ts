@@ -74,6 +74,7 @@ export function validateDefinitions(
         "intercept",
         "transport",
         "extract",
+        "capture",
       ].includes(definition.behavior)
     )
       throw new Error(`Invalid ${kind} definition`);
@@ -115,6 +116,13 @@ export function validateDefinitions(
           !positiveInteger(weapon.range)))
     )
       throw new Error(`Invalid ${kind} weapon`);
+    if (
+      weapon?.burst &&
+      (!positiveInteger(weapon.burst.shots) ||
+        weapon.burst.shots < 2 ||
+        !positiveInteger(weapon.burst.interval))
+    )
+      throw new Error(`Invalid ${kind} weapon burst`);
     if (!(ARMOR_CLASSES as readonly unknown[]).includes(definition.armor))
       throw new Error(`Invalid ${kind}.armor: expected a known armor class`);
     const layers = ["ground", "air"];
@@ -181,17 +189,45 @@ export function validateDefinitions(
         !(definition.targets ?? layers).includes("air"))
     )
       throw new Error(`Invalid ${kind}.reachesHighAltitude`);
-    // The Troop Transport's rules (#392): only a transport carries, and its
-    // capacity is a positive whole count. It never fights.
+    // Directional armor (#633): whole positive percentages, on a mobile
+    // ground unit, since its chassis heading comes from its movement.
     if (
-      (definition.behavior === "transport") !==
-      (definition.transport !== undefined)
+      definition.directionalArmor !== undefined &&
+      (definition.category !== "unit" ||
+        definition.movement === undefined ||
+        definition.layer === "air" ||
+        !positiveInteger(definition.directionalArmor.front) ||
+        !positiveInteger(definition.directionalArmor.side) ||
+        !positiveInteger(definition.directionalArmor.rear))
+    )
+      throw new Error(`Invalid ${kind}.directionalArmor`);
+    // The Engineer (#142): only an unarmed unit captures buildings.
+    if (
+      definition.behavior === "capture" &&
+      (definition.category !== "unit" ||
+        weapon ||
+        definition.layer === "air" ||
+        definition.movement === undefined)
+    )
+      throw new Error(`Invalid ${kind}.behavior`);
+    // Ground transports are unarmed. Surface combat ships may carry a
+    // landing party; capacity remains an explicit positive whole count.
+    if (
+      definition.behavior === "transport" &&
+      definition.transport === undefined
     )
       throw new Error(`Invalid ${kind}.transport`);
     if (
       definition.transport !== undefined &&
       (definition.category !== "unit" ||
-        weapon ||
+        (definition.behavior !== "transport" &&
+          !(
+            definition.behavior === "combat" && definition.domain === "water"
+          )) ||
+        (weapon !== undefined &&
+          !(
+            definition.behavior === "combat" && definition.domain === "water"
+          )) ||
         definition.layer === "air" ||
         !positiveInteger(definition.transport.capacity))
     )

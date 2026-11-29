@@ -27,11 +27,15 @@ import { preloadSurface } from "../art/battlefield-surface";
 import { preloadSheets } from "../art/units3d";
 import { preloadStrongpoint } from "../art/strongpoint";
 import { resetDiagnostics } from "../diagnostics";
+import { resetPanelScroll } from "../ui/panel-scroll";
 import { BUILD_INFO } from "../build-info";
 import { ReplayPlayback } from "../replay/playback";
 import { matchRecorder } from "../replay/record";
 import { WORLD_TO_SCREEN } from "../rendering/metrics";
-import { resetEventFeedDisclosure } from "../ui/event-feed-panel";
+import {
+  resetEventFeedDisclosure,
+  resetEventHistoryFilter,
+} from "../ui/event-feed-panel";
 import type { BattlefieldId, Point } from "@bac/shared";
 export class BattleScene extends Phaser.Scene {
   private markReady!: () => void;
@@ -230,6 +234,9 @@ export class BattleScene extends Phaser.Scene {
     }
     view.started = true;
     view.paused = false;
+    // Here, not in reset(): keyboard focus can still scroll the panel behind
+    // the main menu after the menu has reset the match.
+    resetPanelScroll();
     // The tutorial's start is scripted, so only real matches can be replayed.
     // A laboratory fight is replayed by Rerun from its setup instead.
     matchRecorder.begin(
@@ -280,6 +287,7 @@ export class BattleScene extends Phaser.Scene {
     view.started = true;
     view.paused = true;
     view.resumedFromSave = true;
+    resetPanelScroll();
     view.message = "Saved match loaded. Press Space to resume.";
     sound("order");
   }
@@ -325,6 +333,7 @@ export class BattleScene extends Phaser.Scene {
     this.audio.reset();
     this.loop.reset(this.mode === "tutorial" ? new Tutorial(view.state) : null);
     resetEventFeedDisclosure();
+    resetEventHistoryFilter();
     resetDiagnostics();
     this.controls.reset();
     this.battlefieldRenderer.reset();

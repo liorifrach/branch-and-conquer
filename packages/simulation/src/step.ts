@@ -2,6 +2,8 @@ import type { DamageObserver } from "./entities";
 import type { GameState } from "@bac/shared";
 import { TERRITORY, type TerritoryRules } from "@bac/content";
 import { applyCommand } from "./commands/apply-command";
+import { updateSmokeScreens } from "./systems/smoke";
+import { resolveFlameBurns } from "./systems/flame-burn";
 import { fireGarrisons } from "./garrisons/combat";
 import { isProducer } from "./commands/producers";
 import { resolveFortification } from "./systems/fortification";
@@ -18,6 +20,7 @@ import { separateFlyers } from "./systems/flight";
 import { resolveDrones } from "./systems/drones";
 import { resolveRecons } from "./systems/recon";
 import { resolveRepairs } from "./buildings/repair";
+import { resolveRepairStations } from "./systems/repair-stations";
 import { maintainTunnels, updateTunnelUnit } from "./tunnels/transit";
 import { resolveSupplyDrops } from "./systems/supply-drops";
 import { revealVision } from "./systems/vision";
@@ -41,9 +44,13 @@ export function step(
   territory: TerritoryRules = TERRITORY,
 ): void {
   if (state.outcome !== "playing") return;
+  resolveFlameBurns(state, observer);
   creditSurvivalWaves(state);
   const ready = state.commands.filter((c) => c.tick <= state.tick);
   state.commands = state.commands.filter((c) => c.tick > state.tick);
+  // A Smoke Screen whose cooldown has ended leaves the list before this
+  // tick's commands, so its side may lay the next one now (#630).
+  updateSmokeScreens(state);
   for (const command of ready) applyCommand(state, command);
   resolveFortification(state);
   if (state.tunnels.length) maintainTunnels(state, true);
@@ -74,6 +81,8 @@ export function step(
   separateFlyers(state);
   fireGarrisons(state, observer);
   resolveRepairs(state);
+  // Ports repair nearby friendly ships after this tick's fire (#743).
+  resolveRepairStations(state);
   resolveMines(state, observer);
   resolveAirstrikes(state, observer);
   resolveStorms(state, observer);

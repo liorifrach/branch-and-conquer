@@ -45,8 +45,11 @@ export const WEAPON_PROFILES: Readonly<
   "rpg-soldier": [crack(900, 0.35, 0.055), body(95, 0.25, 0.045)],
   // A dog's bite (#423): a short, low snap.
   "attack-dog": [body(240, 0.05, 0.02)],
+  "flame-trooper": [crack(420, 0.18, 0.045)],
   grenadier: [body(250, 0.1, 0.055), crack(550, 0.1, 0.025)],
   gunboat: [crack(1400, 0.19, 0.06), body(65, 0.43, 0.065)],
+  "jet-ski": [crack(3100, 0.055, 0.04), body(230, 0.045, 0.022)],
+  warship: [crack(800, 0.3, 0.07), body(52, 0.55, 0.075)],
   "flak-truck": [
     crack(2400, 0.08, 0.045),
     { ...crack(2100, 0.07, 0.04), delay: 0.06 },
@@ -62,11 +65,14 @@ export const WEAPON_PROFILES: Readonly<
   refinery: null,
   "storm-beacon": null,
   "crystal-extractor": null,
+  // Unarmed (#142).
+  engineer: null,
   "observation-tower": null,
   "tunnel-entrance": null,
   "anti-tank-drone": null,
   wall: null,
   "troop-transport": null,
+  "attack-jeep": [crack(3000, 0.045, 0.038), body(190, 0.07, 0.022)],
 };
 /** A hidden source receives no kind-specific fingerprint. */
 export const UNKNOWN_SHOT: readonly SynthVoice[] = [crack(800, 0.055, 0.022)];

@@ -4,6 +4,8 @@ import {
   constructionTotal,
   depositKnownOpenTo,
   extractorField,
+  inSmoke,
+  isAirborne,
   isSetUp,
   siegeStatus,
 } from "@bac/simulation";
@@ -12,6 +14,8 @@ import {
   cargoCapacity,
   hasWeapon,
   OBSTACLE_CLEAR_TICKS,
+  transportAvailableInMode,
+  domainOf,
 } from "@bac/content";
 const SIEGE_LABELS = {
   firing: "Engaging enemy",
@@ -25,8 +29,20 @@ const SIEGE_LABELS = {
 export function describeOrder(entity: Entity, state?: GameState): string {
   if (entity.owner === 0 && entity.ambush)
     return "Ambush armed · holding position and fire";
+  // In a Smoke Screen (#630): it fights only what is in the smoke with it.
+  if (
+    state &&
+    hasWeapon(entity.kind) &&
+    !isAirborne(entity) &&
+    !entity.tunnel &&
+    inSmoke(state, entity)
+  )
+    return "In smoke · cannot fire across its edge";
   if (entity.order.type === "enter-garrison")
     return "Approaching strongpoint · collapse kills occupants";
+  // An Engineer on its way to, or waiting at, a building to capture (#142).
+  if (entity.order.type === "capture")
+    return "Capturing · takes the building once it is below half health";
   if (entity.order.type === "attack-garrison")
     return state && siegeStatus(state, entity) === "needs-spotter"
       ? "Holding fire · needs a spotter"
@@ -56,7 +72,15 @@ export function describeOrder(entity: Entity, state?: GameState): string {
   if (entity.kind === "wall") return "Passive barrier · blocks ground units";
   if (entity.uav) return describeUav(entity, state);
   const seats = DEFINITIONS[entity.kind].transport?.capacity;
-  if (seats) return describeTransport(entity, seats);
+  if (seats && transportAvailableInMode(entity.kind, state?.mode)) {
+    if (domainOf(entity.kind) === "water")
+      return entity.owner === 0
+        ? `Sentinels aboard ${entity.passengers?.length ?? 0}/${seats} · Unload near shore`
+        : "Enemy vessel · Passengers concealed";
+    return describeTransport(entity, seats);
+  }
+  if (entity.kind === "port" && state?.mode === "naval")
+    return "Naval base · Trains Harvesters and accepts crystals";
   if (DEFINITIONS[entity.kind].behavior === "defense") {
     const { targets } = DEFINITIONS[entity.kind];
     // An air-only battery never fires at the ground, so it says what it hits.
@@ -92,7 +116,7 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     const capacity = cargoCapacity(entity.kind);
     const value = carriedCreditValue(entity);
     const valueNote = value > entity.cargo ? ` (${value} cr)` : "";
-    return `Returning to headquarters · ${entity.cargo}/${capacity} carried${valueNote}`;
+    return `Returning cargo · ${entity.cargo}/${capacity} carried${valueNote}`;
   }
   if (entity.order.type === "clear") {
     if (entity.clearProgress > 0) {
