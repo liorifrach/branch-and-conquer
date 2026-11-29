@@ -41,6 +41,18 @@ Snapshots include paths, queues, cooldowns, and pending commands. Replay compati
 
 The browser keeps one local save slot (#147, `apps/web/src/saved-game.ts`, `bac-saved-game` in `localStorage`). "Save and leave" in the pause banner stores a skirmish or Survival match and returns to the main menu; Continue on the main menu resumes it paused, with selection, control groups, camera and settings-driven view state reset as in any new match. The slot is an untrusted boundary, so nothing replaces the live match until `parseSavedGame` accepts it: size limit, envelope shape and format, a rules fingerprint (a hash of the unit and building definitions, the damage table, every battlefield and the save format), the engine's `restore`, numeric bounds and unique ids, the battlefield compared with a freshly built one (edited terrain is refused; the only allowed difference is an obstacle a Bulldozer has cleared), a still-running match, and one trial step on a copy. A refused slot keeps the title screen and the stored text, and shows the reason. A failed write keeps the previous slot, because the browser leaves the old value when `setItem` throws. A tutorial run is not saveable: its director lives outside `GameState`. The opponents keep no state of their own, so they resume from the snapshot. A match continued from the slot clears it when it ends, so Continue never replays a finished match. The main menu's Manage saves picker deletes one slot (#721) through `deleteSavedGame`, which removes it only while it still holds the text the player confirmed: a slot that changed meanwhile is asked about again, and a storage failure removes nothing. Other slots, settings and personal bests use other keys and are untouched. The fingerprint covers game data only: a code change that alters behavior without changing that data does not invalidate old saves, so a continued match can then differ from the one that was saved.
 
+### Ground transport exits (#735)
+
+Ground transport unloading uses a bounded flood of the existing two-tile
+neighborhood, following walkable cardinal connections and the ordinary
+elevation/ramp rule. Exit candidates keep their existing ring order; passenger
+order and free-space checks are unchanged. A nearby tile behind a cliff or a
+disconnected obstacle is not an exit. Blocked passengers remain aboard; wreck
+survivors use the same legal exits and trapped passengers count as losses.
+Gunboats retain their separate coastal water-to-shore landing rules.
+This intentionally changes ground unloading outcomes from earlier builds;
+same-version snapshots and replays remain deterministic.
+
 ### Automatic recovery (#742)
 
 `recovery/checkpoint.ts` keeps one `bac-recovery` entry separate from both
@@ -82,6 +94,39 @@ resume/retained menu exit/refusal/dismiss at both desktop sizes and a real
 two-tab ownership handover at one size. It attaches checkpoint timing JSON
 for initial and staged full-army states using actual localStorage, without
 asserting a machine-specific latency threshold.
+
+### Tank crushing (#755)
+
+`systems/crushing.ts` supplies one eligibility predicate for Tank collision
+permission, replanning occupancy and damage. Only exposed, living enemy
+`isInfantry` units outside trenches are eligible. Ordinary terrain/vehicle and
+friendly collision remain. Tank and infantry positions are captured just before
+the unit loop. After all units act, each surviving moving Tank checks swept
+circle contact against eligible infantry, using relative start-to-end motion
+over that tick. Both paths use the same time interval: moving aside before
+contact can save a soldier; moving clear only after contact does not. Contact
+also requires legal ground between the bodies, including diagonal corners.
+A stationary Tank never crushes. A unit leaving containment has no surface
+trajectory until the next tick. There is no crush pursuit order or automatic
+evasion.
+
+Tanks and victims are resolved by stable ID, with health checked again before
+each hit. Damage equals remaining health plus shield and uses `applyDamage`;
+ordinary outcome cleanup counts each loss once. A victim-owned position-only
+`crushed` event drives a short tread/dust effect and annotates the normal
+death feed entry without exposing a hidden Tank ID. Tick-local positions are
+not serialized. Same-build replay and snapshot continuation remain deterministic;
+movement/combat outcomes intentionally differ from pre-crushing builds.
+Existing sequential combat/traffic ordering is not otherwise changed (#343).
+
+A bounded 200-tick control (seed 42, guns held, one moving Tank against nine
+Sentinels) left all standing infantry alive before this change; with crushing,
+nine spaced and nine compactly grouped infantry died. All nine survived when
+given a move-aside order before contact. These controlled cases establish
+avoidability, not overall combat balance. The existing Dog pin prevents that
+escape while it lasts, so Dog/Tank combinations need balance playtesting.
+Cryo freezing is not implemented on this base and its interaction remains
+unvalidated; immobilization must not be assumed to preserve the escape choice.
 
 ## Tick and state model
 
