@@ -41,6 +41,18 @@ Snapshots include paths, queues, cooldowns, and pending commands. Replay compati
 
 The browser keeps one local save slot (#147, `apps/web/src/saved-game.ts`, `bac-saved-game` in `localStorage`). "Save and leave" in the pause banner stores a skirmish or Survival match and returns to the main menu; Continue on the main menu resumes it paused, with selection, control groups, camera and settings-driven view state reset as in any new match. The slot is an untrusted boundary, so nothing replaces the live match until `parseSavedGame` accepts it: size limit, envelope shape and format, a rules fingerprint (a hash of the unit and building definitions, the damage table, every battlefield and the save format), the engine's `restore`, numeric bounds and unique ids, the battlefield compared with a freshly built one (edited terrain is refused; the only allowed difference is an obstacle a Bulldozer has cleared), a still-running match, and one trial step on a copy. A refused slot keeps the title screen and the stored text, and shows the reason. A failed write keeps the previous slot, because the browser leaves the old value when `setItem` throws. A tutorial run is not saveable: its director lives outside `GameState`. The opponents keep no state of their own, so they resume from the snapshot. A match continued from the slot clears it when it ends, so Continue never replays a finished match. The main menu's Manage saves picker deletes one slot (#721) through `deleteSavedGame`, which removes it only while it still holds the text the player confirmed: a slot that changed meanwhile is asked about again, and a storage failure removes nothing. Other slots, settings and personal bests use other keys and are untouched. The fingerprint covers game data only: a code change that alters behavior without changing that data does not invalidate old saves, so a continued match can then differ from the one that was saved.
 
+### Ground transport exits (#735)
+
+Ground transport unloading uses a bounded flood of the existing two-tile
+neighborhood, following walkable cardinal connections and the ordinary
+elevation/ramp rule. Exit candidates keep their existing ring order; passenger
+order and free-space checks are unchanged. A nearby tile behind a cliff or a
+disconnected obstacle is not an exit. Blocked passengers remain aboard; wreck
+survivors use the same legal exits and trapped passengers count as losses.
+Gunboats retain their separate coastal water-to-shore landing rules.
+This intentionally changes ground unloading outcomes from earlier builds;
+same-version snapshots and replays remain deterministic.
+
 ### Automatic recovery (#742)
 
 `recovery/checkpoint.ts` keeps one `bac-recovery` entry separate from both
@@ -84,6 +96,39 @@ for initial and staged full-army states using actual localStorage, without
 asserting a machine-specific latency threshold.
 
 "Save" in the pause banner (#722, `apps/web/src/save-checkpoint.ts`) stores the same record as a checkpoint and keeps the player in the paused match. It uses the same two-slot picker and replace confirmation, titled "Save this match" and confirmed with "Replace and save". Selection, camera and pause are untouched, and the status line reports "Saved to Slot N at MM:SS". A refused write keeps the previous save. Saving over this match's own last checkpoint, or over the slot it was continued from while that slot is unchanged, needs no confirmation. When a continued match ends, its slot is cleared only while it still holds the exact text that was loaded (`loadedSaveUnchanged`), so a checkpoint saved over it is kept and can be reloaded.
+
+### Tank crushing (#755)
+
+`systems/crushing.ts` supplies one eligibility predicate for Tank collision
+permission, replanning occupancy and damage. Only exposed, living enemy
+`isInfantry` units outside trenches are eligible. Ordinary terrain/vehicle and
+friendly collision remain. Tank and infantry positions are captured just before
+the unit loop. After all units act, each surviving moving Tank checks swept
+circle contact against eligible infantry, using relative start-to-end motion
+over that tick. Both paths use the same time interval: moving aside before
+contact can save a soldier; moving clear only after contact does not. Contact
+also requires legal ground between the bodies, including diagonal corners.
+A stationary Tank never crushes. A unit leaving containment has no surface
+trajectory until the next tick. There is no crush pursuit order or automatic
+evasion.
+
+Tanks and victims are resolved by stable ID, with health checked again before
+each hit. Damage equals remaining health plus shield and uses `applyDamage`;
+ordinary outcome cleanup counts each loss once. A victim-owned position-only
+`crushed` event drives a short tread/dust effect and annotates the normal
+death feed entry without exposing a hidden Tank ID. Tick-local positions are
+not serialized. Same-build replay and snapshot continuation remain deterministic;
+movement/combat outcomes intentionally differ from pre-crushing builds.
+Existing sequential combat/traffic ordering is not otherwise changed (#343).
+
+A bounded 200-tick control (seed 42, guns held, one moving Tank against nine
+Sentinels) left all standing infantry alive before this change; with crushing,
+nine spaced and nine compactly grouped infantry died. All nine survived when
+given a move-aside order before contact. These controlled cases establish
+avoidability, not overall combat balance. The existing Dog pin prevents that
+escape while it lasts, so Dog/Tank combinations need balance playtesting.
+Cryo freezing is not implemented on this base and its interaction remains
+unvalidated; immobilization must not be assumed to preserve the escape choice.
 
 ## Tick and state model
 
@@ -423,3 +468,7 @@ The shell is the only external damage recipient. Grenades, capped secondary weap
 The opponent's focused `garrisons.ts` policy uses its observation and ordinary validated commands: it may commit up to three nearby Sentinels while retaining a surface force, keeps their approach orders, evacuates a shell at one-third health and directs at most two nearby Tanks against an observed hostile shell. Capacity and shell health remain trial balance values; the feature diagnostics cover both desktop sizes and simulation interactions.
 
 The web renderer uses an original baked military pillbox with three fixed-anchor frames: intact, damaged at half shell health, and collapsed. The ruin is drawn under units and is traversable. The selection portrait uses the same artwork. `tools/render-studio/bake-strongpoint.mjs` rebuilds the sheet from procedural geometry with the same camera and lighting as the terrain props; no Three.js code enters the game runtime.
+
+## Personal bests
+
+`apps/web/src/records.ts` keeps two browser entries, both cleared by **Clear records**. `bac-records` is the bounded list of the newest 20 finished skirmishes. `bac-records-bests` (#779) keeps, per ruleset, the match count, the win count, the fastest victory and the victory with the fewest losses, so a best and "Matches played" outlive that list. The same tie-break rules apply as before: equal times rank fewer losses first, equal losses rank the faster victory first, and on a full tie the earlier match keeps the best. Only the 10 most recently played rulesets keep an entry, so storage stays bounded; the ids of up to 50 dropped rulesets are remembered. Totals that may miss matches are marked `partial`, and the result card then says they may not be all-time: a ruleset whose entry was dropped and is played again, storage from before #779 whose list was already full, or an unreadable entry. Seeding uses only the matches still listed, never invented counts, and a first remembered victory of a partial ruleset is not announced as a first best; beating its remembered best is congratulated as "New best among remembered matches", not as a personal best. Both entries are untrusted: invalid entries are skipped, and a write that storage refuses changes neither. Each finished match is recorded once per state object, so refreshing, inspecting or replaying the result card does not count it again, while Restart and Play again start a new match.
