@@ -87,7 +87,15 @@ const UNLOAD_STEPS = [
   [0, 1],
 ] as const;
 
-function pointFree(state: GameState, point: Point, unit: Entity): boolean {
+/**
+ * Whether `unit` could stand at `point` without overlapping a ground unit of
+ * its domain. A Repair Depot checks its exits with it too (#747).
+ */
+export function pointFree(
+  state: GameState,
+  point: Point,
+  unit: Entity,
+): boolean {
   return !state.entities.some(
     (other) =>
       other.id !== unit.id &&
