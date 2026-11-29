@@ -1,5 +1,5 @@
 import { tileCenter } from "@bac/content";
-import { TILE, type GameState, type PlayerId } from "@bac/shared";
+import { TERRAIN_ROCK, TILE, type GameState, type PlayerId } from "@bac/shared";
 import { describe, expect, it } from "vitest";
 import {
   createGame,
@@ -120,5 +120,67 @@ describe("cable car landing on a blocked platform (#827)", () => {
     expect(units.every((unit) => unit.x < 12 * TILE)).toBe(true);
     expect(state.cableCar?.journey).toBeUndefined();
     expect(state.cableCar?.station).toBe(0);
+  });
+});
+
+describe("cable car with both platforms sealed (#827)", () => {
+  /** Rock on every open tile of station 0's platform. */
+  function sealStationZero(state: GameState) {
+    const { width } = state.map;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const i = (7 + dy) * width + 10 + dx;
+        if (state.map.terrain[i] === 0) state.map.terrain[i] = TERRAIN_ROCK;
+      }
+  }
+
+  it("lets every rider off near the station it reached instead of bouncing", () => {
+    const state = fixture();
+    const units = riders(state, 4);
+    for (let i = 0; i < 200 && !state.cableCar?.journey; i++) advance(state, 1);
+    expect(state.cableCar?.journey?.passengers).toHaveLength(4);
+    // Seal both ends while the riders are aboard.
+    sealStationZero(state);
+    trenches(state, 1, LANDING);
+    advance(state, 20);
+    const copy = restore(serialize(state));
+    advance(state, 400);
+    advance(copy, 400);
+    expect(serialize(copy)).toBe(serialize(state));
+    expect(state.cableCar?.journey).toBeUndefined();
+    expect(state.cableCar?.station).toBe(1);
+    expect(units.every((unit) => onSurface(state, unit.id))).toBe(true);
+    // Each on its own tile, just outside station 1's sealed platform.
+    const tiles = units.map(
+      (unit) => `${Math.floor(unit.x / TILE)},${Math.floor(unit.y / TILE)}`,
+    );
+    expect(new Set(tiles).size).toBe(4);
+    for (const unit of units) {
+      const ring = Math.max(
+        Math.abs(Math.floor(unit.x / TILE) - 28),
+        Math.abs(Math.floor(unit.y / TILE) - 8),
+      );
+      expect(ring).toBeGreaterThanOrEqual(2);
+      expect(ring).toBeLessThanOrEqual(3);
+    }
+    // And they take orders again.
+    expect(
+      submitCommand(state, {
+        type: "stop",
+        playerId: 0,
+        tick: state.tick,
+        entityIds: units.map((unit) => unit.id),
+      }).ok,
+    ).toBe(true);
+  });
+
+  it("still takes riders back when only the far platform is sealed", () => {
+    const state = fixture();
+    trenches(state, 1, LANDING);
+    const units = riders(state, 2);
+    advance(state, 400);
+    expect(state.cableCar?.journey).toBeUndefined();
+    expect(state.cableCar?.station).toBe(0);
+    expect(units.every((unit) => unit.x < 12 * TILE)).toBe(true);
   });
 });

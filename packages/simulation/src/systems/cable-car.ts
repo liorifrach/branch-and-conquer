@@ -14,7 +14,7 @@ import { isGroundUnit, tileOf } from "../buildings/occupancy";
 import { distance } from "../geometry";
 import { canObserve, pointExplored } from "../observation";
 import { setOrder } from "../orders";
-import { findPath, walkable } from "../pathfinding";
+import { findPath, mirroredFor, walkable } from "../pathfinding";
 import { ARRIVAL_DISTANCE, move } from "./movement";
 import { isFrozen, releasePin } from "./pin";
 
@@ -259,6 +259,62 @@ function unload(
   return standable ? "waiting" : "sealed";
 }
 
+/** Whether none of `riders` could stand on any platform tile of `station`. */
+function platformSealed(
+  state: GameState,
+  station: Point,
+  riders: readonly Entity[],
+): boolean {
+  const { tileX, tileY } = tileOf(station);
+  return !riders.some((unit) =>
+    PLATFORM_OFFSETS.some(([dx, dy]) =>
+      walkable(state, tileX + dx, tileY + dy, unit),
+    ),
+  );
+}
+
+/**
+ * Lets every rider off on the nearest free tiles around `station`, ring by
+ * ring outside the platform (#827). Only for a cabin whose two platforms are
+ * both sealed, so it doesn't go back and forth with its riders forever.
+ * Tiles are tried in a fixed order, mirrored for the second player like
+ * other searches (#343), and each rider gets its own tile.
+ */
+function unloadNearby(
+  state: GameState,
+  station: Point,
+  journey: NonNullable<CableCarState["journey"]>,
+): void {
+  const { tileX, tileY } = tileOf(station);
+  const { width, height } = state.map;
+  const taken = new Set<number>();
+  const aboard: Entity[] = [];
+  for (const unit of journey.passengers) {
+    const flip = mirroredFor(unit) ? -1 : 1;
+    let spot: Point | undefined;
+    for (let r = 2; r <= Math.max(width, height) && !spot; r++)
+      for (let sy = -r; sy <= r && !spot; sy++)
+        for (let sx = -r; sx <= r && !spot; sx++) {
+          if (Math.max(Math.abs(sx), Math.abs(sy)) !== r) continue;
+          const x = tileX + flip * sx,
+            y = tileY + flip * sy;
+          if (taken.has(y * width + x)) continue;
+          if (!walkable(state, x, y, unit)) continue;
+          taken.add(y * width + x);
+          spot = tileCenter(x, y);
+        }
+    if (!spot) {
+      aboard.push(unit);
+      continue;
+    }
+    unit.x = spot.x;
+    unit.y = spot.y;
+    if (DEFINITIONS[unit.kind].setupTicks) unit.movedAt = state.tick;
+    state.entities.push(unit);
+  }
+  journey.passengers = aboard;
+}
+
 export function resolveCableCar(state: GameState): void {
   const stations = state.map.cableCar?.stations;
   if (!stations) return;
@@ -267,6 +323,19 @@ export function resolveCableCar(state: GameState): void {
   if (journey) {
     if (state.tick < journey.arrivesAt) return;
     const result = unload(state, stations[journey.destination], journey);
+    if (result === "sealed") {
+      const other = journey.destination === 0 ? 1 : 0;
+      // Both platforms sealed: going back would only bounce forever, so the
+      // riders get off on the nearest free tiles here instead (#827).
+      if (platformSealed(state, stations[other], journey.passengers)) {
+        unloadNearby(state, stations[journey.destination], journey);
+        if (!journey.passengers.length) {
+          cableCar.station = journey.destination;
+          delete cableCar.journey;
+          return;
+        }
+      }
+    }
     if (result === "done") {
       cableCar.station = journey.destination;
       delete cableCar.journey;
