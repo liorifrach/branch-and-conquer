@@ -459,3 +459,81 @@ test("keeps populated 5/5 production queue and Select combat units clear of the 
     }
   }
 });
+
+test("selected infantry and vehicle titles and health fit at 1440×900", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+
+  const simulation =
+    "/@fs/" +
+    resolve("packages/simulation/src/entities.ts").replaceAll("\\", "/");
+  const ids = await page.evaluate(async (path) => {
+    const { view }: { view: typeof GameView } = await import(
+      /* @vite-ignore */ "/src/game/session.ts"
+    );
+    const { spawnEntity }: { spawnEntity: typeof SpawnEntity } = await import(
+      /* @vite-ignore */ path
+    );
+    const hq = view.state.entities.find((entity) => entity.id === 1)!;
+    return [
+      spawnEntity(view.state, "soldier", 0, {
+        x: hq.x + 3000,
+        y: hq.y + 3000,
+      }).id,
+      spawnEntity(view.state, "tank", 0, {
+        x: hq.x + 5000,
+        y: hq.y + 3000,
+      }).id,
+    ];
+  }, simulation);
+
+  for (const [kind, id] of ["infantry", "vehicle"].map(
+    (kind, index) => [kind, ids[index]!] as const,
+  )) {
+    await clickCanvasAt(
+      page,
+      await page.evaluate((unitId) => window.__BAC__!.screenPoint(unitId)!, id),
+    );
+    await expect(page.locator(".selection-panel")).not.toHaveClass(
+      /\bis-empty\b/,
+    );
+    for (const selector of [
+      ".selection-title",
+      ".selection-health",
+      "#selection-description",
+    ]) {
+      const { child, panel } = await page.evaluate((selector) => {
+        const child = document.querySelector(selector)!.getBoundingClientRect();
+        const panel = document
+          .querySelector(".selection-panel")!
+          .getBoundingClientRect();
+        return {
+          child: { top: child.top, bottom: child.bottom, height: child.height },
+          panel: { top: panel.top, bottom: panel.bottom },
+        };
+      }, selector);
+      expect(child.height, kind + " " + selector).toBeGreaterThan(0);
+      expect(child.top, kind + " " + selector).toBeGreaterThanOrEqual(
+        panel.top,
+      );
+      expect(child.bottom, kind + " " + selector).toBeLessThanOrEqual(
+        panel.bottom + 1,
+      );
+    }
+    const selectionBottom = await bottomEdge(page.locator(".selection-panel"));
+    const productionTop = (await page
+      .locator(".production-panel")
+      .boundingBox())!.y;
+    expect(selectionBottom, kind + " panel overlap").toBeLessThanOrEqual(
+      productionTop,
+    );
+    await page.locator(".selection-panel").screenshot({
+      path: test.info().outputPath("selected-" + kind + "-1440.png"),
+      animations: "disabled",
+    });
+  }
+});
