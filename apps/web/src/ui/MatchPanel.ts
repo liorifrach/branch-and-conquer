@@ -22,6 +22,7 @@ import {
   ticksUntilWeatherChange,
 } from "@bac/content";
 import { showResult } from "./result-screen";
+import { clearResultAnnouncement } from "./result-announcement";
 import { updateReplayUi } from "./replay-bar";
 import { updateIdleHarvestersButton } from "./idle-harvesters-button";
 import { idleCombatUnits } from "../input/idle-combat-units";
@@ -126,11 +127,12 @@ export class MatchPanel {
         ? "Attack move: click a destination on the battlefield."
         : view.message;
     // A replay ends in the same state as the match; it must not show the
-    // result card again or count the match a second time.
+    // result card again or count the match a second time. While no result
+    // card is shown, the screen-reader announcement stays empty.
     if (state.outcome !== "playing" && !view.replay) {
       settleSavedGame();
       showResult(state);
-    }
+    } else clearResultAnnouncement();
     updateReplayUi();
   }
 }
