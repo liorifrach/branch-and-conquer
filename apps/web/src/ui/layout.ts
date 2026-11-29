@@ -16,7 +16,7 @@ import { returnCargoButton } from "./return-cargo-button";
 import { rearmButton } from "./rearm-button";
 import { unloadButton } from "./unload-button";
 import { clearObstacleButton } from "./clear-obstacle-button";
-import { mainMenu } from "./main-menu";
+import { leaveMatchConfirmationDialog, mainMenu } from "./main-menu";
 import { resultScreen } from "./result-screen";
 import { replayBar } from "./replay-bar";
 import { fullscreenButton } from "./fullscreen";
@@ -124,6 +124,7 @@ export function mountLayout(root: HTMLElement): void {
   </main>
   <footer class="statusbar"><div><span class="status-dot"></span><span id="message" role="status">Ready to take the field.</span></div><button id="toggle-control-hint" type="button" aria-controls="control-hint" aria-expanded="true" hidden>Hide control hint</button></footer>
   ${mainMenu()}
+  ${leaveMatchConfirmationDialog()}
   ${resultScreen()}
   ${helpDialog()}
   ${settingsDialog()}
