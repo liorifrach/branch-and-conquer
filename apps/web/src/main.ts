@@ -28,7 +28,11 @@ import { handlePatrolClick } from "./input/patrol";
 import { observed, view } from "./game/session";
 import { $ } from "./ui/dom";
 import { initSettings } from "./settings";
+import { installGlobalCrashHandlers } from "./crash/crash-guard";
 import { bindSidebarResize } from "./ui/sidebar-resize";
+installGlobalCrashHandlers(window, () =>
+  view.started ? view.state.tick : null,
+);
 initSettings();
 mountLayout(document.querySelector<HTMLDivElement>("#app")!);
 const game = startRenderer($("game"));
