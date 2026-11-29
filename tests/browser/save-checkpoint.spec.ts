@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { startMatch } from "./keyboard-match";
+import { openGame, startMatch } from "./keyboard-match";
 
 // #722: Save in the pause menu stores a checkpoint and keeps the player in
 // the same paused match. The player saves before a battle, plays on, then
@@ -118,5 +118,17 @@ test("Save keeps the paused match, and reloading it restores that moment (#722)"
   await expect(banner).toBeVisible();
   expect(await matchState(page)).toEqual(atSave);
   expect(await slots(page)).toEqual(["{other", checkpoint]);
+  expect(errors).toEqual([]);
+});
+
+test("Combat laboratory does not offer Save (#722)", async ({ page }) => {
+  const errors = await openGame(page);
+  await page.locator("#start-laboratory").click();
+  await page.locator("#laboratory-fight").click();
+  await expect(page.locator("#operation-mode")).toHaveText("COMBAT LABORATORY");
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await expect(page.locator("#paused-banner")).toBeVisible();
+  // A laboratory fight is never saved, so Save is hidden as in the tutorial.
+  await expect(page.locator("#pause-checkpoint")).toBeHidden();
   expect(errors).toEqual([]);
 });
