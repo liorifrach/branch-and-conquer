@@ -80,7 +80,12 @@ export function approachTransport(state: GameState, unit: Entity): void {
 /** Tiles around a transport, nearest ring first, in a fixed order. */
 const UNLOAD_RINGS = 2;
 
-function pointFree(state: GameState, point: Point, unit: Entity): boolean {
+/** Whether `unit` could stand at `point` without overlapping a ground unit of its domain. */
+export function pointFree(
+  state: GameState,
+  point: Point,
+  unit: Entity,
+): boolean {
   return !state.entities.some(
     (other) =>
       other.id !== unit.id &&
@@ -94,8 +99,11 @@ function pointFree(state: GameState, point: Point, unit: Entity): boolean {
   );
 }
 
-/** Walkable tile centers around the transport, nearest ring first, in a fixed order. */
-function unloadSlots(state: GameState, transport: Entity): Point[] {
+/**
+ * Walkable tile centers around the transport, nearest ring first, in a
+ * fixed order. A Repair Depot uses the same ring to let its vehicle out (#747).
+ */
+export function unloadSlots(state: GameState, transport: Entity): Point[] {
   if (domainOf(transport.kind) === "water")
     return navalLandingSlots(state, transport);
   const { tileX, tileY } = tileOf(transport);

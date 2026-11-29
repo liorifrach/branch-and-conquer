@@ -93,6 +93,7 @@ const COMMAND_SHAPES: {
   "clear-obstacle": { entityIds: "ids", tileX: "tileX", tileY: "tileY" },
   "return-cargo": { harvesterId: "id" },
   board: { entityIds: "ids", transportId: "id" },
+  "enter-repair-depot": { entityIds: "ids", depotId: "id" },
   "enter-garrison": { entityIds: "ids", garrisonId: "id" },
   capture: { entityIds: "ids", buildingId: "id" },
   "attack-garrison": { entityIds: "ids", garrisonId: "id" },

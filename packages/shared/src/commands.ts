@@ -106,6 +106,12 @@ export type GameCommand =
       entityIds: number[];
       transportId: number;
     })
+  /** Sends damaged vehicles into the player's Repair Depot (#747). */
+  | (CommandBase & {
+      type: "enter-repair-depot";
+      entityIds: number[];
+      depotId: number;
+    })
   /** Puts every Sentinel aboard a Troop Transport back on the field (#392). */
   | (CommandBase & { type: "unload"; entityIds: number[] })
   /** Sends UAVs home to rearm before their munitions run out (#589). */

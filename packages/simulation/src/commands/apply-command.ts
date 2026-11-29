@@ -44,6 +44,7 @@ import { protectedTunnel } from "../tunnels/protection";
 import { applyReturnCargo } from "./return-cargo";
 import { applyRearm } from "./rearm";
 import { applyBoard, applyUnload } from "./transport";
+import { applyEnterRepairDepot } from "./repair-depot";
 import { countTransportPassengers } from "../systems/passengers";
 import { applyCamouflage } from "../systems/camouflage";
 import { productionPrice } from "../production-price";
@@ -99,6 +100,8 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "board-cable-car")
     return applyCableCarBoarding(state, command);
   if (command.type === "board") return applyBoard(state, command);
+  if (command.type === "enter-repair-depot")
+    return applyEnterRepairDepot(state, command);
   if (command.type === "unload") return applyUnload(state, command);
   if (command.type === "rearm")
     return applyRearm(state, command.playerId, command.entityIds);
