@@ -9,6 +9,7 @@ import {
   countCableCarPassengers,
   countTransportPassengers,
   countGarrisonOccupants,
+  countRepairDepotOccupants,
 } from "@bac/simulation";
 import { crystalIncome } from "../game/crystal-income";
 import { observed, view } from "../game/session";
@@ -22,6 +23,7 @@ import {
   ticksUntilWeatherChange,
 } from "@bac/content";
 import { showResult } from "./result-screen";
+import { clearResultAnnouncement } from "./result-announcement";
 import { updateReplayUi } from "./replay-bar";
 import { updateIdleHarvestersButton } from "./idle-harvesters-button";
 import { idleCombatUnits } from "../input/idle-combat-units";
@@ -44,15 +46,19 @@ export class MatchPanel {
       $("objective-title").textContent =
         state.mode === "naval"
           ? "Command the sea."
-          : laboratory
-            ? "Watch the engagement."
-            : "Break their command.";
+          : state.mode === "survival"
+            ? "Hold the line."
+            : laboratory
+              ? "Watch the engagement."
+              : "Break their command.";
       $("objective-detail").textContent =
         state.mode === "naval"
           ? "Build Ports · Train Gunboats · Destroy red HQ."
-          : laboratory
-            ? "Both squads fight on their own · Rerun to compare."
-            : "Destroy red HQ · Protect harvesters.";
+          : state.mode === "survival"
+            ? "Survive 3 waves · Protect your HQ."
+            : laboratory
+              ? "Both squads fight on their own · Rerun to compare."
+              : "Destroy red HQ · Protect harvesters.";
       $("operation-map").textContent = name;
       $("map-name").textContent = name;
       $("map-details").textContent =
@@ -102,7 +108,8 @@ export class MatchPanel {
       units.length +
       countCableCarPassengers(state, 0) +
       countTransportPassengers(state, 0) +
-      countGarrisonOccupants(state, 0);
+      countGarrisonOccupants(state, 0) +
+      countRepairDepotOccupants(state, 0);
     $("population").textContent = `${population} / ${POPULATION_LIMIT}`;
     $("army-count").textContent = String(
       units.filter((e) => DEFINITIONS[e.kind].behavior === "combat").length,
@@ -119,6 +126,8 @@ export class MatchPanel {
     if (bannerHidden) disarmRestart();
     // The tutorial's director lives outside the saved state (#147).
     $("pause-save").hidden = view.practice;
+    // A laboratory fight is never saved (#629), so Save is not offered (#722).
+    $("pause-checkpoint").hidden = view.practice || state.mode === "laboratory";
     $("pause").innerHTML = `${paused ? "Resume" : "Pause"} <kbd>SPACE</kbd>`;
     $("message").textContent = view.patrolMode
       ? "Click the far end of the patrol route. Esc cancels."
@@ -126,11 +135,12 @@ export class MatchPanel {
         ? "Attack move: click a destination on the battlefield."
         : view.message;
     // A replay ends in the same state as the match; it must not show the
-    // result card again or count the match a second time.
+    // result card again or count the match a second time. While no result
+    // card is shown, the screen-reader announcement stays empty.
     if (state.outcome !== "playing" && !view.replay) {
       settleSavedGame();
       showResult(state);
-    }
+    } else clearResultAnnouncement();
     updateReplayUi();
   }
 }

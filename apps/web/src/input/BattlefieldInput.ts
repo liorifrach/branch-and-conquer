@@ -1,3 +1,8 @@
+import {
+  cancelFreezeShot,
+  fireFreezeShotAt,
+  targetingFreezeShot,
+} from "./freeze-shot";
 import Phaser from "phaser";
 import { TILE, type Point } from "@bac/shared";
 import {
@@ -6,7 +11,13 @@ import {
   isHarvester,
   transportAvailableInMode,
 } from "@bac/content";
-import { distance, isBuilding, isClearableTile, isUnit } from "@bac/simulation";
+import {
+  canEnterRepairDepot,
+  distance,
+  isBuilding,
+  isClearableTile,
+  isUnit,
+} from "@bac/simulation";
 import {
   buildFromShortcut,
   cancelPlacement,
@@ -312,6 +323,7 @@ export class BattlefieldInput {
       // A repeated delivery must not clear a group selected just afterwards.
       if (!this.firstDelivery(event) || view.state.outcome !== "playing")
         return;
+      if (cancelFreezeShot()) return;
       if (targetingAmbush()) {
         cancelAmbushTargeting();
         view.message = "Ambush targeting cancelled.";
@@ -475,6 +487,7 @@ export class BattlefieldInput {
           targetingTrench() !== undefined ||
           targetingClearObstacle() ||
           targetingAmbush() ||
+          targetingFreezeShot() ||
           view.patrolMode ||
           targetingLineDeploy();
         if (blockedByMode) return;
@@ -577,6 +590,7 @@ export class BattlefieldInput {
     }
   }
   reset(): void {
+    cancelFreezeShot();
     cancelAmbushTargeting();
     cancelTunnelPlacement();
     cancelAirstrike();
@@ -801,6 +815,9 @@ export class BattlefieldInput {
     this.box = null;
     // Unexplored ground hides enemies, so a click there cannot pick one.
     const target = this.pickObservedAt(destination);
+    // Like other targeting modes, a right-click only cancels an armed shot.
+    if (start.button !== 0 ? cancelFreezeShot() : fireFreezeShotAt(target))
+      return;
     if (start.button === 0 && !view.attackMode && selectGarrisonAt(destination))
       return;
     if (start.button === 0) clearGarrisonSelection();
@@ -908,6 +925,32 @@ export class BattlefieldInput {
       });
       return;
     }
+    // Right click on your own Repair Depot sends the selected damaged
+    // vehicles in to be repaired, one at a time (#747). With no ground
+    // vehicle selected it gives no order, so infantry do not walk up to it
+    // as if they could enter.
+    const vehicles = units.filter(canEnterRepairDepot);
+    if (
+      start.button === 2 &&
+      !view.attackMode &&
+      !p.event.shiftKey &&
+      target?.owner === 0 &&
+      target.kind === "repair-depot"
+    ) {
+      if (!vehicles.length) {
+        view.message = "Only ground vehicles can enter the Repair Depot.";
+        return;
+      }
+      const damaged = vehicles.filter((e) => e.health < e.maxHealth);
+      if (damaged.length)
+        issue({
+          type: "enter-repair-depot",
+          entityIds: damaged.map((e) => e.id),
+          depotId: target.id,
+        });
+      else view.message = "The selected vehicles are already at full health.";
+      return;
+    }
     if (
       start.button === 2 &&
       !view.attackMode &&
@@ -970,7 +1013,7 @@ export class BattlefieldInput {
         bulldozers.length &&
         !view.attackMode &&
         !p.event.shiftKey &&
-        isClearableTile(view.state, tileX, tileY)
+        isClearableTile(view.state, tileX, tileY, 0)
       ) {
         issue({
           type: "clear-obstacle",
