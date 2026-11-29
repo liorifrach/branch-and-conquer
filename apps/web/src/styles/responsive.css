@@ -1,6 +1,6 @@
 @media (min-height: 900px) {
   .command-layout {
-    grid-template-columns: minmax(0, 1fr) 336px;
+    grid-template-columns: minmax(0, 1fr) var(--sidebar-width, 336px);
   }
   .sidebar {
     padding: 0 14px;
@@ -105,7 +105,7 @@
     gap: 15px;
   }
   .command-layout {
-    grid-template-columns: minmax(0, 1fr) 260px;
+    grid-template-columns: minmax(0, 1fr) var(--sidebar-width, 260px);
   }
   .sidebar {
     padding: 0 15px;
