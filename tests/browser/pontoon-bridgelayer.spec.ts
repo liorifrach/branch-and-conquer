@@ -167,6 +167,31 @@ test("Pontoon Bridgelayer deploys, carries infantry, and collapses after damage 
     )
     .toBe(true);
 
+  // The permanent road bridge is also nearby. Order a waypoint on this
+  // pontoon first so the journey proves the new crossing rather than a
+  // shortest path over the existing bridge.
+  const pontoonTile = await page.evaluate(() =>
+    window.__BAC__!.screenTile(7, 17),
+  );
+  await page.mouse.click(pontoonTile.x, pontoonTile.y, { button: "right" });
+  await expect
+    .poll(
+      () =>
+        page.evaluate((ids) => {
+          window.__BAC__!.advance(10);
+          return window
+            .__BAC__!.snapshot()
+            .state.entities.some(
+              (e) =>
+                ids.includes(e.id) &&
+                e.health > 0 &&
+                Math.floor(e.x / 1000) === 7 &&
+                [16, 17].includes(Math.floor(e.y / 1000)),
+            );
+        }, soldiers),
+      { timeout: 60000 },
+    )
+    .toBe(true);
   const farBank = await page.evaluate(() => window.__BAC__!.screenTile(7, 15));
   await page.mouse.click(farBank.x, farBank.y, { button: "right" });
   let usedPontoon = false;
@@ -245,11 +270,11 @@ test("Pontoon Bridgelayer deploys, carries infantry, and collapses after damage 
       () => window.__BAC__!.snapshot().state.pontoons![0]!.health,
     ),
   ).toBe(before.health - 50);
-  await page.evaluate(
-    ({ id, health }) => window.__BAC__!.damagePontoonForTest(id, health - 50),
-    before,
-  );
-  const collapsed = await page.evaluate(() => window.__BAC__!.snapshot().state);
+  const collapsed = await page.evaluate(({ id, health }) => {
+    window.__BAC__!.damagePontoonForTest(id, health - 50);
+    // Read before another simulation tick removes dead occupants.
+    return window.__BAC__!.snapshot().state;
+  }, before);
   expect(collapsed.pontoons).toHaveLength(0);
   expect(collapsed.pontoonVersion).toBe(before.version + 1);
   expect(collapsed.events.some((e) => e.type === "pontoon-destroyed")).toBe(
