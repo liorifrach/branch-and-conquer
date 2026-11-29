@@ -170,6 +170,16 @@ test("A: selling a stopped, loaded Harvester shows the lost cargo and refunds ex
   expect(await sellBackground(page)).toBe(enabledBackground);
 
   const before = await state(page);
+  // Losing cargo takes a second click (#776): the first only arms the sale.
+  await sell.click();
+  await expect(sell).toHaveClass(/armed/);
+  await expect(page.locator("#sell-label")).toHaveText(
+    "Confirm sell Harvester",
+  );
+  await expect(page.locator("#message")).toHaveText(
+    `Sell Harvester for 110 credits, losing ${cargo} crystals? Click Sell again to confirm; Escape keeps them.`,
+  );
+  expect((await state(page)).entities.some((e) => e.id === 2)).toBe(true);
   await sell.click();
   await expect
     .poll(async () => (await state(page)).entities.some((e) => e.id === 2))
@@ -276,6 +286,9 @@ test("B: only the Sentinels near the base are sold; a far one alone explains why
     path: `output/playwright/sell-partial-${testInfo.project.name}.png`,
   });
   const before = await state(page);
+  // Two units take a second click (#776).
+  await sell.click();
+  await expect(page.locator("#sell-label")).toHaveText("Confirm sell 2 units");
   await sell.click();
   await expect
     .poll(async () =>
@@ -318,4 +331,74 @@ test("C: the headquarters alone and an empty selection offer no Sell button", as
   const s = await state(page);
   expect(s.entities.filter((e) => e.owner === 0)).toHaveLength(5);
   expect(errors).toEqual([]);
+});
+
+test("D: a group sale asks first, and a changed selection or Escape never sells (#776)", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const sell = page.locator("#sell");
+  const label = page.locator("#sell-label");
+  const alive = async (ids: number[]) =>
+    (await state(page)).entities
+      .filter((e) => ids.includes(e.id))
+      .map((e) => e.id);
+
+  // Two of the three home Sentinels.
+  const first = await point(page, 3);
+  await page.mouse.click(first.x, first.y);
+  const second = await point(page, 4);
+  await page.keyboard.down("Shift");
+  await page.mouse.click(second.x, second.y);
+  await page.keyboard.up("Shift");
+  await expect.poll(() => selected(page)).toEqual([3, 4]);
+  await expect(label).toHaveText("Sell 2 units");
+
+  // Escape cancels the armed sale and keeps the selection.
+  await sell.click();
+  await expect(sell).toHaveClass(/armed/);
+  await expect(label).toHaveText("Confirm sell 2 units");
+  await page.keyboard.press("Escape");
+  await expect(sell).not.toHaveClass(/armed/);
+  await expect(label).toHaveText("Sell 2 units");
+  await expect(page.locator("#message")).toHaveText("Sale cancelled.");
+  await expect.poll(() => selected(page)).toEqual([3, 4]);
+
+  // The second click of a double-click is part of the first gesture.
+  await sell.dblclick();
+  await expect(label).toHaveText("Confirm sell 2 units");
+  expect(await alive([3, 4, 5])).toEqual([3, 4, 5]);
+
+  // The selection grows before the confirming click: it shows the new sale
+  // and asks again instead of selling the third Sentinel unseen.
+  await page.getByRole("button", { name: /Select combat units/ }).click();
+  await expect.poll(() => selected(page)).toEqual([3, 4, 5]);
+  await expect(label).toHaveText("Sell 3 units");
+  await sell.click();
+  await expect(label).toHaveText("Confirm sell 3 units");
+  expect(await alive([3, 4, 5])).toEqual([3, 4, 5]);
+  await sell.click();
+  await expect.poll(() => alive([3, 4, 5])).toEqual([]);
+  await expect(page.locator("#message")).toHaveText(
+    "Sold 3 units for 135 credits.",
+  );
+  expect(errors).toEqual([]);
+});
+
+test("E: selling one entity without cargo is still a single click (#776)", async ({
+  page,
+}) => {
+  const sell = page.locator("#sell");
+  const sentinel = await point(page, 4);
+  await page.mouse.click(sentinel.x, sentinel.y);
+  await expect(page.locator("#sell-label")).toHaveText("Sell Sentinel");
+  await sell.click();
+  await expect
+    .poll(async () => (await state(page)).entities.some((e) => e.id === 4))
+    .toBe(false);
+  await expect(page.locator("#message")).toHaveText(
+    "Sold Sentinel for 45 credits.",
+  );
 });
