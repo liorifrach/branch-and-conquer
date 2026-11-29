@@ -35,9 +35,10 @@ import { preloadSurface } from "../art/battlefield-surface";
 import { preloadSheets } from "../art/units3d";
 import { preloadStrongpoint } from "../art/strongpoint";
 import { resetDiagnostics } from "../diagnostics";
+import { resetPanelScroll } from "../ui/panel-scroll";
 import { BUILD_INFO } from "../build-info";
 import { ReplayPlayback } from "../replay/playback";
-import { matchRecorder } from "../replay/record";
+import { matchRecorder, type ReplayRecord } from "../replay/record";
 import { WORLD_TO_SCREEN } from "../rendering/metrics";
 import type { BattlefieldId, Point } from "@bac/shared";
 export class BattleScene extends Phaser.Scene {
@@ -99,6 +100,24 @@ export class BattleScene extends Phaser.Scene {
     view.paused = true;
     this.enterOrLeaveReplay(
       "Replay: watch the match again; orders are disabled.",
+    );
+    return true;
+  }
+  /**
+   * Opens a replay read from a file (#740) over the main menu. `record` must
+   * already have passed `parseReplayFile`. Nothing is recorded, saved or
+   * counted toward personal bests: the viewer is the same one as above, and
+   * closing it returns to the main menu.
+   */
+  startFileReplay(record: ReplayRecord): boolean {
+    if (view.replay || view.started) return false;
+    const playback = new ReplayPlayback(record, view.state, "file");
+    view.replay = playback;
+    view.state = playback.state;
+    view.started = true;
+    view.paused = true;
+    this.enterOrLeaveReplay(
+      "Replay file, unverified until its end: orders are disabled.",
     );
     return true;
   }
@@ -244,6 +263,9 @@ export class BattleScene extends Phaser.Scene {
     }
     view.started = true;
     view.paused = false;
+    // Here, not in reset(): keyboard focus can still scroll the panel behind
+    // the main menu after the menu has reset the match.
+    resetPanelScroll();
     // The tutorial's start is scripted, so only real matches can be replayed.
     // A laboratory fight is replayed by Rerun from its setup instead.
     // A Sandbox is practice only (#725) and is never recorded.
@@ -299,6 +321,7 @@ export class BattleScene extends Phaser.Scene {
     view.started = true;
     view.paused = true;
     view.resumedFromSave = true;
+    resetPanelScroll();
     view.message = "Saved match loaded. Press Space to resume.";
     sound("order");
   }
