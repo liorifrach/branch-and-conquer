@@ -39,6 +39,7 @@ import { tutorialCard } from "./tutorial-card";
 import { nextStepsPanel } from "./next-steps-panel";
 import { topbarBrand } from "./brand-logo";
 import { productionButtons } from "./production-buttons";
+import { sidebarDivider } from "./sidebar-resize";
 export function mountLayout(root: HTMLElement): void {
   root.innerHTML = `
   <header class="topbar">
@@ -125,6 +126,7 @@ export function mountLayout(root: HTMLElement): void {
       </div>
       <div class="minimap-panel">${tacticalMarkerMarkup()}<div class="camera-guide">WASD <span>Pan</span> · ALT+DRAG <span>Pan</span> · SCROLL <span>Zoom</span></div><div class="minimap-dock"><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the battlefield; unexplored ground is dark. Click or drag to move the camera."></canvas>${cameraControlsMarkup()}</div></div>
     </aside>
+    ${sidebarDivider()}
   </main>
   <footer class="statusbar"><div><span class="status-dot"></span><span id="message" role="status">Ready to take the field.</span></div><button id="toggle-control-hint" type="button" aria-controls="control-hint" aria-expanded="true" hidden>Hide control hint</button></footer>
   ${mainMenu()}
