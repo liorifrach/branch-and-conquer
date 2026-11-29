@@ -6,6 +6,7 @@ import {
   validateCommand,
 } from "../../packages/simulation/src/index";
 import {
+  ALERT_SHORTCUT,
   BUILD_SHORTCUTS,
   CAMOUFLAGE_SHORTCUT,
   KeyPressGuard,
@@ -67,6 +68,21 @@ describe("shortcut keys", () => {
     expect(Object.values(PRODUCTION_SHORTCUTS)).not.toContain("V");
     expect(Object.values(BUILD_SHORTCUTS)).not.toContain("V");
     expect(SELECT_ARMY_SHORTCUT).not.toBe("V");
+  });
+
+  test("U jumps to the latest alert (#641), with the usual key rules", () => {
+    expect(ALERT_SHORTCUT).toBe("U");
+    expect(shortcutAction(key("KeyU"))).toEqual({ type: "jump-to-alert" });
+    expect(shortcutAction(key("KeyU", { shiftKey: true }))).toEqual({
+      type: "jump-to-alert",
+    });
+    for (const modifier of ["ctrlKey", "metaKey", "altKey"] as const)
+      expect(shortcutAction(key("KeyU", { [modifier]: true }))).toBeNull();
+    expect(shortcutAction(key("KeyU", { insideTextEntry: true }))).toBeNull();
+    // U is not taken by any other shortcut.
+    expect(Object.values(PRODUCTION_SHORTCUTS)).not.toContain("U");
+    expect(Object.values(BUILD_SHORTCUTS)).not.toContain("U");
+    expect([SELECT_ARMY_SHORTCUT, CAMOUFLAGE_SHORTCUT]).not.toContain("U");
   });
 
   test("production keys and G select army by physical key", () => {

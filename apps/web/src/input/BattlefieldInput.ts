@@ -46,6 +46,7 @@ import { wheelZoomFactor } from "./wheel-zoom";
 import {
   goToHeadquarters,
   jumpToGroup,
+  jumpToLatestAlert,
   returnToPreviousView,
 } from "./view-return";
 import {
@@ -389,8 +390,8 @@ export class BattlefieldInput {
   /**
    * With the headquarters selected, R/T/C queue units and F/Q/Z start (or
    * cancel) building placement; G selects combat units; V camouflages
-   * selected Sentinels. Each calls the same function as its button, once per
-   * press.
+   * selected Sentinels; U centres on the latest alert. Each calls the same
+   * function as its button or feed line, once per press.
    */
   private actionShortcutKey(event: KeyboardEvent): void {
     const action = shortcutAction(event);
@@ -398,6 +399,7 @@ export class BattlefieldInput {
     if (action.type === "produce") produceFromShortcut(action.kind);
     else if (action.type === "build") buildFromShortcut(action.kind);
     else if (action.type === "camouflage") useCamouflage();
+    else if (action.type === "jump-to-alert") jumpToLatestAlert(this.camera);
     else if (selectArmyShortcutAllowed(view)) {
       if (action.type === "select-idle-combat") selectIdleCombatUnits();
       else selectArmy();
