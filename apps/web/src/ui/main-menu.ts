@@ -9,7 +9,7 @@ import {
 import { view } from "../game/session";
 import { $ } from "./dom";
 import { bindFullscreen, fullscreenButton } from "./fullscreen";
-import { openPausingDialog } from "./settings-dialog";
+import { closeDialogsOnEscape, openPausingDialog } from "./settings-dialog";
 import { bindAlmanac } from "./almanac";
 import { bindLaboratory } from "./laboratory";
 import { startScreenBrand } from "./brand-logo";
@@ -105,6 +105,17 @@ export function mainMenu(): string {
     </section>
   </div>
   ${mapSelectModalMarkup()}`;
+}
+
+export function leaveMatchConfirmationDialog(): string {
+  return `<dialog id="leave-match-dialog" aria-labelledby="leave-match-title" aria-describedby="leave-match-note">
+    <div class="section-heading"><h2 id="leave-match-title">Leave this match?</h2></div>
+    <p id="leave-match-note">Leaving now will discard your progress in this match.</p>
+    <form method="dialog">
+      <button class="secondary-button" id="leave-match-cancel" autofocus>Cancel</button>
+      <button class="primary-button" id="leave-match-confirm" type="button">Leave match</button>
+    </form>
+  </dialog>`;
 }
 
 export function bindMainMenu(battle: BattleScene): void {
@@ -262,7 +273,30 @@ export function bindMainMenu(battle: BattleScene): void {
     openPausingDialog("settings-dialog", pauseSettings),
   );
   const toMenu = () => returnToMenu(battle);
-  $("pause-menu").addEventListener("click", toMenu);
+  const pauseMenuButton = $("pause-menu");
+  const leaveDialog = $<HTMLDialogElement>("leave-match-dialog");
+  closeDialogsOnEscape(["leave-match-dialog"]);
+  $("leave-match-cancel").addEventListener("click", (event) => {
+    event.preventDefault();
+    leaveDialog.close("cancel");
+    pauseMenuButton.focus();
+  });
+  $("leave-match-confirm").addEventListener("click", () => {
+    leaveDialog.close("confirm");
+    toMenu();
+  });
+  pauseMenuButton.addEventListener("click", () => {
+    if (
+      view.started &&
+      view.paused &&
+      view.state.outcome === "playing" &&
+      !view.replay
+    ) {
+      if (!leaveDialog.open) leaveDialog.showModal();
+      return;
+    }
+    toMenu();
+  });
   $("result-menu").addEventListener("click", toMenu);
   bindSavedGame(battle, toMenu);
   syncAll();
