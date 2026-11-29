@@ -217,6 +217,11 @@ export function observe(
         visible = { ...visible };
         delete visible.passengers;
       }
+      // So is the vehicle inside an enemy Repair Depot (#747).
+      if (e.owner !== player && e.repairBay) {
+        visible = { ...visible };
+        delete visible.repairBay;
+      }
       if (e.owner !== player) visible = observedUnitUpgrade(state, visible);
       if (e.owner !== player && visible.ambush) {
         visible = { ...visible };

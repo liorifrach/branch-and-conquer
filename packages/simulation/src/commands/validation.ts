@@ -65,6 +65,7 @@ import { validateRearm } from "./rearm";
 import { validateBoard, validateUnload } from "./transport";
 import { validateEnterRepairDepot } from "./repair-depot";
 import { countTransportPassengers } from "../systems/passengers";
+import { countRepairDepotOccupants } from "../systems/repair-depot";
 import { validateCamouflage } from "../systems/camouflage";
 import { depositKnownOpenTo } from "../systems/territory";
 import {
@@ -349,6 +350,7 @@ export function validateCommand(
       state.entities.filter((e) => e.owner === c.playerId && isUnit(e)).length +
         countCableCarPassengers(state, c.playerId) +
         countTransportPassengers(state, c.playerId) +
+        countRepairDepotOccupants(state, c.playerId) +
         countGarrisonOccupants(state, c.playerId) +
         queuedUnits(state, c.playerId) +
         pending.length >=

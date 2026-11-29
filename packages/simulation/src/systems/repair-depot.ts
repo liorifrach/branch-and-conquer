@@ -140,3 +140,58 @@ export function countRepairDepotOccupants(
     0,
   );
 }
+
+/** The vehicles inside Repair Depots, for snapshot checks. */
+export function repairBayOccupants(state: Readonly<GameState>): Entity[] {
+  return state.entities.flatMap((e) => (e.repairBay ? [e.repairBay] : []));
+}
+
+/**
+ * A destroyed Repair Depot (#747) takes the vehicle inside with it: it is
+ * lost and counted as a lost unit, like a strongpoint's occupants, with no
+ * public event that would reveal what was inside.
+ */
+export function loseRepairBay(state: GameState, depot: Entity): void {
+  if (!depot.repairBay) return;
+  state.players[depot.owner].lost++;
+  delete depot.repairBay;
+}
+
+/**
+ * Rejects a snapshot whose Repair Depots hold anything the game cannot
+ * produce (#747): only a finished Repair Depot holds a vehicle, and only one
+ * living, idle ground vehicle of the depot's owner that could enter, with no
+ * waypoints, nothing nested inside, and a unique id not also on the field,
+ * aboard a transport or in the cable car.
+ */
+export function restoreRepairBays(state: GameState): void {
+  const invalid = () => new Error("Invalid Repair Depot occupant in snapshot");
+  const ids = new Set([
+    ...state.entities.map((e) => e?.id),
+    ...state.entities.flatMap((e) => e?.passengers ?? []).map((e) => e?.id),
+    ...(state.cableCar?.journey?.passengers ?? []).map((e) => e?.id),
+  ]);
+  for (const depot of state.entities) {
+    if (!depot || !Object.hasOwn(depot, "repairBay")) continue;
+    const unit = depot.repairBay;
+    if (
+      depot.kind !== "repair-depot" ||
+      depot.construction !== 0 ||
+      !unit ||
+      typeof unit !== "object" ||
+      !Object.hasOwn(DEFINITIONS, unit.kind) ||
+      !canEnterRepairDepot(unit) ||
+      unit.owner !== depot.owner ||
+      unit.order?.type !== "idle" ||
+      (Array.isArray(unit.waypoints) && unit.waypoints.length > 0) ||
+      unit.repairBay !== undefined ||
+      unit.passengers !== undefined ||
+      !Number.isSafeInteger(unit.id) ||
+      unit.id < 1 ||
+      unit.id >= state.nextId ||
+      ids.has(unit.id)
+    )
+      throw invalid();
+    ids.add(unit.id);
+  }
+}

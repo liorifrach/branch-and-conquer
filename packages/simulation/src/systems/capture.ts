@@ -4,6 +4,7 @@ import { constructionRefund } from "../buildings/construction";
 import { repairRefund } from "../buildings/repair";
 import { defaultRally } from "../entities";
 import { productionRefund } from "./production";
+import { loseRepairBay, releaseRepairBay } from "./repair-depot";
 import { territoryOwner } from "./territory";
 
 /** Shared tunnel entrances retain their pair owner and paid route. */
@@ -31,6 +32,10 @@ export function transferBuilding(
   owner: PlayerId,
 ): void {
   const previous = building.owner;
+  // A Repair Depot (#747) lets its vehicle out first, still its owner's;
+  // with no free tile around it, the vehicle is lost with the depot.
+  if (building.repairBay && !releaseRepairBay(state, building))
+    loseRepairBay(state, building);
   state.players[previous].credits += repairRefund(building);
   building.repair = null;
   building.nextRepairTick = 0;

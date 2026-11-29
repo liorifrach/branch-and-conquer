@@ -46,6 +46,7 @@ import { applyRearm } from "./rearm";
 import { applyBoard, applyUnload } from "./transport";
 import { applyEnterRepairDepot } from "./repair-depot";
 import { countTransportPassengers } from "../systems/passengers";
+import { countRepairDepotOccupants } from "../systems/repair-depot";
 import { applyCamouflage } from "../systems/camouflage";
 import { productionPrice } from "../production-price";
 import {
@@ -136,6 +137,7 @@ export function applyCommand(state: GameState, command: GameCommand): void {
       population +
         countCableCarPassengers(state, command.playerId) +
         countTransportPassengers(state, command.playerId) +
+        countRepairDepotOccupants(state, command.playerId) +
         countGarrisonOccupants(state, command.playerId) +
         queuedUnits(state, command.playerId) >=
         POPULATION_LIMIT

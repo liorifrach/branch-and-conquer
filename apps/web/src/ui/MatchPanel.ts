@@ -9,6 +9,7 @@ import {
   countCableCarPassengers,
   countTransportPassengers,
   countGarrisonOccupants,
+  countRepairDepotOccupants,
 } from "@bac/simulation";
 import { crystalIncome } from "../game/crystal-income";
 import { observed, view } from "../game/session";
@@ -98,7 +99,8 @@ export class MatchPanel {
       units.length +
       countCableCarPassengers(state, 0) +
       countTransportPassengers(state, 0) +
-      countGarrisonOccupants(state, 0);
+      countGarrisonOccupants(state, 0) +
+      countRepairDepotOccupants(state, 0);
     $("population").textContent = `${population} / ${POPULATION_LIMIT}`;
     $("army-count").textContent = String(
       units.filter((e) => DEFINITIONS[e.kind].behavior === "combat").length,
