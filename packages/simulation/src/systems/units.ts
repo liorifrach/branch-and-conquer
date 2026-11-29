@@ -82,7 +82,7 @@ export function updateUnit(
     return approachTransport(state, entity);
   // A damaged vehicle driving to a Repair Depot (#747) enters on arrival.
   if (entity.order.type === "enter-repair-depot")
-    return approachRepairDepot(state, entity);
+    return approachRepairDepot(state, entity, observer);
   // A UAV (#589) has its own flight, loiter and munitions rules.
   if (entity.uav) return updateUav(state, entity, observer);
   // Only the harvester behaviour reads the territory rules (#365).

@@ -163,6 +163,48 @@ describe("vehicles drive into a Repair Depot to be repaired (#747)", () => {
     expect(state.players[0].credits).toBe(credits);
   });
 
+  it("has a vehicle waiting beside a busy depot fire at an enemy in range without leaving its place", () => {
+    const state = field();
+    const depot = finishedDepot(state);
+    const first = idle(state, "tank", depot, 4);
+    const waiting = idle(state, "tank", depot, 7);
+    first.health = 60;
+    waiting.health = waiting.maxHealth - 40;
+    submitCommand(state, enter(state, [first, waiting], depot));
+    until(state, () => inside(depot, first));
+    const reach = DEFINITIONS["repair-depot"].radius + TILE;
+    until(
+      state,
+      () => Math.hypot(waiting.x - depot.x, waiting.y - depot.y) <= reach,
+    );
+    for (let i = 0; i < 10; i++) step(state);
+    const spot = { x: waiting.x, y: waiting.y };
+    // An unarmed enemy Tank just inside the waiting Tank's range, farther
+    // from the depot, so only the waiting Tank can shoot.
+    const range = DEFINITIONS.tank.weapon!.range;
+    const away = Math.atan2(spot.y - depot.y, spot.x - depot.x);
+    const enemy = spawnEntity(
+      state,
+      "tank",
+      1,
+      nearestWalkable(state, {
+        x: spot.x + Math.cos(away) * (range - TILE),
+        y: spot.y + Math.sin(away) * (range - TILE),
+      })!,
+    );
+    enemy.order = { type: "idle" };
+    enemy.weapon = undefined;
+    expect(Math.hypot(enemy.x - spot.x, enemy.y - spot.y)).toBeLessThan(range);
+    for (let i = 0; i < 3 * PULSE; i++) step(state);
+    expect(enemy.health).toBeLessThan(enemy.maxHealth);
+    expect(waiting.order).toEqual({
+      type: "enter-repair-depot",
+      depotId: depot.id,
+    });
+    expect(Math.hypot(waiting.x - spot.x, waiting.y - spot.y)).toBeLessThan(50);
+    until(state, () => inside(depot, waiting));
+  });
+
   it("makes a second vehicle wait beside a busy depot, then take its turn", () => {
     const state = field();
     const depot = finishedDepot(state);

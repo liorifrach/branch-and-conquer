@@ -7,8 +7,10 @@ import {
   domainOf,
   targetClass,
 } from "@bac/content";
+import type { DamageObserver } from "../entities";
 import { isUnit } from "../buildings/occupancy";
 import { setOrder } from "../orders";
+import { holdAndFire } from "./combat";
 import { moveIntoArea } from "./movement";
 import { pointFree, unloadSlots } from "./passengers";
 import { releasePin } from "./pin";
@@ -56,11 +58,16 @@ export function repairDepotAmount(maxHealth: number): number {
  * A vehicle ordered into a Repair Depot (#747), in its own update and so in
  * stable entity order. It drives to the depot's edge; there it enters if the
  * bay is free, or waits beside it keeping its order, so vehicles take turns
- * in entity order. The order ends when the depot is gone, the vehicle can no
+ * in entity order. While it waits it holds position and fires at enemies in
+ * range, like Hold Position, without leaving its place in line. The order ends when the depot is gone, the vehicle can no
  * longer enter, it is already whole, or the depot cannot be reached.
  * Entering leaves the field: the vehicle keeps its id, owner and health.
  */
-export function approachRepairDepot(state: GameState, unit: Entity): void {
+export function approachRepairDepot(
+  state: GameState,
+  unit: Entity,
+  observer?: DamageObserver,
+): void {
   const order = unit.order;
   if (order.type !== "enter-repair-depot") return;
   const depot = repairDepotOf(state, unit.owner, order.depotId);
@@ -79,8 +86,9 @@ export function approachRepairDepot(state: GameState, unit: Entity): void {
       setOrder(unit, { type: "idle" });
     return;
   }
-  // Another vehicle is inside: wait here and take the next turn.
-  if (depot.repairBay) return;
+  // Another vehicle is inside: wait here, defending this spot, and take the
+  // next turn.
+  if (depot.repairBay) return holdAndFire(state, unit, observer);
   setOrder(unit, { type: "idle" });
   // Going inside leaves the field, as boarding does (#392, #423).
   releasePin(state, unit);
