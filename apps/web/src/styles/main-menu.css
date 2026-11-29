@@ -89,15 +89,27 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
-/* Tab order: Confirm restart, then optional nuke, before Save and leave (#754). */
+/* Row 2: restart | save | menu; row 3: nuke under restart (col 1). Tab order preserved. */
 .pause-restart-cluster {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
+  display: contents;
+}
+#restart-match {
+  grid-column: 1;
+  grid-row: 2;
+}
+#pause-save {
+  grid-column: 2;
+  grid-row: 2;
+}
+#pause-menu {
+  grid-column: 3;
+  grid-row: 2;
 }
 .pause-restart-followup {
   display: none;
+  grid-column: 1;
+  grid-row: 3;
+  min-width: 0;
 }
 .pause-restart-followup:has(#restart-nuke:not([hidden])) {
   display: block;
