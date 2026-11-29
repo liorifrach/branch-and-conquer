@@ -26,6 +26,20 @@ export function ironCurtainActive(
 }
 
 /**
+ * Ticks of protection `owner`'s curtain has left after this one, 0 when it
+ * has none in force (#810). Public: both sides see every curtain.
+ */
+export function ironCurtainTicksLeft(
+  state: Readonly<GameState>,
+  owner: PlayerId,
+): number {
+  const curtain = state.ironCurtains.find((c) => c.owner === owner);
+  return curtain && ironCurtainActive(state, curtain)
+    ? curtain.startTick + IRON_CURTAIN_TICKS - state.tick
+    : 0;
+}
+
+/**
  * Whether a cast at this curtain's tile covers `entity` (#810): one of the
  * caster's own, alive, on the surface, with its centre inside the circle.
  */

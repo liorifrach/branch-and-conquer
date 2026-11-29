@@ -239,5 +239,6 @@ export {
   ironCurtainActive,
   ironCurtainAvailability,
   ironCurtainCovers,
+  ironCurtainTicksLeft,
   validateIronCurtain,
 } from "./systems/iron-curtain";

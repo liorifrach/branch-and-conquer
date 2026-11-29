@@ -32,6 +32,7 @@ export type FeedKind =
   | "building-finished"
   | "building-captured"
   | "smoke-screen"
+  | "iron-curtain"
   | "unit-produced"
   | "under-attack"
   | "research"
@@ -135,6 +136,20 @@ export class EventFeed {
                 screen.owner === 0
                   ? "Smoke Screen laid"
                   : "Enemy Smoke Screen laid",
+            },
+          );
+      // Likewise an Iron Curtain cast on the tick just stepped (#810).
+      for (const curtain of state.ironCurtains)
+        if (curtain.startTick === tick)
+          this.add(
+            "iron-curtain",
+            tick,
+            tileCenter(curtain.tileX, curtain.tileY),
+            {
+              text:
+                curtain.owner === 0
+                  ? "Iron Curtain cast"
+                  : "Enemy Iron Curtain cast",
             },
           );
       for (const entity of state.entities) {

@@ -81,6 +81,11 @@ import {
 import { produceFromShortcut, resetProductionBatch } from "./production";
 import { cancelStorm, handleStormClick, targetingStorm } from "./storm";
 import { cancelSmoke, handleSmokeClick, targetingSmoke } from "./smoke";
+import {
+  cancelIronCurtain,
+  handleIronCurtainClick,
+  targetingIronCurtain,
+} from "./iron-curtain";
 import { useCamouflage } from "../ui/camouflage-button";
 import { handleCableCarClick } from "./cable-car";
 import {
@@ -336,6 +341,11 @@ export class BattlefieldInput {
       if (targetingSmoke()) {
         cancelSmoke();
         view.message = "Smoke Screen cancelled.";
+        return;
+      }
+      if (targetingIronCurtain()) {
+        cancelIronCurtain();
+        view.message = "Iron Curtain cancelled.";
         return;
       }
       if (targetingTrench() !== undefined) {
@@ -721,6 +731,7 @@ export class BattlefieldInput {
       handleTrenchClick(start.button, Boolean(this.box), destination) ||
       handleAirstrikeClick(start.button, Boolean(this.box), destination) ||
       handleSmokeClick(start.button, Boolean(this.box), destination) ||
+      handleIronCurtainClick(start.button, Boolean(this.box), destination) ||
       handleDroneClick(start.button, Boolean(this.box), destination) ||
       handleCategoryRallyClick(start.button, Boolean(this.box), destination) ||
       handleReconClick(start.button, Boolean(this.box), destination) ||

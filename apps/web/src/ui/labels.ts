@@ -5,6 +5,7 @@ import {
   depositKnownOpenTo,
   extractorField,
   inSmoke,
+  ironCurtainTicksLeft,
   isAirborne,
   isSetUp,
   siegeStatus,
@@ -36,6 +37,11 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     return "Select Freeze Shot to aim at an enemy ground unit.";
   if (entity.owner === 0 && entity.ambush)
     return "Ambush armed · holding position and fire";
+  // Under an Iron Curtain (#810): public, like its glow.
+  const curtain =
+    state && entity.ironCurtain ? ironCurtainTicksLeft(state, entity.owner) : 0;
+  if (curtain > 0)
+    return `Iron Curtain · ${Math.ceil(curtain / TICKS_PER_SECOND)}s · takes no damage`;
   // In a Smoke Screen (#630): it fights only what is in the smoke with it.
   if (
     state &&
