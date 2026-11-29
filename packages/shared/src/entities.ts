@@ -329,6 +329,11 @@ export interface Entity extends Point {
   ambush?: { id: number; center: Point };
   /** Absent on the surface; serializable underground position and destination. */
   tunnel?: TunnelTransit;
+  /**
+   * Under its owner's active Iron Curtain (#810): it takes no damage until
+   * that curtain ends, or until it leaves the field.
+   */
+  ironCurtain?: true;
   id: number;
   owner: PlayerId;
   kind: EntityKind;

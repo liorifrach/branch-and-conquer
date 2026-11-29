@@ -1,5 +1,6 @@
 import type {
   CommandResult,
+  Entity,
   GameCommand,
   GameState,
   IronCurtain,
@@ -8,7 +9,9 @@ import type {
 import {
   IRON_CURTAIN_COOLDOWN_TICKS,
   IRON_CURTAIN_COST,
+  IRON_CURTAIN_RADIUS,
   IRON_CURTAIN_TICKS,
+  tileCenter,
 } from "@bac/content";
 import { availableCredits } from "../commands/available-credits";
 import { validStrikeTile } from "./airstrikes";
@@ -20,6 +23,22 @@ export function ironCurtainActive(
   curtain: IronCurtain,
 ): boolean {
   return state.tick < curtain.startTick + IRON_CURTAIN_TICKS;
+}
+
+/**
+ * Whether a cast at this curtain's tile covers `entity` (#810): one of the
+ * caster's own, alive, on the surface, with its centre inside the circle.
+ */
+export function ironCurtainCovers(
+  curtain: Pick<IronCurtain, "owner" | "tileX" | "tileY">,
+  entity: Readonly<Entity>,
+): boolean {
+  if (entity.owner !== curtain.owner || entity.health <= 0 || entity.tunnel)
+    return false;
+  const centre = tileCenter(curtain.tileX, curtain.tileY);
+  return (
+    Math.hypot(entity.x - centre.x, entity.y - centre.y) <= IRON_CURTAIN_RADIUS
+  );
 }
 
 /**
@@ -91,7 +110,24 @@ export function castIronCurtain(
   )
     return;
   state.players[owner].credits -= IRON_CURTAIN_COST;
-  state.ironCurtains.push({ owner, tileX, tileY, startTick: state.tick });
+  const curtain = { owner, tileX, tileY, startTick: state.tick };
+  state.ironCurtains.push(curtain);
+  // Whoever is inside now stays protected wherever it goes; later arrivals
+  // are not.
+  for (const entity of state.entities)
+    if (ironCurtainCovers(curtain, entity)) entity.ironCurtain = true;
+}
+
+/**
+ * Lifts each curtain on its last tick (#810), at the end of the step, so it
+ * protects through that tick and a snapshot never holds a stale one.
+ */
+export function endIronCurtains(state: GameState): void {
+  for (const curtain of state.ironCurtains) {
+    if (curtain.startTick + IRON_CURTAIN_TICKS !== state.tick + 1) continue;
+    for (const entity of state.entities)
+      if (entity.owner === curtain.owner) delete entity.ironCurtain;
+  }
 }
 
 /** Drops each curtain once its cooldown has passed, so its side may cast another. */

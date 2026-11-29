@@ -1,5 +1,17 @@
-import type { GameState, PlayerId } from "@bac/shared";
-import { createGame, headquarters, submitCommand } from "@bac/simulation";
+import type {
+  Entity,
+  EntityKind,
+  GameState,
+  PlayerId,
+  Point,
+} from "@bac/shared";
+import {
+  createGame,
+  headquarters,
+  spawnEntity,
+  step,
+  submitCommand,
+} from "@bac/simulation";
 
 // Shared set-ups for the Iron Curtain tests (#810).
 
@@ -33,3 +45,30 @@ export function curtain(
     tileY,
   });
 }
+
+/** Only both headquarters remain, on an explored map with credits to spare. */
+export function emptyCurtainGame(): GameState {
+  const state = curtainGame();
+  state.entities = state.entities.filter((e) => e.kind === "headquarters");
+  return state;
+}
+
+/** An idle unit or building of `owner` at a world point. */
+export function place(
+  state: GameState,
+  kind: EntityKind,
+  owner: PlayerId,
+  at: Point,
+): Entity {
+  const entity = spawnEntity(state, kind, owner, at);
+  entity.order = { type: "idle" };
+  return entity;
+}
+
+/** Advances `ticks` steps. */
+export function run(state: GameState, ticks: number): void {
+  for (let i = 0; i < ticks; i++) step(state);
+}
+
+export const hurt = (entity: Entity) =>
+  entity.health < entity.maxHealth || entity.shield < entity.maxShield;

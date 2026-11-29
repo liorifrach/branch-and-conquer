@@ -5,7 +5,7 @@ import type { GameState } from "@bac/shared";
 import { TERRITORY, type TerritoryRules } from "@bac/content";
 import { applyCommand } from "./commands/apply-command";
 import { updateSmokeScreens } from "./systems/smoke";
-import { updateIronCurtains } from "./systems/iron-curtain";
+import { endIronCurtains, updateIronCurtains } from "./systems/iron-curtain";
 import { resolveFlameBurns } from "./systems/flame-burn";
 import { fireGarrisons } from "./garrisons/combat";
 import { isProducer } from "./commands/producers";
@@ -116,5 +116,7 @@ export function step(
   protectSurvivalHeadquarters(state);
   resolveOutcome(state);
   state.events = state.events.filter((e) => state.tick - e.tick < 40);
+  // Last of all, so a curtain protects through its final tick (#810).
+  endIronCurtains(state);
   state.tick++;
 }

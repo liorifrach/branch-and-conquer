@@ -49,6 +49,7 @@ import { restoreUnitUpgrades } from "./commands/unit-upgrade";
 import { restoreCableCar } from "./systems/cable-car";
 import { restoreTransports } from "./systems/passengers";
 import { repairBayOccupants, restoreRepairBays } from "./systems/repair-depot";
+import { ironCurtainActive } from "./systems/iron-curtain";
 import { restoreRallyOverrides } from "./commands/rally";
 import { restorePins } from "./systems/pin";
 import { restoreGarrisons } from "./garrisons/snapshots";
@@ -572,6 +573,7 @@ export function restore(snapshot: string): GameState {
     ...repairBayOccupants(state),
   ];
   restoreFreezeShots(state, [...state.entities, ...passengers]);
+  const riders = new Set(passengers);
   restorePins(
     state,
     [...state.entities, ...passengers].filter(
@@ -599,6 +601,17 @@ export function restore(snapshot: string): GameState {
       )
         throw new Error("Invalid Flame Trooper burn in snapshot");
     }
+    // Only an entity on the field, under its owner's curtain still in force,
+    // can carry an Iron Curtain (#810).
+    if (
+      Object.hasOwn(entity, "ironCurtain") &&
+      (entity.ironCurtain !== true ||
+        riders.has(entity) ||
+        !state.ironCurtains.some(
+          (c) => c.owner === entity.owner && ironCurtainActive(state, c),
+        ))
+    )
+      throw new Error("Invalid Iron Curtain in snapshot");
     restoreCapabilities(entity, state.map);
     entity.construction ??= 0;
     entity.repair ??= null;
