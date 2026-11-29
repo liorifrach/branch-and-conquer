@@ -32,6 +32,12 @@ export {
   countCableCarPassengers,
 } from "./systems/cable-car";
 export { countTransportPassengers } from "./systems/passengers";
+export {
+  canEnterRepairDepot,
+  countRepairDepotOccupants,
+  repairDepotAmount,
+  repairDepotOf,
+} from "./systems/repair-depot";
 export { autoTargetable, orderTargetCheck } from "./target-rules";
 export { survivedAllWaves } from "./systems/survival";
 export {

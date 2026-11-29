@@ -9,6 +9,7 @@ import {
   countCableCarPassengers,
   countTransportPassengers,
   countGarrisonOccupants,
+  countRepairDepotOccupants,
 } from "@bac/simulation";
 import { crystalIncome } from "../game/crystal-income";
 import { observed, view } from "../game/session";
@@ -28,7 +29,7 @@ import { updateIdleHarvestersButton } from "./idle-harvesters-button";
 import { idleCombatUnits } from "../input/idle-combat-units";
 import { selectArmyShortcutAllowed } from "../input/action-shortcuts";
 import { disarmRestart } from "./restart-confirmation";
-import { restartBannerSuppressed } from "./restart-flash";
+import { restartBannerSuppressed } from "./restart-effects";
 import { updateSurvivalHud } from "./survival";
 import { settleSavedGame } from "./saved-game-ui";
 export class MatchPanel {
@@ -107,7 +108,8 @@ export class MatchPanel {
       units.length +
       countCableCarPassengers(state, 0) +
       countTransportPassengers(state, 0) +
-      countGarrisonOccupants(state, 0);
+      countGarrisonOccupants(state, 0) +
+      countRepairDepotOccupants(state, 0);
     $("population").textContent = `${population} / ${POPULATION_LIMIT}`;
     $("army-count").textContent = String(
       units.filter((e) => DEFINITIONS[e.kind].behavior === "combat").length,
@@ -124,6 +126,8 @@ export class MatchPanel {
     if (bannerHidden) disarmRestart();
     // The tutorial's director lives outside the saved state (#147).
     $("pause-save").hidden = view.practice;
+    // A laboratory fight is never saved (#629), so Save is not offered (#722).
+    $("pause-checkpoint").hidden = view.practice || state.mode === "laboratory";
     $("pause").innerHTML = `${paused ? "Resume" : "Pause"} <kbd>SPACE</kbd>`;
     $("message").textContent = view.patrolMode
       ? "Click the far end of the patrol route. Esc cancels."
