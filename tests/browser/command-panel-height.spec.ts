@@ -89,16 +89,26 @@ test("Tank summary stays readable with four queued units and Buildings at 1440×
     const health = document
       .querySelector(".selection-health")!
       .getBoundingClientRect();
+    const attackMove = document
+      .getElementById("attack-move")!
+      .getBoundingClientRect();
+    const patrol = document.getElementById("patrol")!.getBoundingClientRect();
     const sidebar = document.querySelector(".sidebar")!;
     return {
       titleBottom: title.bottom,
       healthBottom: health.bottom,
       panelBottom: panel.bottom,
+      attackMoveBottom: attackMove.bottom,
+      patrolBottom: patrol.bottom,
       outerOverflow: sidebar.scrollHeight - sidebar.clientHeight,
     };
   });
   expect(geometry.titleBottom).toBeLessThanOrEqual(geometry.panelBottom + 1);
   expect(geometry.healthBottom).toBeLessThanOrEqual(geometry.panelBottom + 1);
+  expect(geometry.attackMoveBottom).toBeLessThanOrEqual(
+    geometry.panelBottom + 1,
+  );
+  expect(geometry.patrolBottom).toBeLessThanOrEqual(geometry.panelBottom + 1);
   expect(geometry.outerOverflow).toBeLessThanOrEqual(1);
   await page.screenshot({
     path: test.info().outputPath("tank-queue-buildings-1440.png"),
