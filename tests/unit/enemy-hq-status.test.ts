@@ -146,7 +146,7 @@ describe("enemy HQ status in the objective panel", () => {
         maxHealth: redHq(state).maxHealth,
       });
       expect(enemyHqText(status)).toBe(
-        `${redHq(state).maxHealth.toLocaleString()} / ${redHq(state).maxHealth.toLocaleString()} · last seen`,
+        `Last seen ${redHq(state).maxHealth.toLocaleString()}`,
       );
       expect(enemyHqPercent(status)).toBe(100);
     });
@@ -161,7 +161,7 @@ describe("enemy HQ status in the objective panel", () => {
       redHq(state).health = 1;
       status = play(state, 1, status);
       expect(status).toMatchObject({ kind: "last-seen", health: 1820 });
-      expect(enemyHqText(status)).not.toContain("1 /");
+      expect(enemyHqText(status)).toBe(`Last seen ${(1820).toLocaleString()}`);
     });
 
     it("returns to the live value when the HQ is seen again", () => {

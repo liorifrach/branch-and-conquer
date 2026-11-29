@@ -64,6 +64,16 @@ async function expectHeaderFits(page: Page) {
   await expect(page.locator(".sidebar-header .eyebrow")).toHaveText(
     "BLUE COMMAND",
   );
+  // BLUE COMMAND stays on one line: a long value must not squeeze it into
+  // wrapping, which the header's fixed height would otherwise hide.
+  expect(
+    await page.locator(".sidebar-header .eyebrow").evaluate((label) => {
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const tops = [...range.getClientRects()].map((r) => Math.round(r.top));
+      return new Set(tops).size;
+    }),
+  ).toBe(1);
   expect(hq.bottom).toBeLessThanOrEqual(viewport.height);
   // The header keeps its stylesheet height, so nothing below moves.
   expect(header.bottom - header.top).toBe(
@@ -218,7 +228,7 @@ test("after a map scan ends the HQ stays shown as last seen, fitting the header 
 
   // The scan ends: the fog returns, the panel remembers what it showed.
   await advance(SCAN_TICKS);
-  await expect(value).toHaveText("2,400 / 2,400 · last seen");
+  await expect(value).toHaveText("Last seen 2,400");
   await expect(row).toHaveAttribute("data-status", "last-seen");
   await expect(meter).toHaveAttribute("aria-valuenow", "2400");
   await expect(meter).toHaveAttribute(
@@ -231,7 +241,7 @@ test("after a map scan ends the HQ stays shown as last seen, fitting the header 
   // Damage dealt under fog after the scan does not reach the panel.
   await setHqHealth(1);
   await advance(1);
-  await expect(value).toHaveText("2,400 / 2,400 · last seen");
+  await expect(value).toHaveText("Last seen 2,400");
   await expect(meter).toHaveAttribute("aria-valuenow", "2400");
 });
 
@@ -262,9 +272,7 @@ test("the last-seen value still fits with the Command panel at its narrowest (#7
   await page.evaluate(() => window.__BAC__!.advance(1));
   await expect(page.locator("#enemy-hq-value")).toHaveText("2,400 / 2,400");
   await page.evaluate((ticks) => window.__BAC__!.advance(ticks), SCAN_TICKS);
-  await expect(page.locator("#enemy-hq-value")).toHaveText(
-    "2,400 / 2,400 · last seen",
-  );
+  await expect(page.locator("#enemy-hq-value")).toHaveText("Last seen 2,400");
   await expectHeaderFits(page);
   await page
     .locator(".sidebar")

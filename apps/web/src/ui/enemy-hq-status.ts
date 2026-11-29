@@ -77,11 +77,16 @@ export class EnemyHqMemory {
   }
 }
 
-/** The text shown after the "Enemy HQ" label. */
+/**
+ * The text shown after the "Enemy HQ" label. A remembered value is short,
+ * "Last seen 2,400", so BLUE COMMAND stays on one line even with the Command
+ * panel at its narrowest (#188); the bar still shows its share of the maximum.
+ */
 export function enemyHqText(status: EnemyHqStatus): string {
   if (status.kind === "unknown") return "Not yet located";
-  const value = `${status.health.toLocaleString()} / ${status.maxHealth.toLocaleString()}`;
-  return status.kind === "last-seen" ? `${value} · last seen` : value;
+  if (status.kind === "last-seen")
+    return `Last seen ${status.health.toLocaleString()}`;
+  return `${status.health.toLocaleString()} / ${status.maxHealth.toLocaleString()}`;
 }
 
 /** The meter's spoken value: a remembered value says it may be out of date. */
