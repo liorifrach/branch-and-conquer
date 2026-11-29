@@ -20,6 +20,7 @@ import {
   UNIT_KINDS,
   QUEUE_LIMIT,
   isHarvester,
+  producerSupports,
 } from "@bac/content";
 import { drawPortrait } from "../art/portraits";
 import { view } from "../game/session";
@@ -60,8 +61,7 @@ export class ProductionPanel {
 
   /**
    * `hq` is the building that trains units now: the headquarters, or the
-   * Port that is selected. A port lists only ships, the headquarters
-   * everything else.
+   * Port that is selected. Naval Ports also list their local Harvesters.
    */
   update(state: GameState, hq: Entity | undefined): void {
     const atPort = hq?.kind === "port";
@@ -71,11 +71,22 @@ export class ProductionPanel {
       );
       if (activeBase) this.baseTabId = activeBase.id;
     }
+    const islandEconomy = atPort && state.mode === "naval";
+    const grid = $("production-grid");
+    const previousProducer = grid.dataset.producer;
+    grid.dataset.producer = islandEconomy
+      ? "naval-port"
+      : atPort
+        ? "port"
+        : "headquarters";
     for (const section of document.querySelectorAll<HTMLElement>(
       ".production-group",
     ))
       section.hidden =
-        (section.dataset.group === "ships") !== atPort ||
+        (atPort
+          ? section.dataset.group !== "ships" &&
+            !(islandEconomy && section.dataset.group === "support")
+          : section.dataset.group === "ships") ||
         (state.mode === "naval" &&
           ![
             "ships",
@@ -85,24 +96,21 @@ export class ProductionPanel {
             "abilities",
             "upgrades",
           ].includes(section.dataset.group ?? ""));
-    if (atPort !== this.atPort) {
-      const grid = $("production-grid");
-      if (atPort) {
-        activateProductionTab(
-          grid,
-          $<HTMLButtonElement>("production-group-toggle-ships"),
-        );
-      } else {
-        const previous = $<HTMLButtonElement>(this.baseTabId);
-        activateProductionTab(
-          grid,
-          previous.closest<HTMLElement>(".production-group")?.hidden
-            ? $<HTMLButtonElement>("production-group-toggle-infantry")
-            : previous,
-        );
-      }
-      this.atPort = atPort;
+    if (atPort && (!this.atPort || previousProducer !== grid.dataset.producer)) {
+      activateProductionTab(
+        grid,
+        $<HTMLButtonElement>("production-group-toggle-ships"),
+      );
+    } else if (!atPort && (this.atPort || previousProducer === "naval-port")) {
+      const previous = $<HTMLButtonElement>(this.baseTabId);
+      activateProductionTab(
+        grid,
+        previous.closest<HTMLElement>(".production-group")?.hidden
+          ? $<HTMLButtonElement>("production-group-toggle-infantry")
+          : previous,
+      );
     }
+    this.atPort = atPort;
     $("production-title").textContent = atPort
       ? "Port production"
       : "Base production";
@@ -136,7 +144,9 @@ export class ProductionPanel {
             ? ""
             : validation.reason;
       const button = $<HTMLButtonElement>(`produce-${kind}`);
-      button.hidden = !availableInMode(kind, state.mode);
+      button.hidden =
+        !availableInMode(kind, state.mode) ||
+        (atPort && !producerSupports(kind, "port", state.mode));
       button.disabled = !!reason;
       button.classList.toggle("no-credits", reason === "Not enough credits.");
       const duration = productionDuration(state, hq, kind) / TICKS_PER_SECOND;
@@ -162,7 +172,12 @@ export class ProductionPanel {
       );
       // The detail line speaks only for the tiles shown: ships at a port,
       // everything else at the headquarters (#347).
-      if (!button.hidden && (productionGroupOf(kind) === "ships") === atPort) {
+      if (
+        !button.hidden &&
+        (atPort
+          ? producerSupports(kind, "port", state.mode)
+          : productionGroupOf(kind) !== "ships")
+      ) {
         reasons[kind] = reason;
         if (reason === NOT_ENOUGH_CREDITS)
           shortfalls[kind] = shortfallText(price - credits, crystalIncome.rate);

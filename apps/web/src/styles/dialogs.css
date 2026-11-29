@@ -890,3 +890,18 @@ dialog .section-heading h2 {
   text-align: left;
   white-space: normal;
 }
+
+/* Each slot row: the slot itself, then its Delete action on the main menu (#721). */
+.save-slot-row {
+  display: flex;
+  gap: 8px;
+}
+
+.save-slot-row > :first-child {
+  flex: 1;
+}
+
+.save-slot-options .save-slot-delete {
+  flex: none;
+  text-align: center;
+}
