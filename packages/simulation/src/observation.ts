@@ -217,6 +217,11 @@ export function observe(
         visible = { ...visible };
         delete visible.passengers;
       }
+      // So is the vehicle inside an enemy Repair Depot (#747).
+      if (e.owner !== player && e.repairBay) {
+        visible = { ...visible };
+        delete visible.repairBay;
+      }
       if (e.owner !== player) visible = observedUnitUpgrade(state, visible);
       if (e.owner !== player && visible.ambush) {
         visible = { ...visible };
@@ -307,6 +312,12 @@ export function observe(
       return targets.length
         ? [{ ...strike, targets, tileX: targets[0]!.tileX }]
         : [];
+    }),
+    ...(state.freezeShots && {
+      freezeShots: state.freezeShots.filter((shot) => {
+        const target = entities.find((unit) => unit.id === shot.targetId);
+        return target && (shot.owner === player || seen(shot.from));
+      }),
     }),
     wrecks: state.wrecks.filter((w) => w.owner === player || seen(w)),
     // Strike drones (#159): your own always; an enemy drone while it flies
