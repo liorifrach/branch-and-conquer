@@ -28,6 +28,9 @@ test("only the last chosen targeting action handles a click", async ({
       x: cryo.x + 1250,
       y: cryo.y,
     });
+    // Keep the target alive through the longer Attack move step.
+    target.maxHealth *= 20;
+    target.health = target.maxHealth;
     view.selected = [cryo.id];
     return { cryo: cryo.id, target: target.id };
   }, simulation);
@@ -50,6 +53,18 @@ test("only the last chosen targeting action handles a click", async ({
     ids.cryo,
   );
   const ground = { x: (source.x + target.x) / 2, y: target.y + 18 };
+  // Commands apply on the next tick, so wait before checking nothing moved.
+  const settledOrder = async () => {
+    await page.waitForTimeout(600);
+    return cryoOrder();
+  };
+  const cryoOrder = () =>
+    page.evaluate(
+      (id) =>
+        window.__BAC__!.snapshot().state.entities.find((unit) => unit.id === id)
+          ?.order.type,
+      ids.cryo,
+    );
 
   await freeze.click();
   await page.keyboard.press("Escape");
@@ -60,23 +75,33 @@ test("only the last chosen targeting action handles a click", async ({
   await page.mouse.click(ground.x, ground.y, { button: "right" });
   await expect(freeze).toHaveAttribute("aria-pressed", "false");
   expect(await shotSpent()).toBe(false);
+  expect(await settledOrder()).toBe("idle");
+
+  // Deploy Line shares the targeting registry in both directions.
+  const deployLine = page.locator("#deploy-line");
+  await freeze.click();
+  await page.keyboard.press("KeyL");
+  await expect(freeze).toHaveAttribute("aria-pressed", "false");
+  await expect(deployLine).toHaveAttribute("aria-pressed", "true");
+  await freeze.click();
+  await expect(deployLine).toHaveAttribute("aria-pressed", "false");
+  await expect(freeze).toHaveAttribute("aria-pressed", "true");
+
+  // A right-drag while aiming cancels the shot instead of deploying a line.
+  await page.mouse.move(ground.x, ground.y);
+  await page.mouse.down({ button: "right" });
+  await page.mouse.move(ground.x + 90, ground.y, { steps: 6 });
+  await page.mouse.up({ button: "right" });
+  await expect(freeze).toHaveAttribute("aria-pressed", "false");
+  expect(await settledOrder()).toBe("idle");
+  expect(await shotSpent()).toBe(false);
 
   await freeze.click();
   await page.keyboard.press("KeyE");
   await expect(freeze).toHaveAttribute("aria-pressed", "false");
   await expect(status).toContainText("Attack move");
   await clickCanvasAt(page, ground);
-  await expect
-    .poll(() =>
-      page.evaluate(
-        (id) =>
-          window
-            .__BAC__!.snapshot()
-            .state.entities.find((unit) => unit.id === id)?.order.type,
-        ids.cryo,
-      ),
-    )
-    .toBe("attack-move");
+  await expect.poll(cryoOrder).toBe("attack-move");
   expect(await shotSpent()).toBe(false);
 
   await page.keyboard.press("KeyE");

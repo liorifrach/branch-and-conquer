@@ -1,4 +1,8 @@
-import { cancelFreezeShot, fireFreezeShotAt } from "./freeze-shot";
+import {
+  cancelFreezeShot,
+  fireFreezeShotAt,
+  targetingFreezeShot,
+} from "./freeze-shot";
 import Phaser from "phaser";
 import { TILE, type Point } from "@bac/shared";
 import {
@@ -452,6 +456,7 @@ export class BattlefieldInput {
           targetingTrench() !== undefined ||
           targetingClearObstacle() ||
           targetingAmbush() ||
+          targetingFreezeShot() ||
           view.patrolMode ||
           targetingLineDeploy();
         if (blockedByMode) return;
@@ -760,8 +765,9 @@ export class BattlefieldInput {
     this.box = null;
     // Unexplored ground hides enemies, so a click there cannot pick one.
     const target = this.pickObservedAt(destination);
-    if (start.button !== 0) cancelFreezeShot();
-    else if (fireFreezeShotAt(target)) return;
+    // Like other targeting modes, a right-click only cancels an armed shot.
+    if (start.button !== 0 ? cancelFreezeShot() : fireFreezeShotAt(target))
+      return;
     if (start.button === 0 && !view.attackMode && selectGarrisonAt(destination))
       return;
     if (start.button === 0) clearGarrisonSelection();

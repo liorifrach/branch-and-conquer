@@ -10,6 +10,10 @@ export function freezeAimRing(entities: readonly Entity[]) {
   return unit && { x: unit.x, y: unit.y, range: FREEZE_RANGE };
 }
 
+export function targetingFreezeShot(): boolean {
+  return armed !== undefined;
+}
+
 export function cancelFreezeShot(): boolean {
   if (armed === undefined) return false;
   armed = undefined;
