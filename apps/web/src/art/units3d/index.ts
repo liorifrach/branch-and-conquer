@@ -61,6 +61,8 @@ import ironDome0 from "./iron-dome-0.png";
 import ironDome1 from "./iron-dome-1.png";
 import refinery0 from "./refinery-0.png";
 import refinery1 from "./refinery-1.png";
+import repairDepot0 from "./repair-depot-0.png";
+import repairDepot1 from "./repair-depot-1.png";
 import observationTower0 from "./observation-tower-0.png";
 import observationTower1 from "./observation-tower-1.png";
 import crystalExtractor0 from "./crystal-extractor-0.png";
@@ -427,6 +429,17 @@ const SHEETS: Partial<Record<EntityKind, EntitySheet>> = {
     displaySize: 158,
     origin: { x: 0.5, y: 0.587 },
     height: 46,
+    silhouette: true,
+  },
+  // A 3×3 hangar (#747); frame 0 is empty, frame 1 repairing (door down).
+  "repair-depot": {
+    urls: { 0: repairDepot0, 1: repairDepot1 },
+    frame: 352,
+    directional: false,
+    standing: false,
+    displaySize: 210,
+    origin: { x: 0.5, y: 0.6218 },
+    height: 90,
     silhouette: true,
   },
   headquarters: {
