@@ -31,7 +31,7 @@ import { resetDiagnostics } from "../diagnostics";
 import { resetPanelScroll } from "../ui/panel-scroll";
 import { BUILD_INFO } from "../build-info";
 import { ReplayPlayback } from "../replay/playback";
-import { matchRecorder } from "../replay/record";
+import { matchRecorder, type ReplayRecord } from "../replay/record";
 import { WORLD_TO_SCREEN } from "../rendering/metrics";
 import type { BattlefieldId, Point } from "@bac/shared";
 export class BattleScene extends Phaser.Scene {
@@ -93,6 +93,24 @@ export class BattleScene extends Phaser.Scene {
     view.paused = true;
     this.enterOrLeaveReplay(
       "Replay: watch the match again; orders are disabled.",
+    );
+    return true;
+  }
+  /**
+   * Opens a replay read from a file (#740) over the main menu. `record` must
+   * already have passed `parseReplayFile`. Nothing is recorded, saved or
+   * counted toward personal bests: the viewer is the same one as above, and
+   * closing it returns to the main menu.
+   */
+  startFileReplay(record: ReplayRecord): boolean {
+    if (view.replay || view.started) return false;
+    const playback = new ReplayPlayback(record, view.state, "file");
+    view.replay = playback;
+    view.state = playback.state;
+    view.started = true;
+    view.paused = true;
+    this.enterOrLeaveReplay(
+      "Replay file, unverified until its end: orders are disabled.",
     );
     return true;
   }
