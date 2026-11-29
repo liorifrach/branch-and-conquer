@@ -136,6 +136,10 @@ export function mountLayout(root: HTMLElement): void {
       </section>
       <button id="select-army" class="army-button"${keyShortcuts(SELECT_ARMY_SHORTCUT)}>Select combat units <kbd>${SELECT_ARMY_SHORTCUT}</kbd><span id="army-count">03</span></button>
       <button id="select-idle-combat" class="army-button" type="button"${keyShortcuts(`Shift+${SELECT_ARMY_SHORTCUT}`)} disabled title="Select idle combat units (Shift+G)">Select idle combat units <kbd>SHIFT+G</kbd><span id="idle-combat-count">00</span></button>
+      <details id="quick-select-options">
+        <summary class="army-button">More selection options</summary>
+        <button id="select-damaged-combat" class="army-button" type="button" disabled>Select damaged combat units <span id="damaged-combat-count">00</span></button>
+      </details>
       <div class="minimap-panel">${tacticalMarkerMarkup()}<div class="camera-guide">WASD <span>Pan</span> · ALT+DRAG <span>Pan</span> · SCROLL <span>Zoom</span></div><div class="minimap-dock"><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the battlefield; unexplored ground is dark. Click or drag to move the camera."></canvas>${cameraControlsMarkup()}</div></div>
     </aside>
     ${sidebarDivider()}

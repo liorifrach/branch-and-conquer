@@ -52,7 +52,10 @@ import { bindStormButton } from "./storm-status";
 import { toggleSmoke } from "../input/smoke";
 import { bindScanButton } from "./scan-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
-import { selectIdleCombatUnits } from "../input/selection";
+import {
+  selectDamagedCombatUnits,
+  selectIdleCombatUnits,
+} from "../input/selection";
 import { selectArmyShortcutAllowed } from "../input/action-shortcuts";
 import { bindTunnelControls } from "./tunnel-panel";
 import { bindEventFeed } from "./event-feed-panel";
@@ -91,6 +94,7 @@ export function bindControls(battle: BattleScene): void {
   bindResultInspection();
   bindReplay(battle, () => returnToMenu(battle));
   bindPersonalBests();
+  const quickSelectOptions = $<HTMLDetailsElement>("quick-select-options");
   $("restart").addEventListener("click", () => {
     $("result-screen").hidden = true;
     battle.restart();
@@ -115,6 +119,12 @@ export function bindControls(battle: BattleScene): void {
   $("select-army").addEventListener("click", () => battle.selectArmy());
   $("select-idle-combat").addEventListener("click", () => {
     if (selectArmyShortcutAllowed(view)) selectIdleCombatUnits();
+  });
+  $("select-damaged-combat").addEventListener("click", () => {
+    if (selectArmyShortcutAllowed(view) && selectDamagedCombatUnits()) {
+      quickSelectOptions.open = false;
+      quickSelectOptions.querySelector("summary")?.focus();
+    }
   });
   $("stop").addEventListener("click", () => battle.stopSelected());
   $("freeze-shot").addEventListener("click", toggleFreezeShot);
