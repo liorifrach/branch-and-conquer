@@ -73,6 +73,7 @@ export type BattleEvent = {
         | "shot"
         | "freeze-launch"
         | "destroyed"
+        | "crushed"
         | "produced"
         | "crystal-pickup"
         | "airstrike-impact"
