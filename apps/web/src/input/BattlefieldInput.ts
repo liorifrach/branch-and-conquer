@@ -1,6 +1,11 @@
 import Phaser from "phaser";
 import { TILE, type Point } from "@bac/shared";
-import { canAttack, DEFINITIONS, isHarvester } from "@bac/content";
+import {
+  canAttack,
+  DEFINITIONS,
+  isHarvester,
+  transportAvailableInMode,
+} from "@bac/content";
 import { distance, isBuilding, isClearableTile, isUnit } from "@bac/simulation";
 import {
   buildFromShortcut,
@@ -90,9 +95,22 @@ import {
 import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
 import { settings } from "../settings";
 import {
+  beginRightDragLineDeploy,
+  cancelLineDeploy,
+  draggingLineDeploy,
+  finishRightDragLineDeploy,
+  handleLineDeployClick,
+  LINE_DRAG_THRESHOLD_PX,
+  lineDeployPhase,
+  targetingLineDeploy,
+  toggleLineDeploy,
+  updateLineDeployHover,
+} from "./line-deploy";
+import {
   abandonCategoryRally,
   cancelCategoryRally,
   handleCategoryRallyClick,
+  targetingCategoryRally,
 } from "./category-rally";
 import {
   cancelRecon,
@@ -252,6 +270,13 @@ export class BattlefieldInput {
         stopSelected();
       }
     });
+    this.scene.input.keyboard!.on("keydown-L", (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if ((event.target as HTMLElement)?.closest?.("dialog,input,textarea"))
+        return;
+      if (event.repeat || !this.firstDelivery(event)) return;
+      if (view.state.outcome === "playing") toggleLineDeploy();
+    });
     this.scene.input.keyboard!.on("keydown-H", (event: KeyboardEvent) => {
       if (isTextEntryTarget(event.target)) return;
       // A second delivery of the same press would jump home again after B and
@@ -347,6 +372,12 @@ export class BattlefieldInput {
         view.message = "Clear obstacle cancelled.";
         return;
       }
+      if (targetingLineDeploy() || draggingLineDeploy()) {
+        cancelLineDeploy();
+        this.pointerStart = null;
+        view.message = "Line deployment cancelled.";
+        return;
+      }
       if (view.patrolMode) {
         view.patrolMode = false;
         view.message = "Patrol cancelled.";
@@ -398,6 +429,12 @@ export class BattlefieldInput {
       }
       if (!view.started || view.paused || view.state.outcome !== "playing")
         return;
+      if (draggingLineDeploy() && p.button === 0) {
+        cancelLineDeploy();
+        this.pointerStart = null;
+        view.message = "Line deployment cancelled.";
+        return;
+      }
       const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
       this.pointerStart = {
         x: p.x,
@@ -419,12 +456,46 @@ export class BattlefieldInput {
         this.middlePan = { ...this.middlePan, x: p.x, y: p.y };
         return;
       }
+      if (lineDeployPhase() === "picking-end") {
+        const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
+        updateLineDeployHover(this.roundWorld(world));
+      }
       const start = this.pointerStart;
-      if (
-        !start ||
-        start.button !== 0 ||
-        Math.hypot(p.x - start.x, p.y - start.y) < 5
-      )
+      if (!start) return;
+      if (start.button === 2) {
+        const blockedByMode =
+          tacticalMarkers.isPlacing ||
+          Boolean(placingBuilding()) ||
+          placingTunnel() ||
+          targetingAirstrike() ||
+          targetingStorm() ||
+          targetingDrone() ||
+          planningRecon() ||
+          targetingCategoryRally() !== undefined ||
+          targetingTrench() !== undefined ||
+          targetingClearObstacle() ||
+          targetingAmbush() ||
+          view.patrolMode ||
+          targetingLineDeploy();
+        if (blockedByMode) return;
+        const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
+        if (draggingLineDeploy()) {
+          updateLineDeployHover(this.roundWorld(world));
+          return;
+        }
+        if (
+          Math.hypot(p.x - start.x, p.y - start.y) >= LINE_DRAG_THRESHOLD_PX
+        ) {
+          beginRightDragLineDeploy(
+            this.roundWorld(start.world),
+            this.roundWorld(world),
+            view.attackMode,
+            p.event.shiftKey,
+          );
+        }
+        return;
+      }
+      if (start.button !== 0 || Math.hypot(p.x - start.x, p.y - start.y) < 5)
         return;
       const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
       this.box = {
@@ -516,6 +587,7 @@ export class BattlefieldInput {
     cancelPlacement();
     cancelClearObstacle();
     exitPanMode();
+    cancelLineDeploy();
     resetProductionBatch();
     this.stopMiddlePan();
     this.syncPanCursor();
@@ -584,9 +656,11 @@ export class BattlefieldInput {
     else this.syncPanCursor();
     const placing = Boolean(placingBuilding());
     const clearing = targetingClearObstacle();
+    const pickingLine = lineDeployPhase() === "picking-end";
     if (
       !placing &&
       !clearing &&
+      !pickingLine &&
       !placingTunnel() &&
       targetingTrench() === undefined &&
       !targetingAmbush()
@@ -602,6 +676,7 @@ export class BattlefieldInput {
       updateTunnelHover(undefined);
       if (placing) updatePlacementHover(undefined);
       if (clearing) updateClearHover(undefined);
+      if (pickingLine) updateLineDeployHover(undefined);
       updateTrenchHover(undefined);
       return;
     }
@@ -626,6 +701,7 @@ export class BattlefieldInput {
     const world = this.roundWorld(matrix.applyInverse(x, y));
     if (placing) updatePlacementHover(world);
     if (clearing) updateClearHover(world);
+    if (pickingLine) updateLineDeployHover(world);
     updateAmbushHover(world);
     updateTrenchHover(world);
     updateTunnelHover(world);
@@ -649,6 +725,12 @@ export class BattlefieldInput {
     }
     const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
     const destination = this.roundWorld(world);
+    if (start.button === 2 && draggingLineDeploy()) {
+      if (finishRightDragLineDeploy(destination, p.event.shiftKey))
+        this.marker = { x: world.x, y: world.y, tick: view.state.tick };
+      this.box = null;
+      return;
+    }
     if (tacticalMarkers.isPlacing) {
       if (start.button === 0 && !this.box) {
         const marker = tacticalMarkers.place(destination, view.state.map);
@@ -673,6 +755,12 @@ export class BattlefieldInput {
       handleCategoryRallyClick(start.button, Boolean(this.box), destination) ||
       handleReconClick(start.button, Boolean(this.box), destination) ||
       handleClearClick(start.button, Boolean(this.box), destination) ||
+      handleLineDeployClick(
+        start.button,
+        Boolean(this.box),
+        destination,
+        p.event.shiftKey,
+      ) ||
       handleAmbushClick(start.button, Boolean(this.box), destination) ||
       handlePatrolClick(start.button, Boolean(this.box), destination) ||
       handleStormClick(start.button, Boolean(this.box), destination)
@@ -810,7 +898,7 @@ export class BattlefieldInput {
       start.button === 2 &&
       !view.attackMode &&
       target?.owner === 0 &&
-      DEFINITIONS[target.kind].transport &&
+      transportAvailableInMode(target.kind, view.state.mode) &&
       units.some((e) => e.kind === "soldier")
     ) {
       issue({
