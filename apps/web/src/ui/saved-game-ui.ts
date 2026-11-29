@@ -3,12 +3,14 @@ import type { Difficulty, GameMode } from "@bac/shared";
 import type { BattleScene } from "../game/BattleScene";
 import { view } from "../game/session";
 import {
-  browserSaveStore,
   canSave,
   clearSave,
+  deleteSavedGame,
   parseSavedGame,
   SAVE_KEY,
-  type SaveStore,
+  SAVE_SLOTS as SLOTS,
+  saveSlotStore as slotStore,
+  type SaveSlot as Slot,
   peekSavedGame,
   saveGame,
 } from "../saved-game";
@@ -29,22 +31,8 @@ const DIFFICULTY_NAMES: Record<Difficulty, string> = {
   hard: "Hard",
 };
 
-const SLOTS = [1, 2] as const;
-type Slot = (typeof SLOTS)[number];
 type SavedSummary = NonNullable<ReturnType<typeof peekSavedGame>>;
 let loaded: { slot: Slot; contents: string } | null = null;
-
-/** Keep existing browser saves in Slot 1 using their original key. */
-function slotStore(slot: Slot): SaveStore | undefined {
-  const store = browserSaveStore();
-  if (!store || slot === 1) return store;
-  const key = `${SAVE_KEY}-2`;
-  return {
-    getItem: () => store.getItem(key),
-    setItem: (_, value) => store.setItem(key, value),
-    removeItem: () => store.removeItem(key),
-  };
-}
 
 function summary(saved: SavedSummary): string {
   const when = new Date(saved.savedAt).toLocaleString(undefined, {
@@ -70,7 +58,10 @@ export function refreshContinue(): void {
   const occupied = continueSlots();
   $("continue-note").textContent = "";
   $("continue-game").hidden = occupied.length === 0;
-  $("continue-banner").hidden = occupied.length === 0;
+  // Any stored slot, readable or not, can be deleted from the menu (#721).
+  const stored = occupiedSlots().length > 0;
+  $("manage-saves").hidden = !stored;
+  $("continue-banner").hidden = !stored;
   const saved =
     occupied.length === 1 ? peekSavedGame(slotStore(occupied[0]!)) : null;
   $("continue-summary").textContent = saved
@@ -93,27 +84,60 @@ const SLOT_DIALOG = "save-slots-dialog";
 export function saveSlotsDialog(): string {
   const options = SLOTS.map(
     (slot) =>
-      `<button id="save-slot-${slot}" class="secondary-button" type="button"><strong>Slot ${slot}</strong> <span id="save-slot-summary-${slot}"></span></button>`,
+      `<div class="save-slot-row"><button id="save-slot-${slot}" class="secondary-button" type="button"><strong>Slot ${slot}</strong> <span id="save-slot-summary-${slot}"></span></button><button id="delete-save-slot-${slot}" class="secondary-button save-slot-delete" type="button" aria-label="Delete Slot ${slot}" hidden>Delete</button></div>`,
   ).join("");
   return `<dialog id="${SLOT_DIALOG}" aria-labelledby="save-slots-title">
     <div class="section-heading"><h2 id="save-slots-title"></h2></div>
     <form method="dialog"><div class="save-slot-options">${options}</div>
     <p id="save-slots-note" role="status"></p>
-    <button class="secondary-button">Cancel</button></form>
+    <button id="save-slots-cancel" class="secondary-button" type="button">Cancel</button></form>
+  </dialog>`;
+}
+
+/** The replace and delete confirmations share one presentation. */
+function confirmationDialog(
+  name: string,
+  title: string,
+  note: string,
+  confirm: string,
+): string {
+  return `<dialog id="${name}-dialog" aria-labelledby="${name}-title" aria-describedby="${name}-note">
+    <div class="section-heading"><h2 id="${name}-title">${title}</h2></div>
+    <p id="${name}-note">${note}</p>
+    <form method="dialog">
+      <button class="secondary-button" autofocus>Cancel</button>
+      <button class="primary-button" id="${name}-confirm" type="button">${confirm}</button>
+    </form>
   </dialog>`;
 }
 
 const REPLACE_DIALOG = "replace-save-dialog";
 
 export function replaceSaveDialog(): string {
-  return `<dialog id="${REPLACE_DIALOG}" aria-labelledby="replace-save-title" aria-describedby="replace-save-note">
-    <div class="section-heading"><h2 id="replace-save-title">Replace saved match?</h2></div>
-    <p id="replace-save-note">Saving this match will replace the saved match on this device.</p>
-    <form method="dialog">
-      <button class="secondary-button" autofocus>Cancel</button>
-      <button class="primary-button" id="replace-save-confirm" type="button">Replace and leave</button>
-    </form>
-  </dialog>`;
+  return confirmationDialog(
+    "replace-save",
+    "Replace saved match?",
+    "Saving this match will replace the saved match on this device.",
+    "Replace and leave",
+  );
+}
+
+const DELETE_DIALOG = "delete-save-dialog";
+
+export function deleteSaveDialog(): string {
+  return confirmationDialog("delete-save", "Delete saved match?", "", "Delete");
+}
+
+/** What the delete confirmation says about a slot's current text. */
+function deleteQuestion(slot: Slot, contents: string): string {
+  const saved = peekSavedGame({
+    getItem: () => contents,
+    setItem: () => {},
+    removeItem: () => {},
+  });
+  return saved
+    ? `Delete Slot ${slot} — ${summary(saved)}? This can't be undone.`
+    : `Delete Slot ${slot}? Its saved match can't be read. This can't be undone.`;
 }
 
 function readSlot(slot: Slot): string | null | undefined {
@@ -138,7 +162,7 @@ export function bindSavedGame(battle: BattleScene, toMenu: () => void): void {
     slot: Slot;
     contents: string;
   } | null = null;
-  closeDialogsOnEscape([REPLACE_DIALOG, SLOT_DIALOG]);
+  closeDialogsOnEscape([REPLACE_DIALOG, SLOT_DIALOG, DELETE_DIALOG]);
   dialog.addEventListener("close", () => {
     if (dialog.open) return;
     pending = null;
@@ -200,12 +224,7 @@ export function bindSavedGame(battle: BattleScene, toMenu: () => void): void {
     saveAndLeave(slot);
   };
 
-  const openPicker = (action: typeof choosing) => {
-    if (picker.open) return;
-    choosing = action;
-    $("save-slots-title").textContent =
-      action === "save" ? "Choose a save slot" : "Continue a saved match";
-    pickerNote.textContent = "";
+  const showSlots = () => {
     for (const slot of SLOTS) {
       const saved = peekSavedGame(slotStore(slot));
       const occupied = !!readSlot(slot);
@@ -215,22 +234,127 @@ export function bindSavedGame(battle: BattleScene, toMenu: () => void): void {
           ? "Unreadable save"
           : "Empty";
       $<HTMLButtonElement>(`save-slot-${slot}`).disabled =
-        action === "continue" && !saved;
+        choosing === "continue" && !saved;
+      // Deleting is a main menu action, not part of saving a match (#721).
+      $(`delete-save-slot-${slot}`).hidden = choosing === "save" || !occupied;
     }
+  };
+
+  let pickerOpener: HTMLElement | null = null;
+  const openPicker = (
+    action: typeof choosing,
+    title = action === "save" ? "Choose a save slot" : "Continue a saved match",
+  ) => {
+    if (picker.open) return;
+    choosing = action;
+    pickerOpener =
+      action === "continue" ? (document.activeElement as HTMLElement) : null;
+    $("save-slots-title").textContent = title;
+    pickerNote.textContent = "";
+    showSlots();
     picker.showModal();
   };
+  // The dialog's own focus return goes to the control that opened it. A menu
+  // control hidden by a delete cannot take it, so the start button does.
+  // Done right after closing, not on the "close" event, which a busy page
+  // can deliver seconds later (#721).
+  const pickerClosed = () => {
+    const opener = pickerOpener;
+    pickerOpener = null;
+    if (opener?.hidden && !$("start-screen").hidden) $("start").focus();
+  };
+  $("save-slots-cancel").addEventListener("click", () => {
+    picker.close();
+    pickerClosed();
+  });
+  // Runs after closeDialogsOnEscape has closed the picker.
+  picker.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !picker.open) pickerClosed();
+  });
+
+  const deleteDialog = $<HTMLDialogElement>(DELETE_DIALOG);
+  const deleteNote = $("delete-save-note");
+  const deleteConfirm = $<HTMLButtonElement>("delete-save-confirm");
+  let deleting: { slot: Slot; contents: string } | null = null;
+  const askDelete = (slot: Slot, contents: string, changed = false) => {
+    deleteNote.textContent =
+      (changed ? `Slot ${slot} changed. ` : "") +
+      deleteQuestion(slot, contents);
+    deleteConfirm.textContent = `Delete Slot ${slot}`;
+  };
+  const unavailable = (slot: Slot) =>
+    `Could not delete Slot ${slot}: browser storage is unavailable. Your saves are unchanged.`;
+  const slotGone = (slot: Slot) => {
+    pickerNote.textContent = `Slot ${slot} is already empty.`;
+    showSlots();
+    refreshContinue();
+  };
+  const openDelete = (slot: Slot) => {
+    const contents = readSlot(slot);
+    pickerNote.textContent = "";
+    if (contents === undefined) {
+      pickerNote.textContent = unavailable(slot);
+      return;
+    }
+    if (!contents) {
+      slotGone(slot);
+      $("save-slots-cancel").focus();
+      return;
+    }
+    deleting = { slot, contents };
+    askDelete(slot, contents);
+    deleteDialog.showModal();
+  };
+  deleteConfirm.addEventListener("click", () => {
+    if (!deleting || !deleteDialog.open) {
+      deleteDialog.close();
+      return;
+    }
+    const { slot } = deleting;
+    const result = deleteSavedGame(deleting.contents, slotStore(slot));
+    if (result === "changed") {
+      const contents = readSlot(slot);
+      if (contents) {
+        // Ask again about what the slot holds now, never delete it unseen.
+        deleting.contents = contents;
+        askDelete(slot, contents, true);
+        deleteDialog.querySelector<HTMLButtonElement>("[autofocus]")!.focus();
+        return;
+      }
+      if (contents === null) slotGone(slot);
+      else pickerNote.textContent = unavailable(slot);
+    } else if (result === "unavailable") {
+      pickerNote.textContent = unavailable(slot);
+    } else {
+      pickerNote.textContent = `Slot ${slot} deleted.`;
+      showSlots();
+      refreshContinue();
+    }
+    deleting = null;
+    deleteDialog.close();
+    // Closing returns focus to the Delete button; once its save is gone it
+    // is hidden, so Cancel takes focus instead.
+    const opener = $(`delete-save-slot-${slot}`);
+    (opener.hidden ? $("save-slots-cancel") : opener).focus();
+  });
 
   for (const slot of SLOTS) {
     $(`save-slot-${slot}`).addEventListener("click", () => {
       if (choosing === "save") chooseSaveSlot(slot);
       else continueFrom(slot);
     });
+    $(`delete-save-slot-${slot}`).addEventListener("click", () =>
+      openDelete(slot),
+    );
   }
   continueButton.addEventListener("click", () => {
     const occupied = continueSlots();
     if (occupied.length > 1) openPicker("continue");
     else continueFrom(occupied[0] ?? 1);
   });
+  $("manage-saves").addEventListener("click", () =>
+    openPicker("continue", "Saved matches"),
+  );
   saveButton.addEventListener("click", () => {
     if (!canSaveCurrent() || dialog.open) return;
     if (loaded && sameSave(loaded.slot, readSlot(loaded.slot))) {

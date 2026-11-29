@@ -811,6 +811,17 @@
   border-color: var(--gold-cost);
 }
 
+/* Continue and Manage saves share one row, so the banner keeps its height (#721). */
+.continue-actions {
+  display: flex;
+  gap: 6px;
+}
+
+#start-screen .manage-saves-button {
+  flex: none;
+  padding: 9px 12px;
+}
+
 .continue-title {
   display: block;
   font-family: var(--font-display);
