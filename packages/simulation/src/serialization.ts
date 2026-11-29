@@ -31,6 +31,7 @@ import {
   HARVESTER_PRICE_STEP,
   STORM_CHARGE_TICKS,
   SMOKE_SCREEN_COOLDOWN_TICKS,
+  IRON_CURTAIN_COOLDOWN_TICKS,
   STORM_WARNING_TICKS,
   crystalCreditValue,
   isBattlefieldId,
@@ -454,6 +455,32 @@ export function restore(snapshot: string): GameState {
     )
   )
     throw new Error("Invalid smoke screens");
+  if (!Object.hasOwn(state, "ironCurtains")) state.ironCurtains = [];
+  if (
+    !Array.isArray(state.ironCurtains) ||
+    !state.ironCurtains.every(
+      (c) =>
+        c &&
+        (c.owner === 0 || c.owner === 1) &&
+        Number.isSafeInteger(c.tileX) &&
+        c.tileX >= 0 &&
+        c.tileX < state.map.width &&
+        Number.isSafeInteger(c.tileY) &&
+        c.tileY >= 0 &&
+        c.tileY < state.map.height &&
+        Number.isSafeInteger(c.startTick) &&
+        // Cast by a command, so never before the match began.
+        c.startTick >= 0 &&
+        c.startTick <= state.tick &&
+        // An entry whose cooldown ends on this tick leaves at its start.
+        c.startTick + IRON_CURTAIN_COOLDOWN_TICKS >= state.tick,
+    ) ||
+    // One per side at most: its cooldown outlasts its protection.
+    [0, 1].some(
+      (owner) => state.ironCurtains.filter((c) => c.owner === owner).length > 1,
+    )
+  )
+    throw new Error("Invalid iron curtains");
   for (const strike of state.airstrikes) {
     if (
       strike?.targets !== undefined &&

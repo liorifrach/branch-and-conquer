@@ -69,6 +69,7 @@ const COMMAND_SHAPES: {
   "scattered-airstrike": { headquartersId: "id", targets: "strikeTargets" },
   airstrike: { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
   "smoke-screen": { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
+  "iron-curtain": { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
   "launch-drone": { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
   "launch-recon": { headquartersId: "id", route: "route" },
   scan: { headquartersId: "id" },

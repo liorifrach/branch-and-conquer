@@ -233,6 +233,21 @@ export interface SmokeScreen {
   startTick: number;
 }
 
+/**
+ * An Iron Curtain (#810), public to both players. It protected the caster's
+ * entities around the tile from `startTick` for IRON_CURTAIN_TICKS; the
+ * entry stays listed until IRON_CURTAIN_COOLDOWN_TICKS have passed, so it
+ * also holds its owner's cooldown. Who is protected is kept on each entity.
+ */
+export interface IronCurtain {
+  owner: PlayerId;
+  /** Centre tile of the circle. */
+  tileX: number;
+  tileY: number;
+  /** The tick it was cast. */
+  startTick: number;
+}
+
 /** A storm called from a Storm Beacon, visible to both players until it lands. */
 export interface StormStrike {
   owner: PlayerId;
@@ -295,6 +310,7 @@ export interface GameState {
   airstrikes: AirstrikeFlight[];
   storms: StormStrike[];
   smokeScreens: SmokeScreen[];
+  ironCurtains: IronCurtain[];
   wrecks: FallingWreck[];
   baseBlasts: BaseBlast[];
   drones: DroneFlight[];

@@ -235,3 +235,8 @@ export {
   validateSmokeScreen,
 } from "./systems/smoke";
 export { inSmoke, smokeBlocks, smokeBlocksPoint } from "./systems/smoke";
+export {
+  ironCurtainActive,
+  ironCurtainAvailability,
+  validateIronCurtain,
+} from "./systems/iron-curtain";
