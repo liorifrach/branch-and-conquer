@@ -10,11 +10,13 @@ describe("PBR portrait coverage", () => {
   it("covers current units and buildings apart from documented sprite fallbacks", () => {
     expect(new Set(PORTRAIT_KINDS).size).toBe(PORTRAIT_KINDS.length);
     const expected = ["headquarters", ...UNIT_KINDS, ...CONSTRUCTIBLE_KINDS];
-    // Pontoon Bridgelayer uses its 42° battlefield sheet; Flame Trooper uses
-    // procedural 2D presentation. Both need separate 24° hero assets.
+    // New main content uses its battlefield sheets or procedural 2D art until
+    // dedicated 24° hero assets are baked in a separate graphics change.
     const spriteFallbacks = new Set<string>([
       "pontoon-bridgelayer",
       "flame-trooper",
+      "cryo-trooper",
+      "repair-depot",
     ]);
     for (const kind of expected) {
       if (spriteFallbacks.has(kind)) continue;
