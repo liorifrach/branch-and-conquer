@@ -10,17 +10,31 @@ import {
   siegeStatus,
 } from "@bac/simulation";
 import {
+  CRIPPLED_SPEED_PERCENT,
   DEFINITIONS,
   cargoCapacity,
   hasWeapon,
+  isCrippled,
   OBSTACLE_CLEAR_TICKS,
   transportAvailableInMode,
   domainOf,
+  THIEF_STEAL_CAP,
+  THIEF_STEAL_PERCENT,
 } from "@bac/content";
 const SIEGE_LABELS = {
   firing: "Engaging enemy",
   "needs-spotter": "Holding fire · needs a spotter",
 } as const;
+
+/**
+ * The selection panel's note for a crippled vehicle (#829), so the slowdown
+ * is explained in words and not only by the damage smoke. Empty otherwise.
+ */
+export function crippledNote(entity: Entity): string {
+  return isCrippled(entity)
+    ? ` · Crippled (${CRIPPLED_SPEED_PERCENT}% speed until repaired)`
+    : "";
+}
 
 /**
  * The selected entity's activity. With `state`, a siege weapon's attack
@@ -50,6 +64,9 @@ export function describeOrder(entity: Entity, state?: GameState): string {
   // An Engineer on its way to, or waiting at, a building to capture (#142).
   if (entity.order.type === "capture")
     return "Capturing · takes the building once it is below half health";
+  // A Thief on its way to, or waiting beside, an enemy Refinery (#830).
+  if (entity.order.type === "infiltrate")
+    return `Slipping into the enemy Refinery · steals ${THIEF_STEAL_PERCENT}% of their credits, up to ${THIEF_STEAL_CAP} · waits if they have none`;
   // A vehicle on its way to, or waiting at, a Repair Depot (#747).
   if (entity.order.type === "enter-repair-depot")
     return "Heading to the Repair Depot · waits its turn if another vehicle is inside";

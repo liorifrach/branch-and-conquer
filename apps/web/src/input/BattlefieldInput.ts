@@ -57,6 +57,7 @@ import {
 import { toggleSelectedUnit } from "./selection-toggle";
 import { issueGroundOrder } from "./ground-order";
 import { engineersToCapture } from "./capture";
+import { thievesToInfiltrate } from "./infiltrate";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
 import {
@@ -769,7 +770,7 @@ export class BattlefieldInput {
       return;
     }
     this.box = null;
-    // Unexplored ground hides enemies, so a click there cannot pick one.
+    // Enemies out of sight are not observed, so a click there cannot pick one.
     const target = this.pickObservedAt(destination);
     // Like other targeting modes, a right-click only cancels an armed shot.
     if (start.button !== 0 ? cancelFreezeShot() : fireFreezeShotAt(target))
@@ -840,18 +841,24 @@ export class BattlefieldInput {
     }
     // Right click on an enemy building sends the selected Engineers to
     // capture it (#142); armed units still attack it below.
-    const engineers =
-      start.button === 2 && !view.attackMode && !p.event.shiftKey
-        ? engineersToCapture(units, target, 0)
-        : [];
-    if (engineers.length && target) {
+    const special = start.button === 2 && !view.attackMode && !p.event.shiftKey;
+    const engineers = special ? engineersToCapture(units, target, 0) : [];
+    // ...and on a completed enemy Refinery, the selected Thieves to steal
+    // from it (#830).
+    const thieves = special ? thievesToInfiltrate(units, target, 0) : [];
+    if (engineers.length && target)
       issue({
         type: "capture",
         entityIds: engineers.map((e) => e.id),
         buildingId: target.id,
       });
-      if (!soldiers.length) return;
-    }
+    if (thieves.length && target)
+      issue({
+        type: "infiltrate",
+        entityIds: thieves.map((e) => e.id),
+        refineryId: target.id,
+      });
+    if ((engineers.length || thieves.length) && !soldiers.length) return;
     const plan = planEnemyClick(soldiers, target, 0);
     if (
       start.button === 2 &&

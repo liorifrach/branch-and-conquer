@@ -44,6 +44,7 @@ import { reconAvailability, validRoute } from "../systems/recon";
 import { canHoldPosition, escortTarget } from "../entities";
 import { LABORATORY_COMMANDS } from "../laboratory";
 import { validateCapture } from "../systems/engineering";
+import { validateInfiltrate } from "../systems/infiltration";
 import { validateSmokeScreen } from "../systems/smoke";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
@@ -121,6 +122,7 @@ export function validateCommand(
     "enter-repair-depot": ["entityIds", "depotId"],
     "enter-garrison": ["entityIds", "garrisonId"],
     capture: ["entityIds", "buildingId"],
+    infiltrate: ["entityIds", "refineryId"],
     "attack-garrison": ["entityIds", "garrisonId"],
     "exit-garrison": ["garrisonId"],
     unload: ["entityIds"],
@@ -170,6 +172,8 @@ export function validateCommand(
     return freezeShotCheck(state, c.playerId, c.trooperId, c.targetId);
   if (c.type === "capture")
     return validateCapture(state, c.playerId, c.entityIds, c.buildingId);
+  if (c.type === "infiltrate")
+    return validateInfiltrate(state, c.playerId, c.entityIds, c.refineryId);
   if (c.type === "enter-garrison")
     return validateGarrisonEntry(state, c.playerId, c.entityIds, c.garrisonId);
   if (c.type === "attack-garrison")
@@ -503,8 +507,13 @@ export function validateCommand(
           d.id === c.depositId &&
           d.amount > 0 &&
           // A salvage pile exists only where the player has explored, so an
-          // order on a hidden pile is refused like a missing deposit.
-          (!d.salvage || pointExplored(state, player, d)),
+          // order on a hidden pile is refused like a missing deposit. With
+          // live sight a pile is known once seen (#358): it appears where a
+          // Harvester was destroyed, so an unseen one would give that away.
+          (!d.salvage ||
+            (state.liveSight
+              ? state.rememberedDeposits[player].some((m) => m.id === d.id)
+              : pointExplored(state, player, d))),
       )
     )
       return {

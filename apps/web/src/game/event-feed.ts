@@ -31,6 +31,7 @@ export type FeedKind =
   | "building-lost"
   | "building-finished"
   | "building-captured"
+  | "credits-stolen"
   | "smoke-screen"
   | "unit-produced"
   | "under-attack"
@@ -76,10 +77,10 @@ function deliveryText(amount: number, count: number): string {
 /**
  * Keeps the player's event feed. It reads only the observation of player 0
  * (`observe(state, 0)`), once per simulation tick after the step, so an event
- * on ground the player has not explored never reaches it: observe has already
- * removed it, and the kind of an enemy that died is remembered only from
- * earlier observations. Browser presentation state; it never enters the game
- * state, commands or snapshots.
+ * on ground the player does not see at the time never reaches it (#358):
+ * observe has already removed it, and the kind of an enemy that died is
+ * remembered only from earlier observations. Browser presentation state; it
+ * never enters the game state, commands or snapshots.
  */
 export class EventFeed {
   private lines: FeedLine[] = [];
@@ -119,6 +120,14 @@ export class EventFeed {
           });
         } else if (e.type === "delivered" && e.owner === 0)
           this.delivered(e.amount ?? 0, e.from, tick);
+        // A Thief's theft (#830), told to both sides at the Refinery.
+        else if (e.type === "credits-stolen")
+          this.add("credits-stolen", tick, e.to, {
+            text:
+              e.owner === 0
+                ? `Thief stole ${e.amount} credits`
+                : `A Thief stole ${e.amount} credits from your Refinery`,
+          });
         else if (e.type === "crystal-pickup" && e.owner === 0)
           this.warnLowCrystal(state, e.to, tick);
       }

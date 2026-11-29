@@ -35,6 +35,7 @@ import {
 } from "../topography";
 import {
   blockedByStructure,
+  depositAt,
   footprintCovers,
   isBuilding,
   isGroundUnit,
@@ -260,14 +261,7 @@ export function siteCheck(
       )
     )
       return { ok: false, reason: "Mine occupies this tile." };
-    if (
-      state.map.deposits.some(
-        (d) =>
-          d.amount > 0 &&
-          Math.floor(d.x / TILE) === x &&
-          Math.floor(d.y / TILE) === y,
-      )
-    )
+    if (depositAt(state, x, y))
       return { ok: false, reason: "Crystals are in the way." };
     if (
       state.entities.some((e) => {
