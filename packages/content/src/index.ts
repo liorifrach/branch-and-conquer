@@ -76,6 +76,7 @@ export * from "./storm";
 export * from "./smoke";
 export * from "./iron-curtain";
 export * from "./weather";
+export * from "./crippled";
 export * from "./scan";
 export * from "./base-blast";
 export * from "./drones";

@@ -48,7 +48,7 @@ import {
 import { targetingTrench, trenchMode } from "../input/trench";
 import { cancelLineDeploy, targetingLineDeploy } from "../input/line-deploy";
 import { observed, view } from "../game/session";
-import { describeOrder, unitName } from "./labels";
+import { crippledNote, describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
 import { drawPortrait } from "../art/portraits";
 import { updateControlHint } from "./control-hint";
@@ -114,8 +114,8 @@ export class SelectionPanel {
         : isEntrenched(view.state, first)
           ? `${describeOrder(first, view.state)} · Entrenched (−35% damage)`
           : firstTerrain
-            ? `${describeOrder(first, view.state)} · ${firstTerrain}`
-            : describeOrder(first, view.state)
+            ? `${describeOrder(first, view.state)}${crippledNote(first)} · ${firstTerrain}`
+            : `${describeOrder(first, view.state)}${crippledNote(first)}`
       : "Select a unit on the battlefield, or return to your headquarters.";
     const terrainBadge = $("selection-terrain");
     if (!first) {
