@@ -68,6 +68,14 @@ export type BattleEvent = {
       receiverKind?: EntityKind;
     }
   | {
+      /**
+       * A Thief (#830) took `amount` credits from the Refinery at `to`.
+       * `owner` is the Thief's side; the victim is the other player.
+       */
+      type: "credits-stolen";
+      amount: number;
+    }
+  | {
       type:
         | "ambush-triggered"
         | "shot"
