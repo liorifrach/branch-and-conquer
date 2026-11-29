@@ -563,8 +563,11 @@ function navigate(
   }
   if (chosen) {
     entity.facing = Math.atan2(chosen.y - entity.y, chosen.x - entity.x);
-    // The chassis turns only with its own steps (#633), never to aim.
-    if (entity.hullFacing !== undefined) entity.hullFacing = entity.facing;
+    // The chassis turns only with its own forward steps (#633), never to aim
+    // and never with a sidestep or backoff in traffic, so a blocked Tank
+    // keeps its front armor toward where it was heading.
+    if (direct && entity.hullFacing !== undefined)
+      entity.hullFacing = entity.facing;
     entity.x = chosen.x;
     entity.y = chosen.y;
     if (DEFINITIONS[entity.kind].setupTicks) entity.movedAt = state.tick;
