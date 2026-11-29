@@ -233,10 +233,11 @@ test("checks HUD geometry above the fold and verifies visible native focus on VI
   expect(menuFocused.equals(menuUnfocused)).toBe(false);
 
   await page.keyboard.press("Shift+Tab");
-  // Main added #watch-replay between #inspect-battlefield and #result-menu.
-  const prevId = await page.evaluate(() => document.activeElement?.id);
-  if (prevId === "watch-replay") {
-    await page.keyboard.press("Shift+Tab");
+  // Replay actions sit between Inspect battlefield and Main menu.
+  for (const replayId of ["download-replay", "watch-replay"]) {
+    if ((await page.evaluate(() => document.activeElement?.id)) === replayId) {
+      await page.keyboard.press("Shift+Tab");
+    }
   }
   expect(await page.evaluate(() => document.activeElement?.id)).toBe(
     "inspect-battlefield",
