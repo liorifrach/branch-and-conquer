@@ -150,7 +150,10 @@ export {
 export {
   canStand,
   findPath,
+  findPathTo,
   findPathToNearest,
+  findRoute,
+  findRouteTo,
   mirroredFor,
   navigable,
   nearestWalkable,
