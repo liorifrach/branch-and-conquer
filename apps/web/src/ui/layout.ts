@@ -80,14 +80,27 @@ export function mountLayout(root: HTMLElement): void {
           <button id="pause-settings" class="pause-card" type="button">Settings</button>
           <button id="pause-almanac" class="pause-card" type="button">Almanac</button>
           ${fullscreenButton("pause-fullscreen", "pause-card")}
-          <button
-            id="restart-match"
-            class="pause-card pause-restart"
-            type="button"
-            title="Discard this match and start again (requires confirmation)"
-          >
-            Restart skirmish
-          </button>
+          <div id="pause-restart-cluster" class="pause-restart-cluster">
+            <button
+              id="restart-match"
+              class="pause-card pause-restart"
+              type="button"
+              title="Discard this match and start again (requires confirmation)"
+            >
+              Restart skirmish
+            </button>
+            <div class="pause-restart-followup" aria-live="polite">
+              <button
+                id="restart-nuke"
+                class="pause-card pause-restart-nuke"
+                type="button"
+                hidden
+                title="Nuclear restart (one click while restart is armed; skirmish only)"
+              >
+                Restart Nuke
+              </button>
+            </div>
+          </div>
           <button id="pause-save" class="pause-card" type="button" title="Save this match and return to the main menu">Save and leave</button>
           <button id="pause-checkpoint" class="pause-card" type="button" title="Save this match to a slot and stay in it">Save</button>
           <button id="pause-menu" class="pause-card" type="button">Main menu</button>
@@ -139,5 +152,18 @@ export function mountLayout(root: HTMLElement): void {
   ${almanacDialog()}
   ${laboratoryDialog()}
   <div id="restart-flash" class="restart-flash restart-flash--hidden" aria-hidden="true"></div>
+  <div id="restart-nuke-layer" class="restart-nuke-layer restart-nuke--hidden" aria-hidden="true">
+    <div id="restart-nuke-warhead" class="restart-nuke-warhead" hidden aria-hidden="true">
+      <img
+        class="restart-nuke-sprite"
+        src="/restart-nuke.png"
+        width="96"
+        height="120"
+        alt=""
+        draggable="false"
+      />
+    </div>
+    <div id="restart-nuke-flash" class="restart-nuke-flash"></div>
+  </div>
 `;
 }
