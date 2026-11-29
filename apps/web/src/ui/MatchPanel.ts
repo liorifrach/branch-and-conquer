@@ -13,6 +13,7 @@ import {
 import { crystalIncome } from "../game/crystal-income";
 import { observed, view } from "../game/session";
 import { EnemyHqMemory, updateEnemyHqStatus } from "./enemy-hq-status";
+import { updateNextStepsPanel } from "./next-steps-panel";
 import { $ } from "./dom";
 import { formatMatchTime } from "./match-summary";
 import {
@@ -94,7 +95,9 @@ export class MatchPanel {
       }
       this.weatherPhase = wet;
     }
-    updateEnemyHqStatus(this.enemyHq.next(observed()));
+    const seen = observed();
+    updateEnemyHqStatus(this.enemyHq.next(seen));
+    updateNextStepsPanel(seen);
     updateSurvivalHud(state);
     // Riders still count against the limit, as production counts them.
     const population =
