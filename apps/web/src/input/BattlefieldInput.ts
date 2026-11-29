@@ -904,4 +904,3 @@ export class BattlefieldInput {
   }
 }
 import { selectGarrisonAt, clearGarrisonSelection } from "./garrison";
-
