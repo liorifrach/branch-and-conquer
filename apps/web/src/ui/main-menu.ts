@@ -60,10 +60,13 @@ export function mainMenu(): string {
           </div>
           <div class="start-setup-col">
             <div id="continue-banner" class="continue-banner" hidden>
-              <button id="continue-game" type="button" class="secondary-button continue-button" hidden>
-                <span class="continue-title">Continue saved match</span>
-                <small id="continue-summary"></small>
-              </button>
+              <div class="continue-actions">
+                <button id="continue-game" type="button" class="secondary-button continue-button" hidden>
+                  <span class="continue-title">Continue saved match</span>
+                  <small id="continue-summary"></small>
+                </button>
+                <button id="manage-saves" type="button" class="secondary-button manage-saves-button" hidden>Manage saves</button>
+              </div>
               <p id="continue-note" class="continue-note" role="status" aria-live="polite"></p>
             </div>
             ${modeSelectorMarkup("skirmish")}
@@ -151,8 +154,8 @@ export function bindMainMenu(battle: BattleScene): void {
       : setup.startButtonLabel();
     startButton.disabled = !battleReady || startingMatch;
 
-    const continueBtn = $<HTMLButtonElement>("continue-game");
-    $("continue-banner").hidden = continueBtn.hidden;
+    $("continue-banner").hidden =
+      $("continue-game").hidden && $("manage-saves").hidden;
   };
   syncMenuUi = syncAll;
 
