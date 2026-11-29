@@ -24,6 +24,7 @@ import { resolveDrones } from "./systems/drones";
 import { resolveRecons } from "./systems/recon";
 import { resolveRepairs } from "./buildings/repair";
 import { resolveRepairStations } from "./systems/repair-stations";
+import { resolveRepairDepots } from "./systems/repair-depot";
 import { maintainTunnels, updateTunnelUnit } from "./tunnels/transit";
 import { resolveSupplyDrops } from "./systems/supply-drops";
 import { revealVision } from "./systems/vision";
@@ -90,6 +91,8 @@ export function step(
   resolveRepairs(state);
   // Ports repair nearby friendly ships after this tick's fire (#743).
   resolveRepairStations(state);
+  // Vehicles inside Repair Depots are repaired after this tick's fire (#747).
+  resolveRepairDepots(state);
   resolveMines(state, observer);
   resolveAirstrikes(state, observer);
   resolveStorms(state, observer);

@@ -6,6 +6,8 @@
   no external model or texture inputs. Rebuild with
   `node tools/render-studio/bake-roster.mjs jet-ski,warship`.
 
+- Repair Depot (`apps/web/src/art/units3d/repair-depot-*.png`): original procedural geometry in `tools/render-studio/roster-3d.js` (`buildPbrRepairDepot`), MIT, baked with the roster's 42° lighting and the Poly Haven CC0 texture inputs listed in `tools/render-studio/texture-sources.json`. Two team sheets, each with an empty and a repairing frame. Rebuild with `node tools/render-studio/bake-roster.mjs repair-depot`.
+
 - Entity sprites, battlefield texture, crystal artwork, UI marks, and generated audio: original project code, MIT license. No Command & Conquer/Red Alert assets are used.
 - Background recording (`apps/web/public/audio/the-final-battle.ogg`): [The Final Battle](https://opengameart.org/content/the-final-battle) by skrjablin, released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Bundled byte-for-byte from the uploader, without normalization, trimming or re-encoding. SHA-256: `401fa62b9ed9bb2eea5821bdbe245e3eb991a89ecd1509c3742f7b5393b0df1c`. License and provenance: `apps/web/public/licenses/the-final-battle-CC0.txt`. The original short pause at the loop boundary is retained.
 - Unit firing voices (`apps/web/src/soundscape/`): original Web Audio synthesis, MIT license. Music/category controls build on #283's mixer and settings foundation.

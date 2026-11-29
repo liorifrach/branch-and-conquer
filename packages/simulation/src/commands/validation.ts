@@ -64,7 +64,9 @@ import { validateReturnCargo } from "./return-cargo";
 import { validateStorm } from "../systems/storms";
 import { validateRearm } from "./rearm";
 import { validateBoard, validateUnload } from "./transport";
+import { validateEnterRepairDepot } from "./repair-depot";
 import { countTransportPassengers } from "../systems/passengers";
+import { countRepairDepotOccupants } from "../systems/repair-depot";
 import { validateCamouflage } from "../systems/camouflage";
 import { depositKnownOpenTo } from "../systems/territory";
 import {
@@ -116,6 +118,7 @@ export function validateCommand(
     "clear-obstacle": ["entityIds", "tileX", "tileY"],
     "return-cargo": ["harvesterId"],
     board: ["entityIds", "transportId"],
+    "enter-repair-depot": ["entityIds", "depotId"],
     "enter-garrison": ["entityIds", "garrisonId"],
     capture: ["entityIds", "buildingId"],
     "attack-garrison": ["entityIds", "garrisonId"],
@@ -272,6 +275,8 @@ export function validateCommand(
     return validateUnload(state, c.playerId, c.entityIds);
   if (c.type === "board")
     return validateBoard(state, c.playerId, c.entityIds, c.transportId);
+  if (c.type === "enter-repair-depot")
+    return validateEnterRepairDepot(state, c.playerId, c.entityIds, c.depotId);
   if (c.type === "rearm") {
     const result = validateRearm(state, c.playerId, c.entityIds);
     return result.ok ? { ok: true } : { ok: false, reason: result.reason };
@@ -349,6 +354,7 @@ export function validateCommand(
       state.entities.filter((e) => e.owner === c.playerId && isUnit(e)).length +
         countCableCarPassengers(state, c.playerId) +
         countTransportPassengers(state, c.playerId) +
+        countRepairDepotOccupants(state, c.playerId) +
         countGarrisonOccupants(state, c.playerId) +
         queuedUnits(state, c.playerId) +
         pending.length >=

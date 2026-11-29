@@ -480,3 +480,27 @@ The Cryo Trooper (#422) launches a manually targeted projectile at one visible e
 ## Personal bests
 
 `apps/web/src/records.ts` keeps two browser entries, both cleared by **Clear records**. `bac-records` is the bounded list of the newest 20 finished skirmishes. `bac-records-bests` (#779) keeps, per ruleset, the match count, the win count, the fastest victory and the victory with the fewest losses, so a best and "Matches played" outlive that list. The same tie-break rules apply as before: equal times rank fewer losses first, equal losses rank the faster victory first, and on a full tie the earlier match keeps the best. Only the 10 most recently played rulesets keep an entry, so storage stays bounded; the ids of up to 50 dropped rulesets are remembered. Totals that may miss matches are marked `partial`, and the result card then says they may not be all-time: a ruleset whose entry was dropped and is played again, storage from before #779 whose list was already full, or an unreadable entry. Seeding uses only the matches still listed, never invented counts, and a first remembered victory of a partial ruleset is not announced as a first best; beating its remembered best is congratulated as "New best among remembered matches", not as a personal best. Both entries are untrusted: invalid entries are skipped, and a write that storage refuses changes neither. Each finished match is recorded once per state object, so refreshing, inspecting or replaying the result card does not count it again, while Restart and Play again start a new match.
+
+## Repair Depot (#747)
+
+The Repair Depot is a 3×3 hangar (`FOOTPRINT` 1, large enough for the Artillery, the largest vehicle), built from the headquarters on connected territory, that ground vehicles drive into to be repaired. `enter-repair-depot` (`simulation/src/commands/repair-depot.ts`) accepts the player's own damaged Tanks, Attack Jeeps, Artillery, Flak Trucks, Harvesters, Bulldozers and empty Troop Transports (`canEnterRepairDepot`: the `vehicle` target class on the ground domain) and their own finished depot. Each vehicle walks to the depot's edge with `moveIntoArea`, like an Engineer's capture approach. The first to arrive leaves `state.entities` and becomes the depot's `repairBay`, keeping its id, owner and health, as a transport passenger does. Others wait beside it, keeping their order, and take their turn in entity order; while waiting they fight like Hold Position (`holdAndFire` in `systems/combat.ts`), firing at enemies in range without leaving their place.
+
+`resolveRepairDepots` (`simulation/src/systems/repair-depot.ts`), run right after `resolveRepairs`, restores `REPAIR_DEPOT.percent` of the vehicle's maximum health on ticks divisible by `REPAIR_DEPOT.intervalTicks`, for free. A whole vehicle drives out to the first free tile it can legally reach (`depotExitSlots`: a bounded flood fill from the depot's centre across the hangar floor and then by `walkable`, `canTraverseElevation` cardinal steps up to two rings out, nearest first from the door side), so it never comes out beyond a sealed ring or off a cliff, or stays inside until one clears. The rhythm comes from the tick count, so snapshots carry no extra repair state.
+
+The vehicle inside:
+
+- **Dies with the depot.** A destroyed depot loses it, and it counts as lost with no public event.
+- **Blocks a sale.** The depot cannot be sold until the vehicle drives out.
+- **Gets out before a capture.** `transferBuilding` lets it out, still its owner's, before the depot changes hands. When it cannot legally get out, the capture waits instead of destroying it: `transferBuilding` returns false and changes nothing, the Engineer waits beside the depot keeping its order, and `updateTerritory` leaves the depot's tile with its owner one step short of flipping, so the next update tries again while the challenger stays.
+- **Counts against the unit limit.**
+- **Is hidden from the enemy.** `observe` strips the `repairBay` from the enemy's view, so only the owner sees the progress bar and the description.
+- **Is checked on restore.** `restoreRepairBays` accepts only one idle vehicle that could have entered, of the depot's owner, with a unique id.
+
+The computer opponent (`computer-ai/src/repair-depot.ts`) uses the same commands at every difficulty.
+
+- **Building:** it builds one depot with its centre 5 to 7 tiles from its headquarters and its whole footprint on its own ground, on the side away from the enemy, once it fields two vehicles besides Harvesters.
+- **Sending vehicles:** it sends a vehicle below half health there only between fights:
+  - the vehicle has not been hit for 5 seconds,
+  - no enemy fighter is within 8 tiles,
+  - and `findHomeThreat` reports no threat to its base.
+- **Order:** the most damaged go first, at most two in or on their way.

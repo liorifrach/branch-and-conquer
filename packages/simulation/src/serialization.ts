@@ -46,6 +46,7 @@ import { restoreResearch } from "./research";
 import { restoreUnitUpgrades } from "./commands/unit-upgrade";
 import { restoreCableCar } from "./systems/cable-car";
 import { restoreTransports } from "./systems/passengers";
+import { repairBayOccupants, restoreRepairBays } from "./systems/repair-depot";
 import { restoreRallyOverrides } from "./commands/rally";
 import { restorePins } from "./systems/pin";
 import { restoreGarrisons } from "./garrisons/snapshots";
@@ -493,6 +494,7 @@ export function restore(snapshot: string): GameState {
   );
   restoreCableCar(state);
   restoreTransports(state);
+  restoreRepairBays(state);
   restoreRallyOverrides(state);
   restoreGarrisons(state);
   restoreExtractorClaims(state);
@@ -502,6 +504,7 @@ export function restore(snapshot: string): GameState {
     ...(state.cableCar?.journey?.passengers ?? []),
     ...state.entities.flatMap((e) => e.passengers ?? []),
     ...garrisonOccupants(state),
+    ...repairBayOccupants(state),
   ];
   restoreFreezeShots(state, [...state.entities, ...passengers]);
   restorePins(
@@ -694,6 +697,8 @@ export function restore(snapshot: string): GameState {
   // passed the same capability validation as units on the battlefield.
   if (garrisonOccupants(state).some((unit) => unit.movement!.path.length > 0))
     throw new Error("Invalid strongpoint membership in snapshot");
+  if (repairBayOccupants(state).some((unit) => unit.movement?.path.length))
+    throw new Error("Invalid Repair Depot occupant in snapshot");
   for (const trench of state.trenches) {
     if (!trenchSiteCheck(state, trench.tileX, trench.tileY).ok)
       throw new Error("Invalid trench site");

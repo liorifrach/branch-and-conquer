@@ -110,6 +110,8 @@ const ROLES: Partial<Record<EntityKind, string>> = {
     "Your base. Produces every unit and receives crystal deliveries. If it falls, the match is lost.",
   "observation-tower":
     "Eyes, not guns. It reveals a wide circle around it once built, so a raid on your Harvesters or base is seen well before it arrives. It cannot fight back, so put it where your army can answer what it spots. What it has revealed stays revealed after it falls.",
+  "repair-depot":
+    "A 3×3 hangar, big enough for an Artillery, that keeps your vehicles in the fight. Right-click it with damaged Tanks, Harvesters or other ground vehicles: one at a time drives in, is repaired for free out of sight, and drives out whole while the rest wait beside it. Build it away from the front: a vehicle inside is lost if the Depot falls.",
   "crystal-extractor":
     "An exposed money machine. Build it within 2 tiles of a crystal field no other extractor mines, and once finished it takes 10 crystals from that field every 2 seconds and credits them straight away, with no Harvester trips. It never moves to another field: when its field is empty it stands depleted, so sell it then. It costs a lot and cannot flee, so guard it or expect raids.",
   refinery:
@@ -212,7 +214,7 @@ export function damagePerSecond(kind: EntityKind): number | undefined {
 
 /** The escalating price of harvest units (#278), from the content rule. */
 function harvestPriceNote(): string {
-  return `Your first ${countWord(BASE_PRICE_HARVESTERS)} harvest units (Harvesters and Heavy Harvesters, alive or queued) cost their base price; beyond that the price rises by +◆${HARVESTER_PRICE_STEP} for each further one. Losing, selling or cancelling one lowers the price again. Selling refunds at most ${SELL_REFUND_RATIO * 100}% of the base price, whatever you paid.`;
+  return `Your first ${countWord(BASE_PRICE_HARVESTERS)} harvest units (Harvesters and Heavy Harvesters, alive, queued or inside a Repair Depot) cost their base price; beyond that the price rises by +◆${HARVESTER_PRICE_STEP} for each further one. Losing, selling or cancelling one lowers the price again. Selling refunds at most ${SELL_REFUND_RATIO * 100}% of the base price, whatever you paid.`;
 }
 
 export function almanacEntry(kind: EntityKind): AlmanacEntry {

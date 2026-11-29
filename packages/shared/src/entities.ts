@@ -38,7 +38,8 @@ export type EntityKind =
   | "attack-dog"
   | "observation-tower"
   | "crystal-extractor"
-  | "engineer";
+  | "engineer"
+  | "repair-depot";
 
 /** Stationary kinds that occupy tiles and block movement. */
 export type BuildingKind =
@@ -52,7 +53,8 @@ export type BuildingKind =
   | "refinery"
   | "storm-beacon"
   | "observation-tower"
-  | "crystal-extractor";
+  | "crystal-extractor"
+  | "repair-depot";
 
 /** Mobile kinds produced at a headquarters or a port (see `producer`). */
 export type UnitKind = Exclude<EntityKind, BuildingKind>;
@@ -260,6 +262,7 @@ export type Order =
   | { type: "capture"; buildingId: number }
   | { type: "enter-tunnel"; entranceId: number }
   | { type: "board-transport"; transportId: number }
+  | { type: "enter-repair-depot"; depotId: number }
   | { type: "move" | "attack-move"; destination: Point }
   | { type: "patrol"; origin: Point; destination: Point; returning: boolean }
   | { type: "attack"; targetId: number }
@@ -407,6 +410,13 @@ export interface Entity extends Point {
    * Present only on a transport, once it has carried someone.
    */
   passengers?: Entity[];
+  /**
+   * The vehicle inside a Repair Depot (#747), at most one. Like a passenger
+   * it is not in `state.entities` while inside: it keeps its stable id,
+   * owner and health, cannot be ordered, seen by the enemy or targeted, and
+   * drives out once repaired. Present only on a Repair Depot while occupied.
+   */
+  repairBay?: Entity;
   /**
    * Pinned by an Attack Dog's bite (#423): the unit does not move before
    * this tick, though it keeps its orders and keeps firing.
