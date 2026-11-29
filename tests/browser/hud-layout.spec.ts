@@ -53,6 +53,11 @@ test("Port shows Ships and returning to HQ restores the previous active tab", as
     await page.evaluate((id) => window.__BAC__!.screenPoint(id)!, portId),
   );
   await expect(page.locator("#production-title")).toHaveText("Port production");
+  await expect(page.locator("#production-grid")).toHaveAttribute(
+    "data-producer",
+    "naval-port",
+  );
+  await expect(page.locator("#production-group-toggle-support")).toBeVisible();
   await expect(page.locator("#production-active-tab")).toHaveText("Ships");
   await expect(page.locator("#production-group-body-ships")).toBeVisible();
 
@@ -61,6 +66,10 @@ test("Port shows Ships and returning to HQ restores the previous active tab", as
     await page.evaluate(() => window.__BAC__!.screenPoint(1)!),
   );
   await expect(page.locator("#production-title")).toHaveText("Base production");
+  await expect(page.locator("#production-grid")).toHaveAttribute(
+    "data-producer",
+    "headquarters",
+  );
   await expect(page.locator("#production-active-tab")).toHaveText("Support");
   await expect(page.locator("#production-group-body-support")).toBeVisible();
   await expect(page.locator("#production-group-body-ships")).toBeHidden();

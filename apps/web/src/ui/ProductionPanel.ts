@@ -96,7 +96,10 @@ export class ProductionPanel {
             "abilities",
             "upgrades",
           ].includes(section.dataset.group ?? ""));
-    if (atPort && (!this.atPort || previousProducer !== grid.dataset.producer)) {
+    if (
+      atPort &&
+      (!this.atPort || previousProducer !== grid.dataset.producer)
+    ) {
       activateProductionTab(
         grid,
         $<HTMLButtonElement>("production-group-toggle-ships"),
