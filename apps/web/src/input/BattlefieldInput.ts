@@ -167,6 +167,12 @@ export class BattlefieldInput {
   }
   private bind(): void {
     const trackPointer = (event: PointerEvent) => {
+      // A touch has no hover position: keeping it out of edge scrolling stops
+      // a resting finger near the edge from panning the camera.
+      if (event.pointerType === "touch") {
+        this.pointerClient = undefined;
+        return;
+      }
       this.pointerClient = { x: event.clientX, y: event.clientY };
     };
     const clearPointer = () => {
@@ -735,6 +741,11 @@ export class BattlefieldInput {
     const previousClick = this.lastUnitClick;
     this.lastUnitClick = null;
     this.pointerStart = null;
+    // The system cancelled this touch (palm, gesture, interruption): no order.
+    if (p.wasCanceled) {
+      this.box = null;
+      return;
+    }
     // A finger that dragged panned the camera (or began on a unit): not a tap.
     if (start?.touch?.dragging) {
       this.box = null;
@@ -893,3 +904,4 @@ export class BattlefieldInput {
   }
 }
 import { selectGarrisonAt, clearGarrisonSelection } from "./garrison";
+
