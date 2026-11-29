@@ -28,6 +28,7 @@ import { preloadSurface } from "../art/battlefield-surface";
 import { preloadSheets } from "../art/units3d";
 import { preloadStrongpoint } from "../art/strongpoint";
 import { resetDiagnostics } from "../diagnostics";
+import { crashGuard } from "../crash/crash-guard";
 import { resetPanelScroll } from "../ui/panel-scroll";
 import { BUILD_INFO } from "../build-info";
 import { ReplayPlayback } from "../replay/playback";
@@ -353,7 +354,30 @@ export class BattleScene extends Phaser.Scene {
     this.battlefieldRenderer.reset();
     this.cameraController.reset();
   }
-  update(_time: number, delta: number): void {
+  /**
+   * Phaser requests its next frame only after this one returns, so an error
+   * escaping here would stop the game for good on a still picture (#793).
+   * Record it instead and hold the match still; the crash dialog takes over.
+   */
+  update(time: number, delta: number): void {
+    if (crashGuard.crashed) return;
+    try {
+      if (this.failNextFrame) {
+        this.failNextFrame = false;
+        throw new Error("Test crash requested by a browser test");
+      }
+      this.updateFrame(time, delta);
+    } catch (error) {
+      crashGuard.record(error, "match loop", view.state.tick);
+      console.error("[crash] The match stopped:", error);
+    }
+  }
+  /** Development test hook: the next frame throws, as a real defect would. */
+  crashNextFrame(): void {
+    this.failNextFrame = true;
+  }
+  private failNextFrame = false;
+  private updateFrame(_time: number, delta: number): void {
     this.audio.update({
       started: view.started,
       paused: view.paused,
