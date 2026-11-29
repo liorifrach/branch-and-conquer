@@ -59,9 +59,13 @@ test("Save and leave, then Continue, returns to the same paused match", async ({
   });
   const before = await page.evaluate(() => window.__BAC__!.snapshot().state);
   expect(before.entities.some((e) => e.queue.length > 0)).toBe(true);
-  expect(before.entities.some((e) => e.owner === 0 && e.path.length > 0)).toBe(
-    true,
+  const moving = before.entities.find(
+    (entity) =>
+      entity.owner === 0 &&
+      entity.order.type === "move" &&
+      entity.movement?.path.length,
   );
+  expect(moving, "a player move still has a path when saved").toBeDefined();
 
   await page.getByRole("button", { name: "Save and leave" }).click();
   await expect(page.locator("#start-screen")).toBeVisible();
@@ -71,6 +75,39 @@ test("Save and leave, then Continue, returns to the same paused match", async ({
   await expect(continueButton).toBeVisible();
   await expect(continueButton).toContainText("Verdant Divide");
   expect(await slot(page)).not.toBeNull();
+  // Continue adds a row to the compact command-panel menu. Check its real
+  // saved-match summary as well as the empty-slot menu on short screens.
+  const originalViewport = page.viewportSize()!;
+  const viewports =
+    info.project.name === "desktop"
+      ? [
+          originalViewport,
+          { width: 1440, height: 700 },
+          { width: 1280, height: 732 },
+        ]
+      : [originalViewport];
+  for (const viewport of viewports) {
+    await page.setViewportSize(viewport);
+    await expect(continueButton).toBeInViewport();
+    const overlay = page.locator("#start-screen");
+    expect(
+      await overlay.evaluate((el) => el.scrollHeight <= el.clientHeight),
+    ).toBe(true);
+    const bounds = (await overlay.boundingBox())!;
+    for (const control of await overlay
+      .locator("button:visible, select:visible")
+      .all()) {
+      const box = (await control.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(bounds.y);
+      expect(box.y + box.height).toBeLessThanOrEqual(bounds.y + bounds.height);
+    }
+    await page.screenshot({
+      path: info.outputPath(
+        `continue-${viewport.width}x${viewport.height}.png`,
+      ),
+    });
+  }
+  await page.setViewportSize(originalViewport);
 
   await continueButton.click();
   await expect(page.locator("#start-screen")).toBeHidden();
@@ -82,8 +119,13 @@ test("Save and leave, then Continue, returns to the same paused match", async ({
   // Resuming runs the same match on from that tick.
   await page.getByRole("button", { name: /^Resume/ }).click();
   await page.waitForFunction(
-    (tick) => window.__BAC__!.snapshot().state.tick > tick,
-    before.tick,
+    ({ id, x, y }) => {
+      const unit = window
+        .__BAC__!.snapshot()
+        .state.entities.find((entity) => entity.id === id);
+      return unit && (unit.x !== x || unit.y !== y);
+    },
+    { id: moving!.id, x: moving!.x, y: moving!.y },
   );
   expect(errors).toEqual([]);
 });

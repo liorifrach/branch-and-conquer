@@ -187,8 +187,8 @@ describe("solid crystal deposits (#288)", () => {
     );
     harvest(state, harvester, deposit.id);
     step(state);
-    expect(harvester.pathGoal).toBe(`mine:${deposit.id}`);
-    expect(harvester.path.length).toBeLessThanOrEqual(2);
+    expect(harvester.movement!.pathGoal).toBe(`mine:${deposit.id}`);
+    expect(harvester.movement!.path.length).toBeLessThanOrEqual(2);
     for (let t = 0; t < 400 && harvester.cargo === 0; t++) step(state);
     expect(harvester.cargo).toBeGreaterThan(0);
     const [hx, hy] = tile(harvester);
@@ -293,14 +293,14 @@ describe("solid crystal deposits (#288)", () => {
       // A route straight through the rock. A unit replans after 20 blocked
       // ticks; it walks freely for the first few of these 20, so it keeps
       // this route and every step aims at the rock.
-      harvester.path = [destination];
-      harvester.pathGoal = tile(destination).join(",");
+      harvester.movement!.path = [destination];
+      harvester.movement!.pathGoal = tile(destination).join(",");
       const visited = new Set<string>();
       for (let t = 0; t < 20; t++) {
         move(state, harvester, destination);
         visited.add(tile(harvester).join(","));
       }
-      expect(harvester.path).toEqual([destination]);
+      expect(harvester.movement!.path).toEqual([destination]);
       expect([...visited]).toEqual([`${x},${y}`]);
       // It walked up to the rock's edge, not just stood still.
       expect(Math.abs(harvester.x - deposit.x)).toBeGreaterThan(TILE / 4);

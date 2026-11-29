@@ -3,6 +3,9 @@ import { DEFINITIONS, FOOTPRINT } from "@bac/content";
 import { footprintCovers, isBuilding, tileOf } from "../buildings/occupancy";
 import { canObserve } from "../observation";
 import { seesTile } from "./vision";
+import { reconSees } from "./recon";
+import { garrisonOccupants, garrisonOf } from "../garrisons/state";
+import { shellSpotted } from "../garrisons/combat";
 
 /**
  * Whether one of `owner`'s living units or buildings currently sees
@@ -10,7 +13,8 @@ import { seesTile } from "./vision";
  * is within that entity's sight, measured as exploration measures it. Each
  * spotter uses its sight, never its weapon range, so long-range weapons
  * cannot spot for each other across the map. Ground explored earlier does
- * not count.
+ * not count. A recon drone (#370) of `owner` spots what is inside its live
+ * sight, as agreed on #370: a recon pass can call in Artillery.
  */
 export function spotted(
   state: Readonly<GameState>,
@@ -26,7 +30,8 @@ export function spotted(
       for (let x = tileX - half; x <= tileX + half; x++)
         if (footprintCovers(target, x, y)) tiles.push([x, y]);
   }
-  return state.entities.some(
+  if (reconSees(state, owner, target)) return true;
+  return [...state.entities, ...garrisonOccupants(state)].some(
     (e) =>
       e.owner === owner &&
       e.health > 0 &&
@@ -45,6 +50,13 @@ export function siegeStatus(
   entity: Entity,
 ): "firing" | "needs-spotter" | undefined {
   if (!DEFINITIONS[entity.kind].needsSpotter) return undefined;
+  if (entity.order.type === "attack-garrison") {
+    const building = garrisonOf(state, entity.order.garrisonId);
+    if (!building || building.health <= 0) return undefined;
+    return shellSpotted(state, entity.owner, building)
+      ? "firing"
+      : "needs-spotter";
+  }
   if (entity.order.type !== "attack") return undefined;
   const targetId = entity.order.targetId;
   const target = state.entities.find(

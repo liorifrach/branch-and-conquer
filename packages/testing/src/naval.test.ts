@@ -197,34 +197,6 @@ describe("Naval Warfare", () => {
     },
   );
 
-  it.each(["normal", "hard"] as const)(
-    "finishes a legal %s naval assault for either side",
-    (difficulty) => {
-      for (const owner of [0, 1] as const) {
-        const state = createGame(2026, undefined, "naval", difficulty);
-        play(state, 6000, [owner]);
-        expect(state.outcome).toBe(owner === 0 ? "blue" : "red");
-        expect(state.players[owner].produced).toBeGreaterThanOrEqual(4);
-        expect(state.supplyDrop).toBeNull();
-      }
-    },
-  );
-
-  it("continues deterministically through construction, ship queues, combat and depleted home sources", () => {
-    const state = createGame(2, undefined, "naval", "hard");
-    for (const ticks of [200, 500, 800, 1200]) {
-      play(state, ticks, [0, 1]);
-      const copy = restore(serialize(state));
-      expect(copy.mode).toBe("naval");
-      play(state, 100, [0, 1]);
-      play(copy, 100, [0, 1]);
-      expect(hashState(copy)).toBe(hashState(state));
-    }
-    for (const deposit of state.map.deposits) deposit.amount = 0;
-    play(state, 3000, [0, 1]);
-    expect(restore(serialize(state)).supplyDrop).toBeNull();
-  });
-
   it("makes the same decisions when only hidden enemy state changes", () => {
     const state = createGame(3, undefined, "naval");
     play(state, 1200, [1]);

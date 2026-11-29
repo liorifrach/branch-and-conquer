@@ -52,7 +52,7 @@ export function toggleClearObstacle(): void {
   }
   enterTargeting("clear-obstacle");
   active = true;
-  view.message = "Click a rock obstacle to clear. Esc cancels.";
+  view.message = "Click a rock obstacle or enemy trench to clear. Esc cancels.";
 }
 
 export function handleClearClick(
@@ -69,6 +69,7 @@ export function handleClearClick(
   const bulldozers = selectedBulldozers();
   if (!bulldozers.length) {
     cancelClearObstacle();
+    view.message = "Clear obstacle cancelled.";
     return true;
   }
   const tileX = Math.floor(destination.x / TILE);

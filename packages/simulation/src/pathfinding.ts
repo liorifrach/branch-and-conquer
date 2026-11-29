@@ -6,7 +6,14 @@ import {
   type GameState,
   type Point,
 } from "@bac/shared";
-import { FOOTPRINT, domainOf, terrainPassable, tileCenter } from "@bac/content";
+import {
+  FOOTPRINT,
+  GARRISON,
+  domainOf,
+  terrainPassable,
+  terrainSpeedPercent,
+  tileCenter,
+} from "@bac/content";
 import {
   depositAt,
   isBuilding,
@@ -15,6 +22,7 @@ import {
 } from "./buildings/occupancy";
 import { canEnterTrench, hasTrench } from "./systems/trenches";
 import { canTraverseElevation, tileElevation } from "./topography";
+import { garrisonAt } from "./garrisons/state";
 
 /** Terrain codes (see `content/src/maps/terrain.ts`). */
 const WATER = 2,
@@ -69,7 +77,7 @@ export function canStand(
   const { width, height, terrain } = state.map;
   if (x < 0 || y < 0 || x >= width || y >= height) return false;
   if (!enterable(terrain[y * width + x], domain)) return false;
-  if (structureAt(state, x, y)) return false;
+  if (structureAt(state, x, y) || garrisonAt(state, x, y)) return false;
   if (domain !== "water" && depositAt(state, x, y)) return false;
   if (domain !== "water" && hasTrench(state, x, y))
     return mover !== undefined && canEnterTrench(state, mover, x, y);
@@ -138,6 +146,19 @@ export function nearestWalkable(
 const STRAIGHT = 10,
   DIAGONAL = 14;
 
+// Fixed-point reciprocal speeds: ordinary ground is 100, slower ground costs
+// more. An edge covers half of each endpoint tile, so sum the two weights.
+// Cache by terrain code, not map identity: Bulldozers can change terrain.
+const TRAVEL_SCALE = 100;
+const OPEN_EDGE_SCALE = 2 * TRAVEL_SCALE;
+const terrainCosts: number[] = [];
+
+function terrainCost(tile: number): number {
+  return (terrainCosts[tile] ??= Math.round(
+    (100 * TRAVEL_SCALE) / terrainSpeedPercent(tile),
+  ));
+}
+
 /** Straight steps first, then diagonals, in a fixed order. */
 const directions = [
   [0, -1],
@@ -168,12 +189,16 @@ function ensureScratch(len: number) {
 
 /**
  * The cheapest cost between two tiles with straight and diagonal steps and
- * nothing in the way. It never overestimates, so A* finds shortest paths.
+ * nothing in the way, at full terrain speed. Slower terrain only adds cost,
+ * so this remains a lower bound for the estimated travel cost.
  */
 function octile(ax: number, ay: number, bx: number, by: number): number {
   const dx = Math.abs(ax - bx),
     dy = Math.abs(ay - by);
-  return STRAIGHT * Math.max(dx, dy) + (DIAGONAL - STRAIGHT) * Math.min(dx, dy);
+  return (
+    OPEN_EDGE_SCALE *
+    (STRAIGHT * Math.max(dx, dy) + (DIAGONAL - STRAIGHT) * Math.min(dx, dy))
+  );
 }
 
 /**
@@ -240,8 +265,10 @@ class OpenTiles {
 }
 
 /**
- * A deterministic shortest path with A*: straight and diagonal steps on the
- * tile grid. A diagonal step is allowed only when both tiles beside it are
+ * A deterministic A* path minimizing estimated terrain travel cost for ground
+ * units (distance for ships). Base unit speed cancels between routes; weather,
+ * elevation speed changes and traffic delays are not predicted. A diagonal
+ * step is allowed only when both tiles beside it are
  * walkable, so a unit never squeezes past the corner of a rock or building,
  * and every diagonal step could also be made as two straight steps (which
  * tiles are reachable is the same as with straight steps only).
@@ -403,6 +430,14 @@ function obstacleGrid(
       )
         blocked[by * width + bx] = 1;
   }
+  for (const building of state.garrisons ?? []) {
+    if (building.health <= 0) continue;
+    const x = Math.floor(building.x / TILE),
+      y = Math.floor(building.y / TILE);
+    for (let dy = -GARRISON.halfTiles; dy <= GARRISON.halfTiles; dy++)
+      for (let dx = -GARRISON.halfTiles; dx <= GARRISON.halfTiles; dx++)
+        blocked[(y + dy) * width + x + dx] = 1;
+  }
   for (const trench of state.trenches) {
     if (
       domain !== "water" &&
@@ -434,7 +469,7 @@ function searchPath(
   domain: Domain,
   goals: readonly number[] = [],
 ): Point[] {
-  const { width, height } = state.map;
+  const { width, height, terrain } = state.map;
   const start = Math.floor(from.y / TILE) * width + Math.floor(from.x / TILE);
   const heuristic = (x: number, y: number) => {
     let best = goals.length ? Infinity : 0;
@@ -471,6 +506,8 @@ function searchPath(
     }
     const x = current % width,
       y = Math.floor(current / width);
+    const fromCost =
+      domain === "ground" ? terrainCost(terrain[current] ?? 0) : TRAVEL_SCALE;
     for (const [dx, dy] of directions) {
       const nx = x + dx,
         ny = y + dy,
@@ -499,7 +536,10 @@ function searchPath(
       )
         continue;
       if (occupied.has(next) && !goals.includes(next)) continue;
-      const step = cost[current]! + (diagonal ? DIAGONAL : STRAIGHT);
+      const toCost =
+        domain === "ground" ? terrainCost(terrain[next] ?? 0) : TRAVEL_SCALE;
+      const step =
+        cost[current]! + (diagonal ? DIAGONAL : STRAIGHT) * (fromCost + toCost);
       if (cost[next] !== -1 && cost[next]! <= step) continue;
       cost[next] = step;
       parents[next] = current;
@@ -609,17 +649,36 @@ function straighten(
   let anchor = from;
   for (let i = 0; i < path.length;) {
     const level = sameLevel(state, domain, anchor, open);
+    // The tile path weighs terrain speed: a shortcut may cross no tile
+    // slower than the slowest one the path itself crosses up to there, so
+    // it never cuts back through mud the search went around.
+    let slowest = tileSpeed(state, domain, anchor);
     let j = i;
-    while (
-      j + 1 < path.length &&
-      sweepIsClear(level, anchor, path[j + 1]!, clearance)
-    )
+    while (j + 1 < path.length) {
+      const next = Math.min(slowest, tileSpeed(state, domain, path[j + 1]!));
+      const fast: Passable =
+        domain === "ground"
+          ? (x, y) => level(x, y) && speedAt(state, x, y) >= next
+          : level;
+      if (!sweepIsClear(fast, anchor, path[j + 1]!, clearance)) break;
+      slowest = next;
       j++;
+    }
     route.push(path[j]!);
     anchor = path[j]!;
     i = j + 1;
   }
   return route;
+}
+
+/** Terrain speed percent at a tile; ships and flyers count every tile as full speed. */
+function tileSpeed(state: GameState, domain: Domain, point: Point): number {
+  if (domain !== "ground") return 100;
+  return speedAt(state, Math.floor(point.x / TILE), Math.floor(point.y / TILE));
+}
+
+function speedAt(state: GameState, x: number, y: number): number {
+  return terrainSpeedPercent(state.map.terrain[y * state.map.width + x] ?? 0);
 }
 
 /**

@@ -109,7 +109,7 @@ describe("straight routes at any angle (#288)", () => {
     order(state, unit, tileCenter(25, 12));
     step(state);
     // One waypoint: the destination itself, not 20 tile steps.
-    expect(unit.path).toEqual([tileCenter(25, 12)]);
+    expect(unit.movement!.path).toEqual([tileCenter(25, 12)]);
     // Every step points the same way.
     const headings = new Set<number>();
     walk(state, unit, () => headings.add(Math.round(unit.facing * 100)));
@@ -123,7 +123,7 @@ describe("straight routes at any angle (#288)", () => {
     const unit = spawnEntity(state, "soldier", 0, from);
     order(state, unit, to);
     const ticks = walk(state, unit);
-    const speed = DEFINITIONS.soldier.speed;
+    const speed = DEFINITIONS.soldier.movement!.speed;
     const straight = Math.hypot(to.x - from.x, to.y - from.y);
     const tilePath = length(from, findPath(state, from, to));
     expect(tilePath).toBeGreaterThan(straight);
@@ -196,7 +196,7 @@ describe("straight routes at any angle (#288)", () => {
       order(state, unit, tileCenter(18, 12));
       step(state);
       // The diagonal would brush the turret: the route bends round it.
-      expect(unit.path.length, kind).toBeGreaterThan(1);
+      expect(unit.movement!.path.length, kind).toBeGreaterThan(1);
       let closest = Infinity;
       walk(state, unit, () => {
         closest = Math.min(closest, gapToBlocked(state, unit));
@@ -232,7 +232,7 @@ describe("straight routes at any angle (#288)", () => {
     order(state, unit, tileCenter(22, 10));
     step(state);
     expect(routeClearance(unit)).toBeLessThan(TILE / 2);
-    expect(unit.path).toEqual([tileCenter(22, 10)]);
+    expect(unit.movement!.path).toEqual([tileCenter(22, 10)]);
     walk(state, unit);
     expect(unit.y).toBe(tileCenter(22, 10).y);
   });
@@ -248,8 +248,8 @@ describe("straight routes at any angle (#288)", () => {
     expect(findPath(state, unit, tileCenter(22, 20)).length).toBeGreaterThan(
       12,
     );
-    expect(unit.path.length).toBeGreaterThan(1);
-    expect(unit.path.length).toBeLessThanOrEqual(4);
+    expect(unit.movement!.path.length).toBeGreaterThan(1);
+    expect(unit.movement!.path.length).toBeLessThanOrEqual(4);
     let closest = Infinity;
     walk(state, unit, () => {
       closest = Math.min(closest, gapToBlocked(state, unit));
@@ -264,7 +264,7 @@ describe("straight routes at any angle (#288)", () => {
     const destination = { x: 20_150, y: 9_820 };
     order(state, unit, destination);
     step(state);
-    expect(unit.path).toEqual([destination]);
+    expect(unit.movement!.path).toEqual([destination]);
   });
 
   it("is the same route on every run and continues identically from a snapshot", () => {
