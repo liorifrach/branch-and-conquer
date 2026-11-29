@@ -408,4 +408,3 @@ export class BattlefieldCamera {
     camera.scrollY = camera.clampY(camera.scrollY + moveY * speed);
   }
 }
-
