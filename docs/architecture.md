@@ -453,6 +453,10 @@ Naval mode composes with Random map selection and the local Save/Continue slot. 
 
 A Sentinel can fill a friendly trench on its tile or an adjacent tile with the deterministic `fill-trench` command. Validation checks ownership, range and pending duplicates; execution rechecks before removing the trench and refunding half its cost. Infantry remain on the tile and no longer receive cover. The command shape is accepted by saved games, and older snapshots require no new state.
 
+Bulldozers can clear explored enemy trenches through the existing `clear-obstacle` command. They approach the same adjacent working range as for rocks and spend `OBSTACLE_CLEAR_TICKS` (60 ticks / three seconds) working. Each Bulldozer has its own progress, so multiple workers do not accelerate a breach. Completion removes the trench once, opens vehicle traversal and removes infantry cover without moving or damaging the occupants or refunding either player. Stop or a replacement order discards progress; a removed target ends the action. Friendly trenches retain the Sentinel fill action and refund. Copper Spring cliffs remain protected, while enemy trenches on that map can be cleared normally.
+
+The optional owner argument of `isClearableTile` adds explored enemy trenches to the existing rock query; command validation, the targeting preview and right-click input use that query. The existing clear order and progress fields provide snapshot/replay continuation without a new command or trench-health field. Both owners use the same rules; this does not add an autonomous trench-selection policy to the opponent.
+
 ## Infantry strongpoints (#632)
 
 Skirmish on Verdant Divide adds two half-turn-symmetric abandoned strongpoints at tiles (30,7) and (41,40), beside the flank crossings. A separate `GameState.garrisons` record stores each shell, nullable owner and contained Sentinel entities. Ordinary `Entity.owner` is unchanged. The trial values are three Sentinels and 600 shell health (`content/src/garrisons.ts`). The 3×3 footprint blocks walking and construction until collapse; it is unrelated to decorative scenery. Other maps and modes do not add strongpoints.

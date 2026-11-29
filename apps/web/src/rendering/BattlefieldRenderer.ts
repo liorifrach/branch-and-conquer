@@ -207,7 +207,7 @@ export class BattlefieldRenderer {
     if (targetingClearObstacle()) {
       const hover = hoveredClearTile();
       if (hover) {
-        const valid = isClearableTile(state, hover.tileX, hover.tileY);
+        const valid = isClearableTile(view.state, hover.tileX, hover.tileY, 0);
         const px = hover.tileX * TILE_PIXELS;
         const py = hover.tileY * TILE_PIXELS;
         g.fillStyle(valid ? 0x82e09b : 0xf0786c, 0.25);
