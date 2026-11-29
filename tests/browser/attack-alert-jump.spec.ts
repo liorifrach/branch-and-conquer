@@ -221,6 +221,70 @@ test("the clickable alert keeps armed orders and battlefield drags (#752)", asyn
   expect(errors).toEqual([]);
 });
 
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true });
+
+  test("a finished touch leaves the alert usable (#752)", async ({ page }) => {
+    test.setTimeout(150000);
+    const { victim, errors } = await raid(page);
+    const button = page.locator("#attack-alert").getByRole("button");
+    await expect(button).toBeVisible();
+    const field = (await page.locator("#game canvas").boundingBox())!;
+    const from = {
+      x: field.x + field.width * 0.3,
+      y: field.y + field.height * 0.25,
+    };
+    expect(
+      await page.evaluate(
+        ({ x, y }) => document.elementFromPoint(x, y)?.tagName,
+        from,
+      ),
+    ).toBe("CANVAS");
+
+    // Phaser cancels a canvas touch, so no mouse events follow this tap.
+    await page.touchscreen.tap(from.x, from.y);
+    await expect(button).toHaveCSS("pointer-events", "auto");
+    await expect.poll(() => selected(page)).toEqual([]);
+
+    // A touch stays with the element it started on, so a drag released over
+    // the alert reaches the battlefield without the alert stepping aside.
+    const over = (await button.boundingBox())!;
+    const to = { x: over.x + over.width / 2, y: over.y + over.height / 2 };
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [from],
+    });
+    for (let step = 1; step <= 8; step++)
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [
+          {
+            x: from.x + ((to.x - from.x) * step) / 8,
+            y: from.y + ((to.y - from.y) * step) / 8,
+          },
+        ],
+      });
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await expect
+      .poll(async () => (await selected(page)).length)
+      .toBeGreaterThan(0);
+
+    expect(await onBattlefield(page, await screenPoint(page, victim))).toBe(
+      false,
+    );
+    await button.tap();
+    await drawn(page);
+    expect(await onBattlefield(page, await screenPoint(page, victim))).toBe(
+      true,
+    );
+    expect(errors).toEqual([]);
+  });
+});
+
 /** Presses the alert and releases on the battlefield, or only clicks it. */
 async function pressAndSlideOff(page: Page, button: "left" | "right") {
   const alert = (await page
