@@ -6,7 +6,8 @@ import { siteCheck } from "../../packages/simulation/src/index";
 import type { GameState } from "../../packages/shared/src/index";
 
 // The Repair Depot (#747) through the real interface at both sizes: built
-// from the headquarters' Buildings tab on a site its rules accept, then a
+// from the headquarters' Buildings tab on a site its rules accept; a
+// right click on it with a Sentinel gives no order and says why; then a
 // damaged Tank selected by a click and sent in by a right click on the
 // depot. The depot says what it repairs while the Tank is hidden inside,
 // and the Tank drives out whole.
@@ -61,7 +62,7 @@ async function capture(page: Page, info: TestInfo, name: string) {
   await style.evaluate((node) => (node as Element).remove());
 }
 
-test("builds a Repair Depot, sends a damaged Tank in with a right click, and it drives out repaired", async ({
+test("builds a Repair Depot, refuses infantry, sends a damaged Tank in with a right click, and it drives out repaired", async ({
   page,
 }, info) => {
   test.setTimeout(150_000);
@@ -167,6 +168,20 @@ test("builds a Repair Depot, sends a damaged Tank in with a right click, and it 
   await advance(page, 1);
   await resume(page);
   await drawn(page);
+
+  // Infantry cannot enter: a right click on the depot with a Sentinel
+  // selected gives no order and says why.
+  const sentinelAt = await point(page, 3);
+  await page.mouse.click(sentinelAt.x, sentinelAt.y);
+  await expect(page.locator("#selection-title")).toHaveText("Sentinel");
+  const refusedAt = await point(page, depot.id);
+  await page.mouse.click(refusedAt.x, refusedAt.y, { button: "right" });
+  await expect(page.locator("#message")).toHaveText(
+    "Only ground vehicles can enter the Repair Depot.",
+  );
+  expect(
+    (await snapshot(page)).entities.find((e) => e.id === 3)?.order.type,
+  ).toBe("idle");
 
   // Select the Tank by a click, then right click the depot.
   const tankAt = await point(page, tankId);
