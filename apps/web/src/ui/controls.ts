@@ -59,16 +59,20 @@ import {
 import { selectArmyShortcutAllowed } from "../input/action-shortcuts";
 import { bindTunnelControls } from "./tunnel-panel";
 import { bindEventFeed } from "./event-feed-panel";
+import { markBattlefieldPress } from "../input/battlefield-press";
 import {
   bindRestartConfirmation,
+  bindRestartLava,
   bindRestartNuke,
   disarmRestart,
 } from "./restart-confirmation";
 import { playRestartFlash } from "./restart-flash";
+import { playRestartLava } from "./restart-lava";
 import { playRestartNuke } from "./restart-nuke";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
   trackPointerActivation(document);
+  markBattlefieldPress(document.querySelector<HTMLElement>(".battlefield")!);
   // Buttons clicked mid-match, right before Space is pressed to pause: the
   // command panel (#483), and the top bar, the battlefield's Headquarters
   // button and the status bar (#563). Dialogs are excluded: a button inside
@@ -106,6 +110,10 @@ export function bindControls(battle: BattleScene): void {
   bindRestartNuke(() => {
     $("paused-banner").hidden = true;
     playRestartNuke(() => battle.restart());
+  });
+  bindRestartLava(() => {
+    $("paused-banner").hidden = true;
+    playRestartLava(() => battle.restart());
   });
   $("pause").addEventListener("click", togglePause);
   const pauseBanner = $("paused-banner");

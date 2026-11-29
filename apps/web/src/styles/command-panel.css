@@ -903,6 +903,13 @@
   color: #6f7f68;
   font-style: italic;
 }
+/* A remembered value (#765) is muted so it does not read as live health. */
+.enemy-hq[data-status="last-seen"] .enemy-hq-row span:last-child {
+  color: #8ea081;
+}
+.enemy-hq[data-status="last-seen"] .enemy-hq-track > span {
+  opacity: 0.55;
+}
 .enemy-hq-track {
   margin-top: 4px;
   height: 3px;
