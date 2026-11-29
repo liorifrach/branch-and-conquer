@@ -10,6 +10,7 @@
     right: -14px;
   }
   .selection-panel {
+    min-height: 112px;
     margin-top: 8px;
     padding: 10px;
   }
@@ -48,9 +49,6 @@
   .production-group-icon svg {
     width: 20px;
     height: 20px;
-  }
-  .production-group-grid {
-    height: 224px;
   }
   .production-button {
     height: 98px;
@@ -222,7 +220,6 @@
     font-size: 9.5px;
   }
   .production-group-grid {
-    height: 160px;
     gap: 3px;
     padding: 3px;
   }
