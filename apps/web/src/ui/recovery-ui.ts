@@ -43,8 +43,6 @@ function summary(text: string | null): string {
     : "Checkpoint could not be read. Try recovery for details, or dismiss it.";
 }
 
-/** Thin browser adapter; scheduling, atomic storage and ownership are tested
- * together in RecoveryCheckpoint. No dependency from simulation into UI. */
 /** What other screens (the crash dialog, #793) may do with recovery. */
 export interface RecoveryControls {
   /** Loads the checkpoint; resolves to null on success, else the reason. */
@@ -53,6 +51,8 @@ export interface RecoveryControls {
   summary(): string | null;
 }
 
+/** Thin browser adapter; scheduling, atomic storage and ownership are tested
+ * together in RecoveryCheckpoint. No dependency from simulation into UI. */
 export function bindRecovery(battle: BattleScene): RecoveryControls {
   const recover = $<HTMLButtonElement>("recover-match");
   const dismiss = $<HTMLButtonElement>("dismiss-recovery");
