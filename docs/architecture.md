@@ -41,6 +41,48 @@ Snapshots include paths, queues, cooldowns, and pending commands. Replay compati
 
 The browser keeps one local save slot (#147, `apps/web/src/saved-game.ts`, `bac-saved-game` in `localStorage`). "Save and leave" in the pause banner stores a skirmish or Survival match and returns to the main menu; Continue on the main menu resumes it paused, with selection, control groups, camera and settings-driven view state reset as in any new match. The slot is an untrusted boundary, so nothing replaces the live match until `parseSavedGame` accepts it: size limit, envelope shape and format, a rules fingerprint (a hash of the unit and building definitions, the damage table, every battlefield and the save format), the engine's `restore`, numeric bounds and unique ids, the battlefield compared with a freshly built one (edited terrain is refused; the only allowed difference is an obstacle a Bulldozer has cleared), a still-running match, and one trial step on a copy. A refused slot keeps the title screen and the stored text, and shows the reason. A failed write keeps the previous slot, because the browser leaves the old value when `setItem` throws. A tutorial run is not saveable: its director lives outside `GameState`. The opponents keep no state of their own, so they resume from the snapshot. A match continued from the slot clears it when it ends, so Continue never replays a finished match. The fingerprint covers game data only: a code change that alters behavior without changing that data does not invalidate old saves, so a continued match can then differ from the one that was saved.
 
+### Automatic recovery (#742)
+
+`recovery/checkpoint.ts` keeps one `bac-recovery` entry separate from both
+manual save slots. It wraps the ordinary validated save envelope with a
+browser-only match ID and writes the wrapper with a single `setItem`.
+Every 1,200 simulation ticks (one minute), `ui/recovery-ui.ts` requests one
+latest-state checkpoint from its 250 ms presentation timer. Paused,
+not-started, tutorial-origin, laboratory and replay sessions do not save.
+There is no catch-up queue and no final write on page closure. A failure
+preserves previous bytes and warns once per enabled session, distinguishing
+quota exhaustion. Full serialize/validate/trial-step/write time is available
+as `lastWriteMs` for measurements.
+
+The main menu offers Recover and Dismiss with the battlefield and saved
+match time. Recover uses `parseSavedGame` and `BattleScene.loadSaved`, so it
+opens paused with fresh presentation state and no replay recording. It does
+not acquire a manual slot's cleanup identity. Menu exit and Save and leave
+retain the last automatic checkpoint. Match completion clears only an entry
+whose match ID and bytes still belong to that session. New/restarted/manual-
+continued matches ask before enabling replacement; refusal leaves the old
+entry intact and permits playing without automatic recovery. Consent does
+not delete the old entry: it survives until the first successful new write.
+
+One exclusive Web Lock (`bac-recovery-owner`) is held for the live eligible
+session, including pause. Other tabs may play, but receive a notice and an
+Enable recovery action in the pause banner instead of silently overwriting
+the slot. The browser releases the lock when the owner closes or crashes;
+the other tab can then retry explicitly, or recover the checkpoint from its
+menu. Exit to the menu also releases ownership. All write, recovery and
+dismiss operations use that same lock; no expiring storage lease or polling
+heartbeat is used. Browsers without Web Locks disable automatic recovery
+with a notice; manual saves are unaffected. Storage clearing, quota and the
+existing save compatibility rules limit recovery.
+
+Four focused unit scenarios cover cadence/continuation/isolation, failed
+writes, replacement/cross-tab ownership, and invalid data/stale asynchronous
+acquisition. The browser diagnostic `recovery.spec.ts` covers reload/recover/
+resume/retained menu exit/refusal/dismiss at both desktop sizes and a real
+two-tab ownership handover at one size. It attaches checkpoint timing JSON
+for initial and staged full-army states using actual localStorage, without
+asserting a machine-specific latency threshold.
+
 ## Tick and state model
 
 A tick is 50 ms: the simulation runs at 20 ticks per second. Updates apply queued commands in submission order, process production, update mobile entities in stable entity order, remove destroyed entities, reveal what each side can see, and check the outcome. A unit killed earlier in a tick does not fire later in that tick.
