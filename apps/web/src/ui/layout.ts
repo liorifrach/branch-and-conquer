@@ -89,6 +89,7 @@ export function mountLayout(root: HTMLElement): void {
             Restart skirmish
           </button>
           <button id="pause-save" class="pause-card" type="button" title="Save this match and return to the main menu">Save and leave</button>
+          <button id="pause-checkpoint" class="pause-card" type="button" title="Save this match to a slot and stay in it">Save</button>
           <button id="pause-menu" class="pause-card" type="button">Main menu</button>
         </div>
         <span id="restart-note" class="restart-note" role="status" aria-live="polite"></span>
