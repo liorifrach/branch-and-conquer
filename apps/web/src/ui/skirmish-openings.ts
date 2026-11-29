@@ -47,7 +47,7 @@ export function skirmishOpenings(): string {
       <span id="opening-summary-roster">${openingRoster("standard")}</span>
       <b id="opening-summary-credits">${creditsRemaining("standard")}</b>
     </div>
-    <p>Both armies use this opening. Survival and Tutorial have their own starts.</p>
+    <p>Both armies use this opening.</p>
   </fieldset>`;
 }
 

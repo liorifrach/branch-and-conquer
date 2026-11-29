@@ -59,7 +59,6 @@ export function mainMenu(): string {
         ${startScreenBrand()}
         <div class="start-heading-row">
           <h2 id="start-title">Take the field.</h2>
-          <p class="start-intro">Choose your mode, battlefield, and difficulty — then take command.</p>
         </div>
       </header>
       <nav class="start-menu-body" aria-label="Main menu">
@@ -93,7 +92,7 @@ export function mainMenu(): string {
             </div>
             <div class="start-cta-block">
               <p id="setup-summary" class="setup-summary" aria-live="polite"></p>
-              <button id="start" type="button" class="primary-button" disabled>
+              <button id="start" type="button" class="primary-button" aria-describedby="setup-summary" disabled>
                 <span id="start-label">Start skirmish</span>
                 <span class="primary-arrow" aria-hidden="true">↗</span>
               </button>

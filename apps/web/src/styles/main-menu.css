@@ -423,9 +423,6 @@
   #start-screen .briefing {
     margin: 10px 0;
   }
-  #start-screen .start-intro {
-    line-height: 1.45;
-  }
   #start-screen .briefing p {
     margin: 6px 0;
   }
@@ -440,11 +437,14 @@
 }
 .skirmish-openings legend {
   color: #d5e3c4;
-  font-size: 12px;
+  font-family: var(--font-display);
+  font-size: 16px;
   font-weight: 600;
 }
 .skirmish-openings legend span {
   color: #a8b69e;
+  font-family: var(--font-body);
+  font-size: 12px;
   font-weight: 400;
   margin-left: 8px;
 }
@@ -475,13 +475,15 @@
   line-height: 1.25;
 }
 .opening-card-copy strong {
-  padding-inline-end: 13px;
   font-family: var(--font-display);
-  font-size: 16px;
+  font-size: 17px;
+}
+.opening-card-copy > span:not(.opening-check) {
+  padding-inline-end: 12px;
 }
 .opening-check {
   position: absolute;
-  inset-block-start: 8px;
+  inset-block-end: 8px;
   inset-inline-end: 8px;
   visibility: hidden;
   color: var(--accent-active);
@@ -506,18 +508,18 @@
   border-radius: var(--radius-sm);
   background: var(--surface-recessed);
   color: #e0eacb;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.2;
 }
 .opening-summary strong {
   font-family: var(--font-display);
-  font-size: 16px;
+  font-size: 17px;
 }
 .opening-summary b {
   color: var(--accent);
 }
 .skirmish-openings p {
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.4;
   color: #a8b69e;
   margin: 7px 0 0;
@@ -540,7 +542,6 @@
 @media (max-height: 740px) {
   .opening-card-copy {
     padding: 6px 8px;
-    gap: 3px;
   }
 }
 
@@ -549,13 +550,6 @@
   .start-card[aria-labelledby="start-title"]:has(#continue-game:not([hidden]))
   .briefing {
   display: none;
-}
-@media (max-height: 899px) {
-  #start-screen
-    .start-card[aria-labelledby="start-title"]:has(#continue-game:not([hidden]))
-    .start-intro {
-    display: none;
-  }
 }
 @media (max-height: 740px) {
   #start-screen
@@ -617,7 +611,7 @@
 
 .setup-label {
   font-family: var(--font-display);
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: 1.2px;
   text-transform: uppercase;
@@ -626,9 +620,13 @@
 
 .setup-hint {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 13px;
   line-height: 1.38;
   color: var(--muted);
+}
+
+#start-screen .difficulty-choice {
+  font-size: 14px;
 }
 
 /* Selected Battlefield Preview Card */
@@ -698,7 +696,7 @@
 .selected-map-text strong {
   display: block;
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 700;
   letter-spacing: 0.6px;
   text-transform: uppercase;
@@ -708,7 +706,7 @@
 
 .selected-map-text p {
   margin: 3px 0 0;
-  font-size: 11.5px;
+  font-size: 13px;
   line-height: 1.35;
   color: #c8d6bf;
 }
@@ -799,7 +797,7 @@
 
 .mode-name {
   font-family: var(--font-display);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.4px;
   text-transform: uppercase;
@@ -865,24 +863,26 @@
   color: var(--gold-cost);
 }
 
-/* Unified Start CTA + Summary */
+/* The launch control keeps a spoken setup summary. */
 .start-cta-block {
   display: flex;
   flex-direction: column;
-  gap: 6px;
   margin-top: auto;
 }
 
 .setup-summary {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  color: var(--accent);
-  font-variant-numeric: tabular-nums;
-  text-align: center;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#start-label {
+  font-size: 22px;
+  line-height: 1;
 }
 
 /* Secondary Utility Footer */
@@ -909,7 +909,7 @@
 
 #start-screen .menu-utility-bar .secondary-button {
   padding: 7px 12px;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 #start-screen .learn-button {
@@ -1117,7 +1117,7 @@
     gap: 5px;
   }
   #start-screen .selected-map-text strong {
-    font-size: 18px;
+    font-size: 22px;
   }
   #start-screen .menu-utility-bar {
     margin-top: 10px;
@@ -1145,9 +1145,6 @@
   #start-screen .start-card-wide h2 {
     font-size: 28px;
   }
-  #start-screen .start-intro {
-    font-size: 12px;
-  }
   #start-screen .start-columns {
     gap: 14px;
     margin-top: 8px;
@@ -1173,7 +1170,7 @@
     gap: 5px;
   }
   #start-screen .selected-map-text strong {
-    font-size: 16px;
+    font-size: 20px;
   }
   #start-screen .setup-section {
     padding: 6px 9px;
@@ -1182,9 +1179,6 @@
   #start-screen .skirmish-openings {
     padding: 6px 9px;
     gap: 4px;
-  }
-  #start-screen .opening-option {
-    padding: 4px 8px;
   }
   #start-screen .continue-button {
     padding: 6px 10px;
@@ -1195,6 +1189,16 @@
   #start-screen .menu-utility-bar {
     margin-top: 7px;
     padding-top: 6px;
+  }
+}
+
+@media (max-height: 740px) {
+  #start-screen .selected-map-visual {
+    max-height: 106px;
+  }
+  .opening-summary {
+    margin-block-start: 5px;
+    padding-block: 5px;
   }
 }
 
