@@ -14,10 +14,12 @@ import {
   BASE_BLAST_DAMAGE,
   BASE_BLAST_RADIUS,
   BASE_PRICE_HARVESTERS,
+  CLEAR_TICKS,
   DEFINITIONS,
   GARRISON,
   REFINERY_RADIUS_TILES,
   REPAIR_DEPOT,
+  REPAIR_STATIONS,
   DRONE_CENTER_DAMAGE,
   DRONE_EDGE_DAMAGE,
   DRONE_MAX_STOCK,
@@ -25,6 +27,8 @@ import {
   DRONE_START_STOCK,
   HARVESTER_PRICE_STEP,
   HEALING_CRATE,
+  RAIN_SPEED_PERCENT,
+  RAIN_TICKS,
   RECON_COST,
   RECON_ENDURANCE_TICKS,
   SCAN_COST,
@@ -52,9 +56,19 @@ const PORT = DEFINITIONS.port;
 const GUNBOAT = DEFINITIONS.gunboat;
 const JET_SKI = DEFINITIONS["jet-ski"];
 const WARSHIP = DEFINITIONS.warship;
+const PORT_REPAIR = REPAIR_STATIONS.port!;
 const DEPOT = DEFINITIONS["repair-depot"];
 const EFFICIENCY = UPGRADES["production-efficiency"];
 const seconds = (ticks: number) => ticks / TICKS_PER_SECOND;
+/** A readable duration such as "2 min 30 s", "3 min" or "45 s". */
+const duration = (ticks: number) => {
+  const total = Math.round(seconds(ticks));
+  const min = Math.floor(total / 60);
+  const sec = total % 60;
+  return [min ? `${min} min` : "", sec || !min ? `${sec} s` : ""]
+    .filter(Boolean)
+    .join(" ");
+};
 
 export function helpDialog(): string {
   const droneCounters = `Surface units and defenses with drone-intercepting weapons (${escapeHtml(droneCounterNames().join(", "))}) can shoot it down when in range and ready to fire. Interception depends on weapon type, not ordinary air targeting.`;
@@ -77,6 +91,7 @@ export function helpDialog(): string {
       <dt>Dig trench</dt><dd>Select one Sentinel to dig a sandbagged trench on its tile or an open tile within 2 tiles for 60 credits (up to 8 per team). Friendly infantry can enter trenches for 35% damage reduction, while enemy units and vehicles are blocked and must route around. Select Fill trench and click an adjacent friendly trench to remove it and recover half its cost. Right click or Escape cancels targeting.</dd>
       <dt>Bulldozer + right click rock / C</dt><dd>Clear a loose rock into open ground over 3 seconds. Copper Spring cliffs are permanent.</dd>
       <dt>Lakes, forests, and mud</dt><dd>Lakes block ground units and construction, though units can fire across them. Dense forest blocks ground movement. Sparse forests slow ground movement by 30% and mud slows it by 45%. Aircraft fly over these tiles and ships use water and bridges. Buildings require open ground. Ground units can take diagonal steps and may route through slow terrain.</dd>
+      <dt>Rain and weather</dt><dd>The weather follows a fixed repeating cycle, the same for both sides: clear for ${duration(CLEAR_TICKS)}, then rain for ${duration(RAIN_TICKS)}. While it rains, every ground unit moves at ${RAIN_SPEED_PERCENT}% of its speed (${100 - RAIN_SPEED_PERCENT}% slower); ships and aircraft are not affected. Rain stacks with terrain slowdowns such as mud and forest. The header badge shows the current weather and the countdown to the next change.</dd>
       <dt>High ground &amp; vantage points</dt><dd>Units and defenses on high ground gain +1 tile range and +15% damage against lower targets, while uphill fire deals 20% less damage. Securing a hilltop Vantage Point grants +1 extra tile of range on that hill and lets you build Turrets and Sniper Towers within 3 tiles of the beacon.</dd>
       <dt>Rich crystal fields</dt><dd>Violet crystal fields marked with a diamond emblem on the battlefield and minimap appear on contested mid-map or distant ground. Each rich crystal pays 50% more credits (150 credits per Harvester load, 450 per Heavy Harvester load) than standard home crystals. Value is locked in when mined — including if a destroyed Harvester drops its load as salvage — so switching fields mid-load never reprices earlier crystals.</dd>
       <dt>Harvester price</dt><dd>Your first ${countWord(BASE_PRICE_HARVESTERS)} harvest units (Harvesters and Heavy Harvesters, alive or queued) cost their base price; each further one costs ${HARVESTER_PRICE_STEP} credits more than the one before. Losing, selling or cancelling one lowers the price again. The production button shows the next price.</dd>
@@ -91,6 +106,7 @@ export function helpDialog(): string {
       <dt>Headquarters → Build Repair Depot</dt><dd>Build it on your territory connected to your headquarters for ${DEPOT.cost} credits; it takes ${seconds(DEPOT.buildTicks)} seconds. Select damaged ground vehicles (Tanks, Attack Jeeps, Artillery, Flak Trucks, Harvesters, Bulldozers or an empty Troop Transport) and right click your finished Depot: they drive to it and enter one at a time, while the others wait beside it, holding position and firing at enemies in range. Inside, a vehicle is hidden and cannot be ordered or hit; it regains ${(REPAIR_DEPOT.percent * TICKS_PER_SECOND) / REPAIR_DEPOT.intervalTicks}% of its maximum health per second for free and drives out once whole. The Depot's bar shows its progress. If the Depot is destroyed, the vehicle inside is lost with it; it cannot be sold while occupied.</dd>
       <dt>Headquarters → Build Port</dt><dd>Click open ground that touches water, in your territory connected to your headquarters and on ground you have explored. It costs ${PORT.cost} credits and takes ${PORT.buildTicks / TICKS_PER_SECOND} seconds to build. The status line says how many water tiles its ships can reach: a ship cannot leave its lake or canal.</dd>
         <dt>Port → Fleet</dt><dd>Select a finished Port to train Gunboats for ${GUNBOAT.cost} credits each, ${GUNBOAT.buildTicks / TICKS_PER_SECOND} seconds. A Gunboat shoots ground units, buildings, other ships and helicopters within its range. Its cannon deals ${GUNBOAT.airDamagePercent}% of its damage to air targets; keep Gunboats together to protect them from helicopter raids. In Naval Warfare, you can also train a fast Sentinel Jet Ski (${JET_SKI.cost} credits) or a heavy, long-range Warship (${WARSHIP.cost} credits), both of which fire only at surface targets. All three sail only on water and under bridges while ground units cross over them. An order to a point on land sends the ship to the nearest water. The Jet Ski's rider is part of the unit and cannot disembark.</dd>
+      <dt>Port → Ship repair</dt><dd>A finished Port repairs your damaged ships within ${PORT_REPAIR.radius / TILE} tiles for free: each regains ${(PORT_REPAIR.percent * TICKS_PER_SECOND) / PORT_REPAIR.intervalTicks}% of its maximum health per second, so a badly damaged ship is whole again in about ${Math.ceil(100 / PORT_REPAIR.percent) * seconds(PORT_REPAIR.intervalTicks)} seconds. Sail it home and keep it beside the Port. Repair continues under fire, does not stack with a Medic's healing, and repairs the opponent's ships at its own Ports in the same way.</dd>
       <dt>Naval landings and island income</dt><dd>In Naval Warfare, select up to four Sentinels and right click your Gunboat to board at a shore. Sail to an island or the enemy coast, select the boat and press Unload. Passengers cannot fight aboard; a sinking boat may lose them. Landed Sentinels secure ground through the usual territory rules. Build a Port on your explored, owned coast, including an island separated from headquarters. Select its Support tab to train Harvesters onto land. They collect the green crystal deposits and deliver to your completed local Port for credits. Both sides can compete for the central island's deposits.</dd>
       <dt>Headquarters: Build Defensive Wall</dt><dd>Place one passive segment per build order. Adjacent segments can protect an approach while leaving a way around. Walls block ground units and can be attacked and destroyed. Aircraft fly over them.</dd>
       <dt>Building → Repair</dt><dd>Select a damaged building to repair it. The price is proportional to the damage (a full repair costs half the building's price); health returns over 10 seconds while it keeps fighting, and the same building can be repaired again 30 seconds after a repair starts. Headquarters cannot be repaired.</dd>
@@ -110,6 +126,7 @@ export function helpDialog(): string {
       <dt>Supply drops</dt><dd>The first supply crate lands between the two bases, on one of two mirrored tiles that alternate from match to match (on Copper Spring, whose middle is a lake, on the northern or southern shelf), ${seconds(SUPPLY_DROP.firstLandTick)} seconds into the match, then another every ${seconds(SUPPLY_DROP.intervalTicks)} seconds somewhere in the middle of the map. Later crates come in mirrored pairs, so each side gets the nearer crate of a pair once; the sites change from match to match. The status above the minimap and a marker on the battlefield and minimap announce it ${seconds(SUPPLY_DROP.noticeTicks)} seconds before it lands. Keep combat units within ${SUPPLY_DROP.radius / TILE} tiles of the crate, with no enemy combat unit there, for ${seconds(SUPPLY_DROP.captureTicks)} seconds to gain ${SUPPLY_DROP.reward} credits; the count restarts when an enemy combat unit enters the ring or all of yours leave it. The status line and the ring show the crate's state: a solid gold ring when it is open, a dashed white ring when both sides are in it, and the holder's arc with a B or R badge, plus the seconds left, while one side holds it. Who holds a crate shows only once your units have explored its ground: until then it reads as open, and a computer capture as claimed. Harvesters and buildings neither capture nor block a crate. An unclaimed crate disappears after ${seconds(SUPPLY_DROP.lifetimeTicks)} seconds. The computer contests crates too.</dd>
       <dt>Healing crates</dt><dd>Every second crate, the first one ${seconds(SUPPLY_DROP.firstLandTick + SUPPLY_DROP.intervalTicks)} seconds into the match, is a healing crate: it carries a white cross, a green ring shows how far it heals, and the status line names it. Capturing it pays no credits. Instead each of your combat units within ${HEALING_CRATE.radius / TILE} tiles of the crate gains ${HEALING_CRATE.amount} health once, up to its maximum. Harvesters and buildings are not healed.</dd>
       <dt>Headquarters + R</dt><dd>Queue a Sentinel (same rules as its production button)</dd>
+      <dt>Tank crushing</dt><dd>A moving Tank crushes enemy foot soldiers it touches along its path, even through a shield. Move infantry out of its path or keep them in trenches. Friendly units, Attack Dogs and units inside transports, strongpoints, tunnels or cable cars are protected. A stationary Tank does not crush; ordinary movement cannot cross blocked terrain or vehicles.</dd>
       <dt>Headquarters + T</dt><dd>Queue a Tank (same rules as its production button)</dd>
       <dt>Headquarters + C</dt><dd>Queue a Harvester (same rules as its production button)</dd>
       <dt>Production ×1 / ×5 · Shift + click / Shift + R/T/C</dt><dd>Switch the production batch selector to ×5 or hold Shift while clicking or pressing a production shortcut to queue up to 5 units at once (respecting credits, queue limit, and population)</dd>

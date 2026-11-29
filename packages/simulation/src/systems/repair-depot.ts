@@ -1,4 +1,4 @@
-import type { Entity, GameState } from "@bac/shared";
+import type { Entity, GameState, Point } from "@bac/shared";
 import { TILE } from "@bac/shared";
 import {
   DEFINITIONS,
@@ -6,13 +6,15 @@ import {
   REPAIR_DEPOT,
   domainOf,
   targetClass,
+  tileCenter,
 } from "@bac/content";
 import type { DamageObserver } from "../entities";
-import { isUnit } from "../buildings/occupancy";
+import { isUnit, tileOf } from "../buildings/occupancy";
+import { walkable } from "../pathfinding";
 import { setOrder } from "../orders";
 import { holdAndFire } from "./combat";
 import { moveIntoArea } from "./movement";
-import { pointFree, unloadSlots } from "./passengers";
+import { pointFree } from "./passengers";
 import { releasePin } from "./pin";
 
 /**
@@ -104,6 +106,24 @@ export function approachRepairDepot(
 }
 
 /**
+ * Walkable tile centres on the two rings just outside the depot's footprint,
+ * nearest ring first, in a fixed order.
+ */
+function depotExitSlots(state: GameState, depot: Entity): Point[] {
+  const { tileX, tileY } = tileOf(depot);
+  const edge = FOOTPRINT["repair-depot"] + 1;
+  const slots: Point[] = [];
+  for (let ring = edge; ring <= edge + 1; ring++)
+    for (let dy = -ring; dy <= ring; dy++)
+      for (let dx = -ring; dx <= ring; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
+        if (walkable(state, tileX + dx, tileY + dy))
+          slots.push(tileCenter(tileX + dx, tileY + dy));
+      }
+  return slots;
+}
+
+/**
  * Puts the vehicle inside `depot` back on the field, on the first free tile
  * of the two rings just outside its footprint, idle. Returns false, leaving
  * it inside, when no tile is free.
@@ -111,8 +131,7 @@ export function approachRepairDepot(
 export function releaseRepairBay(state: GameState, depot: Entity): boolean {
   const unit = depot.repairBay;
   if (!unit) return false;
-  const edge = FOOTPRINT["repair-depot"] + 1;
-  const slot = unloadSlots(state, depot, edge, edge + 1).find((point) =>
+  const slot = depotExitSlots(state, depot).find((point) =>
     pointFree(state, point, unit),
   );
   if (!slot) return false;

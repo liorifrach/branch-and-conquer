@@ -30,7 +30,13 @@ export function describeOrder(entity: Entity, state?: GameState): string {
   if (entity.owner === 0 && entity.ambush)
     return "Ambush armed · holding position and fire";
   // In a Smoke Screen (#630): it fights only what is in the smoke with it.
-  if (state && !isAirborne(entity) && !entity.tunnel && inSmoke(state, entity))
+  if (
+    state &&
+    hasWeapon(entity.kind) &&
+    !isAirborne(entity) &&
+    !entity.tunnel &&
+    inSmoke(state, entity)
+  )
     return "In smoke · cannot fire across its edge";
   if (entity.order.type === "enter-garrison")
     return "Approaching strongpoint · collapse kills occupants";
@@ -61,7 +67,8 @@ export function describeOrder(entity: Entity, state?: GameState): string {
     const done = Math.floor(((total - entity.construction) / total) * 100);
     return `Under construction · ${done}% · ${entity.kind === "tunnel-entrance" ? "protected from enemy attacks until both entrances finish" : "inactive until complete"}`;
   }
-  if (entity.repair) return "Repairing · health restores over time";
+  if (entity.repair)
+    return `Repairing · ${Math.max(1, Math.ceil(entity.repair.remaining / TICKS_PER_SECOND))}s remaining`;
   if (entity.kind === "repair-depot") {
     // The enemy's view never carries the vehicle inside (#747).
     if (entity.owner !== 0) return "Enemy Repair Depot · repairs its vehicles";
