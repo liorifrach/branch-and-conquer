@@ -134,7 +134,7 @@ test("without a checkpoint the dialog says so, and a new match runs after return
   await page.evaluate(() => window.__BAC__!.crashNextFrame());
   const dialog = crashDialog(page);
   await expect(dialog).toContainText(
-    "No automatic checkpoint is available for this match.",
+    "No usable automatic checkpoint is available for this match.",
   );
   await dialog.getByRole("button", { name: "Return to main menu" }).click();
   await expect(page.locator("#start-screen")).toBeVisible();
@@ -142,5 +142,102 @@ test("without a checkpoint the dialog says so, and a new match runs after return
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 5);
   await expect(dialog).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+/** Writes recovery bytes directly, as a damaged or older entry would be. */
+async function storeRecovery(page: Page, text: string | null) {
+  await page.evaluate(
+    ({ key, value }) => {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    },
+    { key: KEY, value: text },
+  );
+}
+
+test("a damaged or incompatible stored checkpoint is never offered, and the dialog stays usable (#798 review)", async ({
+  page,
+}) => {
+  test.setTimeout(TWO_RESTART_BUDGET);
+  const errors = await openGame(page);
+  await startPaused(page);
+  await setView(page, { tickBy: 1200, paused: false });
+  await expect.poll(() => stored(page)).not.toBeNull();
+  const valid = JSON.parse((await stored(page))!) as {
+    match: string;
+    save: string;
+  };
+  const save = JSON.parse(valid.save) as Record<string, unknown>;
+  const damaged = [
+    "not json",
+    JSON.stringify({ match: valid.match, save: valid.save.slice(0, 200) }),
+    // Readable, but another save format.
+    JSON.stringify({
+      ...valid,
+      save: JSON.stringify({ ...save, format: 999 }),
+    }),
+  ];
+  // The crash halts automatic saving, so the bytes written next stay put.
+  await page.evaluate(() => window.__BAC__!.crashNextFrame());
+  const dialog = crashDialog(page);
+  await expect(dialog).toBeVisible();
+  await page.getByRole("button", { name: "Return to main menu" }).click();
+  await expect(page.locator("#start-screen")).toBeVisible();
+
+  for (const text of damaged) {
+    // No earlier checkpoint, so the new match isn't held by the
+    // "Replace recovery checkpoint?" question.
+    await storeRecovery(page, null);
+    await page.getByRole("button", { name: "Start skirmish" }).click();
+    await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 0);
+    // Recovery may claim the session first; damage the bytes after that.
+    await page.waitForTimeout(400);
+    await storeRecovery(page, text);
+    await page.evaluate(() => window.__BAC__!.crashNextFrame());
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText(
+      "No usable automatic checkpoint is available for this match.",
+    );
+    await expect(
+      dialog.getByRole("button", { name: "Load last checkpoint" }),
+    ).toBeHidden();
+    await expect(
+      dialog.getByRole("button", { name: "Return to main menu" }),
+    ).toBeFocused();
+    await expect(
+      dialog.getByRole("button", { name: "Download diagnostics" }),
+    ).toBeEnabled();
+    // Showing the dialog changed nothing in storage.
+    expect(await stored(page)).toBe(text);
+    await dialog.getByRole("button", { name: "Return to main menu" }).click();
+    await expect(page.locator("#start-screen")).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});
+
+test("if loading the offered checkpoint fails, the dialog explains and stays usable (#798 review)", async ({
+  page,
+}) => {
+  test.setTimeout(TWO_RESTART_BUDGET);
+  const errors = await openGame(page);
+  await startPaused(page);
+  await setView(page, { tickBy: 1200, paused: false });
+  await expect.poll(() => stored(page)).not.toBeNull();
+  await page.evaluate(() => window.__BAC__!.crashNextFrame());
+  const dialog = crashDialog(page);
+  const recover = dialog.getByRole("button", { name: "Load last checkpoint" });
+  await expect(recover).toBeVisible();
+
+  // The entry is damaged after the dialog offered it.
+  await storeRecovery(page, "not json");
+  await recover.click();
+  await expect(dialog).toContainText("Return to the main menu instead.");
+  await expect(dialog).toBeVisible();
+  await expect(recover).toBeEnabled();
+  const menu = dialog.getByRole("button", { name: "Return to main menu" });
+  await expect(menu).toBeEnabled();
+  await menu.click();
+  await expect(page.locator("#start-screen")).toBeVisible();
   expect(errors).toEqual([]);
 });

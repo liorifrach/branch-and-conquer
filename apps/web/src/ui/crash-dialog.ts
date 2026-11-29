@@ -62,7 +62,7 @@ export function bindCrashDialog({
     $("crash-checkpoint").textContent = checkpoint
       ? `Last automatic checkpoint: ${checkpoint}.`
       : checkpointApplies()
-        ? "No automatic checkpoint is available for this match."
+        ? "No usable automatic checkpoint is available for this match."
         : "";
     $("crash-message").textContent = `${report.name}: ${report.message}`;
     $<HTMLAnchorElement>("crash-report").href = bugReportUrl(report);

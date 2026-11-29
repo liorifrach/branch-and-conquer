@@ -274,6 +274,19 @@ export class RecoveryCheckpoint {
   }
 }
 
+/**
+ * The match a stored checkpoint would restore, or null when it would not
+ * load: missing, damaged, truncated or from another save format. Runs the
+ * same checks as `recover`, read-only: nothing is written or removed (#798
+ * review), so a damaged entry is never offered as a way back.
+ */
+export function recoverableCheckpoint(text: string | null): GameState | null {
+  const entry = recoveryEntry(text);
+  if (!entry) return null;
+  const result = parseSavedGame(entry.save);
+  return result.ok ? result.state : null;
+}
+
 /** Read-only adapter for existing summary/validation helpers. */
 export function recoverySaveStore(text: string | null): SaveStore {
   return {

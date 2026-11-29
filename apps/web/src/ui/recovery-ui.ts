@@ -7,6 +7,7 @@ import {
   RECOVERY_KEY,
   RecoveryCheckpoint,
   acquireRecovery,
+  recoverableCheckpoint,
   recoverySaveStore,
 } from "../recovery/checkpoint";
 import { crashGuard } from "../crash/crash-guard";
@@ -47,7 +48,10 @@ function summary(text: string | null): string {
 export interface RecoveryControls {
   /** Loads the checkpoint; resolves to null on success, else the reason. */
   recover(): Promise<string | null>;
-  /** A short description of the stored checkpoint, or null if none. */
+  /**
+   * A short description of the stored checkpoint when it would load, or
+   * null when there is none or it is damaged.
+   */
   summary(): string | null;
 }
 
@@ -209,7 +213,9 @@ export function bindRecovery(battle: BattleScene): RecoveryControls {
     summary: () => {
       try {
         const text = checkpoint.read();
-        return text === null ? null : summary(text);
+        // Only a checkpoint that would load; a damaged one has no summary
+        // here, so the crash dialog never offers it (#798 review).
+        return recoverableCheckpoint(text) ? summary(text) : null;
       } catch {
         return null;
       }

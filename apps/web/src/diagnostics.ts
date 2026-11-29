@@ -33,7 +33,7 @@ export function diagnosticReport(state: GameState, error?: CrashReport) {
   });
 }
 
-/** Without the snapshot, for a crash that left state which cannot be copied. */
+/** Without the snapshot, for a crash that left state which cannot be copied or written. */
 function crashOnlyReport(state: GameState, error: CrashReport) {
   return {
     formatVersion: 1,
@@ -43,22 +43,39 @@ function crashOnlyReport(state: GameState, error: CrashReport) {
     error,
     state: null,
     recentCommands,
-    note: "The game snapshot could not be copied. Error details and up to 200 accepted commands are included.",
+    note: "The game snapshot could not be copied or written. Error details and up to 200 accepted commands are included.",
   };
+}
+
+/**
+ * The diagnostics file's text. After a crash the state may be impossible to
+ * copy or to serialize (for example a cycle left by a half-finished tick:
+ * `structuredClone` keeps it, `JSON.stringify` throws), so both steps are
+ * guarded and the error report is kept without the snapshot (#798 review).
+ */
+export function diagnosticsText(state: GameState, error?: CrashReport): string {
+  try {
+    return JSON.stringify(diagnosticReport(state, error), null, 2);
+  } catch (failure) {
+    if (!error) throw failure;
+  }
+  try {
+    return JSON.stringify(crashOnlyReport(state, error), null, 2);
+  } catch {
+    // Even the command history could not be written: keep the error itself.
+    return JSON.stringify(
+      { formatVersion: 1, build: BUILD_INFO, error, state: null },
+      null,
+      2,
+    );
+  }
 }
 
 export function downloadDiagnostics(
   state: GameState,
   error?: CrashReport,
 ): void {
-  let report: object;
-  try {
-    report = diagnosticReport(state, error);
-  } catch (failure) {
-    if (!error) throw failure;
-    report = crashOnlyReport(state, error);
-  }
-  const blob = new Blob([JSON.stringify(report, null, 2)], {
+  const blob = new Blob([diagnosticsText(state, error)], {
     type: "application/json",
   });
   const url = URL.createObjectURL(blob);

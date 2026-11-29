@@ -4,13 +4,21 @@ import {
   RECOVERY_INTERVAL,
   RECOVERY_KEY,
   RecoveryCheckpoint,
+  recoverableCheckpoint,
 } from "../../apps/web/src/recovery/checkpoint";
 import type { SaveStore } from "../../apps/web/src/saved-game";
 import {
   CrashGuard,
   ignoredError,
   installGlobalCrashHandlers,
+  type CrashReport,
 } from "../../apps/web/src/crash/crash-guard";
+import { diagnosticsText } from "../../apps/web/src/diagnostics";
+
+vi.mock("../../apps/web/src/build-info", () => ({
+  BUILD_INFO: { version: "0.0.0", revision: "test" },
+  REPOSITORY_URL: "https://example.test/repo",
+}));
 
 const AT = new Date("2026-11-29T12:00:00Z");
 
@@ -195,4 +203,65 @@ test("a crash during a pending begin never claims the session for the broken sta
   state.tick = RECOVERY_INTERVAL;
   recovery.update(state, true);
   expect(f.slots.has(RECOVERY_KEY)).toBe(false);
+});
+
+const CRASH: CrashReport = {
+  name: "TypeError",
+  message: "first failure",
+  stack: "TypeError: first failure\n    at tick",
+  where: "match loop",
+  tick: 1234,
+  at: AT.toISOString(),
+};
+
+test("diagnostics stay downloadable when the crashed state cannot be serialized (#798 review)", () => {
+  const state = createGame(3);
+  // A half-updated state can hold a cycle: structuredClone keeps it, and
+  // JSON.stringify then throws.
+  (state as unknown as { loop: unknown }).loop = state;
+  const report = JSON.parse(diagnosticsText(state, CRASH));
+  expect(report.formatVersion).toBe(1);
+  expect(report.error).toEqual(CRASH);
+  expect(report.state).toBeNull();
+  expect(report.tick).toBe(state.tick);
+
+  // A sound state still carries its snapshot.
+  const sound = JSON.parse(diagnosticsText(createGame(3), CRASH));
+  expect(sound.state.tick).toBe(0);
+  expect(sound.error).toEqual(CRASH);
+});
+
+test("without a crash, a broken state is still reported as an error", () => {
+  const state = createGame(3);
+  (state as unknown as { loop: unknown }).loop = state;
+  expect(() => diagnosticsText(state)).toThrow();
+});
+
+test("only a stored checkpoint that would load counts as recoverable (#798 review)", async () => {
+  const { f, recovery, saved: valid } = await checkpointed();
+  expect(f.slots.get(RECOVERY_KEY)).toBe(valid);
+  expect(recoverableCheckpoint(valid)?.tick).toBe(RECOVERY_INTERVAL);
+
+  const entry = JSON.parse(valid) as { match: string; save: string };
+  const save = JSON.parse(entry.save) as Record<string, unknown>;
+  for (const damaged of [
+    null,
+    "",
+    "not json",
+    "{}",
+    JSON.stringify({ match: "m", save: 42 }),
+    JSON.stringify({ match: "m", save: "not json" }),
+    // Another save format: readable JSON, but not this version's.
+    JSON.stringify({
+      ...entry,
+      save: JSON.stringify({ ...save, format: 999 }),
+    }),
+    // Truncated save text.
+    JSON.stringify({
+      ...entry,
+      save: entry.save.slice(0, entry.save.length / 2),
+    }),
+  ])
+    expect(recoverableCheckpoint(damaged)).toBeNull();
+  recovery.leave();
 });
