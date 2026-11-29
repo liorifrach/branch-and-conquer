@@ -177,7 +177,7 @@ test("A: selling a stopped, loaded Harvester shows the lost cargo and refunds ex
     "Confirm sell Harvester",
   );
   await expect(page.locator("#message")).toHaveText(
-    `Sell Harvester for 110 credits, losing ${cargo} crystals? Click Sell again to confirm; Escape keeps them.`,
+    `Sell Harvester, losing ${cargo} crystals? Click Sell again to confirm at the refund on the button; Escape keeps them.`,
   );
   expect((await state(page)).entities.some((e) => e.id === 2)).toBe(true);
   await sell.click();
@@ -455,6 +455,89 @@ test("G: one held Enter arms a group sale but never confirms it (#796 review)", 
   await expect(page.locator("#sell-label")).toHaveText("Confirm sell 3 units");
   await page.waitForTimeout(300);
   await page.keyboard.up("Enter");
+  expect(
+    (await state(page)).entities.filter((e) => [3, 4, 5].includes(e.id)),
+  ).toHaveLength(3);
+});
+
+test("H: a group sale under fire stays ready and sells at the live refund (#796 review)", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const sell = page.locator("#sell");
+  const label = page.locator("#sell-label");
+  await page.getByRole("button", { name: /Select combat units/ }).click();
+  await expect(label).toHaveText("Sell 3 units");
+  await expect(page.locator("#sell-refund")).toHaveText("◆ 135");
+  await sell.click();
+  await expect(label).toHaveText("Confirm sell 3 units");
+  const status = (await page.locator("#message").textContent())!;
+
+  // Light, steady fire: the button keeps asking for the confirm, with the
+  // current refund, on every frame, and nothing is announced again.
+  const frames = await page.evaluate(async () => {
+    const path = "/src/game/session.ts";
+    const { view } = await import(/* @vite-ignore */ path);
+    const seen: { label: string; refund: number; armed: boolean }[] = [];
+    for (let i = 0; i < 6; i++) {
+      view.state.entities.find((e: { id: number }) => e.id === 3).health -= 8;
+      window.__BAC__!.advance(1);
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+      const button = document.querySelector("#sell")!;
+      seen.push({
+        label: document.querySelector("#sell-label")!.textContent!,
+        refund: Number(
+          document.querySelector("#sell-refund")!.textContent!.slice(2),
+        ),
+        armed: button.classList.contains("armed"),
+      });
+    }
+    return seen;
+  });
+  expect(new Set(frames.map((f) => f.label))).toEqual(
+    new Set(["Confirm sell 3 units"]),
+  );
+  expect(frames.every((f) => f.armed)).toBe(true);
+  expect(frames.at(-1)!.refund).toBeLessThan(frames[0]!.refund);
+  expect(frames[0]!.refund).toBeLessThan(135);
+  await expect(page.locator("#message")).toHaveText(status);
+
+  const before = await state(page);
+  await sell.click();
+  await expect
+    .poll(async () =>
+      (await state(page)).entities.some((e) => [3, 4, 5].includes(e.id)),
+    )
+    .toBe(false);
+  const after = await state(page);
+  const net = (s: typeof after) => s.players[0].credits - s.players[0].gathered;
+  expect(net(after) - net(before)).toBe(frames.at(-1)!.refund);
+  await expect(page.locator("#message")).toHaveText(
+    `Sold 3 units for ${frames.at(-1)!.refund} credits.`,
+  );
+});
+
+test("I: an armed sale drops after five seconds and when paused (#796 review)", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const sell = page.locator("#sell");
+  const label = page.locator("#sell-label");
+  await page.getByRole("button", { name: /Select combat units/ }).click();
+  await sell.click();
+  await expect(label).toHaveText("Confirm sell 3 units");
+  await page.evaluate(() => window.__BAC__!.advance(101));
+  await expect(label).toHaveText("Sell 3 units");
+  await sell.click();
+  await expect(label).toHaveText("Confirm sell 3 units");
+  await page.keyboard.press("Space");
+  await expect(page.locator("#paused-banner")).toBeVisible();
+  await expect(label).toHaveText("Sell 3 units");
+  await page.keyboard.press("Space");
+  await expect(page.locator("#paused-banner")).toBeHidden();
+  await expect(label).toHaveText("Sell 3 units");
   expect(
     (await state(page)).entities.filter((e) => [3, 4, 5].includes(e.id)),
   ).toHaveLength(3);

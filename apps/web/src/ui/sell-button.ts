@@ -20,7 +20,8 @@ const confirmation = new SellConfirmation();
 /** True from an Escape that disarmed until that key is released. */
 let swallowingEscape = false;
 
-const ARMED_HINT = "Click Sell again to confirm; Escape keeps them.";
+const ARMED_HINT =
+  "Click Sell again to confirm at the refund on the button; Escape keeps them.";
 
 function disarmSell(): void {
   if (!confirmation.isArmed) return;
@@ -47,8 +48,9 @@ export function bindSellButton(): void {
     if (decision === "ignore") return;
     if (decision === "arm") {
       button.classList.add("armed");
-      // The status line is a live region: the sale is announced once here.
-      view.message = `Sell ${sellNoun(view.state, summary.ids)} for ${summary.refund} credits${summary.cargoLost > 0 ? `, losing ${summary.cargoLost} crystals` : ""}? ${ARMED_HINT}`;
+      // The status line is a live region: the sale is announced once here,
+      // without the refund, which can fall with every hit. The button shows it.
+      view.message = `Sell ${sellNoun(view.state, summary.ids)}${summary.cargoLost > 0 ? `, losing ${summary.cargoLost} crystals` : ""}? ${ARMED_HINT}`;
       return;
     }
     button.classList.remove("armed");
@@ -123,7 +125,7 @@ export function updateSellButton(selected: Entity[]): void {
   const sellable = summary.ids.length > 0;
   button.disabled = !active || !sellable;
   const text = sellButtonText(view.state, summary);
-  // Only while a click would confirm exactly what the button shows.
+  // Only while a click would confirm the sale the button shows.
   const armed = confirmation.confirms(summary, view.state.tick, view.selected);
   button.classList.toggle("armed", armed);
   $("sell-label").textContent = armed

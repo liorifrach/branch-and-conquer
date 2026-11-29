@@ -66,7 +66,7 @@ describe("arming and confirming a sale (#776)", () => {
     expect(confirm.click(sale([4, 5, 6]), 106, [4, 5, 6])).toBe("sell");
   });
 
-  it("re-arms when a unit died or damage changed the refund", () => {
+  it("re-arms when a unit died, but sells the same units at a lower refund", () => {
     const died = new SellConfirmation();
     died.click(sale([4, 5]), 100, [4, 5]);
     // One left is a cheap sale, but it is not the sale that was shown.
@@ -74,7 +74,7 @@ describe("arming and confirming a sale (#776)", () => {
     expect(died.click(sale([4]), 106, [4, 5])).toBe("sell");
     const damaged = new SellConfirmation();
     damaged.click(sale([4, 5], 90), 100, [4, 5]);
-    expect(damaged.click(sale([4, 5], 70), 105, [4, 5])).toBe("arm");
+    expect(damaged.click(sale([4, 5], 70), 105, [4, 5])).toBe("sell");
   });
 
   it("re-arms when the lost cargo changed", () => {
@@ -174,5 +174,63 @@ describe("an altered armed sale never inherits the first click (#796 review)", (
     expect(confirm.expire(101, [4, 6], true)).toBe(true);
     confirm.click(sale([4, 5]), 100, [4, 5]);
     expect(confirm.expire(101, [], true)).toBe(true);
+  });
+});
+
+describe("the same sale under fire (#796 review by noaSalton)", () => {
+  const armed = (refund = 135, cargoLost = 0) => {
+    const confirm = new SellConfirmation();
+    expect(
+      confirm.click(sale([3, 4, 5], refund, cargoLost), 100, [3, 4, 5]),
+    ).toBe("arm");
+    return confirm;
+  };
+
+  it("stays ready through steady damage and sells", () => {
+    const confirm = armed();
+    for (let i = 1; i <= 10; i++) {
+      expect(confirm.expire(100 + i, [3, 4, 5], true)).toBe(false);
+      expect(
+        confirm.confirms(sale([3, 4, 5], 135 - i), 100 + i, [3, 4, 5]),
+      ).toBe(true);
+    }
+    expect(confirm.click(sale([3, 4, 5], 124), 111, [3, 4, 5])).toBe("sell");
+  });
+
+  it("stays ready when healing stays at or below the refund first shown", () => {
+    const confirm = armed();
+    expect(confirm.confirms(sale([3, 4, 5], 120), 101, [3, 4, 5])).toBe(true);
+    expect(confirm.confirms(sale([3, 4, 5], 135), 102, [3, 4, 5])).toBe(true);
+  });
+
+  it("asks again when the refund rose above the one first shown", () => {
+    expect(armed().click(sale([3, 4, 5], 136), 101, [3, 4, 5])).toBe("arm");
+  });
+
+  it("still asks again for other units, selection or cargo at a lower refund", () => {
+    expect(armed().click(sale([3, 4], 90), 101, [3, 4, 5])).toBe("arm");
+    expect(armed().click(sale([3, 4, 6], 90), 101, [3, 4, 5])).toBe("arm");
+    expect(armed().click(sale([3, 4, 5], 90), 101, [3, 4, 5, 6])).toBe("arm");
+    expect(armed(135, 30).click(sale([3, 4, 5], 90, 20), 101, [3, 4, 5])).toBe(
+      "arm",
+    );
+    expect(armed(135, 30).click(sale([3, 4, 5], 90, 40), 101, [3, 4, 5])).toBe(
+      "arm",
+    );
+  });
+
+  it("asks again when another selected unit became sellable, even for less", () => {
+    const confirm = new SellConfirmation();
+    confirm.click(sale([3, 4], 90), 100, [3, 4, 5]);
+    expect(confirm.click(sale([3, 4, 5], 80), 101, [3, 4, 5])).toBe("arm");
+  });
+
+  it("still never sells on a repeated click or after the window", () => {
+    expect(armed().click(sale([3, 4, 5], 90), 101, [3, 4, 5], true)).toBe(
+      "ignore",
+    );
+    expect(
+      armed().click(sale([3, 4, 5], 90), 101 + SELL_CONFIRM_TICKS, [3, 4, 5]),
+    ).toBe("arm");
   });
 });

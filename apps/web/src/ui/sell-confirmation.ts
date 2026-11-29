@@ -20,6 +20,7 @@ export const SELL_CONFIRM_TICKS = 5 * TICKS_PER_SECOND;
 interface ArmedSale {
   /** Sorted, so the same entities in another order are the same sale. */
   readonly ids: readonly number[];
+  /** The most this sale may pay: the refund shown when it was armed. */
   readonly refund: number;
   readonly cargoLost: number;
   /** The selection the sale was shown for. */
@@ -67,7 +68,7 @@ export class SellConfirmation {
       return "sell";
     }
     // Not armed yet, or the sale changed since it was shown (another
-    // selection, a unit died, damage changed the refund): show the new sale
+    // selection, a unit died, the refund rose): show the new sale
     // and ask again, even if the new one is cheap. The first click was for a
     // different sale, so it gives this one no permission (#796 review).
     this.armed = {
@@ -108,7 +109,13 @@ export class SellConfirmation {
     return tick >= armed.tick && tick - armed.tick <= SELL_CONFIRM_TICKS;
   }
 
-  /** Whether a click now would confirm exactly the sale that was shown. */
+  /**
+   * Whether a click now would confirm the sale that was shown: the same
+   * entities, selection and lost cargo, for no more than the refund first
+   * shown. Damage lowers the refund all the time under fire, and that is still
+   * the same sale (#796 review); the button shows the live refund, which is
+   * what the player gets. A higher refund asks again.
+   */
   confirms(
     summary: SellSummary,
     tick: number,
@@ -120,7 +127,7 @@ export class SellConfirmation {
     return (
       selectionKey(armed.selected) === selectionKey(selection) &&
       this.inWindow(armed, tick) &&
-      armed.refund === summary.refund &&
+      summary.refund <= armed.refund &&
       armed.cargoLost === summary.cargoLost &&
       armed.ids.length === ids.length &&
       armed.ids.every((id, i) => id === ids[i])
