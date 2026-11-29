@@ -20,15 +20,18 @@ import {
   UNIT_KINDS,
   QUEUE_LIMIT,
   isHarvester,
+  producerSupports,
 } from "@bac/content";
 import { drawPortrait } from "../art/portraits";
 import { view } from "../game/session";
+import { productionBatchSize } from "../input/production";
 import { $ } from "./dom";
 import { updateProductionDetail } from "./production-detail";
 import { NOT_ENOUGH_CREDITS, shortfallText } from "./credit-shortfall";
 import { crystalIncome } from "../game/crystal-income";
 import { productionQueueStatuses } from "./production-queue-eta";
 import { productionGroupOf } from "./production-groups";
+import { activateProductionTab } from "./command-tabs";
 function createQueueRow(id: number) {
   const element = document.createElement("div");
   element.className = "queue-item";
@@ -56,16 +59,26 @@ export class ProductionPanel {
 
   /**
    * `hq` is the building that trains units now: the headquarters, or the
-   * Port that is selected. A port lists only ships, the headquarters
-   * everything else.
+   * Port that is selected. Naval Ports also list their local Harvesters.
    */
   update(state: GameState, hq: Entity | undefined): void {
     const atPort = hq?.kind === "port";
+    const islandEconomy = atPort && state.mode === "naval";
+    const grid = $("production-grid");
+    const previousProducer = grid.dataset.producer;
+    grid.dataset.producer = islandEconomy
+      ? "naval-port"
+      : atPort
+        ? "port"
+        : "headquarters";
     for (const section of document.querySelectorAll<HTMLElement>(
       ".production-group",
     ))
       section.hidden =
-        (section.dataset.group === "ships") !== atPort ||
+        (atPort
+          ? section.dataset.group !== "ships" &&
+            !(islandEconomy && section.dataset.group === "support")
+          : section.dataset.group === "ships") ||
         (state.mode === "naval" &&
           ![
             "ships",
@@ -75,9 +88,26 @@ export class ProductionPanel {
             "abilities",
             "upgrades",
           ].includes(section.dataset.group ?? ""));
+    if (islandEconomy && previousProducer !== "naval-port")
+      activateProductionTab(
+        grid,
+        $<HTMLButtonElement>("production-group-toggle-ships"),
+      );
+    else if (!atPort && previousProducer === "naval-port")
+      activateProductionTab(
+        grid,
+        $<HTMLButtonElement>("production-group-toggle-infantry"),
+      );
     $("production-title").textContent = atPort
       ? "Port production"
       : "Base production";
+    const batch = productionBatchSize();
+    const batch1 = $<HTMLButtonElement>("batch-1");
+    const batch5 = $<HTMLButtonElement>("batch-5");
+    batch1.classList.toggle("active", batch === 1);
+    batch1.setAttribute("aria-pressed", String(batch === 1));
+    batch5.classList.toggle("active", batch === 5);
+    batch5.setAttribute("aria-pressed", String(batch === 5));
     const reasons: Record<string, string> = {};
     const shortfalls: Record<string, string> = {};
     const credits = availableCredits(state, 0);
@@ -101,7 +131,9 @@ export class ProductionPanel {
             ? ""
             : validation.reason;
       const button = $<HTMLButtonElement>(`produce-${kind}`);
-      button.hidden = !availableInMode(kind, state.mode);
+      button.hidden =
+        !availableInMode(kind, state.mode) ||
+        (atPort && !producerSupports(kind, "port", state.mode));
       button.disabled = !!reason;
       button.classList.toggle("no-credits", reason === "Not enough credits.");
       const duration = productionDuration(state, hq, kind) / TICKS_PER_SECOND;
@@ -118,7 +150,7 @@ export class ProductionPanel {
       const timing = `${duration} sec training`;
       button.title =
         reason ||
-        `Produce ${DEFINITIONS[kind].name}${priced} · ${timing} · ${stats}`;
+        `Produce ${DEFINITIONS[kind].name}${priced} · ${timing} · ${stats} · Shift+click: ×5`;
       button.setAttribute(
         "aria-description",
         reason
@@ -127,7 +159,12 @@ export class ProductionPanel {
       );
       // The detail line speaks only for the tiles shown: ships at a port,
       // everything else at the headquarters (#347).
-      if (!button.hidden && (productionGroupOf(kind) === "ships") === atPort) {
+      if (
+        !button.hidden &&
+        (atPort
+          ? producerSupports(kind, "port", state.mode)
+          : productionGroupOf(kind) !== "ships")
+      ) {
         reasons[kind] = reason;
         if (reason === NOT_ENOUGH_CREDITS)
           shortfalls[kind] = shortfallText(price - credits, crystalIncome.rate);

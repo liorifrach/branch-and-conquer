@@ -1,10 +1,17 @@
-import { DEFINITIONS, tileCenter } from "@bac/content";
+import {
+  DEFINITIONS,
+  domainOf,
+  tileCenter,
+  transportAvailableInMode,
+} from "@bac/content";
 import type { Entity, GameState, Point } from "@bac/shared";
 import { isGroundUnit, tileOf } from "../buildings/occupancy";
 import { distance } from "../geometry";
 import { setOrder } from "../orders";
 import { walkable } from "../pathfinding";
 import { ARRIVAL_DISTANCE, move } from "./movement";
+import { approachNavalTransport, navalLandingSlots } from "./naval-passengers";
+import { releasePin } from "./pin";
 
 /** Only a Sentinel boards a Troop Transport (#392). */
 export function canBoard(entity: Entity): boolean {
@@ -32,6 +39,7 @@ export function transportOf(
       e.owner === owner &&
       e.health > 0 &&
       !e.tunnel &&
+      transportAvailableInMode(e.kind, state.mode) &&
       seatsOf(e) > 0,
   );
 }
@@ -54,13 +62,19 @@ export function approachTransport(state: GameState, unit: Entity): void {
     DEFINITIONS[unit.kind].radius +
     DEFINITIONS[transport.kind].radius +
     ARRIVAL_DISTANCE;
-  if (distance(unit, transport) <= reach) {
+  const naval = domainOf(transport.kind) === "water";
+  const ready = naval
+    ? approachNavalTransport(state, unit, transport)
+    : distance(unit, transport) <= reach;
+  if (ready) {
     setOrder(unit, { type: "idle" });
+    releasePin(state, unit);
+    delete unit.burn;
     (transport.passengers ??= []).push(unit);
     state.entities = state.entities.filter((e) => e !== unit);
     return;
   }
-  move(state, unit, transport);
+  if (!naval) move(state, unit, transport);
 }
 
 /** Tiles around a transport, nearest ring first, in a fixed order. */
@@ -72,6 +86,7 @@ function pointFree(state: GameState, point: Point, unit: Entity): boolean {
       other.id !== unit.id &&
       other.health > 0 &&
       isGroundUnit(other) &&
+      domainOf(other.kind) === domainOf(unit.kind) &&
       distance(other, point) <
         DEFINITIONS[other.kind].radius +
           DEFINITIONS[unit.kind].radius +
@@ -81,6 +96,8 @@ function pointFree(state: GameState, point: Point, unit: Entity): boolean {
 
 /** Walkable tile centers around the transport, nearest ring first, in a fixed order. */
 function unloadSlots(state: GameState, transport: Entity): Point[] {
+  if (domainOf(transport.kind) === "water")
+    return navalLandingSlots(state, transport);
   const { tileX, tileY } = tileOf(transport);
   const slots: Point[] = [];
   for (let ring = 1; ring <= UNLOAD_RINGS; ring++)
@@ -127,6 +144,7 @@ export function unloadPassengers(
 export function canUnload(state: GameState, transport: Entity): boolean {
   const first = transport.passengers?.[0];
   return (
+    transportAvailableInMode(transport.kind, state.mode) &&
     !!first &&
     unloadSlots(state, transport).some((point) =>
       pointFree(state, point, first),
@@ -159,6 +177,7 @@ export function restoreTransports(state: GameState): void {
     const aboard = entity.passengers;
     if (
       !Array.isArray(aboard) ||
+      !transportAvailableInMode(entity.kind, state.mode) ||
       aboard.length < 1 ||
       aboard.length > seatsOf(entity)
     )

@@ -1,4 +1,11 @@
-import { availableInMode } from "@bac/content";
+import { ambushCheck } from "../systems/ambush";
+import { availableInMode, SCATTERED_AIRSTRIKE_COST } from "@bac/content";
+import {
+  validateGarrisonEntry,
+  validateGarrisonExit,
+} from "../garrisons/entry";
+import { validateGarrisonAttack } from "../garrisons/combat";
+import { countGarrisonOccupants } from "../garrisons/state";
 import { orderTargetCheck } from "../target-rules";
 import {
   TILE,
@@ -15,19 +22,28 @@ import {
   isDroneTarget,
   isHarvester,
   isUnitKind,
-  producerKindOf,
+  canMove,
+  producerSupports,
 } from "@bac/content";
-import { validateRally } from "./rally";
+import { validateClearRally, validateRally } from "./rally";
 import { isProducer, queuedUnits } from "./producers";
+import { hasScout, SCOUT_LIMIT_REASON } from "./scout-production";
 import { availableCredits } from "./available-credits";
 import { productionPrice } from "../production-price";
 import { validateMine } from "../systems/mines";
 import { validateTrench, validateFillTrench } from "../systems/trenches";
-import { airstrikeAvailability, validStrikeTile } from "../systems/airstrikes";
+import {
+  airstrikeAvailability,
+  validScatteredTargets,
+  validStrikeTile,
+} from "../systems/airstrikes";
 import { baseBlastAvailability } from "../systems/base-blast";
 import { droneAvailability, droneTargetExplored } from "../systems/drones";
 import { reconAvailability, validRoute } from "../systems/recon";
-import { escortTarget } from "../entities";
+import { canHoldPosition, escortTarget } from "../entities";
+import { LABORATORY_COMMANDS } from "../laboratory";
+import { validateCapture } from "../systems/engineering";
+import { validateSmokeScreen } from "../systems/smoke";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
@@ -44,6 +60,7 @@ import { sameBattlefield } from "../layers";
 import { protectedTunnel } from "../tunnels/protection";
 import { validatePatrol } from "./patrol";
 import { validateReturnCargo } from "./return-cargo";
+import { validateStorm } from "../systems/storms";
 import { validateRearm } from "./rearm";
 import { validateBoard, validateUnload } from "./transport";
 import { countTransportPassengers } from "../systems/passengers";
@@ -67,11 +84,16 @@ export function validateCommand(
   const fields: Record<string, string[]> = {
     "build-tunnel": ["start", "end"],
     "enter-tunnel": ["entityIds", "entranceId"],
+    "set-ambush": ["entityIds", "center"],
+    "cancel-ambush": ["entityIds"],
     produce: ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
     "dig-trench": ["sentinelId", "tileX", "tileY"],
     "fill-trench": ["sentinelId", "tileX", "tileY"],
+    "scattered-airstrike": ["headquartersId", "targets"],
     airstrike: ["headquartersId", "tileX", "tileY"],
+    "smoke-screen": ["headquartersId", "tileX", "tileY"],
+    "storm-strike": ["beaconId", "tileX", "tileY"],
     "launch-drone": ["headquartersId", "tileX", "tileY"],
     "launch-recon": ["headquartersId", "route"],
     research: ["headquartersId", "upgrade"],
@@ -81,9 +103,10 @@ export function validateCommand(
     build: ["buildingKind", "tileX", "tileY"],
     "cancel-build": ["buildingId"],
     repair: ["buildingId"],
-    "set-rally": ["headquartersId", "destination"],
-    move: ["entityIds", "destination", "queued"],
-    "attack-move": ["entityIds", "destination", "queued"],
+    "set-rally": ["headquartersId", "destination", "category"],
+    "clear-rally": ["headquartersId", "category"],
+    move: ["entityIds", "destination", "lineEnd", "queued"],
+    "attack-move": ["entityIds", "destination", "lineEnd", "queued"],
     patrol: ["entityIds", "destination"],
     attack: ["entityIds", "targetId"],
     escort: ["entityIds", "targetId"],
@@ -91,9 +114,14 @@ export function validateCommand(
     "clear-obstacle": ["entityIds", "tileX", "tileY"],
     "return-cargo": ["harvesterId"],
     board: ["entityIds", "transportId"],
+    "enter-garrison": ["entityIds", "garrisonId"],
+    capture: ["entityIds", "buildingId"],
+    "attack-garrison": ["entityIds", "garrisonId"],
+    "exit-garrison": ["garrisonId"],
     unload: ["entityIds"],
     rearm: ["entityIds"],
     stop: ["entityIds"],
+    "hold-position": ["entityIds"],
     sell: ["entityIds"],
     "upgrade-unit": ["upgrade", "entityIds"],
     camouflage: ["entityIds"],
@@ -125,15 +153,63 @@ export function validateCommand(
     return { ok: false, reason: "Invalid player or command tick." };
   if (state.commands.length >= 512)
     return { ok: false, reason: "Command queue is full." };
+  if (
+    state.mode === "laboratory" &&
+    !LABORATORY_COMMANDS.has(c.type as GameCommand["type"])
+  )
+    return {
+      ok: false,
+      reason: "The combat laboratory only takes movement and attack orders.",
+    };
+  if (c.type === "capture")
+    return validateCapture(state, c.playerId, c.entityIds, c.buildingId);
+  if (c.type === "enter-garrison")
+    return validateGarrisonEntry(state, c.playerId, c.entityIds, c.garrisonId);
+  if (c.type === "attack-garrison")
+    return validateGarrisonAttack(state, c.playerId, c.entityIds, c.garrisonId);
+  if (c.type === "exit-garrison")
+    return validateGarrisonExit(state, c.playerId, c.garrisonId);
+  if (c.type === "set-ambush" || c.type === "cancel-ambush")
+    return ambushCheck(
+      state,
+      c.playerId,
+      c.entityIds,
+      c.type === "set-ambush" ? c.center : undefined,
+      c.type === "cancel-ambush",
+    );
   if (c.type === "build-tunnel")
     return tunnelQuote(state, c.playerId, c.start, c.end);
   if (c.type === "enter-tunnel")
     return validateTunnelEntry(state, c.playerId, c.entityIds, c.entranceId);
+  if (c.type === "scattered-airstrike") {
+    if (!validScatteredTargets(state, c.targets))
+      return {
+        ok: false,
+        reason: "Choose three distinct tiles within a 7×7 area.",
+      };
+    return airstrikeAvailability(
+      state,
+      c.playerId,
+      c.headquartersId,
+      true,
+      SCATTERED_AIRSTRIKE_COST,
+    );
+  }
+  if (c.type === "smoke-screen")
+    return validateSmokeScreen(
+      state,
+      c.playerId,
+      c.headquartersId,
+      c.tileX,
+      c.tileY,
+    );
   if (c.type === "airstrike") {
     if (!validStrikeTile(state, c.tileX, c.tileY))
       return { ok: false, reason: "Choose a tile inside the battlefield." };
     return airstrikeAvailability(state, c.playerId, c.headquartersId);
   }
+  if (c.type === "storm-strike")
+    return validateStorm(state, c.playerId, c.beaconId, c.tileX, c.tileY);
   if (c.type === "launch-recon") {
     if (!validRoute(state, c.route))
       return {
@@ -163,6 +239,7 @@ export function validateCommand(
   if (c.type === "base-blast")
     return baseBlastAvailability(state, c.playerId, c.headquartersId);
   if (c.type === "set-rally") return validateRally(state, c);
+  if (c.type === "clear-rally") return validateClearRally(state, c);
   if (c.type === "build")
     return placementCheck(state, c.playerId, c.buildingKind, c.tileX, c.tileY);
   if (c.type === "cancel-build")
@@ -233,7 +310,7 @@ export function validateCommand(
         ok: false,
         reason: "This unit is unavailable in Naval Warfare.",
       };
-    if (producerKindOf(c.kind) !== hq.kind)
+    if (!producerSupports(c.kind, hq.kind, state.mode))
       return {
         ok: false,
         reason:
@@ -244,6 +321,12 @@ export function validateCommand(
     const pending = state.commands.filter(
       (cmd) => cmd.type === "produce" && cmd.playerId === c.playerId,
     );
+    if (
+      c.kind === "scout" &&
+      (hasScout(state, c.playerId) ||
+        pending.some((cmd) => cmd.type === "produce" && cmd.kind === "scout"))
+    )
+      return { ok: false, reason: SCOUT_LIMIT_REASON };
     const pendingHere = pending.filter(
       (cmd) => cmd.type === "produce" && cmd.headquartersId === hq.id,
     );
@@ -262,6 +345,7 @@ export function validateCommand(
       state.entities.filter((e) => e.owner === c.playerId && isUnit(e)).length +
         countCableCarPassengers(state, c.playerId) +
         countTransportPassengers(state, c.playerId) +
+        countGarrisonOccupants(state, c.playerId) +
         queuedUnits(state, c.playerId) +
         pending.length >=
       POPULATION_LIMIT
@@ -277,6 +361,7 @@ export function validateCommand(
       "escort",
       "harvest",
       "stop",
+      "hold-position",
       "patrol",
     ].includes(c.type as string)
   )
@@ -291,12 +376,17 @@ export function validateCommand(
   const units = c.entityIds.map((id) =>
     state.entities.find((e) => e.id === id),
   );
-  if (units.some((e) => !e || e.owner !== c.playerId || !isUnit(e)))
+  if (units.some((e) => !e || e.owner !== c.playerId || !canMove(e.kind)))
     return { ok: false, reason: "Orders require your own units." };
   if (units.some((e) => e?.tunnel))
     return {
       ok: false,
       reason: "Underground units automatically continue to the opposite exit.",
+    };
+  if (c.type === "hold-position" && !units.some((e) => e && canHoldPosition(e)))
+    return {
+      ok: false,
+      reason: "Select combat units (excluding UAVs) to hold position.",
     };
   if (
     c.type === "escort" &&
@@ -330,6 +420,22 @@ export function validateCommand(
       p.y >= state.map.height * TILE
     )
       return { ok: false, reason: "Destination is outside the battlefield." };
+    if (c.type !== "patrol" && c.lineEnd !== undefined) {
+      const end = c.lineEnd as Point | undefined;
+      if (
+        !end ||
+        !Number.isSafeInteger(end.x) ||
+        !Number.isSafeInteger(end.y) ||
+        end.x < 0 ||
+        end.y < 0 ||
+        end.x >= state.map.width * TILE ||
+        end.y >= state.map.height * TILE
+      )
+        return {
+          ok: false,
+          reason: "Line deployment endpoint is outside the battlefield.",
+        };
+    }
     if (c.type === "patrol") return validatePatrol(state, units, p);
   }
   if (c.type === "attack") {
