@@ -27,14 +27,26 @@ let swallowingEscape = false;
 
 const button = () => $<HTMLButtonElement>("restart-match");
 const nukeButton = () => $<HTMLButtonElement>("restart-nuke");
+const restartCluster = () => $<HTMLElement>("pause-restart-cluster");
 
-function skirmishRestart(): boolean {
+/**
+ * Optional dramatic restart (nuke, etc.) for real skirmish only (#754). Tutorial
+ * uses skirmish simulation state but `view.practice`, like save eligibility.
+ */
+export function dramaticSkirmishRestartEligible(): boolean {
+  if (view.practice) return false;
   return (view.state.mode ?? "skirmish") === "skirmish";
+}
+
+function focusWithinRestartCluster(target: EventTarget | null): boolean {
+  return target instanceof Node && restartCluster().contains(target);
 }
 
 export function syncRestartNukeButton(): void {
   nukeButton().hidden =
-    !stillArmed() || !skirmishRestart() || isRestartEffectPending();
+    !stillArmed() ||
+    !dramaticSkirmishRestartEligible() ||
+    isRestartEffectPending();
 }
 
 function arm(): void {
@@ -74,6 +86,15 @@ function stillArmed(): boolean {
   );
 }
 
+function bindRestartClusterFocusOut(disarm: () => void): void {
+  for (const control of [button(), nukeButton()]) {
+    control.addEventListener("focusout", (event) => {
+      if (focusWithinRestartCluster(event.relatedTarget)) return;
+      disarm();
+    });
+  }
+}
+
 export function bindRestartConfirmation(restart: () => void): void {
   const control = button();
   control.addEventListener("click", (event) => {
@@ -100,18 +121,11 @@ export function bindRestartConfirmation(restart: () => void): void {
     disarmRestart();
     if (view.started && view.state.outcome === "playing") view.paused = false;
   });
-  const pauseRestartCluster = (target: EventTarget | null): boolean =>
-    target instanceof Node &&
-    (control.contains(target) || nukeButton().contains(target));
-
-  control.addEventListener("focusout", (event) => {
-    if (pauseRestartCluster(event.relatedTarget)) return;
-    disarmRestart();
-  });
+  bindRestartClusterFocusOut(disarmRestart);
   document.addEventListener(
     "pointerdown",
     (event) => {
-      if (pauseRestartCluster(event.target)) return;
+      if (focusWithinRestartCluster(event.target)) return;
       disarmRestart();
     },
     true,
@@ -150,8 +164,18 @@ export function bindRestartNuke(onNuke: () => void): void {
   const control = nukeButton();
   control.addEventListener("click", (event) => {
     if (event.detail > 1) return;
-    if (!stillArmed() || !skirmishRestart() || isRestartEffectPending()) return;
+    if (
+      !stillArmed() ||
+      !dramaticSkirmishRestartEligible() ||
+      isRestartEffectPending()
+    )
+      return;
     disarmRestart();
     onNuke();
+  });
+  control.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.repeat) {
+      event.preventDefault();
+    }
   });
 }

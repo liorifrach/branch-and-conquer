@@ -89,18 +89,21 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
-/* Second row under Restart skirmish; same column width as the 3-col grid above. */
+/* Tab order: Confirm restart, then optional nuke, before Save and leave (#754). */
+.pause-restart-cluster {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
 .pause-restart-followup {
   display: none;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
 }
 .pause-restart-followup:has(#restart-nuke:not([hidden])) {
-  display: grid;
-  margin-top: 10px;
+  display: block;
 }
 .pause-restart-followup .pause-restart-nuke {
-  grid-column: 1;
+  width: 100%;
 }
 .pause-card {
   min-height: 48px;

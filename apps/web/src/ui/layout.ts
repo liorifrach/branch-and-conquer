@@ -80,27 +80,29 @@ export function mountLayout(root: HTMLElement): void {
           <button id="pause-settings" class="pause-card" type="button">Settings</button>
           <button id="pause-almanac" class="pause-card" type="button">Almanac</button>
           ${fullscreenButton("pause-fullscreen", "pause-card")}
-          <button
-            id="restart-match"
-            class="pause-card pause-restart"
-            type="button"
-            title="Discard this match and start again (requires confirmation)"
-          >
-            Restart skirmish
-          </button>
+          <div id="pause-restart-cluster" class="pause-restart-cluster">
+            <button
+              id="restart-match"
+              class="pause-card pause-restart"
+              type="button"
+              title="Discard this match and start again (requires confirmation)"
+            >
+              Restart skirmish
+            </button>
+            <div class="pause-restart-followup" aria-live="polite">
+              <button
+                id="restart-nuke"
+                class="pause-card pause-restart-nuke"
+                type="button"
+                hidden
+                title="Nuclear restart (one click while restart is armed; skirmish only)"
+              >
+                Restart Nuke
+              </button>
+            </div>
+          </div>
           <button id="pause-save" class="pause-card" type="button" title="Save this match and return to the main menu">Save and leave</button>
           <button id="pause-menu" class="pause-card" type="button">Main menu</button>
-        </div>
-        <div class="pause-restart-followup" aria-live="polite">
-          <button
-            id="restart-nuke"
-            class="pause-card pause-restart-nuke"
-            type="button"
-            hidden
-            title="Nuclear restart (one click while restart is armed; skirmish only)"
-          >
-            Restart Nuke
-          </button>
         </div>
         <span id="restart-note" class="restart-note" role="status" aria-live="polite"></span>
       </section>

@@ -356,3 +356,33 @@ test("armed Restart Nuke shows the falling sprite during the effect", async ({
   await expectRestarted(page);
   expect(errors).toEqual([]);
 });
+
+test("Tab from armed Confirm restart reaches Restart Nuke without disarming", async ({
+  page,
+}) => {
+  test.setTimeout(KEYBOARD_TEST_BUDGET + 8000);
+  const errors = await startMatch(page);
+  await pauseFromButton(page);
+  await restart(page).click();
+  await expectArmed(page);
+  await expect(nuke(page)).toBeVisible();
+  await restart(page).focus();
+  await page.keyboard.press("Tab");
+  await expect(nuke(page)).toBeFocused();
+  await expectArmed(page);
+  await nuke(page).press("Enter");
+  await expectRestarted(page);
+  expect(errors).toEqual([]);
+});
+
+test("armed tutorial pause does not offer Restart Nuke", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Learn to play" }).click();
+  await page.keyboard.press("Space");
+  await expect(banner(page)).toBeVisible();
+  await restart(page).click();
+  await expectArmed(page);
+  await expect(nuke(page)).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expectDisarmed(page);
+});
