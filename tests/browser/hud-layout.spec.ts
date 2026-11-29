@@ -472,8 +472,9 @@ test("selected infantry and vehicle titles and health fit at 1440×900", async (
     "/@fs/" +
     resolve("packages/simulation/src/entities.ts").replaceAll("\\", "/");
   const ids = await page.evaluate(async (path) => {
+    const session = "/src/game/session.ts";
     const { view }: { view: typeof GameView } = await import(
-      /* @vite-ignore */ "/src/game/session.ts"
+      /* @vite-ignore */ session
     );
     const { spawnEntity }: { spawnEntity: typeof SpawnEntity } = await import(
       /* @vite-ignore */ path
