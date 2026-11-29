@@ -9,6 +9,7 @@ import { extractorClaim } from "../systems/extraction";
 import { BUILD_COOLDOWN_TICKS, DEFINITIONS, tileCenter } from "@bac/content";
 import { spawnEntity } from "../entities";
 import { redirectBlockedDestinations } from "./blocked-destinations";
+import { evictFromFootprint } from "./footprint-eviction";
 import { isBuilding } from "./occupancy";
 import { footprintTiles, placementCheck } from "./placement";
 import { cancelTunnel, tunnelForEntrance } from "../tunnels/construction";
@@ -54,10 +55,13 @@ export function placeBuilding(state: GameState, command: BuildCommand): void {
         !footprint.some(({ x, y }) => mine.tileX === x && mine.tileY === y),
     );
   }
-  redirectBlockedDestinations(
-    state,
-    footprint.map(({ x, y }) => ({ tileX: x, tileY: y })),
-  );
+  const footprintTileList = footprint.map(({ x, y }) => ({
+    tileX: x,
+    tileY: y,
+  }));
+  // A remote site may have been placed over a unit the builder couldn't see.
+  evictFromFootprint(state, footprintTileList);
+  redirectBlockedDestinations(state, footprintTileList);
   // Units whose planned route crosses the new footprint plan a new route.
   const blocked = new Set(footprint.map(({ x, y }) => y * state.map.width + x));
   for (const entity of state.entities)
