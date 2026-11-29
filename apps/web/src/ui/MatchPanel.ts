@@ -29,7 +29,7 @@ import { updateIdleHarvestersButton } from "./idle-harvesters-button";
 import { idleCombatUnits } from "../input/idle-combat-units";
 import { selectArmyShortcutAllowed } from "../input/action-shortcuts";
 import { disarmRestart } from "./restart-confirmation";
-import { restartBannerSuppressed } from "./restart-flash";
+import { restartBannerSuppressed } from "./restart-effects";
 import { updateSurvivalHud } from "./survival";
 import { settleSavedGame } from "./saved-game-ui";
 export class MatchPanel {
