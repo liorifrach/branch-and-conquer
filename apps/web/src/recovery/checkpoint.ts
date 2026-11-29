@@ -206,6 +206,22 @@ export class RecoveryCheckpoint {
     }
   }
 
+  /**
+   * Stops automatic saving after a crash (#793). The live state may have been
+   * left half-updated by the failed tick, so it is never written; and unlike
+   * `leave`, the stored checkpoint is never removed, even if that state no
+   * longer says "playing". The last good checkpoint stays for recovery.
+   */
+  halt(): void {
+    this.generation++;
+    try {
+      this.release?.();
+    } finally {
+      this.release = null;
+      this.state = null;
+    }
+  }
+
   /** Import under ownership, validate before changing any live session. */
   async recover(): Promise<LoadResult> {
     this.leave();
