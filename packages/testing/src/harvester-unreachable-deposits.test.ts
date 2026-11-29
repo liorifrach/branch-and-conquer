@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HARVEST_AMOUNT, HARVEST_TICKS } from "@bac/content";
+import { HARVEST_AMOUNT, HARVEST_TICKS, tileCenter } from "@bac/content";
 import {
   createGame,
   restore,
@@ -12,6 +12,19 @@ import type { GameState, PlayerId } from "@bac/shared";
 
 function advance(state: GameState, ticks: number) {
   for (let tick = 0; tick < ticks; tick++) step(state);
+}
+
+/** Neutral open ground isolates static reachability from the authored maps. */
+function openFieldScenario(owner: PlayerId) {
+  const state = createGame(42);
+  state.entities = state.entities.filter(
+    (entity) => entity.kind === "headquarters",
+  );
+  state.map.terrain.fill(0);
+  state.map.elevation!.fill(0);
+  state.map.deposits = [];
+  const harvester = spawnEntity(state, "harvester", owner, tileCenter(28, 10));
+  return { state, harvester };
 }
 
 function collectLastLocalCrystals(
@@ -48,6 +61,81 @@ function collectLastLocalCrystals(
 }
 
 describe("partial cargo when remaining deposits are unreachable (#729)", () => {
+  it.each([0, 1] as const)(
+    "skips a nearer disconnected field in favour of a reachable one for player %i",
+    (owner) => {
+      const { state, harvester } = openFieldScenario(owner);
+      const near = { id: 1, ...tileCenter(32, 10), amount: 1000 };
+      const far = { id: 2, ...tileCenter(28, 18), amount: 1000 };
+      state.map.deposits = [near, far];
+      // A closed ring blocks every approach to the nearer field, while the
+      // farther field remains reachable through open ground.
+      for (let y = 9; y <= 11; y++)
+        for (let x = 31; x <= 33; x++)
+          if (x !== 32 || y !== 10)
+            state.map.terrain[y * state.map.width + x] = 1;
+      step(state);
+      expect(harvester.order.type).toBe("harvest");
+      if (harvester.order.type !== "harvest")
+        throw new Error("Expected harvest order");
+      expect(harvester.order.depositId).toBe(far.id);
+      for (let tick = 0; tick < 600 && harvester.cargo === 0; tick++)
+        step(state);
+      expect(harvester.cargo).toBeGreaterThan(0);
+      expect(far.amount).toBeLessThan(1000);
+      expect(near.amount).toBe(1000);
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "keeps player %i's harvest target through temporary traffic and resumes afterward",
+    (owner) => {
+      const { state, harvester } = openFieldScenario(owner);
+      const field = { id: 1, ...tileCenter(28, 18), amount: 1000 };
+      state.map.deposits = [field];
+      // A partial load makes an accidental fallback to delivery observable.
+      harvester.cargo = 40;
+      harvester.cargoValue = 40;
+      harvester.order = { type: "harvest", depositId: field.id };
+      const enemy = owner === 0 ? 1 : 0;
+      const blockers = [-500, 0, 500].map((dx) => {
+        const unit = spawnEntity(state, "harvester", enemy, {
+          x: harvester.x + dx,
+          y: harvester.y + 1000,
+        });
+        unit.order = { type: "idle" };
+        return unit;
+      });
+      let encounteredTraffic = false;
+      for (let tick = 0; tick < 30; tick++) {
+        step(state);
+        encounteredTraffic ||= harvester.movement!.blockedTicks > 0;
+        expect(harvester.order.type).toBe("harvest");
+        if (harvester.order.type !== "harvest")
+          throw new Error("Expected harvest order");
+        expect(harvester.order.depositId).toBe(field.id);
+        expect(harvester.order.delivery).toBeUndefined();
+      }
+      expect(encounteredTraffic).toBe(true);
+      expect(harvester.cargo).toBe(40);
+      // Move the blocking vehicles aside, leaving the same terrain and target.
+      for (const [index, blocker] of blockers.entries())
+        expect(
+          submitCommand(state, {
+            type: "move",
+            playerId: enemy,
+            tick: state.tick,
+            entityIds: [blocker.id],
+            destination: tileCenter(38 + index, 10),
+          }),
+        ).toEqual({ ok: true });
+      for (let tick = 0; tick < 600 && harvester.cargo === 40; tick++)
+        step(state);
+      expect(harvester.cargo).toBeGreaterThan(40);
+      expect(field.amount).toBeLessThan(1000);
+    },
+  );
+
   it.each([0, 1] as const)(
     "returns player %i's last local crystals even when the other island has resources",
     (owner) => {
