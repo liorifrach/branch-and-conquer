@@ -377,3 +377,27 @@ The shell is the only external damage recipient. Grenades, capped secondary weap
 The opponent's focused `garrisons.ts` policy uses its observation and ordinary validated commands: it may commit up to three nearby Sentinels while retaining a surface force, keeps their approach orders, evacuates a shell at one-third health and directs at most two nearby Tanks against an observed hostile shell. Capacity and shell health remain trial balance values; the feature diagnostics cover both desktop sizes and simulation interactions.
 
 The web renderer uses an original baked military pillbox with three fixed-anchor frames: intact, damaged at half shell health, and collapsed. The ruin is drawn under units and is traversable. The selection portrait uses the same artwork. `tools/render-studio/bake-strongpoint.mjs` rebuilds the sheet from procedural geometry with the same camera and lighting as the terrain props; no Three.js code enters the game runtime.
+
+## Repair Depot (#747)
+
+The Repair Depot is a 1-tile building, built from the headquarters on connected territory, that ground vehicles drive into to be repaired. `enter-repair-depot` (`simulation/src/commands/repair-depot.ts`) accepts the player's own damaged Tanks, Attack Jeeps, Artillery, Flak Trucks, Harvesters, Bulldozers and empty Troop Transports (`canEnterRepairDepot`: the `vehicle` target class on the ground domain) and their own finished depot. Each vehicle walks to the depot's edge with `moveIntoArea`, like an Engineer's capture approach. The first to arrive leaves `state.entities` and becomes the depot's `repairBay`, keeping its id, owner and health, as a transport passenger does. Others wait beside it, keeping their order, and take their turn in entity order.
+
+`resolveRepairDepots` (`simulation/src/systems/repair-depot.ts`), run right after `resolveRepairs`, restores `REPAIR_DEPOT.percent` of the vehicle's maximum health on ticks divisible by `REPAIR_DEPOT.intervalTicks`, for free. A whole vehicle drives out to the first free tile of the Troop Transport's unload ring, or stays inside until one clears. The rhythm comes from the tick count, so snapshots carry no extra repair state.
+
+The vehicle inside:
+
+- **Dies with the depot.** A destroyed depot loses it, and it counts as lost with no public event.
+- **Blocks a sale.** The depot cannot be sold until the vehicle drives out.
+- **Gets out before a capture.** `transferBuilding` lets it out, still its owner's, before the depot changes hands. With no free tile around the depot, it is lost.
+- **Counts against the unit limit.**
+- **Is hidden from the enemy.** `observe` strips the `repairBay` from the enemy's view, so only the owner sees the progress bar and the description.
+- **Is checked on restore.** `restoreRepairBays` accepts only one idle vehicle that could have entered, of the depot's owner, with a unique id.
+
+The computer opponent (`computer-ai/src/repair-depot.ts`) uses the same commands at every difficulty.
+
+- **Building:** it builds one depot 3 to 7 tiles from its headquarters, on the side away from the enemy, once it fields two vehicles besides Harvesters.
+- **Sending vehicles:** it sends a vehicle below half health there only between fights:
+  - the vehicle has not been hit for 5 seconds,
+  - no enemy fighter is within 8 tiles,
+  - and `findHomeThreat` reports no threat to its base.
+- **Order:** the most damaged go first, at most two in or on their way.
