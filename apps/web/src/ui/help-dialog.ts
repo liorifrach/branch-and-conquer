@@ -17,6 +17,7 @@ import {
   DEFINITIONS,
   GARRISON,
   REFINERY_RADIUS_TILES,
+  REPAIR_STATIONS,
   DRONE_CENTER_DAMAGE,
   DRONE_EDGE_DAMAGE,
   DRONE_MAX_STOCK,
@@ -51,6 +52,7 @@ const PORT = DEFINITIONS.port;
 const GUNBOAT = DEFINITIONS.gunboat;
 const JET_SKI = DEFINITIONS["jet-ski"];
 const WARSHIP = DEFINITIONS.warship;
+const PORT_REPAIR = REPAIR_STATIONS.port!;
 const EFFICIENCY = UPGRADES["production-efficiency"];
 const seconds = (ticks: number) => ticks / TICKS_PER_SECOND;
 
@@ -89,6 +91,8 @@ export function helpDialog(): string {
       <dt>Headquarters → Build Iron Dome</dt><dd>Build on your territory connected to your headquarters. It costs ${DOME.cost} credits and takes ${DOME.buildTicks / TICKS_PER_SECOND} seconds to build. It can only shoot the air, but one shot destroys an Attack Helicopter, and it shoots down the plane of an enemy strike within ${DOME.weapon!.range / TILE} tiles, so the plane releases no more missiles (any already falling still land). Enemy planes arrive from the enemy's side, so place it toward that approach: it only protects what lies behind it. It also shoots down enemy strike and recon drones in range. It reloads in ${DOME.weapon!.cooldown / TICKS_PER_SECOND} seconds, shared by all of these targets, and cannot hurt ground units.</dd>
       <dt>Headquarters → Build Port</dt><dd>Click open ground that touches water, in your territory connected to your headquarters and on ground you have explored. It costs ${PORT.cost} credits and takes ${PORT.buildTicks / TICKS_PER_SECOND} seconds to build. The status line says how many water tiles its ships can reach: a ship cannot leave its lake or canal.</dd>
         <dt>Port → Fleet</dt><dd>Select a finished Port to train Gunboats for ${GUNBOAT.cost} credits each, ${GUNBOAT.buildTicks / TICKS_PER_SECOND} seconds. A Gunboat shoots ground units, buildings, other ships and helicopters within its range. Its cannon deals ${GUNBOAT.airDamagePercent}% of its damage to air targets; keep Gunboats together to protect them from helicopter raids. In Naval Warfare, you can also train a fast Sentinel Jet Ski (${JET_SKI.cost} credits) or a heavy, long-range Warship (${WARSHIP.cost} credits), both of which fire only at surface targets. All three sail only on water and under bridges while ground units cross over them. An order to a point on land sends the ship to the nearest water. The Jet Ski's rider is part of the unit and cannot disembark.</dd>
+      <dt>Port → Ship repair</dt><dd>A finished Port repairs your damaged ships within ${PORT_REPAIR.radius / TILE} tiles for free: each regains ${(PORT_REPAIR.percent * TICKS_PER_SECOND) / PORT_REPAIR.intervalTicks}% of its maximum health per second, so a badly damaged ship is whole again in about ${Math.ceil(100 / PORT_REPAIR.percent) * seconds(PORT_REPAIR.intervalTicks)} seconds. Sail it home and keep it beside the Port. Repair continues under fire, does not stack with a Medic's healing, and repairs the opponent's ships at its own Ports in the same way.</dd>
+      <dt>Naval landings and island income</dt><dd>In Naval Warfare, select up to four Sentinels and right click your Gunboat to board at a shore. Sail to an island or the enemy coast, select the boat and press Unload. Passengers cannot fight aboard; a sinking boat may lose them. Landed Sentinels secure ground through the usual territory rules. Build a Port on your explored, owned coast, including an island separated from headquarters. Select its Support tab to train Harvesters onto land. They collect the green crystal deposits and deliver to your completed local Port for credits. Both sides can compete for the central island's deposits.</dd>
       <dt>Headquarters: Build Defensive Wall</dt><dd>Place one passive segment per build order. Adjacent segments can protect an approach while leaving a way around. Walls block ground units and can be attacked and destroyed. Aircraft fly over them.</dd>
       <dt>Building → Repair</dt><dd>Select a damaged building to repair it. The price is proportional to the damage (a full repair costs half the building's price); health returns over 10 seconds while it keeps fighting, and the same building can be repaired again 30 seconds after a repair starts. Headquarters cannot be repaired.</dd>
       <dt>Tank Cannon / Siege Shells</dt><dd>Select a Tank or an Artillery to buy its damage upgrade for that unit only. The unit keeps fighting while it installs, then deals more damage per shot and shows a gold ring, a chevron badge and a faint gold tint. Bought per unit. An order for several units applies to all of them or none: if one is lost before the order is carried out, nothing is charged. The upgrade price is never refunded, whether the unit is lost or sold; selling returns only the value of the unit itself.</dd>
@@ -116,6 +120,7 @@ export function helpDialog(): string {
       <dt>Production queue → Cancel</dt><dd>Refunds the part of the price that is not built yet. A finished unit that is still waiting for a free exit refunds its full price, since you never received it.</dd>
       <dt>G</dt><dd>Select all combat units</dd>
       <dt>Right click ground</dt><dd>Move selected units</dd>
+      <dt>Right drag / L (Deploy Line)</dt><dd>Spread selected units evenly along a line with live terrain-aware preview; combines with E (attack-move) and Shift (queue). Left-click or Escape cancels mid-drag.</dd>
       <dt>Shift + right click ground</dt><dd>Queue additional movement or attack-move waypoints</dd>
       <dt>Right click enemy</dt><dd>Attack with selected combat units</dd>
       <dt>Right click a friendly Harvester</dt><dd>Escort it with selected combat units along its route</dd>

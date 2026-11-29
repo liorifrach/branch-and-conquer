@@ -20,6 +20,7 @@ import { separateFlyers } from "./systems/flight";
 import { resolveDrones } from "./systems/drones";
 import { resolveRecons } from "./systems/recon";
 import { resolveRepairs } from "./buildings/repair";
+import { resolveRepairStations } from "./systems/repair-stations";
 import { maintainTunnels, updateTunnelUnit } from "./tunnels/transit";
 import { maintainPontoons } from "./systems/pontoons";
 import { resolveSupplyDrops } from "./systems/supply-drops";
@@ -81,6 +82,8 @@ export function step(
   separateFlyers(state);
   fireGarrisons(state, observer);
   resolveRepairs(state);
+  // Ports repair nearby friendly ships after this tick's fire (#743).
+  resolveRepairStations(state);
   resolveMines(state, observer);
   resolveAirstrikes(state, observer);
   resolveStorms(state, observer);

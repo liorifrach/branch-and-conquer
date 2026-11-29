@@ -7,6 +7,7 @@ import {
 import { TARGET_RULES } from "./targets";
 import { SPLASH } from "./splash";
 import { TERRITORY, validateTerritory } from "./territory";
+import { REPAIR_STATIONS, validateRepairStations } from "./repair-stations";
 import { createBattlefield } from "./maps/verdant-divide";
 import { BATTLEFIELDS } from "./maps";
 import {
@@ -18,6 +19,7 @@ validateDefinitions(DEFINITIONS);
 validateTargetRules(DEFINITIONS, TARGET_RULES);
 validateSplash(DEFINITIONS, SPLASH);
 validateTerritory(TERRITORY);
+validateRepairStations(DEFINITIONS, REPAIR_STATIONS);
 for (const [id, sites] of Object.entries(SUPPLY_SITES)) {
   const map = BATTLEFIELDS[id as keyof typeof BATTLEFIELDS].create();
   validateSupplySites(map, sites.region, sites.headquarters);
@@ -80,6 +82,7 @@ export * from "./recon";
 export * from "./buildings";
 export * from "./healing";
 export * from "./pontoons";
+export * from "./repair-stations";
 export * from "./tunnels";
 export * from "./targets";
 export * from "./rally-categories";

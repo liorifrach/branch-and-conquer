@@ -153,8 +153,8 @@ export interface UnitDefinition {
   reachesHighAltitude?: boolean;
   /**
    * Carries other units (#392): up to `capacity` Sentinels aboard, loaded and
-   * unloaded by explicit commands. Only a unit with the transport behavior
-   * may set it.
+   * unloaded by explicit commands. Ground transports and surface combat
+   * carriers may set it; mode eligibility is enforced at the boundary.
    */
   transport?: { capacity: number };
   /**
@@ -403,7 +403,7 @@ export interface Entity extends Point {
   /** Present only on a UAV (#589). */
   uav?: UavState;
   /**
-   * The Sentinels aboard a Troop Transport (#392), in boarding order. They
+   * The Sentinels aboard a carrier, in boarding order. They
    * are not in `state.entities` while aboard: they keep their stable id,
    * owner and health, and cannot be ordered or targeted until unloaded.
    * Present only on a transport, once it has carried someone.
