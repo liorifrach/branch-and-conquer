@@ -8,6 +8,20 @@
   font-size: 12px;
   color: #d0dfb8;
 }
+.recovery-actions {
+  display: flex;
+  gap: 6px;
+}
+#recovery-banner .secondary-button {
+  padding: 6px 10px;
+}
+#recovery-summary {
+  display: block;
+  margin-top: 4px;
+}
+#recovery-note:empty {
+  display: none;
+}
 .difficulty-choice {
   background: transparent;
   border: 1px solid #a7bc8155;
