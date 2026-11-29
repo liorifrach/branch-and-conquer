@@ -1,0 +1,166 @@
+import type { Entity, GameCommand, GameState, PlayerId } from "@bac/shared";
+import { TILE, type Point } from "@bac/shared";
+import { DEFINITIONS, hasWeapon, isHarvester } from "@bac/content";
+import { canEnterRepairDepot, distance, placementCheck } from "@bac/simulation";
+import { findHomeThreat } from "./raids";
+
+/** It builds one only after this tick: the opening is for the army. */
+export const REPAIR_DEPOT_FROM_TICK = 3000;
+/** It looks for a site only this often, since each check costs a flood fill. */
+const EVERY_TICKS = 100;
+/** Credits it keeps beyond the depot's price, for reinforcements. */
+const RESERVE = 200;
+/** Sites it tries, farthest from the enemy first. */
+const CANDIDATES = 40;
+/** Vehicles other than Harvesters it fields before a depot is worth it. */
+const MIN_VEHICLES = 2;
+/** A vehicle below this share of its health is worth repairing. */
+export const DEPOT_HEALTH_SHARE = 0.5;
+/** A vehicle hit within this many ticks is still fighting (5 seconds). */
+export const DEPOT_CALM_TICKS = 100;
+/** A vehicle with an enemy fighter this close is still fighting (8 tiles). */
+export const DEPOT_DANGER_RADIUS = 8 * TILE;
+/** At most this many vehicles in or on their way to the depot. */
+const DEPOT_SLOTS = 2;
+
+/**
+ * The opponent's Repair Depot (#747): at most one, once it fields at least
+ * two vehicles besides Harvesters, after the opening, with credits to spare
+ * and nothing else under construction this tick. It looks every 100 ticks
+ * for a site on its own ground 3 to 7 tiles from its headquarters, farthest
+ * from the enemy first, so the depot and the vehicle inside are safer, and
+ * takes the first one the player's own placement rules accept.
+ */
+export function planRepairDepot(
+  seen: Readonly<GameState>,
+  playerId: PlayerId,
+  hq: Entity,
+  enemy: Point,
+  credits: number,
+  building: boolean,
+): GameCommand[] {
+  const own = seen.entities.filter((e) => e.owner === playerId);
+  if (
+    building ||
+    seen.tick < REPAIR_DEPOT_FROM_TICK ||
+    seen.tick % EVERY_TICKS !== 0 ||
+    credits < DEFINITIONS["repair-depot"].cost + RESERVE ||
+    own.some((e) => e.kind === "repair-depot") ||
+    own.filter((e) => canEnterRepairDepot(e) && !isHarvester(e.kind)).length <
+      MIN_VEHICLES
+  )
+    return [];
+  const hx = Math.floor(hq.x / TILE),
+    hy = Math.floor(hq.y / TILE);
+  const ex = Math.floor(enemy.x / TILE),
+    ey = Math.floor(enemy.y / TILE);
+  const sites: { x: number; y: number; away: number }[] = [];
+  for (let dy = -7; dy <= 7; dy++)
+    for (let dx = -7; dx <= 7; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 3) continue;
+      const x = hx + dx,
+        y = hy + dy;
+      // Only its own ground can take a building (#365): a cheap filter
+      // before the full placement check.
+      if (
+        x < 0 ||
+        y < 0 ||
+        x >= seen.map.width ||
+        y >= seen.map.height ||
+        seen.territory?.owner[y * seen.map.width + x] !== playerId
+      )
+        continue;
+      sites.push({ x, y, away: (x - ex) ** 2 + (y - ey) ** 2 });
+    }
+  sites.sort((a, b) => b.away - a.away || a.y - b.y || a.x - b.x);
+  for (const { x, y } of sites.slice(0, CANDIDATES))
+    if (
+      placementCheck(seen, playerId, "repair-depot", x, y, {
+        includeQueued: true,
+      }).ok
+    )
+      return [
+        {
+          playerId,
+          tick: seen.tick,
+          type: "build",
+          buildingKind: "repair-depot",
+          tileX: x,
+          tileY: y,
+        },
+      ];
+  return [];
+}
+
+/**
+ * Sends the opponent's damaged vehicles to its finished Repair Depot (#747),
+ * but only between fights: a vehicle below half health goes when it has not
+ * been hit for 5 seconds, no enemy fighter it can see is within 8 tiles, and
+ * neither its headquarters nor a Harvester is under threat (then everyone
+ * stays to defend). The most damaged go first, keeping at most two in or on
+ * their way to the depot so the army stays in the field. Placed after its
+ * other plans, its order wins for the vehicles it picks this decision.
+ */
+export function planDepotVisits(
+  seen: Readonly<GameState>,
+  playerId: PlayerId,
+  hq: Entity,
+): GameCommand[] {
+  const depot = seen.entities
+    .filter(
+      (e) =>
+        e.owner === playerId &&
+        e.kind === "repair-depot" &&
+        e.health > 0 &&
+        e.construction === 0,
+    )
+    .sort((a, b) => a.id - b.id)[0];
+  if (!depot) return [];
+  const units = seen.entities.filter(
+    (e) => e.owner === playerId && e.health > 0,
+  );
+  if (
+    findHomeThreat(
+      seen,
+      playerId,
+      hq,
+      units.filter((e) => isHarvester(e.kind)),
+    )
+  )
+    return [];
+  const enemies = seen.entities.filter(
+    (e) => e.owner !== playerId && e.health > 0 && hasWeapon(e.kind),
+  );
+  const calm = (unit: Entity) =>
+    seen.tick - unit.lastAttackedTick > DEPOT_CALM_TICKS &&
+    !enemies.some((e) => distance(e, unit) <= DEPOT_DANGER_RADIUS);
+  const candidates = units
+    .filter(
+      (e) =>
+        canEnterRepairDepot(e) &&
+        e.health < e.maxHealth * DEPOT_HEALTH_SHARE &&
+        calm(e),
+    )
+    .sort(
+      (a, b) => a.health / a.maxHealth - b.health / b.maxHealth || a.id - b.id,
+    );
+  // A vehicle still on its way that is no longer a candidate (it was hit
+  // again) keeps its place until another plan sends it elsewhere.
+  const onTheirWay = units.filter(
+    (e) =>
+      e.order.type === "enter-repair-depot" &&
+      !candidates.some((c) => c.id === e.id),
+  ).length;
+  const slots = DEPOT_SLOTS - (depot.repairBay ? 1 : 0) - onTheirWay;
+  const chosen = candidates.slice(0, Math.max(0, slots));
+  if (!chosen.length) return [];
+  return [
+    {
+      playerId,
+      tick: seen.tick,
+      type: "enter-repair-depot",
+      entityIds: chosen.map((e) => e.id),
+      depotId: depot.id,
+    },
+  ];
+}
