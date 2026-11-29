@@ -5,6 +5,7 @@ import { ironCurtainTicksLeft, observe, step } from "@bac/simulation";
 import { EventFeed } from "../../../apps/web/src/game/event-feed";
 import { describeOrder } from "../../../apps/web/src/ui/labels";
 import { ironCurtainStatus } from "../../../apps/web/src/ui/iron-curtain-status";
+import { ironCurtainTint } from "../../../apps/web/src/rendering/iron-curtain-tint";
 import {
   OWNERS,
   curtain,
@@ -64,5 +65,27 @@ describe("the Iron Curtain in the interface (#810)", () => {
     expect(feed.history().map((line) => line.text)).toEqual(
       expect.arrayContaining(["Iron Curtain cast", "Enemy Iron Curtain cast"]),
     );
+  });
+
+  it("paints protected units a red that pulses, or stays steady with reduced motion", () => {
+    const channels = (tint: number) => [
+      tint >> 16,
+      (tint >> 8) & 0xff,
+      tint & 0xff,
+    ];
+    const pulse = Array.from({ length: 40 }, (_, t) =>
+      ironCurtainTint(t, false),
+    );
+    expect(new Set(pulse).size).toBeGreaterThan(2);
+    for (const tint of pulse) {
+      const [red, green, blue] = channels(tint);
+      expect(red).toBe(0xff);
+      expect(green).toBeLessThan(0x60);
+      expect(blue).toBeLessThan(0x60);
+    }
+    const steady = Array.from({ length: 40 }, (_, t) =>
+      ironCurtainTint(t, true),
+    );
+    expect(new Set(steady).size).toBe(1);
   });
 });

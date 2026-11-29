@@ -11,11 +11,11 @@ import {
   drawnSmokeScreens,
   type DrawnSmokeScreen,
 } from "../rendering/smoke-screens";
+import { drawnIronCurtainAim } from "../rendering/iron-curtain";
 import {
-  drawnIronCurtainAim,
   drawnIronCurtains,
   type DrawnIronCurtain,
-} from "../rendering/iron-curtain";
+} from "../rendering/iron-curtain-tint";
 import { drawnSightPreview } from "../rendering/buildings";
 import { drawnExtractorClaim } from "../rendering/buildings";
 import { $ } from "../ui/dom";

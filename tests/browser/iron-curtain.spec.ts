@@ -9,7 +9,7 @@ import type {
 
 // The Iron Curtain (#810) through the real interface at both sizes: bought
 // from the headquarters, cast with a click on the player's Sentinels, which
-// then glow and take no damage from an enemy Turret beside them.
+// then turn red and take no damage from an enemy Turret beside them.
 
 const snapshot = (page: Page) =>
   page.evaluate(() => window.__BAC__!.snapshot().state);
@@ -24,7 +24,7 @@ const advance = (page: Page, ticks: number) =>
 const point = (page: Page, id: number) =>
   page.evaluate((i) => window.__BAC__!.screenPoint(i)!, id);
 
-test("casts an Iron Curtain from the headquarters and its units glow and take no damage", async ({
+test("casts an Iron Curtain from the headquarters and its units turn red and take no damage", async ({
   page,
 }) => {
   test.setTimeout(120_000);
