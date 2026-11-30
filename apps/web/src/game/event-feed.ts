@@ -31,7 +31,9 @@ export type FeedKind =
   | "building-lost"
   | "building-finished"
   | "building-captured"
+  | "credits-stolen"
   | "smoke-screen"
+  | "iron-curtain"
   | "unit-produced"
   | "under-attack"
   | "research"
@@ -76,10 +78,10 @@ function deliveryText(amount: number, count: number): string {
 /**
  * Keeps the player's event feed. It reads only the observation of player 0
  * (`observe(state, 0)`), once per simulation tick after the step, so an event
- * on ground the player has not explored never reaches it: observe has already
- * removed it, and the kind of an enemy that died is remembered only from
- * earlier observations. Browser presentation state; it never enters the game
- * state, commands or snapshots.
+ * on ground the player does not see at the time never reaches it (#358):
+ * observe has already removed it, and the kind of an enemy that died is
+ * remembered only from earlier observations. Browser presentation state; it
+ * never enters the game state, commands or snapshots.
  */
 export class EventFeed {
   private lines: FeedLine[] = [];
@@ -98,7 +100,18 @@ export class EventFeed {
       for (const e of state.events) {
         if (e.tick !== tick) continue;
         if (e.type === "destroyed")
-          this.destroyed(e.entityId, e.owner, e.from, tick);
+          this.destroyed(
+            e.entityId,
+            e.owner,
+            e.from,
+            tick,
+            state.events.some(
+              (c) =>
+                c.type === "crushed" &&
+                c.entityId === e.entityId &&
+                c.tick === tick,
+            ),
+          );
         else if (e.type === "produced" && e.owner === 0) {
           const unit = state.entities.find(
             (entity) => entity.id === e.entityId,
@@ -108,6 +121,14 @@ export class EventFeed {
           });
         } else if (e.type === "delivered" && e.owner === 0)
           this.delivered(e.amount ?? 0, e.from, tick);
+        // A Thief's theft (#830), told to both sides at the Refinery.
+        else if (e.type === "credits-stolen")
+          this.add("credits-stolen", tick, e.to, {
+            text:
+              e.owner === 0
+                ? `Thief stole ${e.amount} credits`
+                : `A Thief stole ${e.amount} credits from your Refinery`,
+          });
         else if (e.type === "crystal-pickup" && e.owner === 0)
           this.warnLowCrystal(state, e.to, tick);
       }
@@ -124,6 +145,20 @@ export class EventFeed {
                 screen.owner === 0
                   ? "Smoke Screen laid"
                   : "Enemy Smoke Screen laid",
+            },
+          );
+      // Likewise an Iron Curtain cast on the tick just stepped (#810).
+      for (const curtain of state.ironCurtains)
+        if (curtain.startTick === tick)
+          this.add(
+            "iron-curtain",
+            tick,
+            tileCenter(curtain.tileX, curtain.tileY),
+            {
+              text:
+                curtain.owner === 0
+                  ? "Iron Curtain cast"
+                  : "Enemy Iron Curtain cast",
             },
           );
       for (const entity of state.entities) {
@@ -192,7 +227,13 @@ export class EventFeed {
       });
   }
 
-  private destroyed(id: number, owner: 0 | 1, at: Point, tick: number): void {
+  private destroyed(
+    id: number,
+    owner: 0 | 1,
+    at: Point,
+    tick: number,
+    crushed = false,
+  ): void {
     const known = this.known.get(id);
     if (owner === 0) {
       if (known?.kind === "headquarters") return;
@@ -202,11 +243,11 @@ export class EventFeed {
         });
       else
         this.add("unit-lost", tick, at, {
-          text: `${name(known?.kind, "Unit")} lost`,
+          text: `${name(known?.kind, "Unit")} ${crushed ? "crushed by a Tank" : "lost"}`,
         });
     } else if (known?.kind !== "headquarters")
       this.add("enemy-destroyed", tick, at, {
-        text: `Enemy ${name(known?.kind, "unit")} destroyed`,
+        text: `Enemy ${name(known?.kind, "unit")} ${crushed ? "crushed by a Tank" : "destroyed"}`,
       });
   }
 

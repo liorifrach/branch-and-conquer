@@ -19,9 +19,13 @@ export interface Settings {
   edgeScroll: boolean;
   gameSpeed: GameSpeed;
   showControlHints: boolean;
+  /** Whether skirmishes show the "Next steps" checklist (#607). */
+  showNextSteps: boolean;
   teamMarkers: boolean;
   /** Whether the game draws attack range rings (#181). */
   showAttackRangeRings: boolean;
+  /** Touch controls on the battlefield; off keeps mouse and keyboard play unchanged. */
+  phoneMode: boolean;
 }
 
 export type VolumeSetting =
@@ -59,8 +63,10 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   edgeScroll: true,
   gameSpeed: "normal",
   showControlHints: true,
+  showNextSteps: true,
   teamMarkers: false,
   showAttackRangeRings: true,
+  phoneMode: false,
 };
 
 export const SETTINGS_KEY = "bac-settings";
@@ -101,11 +107,16 @@ export function parseSettings(
     typeof value.showControlHints === "boolean"
       ? value.showControlHints
       : DEFAULT_SETTINGS.showControlHints;
+  const showNextSteps =
+    typeof value.showNextSteps === "boolean"
+      ? value.showNextSteps
+      : DEFAULT_SETTINGS.showNextSteps;
   const teamMarkers = value.teamMarkers === true;
   const showAttackRangeRings =
     typeof value.showAttackRangeRings === "boolean"
       ? value.showAttackRangeRings
       : DEFAULT_SETTINGS.showAttackRangeRings;
+  const phoneMode = value.phoneMode === true;
   return {
     sound,
     volume: percent("volume"),
@@ -116,8 +127,10 @@ export function parseSettings(
     edgeScroll,
     gameSpeed,
     showControlHints,
+    showNextSteps,
     teamMarkers,
     showAttackRangeRings,
+    phoneMode,
   };
 }
 

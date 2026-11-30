@@ -18,6 +18,9 @@ import {
  */
 
 const restart = (page: Page) => page.locator("#restart-match");
+const nuke = (page: Page) => page.locator("#restart-nuke");
+const lava = (page: Page) => page.locator("#restart-lava");
+const tsunami = (page: Page) => page.locator("#restart-tsunami");
 const note = (page: Page) => page.locator("#restart-note");
 const banner = (page: Page) => page.locator("#paused-banner");
 
@@ -278,5 +281,200 @@ test("one held or repeated key press never both arms and confirms", async ({
   await expectRestarted(page);
   // Space activations: 1 (held) + 1 (scripted click); Enter: 1 + 1.
   expect(await clickCounts(page)).toEqual({ "restart-match": 4 });
+  expect(errors).toEqual([]);
+});
+
+test("Restart Nuke stays hidden until Restart skirmish is armed (skirmish)", async ({
+  page,
+}) => {
+  const errors = await startMatch(page);
+  await pauseFromButton(page);
+  await expect(nuke(page)).toBeHidden();
+  await restart(page).click();
+  await expectArmed(page);
+  await expect(nuke(page)).toBeVisible();
+  await expect(nuke(page)).toHaveText("Restart Nuke");
+  await page.keyboard.press("Escape");
+  await expectDisarmed(page);
+  await expect(nuke(page)).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test("confirmed restart paints a visible white flash overlay", async ({
+  page,
+}, info) => {
+  test.setTimeout(KEYBOARD_TEST_BUDGET);
+  const errors = await startMatch(page);
+  await pauseFromButton(page);
+  await restart(page).click();
+  await expectArmed(page);
+  await page.getByRole("button", { name: "Confirm restart" }).click();
+  await page.waitForFunction(
+    () => {
+      const flash = document.getElementById("restart-flash");
+      if (!flash || flash.classList.contains("restart-flash--hidden"))
+        return false;
+      if (parseFloat(getComputedStyle(flash).opacity) > 0.1) return true;
+      return flash.getAnimations().some((animation) => {
+        const progress = animation.effect?.getComputedTiming().progress;
+        return typeof progress === "number" && progress > 0.02;
+      });
+    },
+    { timeout: 10_000 },
+  );
+  await page.screenshot({
+    path: info.outputPath("restart-flash-opacity-visible.png"),
+  });
+  await expectRestarted(page);
+  expect(errors).toEqual([]);
+});
+
+test("armed Restart Nuke shows the falling sprite during the effect", async ({
+  page,
+}, info) => {
+  test.setTimeout(KEYBOARD_TEST_BUDGET + 8000);
+  const errors = await startMatch(page);
+  await pauseFromButton(page);
+  await restart(page).click();
+  await expectArmed(page);
+  await nuke(page).click();
+  await page.waitForFunction(
+    () => {
+      const warhead = document.getElementById("restart-nuke-warhead");
+      return (
+        warhead !== null &&
+        !warhead.hidden &&
+        warhead.getAnimations().some((animation) => {
+          const progress = animation.effect?.getComputedTiming().progress;
+          return typeof progress === "number" && progress > 0.05;
+        })
+      );
+    },
+    { timeout: 10_000 },
+  );
+  await page.screenshot({
+    path: info.outputPath("restart-nuke-fall-visible.png"),
+  });
+  await expectRestarted(page);
+  expect(errors).toEqual([]);
+});
+
+test("Tab from armed Confirm restart reaches Restart Nuke without disarming", async ({
+  page,
+}) => {
+  test.setTimeout(KEYBOARD_TEST_BUDGET + 8000);
+  const errors = await startMatch(page);
+  await pauseFromButton(page);
+  await restart(page).click();
+  await expectArmed(page);
+  await expect(nuke(page)).toBeVisible();
+  await restart(page).focus();
+  await page.keyboard.press("Tab");
+  await expect(nuke(page)).toBeFocused();
+  await expectArmed(page);
+  await nuke(page).press("Enter");
+  await expectRestarted(page);
+  expect(errors).toEqual([]);
+});
+
+test("armed tutorial pause does not offer Restart Nuke, Lava or Tsunami", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Learn to play" }).click();
+  await page.keyboard.press("Space");
+  await expect(banner(page)).toBeVisible();
+  await restart(page).click();
+  await expectArmed(page);
+  await expect(nuke(page)).toBeHidden();
+  await expect(lava(page)).toBeHidden();
+  await expect(tsunami(page)).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expectDisarmed(page);
+});
+
+test("Restart Lava appears under Save when armed (skirmish)", async ({
+  page,
+}) => {
+  const errors = await startMatch(page);
+  await pauseFromButton(page);
+  await expect(lava(page)).toBeHidden();
+  await restart(page).click();
+  await expectArmed(page);
+  await expect(lava(page)).toBeVisible();
+  await expect(lava(page)).toHaveText("Restart Lava");
+  expect(errors).toEqual([]);
+});
+
+test("armed Restart Lava spreads from center during the effect", async ({
+  page,
+}, info) => {
+  test.setTimeout(KEYBOARD_TEST_BUDGET + 8000);
+  const errors = await startMatch(page);
+  await pauseFromButton(page);
+  await restart(page).click();
+  await expectArmed(page);
+  await lava(page).click();
+  await page.waitForFunction(
+    () => {
+      const spread = document.getElementById("restart-lava-spread");
+      if (!spread) return false;
+      const layer = document.getElementById("restart-lava-layer");
+      if (!layer || layer.classList.contains("restart-lava--hidden"))
+        return false;
+      return spread.getAnimations().some((animation) => {
+        const progress = animation.effect?.getComputedTiming().progress;
+        return typeof progress === "number" && progress > 0.12;
+      });
+    },
+    { timeout: 12_000 },
+  );
+  await page.screenshot({
+    path: info.outputPath("restart-lava-spread-visible.png"),
+  });
+  await expectRestarted(page);
+  expect(errors).toEqual([]);
+});
+
+test("Restart Tsunami appears in the right column when armed (skirmish)", async ({
+  page,
+}) => {
+  const errors = await startMatch(page);
+  await pauseFromButton(page);
+  await expect(tsunami(page)).toBeHidden();
+  await restart(page).click();
+  await expectArmed(page);
+  await expect(tsunami(page)).toBeVisible();
+  await expect(tsunami(page)).toHaveText("Restart Tsunami");
+  expect(errors).toEqual([]);
+});
+
+test("armed Restart Tsunami runs the crest sweep over the map", async ({
+  page,
+}, info) => {
+  test.setTimeout(KEYBOARD_TEST_BUDGET + 8000);
+  const errors = await startMatch(page);
+  await pauseFromButton(page);
+  await restart(page).click();
+  await expectArmed(page);
+  await tsunami(page).click();
+  await page.waitForFunction(
+    () => {
+      const spreadClip = document.getElementById("restart-tsunami-clip");
+      if (!spreadClip) return false;
+      const layer = document.getElementById("restart-tsunami-layer");
+      if (!layer || layer.classList.contains("restart-tsunami--hidden"))
+        return false;
+      return spreadClip.getAnimations().some((animation) => {
+        const progress = animation.effect?.getComputedTiming().progress;
+        return typeof progress === "number" && progress > 0.12;
+      });
+    },
+    { timeout: 12_000 },
+  );
+  await page.screenshot({
+    path: info.outputPath("restart-tsunami-sweep-visible.png"),
+  });
+  await expectRestarted(page);
   expect(errors).toEqual([]);
 });
