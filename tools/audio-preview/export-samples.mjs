@@ -120,7 +120,10 @@ function renderCue(voices) {
   for (const voice of voices) {
     const start = Math.floor((voice.delay ?? 0) * sampleRate);
     const len = Math.floor(voice.duration * sampleRate);
-    const attack = Math.max(1, Math.floor(Math.min(0.006, voice.duration / 4) * sampleRate));
+    const attack = Math.max(
+      1,
+      Math.floor(Math.min(0.006, voice.duration / 4) * sampleRate),
+    );
     for (let i = 0; i < len; i++) {
       const u = i / Math.max(1, len - 1);
       const hz = voice.hz * Math.pow(voice.endHz / voice.hz, u);
@@ -146,8 +149,7 @@ function renderCue(voices) {
   }
 
   // Soft limit
-  for (let i = 0; i < samples; i++)
-    mix[i] = Math.tanh(mix[i] * 1.8);
+  for (let i = 0; i < samples; i++) mix[i] = Math.tanh(mix[i] * 1.8);
 
   const data = Buffer.alloc(44 + samples * 2);
   data.write("RIFF", 0);

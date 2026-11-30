@@ -5,7 +5,9 @@
     <title>Branch & Conquer #338 audio samples</title>
     <style>
       body {
-        font-family: Segoe UI, sans-serif;
+        font-family:
+          Segoe UI,
+          sans-serif;
         background: #101815;
         color: #e8f0df;
         margin: 2rem;
@@ -128,7 +130,11 @@
       }));
 
       function noiseBuffer(context) {
-        const buffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
+        const buffer = context.createBuffer(
+          1,
+          context.sampleRate,
+          context.sampleRate,
+        );
         const data = buffer.getChannelData(0);
         let seed = 0x430;
         for (let i = 0; i < data.length; i++) {
@@ -186,14 +192,20 @@
         if (!voices) return null;
         const duration = cueDuration(voices);
         const sampleRate = 44100;
-        const context = new OfflineAudioContext(1, Math.ceil(duration * sampleRate), sampleRate);
-        for (const voice of voices) schedule(context, context.destination, voice, 0);
+        const context = new OfflineAudioContext(
+          1,
+          Math.ceil(duration * sampleRate),
+          sampleRate,
+        );
+        for (const voice of voices)
+          schedule(context, context.destination, voice, 0);
         const buffer = await context.startRendering();
         const pcm = buffer.getChannelData(0);
         const data = new ArrayBuffer(44 + pcm.length * 2);
         const view = new DataView(data);
         const writeStr = (offset, text) => {
-          for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
+          for (let i = 0; i < text.length; i++)
+            view.setUint8(offset + i, text.charCodeAt(i));
         };
         writeStr(0, "RIFF");
         view.setUint32(4, 36 + pcm.length * 2, true);
@@ -216,7 +228,8 @@
         }
         const bytes = new Uint8Array(data);
         let binary = "";
-        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+        for (let i = 0; i < bytes.length; i++)
+          binary += String.fromCharCode(bytes[i]);
         return btoa(binary);
       }
 

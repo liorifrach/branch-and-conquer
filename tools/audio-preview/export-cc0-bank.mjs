@@ -13,9 +13,7 @@ const outDir = resolve(
 );
 
 mkdirSync(outDir, { recursive: true });
-const files = readdirSync(src).filter((name) =>
-  /\.(ogg|wav)$/i.test(name),
-);
+const files = readdirSync(src).filter((name) => /\.(ogg|wav)$/i.test(name));
 for (const name of files) {
   cpSync(join(src, name), join(outDir, name));
 }
