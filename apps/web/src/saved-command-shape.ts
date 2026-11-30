@@ -7,7 +7,10 @@ import {
   isUnitUpgradeKind,
   isUpgradeKind,
 } from "@bac/content";
-import { validScatteredTargets } from "@bac/simulation";
+import {
+  isSandboxOpponentSetting,
+  validScatteredTargets,
+} from "@bac/simulation";
 import {
   TILE,
   type GameCommand,
@@ -29,7 +32,10 @@ type FieldRule =
   | "optionalId"
   | "ids"
   | "optionalBoolean"
+  | "optionalTrue"
+  | "optionalSandboxOpponent"
   | "point"
+  | "optionalPoint"
   | "tileX"
   | "tileY"
   | "tunnelTile"
@@ -69,26 +75,36 @@ const COMMAND_SHAPES: {
   "scattered-airstrike": { headquartersId: "id", targets: "strikeTargets" },
   airstrike: { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
   "smoke-screen": { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
+  "iron-curtain": { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
   "launch-drone": { headquartersId: "id", tileX: "tileX", tileY: "tileY" },
   "launch-recon": { headquartersId: "id", route: "route" },
   scan: { headquartersId: "id" },
-  move: { entityIds: "ids", destination: "point", queued: "optionalBoolean" },
+  move: {
+    entityIds: "ids",
+    destination: "point",
+    lineEnd: "optionalPoint",
+    queued: "optionalBoolean",
+  },
   "attack-move": {
     entityIds: "ids",
     destination: "point",
+    lineEnd: "optionalPoint",
     queued: "optionalBoolean",
   },
   patrol: { entityIds: "ids", destination: "point" },
   "set-ambush": { entityIds: "ids", center: "point" },
   "cancel-ambush": { entityIds: "ids" },
+  "freeze-shot": { trooperId: "id", targetId: "id" },
   attack: { entityIds: "ids", targetId: "id" },
   escort: { entityIds: "ids", targetId: "id" },
   harvest: { entityIds: "ids", depositId: "id" },
   "clear-obstacle": { entityIds: "ids", tileX: "tileX", tileY: "tileY" },
   "return-cargo": { harvesterId: "id" },
   board: { entityIds: "ids", transportId: "id" },
+  "enter-repair-depot": { entityIds: "ids", depotId: "id" },
   "enter-garrison": { entityIds: "ids", garrisonId: "id" },
   capture: { entityIds: "ids", buildingId: "id" },
+  infiltrate: { entityIds: "ids", refineryId: "id" },
   "attack-garrison": { entityIds: "ids", garrisonId: "id" },
   "exit-garrison": { garrisonId: "id" },
   unload: { entityIds: "ids" },
@@ -111,6 +127,12 @@ const COMMAND_SHAPES: {
     category: "optionalRallyCategory",
   },
   "clear-rally": { headquartersId: "id", category: "rallyCategory" },
+  // A Sandbox is never saved (#725); the shape keeps the table complete.
+  "sandbox-settings": {
+    opponent: "optionalSandboxOpponent",
+    unlimitedCredits: "optionalBoolean",
+    revealMap: "optionalTrue",
+  },
 };
 
 const int = (value: unknown, min = 0): value is number =>
@@ -134,6 +156,10 @@ function fieldOk(rule: FieldRule, value: unknown, state: GameState): boolean {
       );
     case "optionalBoolean":
       return value === undefined || typeof value === "boolean";
+    case "optionalTrue":
+      return value === undefined || value === true;
+    case "optionalSandboxOpponent":
+      return value === undefined || isSandboxOpponentSetting(value);
     case "point":
       // A world position inside the battlefield, as validateCommand requires.
       return (
@@ -142,6 +168,16 @@ function fieldOk(rule: FieldRule, value: unknown, state: GameState): boolean {
         record.x < width * TILE &&
         int(record.y) &&
         record.y < height * TILE
+      );
+    case "optionalPoint":
+      return (
+        value === undefined ||
+        (typeof value === "object" &&
+          value !== null &&
+          int(record.x) &&
+          record.x < width * TILE &&
+          int(record.y) &&
+          record.y < height * TILE)
       );
     case "tileX":
       return int(value) && value < width;

@@ -75,6 +75,7 @@ export function validateDefinitions(
         "transport",
         "extract",
         "capture",
+        "infiltrate",
       ].includes(definition.behavior)
     )
       throw new Error(`Invalid ${kind} definition`);
@@ -201,26 +202,35 @@ export function validateDefinitions(
         !positiveInteger(definition.directionalArmor.rear))
     )
       throw new Error(`Invalid ${kind}.directionalArmor`);
-    // The Engineer (#142): only an unarmed unit captures buildings.
+    // The Engineer (#142) and the Thief (#830): only an unarmed ground
+    // unit captures buildings or infiltrates them.
     if (
-      definition.behavior === "capture" &&
+      (definition.behavior === "capture" ||
+        definition.behavior === "infiltrate") &&
       (definition.category !== "unit" ||
         weapon ||
         definition.layer === "air" ||
         definition.movement === undefined)
     )
       throw new Error(`Invalid ${kind}.behavior`);
-    // The Troop Transport's rules (#392): only a transport carries, and its
-    // capacity is a positive whole count. It never fights.
+    // Ground transports are unarmed. Surface combat ships may carry a
+    // landing party; capacity remains an explicit positive whole count.
     if (
-      (definition.behavior === "transport") !==
-      (definition.transport !== undefined)
+      definition.behavior === "transport" &&
+      definition.transport === undefined
     )
       throw new Error(`Invalid ${kind}.transport`);
     if (
       definition.transport !== undefined &&
       (definition.category !== "unit" ||
-        weapon ||
+        (definition.behavior !== "transport" &&
+          !(
+            definition.behavior === "combat" && definition.domain === "water"
+          )) ||
+        (weapon !== undefined &&
+          !(
+            definition.behavior === "combat" && definition.domain === "water"
+          )) ||
         definition.layer === "air" ||
         !positiveInteger(definition.transport.capacity))
     )

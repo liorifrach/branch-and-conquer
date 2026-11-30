@@ -4,9 +4,16 @@ import { isDifficulty, type Difficulty, type OpeningKind } from "@bac/shared";
 import {
   createGame,
   createLaboratory,
+  createSandbox,
+  isSandboxOpponentSetting,
   validateLaboratorySetup,
 } from "@bac/simulation";
-import type { GameMode, GameState, LaboratorySetup } from "@bac/shared";
+import type {
+  GameMode,
+  GameState,
+  LaboratorySetup,
+  SandboxOpponentSetting,
+} from "@bac/shared";
 import { createTutorialGame, Tutorial } from "@bac/computer-ai";
 import { DEFAULT_BATTLEFIELD, NAVAL_BATTLEFIELD } from "@bac/content";
 import { BattlefieldRenderer } from "../rendering/BattlefieldRenderer";
@@ -28,9 +35,11 @@ import { preloadSurface } from "../art/battlefield-surface";
 import { preloadSheets } from "../art/units3d";
 import { preloadStrongpoint } from "../art/strongpoint";
 import { resetDiagnostics } from "../diagnostics";
+import { crashGuard } from "../crash/crash-guard";
+import { resetPanelScroll } from "../ui/panel-scroll";
 import { BUILD_INFO } from "../build-info";
 import { ReplayPlayback } from "../replay/playback";
-import { matchRecorder } from "../replay/record";
+import { matchRecorder, type ReplayRecord } from "../replay/record";
 import { WORLD_TO_SCREEN } from "../rendering/metrics";
 import type { BattlefieldId, Point } from "@bac/shared";
 export class BattleScene extends Phaser.Scene {
@@ -47,6 +56,13 @@ export class BattleScene extends Phaser.Scene {
   private mode: GameMode | "tutorial" = "skirmish";
   /** The squads of the combat laboratory fight; Rerun plays them again (#629). */
   private laboratorySetup: LaboratorySetup | null = null;
+  /**
+   * The main menu's fog-of-war choice (#358) for the next match. It is kept
+   * apart from the waiting match's state: the sight rule decides fields that
+   * `createGame` sets up (territory memory), so a match is created under the
+   * choice rather than switched to it.
+   */
+  private liveSightChoice = false;
   /** The settings dialog, looked up once rather than on every frame. */
   private settingsDialog: HTMLDialogElement | null = null;
   constructor() {
@@ -92,6 +108,24 @@ export class BattleScene extends Phaser.Scene {
     view.paused = true;
     this.enterOrLeaveReplay(
       "Replay: watch the match again; orders are disabled.",
+    );
+    return true;
+  }
+  /**
+   * Opens a replay read from a file (#740) over the main menu. `record` must
+   * already have passed `parseReplayFile`. Nothing is recorded, saved or
+   * counted toward personal bests: the viewer is the same one as above, and
+   * closing it returns to the main menu.
+   */
+  startFileReplay(record: ReplayRecord): boolean {
+    if (view.replay || view.started) return false;
+    const playback = new ReplayPlayback(record, view.state, "file");
+    view.replay = playback;
+    view.state = playback.state;
+    view.started = true;
+    view.paused = true;
+    this.enterOrLeaveReplay(
+      "Replay file, unverified until its end: orders are disabled.",
     );
     return true;
   }
@@ -152,12 +186,32 @@ export class BattleScene extends Phaser.Scene {
   stepTicks(count: number): StepResult {
     return this.loop.stepTicks(count);
   }
+  /** How red starts in the next Sandbox (#725); Restart keeps this choice. */
+  private sandboxOpponent: SandboxOpponentSetting = "passive";
+  setSandboxOpponent(opponent: SandboxOpponentSetting): void {
+    if (!isSandboxOpponentSetting(opponent))
+      throw new RangeError("Unsupported Sandbox opponent");
+    this.sandboxOpponent = opponent;
+  }
   /** Sets the match difficulty before a skirmish begins. */
   setDifficulty(difficulty: Difficulty): void {
     if (view.started) return;
     if (!isDifficulty(difficulty))
       throw new RangeError("Unsupported opponent difficulty");
     view.state.difficulty = difficulty;
+  }
+  /**
+   * Chooses live sight (#358) or Classic fog for the next match, before it
+   * begins. `start` creates the match under this choice; it is then part of
+   * the match state, so it holds for both players and in snapshots.
+   */
+  setLiveSight(live: boolean): void {
+    if (view.started) return;
+    this.liveSightChoice = live;
+  }
+  /** The fog-of-war choice for the next match, as the main menu shows it. */
+  get liveSight(): boolean {
+    return this.liveSightChoice;
   }
   /** The guided first match in progress, or null in a skirmish (#182). */
   get tutorial(): Tutorial | null {
@@ -219,7 +273,18 @@ export class BattleScene extends Phaser.Scene {
       next === "random" && seed !== undefined && seed >>> 0 !== view.state.seed;
     const chosenOpening = opening ?? view.state.opening ?? "standard";
     const openingChanged = chosenOpening !== (view.state.opening ?? "standard");
-    if (modeChanged || next !== active || seedChanged || openingChanged) {
+    // The tutorial and the laboratory always play under Classic fog.
+    const sightChanged =
+      this.mode !== "tutorial" &&
+      this.mode !== "laboratory" &&
+      this.liveSightChoice !== (view.state.liveSight === true);
+    if (
+      modeChanged ||
+      next !== active ||
+      seedChanged ||
+      openingChanged ||
+      sightChanged
+    ) {
       if (mode) this.mode = mode;
       this.reset(
         next,
@@ -230,11 +295,21 @@ export class BattleScene extends Phaser.Scene {
     }
     view.started = true;
     view.paused = false;
+    // Phone mode: the camera was framed when the scene was created, before the
+    // player may have switched the mode or turned the phone. Frame the
+    // headquarters again for the layout the match starts in.
+    if (settings().phoneMode) this.cameraController.reset();
+    // Here, not in reset(): keyboard focus can still scroll the panel behind
+    // the main menu after the menu has reset the match.
+    resetPanelScroll();
     // The tutorial's start is scripted, so only real matches can be replayed.
     // A laboratory fight is replayed by Rerun from its setup instead.
+    // A Sandbox is practice only (#725) and is never recorded.
     matchRecorder.begin(
       view.state,
-      this.mode !== "tutorial" && this.mode !== "laboratory",
+      this.mode !== "tutorial" &&
+        this.mode !== "laboratory" &&
+        this.mode !== "sandbox",
       BUILD_INFO.revision,
     );
     view.message =
@@ -244,7 +319,9 @@ export class BattleScene extends Phaser.Scene {
           ? "Naval Warfare · Select HQ to build a coastal Port. Select the finished Port to train Gunboats. Destroy red headquarters."
           : this.mode === "laboratory"
             ? "Combat laboratory: both squads fight on their own. Watch the engagement."
-            : "Harvest. Reinforce. Destroy the enemy headquarters.";
+            : this.mode === "sandbox"
+              ? "Sandbox: practice freely. Change the opponent and credits in the Sandbox panel."
+              : "Harvest. Reinforce. Destroy the enemy headquarters.";
     sound("order");
   }
   restart(): void {
@@ -276,10 +353,13 @@ export class BattleScene extends Phaser.Scene {
    */
   loadSaved(state: GameState): void {
     this.mode = state.mode ?? "skirmish";
+    // Play again and the main menu keep the loaded match's fog rule.
+    this.liveSightChoice = state.liveSight === true;
     this.reset(state.map.id ?? DEFAULT_BATTLEFIELD, undefined, state);
     view.started = true;
     view.paused = true;
     view.resumedFromSave = true;
+    resetPanelScroll();
     view.message = "Saved match loaded. Press Space to resume.";
     sound("order");
   }
@@ -289,7 +369,8 @@ export class BattleScene extends Phaser.Scene {
     loaded?: GameState,
     opening: OpeningKind = view.state.opening ?? "standard",
   ): void {
-    const difficulty = view.state.difficulty;
+    const difficulty = view.state.difficulty,
+      liveSight = this.liveSightChoice;
     view.replay = null;
     // A new match, including one loaded from the save slot, has no recording
     // of the previous one; `start` begins a new one for matches that can be.
@@ -307,15 +388,25 @@ export class BattleScene extends Phaser.Scene {
         ? createTutorialGame(battlefield)
         : this.mode === "laboratory" && this.laboratorySetup
           ? createLaboratory(this.laboratorySetup)
-          : createGame(
-              battlefield === "random" && seed !== undefined
-                ? seed
-                : matchSeed(),
-              battlefield,
-              this.mode,
-              difficulty,
-              this.mode === "skirmish" ? opening : "standard",
-            ));
+          : this.mode === "sandbox"
+            ? createSandbox({
+                seed:
+                  battlefield === "random" && seed !== undefined
+                    ? seed
+                    : matchSeed(),
+                battlefield,
+                opponent: this.sandboxOpponent,
+              })
+            : createGame(
+                battlefield === "random" && seed !== undefined
+                  ? seed
+                  : matchSeed(),
+                battlefield,
+                this.mode,
+                difficulty,
+                this.mode === "skirmish" ? opening : "standard",
+                liveSight,
+              ));
     view.selected = [];
     tacticalMarkers.reset();
     clearControlGroups();
@@ -330,7 +421,30 @@ export class BattleScene extends Phaser.Scene {
     this.battlefieldRenderer.reset();
     this.cameraController.reset();
   }
-  update(_time: number, delta: number): void {
+  /**
+   * Phaser requests its next frame only after this one returns, so an error
+   * escaping here would stop the game for good on a still picture (#793).
+   * Record it instead and hold the match still; the crash dialog takes over.
+   */
+  update(time: number, delta: number): void {
+    if (crashGuard.crashed) return;
+    try {
+      if (this.failNextFrame) {
+        this.failNextFrame = false;
+        throw new Error("Test crash requested by a browser test");
+      }
+      this.updateFrame(time, delta);
+    } catch (error) {
+      crashGuard.record(error, "match loop", view.state.tick);
+      console.error("[crash] The match stopped:", error);
+    }
+  }
+  /** Development test hook: the next frame throws, as a real defect would. */
+  crashNextFrame(): void {
+    this.failNextFrame = true;
+  }
+  private failNextFrame = false;
+  private updateFrame(_time: number, delta: number): void {
     this.audio.update({
       started: view.started,
       paused: view.paused,

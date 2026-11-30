@@ -30,6 +30,8 @@ test.each<[SoundKind, string]>([
   ["produced", "interface"],
   ["attack-alert", "interface"],
   ["loss-alert", "interface"],
+  ["restart-blast", "interface"],
+  ["restart-lava", "interface"],
 ])("%s plays on the %s volume", (kind, category) => {
   expect(soundCategory(kind)).toBe(category);
 });

@@ -20,6 +20,7 @@ import {
   UNIT_KINDS,
   QUEUE_LIMIT,
   isHarvester,
+  producerSupports,
 } from "@bac/content";
 import { drawPortrait } from "../art/portraits";
 import { view } from "../game/session";
@@ -30,12 +31,13 @@ import { NOT_ENOUGH_CREDITS, shortfallText } from "./credit-shortfall";
 import { crystalIncome } from "../game/crystal-income";
 import { productionQueueStatuses } from "./production-queue-eta";
 import { productionGroupOf } from "./production-groups";
-function createQueueRow(id: number) {
+import { activateProductionTab } from "./command-tabs";
+function createQueueRow(kind: Production["kind"]) {
   const element = document.createElement("div");
   element.className = "queue-item";
   element.innerHTML =
-    '<span></span><canvas class="queue-thumb" aria-hidden="true"></canvas><strong></strong><small></small><button type="button" class="queue-cancel"></button><div aria-hidden="true"></div>';
-  const [number, thumb, name, status, cancel, progress] = [
+    '<span></span><canvas class="queue-thumb" aria-hidden="true"></canvas><strong><span></span><span class="queue-quantity" hidden></span></strong><small></small><button type="button" class="queue-cancel">✕</button><div aria-hidden="true"></div>';
+  const [number, thumb, label, status, cancel, progress] = [
     ...element.children,
   ] as [
     HTMLElement,
@@ -45,28 +47,42 @@ function createQueueRow(id: number) {
     HTMLButtonElement,
     HTMLElement,
   ];
-  cancel.dataset.productionId = String(id);
+  const [name, quantity] = [...label.children] as [HTMLElement, HTMLElement];
+  name.textContent = DEFINITIONS[kind].name;
   cancel.title =
-    "The refund is based on progress when the cancellation is processed.";
-  return { element, number, thumb, name, status, cancel, progress };
+    "Cancel the newest order in this row. The refund is based on progress when the cancellation is processed.";
+  return { element, number, thumb, quantity, status, cancel, progress };
 }
 
 export class ProductionPanel {
-  private readonly rows = new Map<number, ReturnType<typeof createQueueRow>>();
+  private readonly rows = new Map<
+    Production["kind"],
+    ReturnType<typeof createQueueRow>
+  >();
   constructor(private readonly scene: Phaser.Scene) {}
 
   /**
    * `hq` is the building that trains units now: the headquarters, or the
-   * Port that is selected. A port lists only ships, the headquarters
-   * everything else.
+   * Port that is selected. Naval Ports also list their local Harvesters.
    */
   update(state: GameState, hq: Entity | undefined): void {
     const atPort = hq?.kind === "port";
+    const islandEconomy = atPort && state.mode === "naval";
+    const grid = $("production-grid");
+    const previousProducer = grid.dataset.producer;
+    grid.dataset.producer = islandEconomy
+      ? "naval-port"
+      : atPort
+        ? "port"
+        : "headquarters";
     for (const section of document.querySelectorAll<HTMLElement>(
       ".production-group",
     ))
       section.hidden =
-        (section.dataset.group === "ships") !== atPort ||
+        (atPort
+          ? section.dataset.group !== "ships" &&
+            !(islandEconomy && section.dataset.group === "support")
+          : section.dataset.group === "ships") ||
         (state.mode === "naval" &&
           ![
             "ships",
@@ -76,6 +92,16 @@ export class ProductionPanel {
             "abilities",
             "upgrades",
           ].includes(section.dataset.group ?? ""));
+    if (islandEconomy && previousProducer !== "naval-port")
+      activateProductionTab(
+        grid,
+        $<HTMLButtonElement>("production-group-toggle-ships"),
+      );
+    else if (!atPort && previousProducer === "naval-port")
+      activateProductionTab(
+        grid,
+        $<HTMLButtonElement>("production-group-toggle-infantry"),
+      );
     $("production-title").textContent = atPort
       ? "Port production"
       : "Base production";
@@ -109,7 +135,9 @@ export class ProductionPanel {
             ? ""
             : validation.reason;
       const button = $<HTMLButtonElement>(`produce-${kind}`);
-      button.hidden = !availableInMode(kind, state.mode);
+      button.hidden =
+        !availableInMode(kind, state.mode) ||
+        (atPort && !producerSupports(kind, "port", state.mode));
       button.disabled = !!reason;
       button.classList.toggle("no-credits", reason === "Not enough credits.");
       const duration = productionDuration(state, hq, kind) / TICKS_PER_SECOND;
@@ -135,7 +163,12 @@ export class ProductionPanel {
       );
       // The detail line speaks only for the tiles shown: ships at a port,
       // everything else at the headquarters (#347).
-      if (!button.hidden && (productionGroupOf(kind) === "ships") === atPort) {
+      if (
+        !button.hidden &&
+        (atPort
+          ? producerSupports(kind, "port", state.mode)
+          : productionGroupOf(kind) !== "ships")
+      ) {
         reasons[kind] = reason;
         if (reason === NOT_ENOUGH_CREDITS)
           shortfalls[kind] = shortfallText(price - credits, crystalIncome.rate);
@@ -167,11 +200,23 @@ export class ProductionPanel {
 
   private updateQueue(items: Production[], disabled: boolean): void {
     const queue = $("queue");
-    const ids = new Set(items.map((item) => item.id));
-    for (const [id, row] of this.rows) {
-      if (!ids.has(id)) {
+    const groups = new Map<
+      Production["kind"],
+      { firstIndex: number; newest: Production; count: number }
+    >();
+    items.forEach((item, index) => {
+      const group = groups.get(item.kind);
+      if (group) {
+        group.newest = item;
+        group.count++;
+      } else {
+        groups.set(item.kind, { firstIndex: index, newest: item, count: 1 });
+      }
+    });
+    for (const [kind, row] of this.rows) {
+      if (!groups.has(kind)) {
         row.element.remove();
-        this.rows.delete(id);
+        this.rows.delete(kind);
       }
     }
     if (!items.length) {
@@ -182,29 +227,40 @@ export class ProductionPanel {
     }
     queue.querySelector(".empty-queue")?.remove();
     const statuses = productionQueueStatuses(items);
-    items.forEach((item, index) => {
-      let row = this.rows.get(item.id);
+    let rowIndex = 0;
+    for (const [kind, { firstIndex, newest, count }] of groups) {
+      const next = items[firstIndex]!;
+      let row = this.rows.get(kind);
       if (!row) {
-        row = createQueueRow(item.id);
-        drawPortrait(this.scene, item.kind, 0, row.thumb);
-        this.rows.set(item.id, row);
+        row = createQueueRow(kind);
+        drawPortrait(this.scene, kind, 0, row.thumb);
+        this.rows.set(kind, row);
       }
       // Preserve queue order without moving unchanged DOM rows every frame.
-      if (queue.children[index] !== row.element)
-        queue.insertBefore(row.element, queue.children[index] ?? null);
-      const name = DEFINITIONS[item.kind].name;
-      const refund = productionRefund(item);
-      const refundLabel = `Cancel ${name} · Refund ${refund} credits`;
-      if (row.number.textContent !== String(index + 1).padStart(2, "0"))
-        row.number.textContent = String(index + 1).padStart(2, "0");
-      if (row.name.textContent !== name) row.name.textContent = name;
-      if (row.status.textContent !== statuses[index]!)
-        row.status.textContent = statuses[index]!;
-      if (row.cancel.textContent !== "✕") row.cancel.textContent = "✕";
+      if (queue.children[rowIndex] !== row.element)
+        queue.insertBefore(row.element, queue.children[rowIndex] ?? null);
+      rowIndex++;
+      const position = String(firstIndex + 1).padStart(2, "0");
+      if (row.number.textContent !== position)
+        row.number.textContent = position;
+      const quantity = count > 1 ? ` X${count}` : "";
+      if (row.quantity.textContent !== quantity)
+        row.quantity.textContent = quantity;
+      if (row.quantity.hidden !== (count === 1))
+        row.quantity.hidden = count === 1;
+      if (row.status.textContent !== statuses[firstIndex]!)
+        row.status.textContent = statuses[firstIndex]!;
+      const cancelTarget = String(newest.id);
+      if (row.cancel.dataset.productionId !== cancelTarget)
+        row.cancel.dataset.productionId = cancelTarget;
+      const name = DEFINITIONS[kind].name;
+      const targetName = count > 1 ? `newest ${name}` : name;
+      const refund = productionRefund(newest);
+      const refundLabel = `Cancel ${targetName} · Refund ${refund} credits`;
       if (row.cancel.getAttribute("aria-label") !== refundLabel)
         row.cancel.setAttribute("aria-label", refundLabel);
       if (row.cancel.disabled !== disabled) row.cancel.disabled = disabled;
-      row.progress.style.width = `${(1 - item.remaining / item.total) * 100}%`;
-    });
+      row.progress.style.width = `${(1 - next.remaining / next.total) * 100}%`;
+    }
   }
 }

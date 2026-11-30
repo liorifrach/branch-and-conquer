@@ -35,6 +35,7 @@ import {
 } from "../topography";
 import {
   blockedByStructure,
+  depositAt,
   footprintCovers,
   isBuilding,
   isGroundUnit,
@@ -177,9 +178,12 @@ export function siteCheck(
   const owned = tiles.every(
     ({ x, y }) => state.territory?.owner[y * width + x] === owner,
   );
-  const connected = owned ? connectedTerritory(state, owner) : undefined;
+  const islandPort = state.mode === "naval" && kind === "port" && owned;
+  const connected =
+    owned && !islandPort ? connectedTerritory(state, owner) : undefined;
   const onTerritory =
-    !!connected && tiles.every(({ x, y }) => connected[y * width + x] === 1);
+    islandPort ||
+    (!!connected && tiles.every(({ x, y }) => connected[y * width + x] === 1));
   const siteElevation = tileElevation(state, tileX, tileY);
   const withinVantage =
     kind !== "refinery" &&
@@ -195,7 +199,10 @@ export function siteCheck(
   if (withinBuildRadius && !onTerritory && !withinVantage)
     return {
       ok: false,
-      reason: "Build on your territory, connected to your headquarters.",
+      reason:
+        state.mode === "naval" && kind === "port"
+          ? "Secure the island coast with your Sentinels before building a Port."
+          : "Build on your territory, connected to your headquarters.",
     };
   if (kind === "port") {
     // A port needs a river bank, which can be far from home: the player must
@@ -247,21 +254,14 @@ export function siteCheck(
     // nothing can, so it would stay on the map (and count towards the mine
     // limit) without ever being able to trigger.
     // Remote sites must not reveal enemy mines or units. A successful
-    // refinery build clears any enemy mine under its footprint.
+    // remote build clears any enemy mine under its footprint (#831).
     if (
       state.mines.some(
         (m) => m.tileX === x && m.tileY === y && (!remote || m.owner === owner),
       )
     )
       return { ok: false, reason: "Mine occupies this tile." };
-    if (
-      state.map.deposits.some(
-        (d) =>
-          d.amount > 0 &&
-          Math.floor(d.x / TILE) === x &&
-          Math.floor(d.y / TILE) === y,
-      )
-    )
+    if (depositAt(state, x, y))
       return { ok: false, reason: "Crystals are in the way." };
     if (
       state.entities.some((e) => {
