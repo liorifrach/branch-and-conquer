@@ -15,6 +15,7 @@ import { TutorialCard } from "./ui/tutorial-card";
 import { returnToMenu } from "./ui/main-menu";
 import { installObservations } from "./debug/observations";
 import { Minimap } from "./ui/Minimap";
+import { bindGraphicsReset } from "./ui/graphics-reset-dialog";
 import type { BattlefieldCamera } from "./camera/BattlefieldCamera";
 import { cancelAirstrike, targetingAirstrike } from "./input/airstrike";
 import { cancelPlacement, placingBuilding } from "./input/building";
@@ -28,8 +29,12 @@ import { handlePatrolClick } from "./input/patrol";
 import { observed, view } from "./game/session";
 import { $ } from "./ui/dom";
 import { initSettings } from "./settings";
+import { installGlobalCrashHandlers } from "./crash/crash-guard";
 import { bindVersionNotice } from "./ui/version-notice";
 import { bindSidebarResize } from "./ui/sidebar-resize";
+installGlobalCrashHandlers(window, () =>
+  view.started ? view.state.tick : null,
+);
 initSettings();
 mountLayout(document.querySelector<HTMLDivElement>("#app")!);
 const game = startRenderer($("game"));
@@ -44,6 +49,8 @@ if (game) {
   });
   $("game").querySelector("canvas")?.setAttribute("aria-label", "Battlefield");
   bindControls(battle);
+  // Hold the match and tell the player while the browser resets the GPU (#799).
+  bindGraphicsReset(game);
   // Follow a resized Command panel at once; Phaser otherwise only notices a
   // parent size change on its periodic check (#188).
   bindSidebarResize(() => {

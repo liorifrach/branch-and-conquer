@@ -11,6 +11,12 @@ import {
   drawnSmokeScreens,
   type DrawnSmokeScreen,
 } from "../rendering/smoke-screens";
+import { drawnIronCurtainAim } from "../rendering/iron-curtain";
+import {
+  drawnIronCurtainPreview,
+  drawnIronCurtains,
+  type DrawnIronCurtain,
+} from "../rendering/iron-curtain-tint";
 import { drawnSightPreview } from "../rendering/buildings";
 import { drawnExtractorClaim } from "../rendering/buildings";
 import { $ } from "../ui/dom";
@@ -28,6 +34,11 @@ declare global {
        * browser tests only; development builds only.
        */
       advance: (ticks: number) => StepResult;
+      /**
+       * Makes the next battle frame throw, as a defect would, to exercise the
+       * crash screen (#793). For browser tests only; development builds only.
+       */
+      crashNextFrame: () => void;
       /**
        * Checks for a newer live build now, without the usual one-minute and
        * five-minute spacing (#816). For browser tests only.
@@ -47,6 +58,12 @@ declare global {
       hulls: () => DrawnHull[];
       /** Smoke Screens drawn in the last frame (#630). */
       smokeScreens: () => DrawnSmokeScreen[];
+      /** Entities drawn glowing under an Iron Curtain in the last frame (#810). */
+      ironCurtains: () => DrawnIronCurtain[];
+      /** Own entities the Iron Curtain's aim drew pink last frame (#810). */
+      ironCurtainPreview: () => number[];
+      /** The tile the Iron Curtain's aiming preview circled last frame. */
+      ironCurtainAim: () => { tileX: number; tileY: number } | undefined;
       /** The Observation Tower reveal ring the last preview frame drew (#351). */
       sightPreview: () =>
         { tileX: number; tileY: number; radius: number } | undefined;
@@ -99,6 +116,7 @@ export function installObservations(battle: BattleScene): void {
     snapshot: () =>
       structuredClone({ state: view.state, selected: view.selected }),
     advance: (ticks: number) => battle.stepTicks(ticks),
+    crashNextFrame: () => battle.crashNextFrame(),
     checkVersion: async () => versionWatch()?.check(),
     eventFeed: () =>
       eventFeed
@@ -110,6 +128,12 @@ export function installObservations(battle: BattleScene): void {
     pins: () => drawnPins().map((pin) => ({ ...pin })),
     hulls: () => drawnHulls().map((hull) => ({ ...hull })),
     smokeScreens: () => drawnSmokeScreens().map((cloud) => ({ ...cloud })),
+    ironCurtains: () => drawnIronCurtains().map((glow) => ({ ...glow })),
+    ironCurtainPreview: () => [...drawnIronCurtainPreview()],
+    ironCurtainAim: () => {
+      const aim = drawnIronCurtainAim();
+      return aim && { ...aim };
+    },
     sightPreview: () => {
       const ring = drawnSightPreview();
       return ring && { ...ring };
