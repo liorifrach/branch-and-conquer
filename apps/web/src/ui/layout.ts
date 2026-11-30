@@ -168,7 +168,7 @@ export function mountLayout(root: HTMLElement): void {
           <button id="select-damaged-combat" class="army-button" type="button" disabled>Select damaged combat units <span id="damaged-combat-count">00</span></button>
         </details>
       </div>
-      <div class="minimap-panel">${tacticalMarkerMarkup()}<div class="camera-guide">WASD <span>Pan</span> · ALT+DRAG <span>Pan</span> · SCROLL <span>Zoom</span></div><div class="minimap-dock"><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the battlefield; ground you cannot see is covered, or washed out with live sight. Click or drag to move the camera."></canvas>${cameraControlsMarkup()}</div></div>
+      <div class="minimap-panel">${tacticalMarkerMarkup()}<div class="camera-guide">WASD <span>Pan</span> · ALT+DRAG / HAND <span>Pan</span> · SCROLL <span>Zoom</span></div><div class="minimap-dock"><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the battlefield; ground you cannot see is covered, or washed out with live sight. Click or drag to move the camera."></canvas>${cameraControlsMarkup()}</div></div>
     </aside>
     ${sidebarDivider()}
   </main>

@@ -65,6 +65,7 @@ import {
 } from "./ambush";
 import { handlePatrolClick } from "./patrol";
 import { applyWheel } from "../camera/wheel-zoom";
+import { exitPanMode, onPanModeExit, panModeActive } from "./pan-mode";
 import {
   goToHeadquarters,
   jumpToGroup,
@@ -162,7 +163,12 @@ export class BattlefieldInput {
    * button for trackpads (#557). `buttons` is the held-button mask that
    * keeps it going.
    */
-  private middlePan: { x: number; y: number; buttons: number } | null = null;
+  private middlePan: {
+    x: number;
+    y: number;
+    buttons: number;
+    source: "middle" | "alt" | "pan-mode";
+  } | null = null;
   private readonly placementMatrix =
     new Phaser.GameObjects.Components.TransformMatrix();
   /**
@@ -186,6 +192,10 @@ export class BattlefieldInput {
     this.bind();
   }
   private bind(): void {
+    const removePanExit = onPanModeExit(() => {
+      if (this.middlePan?.source === "pan-mode") this.stopMiddlePan();
+      else this.syncPanCursor();
+    });
     const trackPointer = (event: PointerEvent) => {
       // A touch has no hover position: keeping it out of edge scrolling stops
       // a resting finger near the edge from panning the camera.
@@ -233,6 +243,7 @@ export class BattlefieldInput {
       this.applyPhoneMode(current.phoneMode),
     );
     this.scene.events.once("shutdown", () => {
+      removePanExit();
       stopPhoneMode();
       this.stopMiddlePan();
       window.removeEventListener("pointerdown", interruptClick, true);
@@ -424,6 +435,13 @@ export class BattlefieldInput {
         view.message = "Attack move cancelled.";
         return;
       }
+      if (panModeActive()) {
+        exitPanMode();
+        this.stopMiddlePan();
+        this.syncPanCursor();
+        view.message = "Pan mode off.";
+        return;
+      }
       view.selected = [];
       // The selection is compared by content, which cannot tell "cleared and
       // restored" from "never cleared" (for example Escape, then recalling a
@@ -441,9 +459,16 @@ export class BattlefieldInput {
         view.inspectingResult ||
         (view.started && !view.paused && view.state.outcome === "playing");
       const altDrag = p.button === 0 && (p.event as MouseEvent).altKey;
-      if (p.button === 1 || altDrag) {
+      // In Pan mode (#679) every left press pans, so it never selects or orders.
+      const panDrag = p.button === 0 && panModeActive();
+      if (p.button === 1 || altDrag || panDrag) {
         if (!canPan) return;
-        this.middlePan = { x: p.x, y: p.y, buttons: altDrag ? 1 : 4 };
+        this.middlePan = {
+          x: p.x,
+          y: p.y,
+          buttons: altDrag || panDrag ? 1 : 4,
+          source: panDrag ? "pan-mode" : altDrag ? "alt" : "middle",
+        };
         this.scene.game.canvas.style.cursor = "grabbing";
         return;
       }
@@ -646,9 +671,11 @@ export class BattlefieldInput {
     cancelPlacement();
     cancelClearObstacle();
     cancelPontoonPlacement();
+    exitPanMode();
     cancelLineDeploy();
     resetProductionBatch();
     this.stopMiddlePan();
+    this.syncPanCursor();
     this.pointerStart = null;
     this.box = null;
     this.marker = null;
@@ -691,7 +718,19 @@ export class BattlefieldInput {
   private stopMiddlePan(): void {
     if (!this.middlePan) return;
     this.middlePan = null;
-    if (this.scene.game?.canvas) this.scene.game.canvas.style.cursor = "";
+    this.syncPanCursor();
+  }
+  private syncPanCursor(): void {
+    const canvas = this.scene.game?.canvas;
+    if (!canvas) return;
+    if (this.middlePan) {
+      canvas.style.cursor = "grabbing";
+      return;
+    }
+    const canPan =
+      view.inspectingResult ||
+      (view.started && !view.paused && view.state.outcome === "playing");
+    canvas.style.cursor = panModeActive() && canPan ? "grab" : "";
   }
   /** Pan direction (-1..1 per axis) when the pointer rests near a battlefield edge. */
   edgePanVector(): Point {
@@ -729,6 +768,11 @@ export class BattlefieldInput {
   }
   /** Recalculate after camera changes even when the mouse has not moved. */
   updatePlacement(): void {
+    const canPan =
+      view.inspectingResult ||
+      (view.started && !view.paused && view.state.outcome === "playing");
+    if (this.middlePan && !canPan) this.stopMiddlePan();
+    else this.syncPanCursor();
     const placing = Boolean(placingBuilding());
     const clearing = targetingClearObstacle();
     const pontoon = targetingPontoon();
