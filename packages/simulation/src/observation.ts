@@ -47,6 +47,8 @@ function revealed(state: Readonly<GameState>): GameState {
   const tiles = allExploredTiles(state);
   return {
     ...state,
+    nextId: 0,
+    nextProductionId: 0,
     explored: [tiles, tiles],
     visible: [tiles, tiles],
     rememberedBuildings: [[], []],
@@ -252,6 +254,10 @@ export function observe(
   const memory = state.rememberedDeposits[player];
   return {
     ...state,
+    // Match-wide ID counters advance for hidden creations by either side, so
+    // sanitize them on the observed view while leaving authoritative state intact (#849).
+    nextId: 0,
+    nextProductionId: 0,
     map: {
       ...state.map,
       deposits: state.liveSight

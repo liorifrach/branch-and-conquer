@@ -39,6 +39,11 @@ export const MAX_SAVE_CHARS = 3_000_000;
 export const MAX_COMMAND_LEAD = 1200;
 /** The engine refuses a 513th pending command (`validateCommand`). */
 export const MAX_PENDING_COMMANDS = 512;
+/** Default upper bound on entries accepted per saved control group slot. */
+export const MAX_CONTROL_GROUP_MEMBERS = 512;
+
+export type ControlGroupSlot = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+export type SavedControlGroups = Partial<Record<ControlGroupSlot, number[]>>;
 
 export type SaveStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
@@ -51,6 +56,8 @@ export interface SavedGame {
   tick: number;
   savedAt: number;
   snapshot: string;
+  /** Browser-only unit organization metadata; omitted by older saves. */
+  controlGroups?: SavedControlGroups;
 }
 
 export type LoadResult =
@@ -129,8 +136,14 @@ export function saveGame(
   state: GameState,
   store: SaveStore | undefined = browserSaveStore(),
   now: number = Date.now(),
+  controlGroups?: SavedControlGroups,
 ): boolean {
   if (!store || state.outcome !== "playing") return false;
+  const parsedGroups = parseSavedControlGroups(
+    controlGroups,
+    Math.max(MAX_CONTROL_GROUP_MEMBERS, state.entities.length),
+  );
+  if (!parsedGroups.ok) return false;
   const saved: SavedGame = {
     format: SAVE_FORMAT,
     rules: rulesFingerprint(),
@@ -139,6 +152,7 @@ export function saveGame(
     tick: state.tick,
     savedAt: now,
     snapshot: serialize(state),
+    ...(parsedGroups.groups ? { controlGroups: parsedGroups.groups } : {}),
   };
   try {
     const text = JSON.stringify(saved);
@@ -218,6 +232,38 @@ const isInt = (value: unknown, min = 0): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= min;
 
 const fail = (reason: string): LoadResult => ({ ok: false, reason });
+
+/**
+ * Checks optional saved control-group metadata: rejects non-object envelopes,
+ * invalid slot keys outside 1–9, non-array slots, or oversized slot arrays,
+ * while dropping non-positive-integer entries and within-slot duplicates.
+ */
+function parseSavedControlGroups(
+  raw: unknown,
+  maxMembers: number,
+): { ok: true; groups?: SavedControlGroups } | { ok: false } {
+  if (raw === undefined) return { ok: true };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw))
+    return { ok: false };
+  const groups: SavedControlGroups = {};
+  let hasGroups = false;
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!/^[1-9]$/.test(key) || !Array.isArray(value)) return { ok: false };
+    if (value.length > maxMembers) return { ok: false };
+    const seen = new Set<number>();
+    const ids: number[] = [];
+    for (const id of value) {
+      if (!isInt(id, 1) || seen.has(id)) continue;
+      seen.add(id);
+      ids.push(id);
+    }
+    if (ids.length > 0) {
+      groups[Number(key) as ControlGroupSlot] = ids;
+      hasGroups = true;
+    }
+  }
+  return { ok: true, ...(hasGroups ? { groups } : {}) };
+}
 
 /**
  * The saved battlefield is the real one: same size, terrain, elevation,
@@ -381,10 +427,10 @@ export function parseSavedGame(text: string | null): LoadResult {
     return fail("The saved game is damaged.");
   if (!savedRulesMatch(value.rules, rulesFingerprint()))
     return fail("The saved game was made with different game rules.");
-  const saved = value as SavedGame;
+  const envelope = value as SavedGame;
   let state: GameState;
   try {
-    state = restore(saved.snapshot);
+    state = restore(envelope.snapshot);
   } catch (error) {
     // Keep rejected capability details available to diagnose a failed load.
     // JSON parse errors can contain excerpts of the slot; never log those.
@@ -398,17 +444,22 @@ export function parseSavedGame(text: string | null): LoadResult {
     }
     return fail("The saved game is damaged.");
   }
+  const parsedGroups = parseSavedControlGroups(
+    value.controlGroups,
+    Math.max(MAX_CONTROL_GROUP_MEMBERS, state.entities.length),
+  );
+  if (!parsedGroups.ok) return fail("The saved game is damaged.");
   try {
     if (
-      state.tick !== saved.tick ||
-      (state.map.id ?? "verdant-divide") !== saved.battlefield ||
-      (state.mode ?? "skirmish") !== saved.mode
+      state.tick !== envelope.tick ||
+      (state.map.id ?? "verdant-divide") !== envelope.battlefield ||
+      (state.mode ?? "skirmish") !== envelope.mode
     )
       return fail("The saved game is damaged.");
     if (state.outcome !== "playing")
       return fail("That match has already ended.");
     if (checkBounds(state) !== null) return fail("The saved game is damaged.");
-    const fresh = createGame(state.seed, saved.battlefield, saved.mode);
+    const fresh = createGame(state.seed, envelope.battlefield, envelope.mode);
     if (!sameLayout(state, fresh)) return fail("The saved game is damaged.");
     const trial = restore(serialize(state));
     step(trial);
@@ -417,6 +468,16 @@ export function parseSavedGame(text: string | null): LoadResult {
   } catch {
     return fail("The saved game is damaged.");
   }
+  const saved: SavedGame = {
+    format: envelope.format,
+    rules: envelope.rules,
+    battlefield: envelope.battlefield,
+    mode: envelope.mode,
+    tick: envelope.tick,
+    savedAt: envelope.savedAt,
+    snapshot: envelope.snapshot,
+    ...(parsedGroups.groups ? { controlGroups: parsedGroups.groups } : {}),
+  };
   return { ok: true, state, saved };
 }
 
