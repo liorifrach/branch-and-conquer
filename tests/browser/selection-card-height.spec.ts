@@ -112,6 +112,73 @@ for (const { width, height } of SIZES)
       expect(gridHeight, `${kind}: grid height`).toBeGreaterThanOrEqual(
         tileHeight,
       );
-      expect(queueHeight, `${kind}: queue height`).toBeGreaterThanOrEqual(48);
+      const queueEmpty = await page
+        .locator("#queue")
+        .evaluate((queue) => queue.classList.contains("is-empty"));
+      if (queueEmpty)
+        expect(queueHeight, `${kind}: empty queue height`).toBe(0);
+      else
+        expect(
+          queueHeight,
+          `${kind}: populated queue height`,
+        ).toBeGreaterThanOrEqual(48);
     }
+  });
+
+// Tunnel planning copy sits above the hero row. A fixed 84px / 180px
+// min-height used to win over --selection-card-min and clip HQ details.
+for (const { width, height } of [
+  { width: 1366, height: 768 },
+  { width: 1920, height: 1080 },
+])
+  test(`keeps HQ portrait readable while planning a shared tunnel at ${width}×${height}`, async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "desktop", "Sizes are set by the test");
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
+    await page.getByRole("button", { name: /^Start skirmish/ }).click();
+    await page.waitForFunction(
+      () =>
+        window.__BAC__!.viewDrawn() &&
+        window.__BAC__!.snapshot().state.tick > 2,
+    );
+
+    await select(page, "headquarters");
+    await page.locator("#build-tunnel").click();
+    await expect(page.locator("#build-tunnel")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(page.locator("#tunnel-quote")).toBeVisible();
+    await expect(page.locator("#tunnel-quote")).toContainText(
+      "Choose two legal entrances",
+    );
+
+    const measured = await page.evaluate(() => {
+      const card = document.querySelector<HTMLElement>(".selection-panel")!;
+      return {
+        cssMin: getComputedStyle(card).minHeight,
+        varMin: card.style.getPropertyValue("--selection-card-min").trim(),
+      };
+    });
+    const varPx = Number.parseFloat(measured.varMin);
+    const cssPx = Number.parseFloat(measured.cssMin);
+    expect(varPx, "measured --selection-card-min").toBeGreaterThan(0);
+    expect(
+      cssPx,
+      "computed min-height respects measurement",
+    ).toBeGreaterThanOrEqual(varPx - 0.5);
+
+    const { inner, parts, sidebarOverflow } = await layout(page);
+    for (const [selector, part] of Object.entries(parts)) {
+      expect(part.top, `tunnel: ${selector} top`).toBeGreaterThanOrEqual(
+        inner.top - 0.5,
+      );
+      expect(part.bottom, `tunnel: ${selector} bottom`).toBeLessThanOrEqual(
+        inner.bottom + 0.5,
+      );
+    }
+    expect(sidebarOverflow, "tunnel: sidebar overflow").toBeLessThanOrEqual(0);
   });
