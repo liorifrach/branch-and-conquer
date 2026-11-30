@@ -255,7 +255,9 @@ test("Attack move ends a held Pan-mode drag without losing selection (#679)", as
   await page.evaluate(() => new Promise((done) => setTimeout(done, 150)));
   expect(await hqOnScreen(page)).toEqual(stopped);
   await page.mouse.up({ button: "left" });
-  await page.mouse.click(x - 170, y - 50);
+  // Main's wider start camera can place the old click over our Headquarters,
+  // which consumes the armed click instead of issuing a ground order.
+  await page.mouse.click(x - 400, y + 170);
   await expect
     .poll(() =>
       page.evaluate(() => {

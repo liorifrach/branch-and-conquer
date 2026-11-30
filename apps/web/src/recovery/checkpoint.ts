@@ -142,6 +142,22 @@ export class RecoveryCheckpoint {
       return;
     }
     if (!enabled || state.tick < this.nextTick) return;
+    this.write(state);
+  }
+
+  /**
+   * Writes a checkpoint of `state` now, ahead of the one-minute cadence (#799).
+   * Used before a reload the player chose while the live state is still sound,
+   * so the reload resumes where they were. Returns whether the write succeeded.
+   */
+  saveNow(state: GameState): boolean {
+    if (state !== this.state || !this.release || state.outcome !== "playing")
+      return false;
+    return this.write(state);
+  }
+
+  /** Serializes, validates and stores `state`; returns whether it was saved. */
+  private write(state: GameState): boolean {
     this.nextTick = state.tick + RECOVERY_INTERVAL;
     const clock = this.dependencies.clock ?? (() => performance.now());
     const started = clock();
@@ -151,7 +167,7 @@ export class RecoveryCheckpoint {
           "Recovery changed elsewhere. Automatic saving stopped; existing saves are kept.",
         );
         this.leave();
-        return;
+        return false;
       }
       // saveGame serializes, validates (including trial restore/step), then
       // writes. The adapter wraps everything in one atomic setItem: a failed
@@ -171,14 +187,16 @@ export class RecoveryCheckpoint {
           }
         },
       };
-      if (!saveGame(state, store))
-        this.warn(
-          failure instanceof Error && failure.name === "QuotaExceededError"
-            ? "Automatic recovery could not save: browser storage is full. The last successful checkpoint and manual saves are kept."
-            : "Automatic recovery could not save. The last successful checkpoint and manual saves are kept.",
-        );
+      if (saveGame(state, store)) return true;
+      this.warn(
+        failure instanceof Error && failure.name === "QuotaExceededError"
+          ? "Automatic recovery could not save: browser storage is full. The last successful checkpoint and manual saves are kept."
+          : "Automatic recovery could not save. The last successful checkpoint and manual saves are kept.",
+      );
+      return false;
     } catch {
       this.warn("Automatic recovery could not save. Existing saves are kept.");
+      return false;
     } finally {
       this.lastWriteMs = clock() - started;
     }
