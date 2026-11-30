@@ -23,6 +23,7 @@ import { $ } from "../ui/dom";
 import { damagePontoon } from "../../../../packages/simulation/src/systems/pontoons";
 import { TILE_PIXELS } from "../rendering/metrics";
 import { pontoonPreviewAtHover } from "../input/pontoon";
+import { versionWatch } from "../ui/version-notice";
 declare global {
   interface Window {
     __BAC__?: {
@@ -44,6 +45,11 @@ declare global {
        * crash screen (#793). For browser tests only; development builds only.
        */
       crashNextFrame: () => void;
+      /**
+       * Checks for a newer live build now, without the usual one-minute and
+       * five-minute spacing (#816). For browser tests only.
+       */
+      checkVersion: () => Promise<void>;
       /** The event-feed lines on show now, newest first. */
       eventFeed: () => FeedLine[];
       /** Tiles the airstrike aiming preview outlined in the last rendered frame. */
@@ -117,6 +123,7 @@ export function installObservations(battle: BattleScene): void {
       structuredClone({ state: view.state, selected: view.selected }),
     advance: (ticks: number) => battle.stepTicks(ticks),
     crashNextFrame: () => battle.crashNextFrame(),
+    checkVersion: async () => versionWatch()?.check(),
     eventFeed: () =>
       eventFeed
         .visible(view.state.tick)

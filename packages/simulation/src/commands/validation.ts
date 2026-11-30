@@ -43,6 +43,7 @@ import { droneAvailability, droneTargetExplored } from "../systems/drones";
 import { reconAvailability, validRoute } from "../systems/recon";
 import { canHoldPosition, escortTarget } from "../entities";
 import { LABORATORY_COMMANDS } from "../laboratory";
+import { sandboxBlocksRedCommand, validateSandboxSettings } from "../sandbox";
 import { validateCapture } from "../systems/engineering";
 import { validateInfiltrate } from "../systems/infiltration";
 import { validateSmokeScreen } from "../systems/smoke";
@@ -137,6 +138,7 @@ export function validateCommand(
     "upgrade-unit": ["upgrade", "entityIds"],
     camouflage: ["entityIds"],
     "board-cable-car": ["entityIds", "station"],
+    "sandbox-settings": ["opponent", "unlimitedCredits", "revealMap"],
   };
   const requiredFields: Record<string, string[]> = {
     move: ["entityIds", "destination"],
@@ -164,6 +166,11 @@ export function validateCommand(
     return { ok: false, reason: "Invalid player or command tick." };
   if (state.commands.length >= 512)
     return { ok: false, reason: "Command queue is full." };
+  if (sandboxBlocksRedCommand(state, c))
+    return {
+      ok: false,
+      reason: "Red plans nothing while the Sandbox opponent is Off or Passive.",
+    };
   if (
     state.mode === "laboratory" &&
     !LABORATORY_COMMANDS.has(c.type as GameCommand["type"])
@@ -172,6 +179,7 @@ export function validateCommand(
       ok: false,
       reason: "The combat laboratory only takes movement and attack orders.",
     };
+  if (c.type === "sandbox-settings") return validateSandboxSettings(state, c);
   if (c.type === "freeze-shot")
     return freezeShotCheck(state, c.playerId, c.trooperId, c.targetId);
   if (c.type === "capture")
