@@ -106,7 +106,8 @@ export type BattleEvent = {
         | "obstacle-cleared"
         | "pontoon-built"
         | "pontoon-destroyed"
-        | "pontoon-blocked";
+        | "pontoon-blocked"
+        | "combat-stim";
     }
 );
 

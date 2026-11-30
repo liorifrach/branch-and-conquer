@@ -64,6 +64,7 @@ import {
   rangeRings,
   rangeRingsHidden,
 } from "./range-rings";
+import { StimOverlay } from "./stim-overlay";
 export class BattlefieldRenderer {
   private ground: ReturnType<typeof createGround>;
   private readonly overlays: Phaser.GameObjects.Graphics;
@@ -80,6 +81,7 @@ export class BattlefieldRenderer {
   private readonly decals = new DecalRenderer();
   private readonly wakes = new WakeRenderer();
   private readonly deliveries: DeliveryEffects;
+  private readonly stim: StimOverlay;
   private readonly smoke = new SmokeTracker();
   private readonly rally = new RallyRenderer();
   private readonly rain: RainOverlay;
@@ -116,6 +118,7 @@ export class BattlefieldRenderer {
     this.garrisons = new GarrisonRenderer(scene);
     this.entities = new EntityRenderer(scene);
     this.deliveries = new DeliveryEffects(scene);
+    this.stim = new StimOverlay(scene);
     this.health = new HealthOverlay(scene);
     this.pins = new PinOverlay(scene);
     this.rain = new RainOverlay(scene);
@@ -364,6 +367,7 @@ export class BattlefieldRenderer {
     }
     drawLingeringFlames(state, previousPositions, interpolation, g);
     this.deliveries.render(state, g, interpolation);
+    this.stim.render(state, g);
     drawAirstrikes(g, state, interpolation);
     drawStorms(g, state);
     drawSmokeScreens(g, state, state.tick + interpolation);
@@ -406,6 +410,7 @@ export class BattlefieldRenderer {
     this.decals.reset();
     this.wakes.reset();
     this.deliveries.reset();
+    this.stim.reset();
     this.smoke.reset();
     this.scenery.reset();
     this.garrisons.reset();

@@ -30,6 +30,7 @@ import { explode } from "./splash";
 import { effectiveAttackDamage, effectiveAttackRange } from "../topography";
 import { spotted } from "./siege";
 import { shotDamage } from "../damage";
+import { weaponCooldown } from "./combat-stim";
 import { isEntrenched } from "./trenches";
 import { reveal } from "./camouflage";
 import {
@@ -281,7 +282,7 @@ export function fireShot(
     weaponState.nextAttack = state.tick + weapon.burst.interval;
   } else {
     delete weaponState.burstShotsFired;
-    weaponState.nextAttack = state.tick + weapon.cooldown;
+    weaponState.nextAttack = state.tick + weaponCooldown(state, attacker);
   }
   event(state, "shot", attacker, target, {
     shooterKind: attacker.kind,
