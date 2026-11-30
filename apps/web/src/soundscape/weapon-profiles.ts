@@ -69,6 +69,8 @@ export const WEAPON_PROFILES: Readonly<
   "crystal-extractor": null,
   // Unarmed (#142).
   engineer: null,
+  // Unarmed (#830).
+  thief: null,
   "observation-tower": null,
   "repair-depot": null,
   "tunnel-entrance": null,

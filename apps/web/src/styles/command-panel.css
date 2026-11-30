@@ -840,12 +840,22 @@
 .queue-item strong {
   grid-column: 3;
   grid-row: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
   font-weight: 600;
   color: #eef5e8;
+  z-index: 1;
+}
+.queue-item strong > span:first-child {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  z-index: 1;
+}
+.queue-quantity {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .queue-item > div {
   grid-column: 4;
@@ -903,6 +913,13 @@
 .enemy-hq[data-status="unknown"] .enemy-hq-row span:last-child {
   color: #6f7f68;
   font-style: italic;
+}
+/* A remembered value (#765) is muted so it does not read as live health. */
+.enemy-hq[data-status="last-seen"] .enemy-hq-row span:last-child {
+  color: #8ea081;
+}
+.enemy-hq[data-status="last-seen"] .enemy-hq-track > span {
+  opacity: 0.55;
 }
 .enemy-hq-track {
   margin-top: 4px;

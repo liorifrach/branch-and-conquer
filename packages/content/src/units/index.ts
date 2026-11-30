@@ -35,6 +35,7 @@ import { attackJeepDefinition } from "./attack-jeep";
 import { troopTransportDefinition } from "./troop-transport";
 import { attackDogDefinition } from "./attack-dog";
 import { engineerDefinition } from "./engineer";
+import { thiefDefinition } from "./thief";
 import { rpgSoldierDefinition } from "./rpg-soldier";
 import { cryoTrooperDefinition } from "./cryo-trooper";
 import { flameTrooperDefinition } from "./flame-trooper";
@@ -83,6 +84,7 @@ export const DEFINITIONS: Record<EntityKind, UnitDefinition> = {
   "repair-depot": repairDepotDefinition,
   "crystal-extractor": crystalExtractorDefinition,
   engineer: engineerDefinition,
+  thief: thiefDefinition,
 };
 
 export const UNIT_KINDS = (Object.keys(DEFINITIONS) as EntityKind[]).filter(
