@@ -346,6 +346,17 @@ export class BattlefieldCamera {
   }
 
   /**
+   * Centres on an alert's position (U, #641). Consecutive alert jumps keep the
+   * view saved before the first one; see `ViewBookmark.recordAlertJump`.
+   * Returns whether a view to return to was saved or kept.
+   */
+  jumpToAlert(point: Point): boolean {
+    const before = this.currentView();
+    this.centerOnWorld(point);
+    return this.bookmark.recordAlertJump(before, this.currentView());
+  }
+
+  /**
    * Returns to the view remembered by the last jump to headquarters, at its
    * zoom kept within the current limits, and forgets it. Returns false when
    * there is no view to return to.

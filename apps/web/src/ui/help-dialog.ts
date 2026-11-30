@@ -178,6 +178,7 @@ export function helpDialog(): string {
       <dt>Mouse wheel / trackpad swipe</dt><dd>Scroll up or down to zoom gently around the center of the view. Scroll sideways to pan left or right.</dd>
       <dt>Trackpad pinch</dt><dd>Zoom gradually toward the mouse pointer</dd>
       <dt>H</dt><dd>Select and focus headquarters</dd>
+      <dt>U</dt><dd>Centre the camera on the latest attack or loss from the last 30 seconds, as clicking its event line does (B goes back)</dd>
       <dt>B</dt><dd>Return to the view you left with H or the Headquarters button</dd>
       <dt>Camera controls above the minimap</dt><dd>Use minus and plus to zoom around the center of your view; the percentage shows the current zoom. Fit map shows the whole battlefield and keeps it fitted when you resize, until you move or zoom again. Tab between these buttons and press Enter or Space to use them, including while paused or inspecting the final battlefield.</dd>
       <dt>Space / Escape</dt><dd>Pause / clear selection</dd>
