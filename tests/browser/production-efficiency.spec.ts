@@ -120,7 +120,8 @@ test("researches headquarters efficiency and applies it to both grouped orders",
   expect(final.players[0].upgrades["sentinel-weapons"]).toBeUndefined();
 
   await page.getByRole("button", { name: "Main menu", exact: true }).click();
-  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.locator("#leave-match-confirm").click();
+  await page.locator("#start").click();
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
   await selectHeadquarters();
   await expect(status).toHaveText("◆ 300");
