@@ -679,6 +679,13 @@ export function restore(snapshot: string): GameState {
       entity.nextHealTick < 0
     )
       throw new Error("Unsupported or invalid snapshot");
+    // Combat Stim (#349): absent on units never boosted and in older
+    // snapshots; a present end tick must be valid.
+    if (
+      Object.hasOwn(entity, "stimUntil") &&
+      (!Number.isSafeInteger(entity.stimUntil) || entity.stimUntil! < 0)
+    )
+      throw new Error("Unsupported or invalid snapshot");
     // Snapshots made before camouflage (#321) have neither field.
     for (const field of ["camouflagedUntil", "camouflageProgress"] as const) {
       if (!Object.hasOwn(entity, field)) entity[field] = 0;

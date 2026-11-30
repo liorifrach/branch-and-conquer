@@ -98,6 +98,7 @@ import {
   updateTrenchHover,
 } from "./trench";
 import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
+import { closeStimButton, stimButtonHit, stimSelected } from "./combat-stim";
 import { onSettingsChange, settings } from "../settings";
 import {
   beginRightDragLineDeploy,
@@ -138,6 +139,7 @@ export class BattlefieldInput {
     y: number;
     world: Point;
     button: number;
+    onStimButton: boolean;
     /** A finger press while Phone mode is on; null for the mouse. */
     touch: TouchPress | null;
   } | null = null;
@@ -447,11 +449,14 @@ export class BattlefieldInput {
         return;
       }
       const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
+      const onStimButton = p.button === 0 && stimButtonHit(world.x, world.y);
+      if (!onStimButton) closeStimButton();
       this.pointerStart = {
         x: p.x,
         y: p.y,
         world: { x: world.x, y: world.y },
         button: p.button,
+        onStimButton,
         touch: phoneTouch(p)
           ? {
               x: p.x,
@@ -526,6 +531,7 @@ export class BattlefieldInput {
       }
       if (start.button !== 0 || Math.hypot(p.x - start.x, p.y - start.y) < 5)
         return;
+      if (start.onStimButton && !this.box) closeStimButton();
       const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
       this.box = {
         x: Math.min(start.world.x, world.x),
@@ -558,7 +564,8 @@ export class BattlefieldInput {
   /**
    * With the headquarters selected, R/T/C queue units and F/Q/Z start (or
    * cancel) building placement; with other selections C toggles a Bulldozer's
-   * Clear obstacle; G selects combat units; V camouflages selected Sentinels.
+   * Clear obstacle. G selects combat units, V camouflages selected Sentinels,
+   * and K boosts the selected squad.
    * The action is resolved from the selection before the press is consumed,
    * because C has two meanings and the guard accepts each press only once
    * (#453). Each calls the same function as its button, once per press.
@@ -574,7 +581,10 @@ export class BattlefieldInput {
       produceFromShortcut(action.kind, event.shiftKey);
     else if (action.type === "build") buildFromShortcut(action.kind);
     else if (action.type === "camouflage") useCamouflage();
-    else if (action.type === "clear-obstacle") {
+    else if (action.type === "combat-stim") {
+      if (view.started && !view.paused && view.state.outcome === "playing")
+        stimSelected();
+    } else if (action.type === "clear-obstacle") {
       if (view.state.outcome === "playing") toggleClearObstacle();
     } else if (selectArmyShortcutAllowed(view)) {
       if (action.type === "select-idle-combat") selectIdleCombatUnits();
@@ -779,6 +789,14 @@ export class BattlefieldInput {
       return;
     }
     const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
+    if (start.onStimButton) {
+      // A press on the chip can still turn into a box-selection drag.
+      if (!this.box && stimButtonHit(world.x, world.y)) {
+        stimSelected();
+        return;
+      }
+      closeStimButton();
+    }
     const destination = this.roundWorld(world);
     if (start.button === 2 && draggingLineDeploy()) {
       if (finishRightDragLineDeploy(destination, p.event.shiftKey))
