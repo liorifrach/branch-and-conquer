@@ -1,6 +1,7 @@
 import type { EntityKind } from "@bac/shared";
 import { audible, channel } from "../audio";
-import { synthesize, type SynthHandle } from "./synth";
+import { FLAT_MIX, type SpatialMix } from "./spatial";
+import { synthesize, type SynthHandle, type SynthVoice } from "./synth";
 import { UNKNOWN_SHOT, WEAPON_PROFILES } from "./weapon-profiles";
 
 export const MAX_WEAPON_VOICES = 24;
@@ -9,9 +10,12 @@ let windowAt = -1,
   played = 0;
 let last = new Map<string, number>();
 
-export function playFiringSound(kind: EntityKind | undefined): boolean {
+export function playFiringSound(
+  kind: EntityKind | undefined,
+  mix: SpatialMix = FLAT_MIX,
+): boolean {
   const profile = kind === undefined ? UNKNOWN_SHOT : WEAPON_PROFILES[kind];
-  if (!profile || !audible("combat")) return false;
+  if (!profile || !audible("combat") || mix.gain <= 0) return false;
   const output = channel("combat");
   if (!output) return false;
   const now = output.context.currentTime;
@@ -28,14 +32,36 @@ export function playFiringSound(kind: EntityKind | undefined): boolean {
     return false;
   played++;
   last.set(key, now);
+
+  let destination: AudioNode = output.input;
+  let panner: StereoPannerNode | undefined;
+  if (typeof output.context.createStereoPanner === "function") {
+    panner = output.context.createStereoPanner();
+    panner.pan.setValueAtTime(mix.pan, now);
+    panner.connect(output.input);
+    destination = panner;
+  }
+  const local = new Set<SynthHandle>();
+
   for (const voice of profile) {
-    const handle = synthesize(output.context, output.input, voice, now, () =>
-      active.delete(handle),
-    );
+    const scaled: SynthVoice = { ...voice, level: voice.level * mix.gain };
+    const handle = synthesize(output.context, destination, scaled, now, () => {
+      active.delete(handle);
+      local.delete(handle);
+      if (local.size === 0 && panner) {
+        try {
+          panner.disconnect();
+        } catch {
+          /* Already torn down. */
+        }
+      }
+    });
     active.add(handle);
+    local.add(handle);
   }
   return true;
 }
+
 /** Pause/mute/restart cannot leave a long cannon tail or future burst behind. */
 export function stopFiringSounds(): void {
   for (const handle of active) handle.stop();

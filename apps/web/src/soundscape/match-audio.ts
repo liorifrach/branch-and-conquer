@@ -1,6 +1,12 @@
 import { audible } from "../audio";
 import { musicMode, updateMusic } from "../music";
 import { stopFiringSounds } from "./weapon-player";
+import { stopWorldCombatSounds } from "./world-combat";
+
+function stopCombatAudio(): void {
+  stopFiringSounds();
+  stopWorldCombatSounds();
+}
 
 /** Presentation lifecycle for the constant recording and observed firing cues. */
 export class MatchAudio {
@@ -10,15 +16,15 @@ export class MatchAudio {
       !match.paused &&
       match.outcome === "playing" &&
       !document.hidden;
-    if (!active || !audible("combat")) stopFiringSounds();
+    if (!active || !audible("combat")) stopCombatAudio();
     updateMusic(musicMode(match));
   }
   suspend(): void {
-    stopFiringSounds();
+    stopCombatAudio();
     updateMusic("paused");
   }
   reset(): void {
-    stopFiringSounds();
+    stopCombatAudio();
     updateMusic("stopped");
   }
 }
