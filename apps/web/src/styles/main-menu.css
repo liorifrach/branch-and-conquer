@@ -385,7 +385,7 @@
 }
 .restart-tsunami-clip {
   position: absolute;
-  inset: -10%;
+  inset: 0;
   clip-path: polygon(0 0, 0 0, 0 100%, 0 100%);
   will-change: clip-path;
 }

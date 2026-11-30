@@ -2,6 +2,7 @@ import type { GameState } from "@bac/shared";
 import { view } from "../game/session";
 import { $ } from "./dom";
 import { isRestartEffectPending } from "./restart-effects";
+import { preloadRestartTsunamiWaves } from "./restart-tsunami";
 
 /**
  * The pause banner's Restart skirmish asks for a second, deliberate
@@ -52,6 +53,7 @@ function syncArmedDramaticButtons(): void {
   nukeButton().hidden = !show;
   lavaButton().hidden = !show;
   tsunamiButton().hidden = !show;
+  if (show) preloadRestartTsunamiWaves();
 }
 
 export function syncRestartNukeButton(): void {

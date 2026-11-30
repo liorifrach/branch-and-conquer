@@ -92,6 +92,34 @@ vi.stubGlobal("window", { matchMedia });
 vi.stubGlobal("requestAnimationFrame", () => 1);
 vi.stubGlobal("cancelAnimationFrame", vi.fn());
 
+describe("wavesForFill", () => {
+  it("wave-4 on the leading band for early fill", async () => {
+    const { wavesForFill } =
+      await import("../../apps/web/src/ui/restart-tsunami");
+    expect(wavesForFill(0, 12)).toEqual({ lo: 4, hi: 4, blend: 0 });
+  });
+
+  it("steps bands down as width grows", async () => {
+    const { wavesForFill } =
+      await import("../../apps/web/src/ui/restart-tsunami");
+    expect(wavesForFill(0, 40).lo).toBe(3);
+    expect(wavesForFill(1, 40).lo).toBe(4);
+    expect(wavesForFill(0, 100).lo).toBe(1);
+    expect(wavesForFill(3, 100).lo).toBe(4);
+  });
+});
+
+describe("waveForPairAfterHandoff", () => {
+  it("full width layout shifts toward wave-1", async () => {
+    const { waveForPairAfterHandoff } =
+      await import("../../apps/web/src/ui/restart-tsunami");
+    expect(waveForPairAfterHandoff(0, 0)).toBe(1);
+    expect(waveForPairAfterHandoff(3, 0)).toBe(4);
+    expect(waveForPairAfterHandoff(0, 3)).toBe(1);
+    expect(waveForPairAfterHandoff(3, 3)).toBe(1);
+  });
+});
+
 describe("playRestartTsunami", () => {
   beforeEach(() => {
     vi.useFakeTimers();

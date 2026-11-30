@@ -114,7 +114,7 @@ function smoothSpreadKeyframes(): Keyframe[] {
 const FILL_BAND_BLEND = 0.35;
 
 /** While filling: leading 25% band is wave-4; each band to the left steps down. */
-function wavesForFill(
+export function wavesForFill(
   pairIndex: number,
   fillPercent: number,
 ): { lo: WaveNum; hi: WaveNum; blend: number } {
@@ -145,7 +145,10 @@ function wavesForFill(
 }
 
 /** After full width: step bands down until all wave-1 (shift from 1|2|3|4). */
-function waveForPairAfterHandoff(pairIndex: number, shift: number): WaveNum {
+export function waveForPairAfterHandoff(
+  pairIndex: number,
+  shift: number,
+): WaveNum {
   const n = 1 + pairIndex - shift;
   return (n < 1 ? 1 : n > 4 ? 4 : n) as WaveNum;
 }
@@ -164,8 +167,13 @@ function setPairBlend(
   const [a, b] = pairFaces(pair);
   setFaceWave(a, low);
   setFaceWave(b, high);
-  const t = low === high ? 0 : Math.min(1, Math.max(0, blend));
-  a.style.opacity = String(1 - t);
+  if (low === high) {
+    a.style.opacity = "1";
+    b.style.opacity = "0";
+    return;
+  }
+  const t = Math.min(1, Math.max(0, blend));
+  a.style.opacity = "1";
   b.style.opacity = String(t);
 }
 
@@ -351,4 +359,17 @@ export function resetRestartTsunamiForTests(): void {
   if (!pending) return;
   finishRun(pending.id);
   nextRunId = 1;
+}
+
+const preloadedWaves = new Set<WaveNum>();
+
+/** Warm wave textures when dramatic restart options appear (skirmish pause). */
+export function preloadRestartTsunamiWaves(): void {
+  if (typeof Image === "undefined") return;
+  for (const n of [1, 2, 3, 4] as const) {
+    if (preloadedWaves.has(n)) continue;
+    preloadedWaves.add(n);
+    const img = new Image();
+    img.src = `/restart-wave-${n}.png`;
+  }
 }
