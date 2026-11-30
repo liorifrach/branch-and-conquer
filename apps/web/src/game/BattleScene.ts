@@ -4,9 +4,16 @@ import { isDifficulty, type Difficulty, type OpeningKind } from "@bac/shared";
 import {
   createGame,
   createLaboratory,
+  createSandbox,
+  isSandboxOpponentSetting,
   validateLaboratorySetup,
 } from "@bac/simulation";
-import type { GameMode, GameState, LaboratorySetup } from "@bac/shared";
+import type {
+  GameMode,
+  GameState,
+  LaboratorySetup,
+  SandboxOpponentSetting,
+} from "@bac/shared";
 import { createTutorialGame, Tutorial } from "@bac/computer-ai";
 import { DEFAULT_BATTLEFIELD, NAVAL_BATTLEFIELD } from "@bac/content";
 import { BattlefieldRenderer } from "../rendering/BattlefieldRenderer";
@@ -179,6 +186,13 @@ export class BattleScene extends Phaser.Scene {
   stepTicks(count: number): StepResult {
     return this.loop.stepTicks(count);
   }
+  /** How red starts in the next Sandbox (#725); Restart keeps this choice. */
+  private sandboxOpponent: SandboxOpponentSetting = "passive";
+  setSandboxOpponent(opponent: SandboxOpponentSetting): void {
+    if (!isSandboxOpponentSetting(opponent))
+      throw new RangeError("Unsupported Sandbox opponent");
+    this.sandboxOpponent = opponent;
+  }
   /** Sets the match difficulty before a skirmish begins. */
   setDifficulty(difficulty: Difficulty): void {
     if (view.started) return;
@@ -281,14 +295,21 @@ export class BattleScene extends Phaser.Scene {
     }
     view.started = true;
     view.paused = false;
+    // Phone mode: the camera was framed when the scene was created, before the
+    // player may have switched the mode or turned the phone. Frame the
+    // headquarters again for the layout the match starts in.
+    if (settings().phoneMode) this.cameraController.reset();
     // Here, not in reset(): keyboard focus can still scroll the panel behind
     // the main menu after the menu has reset the match.
     resetPanelScroll();
     // The tutorial's start is scripted, so only real matches can be replayed.
     // A laboratory fight is replayed by Rerun from its setup instead.
+    // A Sandbox is practice only (#725) and is never recorded.
     matchRecorder.begin(
       view.state,
-      this.mode !== "tutorial" && this.mode !== "laboratory",
+      this.mode !== "tutorial" &&
+        this.mode !== "laboratory" &&
+        this.mode !== "sandbox",
       BUILD_INFO.revision,
     );
     view.message =
@@ -298,7 +319,9 @@ export class BattleScene extends Phaser.Scene {
           ? "Naval Warfare · Select HQ to build a coastal Port. Select the finished Port to train Gunboats. Destroy red headquarters."
           : this.mode === "laboratory"
             ? "Combat laboratory: both squads fight on their own. Watch the engagement."
-            : "Harvest. Reinforce. Destroy the enemy headquarters.";
+            : this.mode === "sandbox"
+              ? "Sandbox: practice freely. Change the opponent and credits in the Sandbox panel."
+              : "Harvest. Reinforce. Destroy the enemy headquarters.";
     sound("order");
   }
   restart(): void {
@@ -365,16 +388,25 @@ export class BattleScene extends Phaser.Scene {
         ? createTutorialGame(battlefield)
         : this.mode === "laboratory" && this.laboratorySetup
           ? createLaboratory(this.laboratorySetup)
-          : createGame(
-              battlefield === "random" && seed !== undefined
-                ? seed
-                : matchSeed(),
-              battlefield,
-              this.mode,
-              difficulty,
-              this.mode === "skirmish" ? opening : "standard",
-              liveSight,
-            ));
+          : this.mode === "sandbox"
+            ? createSandbox({
+                seed:
+                  battlefield === "random" && seed !== undefined
+                    ? seed
+                    : matchSeed(),
+                battlefield,
+                opponent: this.sandboxOpponent,
+              })
+            : createGame(
+                battlefield === "random" && seed !== undefined
+                  ? seed
+                  : matchSeed(),
+                battlefield,
+                this.mode,
+                difficulty,
+                this.mode === "skirmish" ? opening : "standard",
+                liveSight,
+              ));
     view.selected = [];
     tacticalMarkers.reset();
     clearControlGroups();
