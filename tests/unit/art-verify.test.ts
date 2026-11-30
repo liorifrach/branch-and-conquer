@@ -5,12 +5,11 @@ import {
   PORTRAIT_KINDS,
   PORTRAIT_SHEET,
 } from "../../apps/web/src/art/units3d/index";
-// @ts-expect-error Plain art-registry modules have no .d.ts
 import {
   ART_CONTRACT,
   PBR_PROTECTED_SHEETS,
+  type ArtEntityContract,
 } from "../../tools/art-registry/contract.mjs";
-// @ts-expect-error Plain art-registry modules have no .d.ts
 import {
   CONSUMER_FRAME_LAYOUTS,
   defaultPortraitAtlas,
@@ -19,18 +18,23 @@ import {
   readPngDimensions,
   verifyArtContract,
 } from "../../tools/art-registry/verify.mjs";
-// @ts-expect-error Plain ESM sprite-baker selection helper has no .d.ts
-import * as selection from "../../tools/sprite-baker/selection.mjs";
+import {
+  PBR_OWNED_SHEETS,
+  selectLegacySheets,
+} from "../../tools/sprite-baker/selection.mjs";
 
 const entityKinds = Object.keys(DEFINITIONS);
 const registeredSheets = new Set(
   entityKinds.filter((kind) => entitySheet(kind as never) !== undefined),
 );
+const consumerLayouts: Readonly<
+  Record<string, { columns: number; rows: number }>
+> = CONSUMER_FRAME_LAYOUTS;
 const battlefieldSheets = new Map(
   [...registeredSheets].flatMap((kind) => {
     const sheet = entitySheet(kind as never);
     if (!sheet) return [];
-    const layout = CONSUMER_FRAME_LAYOUTS[kind];
+    const layout = consumerLayouts[kind];
     return [
       [
         kind,
@@ -50,11 +54,9 @@ const portraitAtlases = new Map([
   [0 as const, defaultPortraitAtlas(0)],
   [1 as const, defaultPortraitAtlas(1)],
 ]);
-const pbrOwnedSheets = selection.PBR_OWNED_SHEETS as ReadonlySet<string>;
+const pbrOwnedSheets = PBR_OWNED_SHEETS;
 const legacySelectedSheets = new Set(
-  (selection.selectLegacySheets as (only?: string) => [string, unknown][])(
-    undefined,
-  ).map(([name]) => name),
+  selectLegacySheets(undefined).map(([name]) => name),
 );
 
 function liveInventory(
@@ -215,22 +217,22 @@ describe("art:verify negative fixtures (#902)", () => {
   });
 
   it("fails when a drone sheet loses its second flight-phase row", () => {
-    const contract = {
+    const droneWithoutWaiver: ArtEntityContract = {
+      ...ART_CONTRACT["anti-tank-drone"]!,
+    };
+    delete droneWithoutWaiver.exception;
+    const contract: Readonly<Record<string, ArtEntityContract>> = {
       ...ART_CONTRACT,
-      "anti-tank-drone": {
-        ...ART_CONTRACT["anti-tank-drone"],
-        exception: undefined,
-      },
+      "anti-tank-drone": droneWithoutWaiver,
     };
     const drone = entitySheet("anti-tank-drone" as never)!;
+    const droneLayout = CONSUMER_FRAME_LAYOUTS["anti-tank-drone"];
     const findings = verifyArtContract(
       liveInventory({
         teamPng: (key, team) =>
           key === "anti-tank-drone"
             ? {
-                width:
-                  CONSUMER_FRAME_LAYOUTS["anti-tank-drone"].columns *
-                  drone.frame,
+                width: droneLayout.columns * drone.frame,
                 height: drone.frame,
               }
             : defaultTeamPng(key, team),
@@ -309,12 +311,13 @@ describe("art:verify negative fixtures (#902)", () => {
   });
 
   it("fails when a pending path lacks an exception record", () => {
-    const contract = {
+    const scoutWithoutException: ArtEntityContract = {
+      ...ART_CONTRACT.scout!,
+    };
+    delete scoutWithoutException.exception;
+    const contract: Readonly<Record<string, ArtEntityContract>> = {
       ...ART_CONTRACT,
-      scout: {
-        ...ART_CONTRACT.scout,
-        exception: undefined,
-      },
+      scout: scoutWithoutException,
     };
     const findings = verifyArtContract(liveInventory(), contract);
     expect(findings.some((f) => f.code === "Missing Exception Record")).toBe(
@@ -323,10 +326,10 @@ describe("art:verify negative fixtures (#902)", () => {
   });
 
   it("fails when an exception record is malformed", () => {
-    const contract = {
+    const contract: Readonly<Record<string, ArtEntityContract>> = {
       ...ART_CONTRACT,
       scout: {
-        ...ART_CONTRACT.scout,
+        ...ART_CONTRACT.scout!,
         exception: { issue: 0, reason: "   " },
       },
     };
