@@ -7,6 +7,7 @@ import {
 } from "../garrisons/entry";
 import { validateGarrisonAttack } from "../garrisons/combat";
 import { countGarrisonOccupants } from "../garrisons/state";
+import { validateStim } from "../systems/combat-stim";
 import { orderTargetCheck } from "../target-rules";
 import {
   TILE,
@@ -43,6 +44,7 @@ import { droneAvailability, droneTargetExplored } from "../systems/drones";
 import { reconAvailability, validRoute } from "../systems/recon";
 import { canHoldPosition, escortTarget } from "../entities";
 import { LABORATORY_COMMANDS } from "../laboratory";
+import { sandboxBlocksRedCommand, validateSandboxSettings } from "../sandbox";
 import { validateCapture } from "../systems/engineering";
 import { validateInfiltrate } from "../systems/infiltration";
 import { validateSmokeScreen } from "../systems/smoke";
@@ -93,6 +95,7 @@ export function validateCommand(
     "cancel-ambush": ["entityIds"],
     produce: ["headquartersId", "kind"],
     "place-mine": ["sentinelId"],
+    "combat-stim": ["entityIds"],
     "dig-trench": ["sentinelId", "tileX", "tileY"],
     "fill-trench": ["sentinelId", "tileX", "tileY"],
     "scattered-airstrike": ["headquartersId", "targets"],
@@ -135,6 +138,7 @@ export function validateCommand(
     "upgrade-unit": ["upgrade", "entityIds"],
     camouflage: ["entityIds"],
     "board-cable-car": ["entityIds", "station"],
+    "sandbox-settings": ["opponent", "unlimitedCredits", "revealMap"],
   };
   const requiredFields: Record<string, string[]> = {
     move: ["entityIds", "destination"],
@@ -162,6 +166,11 @@ export function validateCommand(
     return { ok: false, reason: "Invalid player or command tick." };
   if (state.commands.length >= 512)
     return { ok: false, reason: "Command queue is full." };
+  if (sandboxBlocksRedCommand(state, c))
+    return {
+      ok: false,
+      reason: "Red plans nothing while the Sandbox opponent is Off or Passive.",
+    };
   if (
     state.mode === "laboratory" &&
     !LABORATORY_COMMANDS.has(c.type as GameCommand["type"])
@@ -170,6 +179,7 @@ export function validateCommand(
       ok: false,
       reason: "The combat laboratory only takes movement and attack orders.",
     };
+  if (c.type === "sandbox-settings") return validateSandboxSettings(state, c);
   if (c.type === "freeze-shot")
     return freezeShotCheck(state, c.playerId, c.trooperId, c.targetId);
   if (c.type === "capture")
@@ -268,6 +278,8 @@ export function validateCommand(
   if (c.type === "repair") return repairCheck(state, c.playerId, c.buildingId);
   if (c.type === "place-mine")
     return validateMine(state, c.playerId, c.sentinelId);
+  if (c.type === "combat-stim")
+    return validateStim(state, c.playerId, c.entityIds);
   if (c.type === "dig-trench")
     return validateTrench(state, c.playerId, c.sentinelId, c.tileX, c.tileY);
   if (c.type === "fill-trench")
