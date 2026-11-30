@@ -34,6 +34,7 @@ import {
   updateTunnelHover,
 } from "./tunnels";
 import { view, observed, togglePause } from "../game/session";
+import { isRestartEffectPending } from "../ui/restart-effects";
 import { tacticalMarkers } from "../game/tactical-markers";
 import { onSilhouette } from "../art/units3d";
 import { altitudeOf } from "../art/presentation";
@@ -267,6 +268,10 @@ export class BattlefieldInput {
       // count the press as the page's.
       if (control) (event.target as HTMLElement).blur();
       if (event.repeat) return;
+      if (isRestartEffectPending()) {
+        event.preventDefault();
+        return;
+      }
       togglePause();
     });
     // The letter keys below act on the battlefield only. While a dropdown,
