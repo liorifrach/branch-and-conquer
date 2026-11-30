@@ -79,7 +79,7 @@ export function bindRecovery(battle: BattleScene): RecoveryControls {
   retry.className = "pause-card";
   retry.textContent = "Enable recovery";
   retry.hidden = true;
-  $("pause-save").after(retry);
+  $("pause-menu").after(retry);
   closeDialogsOnEscape([dialog.id]);
   let current: GameState | null = null;
   let pending = false;

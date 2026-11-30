@@ -44,6 +44,29 @@ test("Enable recovery looks like the other pause-menu buttons and still asks", a
   );
   await page.screenshot({ path: info.outputPath("enable-recovery.png") });
 
+  // Arming Restart reveals more buttons. Restart must stay under the pointer,
+  // so that the confirming click cannot land on a cinematic restart.
+  const restart = page.locator("#restart-match");
+  const unarmed = await restart.boundingBox();
+  await restart.click();
+  await expect(page.locator("#restart-nuke")).toBeVisible();
+  expect(await restart.boundingBox()).toEqual(unarmed);
+  await page.screenshot({ path: info.outputPath("enable-recovery-armed.png") });
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#restart-nuke")).toBeHidden();
+
+  // Keyboard: it follows the last button, shows focus and Enter asks.
+  await page.locator("#pause-menu").focus();
+  await page.keyboard.press("Tab");
+  await expect(retry).toBeFocused();
+  await expect(retry).not.toHaveCSS("outline-style", "none");
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeVisible();
+  await dialog
+    .getByRole("button", { name: "Keep previous checkpoint" })
+    .click();
+  await expect(dialog).toBeHidden();
+
   await retry.click();
   await expect(dialog).toBeVisible();
   expect(errors).toEqual([]);
