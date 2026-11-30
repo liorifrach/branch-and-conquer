@@ -136,6 +136,15 @@ export class GameSetupState {
     return this.mode !== "sandbox";
   }
 
+  /**
+   * Whether the fog-of-war choice (#358) configures the match. A Sandbox
+   * keeps the Classic shroud so its one-way Reveal map shows enemies, so the
+   * menu hides the choice there and keeps it for the other modes.
+   */
+  sightApplies(): boolean {
+    return this.mode !== "sandbox";
+  }
+
   difficultyApplies(): boolean {
     return this.mode !== "survival";
   }

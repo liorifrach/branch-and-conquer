@@ -20,10 +20,16 @@ test("Sandbox starts from the menu and its panel changes the opponent, credits a
   await ui(openings).toBeVisible();
   await page.locator(".opening-card", { has: economy }).click();
   await expect(economy).toBeChecked();
+  // The fog-of-war choice is hidden the same way: a Sandbox keeps the
+  // Classic shroud so Reveal map shows enemies.
+  const sight = page.locator("#sight-section");
+  await expect(sight).toBeVisible();
   await page.locator("#mode-sandbox").click();
   await expect(openings).toBeHidden();
+  await expect(sight).toBeHidden();
   await page.locator("#mode-skirmish").click();
   await expect(openings).toBeVisible();
+  await expect(sight).toBeVisible();
   await expect(economy).toBeChecked();
   await page.locator("#mode-sandbox").click();
   await expect(openings).toBeHidden();
@@ -78,8 +84,11 @@ test("Sandbox starts from the menu and its panel changes the opponent, credits a
   });
 
   // The practice match is never stored as a save, record or replay.
-  await page.keyboard.press("Space");
+  // Neither save action is offered: not Save and leave, and not Save (#791).
+  await page.locator("#pause").click();
+  await ui(page.locator("#pause-resume")).toBeVisible();
   await expect(page.locator("#pause-save")).toBeHidden();
+  await expect(page.locator("#pause-checkpoint")).toBeHidden();
   const stored = await page.evaluate(() => Object.keys(localStorage));
   expect(stored.filter((key) => /record|saved|replay/i.test(key))).toEqual([]);
   expect(errors).toEqual([]);

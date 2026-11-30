@@ -199,6 +199,7 @@ export function bindMainMenu(battle: BattleScene): void {
       );
     }
     $("skirmish-openings").hidden = !setup.openingApplies();
+    $("sight-section").hidden = !setup.sightApplies();
     difficultyHint.textContent = setup.difficultyDescription();
     renderSightChoice(battle);
     setupSummary.textContent = setup.summaryText();

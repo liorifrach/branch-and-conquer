@@ -750,6 +750,9 @@
   min-width: 0;
 }
 
+.setup-section[hidden] {
+  display: none;
+}
 .setup-section {
   display: flex;
   flex-direction: column;

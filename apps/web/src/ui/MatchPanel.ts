@@ -142,8 +142,10 @@ export class MatchPanel {
     // The tutorial's director lives outside the saved state (#147), and a
     // Sandbox is practice only (#725).
     $("pause-save").hidden = view.practice || state.mode === "sandbox";
-    // A laboratory fight is never saved (#629), so Save is not offered (#722).
-    $("pause-checkpoint").hidden = view.practice || state.mode === "laboratory";
+    // A laboratory fight is never saved (#629), so Save is not offered (#722),
+    // and neither is a Sandbox (#725).
+    $("pause-checkpoint").hidden =
+      view.practice || state.mode === "laboratory" || state.mode === "sandbox";
     $("pause").innerHTML = `${paused ? "Resume" : "Pause"} <kbd>SPACE</kbd>`;
     $("message").textContent = view.patrolMode
       ? "Click the far end of the patrol route. Esc cancels."
