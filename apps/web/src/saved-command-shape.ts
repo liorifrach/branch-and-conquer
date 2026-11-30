@@ -99,6 +99,7 @@ const COMMAND_SHAPES: {
   escort: { entityIds: "ids", targetId: "id" },
   harvest: { entityIds: "ids", depositId: "id" },
   "clear-obstacle": { entityIds: "ids", tileX: "tileX", tileY: "tileY" },
+  "build-pontoon": { entityIds: "ids", tileX: "tileX", tileY: "tileY" },
   "return-cargo": { harvesterId: "id" },
   board: { entityIds: "ids", transportId: "id" },
   "enter-repair-depot": { entityIds: "ids", depotId: "id" },

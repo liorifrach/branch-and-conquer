@@ -107,6 +107,11 @@
   letter-spacing: 0.7px;
   color: #8ea386;
 }
+.selection-panel:has(#build-pontoon:not([hidden])) {
+  /* Keep the first action reachable when the selection card is at its
+     measured minimum height and the remaining actions scroll inside it. */
+  min-height: calc(var(--selection-card-min, 0px) + 56px);
+}
 .selection-panel > :not(.order-actions) {
   flex-shrink: 0;
 }
@@ -309,6 +314,9 @@
 .order-actions:empty {
   margin: 0;
 }
+.order-actions:has(#build-pontoon:not([hidden])) {
+  min-height: 32px;
+}
 .order-actions button,
 #scattered-airstrike-actions button {
   display: flex;
@@ -356,8 +364,12 @@
 .order-actions #repair,
 .order-actions #return-cargo,
 .order-actions #clear-obstacle,
+.order-actions #build-pontoon,
 .order-actions #sell {
   grid-column: 1 / -1;
+}
+.order-actions #build-pontoon {
+  order: -1;
 }
 .order-actions .unit-upgrade {
   grid-column: 1 / -1;
