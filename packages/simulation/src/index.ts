@@ -9,6 +9,12 @@ export {
 export { distance, other } from "./geometry";
 export { submitCommand, validateCommand } from "./commands/validation";
 export {
+  isStimmed,
+  stimPrice,
+  stimTargets,
+  weaponCooldown,
+} from "./systems/combat-stim";
+export {
   computeLineDeploymentSlots,
   LINE_GROUND_GAP,
   type LineSlotAssignment,
@@ -47,6 +53,15 @@ export {
   validateLaboratorySetup,
 } from "./laboratory";
 export type { LaboratoryResult, LaboratorySide } from "./laboratory";
+export {
+  createSandbox,
+  isSandboxOpponentSetting,
+  SANDBOX_CREDITS,
+  SANDBOX_OPPONENT_SETTINGS,
+  sandboxOpponentActive,
+  sandboxOpponentSetting,
+} from "./sandbox";
+export type { SandboxOptions } from "./sandbox";
 export {
   canTarget,
   isAirborne,

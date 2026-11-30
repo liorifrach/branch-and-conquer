@@ -109,9 +109,13 @@ export function savedRulesMatch(saved: string, current: string): boolean {
 
 /** Whether a match in this state can be saved at all. */
 export function canSave(state: GameState, practice: boolean): boolean {
-  // A laboratory fight is rerun from its setup, not saved (#629).
+  // A laboratory fight is rerun from its setup, not saved (#629), and a
+  // Sandbox is practice only (#725).
   return (
-    !practice && state.outcome === "playing" && state.mode !== "laboratory"
+    !practice &&
+    state.outcome === "playing" &&
+    state.mode !== "laboratory" &&
+    state.mode !== "sandbox"
   );
 }
 
@@ -153,6 +157,10 @@ export function saveGame(
 export const SAVE_SLOTS = [1, 2] as const;
 export type SaveSlot = (typeof SAVE_SLOTS)[number];
 
+export function saveSlotKey(slot: SaveSlot): string {
+  return slot === 1 ? SAVE_KEY : `${SAVE_KEY}-${slot}`;
+}
+
 /**
  * The store of one slot. Slot 1 keeps the original key, so saves made before
  * there were two slots stay where they were; Slot 2 has its own key.
@@ -162,7 +170,7 @@ export function saveSlotStore(
   store: SaveStore | undefined = browserSaveStore(),
 ): SaveStore | undefined {
   if (!store || slot === 1) return store;
-  const key = `${SAVE_KEY}-2`;
+  const key = saveSlotKey(slot);
   return {
     getItem: () => store.getItem(key),
     setItem: (_, value) => store.setItem(key, value),

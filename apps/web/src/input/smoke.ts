@@ -25,7 +25,7 @@ export function targetingSmoke(): boolean {
 export function cancelSmoke(): void {
   targetingHQ = undefined;
 }
-registerTargeting("smoke", cancelSmoke);
+registerTargeting("smoke", cancelSmoke, targetingSmoke);
 
 /** While aiming, the tile a click at `world` would smoke (preview only). */
 export function smokeAim(

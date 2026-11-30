@@ -1,5 +1,6 @@
 import { launchFreezeShot } from "../systems/freeze-shot";
 import { applyAmbush } from "../systems/ambush";
+import { applySandboxSettings, sandboxBlocksRedCommand } from "../sandbox";
 import { availableInMode } from "@bac/content";
 import { applyGarrisonEntry, exitGarrison } from "../garrisons/entry";
 import { applyGarrisonAttack } from "../garrisons/combat";
@@ -23,6 +24,7 @@ import { applyPatrol } from "./patrol";
 import { applyClearRally, applyRally } from "./rally";
 import { productionRefund } from "../systems/production";
 import { placeMine } from "../systems/mines";
+import { applyStim } from "../systems/combat-stim";
 import { digTrench, fillTrench } from "../systems/trenches";
 
 import { scheduleAirstrike } from "../systems/airstrikes";
@@ -61,6 +63,10 @@ import { laySmokeScreen } from "../systems/smoke";
 import { castIronCurtain } from "../systems/iron-curtain";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
+  // A red order due on the tick blue stopped the Sandbox opponent (#725).
+  if (sandboxBlocksRedCommand(state, command)) return;
+  if (command.type === "sandbox-settings")
+    return applySandboxSettings(state, command);
   if (command.type === "set-ambush" || command.type === "cancel-ambush")
     return applyAmbush(state, command);
   if (command.type === "freeze-shot") return launchFreezeShot(state, command);
@@ -85,6 +91,8 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     );
   if (command.type === "place-mine")
     return placeMine(state, command.playerId, command.sentinelId);
+  if (command.type === "combat-stim")
+    return applyStim(state, command.playerId, command.entityIds);
   if (command.type === "dig-trench") return digTrench(state, command);
   if (command.type === "fill-trench") return fillTrench(state, command);
   if (command.type === "airstrike" || command.type === "scattered-airstrike")

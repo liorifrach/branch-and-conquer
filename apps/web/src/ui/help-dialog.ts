@@ -37,10 +37,13 @@ import {
   RECON_ENDURANCE_TICKS,
   SCAN_COST,
   SCAN_TICKS,
+  STIM_PRICES,
+  STIM_TICKS,
   SUPPLY_DROP,
   UPGRADES,
 } from "@bac/content";
 import { BUILD_LABEL, REPOSITORY_URL } from "../build-info";
+import { COMBAT_STIM_SHORTCUT } from "../input/action-shortcuts";
 import { bugReportUrl } from "../diagnostics";
 import { BUILD_SHORTCUTS } from "../input/action-shortcuts";
 import { $, escapeHtml } from "./dom";
@@ -100,6 +103,7 @@ export function helpDialog(): string {
       <dt>Rich crystal fields</dt><dd>Violet crystal fields marked with a diamond emblem on the battlefield and minimap appear on contested mid-map or distant ground. Each rich crystal pays 50% more credits (150 credits per Harvester load, 450 per Heavy Harvester load) than standard home crystals. Value is locked in when mined — including if a destroyed Harvester drops its load as salvage — so switching fields mid-load never reprices earlier crystals.</dd>
       <dt>Harvester price</dt><dd>Your first ${countWord(BASE_PRICE_HARVESTERS)} harvest units (Harvesters and Heavy Harvesters, alive, queued or inside a Repair Depot) cost their base price; each further one costs ${HARVESTER_PRICE_STEP} credits more than the one before. Losing, selling or cancelling one lowers the price again. The production button shows the next price.</dd>
       <dt>Headquarters: Build shared tunnel</dt><dd>Choose two legal entrances. The dashed route costs 20 credits per underground block, excluding entrance tiles. Construction takes 2 seconds per underground block; the preview shows the total time. Both entrances are protected from enemy weapons and airstrikes until the whole connection finishes. Either side can use it: only ordinary Sentinels and Medics may enter. Right-click an entrance with them to travel at 80% speed, fight underground, and exit automatically at the other end. Ring markers and the Shared tunnels panel show underground troops. Occupied exits wait. Use E then click to attack an enemy entrance. Cancel an unfinished entrance for the unbuilt portion of the whole tunnel; losing either entrance collapses the connection and returns survivors to their original side.</dd>
+      <dt>Combat Stim (${COMBAT_STIM_SHORTCUT})</dt><dd>Select your soldiers, Tanks or Artillery and click the small ⚡ Stim button that appears above them, or press <kbd>${COMBAT_STIM_SHORTCUT}</kbd>. For ${seconds(STIM_TICKS)} seconds they fire 1.3 times as often; damage, range and speed stay the same. Each unit costs a third of its price to boost (a Sentinel ${STIM_PRICES.soldier}, a Tank ${STIM_PRICES.tank}, at most 100), paid once for the whole group; if you cannot pay for all of them, nothing is spent. Units that are already boosted are skipped, and helicopters, Gunboats and buildings cannot be boosted. Boosted units glow amber, and a badge above your selection shows the seconds left. The button hides on your next click and while you aim a battlefield order; <kbd>${COMBAT_STIM_SHORTCUT}</kbd> still works while the squad is selected.</dd>
       <dt>Place mine</dt><dd>Select one Sentinel to place a mine hidden from the enemy on its tile for 50 credits. Keep mines more than three tiles from every vantage point. Each team can have four. The first enemy unit on the tile takes 45 damage and the mine disappears.</dd>
       <dt>Headquarters → Build Turret</dt><dd>Click open ground in your territory connected to your headquarters, or near a controlled Vantage Point (red means the site is blocked). While you place a building, blue dashed rings show where your finished defenses already reach; an Iron Dome's ring is violet and dotted, because it only protects against aircraft. The turret costs 270 credits, takes 12 seconds to build and cannot fire until finished. You can place one building every 20 seconds. Select a site under construction to cancel it for a refund of the unbuilt part. Units walk around buildings.</dd>
       <dt>Headquarters → Build Sniper Tower</dt><dd>Placed the same way. It costs ${SNIPER.cost} credits and takes ${SNIPER.buildTicks / TICKS_PER_SECOND} seconds to build. It fires one heavy shot every ${SNIPER.weapon!.cooldown / TICKS_PER_SECOND} seconds at enemies up to ${SNIPER.weapon!.range / TILE} tiles away; the ring on its platform fills until the next shot, and a group that rushes it while it reloads can destroy it.</dd>
@@ -153,6 +157,7 @@ export function helpDialog(): string {
       <dt>E, then click</dt><dd>Attack move: advance and engage enemies en route</dd>
       <dt>Patrol, then click</dt><dd>Combat units repeat a route from their starting tile. In a group, units already on the destination hold position. Combat takes priority, so Artillery can stay put while it has a target. Stop or give a new order to end the patrol. An obstructed endpoint ends a ground unit's patrol; an Attack Helicopter patrols over anything.</dd>
       <dt>X</dt><dd>Stop selected units</dd>
+      <dt>Fall back</dt><dd>Order selected ground combat units to move toward your headquarters. Each gets its own reachable destination up to eight tiles away. Units without an open destination keep their current orders. Units can still queue up in narrow passages.</dd>
       <dt>Shift + X</dt><dd>Hold position: selected combat units stay anchored and fire only at enemies within range without chasing</dd>
       <dt>V / Camouflage</dt><dd>Hide up to ${CAMOUFLAGE_UNITS_PER_USE} selected Sentinels from the enemy for ${CAMOUFLAGE_TICKS / TICKS_PER_SECOND} seconds, spending one camouflage (the leaf count on the button). A Sentinel standing idle beside a forest gathers one every ${CAMOUFLAGE_GATHER_TICKS / TICKS_PER_SECOND} seconds, up to ${CAMOUFLAGE_STOCK_LIMIT} per side. Hidden units cannot be seen or targeted, but firing, taking damage or an enemy unit within a tile reveals them, so give a move order to sneak past.</dd>
       <dt>Shift + 1–9</dt><dd>Save selection as a control group (nothing selected clears it)</dd>

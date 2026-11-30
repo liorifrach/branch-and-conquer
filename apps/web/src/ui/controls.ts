@@ -1,4 +1,5 @@
 import { toggleFreezeShot } from "../input/freeze-shot";
+import { bindSandboxPanel } from "./sandbox-panel";
 import type { BattleScene } from "../game/BattleScene";
 import { UNIT_KINDS } from "@bac/content";
 import { view, issue, togglePause } from "../game/session";
@@ -20,6 +21,7 @@ import { toggleAttackMove } from "../input/attack-move";
 import { togglePatrol } from "../input/patrol";
 import { toggleLineDeploy } from "../input/line-deploy";
 import { holdSelected } from "../input/selection";
+import { fallBackSelected } from "../input/fall-back";
 import {
   activeProducer,
   produceUnit,
@@ -45,6 +47,9 @@ import { bindReplay } from "./replay-bar";
 import { bindMainMenu, returnToMenu } from "./main-menu";
 import { bindFieldManual } from "./help-dialog";
 import { bindSettings } from "./settings-dialog";
+import { bindPhoneModeUi } from "./phone-mode-ui";
+import { bindSidebarSheet } from "./sidebar-sheet";
+import { bindTopbarHeight } from "./topbar-height";
 import { bindControlHint } from "./control-hint";
 import { bindNextStepsPanel } from "./next-steps-panel";
 import { bindPersonalBests } from "./personal-bests";
@@ -66,11 +71,13 @@ import {
   bindRestartConfirmation,
   bindRestartLava,
   bindRestartNuke,
+  bindRestartTsunami,
   disarmRestart,
 } from "./restart-confirmation";
 import { playRestartFlash } from "./restart-flash";
 import { playRestartLava } from "./restart-lava";
 import { playRestartNuke } from "./restart-nuke";
+import { playRestartTsunami } from "./restart-tsunami";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
   trackPointerActivation(document);
@@ -91,10 +98,14 @@ export function bindControls(battle: BattleScene): void {
     downloadDiagnostics(view.state),
   );
   bindSettings();
+  bindPhoneModeUi();
+  bindSidebarSheet();
+  bindTopbarHeight();
   bindFieldManual();
   bindControlHint();
   bindNextStepsPanel();
   bindMainMenu(battle);
+  bindSandboxPanel();
   bindIdleHarvestersButton(() => battle.camera);
   bindEventFeed(() => battle.camera);
   bindResultInspection();
@@ -116,6 +127,10 @@ export function bindControls(battle: BattleScene): void {
   bindRestartLava(() => {
     $("paused-banner").hidden = true;
     playRestartLava(() => battle.restart());
+  });
+  bindRestartTsunami(() => {
+    $("paused-banner").hidden = true;
+    playRestartTsunami(() => battle.restart());
   });
   $("pause").addEventListener("click", togglePause);
   const pauseBanner = $("paused-banner");
@@ -142,6 +157,7 @@ export function bindControls(battle: BattleScene): void {
     holdSelected();
   });
   $("deploy-line").addEventListener("click", toggleLineDeploy);
+  $("fall-back").addEventListener("click", fallBackSelected);
   $("place-mine").addEventListener("click", () => {
     const [sentinelId] = view.selected;
     if (
