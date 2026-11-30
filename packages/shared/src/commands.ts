@@ -64,6 +64,7 @@ export type GameCommand =
       entranceId: number;
     })
   | (CommandBase & { type: "place-mine"; sentinelId: number })
+  | (CommandBase & { type: "combat-stim"; entityIds: number[] })
   | (CommandBase & { type: "base-blast"; headquartersId: number })
   | (CommandBase & {
       type: "dig-trench";

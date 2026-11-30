@@ -157,6 +157,10 @@ export function saveGame(
 export const SAVE_SLOTS = [1, 2] as const;
 export type SaveSlot = (typeof SAVE_SLOTS)[number];
 
+export function saveSlotKey(slot: SaveSlot): string {
+  return slot === 1 ? SAVE_KEY : `${SAVE_KEY}-${slot}`;
+}
+
 /**
  * The store of one slot. Slot 1 keeps the original key, so saves made before
  * there were two slots stay where they were; Slot 2 has its own key.
@@ -166,7 +170,7 @@ export function saveSlotStore(
   store: SaveStore | undefined = browserSaveStore(),
 ): SaveStore | undefined {
   if (!store || slot === 1) return store;
-  const key = `${SAVE_KEY}-2`;
+  const key = saveSlotKey(slot);
   return {
     getItem: () => store.getItem(key),
     setItem: (_, value) => store.setItem(key, value),

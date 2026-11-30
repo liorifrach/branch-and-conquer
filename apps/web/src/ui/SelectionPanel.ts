@@ -47,6 +47,7 @@ import {
 } from "../input/airstrike";
 import { targetingTrench, trenchMode } from "../input/trench";
 import { cancelLineDeploy, targetingLineDeploy } from "../input/line-deploy";
+import { fallBackUnavailable } from "../input/fall-back";
 import { observed, view } from "../game/session";
 import { crippledNote, describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
@@ -388,6 +389,12 @@ export class SelectionPanel {
       !selected.some((e) => !e.tunnel && isUnit(e)) ||
       view.paused ||
       !view.started;
+    const fallBack = $<HTMLButtonElement>("fall-back");
+    const fallBackReason = fallBackUnavailable(selected);
+    fallBack.disabled = fallBackReason !== undefined;
+    fallBack.title =
+      fallBackReason ??
+      "Move selected ground combat units toward your headquarters.";
     refreshFreezeShotButton(selected);
     const holdButton = $<HTMLButtonElement>("hold-position");
     const holdEligible = selected.filter(canHoldPosition);

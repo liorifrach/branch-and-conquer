@@ -102,7 +102,8 @@ export type BattleEvent = {
         | "airstrike-intercepted"
         | "base-blast"
         | "clear-unreachable"
-        | "obstacle-cleared";
+        | "obstacle-cleared"
+        | "combat-stim";
     }
 );
 
