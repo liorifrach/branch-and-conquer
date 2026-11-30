@@ -1,6 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { audible, channel } from "../../apps/web/src/audio";
-import { synthesize } from "../../apps/web/src/soundscape/synth";
 import {
   explosionVoices,
   impactVoices,
