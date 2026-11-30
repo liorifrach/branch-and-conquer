@@ -40,7 +40,7 @@ Silent 2D `PRESENTATION.draw` fallbacks may keep the game from crashing, but the
 
 ## Art verification (#902)
 
-`tools/art-registry/` is the catalogue contract. `pnpm art:verify` checks that every live `EntityKind` is registered, required team PNGs and hero frames exist, Render Studio sheets stay out of the legacy baker, and incomplete paths carry explicit exceptions. Negative fixtures in `tests/unit/art-verify.test.ts` prove the gate fails on missing registry entries, portraits, team variants, battlefield registration, and ownership gaps.
+`tools/art-registry/` is the catalogue contract. `pnpm art:verify` checks that every live `EntityKind` is registered, required team PNGs are readable with matching battlefield frame geometry, required hero cells fit both team portrait atlases, Render Studio sheets stay out of the legacy baker, and incomplete paths carry explicit exception records (positive issue + nonempty reason). Negative fixtures in `tests/unit/art-verify.test.ts` prove the gate fails on missing registry entries, portraits, team variants, wrong frame/atlas metadata, malformed exceptions, battlefield registration gaps, and ownership gaps.
 
 ## Validation and completion
 

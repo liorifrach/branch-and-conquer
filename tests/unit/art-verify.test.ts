@@ -3,6 +3,7 @@ import { DEFINITIONS } from "../../packages/content/src/index";
 import {
   entitySheet,
   PORTRAIT_KINDS,
+  PORTRAIT_SHEET,
 } from "../../apps/web/src/art/units3d/index";
 // @ts-expect-error Plain art-registry modules have no .d.ts
 import {
@@ -11,7 +12,8 @@ import {
 } from "../../tools/art-registry/contract.mjs";
 // @ts-expect-error Plain art-registry modules have no .d.ts
 import {
-  defaultHasTeamPng,
+  defaultPortraitAtlas,
+  defaultTeamPng,
   formatFindings,
   verifyArtContract,
 } from "../../tools/art-registry/verify.mjs";
@@ -22,7 +24,24 @@ const entityKinds = Object.keys(DEFINITIONS);
 const registeredSheets = new Set(
   entityKinds.filter((kind) => entitySheet(kind as never) !== undefined),
 );
-const portraitKinds = new Set(PORTRAIT_KINDS);
+const battlefieldSheets = new Map(
+  [...registeredSheets].flatMap((kind) => {
+    const sheet = entitySheet(kind as never);
+    return sheet
+      ? [
+          [
+            kind,
+            { frame: sheet.frame, directional: sheet.directional },
+          ] as const,
+        ]
+      : [];
+  }),
+);
+const portraitKinds = [...PORTRAIT_KINDS];
+const portraitAtlases = new Map([
+  [0 as const, defaultPortraitAtlas(0)],
+  [1 as const, defaultPortraitAtlas(1)],
+]);
 const pbrOwnedSheets = selection.PBR_OWNED_SHEETS as ReadonlySet<string>;
 const legacySelectedSheets = new Set(
   (selection.selectLegacySheets as (only?: string) => [string, unknown][])(
@@ -34,21 +53,29 @@ function liveInventory(
   overrides: Partial<{
     entityKinds: string[];
     registeredSheets: Set<string>;
-    portraitKinds: Set<string>;
+    battlefieldSheets: Map<string, { frame: number; directional: boolean }>;
+    portraitKinds: string[];
+    portraitFrame: number;
+    portraitAtlases: Map<0 | 1, { width: number; height: number } | null>;
     pbrOwnedSheets: Set<string>;
     legacySelectedSheets: Set<string>;
-    hasTeamPng: (sheetKey: string, team: 0 | 1) => boolean;
+    teamPng: (
+      sheetKey: string,
+      team: 0 | 1,
+    ) => { width: number; height: number } | null;
   }> = {},
 ) {
   return {
     entityKinds: overrides.entityKinds ?? entityKinds,
     registeredSheets: overrides.registeredSheets ?? registeredSheets,
+    battlefieldSheets: overrides.battlefieldSheets ?? battlefieldSheets,
     portraitKinds: overrides.portraitKinds ?? portraitKinds,
+    portraitFrame: overrides.portraitFrame ?? PORTRAIT_SHEET.frame,
+    portraitAtlases: overrides.portraitAtlases ?? portraitAtlases,
     pbrOwnedSheets: overrides.pbrOwnedSheets ?? pbrOwnedSheets,
     legacySelectedSheets:
       overrides.legacySelectedSheets ?? legacySelectedSheets,
-    hasTeamPng:
-      overrides.hasTeamPng ?? ((key: string) => defaultHasTeamPng(key)),
+    teamPng: overrides.teamPng ?? ((key, team) => defaultTeamPng(key, team)),
   };
 }
 
@@ -88,8 +115,7 @@ describe("art:verify negative fixtures (#902)", () => {
   });
 
   it("fails when a required hero portrait is missing", () => {
-    const portraits = new Set(portraitKinds);
-    portraits.delete("tank");
+    const portraits = portraitKinds.filter((k) => k !== "tank");
     const findings = verifyArtContract(
       liveInventory({ portraitKinds: portraits }),
     );
@@ -103,7 +129,8 @@ describe("art:verify negative fixtures (#902)", () => {
   it("fails when only one team PNG exists for a required battlefield sheet", () => {
     const findings = verifyArtContract(
       liveInventory({
-        hasTeamPng: (key) => key !== "tank" && defaultHasTeamPng(key),
+        teamPng: (key, team) =>
+          key === "tank" && team === 1 ? null : defaultTeamPng(key, team),
       }),
     );
     expect(
@@ -113,11 +140,45 @@ describe("art:verify negative fixtures (#902)", () => {
     ).toBe(true);
   });
 
+  it("fails when a team PNG has wrong frame geometry", () => {
+    const findings = verifyArtContract(
+      liveInventory({
+        teamPng: (key, team) =>
+          key === "tank"
+            ? { width: 64, height: 64 }
+            : defaultTeamPng(key, team),
+      }),
+    );
+    expect(
+      findings.some(
+        (f) => f.code === "Wrong Frame Metadata" && f.kind === "tank",
+      ),
+    ).toBe(true);
+  });
+
+  it("fails when the hero atlas is too short for a required cell", () => {
+    const findings = verifyArtContract(
+      liveInventory({
+        portraitAtlases: new Map([
+          [0, { width: PORTRAIT_SHEET.frame, height: PORTRAIT_SHEET.frame }],
+          [1, { width: PORTRAIT_SHEET.frame, height: PORTRAIT_SHEET.frame }],
+        ]),
+      }),
+    );
+    expect(
+      findings.some(
+        (f) => f.code === "Wrong Hero Atlas Metadata" && f.kind === "soldier",
+      ),
+    ).toBe(true);
+  });
+
   it("fails when a required battlefield registration is missing", () => {
     const sheets = new Set(registeredSheets);
     sheets.delete("tank");
+    const meta = new Map(battlefieldSheets);
+    meta.delete("tank");
     const findings = verifyArtContract(
-      liveInventory({ registeredSheets: sheets }),
+      liveInventory({ registeredSheets: sheets, battlefieldSheets: meta }),
     );
     expect(
       findings.some(
@@ -149,6 +210,37 @@ describe("art:verify negative fixtures (#902)", () => {
     expect(findings.some((f) => f.code === "Missing Exception Record")).toBe(
       true,
     );
+  });
+
+  it("fails when an exception record is malformed", () => {
+    const contract = {
+      ...ART_CONTRACT,
+      scout: {
+        ...ART_CONTRACT.scout,
+        exception: { issue: 0, reason: "   " },
+      },
+    };
+    const findings = verifyArtContract(liveInventory(), contract);
+    expect(findings.some((f) => f.code === "Invalid Exception Record")).toBe(
+      true,
+    );
+  });
+
+  it("fails when contract discriminators or required booleans are invalid", () => {
+    const contract = {
+      ...ART_CONTRACT,
+      tank: {
+        ...ART_CONTRACT.tank,
+        bake: "unknown-pipeline",
+        battlefieldRequired: "yes",
+      },
+    };
+    const findings = verifyArtContract(liveInventory(), contract as never);
+    expect(
+      findings.some(
+        (f) => f.code === "Invalid Art Contract Entry" && f.kind === "tank",
+      ),
+    ).toBe(true);
   });
 
   it("fails when jet-ski is omitted from PBR ownership protection", () => {
