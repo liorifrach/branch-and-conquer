@@ -1,6 +1,9 @@
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { jumpToPoint } from "../input/view-return";
-import { tacticalMarkers } from "../game/tactical-markers";
+import {
+  MAX_TACTICAL_MARKERS,
+  tacticalMarkers,
+} from "../game/tactical-markers";
 import { view } from "../game/session";
 import { enterTargeting, registerTargeting } from "../input/targeting";
 import { $ } from "./dom";
@@ -18,7 +21,7 @@ export function tacticalMarkerMarkup(): string {
       <button id="place-tactical-marker" type="button" aria-pressed="false">
         Place marker
       </button>
-      <span id="tactical-marker-count">0 / 5</span>
+      <span id="tactical-marker-count">0 / ${MAX_TACTICAL_MARKERS}</span>
     </div>
     <div id="tactical-marker-list" class="tactical-marker-list"
       role="list" aria-label="Placed markers"></div>
@@ -104,7 +107,7 @@ export class TacticalMarkerControls {
     if (this.placeButton.textContent?.trim() !== label)
       this.placeButton.textContent = label;
 
-    const count = `${tacticalMarkers.markers.length} / 5`;
+    const count = `${tacticalMarkers.markers.length} / ${MAX_TACTICAL_MARKERS}`;
     if (this.count.textContent !== count) this.count.textContent = count;
 
     if (this.lastRevision === tacticalMarkers.revision) return;
