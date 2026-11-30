@@ -244,7 +244,6 @@ test("unavailable local verification defers publication without quarantining sou
   assert.equal(f.live(), old);
 });
 
-
 test("control-plane unavailability before deployment preserves active and recovery ledgers", async (t) => {
   for (const recovery of [false, true]) {
     const f = fixture(t);
