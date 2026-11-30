@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { TILE, type GameState } from "@bac/shared";
-import { tileCenter } from "@bac/content";
+import { TILE, type GameState, type PlayerId } from "@bac/shared";
+import { CAMOUFLAGE_TICKS, DEFINITIONS, tileCenter } from "@bac/content";
 import {
   canObserve,
   createGame,
   footprintTiles,
+  restore,
+  serialize,
   siteCheck,
   spawnEntity,
   step,
@@ -18,19 +20,64 @@ const tileOf = (unit: { x: number; y: number }) => ({
   y: Math.floor(unit.y / TILE),
 });
 
-function hiddenSentinel(state: GameState, x: number, y: number) {
-  const unit = spawnEntity(state, "soldier", 1, tileCenter(x, y));
+function hiddenSentinel(
+  state: GameState,
+  x: number,
+  y: number,
+  owner: PlayerId = 1,
+) {
+  const unit = spawnEntity(state, "soldier", owner, tileCenter(x, y));
   unit.order = { type: "idle" };
-  unit.camouflagedUntil = state.tick + 10_000;
-  expect(canObserve(state, 0, unit)).toBe(false);
+  // The longest camouflage the ability gives, so a snapshot can restore it.
+  unit.camouflagedUntil = state.tick + CAMOUFLAGE_TICKS;
+  expect(canObserve(state, (1 - owner) as PlayerId, unit)).toBe(false);
   return unit;
 }
 
-function refinerySite(state: GameState) {
+function refinerySite(state: GameState, builder: PlayerId = 0) {
   for (let y = 0; y < state.map.height; y++)
     for (let x = 0; x < state.map.width; x++)
-      if (siteCheck(state, 0, "refinery", x, y).ok) return { x, y };
+      if (siteCheck(state, builder, "refinery", x, y).ok) return { x, y };
   throw new Error("no refinery site");
+}
+
+function buildRefinery(
+  state: GameState,
+  builder: PlayerId,
+  site: { x: number; y: number },
+) {
+  expect(
+    submitCommand(state, {
+      type: "build",
+      playerId: builder,
+      tick: state.tick,
+      buildingKind: "refinery",
+      tileX: site.x,
+      tileY: site.y,
+    }),
+  ).toEqual({ ok: true });
+  step(state);
+}
+
+function inFootprint(
+  site: { x: number; y: number },
+  unit: { x: number; y: number },
+) {
+  const at = tileOf(unit);
+  return footprintTiles("refinery", site.x, site.y).some(
+    ({ x, y }) => x === at.x && y === at.y,
+  );
+}
+
+const bodies = (a: { kind: string }, b: { kind: string }) =>
+  DEFINITIONS[a.kind as "soldier"].radius +
+  DEFINITIONS[b.kind as "soldier"].radius;
+
+function refineryGame(builder: PlayerId) {
+  const state = createGame(1);
+  state.explored.forEach((tiles) => tiles.fill(1));
+  state.players[builder].credits = 5000;
+  return state;
 }
 
 describe("building over a hidden enemy unit (#828)", () => {
@@ -104,4 +151,59 @@ describe("building over a hidden enemy unit (#828)", () => {
       reason: "Units are in the way.",
     });
   });
+
+  it.each([0, 1] as const)(
+    "does not put the unit on a unit already beside the site (builder %i)",
+    (builder) => {
+      const hiddenOwner = (1 - builder) as PlayerId;
+      const state = refineryGame(builder);
+      const site = refinerySite(state, builder);
+      const unit = hiddenSentinel(state, site.x, site.y, hiddenOwner);
+
+      // Learn where the unit lands when nothing is in the way.
+      const probe = restore(serialize(state));
+      buildRefinery(probe, builder, site);
+      const landing = probe.entities.find((e) => e.id === unit.id)!;
+      expect(inFootprint(site, landing)).toBe(false);
+
+      const blocker = spawnEntity(state, "soldier", hiddenOwner, {
+        x: landing.x + 100,
+        y: landing.y,
+      });
+      blocker.order = { type: "hold-position" };
+      const blockerAt = { x: blocker.x, y: blocker.y };
+      buildRefinery(state, builder, site);
+
+      expect(state.entities).toContain(unit);
+      expect(inFootprint(site, unit)).toBe(false);
+      expect(
+        Math.hypot(unit.x - blocker.x, unit.y - blocker.y),
+      ).toBeGreaterThanOrEqual(bodies(unit, blocker));
+      expect({ x: blocker.x, y: blocker.y }).toEqual(blockerAt);
+      expect(blocker.order).toEqual({ type: "hold-position" });
+      expect(unit.order).toEqual({ type: "idle" });
+    },
+  );
+
+  it.each([0, 1] as const)(
+    "moves two hidden units in one site to separate tiles (builder %i)",
+    (builder) => {
+      const hiddenOwner = (1 - builder) as PlayerId;
+      const state = refineryGame(builder);
+      const site = refinerySite(state, builder);
+      const a = hiddenSentinel(state, site.x, site.y, hiddenOwner);
+      const b = hiddenSentinel(state, site.x, site.y, hiddenOwner);
+      b.x += 300;
+      expect(inFootprint(site, b)).toBe(true);
+      buildRefinery(state, builder, site);
+
+      for (const unit of [a, b]) expect(inFootprint(site, unit)).toBe(false);
+      const atA = tileOf(a),
+        atB = tileOf(b);
+      expect(atA.x !== atB.x || atA.y !== atB.y).toBe(true);
+      expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(
+        bodies(a, b),
+      );
+    },
+  );
 });
