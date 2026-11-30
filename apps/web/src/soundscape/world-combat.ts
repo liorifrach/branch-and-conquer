@@ -7,6 +7,8 @@ import {
   destructionClassFor,
   type DestructionClass,
 } from "./destruction-profiles";
+import { ensureSamplesLoaded, playSample } from "./sample-bank";
+import { destructionFamily } from "./sample-catalog";
 import { FLAT_MIX, type SpatialMix } from "./spatial";
 import { synthesize, type SynthHandle, type SynthVoice } from "./synth";
 
@@ -105,12 +107,15 @@ export function playDestructionSound(
   mix: SpatialMix = FLAT_MIX,
 ): boolean {
   const klass = destructionClassFor(kind);
+  const priority = explosionPriority(mix, klass);
+  ensureSamplesLoaded();
+  if (playSample(destructionFamily(klass), mix, priority + 2)) return true;
   return playVoices(
     explosions,
     MAX_EXPLOSION_VOICES,
     DESTRUCTION_PROFILES[klass],
     mix,
-    explosionPriority(mix, klass),
+    priority,
   );
 }
 
@@ -118,22 +123,28 @@ export function playImpactSound(
   hard: boolean,
   mix: SpatialMix = FLAT_MIX,
 ): boolean {
+  const priority = mix.gain * 8 + (hard ? 1.5 : 0.5);
+  ensureSamplesLoaded();
+  if (playSample("impact", mix, priority + 1)) return true;
   return playVoices(
     impacts,
     MAX_IMPACT_VOICES,
     hard ? HARD_IMPACT_PROFILE : IMPACT_PROFILE,
     mix,
-    mix.gain * 8 + (hard ? 1.5 : 0.5),
+    priority,
   );
 }
 
 export function playStormSound(mix: SpatialMix = FLAT_MIX): boolean {
+  const priority = explosionPriority(mix, "building") + 1;
+  ensureSamplesLoaded();
+  if (playSample("explode-large", mix, priority + 2)) return true;
   return playVoices(
     explosions,
     MAX_EXPLOSION_VOICES,
     DESTRUCTION_PROFILES.building,
     mix,
-    explosionPriority(mix, "building") + 1,
+    priority,
   );
 }
 

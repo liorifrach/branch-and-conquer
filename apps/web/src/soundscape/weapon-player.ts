@@ -1,5 +1,7 @@
 import type { EntityKind } from "@bac/shared";
 import { audible, channel } from "../audio";
+import { ensureSamplesLoaded, playSample } from "./sample-bank";
+import { weaponFamily } from "./sample-catalog";
 import { FLAT_MIX, type SpatialMix } from "./spatial";
 import { synthesize, type SynthHandle, type SynthVoice } from "./synth";
 import { UNKNOWN_SHOT, WEAPON_PROFILES } from "./weapon-profiles";
@@ -14,8 +16,8 @@ export function playFiringSound(
   kind: EntityKind | undefined,
   mix: SpatialMix = FLAT_MIX,
 ): boolean {
-  const profile = kind === undefined ? UNKNOWN_SHOT : WEAPON_PROFILES[kind];
-  if (!profile || !audible("combat") || mix.gain <= 0) return false;
+  if (!audible("combat") || mix.gain <= 0) return false;
+  ensureSamplesLoaded();
   const output = channel("combat");
   if (!output) return false;
   const now = output.context.currentTime;
@@ -24,12 +26,19 @@ export function playFiringSound(
     played = 0;
   }
   const key = kind ?? "unknown";
-  if (
-    played >= 6 ||
-    active.size + profile.length > MAX_WEAPON_VOICES ||
-    now - (last.get(key) ?? -Infinity) < 0.032
-  )
-    return false;
+  if (played >= 6 || now - (last.get(key) ?? -Infinity) < 0.032) return false;
+
+  const family = weaponFamily(kind);
+  if (family && playSample(family, mix, mix.gain * 10 + 1)) {
+    played++;
+    last.set(key, now);
+    return true;
+  }
+
+  // Fallback: original synth profiles while samples load or for unarmed kinds.
+  const profile = kind === undefined ? UNKNOWN_SHOT : WEAPON_PROFILES[kind];
+  if (!profile) return false;
+  if (active.size + profile.length > MAX_WEAPON_VOICES) return false;
   played++;
   last.set(key, now);
 
