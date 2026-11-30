@@ -23,7 +23,7 @@ export function exitPanMode(): void {
   active = false;
   for (const listener of exitListeners) listener();
 }
-registerTargeting("pan", exitPanMode);
+registerTargeting("pan", exitPanMode, panModeActive);
 
 /** Turns Pan mode on or off; returns whether it is now on. */
 export function togglePanMode(): boolean {

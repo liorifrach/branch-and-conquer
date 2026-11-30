@@ -33,7 +33,7 @@ describe("Pan mode (#679)", () => {
 
   it("cancels other targeting modes when it starts", () => {
     const cancel = vi.fn();
-    registerTargeting("pan-test", cancel);
+    registerTargeting("pan-test", cancel, () => true);
     toggleAttackMove();
     expect(view.attackMode).toBe(true);
     togglePanMode();
