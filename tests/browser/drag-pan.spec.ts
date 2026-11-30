@@ -214,8 +214,9 @@ test("Escape during an active held Pan-mode drag stops panning, clears grabbing,
 
   // Release and verify ordinary selection and right-click orders still work.
   await page.mouse.up({ button: "left" });
-  const sNow = await page.evaluate(() => window.__BAC__!.screenPoint(3)!);
-  await page.mouse.click(sNow.x + 60, sNow.y + 30, { button: "right" });
+  // After the pan, an offset near the Sentinel can land on HQ or the unit.
+  // Click open ground from the canvas centre, same idea as the Attack-move case.
+  await page.mouse.click(x - 400, y + 170, { button: "right" });
   await expect
     .poll(async () =>
       page.evaluate(
