@@ -46,9 +46,6 @@ export function isRestartTsunamiPending(): boolean {
   return pending !== null;
 }
 
-const TSUNAMI_WATER_FILL =
-  "linear-gradient(180deg, #0e2a3d 0%, #1a5278 48%, #2d8bc4 100%)";
-
 function clipEl(): HTMLElement {
   return $<HTMLElement>("restart-tsunami-clip");
 }
@@ -73,7 +70,7 @@ function waveBackground(n: WaveNum): string {
 }
 
 function setFaceWave(face: HTMLElement, n: WaveNum): void {
-  face.style.backgroundImage = `${waveBackground(n)}, ${TSUNAMI_WATER_FILL}`;
+  face.style.backgroundImage = waveBackground(n);
 }
 
 function leftClip(visiblePercent: number): string {

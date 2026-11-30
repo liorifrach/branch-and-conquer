@@ -402,13 +402,12 @@
   position: relative;
   flex: 0 0 25%;
   height: 100%;
-  background-color: #1a5278;
   overflow: hidden;
 }
 .restart-tsunami-pair-face {
   position: absolute;
   inset: 0;
-  background-color: #1a5278;
+  background-color: transparent;
   background-repeat: repeat;
   background-size: 32px auto;
   background-position: left bottom;

@@ -27,9 +27,8 @@ import {
   placingTunnel,
   updateTunnelHover,
 } from "./tunnels";
-import { view, issue, observed, togglePause } from "../game/session";
-import { isRestartEffectPending } from "../ui/restart-effects";
 import { view, observed, togglePause } from "../game/session";
+import { isRestartEffectPending } from "../ui/restart-effects";
 import { tacticalMarkers } from "../game/tactical-markers";
 import { onSilhouette } from "../art/units3d";
 import { altitudeOf } from "../art/presentation";
