@@ -5,7 +5,11 @@ import { view } from "../game/session";
 import { enterTargeting, registerTargeting } from "../input/targeting";
 import { $ } from "./dom";
 
-registerTargeting("tactical-marker", () => tacticalMarkers.cancelPlacement());
+registerTargeting(
+  "tactical-marker",
+  () => tacticalMarkers.cancelPlacement(),
+  () => tacticalMarkers.isPlacing,
+);
 
 export function tacticalMarkerMarkup(): string {
   return `<section id="tactical-marker-panel" class="tactical-marker-panel"
