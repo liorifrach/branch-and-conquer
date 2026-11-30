@@ -300,6 +300,9 @@
 .order-actions #sell {
   grid-column: 1 / -1;
 }
+.order-actions #build-pontoon {
+  order: -1;
+}
 .order-actions .unit-upgrade {
   grid-column: 1 / -1;
   flex-wrap: wrap;
