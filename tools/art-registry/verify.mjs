@@ -223,6 +223,11 @@ export function requiredFrameLayout(kind, meta, options = {}) {
 }
 
 /**
+ * Multi-row consumers index with a fixed column stride
+ * (`pose * columns + direction`). Extra columns shift every moving row, so
+ * width must match the expected stride exactly. Single-row consumers only
+ * need a minimum cell count; trailing cells do not shift consumed frames.
+ *
  * @param {PngDimensions} dims
  * @param {BattlefieldSheetMeta} meta
  * @param {string} [kind]
@@ -233,9 +238,11 @@ export function battlefieldGeometryOk(dims, meta, kind = "", options = {}) {
   if (!Number.isInteger(frame) || frame <= 0) return false;
   if (dims.width % frame !== 0 || dims.height % frame !== 0) return false;
   const layout = requiredFrameLayout(kind, meta, options);
-  return (
-    dims.width >= layout.columns * frame && dims.height >= layout.rows * frame
-  );
+  const expectedWidth = layout.columns * frame;
+  const expectedHeight = layout.rows * frame;
+  if (dims.height < expectedHeight) return false;
+  if (layout.rows > 1) return dims.width === expectedWidth;
+  return dims.width >= expectedWidth;
 }
 
 /**
@@ -386,7 +393,7 @@ export function verifyArtContract(inventory, contract = ART_CONTRACT) {
             findings.push({
               code: "Wrong Frame Metadata",
               kind,
-              message: `Kind "${kind}" team ${team} sheet is ${dims.width}x${dims.height}; expected frame ${meta.frame}px with at least ${layout.columns}×${layout.rows} cells${waiveConsumerLayout ? " (consumer layout waived)" : ""}.`,
+              message: `Kind "${kind}" team ${team} sheet is ${dims.width}x${dims.height}; expected frame ${meta.frame}px with ${layout.rows > 1 ? `exactly ${layout.columns} columns and at least ${layout.rows} rows` : `at least ${layout.columns}×${layout.rows} cells`}${waiveConsumerLayout ? " (consumer layout waived)" : ""}.`,
             });
           }
         }
