@@ -17,8 +17,10 @@ import { depositKnownOpenTo, depositOpenTo } from "./territory";
 import { canMine, nextHarvestDeposit } from "./harvest-target";
 import {
   claimedMiningTiles,
+  harvesterBodiesOverlap,
   miningTileTaken,
   stackedOnMiningTile,
+  tileIndex,
 } from "./harvester-slots";
 
 export { canMine };
@@ -81,9 +83,10 @@ export function harvesting(
   }
   if (!deposit) return;
   const field = deposit;
-  // Mine only on an exclusive side: lower id keeps a shared tile; pass-through
-  // still applies while moving between sides (#908 / #226).
-  if (canMine(entity, field) && !stackedOnMiningTile(state, entity, field)) {
+  // Mine only on an exclusive stand: lower id keeps a shared tile or an
+  // overlapping edge body; pass-through still applies while moving (#908 / #226).
+  const stacked = stackedOnMiningTile(state, entity, field);
+  if (canMine(entity, field) && !stacked) {
     if (entity.movement) entity.movement.path = [];
     if (!depositOpenTo(state, entity.owner, field, territory)) {
       entity.harvestProgress = 0;
@@ -123,16 +126,28 @@ export function harvesting(
   else {
     // Drop partial progress when leaving a contested stand so a yielding
     // Harvester is not counted as still mining on the shared tile.
-    if (stackedOnMiningTile(state, entity, field)) entity.harvestProgress = 0;
+    if (stacked) entity.harvestProgress = 0;
     // Snapshot claims once per tick so path search does not rebuild them
     // at every visited node (that rebuild was the thrash, not path-end itself).
     const claimed = claimedMiningTiles(state, entity, field);
+    const edgeStacked =
+      stacked !== undefined &&
+      tileIndex(state, stacked) !== tileIndex(state, entity);
+    // Always repath when stacked (including a stuck mid-path edge yield) or
+    // when not yet in range. Cross-tile edge nests refuse goals that still
+    // body-overlap the lower-id blocker; ordinary approach stays tile-claim
+    // only so neighbouring deposit-facing stands keep income (#908 / #226).
     const result = moveIntoArea(
       state,
       entity,
-      `mine:${field.id}`,
+      edgeStacked ? `mine-sep:${field.id}:${stacked.id}` : `mine:${field.id}`,
       (point: Point) =>
-        canMine(point, field) && !miningTileTaken(claimed, state, point),
+        canMine(point, field) &&
+        !miningTileTaken(claimed, state, point) &&
+        !(
+          edgeStacked &&
+          harvesterBodiesOverlap({ kind: entity.kind, ...point }, stacked)
+        ),
     );
     if (result === "unreachable") {
       // A once-reachable field may have been cut off. Leave ordinary traffic

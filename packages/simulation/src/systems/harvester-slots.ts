@@ -1,5 +1,5 @@
 import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
-import { isHarvester } from "@bac/content";
+import { DEFINITIONS, isHarvester } from "@bac/content";
 import { canMine } from "./harvest-target";
 
 /** Map tile index for a world point. */
@@ -19,6 +19,56 @@ function friendlyHarvesters(
       e.owner === entity.owner &&
       e.health > 0 &&
       isHarvester(e.kind),
+  );
+}
+
+/** True when two Harvester bodies overlap (open disks), including across a tile edge. */
+export function harvesterBodiesOverlap(
+  a: Pick<Entity, "kind" | "x" | "y">,
+  b: Pick<Entity, "kind" | "x" | "y">,
+): boolean {
+  const reach = DEFINITIONS[a.kind].radius + DEFINITIONS[b.kind].radius;
+  return Math.hypot(a.x - b.x, a.y - b.y) < reach;
+}
+
+/** Parked mining stand: no active path, so pass-through movers are ignored. */
+function parkedStand(entity: Entity): boolean {
+  return !entity.movement?.path.length;
+}
+
+/**
+ * How close both centres must sit to a shared tile boundary before a
+ * cross-tile body nest counts as an edge stack (#908). Wide enough for the
+ * ±1 edge fixture, narrow enough that ordinary deposit-facing stands on
+ * neighbouring sides keep mining without thrashing.
+ */
+const EDGE_NEST_BAND = 64;
+
+/**
+ * Whether two points sit on orthogonally adjacent tiles and both hug the
+ * shared boundary closely enough that body radii can nest across it.
+ */
+export function edgeNestOverlap(
+  a: Pick<Entity, "kind" | "x" | "y">,
+  b: Pick<Entity, "kind" | "x" | "y">,
+): boolean {
+  if (!harvesterBodiesOverlap(a, b)) return false;
+  const ax = Math.floor(a.x / TILE);
+  const ay = Math.floor(a.y / TILE);
+  const bx = Math.floor(b.x / TILE);
+  const by = Math.floor(b.y / TILE);
+  if (Math.abs(ax - bx) + Math.abs(ay - by) !== 1) return false;
+  if (ax === bx) {
+    const edge = Math.max(ay, by) * TILE;
+    return (
+      Math.abs(a.y - edge) <= EDGE_NEST_BAND &&
+      Math.abs(b.y - edge) <= EDGE_NEST_BAND
+    );
+  }
+  const edge = Math.max(ax, bx) * TILE;
+  return (
+    Math.abs(a.x - edge) <= EDGE_NEST_BAND &&
+    Math.abs(b.x - edge) <= EDGE_NEST_BAND
   );
 }
 
@@ -53,9 +103,10 @@ export function miningTileTaken(
 }
 
 /**
- * Lower-id friendly Harvester sharing this unit's tile while both can mine
- * the same deposit. Tile identity (not body radius) so two units cannot park
- * on one of the eight sides just outside `2 × radius` (#908).
+ * Lower-id friendly Harvester that owns this mining stand: same tile, or a
+ * parked body-overlapping neighbour nested on a shared tile edge (#908).
+ * Ordinary neighbouring-side stands (deposit-facing, not both on the edge)
+ * keep mining; movers may still pass through a working miner (#226).
  */
 export function stackedOnMiningTile(
   state: GameState,
@@ -64,10 +115,11 @@ export function stackedOnMiningTile(
 ): Entity | undefined {
   if (!canMine(entity, deposit)) return undefined;
   const here = tileIndex(state, entity);
-  return friendlyHarvesters(state, entity).find(
-    (e) =>
-      e.id < entity.id && canMine(e, deposit) && tileIndex(state, e) === here,
-  );
+  return friendlyHarvesters(state, entity).find((e) => {
+    if (e.id >= entity.id || !canMine(e, deposit)) return false;
+    if (tileIndex(state, e) === here) return true;
+    return parkedStand(e) && edgeNestOverlap(entity, e);
+  });
 }
 
 function returningCargo(entity: Entity): boolean {
