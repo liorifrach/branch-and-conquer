@@ -53,6 +53,12 @@ export const ART_CONTRACT = Object.freeze({
     battlefieldRequired: true,
     heroRequired: true,
     compliance: "required-pbr",
+    exception: {
+      issue: 902,
+      reason:
+        "Current battlefield sheet is one directional row; EntityRenderer droneFlightPose selects a second flight-phase row. waiveConsumerLayout until a two-row bake lands.",
+      waiveConsumerLayout: true,
+    },
   },
   "shielded-sentinel": {
     bake: "render-studio",

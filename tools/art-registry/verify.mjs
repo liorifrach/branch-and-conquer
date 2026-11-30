@@ -31,8 +31,24 @@ const COMPLIANCE_VALUES = new Set([
 
 /**
  * @typedef {{ width: number, height: number }} PngDimensions
- * @typedef {{ frame: number, directional: boolean }} BattlefieldSheetMeta
+ * @typedef {{ frame: number, directional: boolean, columns?: number, rows?: number }} BattlefieldSheetMeta
+ * @typedef {{ columns: number, rows: number }} FrameLayout
  */
+
+/**
+ * Layouts consumed by EntityRenderer special paths (not inferred from
+ * `directional` alone). Keys are EntityKind values.
+ * - soldier: row 0 standing + 8 run poses (`sentinelFrame`)
+ * - anti-tank-drone: two flight-phase rows (`droneFlightPose`)
+ * - repair-depot: frame 0 empty / frame 1 bay occupied
+ *
+ * @type {Readonly<Record<string, FrameLayout>>}
+ */
+export const CONSUMER_FRAME_LAYOUTS = Object.freeze({
+  soldier: { columns: BATTLEFIELD_DIRECTIONS, rows: 1 + 8 },
+  "anti-tank-drone": { columns: BATTLEFIELD_DIRECTIONS, rows: 2 },
+  "repair-depot": { columns: 2, rows: 1 },
+});
 
 /**
  * @typedef {object} ArtInventory
@@ -67,11 +83,15 @@ export function readPngDimensions(filePath) {
   } catch {
     return null;
   }
-  if (buf.length < 24 || !buf.subarray(0, 8).equals(PNG_SIGNATURE)) {
+  // Signature (8) + IHDR length (4) + type (4) + data (13) + CRC (4) = 33.
+  if (buf.length < 33 || !buf.subarray(0, 8).equals(PNG_SIGNATURE)) {
     return null;
   }
-  // IHDR length (16) + type (20) + width/height at body start (24..31).
-  if (buf.toString("latin1", 12, 16) !== "IHDR") return null;
+  const ihdrLength = buf.readUInt32BE(8);
+  if (ihdrLength < 13 || buf.toString("latin1", 12, 16) !== "IHDR") {
+    return null;
+  }
+  if (buf.length < 16 + ihdrLength) return null;
   return {
     width: buf.readUInt32BE(16),
     height: buf.readUInt32BE(20),
@@ -153,19 +173,69 @@ export function contractEntryProblems(entry) {
       "exception must include a positive issue number and nonempty reason",
     );
   }
+  if (
+    e.exception !== undefined &&
+    typeof e.exception === "object" &&
+    e.exception !== null &&
+    /** @type {{ waiveConsumerLayout?: unknown }} */ (e.exception)
+      .waiveConsumerLayout !== undefined &&
+    /** @type {{ waiveConsumerLayout?: unknown }} */ (e.exception)
+      .waiveConsumerLayout !== true &&
+    /** @type {{ waiveConsumerLayout?: unknown }} */ (e.exception)
+      .waiveConsumerLayout !== false
+  ) {
+    problems.push("exception.waiveConsumerLayout must be a boolean when set");
+  }
   return problems;
+}
+
+/**
+ * Minimum columns/rows the sheet must cover for `kind`.
+ * @param {string} kind
+ * @param {BattlefieldSheetMeta} meta
+ * @param {{ waiveConsumerLayout?: boolean }} [options]
+ * @returns {FrameLayout}
+ */
+export function requiredFrameLayout(kind, meta, options = {}) {
+  const consumer = CONSUMER_FRAME_LAYOUTS[kind];
+  if (consumer && options.waiveConsumerLayout !== true) return consumer;
+  // A consumer-layout waive falls back to the ordinary directional grid, even
+  // when inventory meta still carries the stricter consumer cell counts.
+  if (options.waiveConsumerLayout === true || !consumer) {
+    if (
+      !consumer &&
+      Number.isInteger(meta.columns) &&
+      /** @type {number} */ (meta.columns) > 0 &&
+      Number.isInteger(meta.rows) &&
+      /** @type {number} */ (meta.rows) > 0
+    ) {
+      return {
+        columns: /** @type {number} */ (meta.columns),
+        rows: /** @type {number} */ (meta.rows),
+      };
+    }
+    return {
+      columns: meta.directional ? BATTLEFIELD_DIRECTIONS : 1,
+      rows: 1,
+    };
+  }
+  return consumer;
 }
 
 /**
  * @param {PngDimensions} dims
  * @param {BattlefieldSheetMeta} meta
+ * @param {string} [kind]
+ * @param {{ waiveConsumerLayout?: boolean }} [options]
  */
-export function battlefieldGeometryOk(dims, meta) {
-  const { frame, directional } = meta;
+export function battlefieldGeometryOk(dims, meta, kind = "", options = {}) {
+  const { frame } = meta;
   if (!Number.isInteger(frame) || frame <= 0) return false;
   if (dims.width % frame !== 0 || dims.height % frame !== 0) return false;
-  const minCols = directional ? BATTLEFIELD_DIRECTIONS : 1;
-  return dims.width >= minCols * frame && dims.height >= frame;
+  const layout = requiredFrameLayout(kind, meta, options);
+  return (
+    dims.width >= layout.columns * frame && dims.height >= layout.rows * frame
+  );
 }
 
 /**
@@ -251,13 +321,18 @@ export function verifyArtContract(inventory, contract = ART_CONTRACT) {
         message: `Art contract entry for "${kind}": ${problem}.`,
       });
     }
+    // Malformed/null entries fail closed via schema findings only.
+    if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
+      continue;
+    }
 
     const sheetKey = sheetKeyFor(kind, entry);
     const needsException =
       entry.compliance === "legacy-pending" ||
       entry.compliance === "canvas-pending" ||
       entry.heroRequired === false ||
-      entry.battlefieldRequired === false;
+      entry.battlefieldRequired === false ||
+      entry.exception?.waiveConsumerLayout === true;
 
     if (needsException && !isValidException(entry.exception)) {
       // Avoid duplicate Invalid Exception Record when schema already flagged it.
@@ -276,6 +351,17 @@ export function verifyArtContract(inventory, contract = ART_CONTRACT) {
       }
     }
 
+    if (
+      entry.exception?.waiveConsumerLayout === true &&
+      !isValidException(entry.exception)
+    ) {
+      // Schema already reported; skip layout waive.
+    }
+
+    const waiveConsumerLayout =
+      isValidException(entry.exception) &&
+      entry.exception.waiveConsumerLayout === true;
+
     if (entry.battlefieldRequired === true) {
       const meta = battlefieldSheets.get(kind);
       if (!inventory.registeredSheets.has(kind) || !meta) {
@@ -285,6 +371,7 @@ export function verifyArtContract(inventory, contract = ART_CONTRACT) {
           message: `Kind "${kind}" requires a units3d SHEETS registration.`,
         });
       } else {
+        const layout = requiredFrameLayout(kind, meta, { waiveConsumerLayout });
         for (const team of /** @type {const} */ ([0, 1])) {
           const dims = teamPng(sheetKey, team);
           if (dims === null) {
@@ -293,11 +380,13 @@ export function verifyArtContract(inventory, contract = ART_CONTRACT) {
               kind,
               message: `Kind "${kind}" requires a readable ${sheetKey}-${team}.png (PNG signature + IHDR).`,
             });
-          } else if (!battlefieldGeometryOk(dims, meta)) {
+          } else if (
+            !battlefieldGeometryOk(dims, meta, kind, { waiveConsumerLayout })
+          ) {
             findings.push({
               code: "Wrong Frame Metadata",
               kind,
-              message: `Kind "${kind}" team ${team} sheet is ${dims.width}x${dims.height}; expected multiples of frame ${meta.frame}${meta.directional ? ` with at least ${BATTLEFIELD_DIRECTIONS} columns` : ""}.`,
+              message: `Kind "${kind}" team ${team} sheet is ${dims.width}x${dims.height}; expected frame ${meta.frame}px with at least ${layout.columns}×${layout.rows} cells${waiveConsumerLayout ? " (consumer layout waived)" : ""}.`,
             });
           }
         }

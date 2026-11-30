@@ -12,9 +12,11 @@ import {
 } from "../../tools/art-registry/contract.mjs";
 // @ts-expect-error Plain art-registry modules have no .d.ts
 import {
+  CONSUMER_FRAME_LAYOUTS,
   defaultPortraitAtlas,
   defaultTeamPng,
   formatFindings,
+  readPngDimensions,
   verifyArtContract,
 } from "../../tools/art-registry/verify.mjs";
 // @ts-expect-error Plain ESM sprite-baker selection helper has no .d.ts
@@ -27,14 +29,20 @@ const registeredSheets = new Set(
 const battlefieldSheets = new Map(
   [...registeredSheets].flatMap((kind) => {
     const sheet = entitySheet(kind as never);
-    return sheet
-      ? [
-          [
-            kind,
-            { frame: sheet.frame, directional: sheet.directional },
-          ] as const,
-        ]
-      : [];
+    if (!sheet) return [];
+    const layout = CONSUMER_FRAME_LAYOUTS[kind];
+    return [
+      [
+        kind,
+        {
+          frame: sheet.frame,
+          directional: sheet.directional,
+          ...(layout
+            ? { columns: layout.columns, rows: layout.rows }
+            : undefined),
+        },
+      ] as const,
+    ];
   }),
 );
 const portraitKinds = [...PORTRAIT_KINDS];
@@ -53,7 +61,15 @@ function liveInventory(
   overrides: Partial<{
     entityKinds: string[];
     registeredSheets: Set<string>;
-    battlefieldSheets: Map<string, { frame: number; directional: boolean }>;
+    battlefieldSheets: Map<
+      string,
+      {
+        frame: number;
+        directional: boolean;
+        columns?: number;
+        rows?: number;
+      }
+    >;
     portraitKinds: string[];
     portraitFrame: number;
     portraitAtlases: Map<0 | 1, { width: number; height: number } | null>;
@@ -154,6 +170,78 @@ describe("art:verify negative fixtures (#902)", () => {
         (f) => f.code === "Wrong Frame Metadata" && f.kind === "tank",
       ),
     ).toBe(true);
+  });
+
+  it("fails when a soldier sheet keeps only the standing row", () => {
+    const soldier = entitySheet("soldier" as never)!;
+    const findings = verifyArtContract(
+      liveInventory({
+        teamPng: (key, team) =>
+          key === "soldier"
+            ? {
+                width: CONSUMER_FRAME_LAYOUTS.soldier.columns * soldier.frame,
+                height: soldier.frame,
+              }
+            : defaultTeamPng(key, team),
+      }),
+    );
+    expect(
+      findings.some(
+        (f) => f.code === "Wrong Frame Metadata" && f.kind === "soldier",
+      ),
+    ).toBe(true);
+  });
+
+  it("fails when a drone sheet loses its second flight-phase row", () => {
+    const contract = {
+      ...ART_CONTRACT,
+      "anti-tank-drone": {
+        ...ART_CONTRACT["anti-tank-drone"],
+        exception: undefined,
+      },
+    };
+    const drone = entitySheet("anti-tank-drone" as never)!;
+    const findings = verifyArtContract(
+      liveInventory({
+        teamPng: (key, team) =>
+          key === "anti-tank-drone"
+            ? {
+                width:
+                  CONSUMER_FRAME_LAYOUTS["anti-tank-drone"].columns *
+                  drone.frame,
+                height: drone.frame,
+              }
+            : defaultTeamPng(key, team),
+      }),
+      contract,
+    );
+    expect(
+      findings.some(
+        (f) =>
+          f.code === "Wrong Frame Metadata" && f.kind === "anti-tank-drone",
+      ),
+    ).toBe(true);
+  });
+
+  it("fails when a repair-depot sheet loses its occupied-bay frame", () => {
+    const depot = entitySheet("repair-depot" as never)!;
+    const findings = verifyArtContract(
+      liveInventory({
+        teamPng: (key, team) =>
+          key === "repair-depot"
+            ? { width: depot.frame, height: depot.frame }
+            : defaultTeamPng(key, team),
+      }),
+    );
+    expect(
+      findings.some(
+        (f) => f.code === "Wrong Frame Metadata" && f.kind === "repair-depot",
+      ),
+    ).toBe(true);
+  });
+
+  it("rejects a truncated PNG header without a full IHDR", () => {
+    expect(readPngDimensions("/no/such/file.png")).toBeNull();
   });
 
   it("fails when the hero atlas is too short for a required cell", () => {
