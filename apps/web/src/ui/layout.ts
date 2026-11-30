@@ -23,6 +23,7 @@ import { fullscreenButton } from "./fullscreen";
 import { settingsDialog } from "./settings-dialog";
 import { almanacDialog } from "./almanac";
 import { laboratoryDialog } from "./laboratory";
+import { sandboxPanelMarkup } from "./sandbox-panel";
 import { gameSpeedBadge } from "./game-speed";
 import { enemyHqStatusMarkup } from "./enemy-hq-status";
 import { stormButton } from "./storm-status";
@@ -61,6 +62,7 @@ export function mountLayout(root: HTMLElement): void {
       <div id="game" aria-label="Real-time strategy battlefield"></div>
       <div class="battlefield-info">
         <div class="map-heading"><span class="live-dot"></span><span><span id="map-name"></span><small id="map-details"></small><section class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><h2 id="objective-title">Break their command.</h2><p id="objective-detail">Destroy red HQ · Protect harvesters.</p></div></section></span></div>
+        ${sandboxPanelMarkup()}
         ${nextStepsPanel()}
         ${eventFeedSection()}
       </div>
@@ -131,6 +133,7 @@ export function mountLayout(root: HTMLElement): void {
       </section>
     </section>
     <aside class="sidebar" aria-label="Command panel">
+      <button id="sheet-handle" class="small-button sheet-handle" type="button" aria-expanded="false">Command panel <span class="sheet-chevron" aria-hidden="true">▲</span></button>
       <div class="sidebar-header"><span class="eyebrow">BLUE COMMAND</span>${enemyHqStatusMarkup()}</div>
       <section class="selection-panel">
         <section id="tunnel-panel" aria-label="Tunnel routes and underground troops" hidden></section>

@@ -1,4 +1,5 @@
 import { toggleFreezeShot } from "../input/freeze-shot";
+import { bindSandboxPanel } from "./sandbox-panel";
 import type { BattleScene } from "../game/BattleScene";
 import { UNIT_KINDS } from "@bac/content";
 import { view, issue, togglePause } from "../game/session";
@@ -45,6 +46,9 @@ import { bindReplay } from "./replay-bar";
 import { bindMainMenu, returnToMenu } from "./main-menu";
 import { bindFieldManual } from "./help-dialog";
 import { bindSettings } from "./settings-dialog";
+import { bindPhoneModeUi } from "./phone-mode-ui";
+import { bindSidebarSheet } from "./sidebar-sheet";
+import { bindTopbarHeight } from "./topbar-height";
 import { bindControlHint } from "./control-hint";
 import { bindNextStepsPanel } from "./next-steps-panel";
 import { bindPersonalBests } from "./personal-bests";
@@ -93,10 +97,14 @@ export function bindControls(battle: BattleScene): void {
     downloadDiagnostics(view.state),
   );
   bindSettings();
+  bindPhoneModeUi();
+  bindSidebarSheet();
+  bindTopbarHeight();
   bindFieldManual();
   bindControlHint();
   bindNextStepsPanel();
   bindMainMenu(battle);
+  bindSandboxPanel();
   bindIdleHarvestersButton(() => battle.camera);
   bindEventFeed(() => battle.camera);
   bindResultInspection();
