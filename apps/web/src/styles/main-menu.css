@@ -105,6 +105,12 @@
   grid-column: 3;
   grid-row: 2;
 }
+/* Its own row: arming Restart then adds no row, which would re-centre the
+   banner and move Restart from under the pointer (#807). */
+#enable-recovery {
+  grid-column: 1;
+  grid-row: 4;
+}
 .pause-restart-followup {
   display: none;
   grid-column: 1;
