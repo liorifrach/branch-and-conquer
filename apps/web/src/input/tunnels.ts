@@ -16,7 +16,7 @@ export function cancelTunnelPlacement(): void {
   active = false;
   start = hover = undefined;
 }
-registerTargeting("tunnel", cancelTunnelPlacement);
+registerTargeting("tunnel", cancelTunnelPlacement, placingTunnel);
 
 export function placingTunnel(): boolean {
   if (
