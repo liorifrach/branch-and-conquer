@@ -14,7 +14,9 @@
     padding: 10px;
   }
   .sidebar .selection-panel:not(.is-empty) {
-    min-height: 180px;
+    /* Same measured floor as command-panel.css; 180px is only the tall-panel
+       design minimum when the ResizeObserver value is still smaller. */
+    min-height: max(var(--selection-card-min, 0px), 180px);
   }
   .selection-hero {
     grid-template-columns: 84px minmax(0, 1fr);

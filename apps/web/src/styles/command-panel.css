@@ -64,7 +64,9 @@
     0 2px 6px #00000059;
 }
 .sidebar .selection-panel:not(.is-empty) {
-  min-height: 84px;
+  /* Keep the measured top-row floor from selection-card-height.ts, and only
+     use 84px as a design minimum when that measurement is still smaller. */
+  min-height: max(var(--selection-card-min, 0px), 84px);
 }
 .sidebar .selection-panel.is-empty {
   padding: 5px 8px;
