@@ -20,9 +20,10 @@ export function sidebarDivider(): string {
 }
 
 /**
- * Applies the stored width and wires the divider. `onResize` runs at most
- * once per frame after the battlefield's size changes, so the renderer can
- * follow the new size immediately instead of on its next periodic check.
+ * Applies the stored width and wires the divider. `onResize` runs once after
+ * each change to the battlefield's size, before the next frame is drawn, so
+ * the renderer follows the new size immediately instead of on its next
+ * periodic check.
  */
 export function bindSidebarResize(onResize: () => void): void {
   const layout = document.querySelector<HTMLElement>(".command-layout");
@@ -31,11 +32,16 @@ export function bindSidebarResize(onResize: () => void): void {
   if (!layout || !sidebar || !divider) return;
 
   let preferred = loadSidebarWidth();
-  let frame = 0;
+  // Resizing the renderer clears its canvas. An animation-frame callback can
+  // run after the game has already drawn that frame, so the cleared canvas
+  // was shown as a black flash on every step (#875). A microtask runs right
+  // after the input event, before the next frame is drawn.
+  let pending = false;
   const notify = () => {
-    if (frame) return;
-    frame = window.requestAnimationFrame(() => {
-      frame = 0;
+    if (pending) return;
+    pending = true;
+    queueMicrotask(() => {
+      pending = false;
       onResize();
     });
   };
