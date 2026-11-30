@@ -273,12 +273,18 @@ function platformSealed(
   );
 }
 
+/** How many tile rings around a sealed station riders may land in (#827). */
+const NEARBY_RINGS = 8;
+
 /**
  * Lets every rider off on the nearest free tiles around `station`, ring by
- * ring outside the platform (#827). Only for a cabin whose two platforms are
- * both sealed, so it doesn't go back and forth with its riders forever.
+ * ring outside the platform, up to `NEARBY_RINGS` tiles away (#827). Only
+ * for a cabin whose two platforms are both sealed, so it doesn't go back and
+ * forth with its riders forever. Like the normal unload, a tile counts only
+ * when the rider can stand there and no unit on the surface is in the way;
+ * riders already let off are on the surface too, so each gets its own spot.
  * Tiles are tried in a fixed order, mirrored for the second player like
- * other searches (#343), and each rider gets its own tile.
+ * other searches (#343). A rider who finds no spot stays aboard.
  */
 function unloadNearby(
   state: GameState,
@@ -286,22 +292,19 @@ function unloadNearby(
   journey: NonNullable<CableCarState["journey"]>,
 ): void {
   const { tileX, tileY } = tileOf(station);
-  const { width, height } = state.map;
-  const taken = new Set<number>();
   const aboard: Entity[] = [];
   for (const unit of journey.passengers) {
     const flip = mirroredFor(unit) ? -1 : 1;
     let spot: Point | undefined;
-    for (let r = 2; r <= Math.max(width, height) && !spot; r++)
+    for (let r = 2; r <= NEARBY_RINGS && !spot; r++)
       for (let sy = -r; sy <= r && !spot; sy++)
         for (let sx = -r; sx <= r && !spot; sx++) {
           if (Math.max(Math.abs(sx), Math.abs(sy)) !== r) continue;
           const x = tileX + flip * sx,
             y = tileY + flip * sy;
-          if (taken.has(y * width + x)) continue;
           if (!walkable(state, x, y, unit)) continue;
-          taken.add(y * width + x);
-          spot = tileCenter(x, y);
+          const point = tileCenter(x, y);
+          if (positionFree(state, point, unit)) spot = point;
         }
     if (!spot) {
       aboard.push(unit);
@@ -310,6 +313,7 @@ function unloadNearby(
     unit.x = spot.x;
     unit.y = spot.y;
     if (DEFINITIONS[unit.kind].setupTicks) unit.movedAt = state.tick;
+    // On the surface now, so the next rider's search steers clear of it.
     state.entities.push(unit);
   }
   journey.passengers = aboard;
