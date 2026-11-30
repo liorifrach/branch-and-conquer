@@ -11,6 +11,7 @@ import {
 } from "@bac/simulation";
 import { cargoCapacity, isHarvester, tileCenter } from "@bac/content";
 import { TILE, type Entity, type GameState } from "@bac/shared";
+import { edgeNestOverlap } from "../../simulation/src/systems/harvester-slots";
 
 /** Baseline gathered credits over 4000 ticks on main before #908 (Blue only). */
 const BASELINE_GATHERED: Record<number, number> = {
@@ -267,6 +268,64 @@ describe("harvester traffic quality (#908)", () => {
     for (let t = 0; t < 500; t++) step(state);
     expect(tileOf(light)).not.toBe(tileOf(heavy));
   });
+
+  it.each([0, 1] as const)(
+    "separates adjacent-tile-edge body overlap for player %i (regular/Heavy, mirrored)",
+    (owner) => {
+      const state = createGame(2026);
+      bareEconomy(state);
+      state.players[1 - owner]!.credits = 0;
+      const deposit = depositFor(state, owner);
+      const dy = Math.floor(deposit.y / TILE);
+      // Centers on opposite sides of a tile edge, both canMine, 2 units apart.
+      const x = deposit.x - TILE;
+      const north = { x, y: dy * TILE - 1 };
+      const south = { x, y: dy * TILE + 1 };
+      const light = spawnEntity(
+        state,
+        "harvester",
+        owner,
+        owner === 0 ? north : south,
+      );
+      const heavy = spawnEntity(
+        state,
+        "heavy-harvester",
+        owner,
+        owner === 0 ? south : north,
+      );
+      expect(tileOf(light)).not.toBe(tileOf(heavy));
+      expect(Math.hypot(light.x - heavy.x, light.y - heavy.y)).toBe(2);
+      expect(edgeNestOverlap(light, heavy)).toBe(true);
+      orderHarvest(state, [light.id, heavy.id], deposit.id, owner);
+
+      // Neighbouring mining sides may soft-overlap bodies (#908 tile stands);
+      // this fixture only requires leaving the shared-edge nest.
+      for (let t = 0; t < 400; t++) step(state);
+      expect(edgeNestOverlap(light, heavy)).toBe(false);
+      expect(tileOf(light)).not.toBe(tileOf(heavy));
+      expect(
+        Math.hypot(light.x - heavy.x, light.y - heavy.y),
+      ).toBeGreaterThanOrEqual(TILE / 2);
+
+      let nestWhileMining = 0;
+      for (let t = 0; t < 800; t++) {
+        step(state);
+        const bothMining =
+          light.health > 0 &&
+          heavy.health > 0 &&
+          light.order.type === "harvest" &&
+          heavy.order.type === "harvest" &&
+          light.harvestProgress > 0 &&
+          heavy.harvestProgress > 0;
+        if (bothMining && edgeNestOverlap(light, heavy)) nestWhileMining++;
+      }
+      expect(nestWhileMining).toBe(0);
+      expect(edgeNestOverlap(light, heavy)).toBe(false);
+      expect(
+        light.cargo + heavy.cargo + state.players[owner].gathered,
+      ).toBeGreaterThan(0);
+    },
+  );
 
   it.each([0, 1] as const)(
     "separates stacked miners for player %i without starving the yielder",
