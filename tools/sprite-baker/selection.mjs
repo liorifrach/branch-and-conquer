@@ -25,6 +25,8 @@ export const PBR_OWNED_SHEETS = new Set([
   "anti-tank-drone",
   "drone",
   "gunboat",
+  "jet-ski",
+  "warship",
   "turret",
   "sniper-tower",
   "iron-dome",
