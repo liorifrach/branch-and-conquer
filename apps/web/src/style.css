@@ -21,4 +21,7 @@
 @import "./styles/ambush.css";
 @import "./styles/replay.css";
 @import "./styles/sidebar-resize.css";
+@import "./styles/phone-mode.css";
+@import "./styles/topbar-fit.css";
+@import "./styles/phone-mode-portrait.css";
 @import "./styles/crash.css";

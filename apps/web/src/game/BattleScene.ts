@@ -281,6 +281,10 @@ export class BattleScene extends Phaser.Scene {
     }
     view.started = true;
     view.paused = false;
+    // Phone mode: the camera was framed when the scene was created, before the
+    // player may have switched the mode or turned the phone. Frame the
+    // headquarters again for the layout the match starts in.
+    if (settings().phoneMode) this.cameraController.reset();
     // Here, not in reset(): keyboard focus can still scroll the panel behind
     // the main menu after the menu has reset the match.
     resetPanelScroll();
