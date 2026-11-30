@@ -3,10 +3,10 @@ import {
   PONTOON_BUILD_TICKS,
   PONTOON_HEALTH,
   TERRAIN_WATER,
-  terrainPassable,
 } from "@bac/content";
 import type { GameState, PontoonBridge, PontoonTile } from "@bac/shared";
 import { tileElevation } from "../topography";
+import { pontoonBankPassable } from "./pontoon-bank";
 
 function validTile(tile: unknown, map: GameState["map"]): tile is PontoonTile {
   if (!tile || typeof tile !== "object" || Array.isArray(tile)) return false;
@@ -88,13 +88,13 @@ export function restorePontoons(state: GameState): void {
         (same(p.nearBank, bankA) && same(p.farBank, bankB)) ||
         (same(p.nearBank, bankB) && same(p.farBank, bankA))
       ) ||
-      !terrainPassable(
+      !pontoonBankPassable(
         state.map.terrain[
           p.nearBank.tileY * state.map.width + p.nearBank.tileX
-        ]!,
+        ],
       ) ||
-      !terrainPassable(
-        state.map.terrain[p.farBank.tileY * state.map.width + p.farBank.tileX]!,
+      !pontoonBankPassable(
+        state.map.terrain[p.farBank.tileY * state.map.width + p.farBank.tileX],
       ) ||
       tileElevation(state, p.nearBank.tileX, p.nearBank.tileY) !==
         tileElevation(state, p.farBank.tileX, p.farBank.tileY)

@@ -6,7 +6,15 @@ import {
   TERRAIN_WATER,
   tileCenter,
 } from "@bac/content";
-import { createGame, spawnEntity, step, submitCommand } from "@bac/simulation";
+import { TERRAIN_RAMP } from "@bac/shared";
+import {
+  createGame,
+  restore,
+  serialize,
+  spawnEntity,
+  step,
+  submitCommand,
+} from "@bac/simulation";
 
 function setupRiver() {
   const state = createGame(44);
@@ -25,6 +33,36 @@ function setupRiver() {
 }
 
 describe("Pontoon construction lifecycle (#684)", () => {
+  it("reloads legal ramp-bank spans while building and active for both owners", () => {
+    for (const owner of [0, 1] as const) {
+      const state = setupRiver();
+      for (const x of [17, 20])
+        state.map.terrain[18 * state.map.width + x] = TERRAIN_RAMP;
+      expect(() => restore(serialize(state))).not.toThrow();
+      const builder = spawnEntity(
+        state,
+        "pontoon-bridgelayer",
+        owner,
+        tileCenter(owner === 0 ? 17 : 20, 18),
+      );
+      expect(
+        submitCommand(state, {
+          type: "build-pontoon",
+          playerId: owner,
+          tick: state.tick,
+          entityIds: [builder.id],
+          tileX: 18,
+          tileY: 18,
+        }).ok,
+      ).toBe(true);
+      step(state);
+      expect(state.pontoons?.[0]?.status).toBe("building");
+      expect(() => restore(serialize(state))).not.toThrow();
+      for (let t = 0; t < PONTOON_BUILD_TICKS; t++) step(state);
+      expect(state.pontoons?.[0]?.status).toBe("active");
+      expect(() => restore(serialize(state))).not.toThrow();
+    }
+  });
   it("replaces an unfinished span when the same Bridgelayer receives another build order", () => {
     for (const owner of [0, 1] as const) {
       const state = setupRiver();
@@ -56,7 +94,15 @@ describe("Pontoon construction lifecycle (#684)", () => {
       expect(state.pontoons).toHaveLength(1);
       expect(state.pontoons![0]!.tiles[0]!.tileY).toBe(22);
       expect(state.pontoons![0]!.status).toBe("active");
+      expect(builder.order.type).toBe("move");
+      for (let t = 0; t < 120 && builder.order.type !== "idle"; t++)
+        step(state);
       expect(builder.order.type).toBe("idle");
+      const bank = state.pontoons![0]!.nearBank;
+      const center = tileCenter(bank.tileX, bank.tileY);
+      expect(
+        Math.hypot(builder.x - center.x, builder.y - center.y),
+      ).toBeGreaterThan(700);
     }
   });
 
@@ -121,7 +167,17 @@ describe("Pontoon construction lifecycle (#684)", () => {
       for (let t = 0; t < PONTOON_BUILD_TICKS; t++) step(state);
       expect(state.pontoons![0]!.status).toBe("active");
       expect(state.pontoonVersion).toBe(1);
-      expect(builder.order.type).toBe("idle");
+      expect(builder.order.type).toBe("move");
+      if (builder.order.type !== "move")
+        throw new Error("Expected retreat order");
+      const bank = state.pontoons![0]!.nearBank;
+      const center = tileCenter(bank.tileX, bank.tileY);
+      expect(
+        Math.hypot(
+          builder.order.destination.x - center.x,
+          builder.order.destination.y - center.y,
+        ),
+      ).toBeGreaterThan(700);
       expect(state.events.some((e) => e.type === "pontoon-built")).toBe(true);
     }
   });

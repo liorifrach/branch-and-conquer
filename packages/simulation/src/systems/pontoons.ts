@@ -9,11 +9,9 @@ import {
   PONTOON_WORK_RANGE,
   TERRAIN_WATER,
   domainOf,
-  terrainPassable,
   tileCenter,
 } from "@bac/content";
 import {
-  TERRAIN_RAMP,
   TILE,
   type CommandResult,
   type Entity,
@@ -38,6 +36,7 @@ import { move, moveIntoArea } from "./movement";
 import { spottedPoint } from "./siege";
 import { smokeBlocksPoint } from "./smoke";
 import { hasTrench } from "./trenches";
+import { pontoonBankPassable } from "./pontoon-bank";
 import {
   effectiveAttackDamage,
   effectiveAttackRange,
@@ -88,8 +87,7 @@ function isLegalBank(
   const { width, height, terrain } = state.map;
   if (tileX < 0 || tileY < 0 || tileX >= width || tileY >= height) return false;
   const code = terrain[tileY * width + tileX];
-  if (code !== TERRAIN_RAMP && (code === undefined || !terrainPassable(code)))
-    return false;
+  if (!pontoonBankPassable(code)) return false;
   if (
     structureAt(state as GameState, tileX, tileY) ||
     garrisonAt(state as GameState, tileX, tileY) ||
@@ -360,7 +358,43 @@ export function updateBridgelayer(state: GameState, entity: Entity): void {
         state.pontoonVersion = (state.pontoonVersion ?? 0) + 1;
         const mid = building.tiles[Math.floor(building.tiles.length / 2)]!;
         event(state, "pontoon-built", entity, tileCenter(mid.tileX, mid.tileY));
-        setOrder(entity, { type: "idle" });
+        // Leave the single-tile entrance clear for the units this bridge carries.
+        // The retreat is an ordinary order, so terrain and unit collision still apply.
+        const bank = building.nearBank;
+        const nearSpan = building.tiles.find(
+          (tile) =>
+            Math.abs(tile.tileX - bank.tileX) +
+              Math.abs(tile.tileY - bank.tileY) ===
+            1,
+        )!;
+        const bankCenter = tileCenter(bank.tileX, bank.tileY);
+        const offsetX = entity.x - bankCenter.x;
+        const offsetY = entity.y - bankCenter.y;
+        const currentTile = tileOf(entity);
+        const sideStep =
+          Math.max(Math.abs(offsetX), Math.abs(offsetY)) > TILE / 4
+            ? {
+                tileX:
+                  currentTile.tileX +
+                  (Math.abs(offsetX) >= Math.abs(offsetY)
+                    ? Math.sign(offsetX)
+                    : 0),
+                tileY:
+                  currentTile.tileY +
+                  (Math.abs(offsetY) > Math.abs(offsetX)
+                    ? Math.sign(offsetY)
+                    : 0),
+              }
+            : undefined;
+        const retreat =
+          sideStep && isLegalBank(state, sideStep.tileX, sideStep.tileY)
+            ? sideStep
+            : {
+                tileX: bank.tileX + bank.tileX - nearSpan.tileX,
+                tileY: bank.tileY + bank.tileY - nearSpan.tileY,
+              };
+        const back = tileCenter(retreat.tileX, retreat.tileY);
+        setOrder(entity, { type: "move", destination: back });
       }
       return;
     }

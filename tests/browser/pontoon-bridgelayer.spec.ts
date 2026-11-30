@@ -144,12 +144,8 @@ test("Pontoon Bridgelayer deploys, carries infantry, and collapses after damage 
     path: `test-results/pontoon-active-${test.info().project.name}.png`,
   });
 
-  // The engineer finishes beside the one-tile entrance. Move it clear so
-  // infantry can physically pass the bank without unit collision.
-  const builderAway = await page.evaluate(() =>
-    window.__BAC__!.screenTile(11, 20),
-  );
-  await page.mouse.click(builderAway.x, builderAway.y, { button: "right" });
+  // Deployment itself sends the engineer away from the one-tile entrance.
+  // The following crossing must work without a player moving the builder.
   await expect
     .poll(
       () =>
@@ -160,7 +156,10 @@ test("Pontoon Bridgelayer deploys, carries infantry, and collapses after damage 
             .state.entities.find(
               (e) => e.kind === "pontoon-bridgelayer" && e.owner === 0,
             );
-          return builder != null && builder.x > 9500;
+          return (
+            builder != null &&
+            Math.hypot(builder.x - 7500, builder.y - 18500) > 1200
+          );
         }),
       { timeout: 60000 },
     )
