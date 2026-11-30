@@ -144,6 +144,28 @@ test("Pontoon Bridgelayer deploys, carries infantry, and collapses after damage 
     path: `test-results/pontoon-active-${test.info().project.name}.png`,
   });
 
+  // The engineer finishes beside the one-tile entrance. Move it clear so
+  // infantry can physically pass the bank without unit collision.
+  const builderAway = await page.evaluate(() =>
+    window.__BAC__!.screenTile(11, 20),
+  );
+  await page.mouse.click(builderAway.x, builderAway.y, { button: "right" });
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          window.__BAC__!.advance(20);
+          const builder = window
+            .__BAC__!.snapshot()
+            .state.entities.find(
+              (e) => e.kind === "pontoon-bridgelayer" && e.owner === 0,
+            );
+          return builder != null && builder.x > 9500;
+        }),
+      { timeout: 60000 },
+    )
+    .toBe(true);
+
   // The native minimap centers and zooms the canal without changing the
   // selection. March the starting infantry over the newly active span.
   const minimap = await page.locator("#minimap").boundingBox();
@@ -182,9 +204,21 @@ test("Pontoon Bridgelayer deploys, carries infantry, and collapses after damage 
     )
     .toBe(true);
 
-  // The permanent road bridge is also nearby. Order a waypoint on this
-  // pontoon first so the journey proves the new crossing rather than a
-  // shortest path over the existing bridge.
+  // Formation slots spread the group around a one-tile crossing. Select one
+  // soldier through the battlefield before ordering a precise span waypoint.
+  const soloPoint = await page.evaluate(
+    (id) => window.__BAC__!.screenPoint(id)!,
+    soldiers[0]!,
+  );
+  await page.mouse.click(soloPoint.x, soloPoint.y);
+  const crossers = await page.evaluate(
+    (ids) =>
+      window.__BAC__!.snapshot().selected.filter((id) => ids.includes(id)),
+    soldiers,
+  );
+  expect(crossers).toHaveLength(1);
+  // The permanent road bridge is also nearby. This waypoint proves that the
+  // selected soldier uses the new Pontoon rather than the older road bridge.
   const pontoonTile = await page.evaluate(() =>
     window.__BAC__!.screenTile(7, 17),
   );
@@ -203,7 +237,7 @@ test("Pontoon Bridgelayer deploys, carries infantry, and collapses after damage 
                 Math.floor(e.x / 1000) === 7 &&
                 [16, 17].includes(Math.floor(e.y / 1000)),
             );
-        }, soldiers),
+        }, crossers),
       { timeout: 60000 },
     )
     .toBe(true);
@@ -219,7 +253,7 @@ test("Pontoon Bridgelayer deploys, carries infantry, and collapses after damage 
             .__BAC__!.snapshot()
             .state.entities.filter((e) => ids.includes(e.id) && e.health > 0)
             .map((e) => ({ x: e.x, y: e.y }));
-        }, soldiers);
+        }, crossers);
         usedPontoon ||= positions.some(
           (e) =>
             Math.floor(e.x / 1000) === 7 &&
@@ -272,7 +306,7 @@ test("Pontoon Bridgelayer deploys, carries infantry, and collapses after damage 
         collapsed: window.__BAC__!.snapshot().state,
       };
     },
-    soldiers,
+    crossers,
     { timeout: 60000 },
   );
   const outcome = await collapseHandle.jsonValue();
