@@ -21,7 +21,11 @@ import { BattlefieldInput } from "../input/BattlefieldInput";
 import { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { cancelAmbushTargeting } from "../input/ambush";
 import * as selection from "../input/selection";
-import { clearControlGroups } from "../input/control-groups";
+import {
+  clearControlGroups,
+  restoreControlGroups,
+} from "../input/control-groups";
+import type { SavedControlGroups } from "../saved-game";
 import { goToHeadquarters } from "../input/view-return";
 import { usesArrowKeys } from "../input/focused-control";
 import { sound } from "../audio";
@@ -348,14 +352,16 @@ export class BattleScene extends Phaser.Scene {
   }
   /**
    * Continues a saved match (#147). `state` must already have passed
-   * `parseSavedGame`. The match resumes paused; selection, control groups,
-   * the camera and presentation state start fresh, as in any new match.
+   * `parseSavedGame`. The match resumes paused; selection, camera, transient
+   * group-press timing and presentation state start fresh, while saved
+   * control-group memberships are restored when present (#852).
    */
-  loadSaved(state: GameState): void {
+  loadSaved(state: GameState, controlGroups?: SavedControlGroups): void {
     this.mode = state.mode ?? "skirmish";
     // Play again and the main menu keep the loaded match's fog rule.
     this.liveSightChoice = state.liveSight === true;
     this.reset(state.map.id ?? DEFAULT_BATTLEFIELD, undefined, state);
+    if (controlGroups) restoreControlGroups(controlGroups);
     view.started = true;
     view.paused = true;
     view.resumedFromSave = true;
