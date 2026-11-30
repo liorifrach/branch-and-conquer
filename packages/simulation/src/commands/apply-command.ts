@@ -57,7 +57,9 @@ import {
 } from "../systems/cable-car";
 
 import { applyCapture } from "../systems/engineering";
+import { applyInfiltrate } from "../systems/infiltration";
 import { laySmokeScreen } from "../systems/smoke";
+import { castIronCurtain } from "../systems/iron-curtain";
 
 export function applyCommand(state: GameState, command: GameCommand): void {
   // A red order due on the tick blue stopped the Sandbox opponent (#725).
@@ -68,7 +70,9 @@ export function applyCommand(state: GameState, command: GameCommand): void {
     return applyAmbush(state, command);
   if (command.type === "freeze-shot") return launchFreezeShot(state, command);
   if (command.type === "capture") return applyCapture(state, command);
+  if (command.type === "infiltrate") return applyInfiltrate(state, command);
   if (command.type === "smoke-screen") return laySmokeScreen(state, command);
+  if (command.type === "iron-curtain") return castIronCurtain(state, command);
   if (command.type === "enter-garrison")
     return applyGarrisonEntry(state, command);
   if (command.type === "attack-garrison")

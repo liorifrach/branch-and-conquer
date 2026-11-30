@@ -159,7 +159,10 @@ export {
 export {
   canStand,
   findPath,
+  findPathTo,
   findPathToNearest,
+  findRoute,
+  findRouteTo,
   mirroredFor,
   navigable,
   nearestWalkable,
@@ -241,3 +244,10 @@ export {
   validateSmokeScreen,
 } from "./systems/smoke";
 export { inSmoke, smokeBlocks, smokeBlocksPoint } from "./systems/smoke";
+export {
+  ironCurtainActive,
+  ironCurtainAvailability,
+  ironCurtainCovers,
+  ironCurtainTicksLeft,
+  validateIronCurtain,
+} from "./systems/iron-curtain";
