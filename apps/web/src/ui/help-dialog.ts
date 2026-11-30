@@ -32,6 +32,8 @@ import {
   HARVESTER_PRICE_STEP,
   HEALING_CRATE,
   RAIN_SPEED_PERCENT,
+  FOREST_SPEED_PERCENT,
+  MUD_SPEED_PERCENT,
   RAIN_TICKS,
   RECON_COST,
   RECON_ENDURANCE_TICKS,
@@ -49,6 +51,7 @@ import { BUILD_SHORTCUTS } from "../input/action-shortcuts";
 import { $, escapeHtml } from "./dom";
 import { droneCounterNames } from "./drone-counters";
 import { crippledManualEntry, thiefManualEntry } from "./manual-rules";
+import { tacticalFlagsManualEntry } from "./tactical-flags-manual";
 import { countWord } from "./number-words";
 import { openPausingDialog } from "./settings-dialog";
 import { unitRosterHtml } from "./unit-roster";
@@ -98,7 +101,7 @@ export function helpDialog(): string {
       <dt>Garrison a strongpoint</dt><dd>Verdant Divide has two abandoned military bunkers. Select up to ${GARRISON.capacity} Sentinels, click a strongpoint, then choose Garrison selected Sentinels. They fire from its windows and still count toward population. The ${GARRISON.health}-health shell absorbs outside hits, but collapse kills everyone inside. Select your strongpoint and Evacuate Sentinels before it falls; blocked exits keep those troops inside. Select armed troops, click an enemy strongpoint, then Attack strongpoint. Enemy occupant identities remain concealed. Ruins no longer block movement; strongpoints cannot be repaired or rebuilt.</dd>
       <dt>Dig trench</dt><dd>Select one Sentinel to dig a sandbagged trench on its tile or an open tile within 2 tiles for 60 credits (up to 8 per team). Friendly infantry can enter trenches for 35% damage reduction, while enemy units and vehicles are blocked and must route around. Select Fill trench and click an adjacent friendly trench to remove it and recover half its cost. Right click or Escape cancels targeting.</dd>
       <dt>Bulldozer + right click rock / C</dt><dd>Clear a loose rock into open ground over 3 seconds. Copper Spring cliffs are permanent.</dd>
-      <dt>Lakes, forests, and mud</dt><dd>Lakes block ground units and construction, though units can fire across them. Dense forest blocks ground movement. Sparse forests slow ground movement by 30% and mud slows it by 45%. Aircraft fly over these tiles and ships use water and bridges. Buildings require open ground. Ground units can take diagonal steps and may route through slow terrain.</dd>
+      <dt>Lakes, forests, and mud</dt><dd>Lakes block ground units and construction, though units can fire across them. Dense forest blocks ground movement. Sparse forests slow ground movement by ${100 - FOREST_SPEED_PERCENT}% and mud slows it by ${100 - MUD_SPEED_PERCENT}%. Aircraft fly over these tiles and ships use water and bridges. Buildings require open ground. Ground units can take diagonal steps and may route through slow terrain.</dd>
       <dt>Rain and weather</dt><dd>The weather follows a fixed repeating cycle, the same for both sides: clear for ${duration(CLEAR_TICKS)}, then rain for ${duration(RAIN_TICKS)}. While it rains, every ground unit moves at ${RAIN_SPEED_PERCENT}% of its speed (${100 - RAIN_SPEED_PERCENT}% slower); ships and aircraft are not affected. Rain stacks with terrain slowdowns such as mud and forest. The header badge shows the current weather and the countdown to the next change.</dd>
       <dt>High ground &amp; vantage points</dt><dd>Units and defenses on high ground gain +1 tile range and +15% damage against lower targets, while uphill fire deals 20% less damage. Securing a hilltop Vantage Point grants +1 extra tile of range on that hill and lets you build Turrets and Sniper Towers within 3 tiles of the beacon.</dd>
       <dt>Rich crystal fields</dt><dd>Violet crystal fields marked with a diamond emblem on the battlefield and minimap appear on contested mid-map or distant ground. Each rich crystal pays 50% more credits (150 credits per Harvester load, 450 per Heavy Harvester load) than standard home crystals. Value is locked in when mined — including if a destroyed Harvester drops its load as salvage — so switching fields mid-load never reprices earlier crystals.</dd>
@@ -170,6 +173,7 @@ export function helpDialog(): string {
       <dt>Middle drag / Alt + drag</dt><dd>Drag the battlefield to pan the camera; on a trackpad, hold Alt (Option on a Mac) and drag. It never selects or orders anything</dd>
       <dt>Click / drag minimap</dt><dd>Move the camera across the battlefield. While Attack move or Patrol is armed, a click sets its destination instead</dd>
       <dt>Double-click minimap</dt><dd>Move the camera there and zoom in to a close-up (never zooms out)</dd>
+      ${tacticalFlagsManualEntry()}
       <dt>Right click minimap</dt><dd>Order selected units (or set rally point) without moving the camera</dd>
       <dt>Mouse wheel / trackpad swipe</dt><dd>Scroll up or down to zoom gently around the center of the view. Scroll sideways to pan left or right.</dd>
       <dt>Trackpad pinch</dt><dd>Zoom gradually toward the mouse pointer</dd>
