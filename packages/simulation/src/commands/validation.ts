@@ -43,8 +43,11 @@ import { droneAvailability, droneTargetExplored } from "../systems/drones";
 import { reconAvailability, validRoute } from "../systems/recon";
 import { canHoldPosition, escortTarget } from "../entities";
 import { LABORATORY_COMMANDS } from "../laboratory";
+import { sandboxBlocksRedCommand, validateSandboxSettings } from "../sandbox";
 import { validateCapture } from "../systems/engineering";
+import { validateInfiltrate } from "../systems/infiltration";
 import { validateSmokeScreen } from "../systems/smoke";
+import { validateIronCurtain } from "../systems/iron-curtain";
 import { placementCheck } from "../buildings/placement";
 import { validateCancelBuild } from "../buildings/construction";
 import { isUnit } from "../buildings/occupancy";
@@ -96,6 +99,7 @@ export function validateCommand(
     "scattered-airstrike": ["headquartersId", "targets"],
     airstrike: ["headquartersId", "tileX", "tileY"],
     "smoke-screen": ["headquartersId", "tileX", "tileY"],
+    "iron-curtain": ["headquartersId", "tileX", "tileY"],
     "storm-strike": ["beaconId", "tileX", "tileY"],
     "launch-drone": ["headquartersId", "tileX", "tileY"],
     "launch-recon": ["headquartersId", "route"],
@@ -121,6 +125,7 @@ export function validateCommand(
     "enter-repair-depot": ["entityIds", "depotId"],
     "enter-garrison": ["entityIds", "garrisonId"],
     capture: ["entityIds", "buildingId"],
+    infiltrate: ["entityIds", "refineryId"],
     "attack-garrison": ["entityIds", "garrisonId"],
     "exit-garrison": ["garrisonId"],
     unload: ["entityIds"],
@@ -131,6 +136,7 @@ export function validateCommand(
     "upgrade-unit": ["upgrade", "entityIds"],
     camouflage: ["entityIds"],
     "board-cable-car": ["entityIds", "station"],
+    "sandbox-settings": ["opponent", "unlimitedCredits", "revealMap"],
   };
   const requiredFields: Record<string, string[]> = {
     move: ["entityIds", "destination"],
@@ -158,6 +164,11 @@ export function validateCommand(
     return { ok: false, reason: "Invalid player or command tick." };
   if (state.commands.length >= 512)
     return { ok: false, reason: "Command queue is full." };
+  if (sandboxBlocksRedCommand(state, c))
+    return {
+      ok: false,
+      reason: "Red plans nothing while the Sandbox opponent is Off or Passive.",
+    };
   if (
     state.mode === "laboratory" &&
     !LABORATORY_COMMANDS.has(c.type as GameCommand["type"])
@@ -166,10 +177,13 @@ export function validateCommand(
       ok: false,
       reason: "The combat laboratory only takes movement and attack orders.",
     };
+  if (c.type === "sandbox-settings") return validateSandboxSettings(state, c);
   if (c.type === "freeze-shot")
     return freezeShotCheck(state, c.playerId, c.trooperId, c.targetId);
   if (c.type === "capture")
     return validateCapture(state, c.playerId, c.entityIds, c.buildingId);
+  if (c.type === "infiltrate")
+    return validateInfiltrate(state, c.playerId, c.entityIds, c.refineryId);
   if (c.type === "enter-garrison")
     return validateGarrisonEntry(state, c.playerId, c.entityIds, c.garrisonId);
   if (c.type === "attack-garrison")
@@ -204,6 +218,14 @@ export function validateCommand(
   }
   if (c.type === "smoke-screen")
     return validateSmokeScreen(
+      state,
+      c.playerId,
+      c.headquartersId,
+      c.tileX,
+      c.tileY,
+    );
+  if (c.type === "iron-curtain")
+    return validateIronCurtain(
       state,
       c.playerId,
       c.headquartersId,
@@ -503,8 +525,13 @@ export function validateCommand(
           d.id === c.depositId &&
           d.amount > 0 &&
           // A salvage pile exists only where the player has explored, so an
-          // order on a hidden pile is refused like a missing deposit.
-          (!d.salvage || pointExplored(state, player, d)),
+          // order on a hidden pile is refused like a missing deposit. With
+          // live sight a pile is known once seen (#358): it appears where a
+          // Harvester was destroyed, so an unseen one would give that away.
+          (!d.salvage ||
+            (state.liveSight
+              ? state.rememberedDeposits[player].some((m) => m.id === d.id)
+              : pointExplored(state, player, d))),
       )
     )
       return {

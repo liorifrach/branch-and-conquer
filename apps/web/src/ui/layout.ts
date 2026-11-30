@@ -23,6 +23,7 @@ import { fullscreenButton } from "./fullscreen";
 import { settingsDialog } from "./settings-dialog";
 import { almanacDialog } from "./almanac";
 import { laboratoryDialog } from "./laboratory";
+import { sandboxPanelMarkup } from "./sandbox-panel";
 import { gameSpeedBadge } from "./game-speed";
 import { enemyHqStatusMarkup } from "./enemy-hq-status";
 import { stormButton } from "./storm-status";
@@ -61,6 +62,7 @@ export function mountLayout(root: HTMLElement): void {
       <div id="game" aria-label="Real-time strategy battlefield"></div>
       <div class="battlefield-info">
         <div class="map-heading"><span class="live-dot"></span><span><span id="map-name"></span><small id="map-details"></small><section class="objective"><span class="objective-icon" aria-hidden="true">◇</span><div><h2 id="objective-title">Break their command.</h2><p id="objective-detail">Destroy red HQ · Protect harvesters.</p></div></section></span></div>
+        ${sandboxPanelMarkup()}
         ${nextStepsPanel()}
         ${eventFeedSection()}
       </div>
@@ -95,9 +97,20 @@ export function mountLayout(root: HTMLElement): void {
                 class="pause-card pause-restart-nuke"
                 type="button"
                 hidden
-                title="Nuclear restart (one click while restart is armed; skirmish only)"
+                title="Cinematic restart · about 5 seconds (skirmish, armed only)"
               >
                 Restart Nuke
+              </button>
+            </div>
+            <div class="pause-lava-followup" aria-live="polite">
+              <button
+                id="restart-lava"
+                class="pause-card pause-restart-lava"
+                type="button"
+                hidden
+                title="Cinematic restart · about 6 seconds (skirmish, armed only)"
+              >
+                Restart Lava
               </button>
             </div>
           </div>
@@ -109,6 +122,7 @@ export function mountLayout(root: HTMLElement): void {
       </section>
     </section>
     <aside class="sidebar" aria-label="Command panel">
+      <button id="sheet-handle" class="small-button sheet-handle" type="button" aria-expanded="false">Command panel <span class="sheet-chevron" aria-hidden="true">▲</span></button>
       <div class="sidebar-header"><span class="eyebrow">BLUE COMMAND</span>${enemyHqStatusMarkup()}</div>
       <section class="selection-panel">
         <section id="tunnel-panel" aria-label="Tunnel routes and underground troops" hidden></section>
@@ -136,7 +150,11 @@ export function mountLayout(root: HTMLElement): void {
       </section>
       <button id="select-army" class="army-button"${keyShortcuts(SELECT_ARMY_SHORTCUT)}>Select combat units <kbd>${SELECT_ARMY_SHORTCUT}</kbd><span id="army-count">03</span></button>
       <button id="select-idle-combat" class="army-button" type="button"${keyShortcuts(`Shift+${SELECT_ARMY_SHORTCUT}`)} disabled title="Select idle combat units (Shift+G)">Select idle combat units <kbd>SHIFT+G</kbd><span id="idle-combat-count">00</span></button>
-      <div class="minimap-panel">${tacticalMarkerMarkup()}<div class="camera-guide">WASD <span>Pan</span> · ALT+DRAG <span>Pan</span> · SCROLL <span>Zoom</span></div><div class="minimap-dock"><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the battlefield; unexplored ground is dark. Click or drag to move the camera."></canvas>${cameraControlsMarkup()}</div></div>
+      <details id="quick-select-options">
+        <summary class="army-button">More selection options</summary>
+        <button id="select-damaged-combat" class="army-button" type="button" disabled>Select damaged combat units <span id="damaged-combat-count">00</span></button>
+      </details>
+      <div class="minimap-panel">${tacticalMarkerMarkup()}<div class="camera-guide">WASD <span>Pan</span> · ALT+DRAG <span>Pan</span> · SCROLL <span>Zoom</span></div><div class="minimap-dock"><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the battlefield; ground you cannot see is covered, or washed out with live sight. Click or drag to move the camera."></canvas>${cameraControlsMarkup()}</div></div>
     </aside>
     ${sidebarDivider()}
   </main>
@@ -164,6 +182,10 @@ export function mountLayout(root: HTMLElement): void {
       />
     </div>
     <div id="restart-nuke-flash" class="restart-nuke-flash"></div>
+  </div>
+  <div id="restart-lava-layer" class="restart-lava-layer restart-lava--hidden" aria-hidden="true">
+    <div id="restart-lava-spread" class="restart-lava-spread"></div>
+    <div id="restart-lava-wash" class="restart-lava-wash"></div>
   </div>
 `;
 }
