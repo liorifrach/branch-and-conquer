@@ -513,6 +513,8 @@ export function damagePontoon(
   if (pontoon.health > 0) return;
   pontoon.health = 0;
   // Any non-flying ground unit currently on the collapsed span sinks.
+  // This is environmental footing loss, not weapon damage: Iron Curtain must
+  // not leave occupants stranded on unsupported water after the span drops.
   for (const unit of state.entities) {
     if (
       unit.health <= 0 ||
@@ -526,6 +528,7 @@ export function damagePontoon(
     if (
       pontoon.tiles.some((pt) => pt.tileX === t.tileX && pt.tileY === t.tileY)
     ) {
+      delete unit.ironCurtain;
       applyDamage(unit, unit.health + unit.shield, observer);
     }
   }
