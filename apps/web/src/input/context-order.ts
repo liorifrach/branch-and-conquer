@@ -5,12 +5,18 @@ import {
   isHarvester,
   transportAvailableInMode,
 } from "@bac/content";
-import { distance, isBuilding, isClearableTile } from "@bac/simulation";
+import {
+  canEnterRepairDepot,
+  distance,
+  isBuilding,
+  isClearableTile,
+} from "@bac/simulation";
 import { issue, observed, view } from "../game/session";
 import { planEnemyClick } from "./attack-orders";
 import { engineersToCapture } from "./capture";
 import { handleCableCarClick } from "./cable-car";
 import { issueGroundOrder } from "./ground-order";
+import { thievesToInfiltrate } from "./infiltrate";
 import { selectedUnits } from "./selection";
 
 /**
@@ -40,18 +46,24 @@ export function issueContextOrder(
   }
   // Right click on an enemy building sends the selected Engineers to
   // capture it (#142); armed units still attack it below.
-  const engineers =
-    contextual && !view.attackMode && !shift
-      ? engineersToCapture(units, target, 0)
-      : [];
-  if (engineers.length && target) {
+  const special = contextual && !view.attackMode && !shift;
+  const engineers = special ? engineersToCapture(units, target, 0) : [];
+  // ...and on a completed enemy Refinery, the selected Thieves to steal
+  // from it (#830).
+  const thieves = special ? thievesToInfiltrate(units, target, 0) : [];
+  if (engineers.length && target)
     issue({
       type: "capture",
       entityIds: engineers.map((e) => e.id),
       buildingId: target.id,
     });
-    if (!soldiers.length) return false;
-  }
+  if (thieves.length && target)
+    issue({
+      type: "infiltrate",
+      entityIds: thieves.map((e) => e.id),
+      refineryId: target.id,
+    });
+  if ((engineers.length || thieves.length) && !soldiers.length) return false;
   const plan = planEnemyClick(soldiers, target, 0);
   if (contextual && !view.attackMode && target?.kind === "tunnel-entrance") {
     issue({
@@ -75,6 +87,32 @@ export function issueContextOrder(
       entityIds: units.filter((e) => e.kind === "soldier").map((e) => e.id),
       transportId: target.id,
     });
+    return false;
+  }
+  // Right click on your own Repair Depot sends the selected damaged
+  // vehicles in to be repaired, one at a time (#747). With no ground
+  // vehicle selected it gives no order, so infantry do not walk up to it
+  // as if they could enter.
+  const vehicles = units.filter(canEnterRepairDepot);
+  if (
+    contextual &&
+    !view.attackMode &&
+    !shift &&
+    target?.owner === 0 &&
+    target.kind === "repair-depot"
+  ) {
+    if (!vehicles.length) {
+      view.message = "Only ground vehicles can enter the Repair Depot.";
+      return false;
+    }
+    const damaged = vehicles.filter((e) => e.health < e.maxHealth);
+    if (damaged.length)
+      issue({
+        type: "enter-repair-depot",
+        entityIds: damaged.map((e) => e.id),
+        depotId: target.id,
+      });
+    else view.message = "The selected vehicles are already at full health.";
     return false;
   }
   if (
@@ -139,7 +177,7 @@ export function issueContextOrder(
       bulldozers.length &&
       !view.attackMode &&
       !shift &&
-      isClearableTile(view.state, tileX, tileY)
+      isClearableTile(view.state, tileX, tileY, 0)
     ) {
       issue({
         type: "clear-obstacle",
