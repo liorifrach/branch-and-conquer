@@ -90,6 +90,7 @@ export * from "./targets";
 export * from "./rally-categories";
 export * from "./splash";
 export * from "./upgrades";
+export * from "./combat-stim";
 export * from "./unit-upgrades";
 export * from "./damage";
 export * from "./survival";

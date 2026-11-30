@@ -1,4 +1,5 @@
 import { $ } from "./dom";
+import { bindDividerHint, dividerHintMarkup } from "./divider-hint";
 import {
   MIN_SIDEBAR_WIDTH,
   SIDEBAR_KEY_STEP,
@@ -13,10 +14,11 @@ import {
 /**
  * The divider between the battlefield and the Command panel (#188). It is a
  * focusable window splitter: drag it, or use the arrow keys (Shift for larger
- * steps). Double-click or Home returns to the default width.
+ * steps). Double-click or Home returns to the default width. Its keyboard
+ * use is described to assistive technology and, once, shown as a hint (#788).
  */
 export function sidebarDivider(): string {
-  return `<div id="sidebar-divider" class="sidebar-divider" role="separator" aria-orientation="vertical" aria-label="Command panel width" tabindex="0" title="Drag to resize the command panel. Double-click or press Home to reset."></div>`;
+  return `<div id="sidebar-divider" class="sidebar-divider" role="separator" aria-orientation="vertical" aria-label="Command panel width" aria-describedby="sidebar-divider-help" tabindex="0" title="Drag to resize the command panel. Double-click or press Home to reset.">${dividerHintMarkup()}</div>`;
 }
 
 /**
@@ -129,5 +131,6 @@ export function bindSidebarResize(onResize: () => void): void {
     if (preferred === null) describe();
     else apply();
   });
+  bindDividerHint(divider);
   apply();
 }

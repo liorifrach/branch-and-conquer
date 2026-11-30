@@ -44,8 +44,16 @@ function recordMatch(
   battlefield: BattlefieldId,
   mode: GameMode,
   seed = 2026,
+  liveSight = false,
 ): ReplayRecord {
-  const state = createGame(seed, battlefield, mode);
+  const state = createGame(
+    seed,
+    battlefield,
+    mode,
+    undefined,
+    undefined,
+    liveSight,
+  );
   const recorder = new MatchRecorder();
   recorder.begin(state, true, BUILD);
   const blue = new SkirmishOpponent();
@@ -129,6 +137,25 @@ describe("replay file round trip (#740)", () => {
     },
   );
 
+  test("a finished Live Sight match plays in memory and after export/import", () => {
+    const record = recordMatch("copper-spring", "skirmish", 2026, true);
+    const inMemory = play(record);
+    expect(inMemory.mismatch).toBeNull();
+    expect(inMemory.verified).toBe(true);
+    expect(inMemory.tick).toBe(record.endTick);
+    inMemory.rewind();
+    expect(inMemory.state.liveSight).toBe(true);
+
+    const result = parseReplayFile(serializeReplayFile(record), BUILD);
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.record).toEqual(record);
+    const imported = play(result.record);
+    expect(imported.mismatch).toBeNull();
+    expect(imported.verified).toBe(true);
+    expect(imported.tick).toBe(record.endTick);
+    expect(imported.state.outcome).toBe(record.outcome);
+  });
+
   test("the Survival fixture is checked against a mid-match checkpoint", () => {
     expect(survival.endTick).toBeGreaterThan(CHECKPOINT_TICKS);
     expect(survival.checkpoints.map(([tick]) => tick)).toContain(
@@ -195,6 +222,9 @@ describe("replay file refusals", () => {
       (r) => (r.mode = "laboratory"),
       (r) => (r.difficulty = "impossible"),
       (r) => (r.opening = "rush"),
+      (r) => (r.liveSight = "true"),
+      (r) => (r.liveSight = false),
+      (r) => (r.liveSight = null),
       // createGame refuses these pairs.
       (r) => (r.mode = "naval"),
       (r) => {
