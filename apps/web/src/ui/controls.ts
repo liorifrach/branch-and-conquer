@@ -71,11 +71,13 @@ import {
   bindRestartConfirmation,
   bindRestartLava,
   bindRestartNuke,
+  bindRestartTsunami,
   disarmRestart,
 } from "./restart-confirmation";
 import { playRestartFlash } from "./restart-flash";
 import { playRestartLava } from "./restart-lava";
 import { playRestartNuke } from "./restart-nuke";
+import { playRestartTsunami } from "./restart-tsunami";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
   trackPointerActivation(document);
@@ -125,6 +127,10 @@ export function bindControls(battle: BattleScene): void {
   bindRestartLava(() => {
     $("paused-banner").hidden = true;
     playRestartLava(() => battle.restart());
+  });
+  bindRestartTsunami(() => {
+    $("paused-banner").hidden = true;
+    playRestartTsunami(() => battle.restart());
   });
   $("pause").addEventListener("click", togglePause);
   const pauseBanner = $("paused-banner");
