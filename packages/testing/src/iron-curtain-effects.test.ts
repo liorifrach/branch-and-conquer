@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   FREEZE_FLIGHT_TICKS,
   IRON_CURTAIN_COST,
-  IRON_CURTAIN_TICKS,
   tileCenter,
 } from "@bac/content";
 import {
@@ -15,11 +14,12 @@ import {
 import type { Entity, GameState, PlayerId } from "@bac/shared";
 import { advance } from "./index";
 
-// The Iron Curtain's contract (#810) says a covered unit or building takes
-// no damage, keeps moving and fighting, and cannot be captured. Three
-// mechanics slipped past it: the Thief stole from a protected Refinery
-// (#862), mines detonated under protected units for nothing (#864), and
-// Freeze Shot pinned a protected unit (#865).
+// The Iron Curtain's contract (#810): a covered unit or building takes no
+// damage and cannot be taken over (capture), while pins, freezes and mine
+// detonations deliberately still hold. The Thief (#830) landed the same
+// day and was never reconciled with it: it robbed a protected Refinery
+// (#862), although the manual groups the curtain with takeovers ("an
+// Engineer or the border waits until the curtain ends").
 
 /** Flat, fully explored Copper Spring with only the headquarters. */
 function field(): GameState {
@@ -120,58 +120,28 @@ describe("the Iron Curtain against the Thief (#862)", () => {
   });
 });
 
-describe("the Iron Curtain against Freeze Shot (#865)", () => {
-  function standoff() {
+describe("what deliberately pierces the curtain stays pinned down", () => {
+  // The Field manual's #810 wording is explicit: "pins and freezes still
+  // hold". They are the designed counterplay to a protected push, so this
+  // PR must not broaden the immunity incidentally (#865, #864).
+  it("Freeze Shot still pins a protected unit, dealing no damage", () => {
     const state = field();
     const cryo = unit(state, "cryo-trooper", 1, 21, 15);
-    // The two stand in each other's range for a full curtain in the last
-    // test; the trooper survives the incidental fire to stay selectable.
-    cryo.maxHealth = cryo.health = 1_000_000;
     const target = unit(state, "soldier", 0, 20, 15);
-    const freeze = () =>
+    cast(state, 0, 20, 15);
+    expect(target.ironCurtain).toBe(true);
+    expect(
       submitCommand(state, {
         type: "freeze-shot",
         playerId: 1,
         tick: state.tick,
         trooperId: cryo.id,
         targetId: target.id,
-      });
-    return { state, cryo, target, freeze };
-  }
-
-  it("refuses the shot at a protected unit, with the curtain as the reason", () => {
-    const { state, target, freeze } = standoff();
-    cast(state, 0, 20, 15);
-    expect(target.ironCurtain).toBe(true);
-    expect(freeze()).toEqual({
-      ok: false,
-      reason: "The Iron Curtain protects it.",
-    });
-    advance(state, 10);
-    expect(target.frozenUntil).toBeUndefined();
-  });
-
-  it("lets a curtain cast during the shot's flight stop the freeze", () => {
-    const { state, target, freeze } = standoff();
-    expect(freeze()).toEqual({ ok: true });
-    step(state); // the shot is in the air
-    expect(state.freezeShots).toHaveLength(1);
-    cast(state, 0, 20, 15);
-    advance(state, FREEZE_FLIGHT_TICKS + 2);
-    expect(state.freezeShots).toBeUndefined();
-    expect(target.frozenUntil).toBeUndefined();
-    expect(target.freezeImmuneUntil).toBeUndefined();
-  });
-
-  it("freezes normally once the curtain has run out", () => {
-    const { state, cryo, target, freeze } = standoff();
-    cast(state, 0, 20, 15);
-    advance(state, IRON_CURTAIN_TICKS);
-    expect(ironCurtainTicksLeft(state, 0)).toBe(0);
-    // The wait's incidental shots leave an ordinary weapon cooldown.
-    cryo.weapon!.nextAttack = state.tick;
-    expect(freeze()).toEqual({ ok: true });
+      }),
+    ).toEqual({ ok: true });
     advance(state, FREEZE_FLIGHT_TICKS + 2);
     expect((target.frozenUntil ?? 0) > state.tick).toBe(true);
+    expect(target.health).toBe(target.maxHealth);
+    expect(ironCurtainTicksLeft(state, 0)).toBeGreaterThan(0);
   });
 });
