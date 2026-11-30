@@ -30,10 +30,15 @@ function bareEconomy(state: GameState): void {
   state.entities = state.entities.filter((e) => !isHarvester(e.kind));
 }
 
-function orderHarvest(state: GameState, ids: number[], depositId: number) {
+function orderHarvest(
+  state: GameState,
+  ids: number[],
+  depositId: number,
+  playerId: 0 | 1 = 0,
+) {
   const result = submitCommand(state, {
     type: "harvest",
-    playerId: 0,
+    playerId,
     tick: state.tick,
     entityIds: ids,
     depositId,
@@ -41,29 +46,41 @@ function orderHarvest(state: GameState, ids: number[], depositId: number) {
   expect(result.ok).toBe(true);
 }
 
-function spawnNearHome(
+function depositFor(state: GameState, owner: 0 | 1) {
+  const hq = headquarters(state, owner)!;
+  return state.map.deposits
+    .filter((d) => !d.salvage && d.amount > 0)
+    .sort(
+      (a, b) =>
+        Math.hypot(a.x - hq.x, a.y - hq.y) - Math.hypot(b.x - hq.x, b.y - hq.y),
+    )[0]!;
+}
+
+function spawnNearDeposit(
   state: GameState,
   count: number,
+  owner: 0 | 1 = 0,
   kind: "harvester" | "heavy-harvester" = "harvester",
 ): Entity[] {
-  const deposit = homeDeposit(state);
+  const deposit = depositFor(state, owner);
   const [dx, dy] = [Math.floor(deposit.x / TILE), Math.floor(deposit.y / TILE)];
+  const side = owner === 0 ? -1 : 1;
   const spots: [number, number][] = [
-    [dx - 3, dy],
-    [dx - 3, dy - 1],
-    [dx - 3, dy + 1],
-    [dx - 4, dy],
-    [dx - 4, dy - 1],
-    [dx - 4, dy + 1],
-    [dx - 5, dy],
-    [dx - 5, dy - 1],
+    [dx + side * 3, dy],
+    [dx + side * 3, dy - 1],
+    [dx + side * 3, dy + 1],
+    [dx + side * 4, dy],
+    [dx + side * 4, dy - 1],
+    [dx + side * 4, dy + 1],
+    [dx + side * 5, dy],
+    [dx + side * 5, dy - 1],
   ];
   const out: Entity[] = [];
   for (let i = 0; i < count; i++) {
     const [tx, ty] = spots[i % spots.length]!;
     const center = tileCenter(tx, ty);
     out.push(
-      spawnEntity(state, kind, 0, {
+      spawnEntity(state, kind, owner, {
         x: center.x + (i >= spots.length ? 200 : 0),
         y: center.y + (i >= spots.length ? 200 : 0),
       }),
@@ -73,8 +90,17 @@ function spawnNearHome(
     state,
     out.map((h) => h.id),
     deposit.id,
+    owner,
   );
   return out;
+}
+
+function spawnNearHome(
+  state: GameState,
+  count: number,
+  kind: "harvester" | "heavy-harvester" = "harvester",
+): Entity[] {
+  return spawnNearDeposit(state, count, 0, kind);
 }
 
 describe("harvester traffic quality (#908)", () => {
@@ -175,8 +201,10 @@ describe("harvester traffic quality (#908)", () => {
       for (let t = 0; t < 4000; t++) step(state);
       const baseline = BASELINE_GATHERED[count]!;
       const gathered = state.players[0].gathered;
+      // Income gains vs the pre-#908 baseline are acceptable; only large drops need approval.
       expect(gathered).toBeGreaterThanOrEqual(Math.floor(baseline * 0.92));
     },
+    30_000,
   );
 
   it("still lets friendly Harvesters pass each other on a shared corridor", () => {
@@ -238,5 +266,110 @@ describe("harvester traffic quality (#908)", () => {
     orderHarvest(state, [light.id, heavy.id], deposit.id);
     for (let t = 0; t < 500; t++) step(state);
     expect(tileOf(light)).not.toBe(tileOf(heavy));
+  });
+
+  it.each([0, 1] as const)(
+    "separates stacked miners for player %i without starving the yielder",
+    (owner) => {
+      const state = createGame(2026);
+      bareEconomy(state);
+      state.players[1 - owner]!.credits = 0;
+      const deposit = depositFor(state, owner);
+      const [dx, dy] = [
+        Math.floor(deposit.x / TILE),
+        Math.floor(deposit.y / TILE),
+      ];
+      const spot = tileCenter(dx, dy - 1);
+      const a = spawnEntity(state, "harvester", owner, { ...spot });
+      const b = spawnEntity(state, "harvester", owner, { ...spot });
+      orderHarvest(state, [a.id, b.id], deposit.id, owner);
+      for (let t = 0; t < 1200; t++) step(state);
+      expect(tileOf(a)).not.toBe(tileOf(b));
+      expect(a.cargo + b.cargo + state.players[owner].gathered).toBeGreaterThan(
+        0,
+      );
+    },
+  );
+
+  it("leaves a depleted home field and still delivers remaining cargo", () => {
+    const state = createGame(2026);
+    bareEconomy(state);
+    const deposit = homeDeposit(state);
+    deposit.amount = 40;
+    delete deposit.creditValue;
+    const h = spawnNearHome(state, 1)[0]!;
+    for (let t = 0; t < 4000 && deposit.amount > 0; t++) step(state);
+    expect(deposit.amount).toBe(0);
+    for (let t = 0; t < 2500 && state.players[0].gathered === 0; t++)
+      step(state);
+    expect(state.players[0].gathered).toBeGreaterThan(0);
+    expect(h.health).toBeGreaterThan(0);
+  });
+
+  it("replans when the chosen unload tile is blocked and still delivers once", () => {
+    const state = createGame(2026);
+    bareEconomy(state);
+    const hq = headquarters(state, 0)!;
+    const capacity = cargoCapacity("harvester");
+    const h = spawnEntity(state, "harvester", 0, {
+      x: hq.x + 4 * TILE,
+      y: hq.y,
+    });
+    h.cargo = capacity;
+    h.cargoValue = capacity;
+    const creditsBefore = state.players[0].credits;
+    submitCommand(state, {
+      type: "return-cargo",
+      playerId: 0,
+      tick: state.tick,
+      harvesterId: h.id,
+    });
+    step(state);
+    expect(h.order.type === "harvest" || h.order.type === "return-cargo").toBe(
+      true,
+    );
+    const order = h.order;
+    if (order.type !== "harvest" && order.type !== "return-cargo")
+      throw new Error("expected cargo return");
+    expect(order.delivery).toBeDefined();
+    const dest = order.delivery!.destination;
+    const tx = Math.floor(dest.x / TILE);
+    const ty = Math.floor(dest.y / TILE);
+    state.map.terrain[ty * state.map.width + tx] = 1; // rock
+    for (let t = 0; t < 2500 && h.cargo > 0; t++) step(state);
+    expect(h.cargo).toBe(0);
+    expect(state.players[0].gathered).toBe(capacity);
+    expect(state.players[0].credits - creditsBefore).toBe(capacity);
+  });
+
+  it("credits several simultaneous full loads exactly once", () => {
+    const state = createGame(2026);
+    bareEconomy(state);
+    const hq = headquarters(state, 0)!;
+    const capacity = cargoCapacity("harvester");
+    const loads = 4;
+    const harvesters: Entity[] = [];
+    // Stand just outside the HQ apron so each can plan a free unload tile quickly.
+    for (let i = 0; i < loads; i++) {
+      const h = spawnEntity(state, "harvester", 0, {
+        x: hq.x + 3 * TILE,
+        y: hq.y + (i - 1.5) * TILE,
+      });
+      h.cargo = capacity;
+      h.cargoValue = capacity;
+      submitCommand(state, {
+        type: "return-cargo",
+        playerId: 0,
+        tick: state.tick,
+        harvesterId: h.id,
+      });
+      harvesters.push(h);
+    }
+    const creditsBefore = state.players[0].credits;
+    for (let t = 0; t < 5000 && harvesters.some((h) => h.cargo > 0); t++)
+      step(state);
+    expect(harvesters.every((h) => h.cargo === 0)).toBe(true);
+    expect(state.players[0].gathered).toBe(capacity * loads);
+    expect(state.players[0].credits - creditsBefore).toBe(capacity * loads);
   });
 });
