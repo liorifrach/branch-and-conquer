@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  IRON_CURTAIN_TICKS,
   PONTOON_BUILD_TICKS,
   PONTOON_HEALTH,
   TERRAIN_OPEN,
@@ -9,6 +10,7 @@ import {
 import {
   canStand,
   createGame,
+  headquarters,
   spawnEntity,
   step,
   submitCommand,
@@ -18,6 +20,8 @@ import {
   damagePontoon,
   nearestEnemyPontoon,
 } from "../../simulation/src/systems/pontoons";
+import { applyDamage } from "../../simulation/src/entities";
+import { OWNERS } from "./iron-curtain-helpers";
 
 function setupRiverWithPontoon() {
   const state = createGame(66);
@@ -154,6 +158,88 @@ describe("Pontoon destruction, naval counterplay, and collapse casualties (#684)
     expect(state.pontoons).toHaveLength(0);
     expect(shielded.health).toBeLessThanOrEqual(0);
     expect(onBank.health).toBeGreaterThan(0);
+  });
+
+  it("sinks Iron-Curtained and unprotected occupants on collapse for either army", () => {
+    for (const owner of OWNERS) {
+      const state = createGame(66);
+      state.explored[0].fill(1);
+      state.explored[1].fill(1);
+      state.players[owner].credits = 2000;
+      state.entities = state.entities.filter((e) => e.kind === "headquarters");
+      for (let y = 12; y <= 24; y++) {
+        for (let x = 12; x <= 24; x++) {
+          const idx = y * state.map.width + x;
+          state.map.terrain[idx] =
+            x >= 18 && x <= 22 ? TERRAIN_WATER : TERRAIN_OPEN;
+          if (state.map.elevation) state.map.elevation[idx] = 0;
+        }
+      }
+      state.pontoons = [
+        {
+          id: 1,
+          owner,
+          tiles: [
+            { tileX: 18, tileY: 18 },
+            { tileX: 19, tileY: 18 },
+            { tileX: 20, tileY: 18 },
+            { tileX: 21, tileY: 18 },
+            { tileX: 22, tileY: 18 },
+          ],
+          nearBank: { tileX: 17, tileY: 18 },
+          farBank: { tileX: 23, tileY: 18 },
+          status: "active",
+          progress: PONTOON_BUILD_TICKS,
+          buildTicks: PONTOON_BUILD_TICKS,
+          health: PONTOON_HEALTH,
+          maxHealth: PONTOON_HEALTH,
+          builderId: 99,
+        },
+      ];
+      state.pontoonVersion = 1;
+
+      const protectedUnit = spawnEntity(
+        state,
+        "soldier",
+        owner,
+        tileCenter(20, 18),
+      );
+      const exposed = spawnEntity(state, "soldier", owner, tileCenter(19, 18));
+      const flyer = spawnEntity(state, "aircraft", owner, tileCenter(21, 18));
+      const boat = spawnEntity(state, "gunboat", owner, tileCenter(22, 16));
+      expect(
+        submitCommand(state, {
+          type: "iron-curtain",
+          playerId: owner,
+          tick: state.tick,
+          headquartersId: headquarters(state, owner)!.id,
+          tileX: 20,
+          tileY: 18,
+        }).ok,
+      ).toBe(true);
+      step(state);
+      expect(protectedUnit.ironCurtain).toBe(true);
+
+      // Ordinary weapon hits still bounce while the curtain is up.
+      const beforeWeapon = protectedUnit.health;
+      applyDamage(protectedUnit, 40);
+      expect(protectedUnit.health).toBe(beforeWeapon);
+      expect(protectedUnit.ironCurtain).toBe(true);
+
+      expect(canStand(state, "ground", 20, 18)).toBe(true);
+      damagePontoon(state, state.pontoons![0]!, PONTOON_HEALTH);
+      expect(state.pontoons).toHaveLength(0);
+      expect(canStand(state, "ground", 20, 18)).toBe(false);
+      expect(protectedUnit.health).toBeLessThanOrEqual(0);
+      expect(exposed.health).toBeLessThanOrEqual(0);
+      expect(flyer.health).toBeGreaterThan(0);
+      expect(boat.health).toBeGreaterThan(0);
+
+      // After the curtain duration, nothing remains stranded on open water.
+      for (let i = 0; i < IRON_CURTAIN_TICKS + 5; i++) step(state);
+      expect(protectedUnit.health).toBeLessThanOrEqual(0);
+      expect(canStand(state, "ground", 20, 18)).toBe(false);
+    }
   });
 
   it("damages and destroys pontoons caught in an airstrike", () => {
