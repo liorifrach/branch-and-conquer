@@ -10,6 +10,32 @@ test("Fall back moves the selected ground fighters to distinct positions toward 
   await page.goto("/?seed=42");
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+  const fallBack = page.getByRole("button", { name: "Fall back", exact: true });
+  await page.locator("#select-army").click();
+  await expect(fallBack).toBeEnabled();
+  await expect
+    .poll(() =>
+      page.locator(".selection-panel > .order-actions").evaluate((actions) => {
+        const area = actions.getBoundingClientRect();
+        return ["attack-move", "patrol", "fall-back"].filter((id) => {
+          const button = actions.querySelector(`#${id}`)!;
+          const rect = button.getBoundingClientRect();
+          const hit = document.elementFromPoint(
+            rect.left + rect.width / 2,
+            rect.top + rect.height / 2,
+          );
+          return (
+            actions.scrollTop === 0 &&
+            rect.top >= area.top &&
+            rect.bottom <= area.top + actions.clientHeight &&
+            button.contains(hit)
+          );
+        });
+      }),
+    )
+    .toEqual(["attack-move", "patrol", "fall-back"]);
+  await page.screenshot({ path: info.outputPath("fall-back-initial.png") });
+
   const fixture = await page.evaluate(async (engine) => {
     const session = "/src/game/session.ts";
     const { view }: { view: typeof View } = await import(
@@ -51,7 +77,6 @@ test("Fall back moves the selected ground fighters to distinct positions toward 
   }, `/@fs${process.cwd()}/packages/simulation/src/index.ts`);
 
   await page.locator("#home").click();
-  const fallBack = page.getByRole("button", { name: "Fall back", exact: true });
   await expect(fallBack).toBeHidden();
   await page.locator("#select-army").click();
   await expect(fallBack).toBeEnabled();
