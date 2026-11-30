@@ -88,7 +88,7 @@ describe("trench digging inside strongpoints (#818)", () => {
   );
 
   it.each([0, 1] as const)(
-    "refuses shell edges and corners and rejects overlapping snapshots for player %i",
+    "refuses new shell-edge and corner trenches but preserves saved ones for player %i",
     (owner) => {
       const { state, sentinel, at, dig } = fixture(owner);
       for (let dy = -1; dy <= 1; dy++)
@@ -108,15 +108,16 @@ describe("trench digging inside strongpoints (#818)", () => {
           expect(state.players[owner].credits).toBe(1000);
           expect(state.trenches).toEqual([]);
         }
-      // An overlapping trench must not be reintroduced by loading a snapshot.
+      // Older rules allowed these trenches: loading preserves the paid state
+      // even though the same placement is now refused for a new command.
       const snapshot = JSON.parse(serialize(state));
       snapshot.trenches.push({
         owner,
         tileX: at.tileX + 1,
         tileY: at.tileY + 1,
       });
-      expect(() => restore(JSON.stringify(snapshot))).toThrow(
-        "Invalid trench site",
+      expect(restore(JSON.stringify(snapshot)).trenches).toEqual(
+        snapshot.trenches,
       );
     },
   );
