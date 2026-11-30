@@ -26,6 +26,7 @@ const MODE_NAMES: Record<GameMode, string> = {
   survival: "Survival",
   naval: "Naval Warfare",
   laboratory: "Combat Laboratory",
+  sandbox: "Sandbox",
 };
 const DIFFICULTY_NAMES: Record<Difficulty, string> = {
   normal: "Normal",
