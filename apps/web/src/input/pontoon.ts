@@ -29,7 +29,7 @@ export function cancelPontoonPlacement(): void {
   hover = null;
 }
 
-registerTargeting("pontoon", cancelPontoonPlacement);
+registerTargeting("pontoon", cancelPontoonPlacement, targetingPontoon);
 
 export function updatePontoonHover(world: Point | undefined): void {
   if (!active || !world) {
