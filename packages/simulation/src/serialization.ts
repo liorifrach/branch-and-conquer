@@ -15,7 +15,7 @@ import {
   type GameState,
   type Point,
 } from "@bac/shared";
-import { trenchSiteCheck } from "./systems/trenches";
+import { storedTrenchSiteCheck } from "./systems/trenches";
 import { camouflageStateValid } from "./systems/camouflage";
 import { uavStateValid } from "./systems/uav";
 import { scoutNavigationValid } from "./systems/scout";
@@ -780,7 +780,7 @@ export function restore(snapshot: string): GameState {
   if (repairBayOccupants(state).some((unit) => unit.movement?.path.length))
     throw new Error("Invalid Repair Depot occupant in snapshot");
   for (const trench of state.trenches) {
-    if (!trenchSiteCheck(state, trench.tileX, trench.tileY).ok)
+    if (!storedTrenchSiteCheck(state, trench.tileX, trench.tileY).ok)
       throw new Error("Invalid trench site");
   }
   for (const entity of state.entities) {
