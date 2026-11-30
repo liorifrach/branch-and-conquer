@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 /**
@@ -150,5 +151,102 @@ test("U centres on the latest loss, B goes back, and a focused control keeps the
   await advance(page, 30 * 20);
   await page.keyboard.press("u");
   await expect(message(page)).toHaveText(NO_ALERTS);
+  expect(errors).toEqual([]);
+});
+
+/** Staged: a player Sentinel at a world point, so a loss happens there. */
+async function sentinelAt(page: Page, at: { x: number; y: number }) {
+  const simulation =
+    "/@fs/" + resolve("packages/simulation/src/index.ts").replaceAll("\\", "/");
+  return page.evaluate(
+    async ([path, at]) => {
+      const session = "/src/game/session.ts";
+      const { view } = await import(/* @vite-ignore */ session);
+      const { spawnEntity } = await import(/* @vite-ignore */ path);
+      const unit = spawnEntity(view.state, "soldier", 0, at);
+      unit.order = { type: "idle" };
+      return {
+        id: unit.id as number,
+        x: unit.x as number,
+        y: unit.y as number,
+      };
+    },
+    [simulation, at] as const,
+  );
+}
+
+// Both viewport projects (1366×768 and 1920×1080) run this test.
+test("U, a newer alert elsewhere, U, then B returns to the original position and zoom (#641)", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  await page.waitForFunction(
+    (id) => !!window.__BAC__?.screenPoint(id),
+    PLAYER_HQ,
+  );
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await drawn(page);
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  await advance(page, 1);
+
+  // Two Sentinels far apart: near the blue base and in the middle of the map.
+  const { map } = await state(page);
+  const hq = (await state(page)).entities.find((e) => e.id === PLAYER_HQ)!;
+  const first = await sentinelAt(page, { x: hq.x + 3000, y: hq.y + 2000 });
+  const second = await sentinelAt(page, {
+    x: (map.width * 1000) / 2,
+    y: (map.height * 1000) / 2,
+  });
+
+  // One tick so the feed has seen both units and can name their loss.
+  await advance(page, 1);
+
+  // The original view: panned toward the enemy and zoomed in once.
+  await panAway(page);
+  await page.locator("#zoom-in").click();
+  await drawn(page);
+  const original = await currentView(page);
+
+  // U to the first loss.
+  await kill(page, first.id);
+  await page.keyboard.press("u");
+  await expect(message(page)).toHaveText(
+    new RegExp(`^Sentinel lost \\(\\d\\d:\\d\\d\\)\\. ${HINT}$`),
+  );
+  await expect
+    .poll(async () => gap(await currentView(page), first), WAIT)
+    .toBeLessThan(gap(original, first) - 1000);
+  await drawn(page);
+  const atFirst = await currentView(page);
+
+  // A newer loss elsewhere; U moves on to it without the player panning.
+  await kill(page, second.id);
+  await page.keyboard.press("u");
+  await expect
+    .poll(async () => gap(await currentView(page), second), WAIT)
+    .toBeLessThan(gap(atFirst, second) - 1000);
+  await drawn(page);
+  const atSecond = await currentView(page);
+  // The two alert views really differ, so this exercises a second save.
+  expect(gap(atSecond, atFirst)).toBeGreaterThan(1000);
+  await expect(message(page)).toHaveText(
+    new RegExp(`^Sentinel lost \\(\\d\\d:\\d\\d\\)\\. ${HINT}$`),
+  );
+
+  // B returns to the view before the first U, at its zoom, and is used up.
+  await page.keyboard.press("b");
+  await expect(message(page)).toHaveText("Returned to your previous view.");
+  await expect
+    .poll(async () => gap(await currentView(page), original), WAIT)
+    .toBeLessThan(1);
+  await drawn(page);
+  const back = await currentView(page);
+  expect(back.halfW).toBeCloseTo(original.halfW, 0);
+  expect(back.halfH).toBeCloseTo(original.halfH, 0);
+  await page.keyboard.press("b");
+  await expect(message(page)).toContainText("No view to return to");
   expect(errors).toEqual([]);
 });

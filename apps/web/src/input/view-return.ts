@@ -49,10 +49,11 @@ export function jumpToPoint(camera: BattlefieldCamera, at: Point): void {
 }
 
 /**
- * U (#641): centre on the newest attack or loss of the last 30 seconds,
- * remembering the view left, as clicking its feed line does. It always says
- * what it jumped to, so a second press at the same alert is not silent, and
- * offers B only when the camera moved, since that is when a view was saved.
+ * U (#641): centre on the newest attack or loss of the last 30 seconds. B
+ * returns to the view before the first U, even when U is pressed again for a
+ * newer alert without moving the camera in between. It always says what it
+ * jumped to, so a second press at the same alert is not silent, and offers B
+ * only when the camera moved, since that is when a view was saved or kept.
  */
 export function jumpToLatestAlert(camera: BattlefieldCamera): void {
   if (!view.started || view.state.outcome !== "playing") return;
@@ -62,7 +63,7 @@ export function jumpToLatestAlert(camera: BattlefieldCamera): void {
     return;
   }
   const label = `${alert.text} (${formatMatchTime(alert.tick)}).`;
-  say(camera.jumpToPoint(alert.at) ? `${label} ${RETURN_HINT}` : label);
+  say(camera.jumpToAlert(alert.at) ? `${label} ${RETURN_HINT}` : label);
 }
 
 /**
