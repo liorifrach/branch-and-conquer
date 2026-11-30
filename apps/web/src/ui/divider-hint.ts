@@ -61,6 +61,9 @@ export function bindDividerHint(divider: HTMLElement): void {
   if (!hint) return;
   let timer = 0;
   let pointerFocus = false;
+  // Shown on this page already. Kept here as well as in storage, so a
+  // dismissed hint stays dismissed even when the browser refuses the write.
+  let shown = false;
   const hide = () => {
     window.clearTimeout(timer);
     hint.hidden = true;
@@ -72,8 +75,9 @@ export function bindDividerHint(divider: HTMLElement): void {
   divider.addEventListener("focus", () => {
     const fromPointer = pointerFocus;
     pointerFocus = false;
-    if (fromPointer || dividerHintSeen()) return;
+    if (fromPointer || shown || dividerHintSeen()) return;
     if (!divider.matches(":focus-visible")) return;
+    shown = true;
     markDividerHintSeen();
     hint.hidden = false;
     timer = window.setTimeout(hide, DIVIDER_HINT_MS);

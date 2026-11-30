@@ -104,6 +104,49 @@ test("leaving the divider closes the hint", async ({ page }) => {
   await expect(hint).toBeHidden();
 });
 
+for (const close of ["Escape", "leaving"] as const) {
+  test(`closed by ${close}, the hint stays closed on the page when storage refuses the write`, async ({
+    page,
+  }) => {
+    await startMatch(page);
+    // The browser rejects saving the hint preference, as with a full quota.
+    await page.evaluate((key) => {
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k: string, v: string) {
+        if (k === key) throw new DOMException("full", "QuotaExceededError");
+        return setItem.call(this, k, v);
+      };
+    }, HINT_KEY);
+    const divider = page.getByRole("separator", {
+      name: "Command panel width",
+    });
+    const hint = page.locator("#sidebar-divider-hint");
+
+    await keyboardFocus(page);
+    await expect(hint).toBeVisible();
+    expect(
+      await page.evaluate((k) => localStorage.getItem(k), HINT_KEY),
+    ).toBeNull();
+
+    // Close it, then leave and come back with real Tab presses, as a
+    // keyboard player would.
+    if (close === "Escape") {
+      await page.keyboard.press("Escape");
+      await expect(hint).toBeHidden();
+    }
+    await page.keyboard.press("Tab");
+    await expect(divider).not.toBeFocused();
+    await expect(hint).toBeHidden();
+    await page.keyboard.press("Shift+Tab");
+    await expect(divider).toBeFocused();
+    // Checked once, not polled: a hint that came back would hide itself
+    // after a few seconds and fool a retrying assertion. The focus handler
+    // runs synchronously, so it would already be visible here.
+    expect(await hint.evaluate((el) => (el as HTMLElement).hidden)).toBe(true);
+    await expect(divider).toHaveAccessibleDescription(/Home or a double-click/);
+  });
+}
+
 test("a pointer drag never shows the hint", async ({ page }) => {
   await startMatch(page);
   const box = (await page.locator("#sidebar-divider").boundingBox())!;
