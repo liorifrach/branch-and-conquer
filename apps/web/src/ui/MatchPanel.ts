@@ -134,10 +134,12 @@ export class MatchPanel {
       restartBannerSuppressed();
     $("paused-banner").hidden = bannerHidden;
     if (bannerHidden) disarmRestart();
-    // The tutorial's director lives outside the saved state (#147).
-    $("pause-save").hidden = view.practice;
-    // A laboratory fight is never saved (#629), so Save is not offered (#722).
-    $("pause-checkpoint").hidden = view.practice || state.mode === "laboratory";
+    // The tutorial's director lives outside the saved state (#147), and a
+    // laboratory fight is never saved (#629), so neither offers a save
+    // button (#722, #814).
+    const unsaveable = view.practice || state.mode === "laboratory";
+    $("pause-save").hidden = unsaveable;
+    $("pause-checkpoint").hidden = unsaveable;
     $("pause").innerHTML = `${paused ? "Resume" : "Pause"} <kbd>SPACE</kbd>`;
     $("message").textContent = view.patrolMode
       ? "Click the far end of the patrol route. Esc cancels."

@@ -29,6 +29,7 @@ import { $ } from "./dom";
 import { downloadDiagnostics } from "../diagnostics";
 import { bindBuildButtons } from "./build-buttons";
 import { bindSellButton } from "./sell-button";
+import { bindSelectionCardHeight } from "./selection-card-height";
 import { bindUnitUpgradeButtons } from "./unit-upgrade-button";
 import { bindBaseBlastButton } from "./base-blast-button";
 import { bindProductionGroups } from "./production-buttons";
@@ -50,6 +51,7 @@ import { bindPersonalBests } from "./personal-bests";
 import { bindResearchButton } from "./research-button";
 import { bindStormButton } from "./storm-status";
 import { toggleSmoke } from "../input/smoke";
+import { toggleIronCurtain } from "../input/iron-curtain";
 import { bindScanButton } from "./scan-button";
 import { bindIdleHarvestersButton } from "./idle-harvesters-button";
 import {
@@ -153,6 +155,7 @@ export function bindControls(battle: BattleScene): void {
   $("fill-trench").addEventListener("click", () => toggleTrench("fill"));
   $("airstrike").addEventListener("click", () => toggleAirstrike());
   $("smoke-screen").addEventListener("click", toggleSmoke);
+  $("iron-curtain").addEventListener("click", toggleIronCurtain);
   $("scattered-airstrike").addEventListener("click", () =>
     toggleAirstrike(true),
   );
@@ -172,6 +175,7 @@ export function bindControls(battle: BattleScene): void {
   bindBuildButtons();
   bindTunnelControls();
   bindSellButton();
+  bindSelectionCardHeight();
   bindUnitUpgradeButtons();
   bindReturnCargoButton();
   bindRearmButton();
