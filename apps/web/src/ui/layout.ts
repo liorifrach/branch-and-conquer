@@ -111,6 +111,17 @@ export function mountLayout(root: HTMLElement): void {
                 Restart Lava
               </button>
             </div>
+            <div class="pause-tsunami-followup" aria-live="polite">
+              <button
+                id="restart-tsunami"
+                class="pause-card pause-restart-tsunami"
+                type="button"
+                hidden
+                title="Cinematic restart · about 6 seconds (skirmish, armed only)"
+              >
+                Restart Tsunami
+              </button>
+            </div>
           </div>
           <button id="pause-save" class="pause-card" type="button" title="Save this match and return to the main menu">Save and leave</button>
           <button id="pause-checkpoint" class="pause-card" type="button" title="Save this match to a slot and stay in it">Save</button>
@@ -183,6 +194,29 @@ export function mountLayout(root: HTMLElement): void {
   <div id="restart-lava-layer" class="restart-lava-layer restart-lava--hidden" aria-hidden="true">
     <div id="restart-lava-spread" class="restart-lava-spread"></div>
     <div id="restart-lava-wash" class="restart-lava-wash"></div>
+  </div>
+  <div id="restart-tsunami-layer" class="restart-tsunami-layer restart-tsunami--hidden" aria-hidden="true">
+    <div id="restart-tsunami-clip" class="restart-tsunami-clip">
+      <div id="restart-tsunami-stage" class="restart-tsunami-stage" aria-hidden="true">
+        <div class="restart-tsunami-pair" data-cols="1-2">
+          <div class="restart-tsunami-pair-face restart-tsunami-pair-face--a"></div>
+          <div class="restart-tsunami-pair-face restart-tsunami-pair-face--b"></div>
+        </div>
+        <div class="restart-tsunami-pair" data-cols="3-4">
+          <div class="restart-tsunami-pair-face restart-tsunami-pair-face--a"></div>
+          <div class="restart-tsunami-pair-face restart-tsunami-pair-face--b"></div>
+        </div>
+        <div class="restart-tsunami-pair" data-cols="5-6">
+          <div class="restart-tsunami-pair-face restart-tsunami-pair-face--a"></div>
+          <div class="restart-tsunami-pair-face restart-tsunami-pair-face--b"></div>
+        </div>
+        <div class="restart-tsunami-pair" data-cols="7-8">
+          <div class="restart-tsunami-pair-face restart-tsunami-pair-face--a"></div>
+          <div class="restart-tsunami-pair-face restart-tsunami-pair-face--b"></div>
+        </div>
+      </div>
+    </div>
+    <div id="restart-tsunami-wash" class="restart-tsunami-wash"></div>
   </div>
 `;
 }
