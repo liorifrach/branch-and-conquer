@@ -15,7 +15,11 @@ import { moveIntoArea } from "./movement";
 import { deliverCargo } from "./crystal-delivery";
 import { depositKnownOpenTo, depositOpenTo } from "./territory";
 import { canMine, nextHarvestDeposit } from "./harvest-target";
-import { miningTileTaken, stackedOnMiningTile } from "./harvester-slots";
+import {
+  claimedMiningTiles,
+  miningTileTaken,
+  stackedOnMiningTile,
+} from "./harvester-slots";
 
 export { canMine };
 
@@ -117,12 +121,18 @@ export function harvesting(
   // A mining goal in #284's movement-goal contract (#288 / #908): walk to the
   // nearest free mining tile for this deposit.
   else {
+    // Drop partial progress when leaving a contested stand so a yielding
+    // Harvester is not counted as still mining on the shared tile.
+    if (stackedOnMiningTile(state, entity, field)) entity.harvestProgress = 0;
+    // Snapshot claims once per tick so path search does not rebuild them
+    // at every visited node (that rebuild was the thrash, not path-end itself).
+    const claimed = claimedMiningTiles(state, entity, field);
     const result = moveIntoArea(
       state,
       entity,
       `mine:${field.id}`,
       (point: Point) =>
-        canMine(point, field) && !miningTileTaken(state, entity, field, point),
+        canMine(point, field) && !miningTileTaken(claimed, state, point),
     );
     if (result === "unreachable") {
       // A once-reachable field may have been cut off. Leave ordinary traffic

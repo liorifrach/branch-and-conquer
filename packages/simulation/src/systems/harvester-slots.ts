@@ -23,10 +23,11 @@ function friendlyHarvesters(
 }
 
 /**
- * Mining sides claimed by other friendly Harvesters: the tile they stand on
- * when it can mine this deposit, and the end of their current mine route when
- * that end is a mining side (#908). Pass-through still lets them cross while
- * moving; this only reserves parking/mining tiles.
+ * Mining sides occupied by other friendly Harvesters that are already on a
+ * canMine stand (#908). Only parked/mining stands count — not path ends —
+ * so approaching units may still cross (pass-through) and do not over-reserve
+ * every approach tile. On arrival, `stackedOnMiningTile` yields the shared
+ * side to the lower id.
  */
 export function claimedMiningTiles(
   state: GameState,
@@ -36,13 +37,6 @@ export function claimedMiningTiles(
   const claimed = new Set<number>();
   for (const other of friendlyHarvesters(state, entity)) {
     if (canMine(other, deposit)) claimed.add(tileIndex(state, other));
-    const end = other.movement?.path.at(-1);
-    if (
-      end &&
-      other.movement?.pathGoal.startsWith("mine:") &&
-      canMine(end, deposit)
-    )
-      claimed.add(tileIndex(state, end));
   }
   return claimed;
 }
@@ -51,14 +45,11 @@ export function claimedMiningTiles(
  * Whether `point`'s tile is already taken as a mining stand for this deposit.
  */
 export function miningTileTaken(
-  state: GameState,
-  entity: Entity,
-  deposit: Point,
+  claimed: ReadonlySet<number>,
+  state: Pick<GameState, "map">,
   point: Point,
 ): boolean {
-  return claimedMiningTiles(state, entity, deposit).has(
-    tileIndex(state, point),
-  );
+  return claimed.has(tileIndex(state, point));
 }
 
 /**
@@ -79,10 +70,20 @@ export function stackedOnMiningTile(
   );
 }
 
+function returningCargo(entity: Entity): boolean {
+  if (entity.cargo > 0) return true;
+  const order = entity.order;
+  return (
+    (order.type === "harvest" || order.type === "return-cargo") &&
+    order.delivery !== undefined
+  );
+}
+
 /**
- * Unload tiles reserved by other friendly Harvesters: where they stand, and
- * any committed delivery destination. Always applied when planning unload
- * routes so several Harvesters do not converge on one HQ apron tile (#908).
+ * Unload tiles reserved by other friendly Harvesters that are actually
+ * returning cargo (#908): their committed delivery destination, and their
+ * current tile once they are on that trip. Empty miners near HQ are ignored
+ * so home-field stands inside the HQ apron do not starve unload planning.
  */
 export function claimedUnloadTiles(
   state: GameState,
@@ -90,6 +91,7 @@ export function claimedUnloadTiles(
 ): Set<number> {
   const claimed = new Set<number>();
   for (const other of friendlyHarvesters(state, entity)) {
+    if (!returningCargo(other)) continue;
     claimed.add(tileIndex(state, other));
     const order = other.order;
     if (
