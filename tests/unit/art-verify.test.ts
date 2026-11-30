@@ -192,6 +192,28 @@ describe("art:verify negative fixtures (#902)", () => {
     ).toBe(true);
   });
 
+  it("fails when a soldier sheet has an extra column that breaks the stride", () => {
+    const soldier = entitySheet("soldier" as never)!;
+    const layout = CONSUMER_FRAME_LAYOUTS.soldier;
+    const findings = verifyArtContract(
+      liveInventory({
+        teamPng: (key, team) =>
+          key === "soldier"
+            ? {
+                // 17×9 cells: enough rows, but width ≠ 16-column sentinel stride.
+                width: (layout.columns + 1) * soldier.frame,
+                height: layout.rows * soldier.frame,
+              }
+            : defaultTeamPng(key, team),
+      }),
+    );
+    expect(
+      findings.some(
+        (f) => f.code === "Wrong Frame Metadata" && f.kind === "soldier",
+      ),
+    ).toBe(true);
+  });
+
   it("fails when a drone sheet loses its second flight-phase row", () => {
     const contract = {
       ...ART_CONTRACT,
@@ -240,7 +262,7 @@ describe("art:verify negative fixtures (#902)", () => {
     ).toBe(true);
   });
 
-  it("rejects a truncated PNG header without a full IHDR", () => {
+  it("rejects a missing PNG path", () => {
     expect(readPngDimensions("/no/such/file.png")).toBeNull();
   });
 
