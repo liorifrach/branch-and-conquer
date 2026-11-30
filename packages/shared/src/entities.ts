@@ -454,6 +454,11 @@ export interface Entity extends Point {
   /** Ticks accumulated toward clearing the current obstacle tile. */
   clearProgress: number;
   /**
+   * First tick at which a Combat Stim boost (#349) no longer applies. Absent
+   * on a unit that was never boosted, so older snapshots load unchanged.
+   */
+  stimUntil?: number;
+  /**
    * The tick at which this unit's bought damage upgrade takes effect; absent
    * until one is bought. Before that tick the unit is still upgrading.
    */

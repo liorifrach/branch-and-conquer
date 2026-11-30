@@ -9,6 +9,12 @@ export {
 export { distance, other } from "./geometry";
 export { submitCommand, validateCommand } from "./commands/validation";
 export {
+  isStimmed,
+  stimPrice,
+  stimTargets,
+  weaponCooldown,
+} from "./systems/combat-stim";
+export {
   computeLineDeploymentSlots,
   LINE_GROUND_GAP,
   type LineSlotAssignment,
