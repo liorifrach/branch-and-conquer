@@ -419,6 +419,12 @@
   color: #f0b46a;
   font-weight: 500;
 }
+/* Armed for a costly sale (#776): the second click sells. */
+.order-actions #sell.armed {
+  border-color: #ff9a5c;
+  background: linear-gradient(#9a4a26, #6f321b);
+  color: #fff4ee;
+}
 .order-actions #sell:disabled {
   background: #202d2f;
   border-color: #485758;
