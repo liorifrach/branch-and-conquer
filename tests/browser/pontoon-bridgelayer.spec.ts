@@ -15,8 +15,9 @@ test("Pontoon build action stays visible in the compact command row (#684)", asy
     "/@fs/" +
     resolve("packages/simulation/src/entities.ts").replaceAll("\\", "/");
   const id = await page.evaluate(async (path) => {
+    const session = "/src/game/session.ts";
     const { view }: { view: typeof View } = await import(
-      /* @vite-ignore */ "/src/game/session.ts"
+      /* @vite-ignore */ session
     );
     const { spawnEntity }: { spawnEntity: typeof SpawnEntity } = await import(
       /* @vite-ignore */ path
