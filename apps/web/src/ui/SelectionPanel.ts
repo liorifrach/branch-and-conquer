@@ -47,6 +47,7 @@ import {
 } from "../input/airstrike";
 import { targetingTrench, trenchMode } from "../input/trench";
 import { cancelLineDeploy, targetingLineDeploy } from "../input/line-deploy";
+import { fallBackUnavailable } from "../input/fall-back";
 import { observed, view } from "../game/session";
 import { crippledNote, describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
@@ -67,6 +68,9 @@ export class SelectionPanel {
   private statsKind?: Entity["kind"];
   constructor(private readonly scene: Phaser.Scene) {}
   update(selected: Entity[]): void {
+    document
+      .querySelector(".selection-panel")
+      ?.classList.toggle("is-empty", selected.length === 0);
     const team = document.querySelector<HTMLElement>(".portrait-team");
     if (team) team.textContent = "BLUE";
     const first = selected[0];
@@ -388,6 +392,12 @@ export class SelectionPanel {
       !selected.some((e) => !e.tunnel && isUnit(e)) ||
       view.paused ||
       !view.started;
+    const fallBack = $<HTMLButtonElement>("fall-back");
+    const fallBackReason = fallBackUnavailable(selected);
+    fallBack.disabled = fallBackReason !== undefined;
+    fallBack.title =
+      fallBackReason ??
+      "Move selected ground combat units toward your headquarters.";
     refreshFreezeShotButton(selected);
     const holdButton = $<HTMLButtonElement>("hold-position");
     const holdEligible = selected.filter(canHoldPosition);

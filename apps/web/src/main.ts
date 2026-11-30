@@ -30,6 +30,7 @@ import { observed, view } from "./game/session";
 import { $ } from "./ui/dom";
 import { initSettings } from "./settings";
 import { installGlobalCrashHandlers } from "./crash/crash-guard";
+import { bindVersionNotice } from "./ui/version-notice";
 import { bindSidebarResize } from "./ui/sidebar-resize";
 installGlobalCrashHandlers(window, () =>
   view.started ? view.state.tick : null,
@@ -37,6 +38,8 @@ installGlobalCrashHandlers(window, () =>
 initSettings();
 mountLayout(document.querySelector<HTMLDivElement>("#app")!);
 const game = startRenderer($("game"));
+// Tell the player when a newer build is live (#816).
+bindVersionNotice();
 if (game) {
   void battle.ready.then(() => {
     showProductionPortraits(battle);

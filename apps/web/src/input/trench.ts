@@ -70,7 +70,11 @@ export function cancelTrench(): void {
   diggingSentinel = undefined;
   trenchHover = undefined;
 }
-registerTargeting("trench", cancelTrench);
+registerTargeting(
+  "trench",
+  cancelTrench,
+  () => targetingTrench() !== undefined,
+);
 
 export function toggleTrench(nextMode: "dig" | "fill" = "dig"): void {
   if (targetingTrench() !== undefined && mode === nextMode) {
