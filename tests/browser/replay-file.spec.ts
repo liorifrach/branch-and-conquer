@@ -12,7 +12,9 @@ const storedRecords = (page: Page) =>
       Object.keys(localStorage)
         .filter(
           (key) =>
-            key.startsWith("bac-records") || key.startsWith("bac-saved-game"),
+            key.startsWith("bac-records") ||
+            key.startsWith("bac-saved-game") ||
+            key === "bac-recovery",
         )
         .map((key) => [key, localStorage.getItem(key)]),
     ),
@@ -22,6 +24,10 @@ const storedRecords = (page: Page) =>
 async function finishedMatch(page: Page): Promise<number> {
   await page.goto("/");
   await page.waitForFunction(() => !!window.__BAC__);
+  await page
+    .getByRole("group", { name: "Fog of war" })
+    .getByRole("button", { name: "Live sight" })
+    .click();
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.locator("#home").click();
   await page.locator("#produce-soldier").click();
@@ -34,7 +40,7 @@ async function finishedMatch(page: Page): Promise<number> {
   return replayTick(page);
 }
 
-test("a finished match downloads as a replay file that opens after a reload (#740)", async ({
+test("a finished Live Sight match downloads as a replay file that opens after a reload", async ({
   page,
 }, info) => {
   test.setTimeout(300_000);
@@ -55,13 +61,35 @@ test("a finished match downloads as a replay file that opens after a reload (#74
   expect(file.suggestedFilename()).toMatch(/\.bacreplay$/);
   const path = info.outputPath("match.bacreplay");
   await file.saveAs(path);
-  expect(JSON.parse(await readFile(path, "utf8")).kind).toBe(
-    "branch-and-conquer-replay",
-  );
+  expect(JSON.parse(await readFile(path, "utf8"))).toMatchObject({
+    kind: "branch-and-conquer-replay",
+    record: { liveSight: true },
+  });
 
   // A fresh page has no recording in memory; the file is the only source.
   await page.reload();
   await page.waitForFunction(() => !!window.__BAC__);
+  // Compose #742 with file playback: a valid recovery checkpoint must stay
+  // visible on the menu and unchanged throughout an imported replay.
+  const seeded = await page.evaluate(async () => {
+    const sessionPath = "/src/game/session.ts";
+    const savePath = "/src/saved-game.ts";
+    const { view } = await import(/* @vite-ignore */ sessionPath);
+    const { saveGame } = await import(/* @vite-ignore */ savePath);
+    return saveGame(view.state, {
+      getItem: () => null,
+      removeItem: () => {},
+      setItem: (_key: string, save: string) =>
+        localStorage.setItem(
+          "bac-recovery",
+          JSON.stringify({ match: "replay-isolation-fixture", save }),
+        ),
+    });
+  });
+  expect(seeded).toBe(true);
+  await page.reload();
+  await page.waitForFunction(() => !!window.__BAC__);
+  await expect(page.locator("#recover-match")).toBeEnabled();
   const openButton = page.getByRole("button", { name: "Open replay file" });
   await expect(openButton).toBeEnabled();
   await page.screenshot({
@@ -87,9 +115,14 @@ test("a finished match downloads as a replay file that opens after a reload (#74
   await expect(page.locator("#replay-toggle")).toBeFocused();
   await expect(page.locator(".sidebar")).toHaveJSProperty("inert", true);
   await expect(page.locator("#replay-close")).toHaveText("Main menu");
+  expect(
+    await page.evaluate(() => window.__BAC__!.snapshot().state.liveSight),
+  ).toBe(true);
   await expect(page.locator("#replay-status")).toHaveText(
     "Unverified until it reaches the end of the match.",
   );
+  await expect(page.locator("#replace-recovery-dialog")).not.toBeVisible();
+  await expect(page.locator("#enable-recovery")).toBeHidden();
   await page.screenshot({
     path: info.outputPath("replay-from-file.png"),
   });
@@ -110,6 +143,7 @@ test("a finished match downloads as a replay file that opens after a reload (#74
   await expect(page.locator("#replay-bar")).toBeHidden();
   await expect(page.locator("#result-screen")).toBeHidden();
   await expect(openButton).toBeFocused();
+  await expect(page.locator("#recover-match")).toBeVisible();
   expect(await storedRecords(page)).toEqual(before);
   expect(errors).toEqual([]);
 });

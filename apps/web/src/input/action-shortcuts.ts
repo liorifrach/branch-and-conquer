@@ -30,6 +30,8 @@ export const SELECT_ARMY_SHORTCUT = "G";
 /** Letter for the Camouflage button: V for "vanish" (#321). */
 export const CAMOUFLAGE_SHORTCUT = "V";
 
+export const COMBAT_STIM_SHORTCUT = "K";
+
 /**
  * Letter for the Bulldozer's Clear obstacle toggle (#267). It is the same key
  * as the Harvester production shortcut; `battlefieldShortcut` decides which
@@ -46,6 +48,7 @@ export type ShortcutAction =
   | { type: "select-army" }
   | { type: "select-idle-combat" }
   | { type: "camouflage" }
+  | { type: "combat-stim" }
   | { type: "clear-obstacle" }
   | { type: "jump-to-alert" };
 
@@ -64,6 +67,7 @@ const ACTIONS = new Map<string, ShortcutAction>([
   ),
   [`Key${SELECT_ARMY_SHORTCUT}`, { type: "select-army" }],
   [`Key${CAMOUFLAGE_SHORTCUT}`, { type: "camouflage" }],
+  [`Key${COMBAT_STIM_SHORTCUT}`, { type: "combat-stim" }],
   [`Key${ALERT_SHORTCUT}`, { type: "jump-to-alert" }],
 ]);
 
