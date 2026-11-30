@@ -45,8 +45,11 @@
   color: #b7c6ad;
 }
 .selection-panel {
-  flex: 0 1 auto;
-  min-height: 0;
+  /* The card gives up height first, so its order buttons scroll inside it,
+     but never below its top row: portrait, name, health and activity (#861).
+     selection-card-height.ts measures that row. */
+  flex: 0 10000 auto;
+  min-height: var(--selection-card-min, 0px);
   display: flex;
   flex-direction: column;
   overflow-y: auto;
@@ -431,7 +434,9 @@
   font-weight: 500;
 }
 .production-panel {
-  /* Let the roster yield to a readable selection and a populated queue. */
+  /* Unit actions in the selection card shrink first. Once the card is down to
+     its top row, this panel gives way: the queue's spare room, then the grid
+     down to one row of tiles, then the item details (#861). */
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
@@ -511,8 +516,10 @@
   color: #98ff6e;
 }
 .production-groups {
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 0 1 auto;
+  /* The tab row and one whole row of tiles always stay (#861): a 34px tab,
+     the 4px gap, a 92px tile and the grid's 6px padding and 1px border. */
+  min-height: 144px;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   grid-template-rows: auto minmax(0, 1fr);
@@ -649,6 +656,9 @@
   grid-column: 1 / -1;
   grid-row: 2;
   min-height: 0;
+  height: 204px;
+  /* Fewer rows show, and the rest scroll, when the panel is short (#861). */
+  max-height: 100%;
   overflow-y: auto;
   scrollbar-width: thin;
   align-content: start;
@@ -757,9 +767,11 @@
   clip-path: inset(50%);
 }
 .production-detail {
-  flex-shrink: 0;
-  margin: 4px 0 0;
-  padding: 3px 6px;
+  /* Gives up its third and later lines last of all, keeping two (#861). */
+  flex-shrink: 1;
+  min-height: calc(2.6em + 10px);
+  margin: 5px 0 0;
+  padding: 4px 7px;
   border: 1px solid #3c4639;
   border-radius: 3px;
   background: #121612cc;

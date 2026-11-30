@@ -4,9 +4,10 @@ import { openGame, TWO_RESTART_BUDGET, ui } from "./keyboard-match";
 /** A new match starts with the command panel and its lists at the top (#706). */
 
 /**
- * The required sizes and the size the sidebar itself was reported at.
- * The compact command panel keeps some formerly overflowing sections in view;
- * Infantry still overflows at every size so the reset has a real offset.
+ * The required sizes and the size the sidebar itself was reported at, with the
+ * parts that overflow at each once the headquarters is selected. Since #861
+ * the sidebar itself fits at 1440×900: the production grid scrolls instead,
+ * so the selection card keeps its top row.
  */
 const SIZES = [
   {
@@ -17,7 +18,7 @@ const SIZES = [
   {
     width: 1440,
     height: 900,
-    overflowing: ["production-group-body-infantry"],
+    overflowing: ["selection-panel", "production-group-body-infantry"],
   },
   {
     width: 1920,

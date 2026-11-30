@@ -61,7 +61,7 @@ Prefer existing CSS custom properties from `:root` in `apps/web/src/styles/base.
 ### Command Panel (`.sidebar`, `apps/web/src/styles/command-panel.css`)
 
 - **Width:** `308px` default (`336px` at `min-height: 900px`, `260px` at `max-width: 1100px`).
-- **Selection Card (`.selection-panel`):** Horizontal `.selection-hero` layout (`76px`/`84px`/`56px` portrait on the left; title, integrity/shield bar, and order summary on the right). Unit-specific `.order-actions` appear only for applicable units/buildings (bounded with internal scrolling when a unit exposes many actions) and stay hidden when only HQ is selected.
+- **Selection Card (`.selection-panel`):** Horizontal `.selection-hero` layout (`76px`/`84px`/`56px` portrait on the left; title, integrity/shield bar, and order summary on the right). Unit-specific `.order-actions` appear only for applicable units/buildings (bounded with internal scrolling when a unit exposes many actions) and stay hidden when only HQ is selected. The card gives up height first, but never below its `.selection-hero` row, which `selection-card-height.ts` measures, so the portrait, name, health and activity stay in view at every window height (#861, `tests/browser/selection-card-height.spec.ts`).
 - **Command Tabs (`.production-groups`):**
   - 6-column horizontal icon tab bar (`Infantry`, `Vehicles`, `Support`, `Buildings`, `Abilities`, `Upgrades`), switching the visible grid in place. (Selecting a Port switches to the `Ships` tab.)
   - `#production-active-tab` names the visible category. Selecting a Port activates `Ships`; returning to Headquarters restores the last visible base tab and its label.
@@ -82,7 +82,7 @@ Prefer existing CSS custom properties from `:root` in `apps/web/src/styles/base.
   2. `.unit-symbol` visual (`<canvas>` or `<svg>`).
   3. `<strong>` 1–2 line title over a bottom dark gradient scrim, inset from the tile edges so neighbouring titles never read as one line. Show the name only; the tab already names the action (a Buildings tile shows "Iron Dome", with a visually hidden `.build-verb` keeping the accessible name "Build Iron Dome").
   4. `.unit-meta` footer bar (cost/stock on left, build/charge time on right), at least `11px`.
-- **Grid height:** The queue's spare reservation shrinks first (never below `48px`) before the grid scrolls internally. At `1366×768` and `1920×1080`, with nothing selected, each Buildings tile's title, cost and time are whole and readable once the tile is scrolled into view (`tests/browser/build-tile-labels.spec.ts`). Known limits:
+- **Grid height:** The queue's spare reservation shrinks first (never below `48px`) before the grid scrolls internally. When the window is too short for the full tier (about 900–1070 px tall), the grid then shows fewer rows, down to one whole row, and the item details keep two lines (#861). At `1366×768` and `1920×1080`, with nothing selected, each Buildings tile's title, cost and time are whole and readable once the tile is scrolled into view (`tests/browser/build-tile-labels.spec.ts`). Known limits:
   - Not every row fits without scrolling (the Buildings tab now has 7 tiles in 3 rows) (#666).
 - **States:**
   - Hover / focus-visible: `#6cf536` lime border glow (or `#ff7a5c` crimson for danger actions).
