@@ -839,12 +839,22 @@
 .queue-item strong {
   grid-column: 3;
   grid-row: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
   font-weight: 600;
   color: #eef5e8;
+  z-index: 1;
+}
+.queue-item strong > span:first-child {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  z-index: 1;
+}
+.queue-quantity {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .queue-item > div {
   grid-column: 4;
