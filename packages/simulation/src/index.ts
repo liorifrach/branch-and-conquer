@@ -133,6 +133,7 @@ export {
 } from "./systems/territory";
 export { captureBuildings, isCapturable } from "./systems/capture";
 export { siegeStatus, spotted } from "./systems/siege";
+export { besideRefinery } from "./systems/infiltration";
 export {
   canObserve,
   HIDDEN_SOURCE,
