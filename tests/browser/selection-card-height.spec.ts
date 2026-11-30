@@ -166,9 +166,10 @@ for (const { width, height } of [
     const varPx = Number.parseFloat(measured.varMin);
     const cssPx = Number.parseFloat(measured.cssMin);
     expect(varPx, "measured --selection-card-min").toBeGreaterThan(0);
-    expect(cssPx, "computed min-height respects measurement").toBeGreaterThanOrEqual(
-      varPx - 0.5,
-    );
+    expect(
+      cssPx,
+      "computed min-height respects measurement",
+    ).toBeGreaterThanOrEqual(varPx - 0.5);
 
     const { inner, parts, sidebarOverflow } = await layout(page);
     for (const [selector, part] of Object.entries(parts)) {
