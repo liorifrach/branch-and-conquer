@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { productionGroupOf } from "../../apps/web/src/ui/production-groups";
 
 async function bottomEdge(locator: Locator): Promise<number> {
   const box = await locator.boundingBox();
@@ -230,7 +231,7 @@ test("keeps populated 5/5 production queue and Select combat units clear of the 
   await expect(page.locator("#produce-soldier")).toBeEnabled();
   await page.waitForFunction(() => window.__BAC__!.viewDrawn());
 
-  // Grant enough credits to purchase five Sentinels through native clicks.
+  // Grant enough credits for five distinct queue rows.
   await page.evaluate(async () => {
     const session = "/src/game/session.ts";
     const { view } = (await import(/* @vite-ignore */ session)) as {
@@ -243,8 +244,22 @@ test("keeps populated 5/5 production queue and Select combat units clear of the 
   await page.mouse.click(hq.x, hq.y);
   await expect(page.locator("#selection-title")).toHaveText("Headquarters");
 
-  for (let i = 0; i < 5; i++) {
-    await page.locator("#produce-soldier").click();
+  await page.locator("#produce-soldier").click();
+  await expect(page.locator("#queue-count")).toHaveText("1 / 5");
+  await page.evaluate(async () => {
+    const session = "/src/game/session.ts";
+    const { view } = await import(/* @vite-ignore */ session);
+    const hq = view.state.entities.find(
+      (entity: { id: number }) => entity.id === 1,
+    );
+    hq.queue[0].remaining = hq.queue[0].total = 20 * 60;
+  });
+  for (const kind of ["tank", "harvester", "medic", "grenadier"] as const) {
+    const tab = page.locator(
+      `#production-group-toggle-${productionGroupOf(kind)}`,
+    );
+    if ((await tab.getAttribute("aria-expanded")) !== "true") await tab.click();
+    await page.locator(`#produce-${kind}`).click();
   }
   await expect(page.locator("#queue-count")).toHaveText("5 / 5");
 
