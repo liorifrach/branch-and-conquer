@@ -76,6 +76,7 @@ export function bindRecovery(battle: BattleScene): RecoveryControls {
   const retry = document.createElement("button");
   retry.id = "enable-recovery";
   retry.type = "button";
+  retry.className = "pause-card";
   retry.textContent = "Enable recovery";
   retry.hidden = true;
   $("pause-save").after(retry);
