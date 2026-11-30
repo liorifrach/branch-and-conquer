@@ -79,7 +79,7 @@ pnpm test:browser
 pnpm test:production
 ```
 
-Play your change as well. Use `pnpm benchmark` for performance work and `pnpm test:match` for the longer, real-time match check. Build and testing details are in [the testing guide](docs/testing.md).
+Play your change as well. Use `pnpm benchmark` for performance work. `pnpm test:match` runs the accelerated complete-match check; `pnpm test:soak` is the optional longer real-time diagnostic. The required browser commands share a ten-minute budget per verified revision; that does not bound the full review and release. Build and testing details are in [the testing guide](docs/testing.md).
 
 ## Play
 
