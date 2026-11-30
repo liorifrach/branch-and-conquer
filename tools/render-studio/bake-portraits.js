@@ -195,6 +195,63 @@ function buildPbrWall(mats) {
   return g;
 }
 
+/** Hooded infiltrator with a team scarf and a visible loot sack. */
+function buildPbrThief(mats) {
+  const group = new THREE.Group();
+  const coat = new THREE.MeshStandardMaterial({
+    color: 0x58656b,
+    roughness: 0.88,
+    metalness: 0.08,
+  });
+  const hood = new THREE.MeshStandardMaterial({
+    color: 0x354149,
+    roughness: 0.95,
+  });
+  const sack = new THREE.MeshStandardMaterial({
+    color: 0xd0ab65,
+    roughness: 0.92,
+  });
+  const add = (geometry, material, x, y, z) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    group.add(mesh);
+    return mesh;
+  };
+  add(new THREE.BoxGeometry(0.72, 0.86, 0.38), coat, 0, 0.99, 0);
+  add(new THREE.BoxGeometry(0.46, 0.52, 0.06), mats.blueArmor, 0, 1.03, 0.23);
+  for (const side of [-1, 1]) {
+    const leg = add(
+      new THREE.CylinderGeometry(0.12, 0.13, 0.7, 10),
+      hood,
+      side * 0.19,
+      0.36,
+      0,
+    );
+    leg.rotation.x = side * 0.16;
+    const arm = add(
+      new THREE.CylinderGeometry(0.1, 0.12, 0.72, 10),
+      coat,
+      side * 0.45,
+      1.08,
+      0.03,
+    );
+    arm.rotation.z = side * 0.28;
+  }
+  add(new THREE.SphereGeometry(0.3, 16, 12), hood, 0, 1.67, 0.01);
+  add(new THREE.BoxGeometry(0.45, 0.15, 0.08), mats.blueArmor, 0, 1.59, 0.27);
+  add(new THREE.BoxGeometry(0.56, 0.12, 0.4), mats.blueArmor, 0, 1.37, 0);
+  add(new THREE.SphereGeometry(0.36, 16, 12), sack, 0.43, 0.92, 0.28);
+  add(new THREE.CylinderGeometry(0.11, 0.16, 0.18, 10), sack, 0.43, 1.25, 0.28);
+  add(
+    new THREE.BoxGeometry(0.36, 0.06, 0.05),
+    mats.visorGold,
+    0.43,
+    0.94,
+    0.63,
+  );
+  return group;
+}
+
 /** Weather-control Storm Beacon pylon with coils and glowing orb. */
 function buildPbrStormBeacon(mats) {
   const g = new THREE.Group();
@@ -464,6 +521,13 @@ const PORTRAIT_BUILDERS = [
     build: (_m, team) => buildWarship(navalMaterials(team)),
     yaw: 0.82,
     pitch: 28,
+  },
+  {
+    key: "thief",
+    build: (m) => buildPbrThief(m),
+    yaw: 0.58,
+    pitch: 20,
+    cropBottom: 0.16,
   },
 ];
 

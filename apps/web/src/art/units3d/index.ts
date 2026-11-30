@@ -639,6 +639,7 @@ export const PORTRAIT_KINDS: readonly EntityKind[] = [
   "attack-jeep",
   "jet-ski",
   "warship",
+  "thief",
 ];
 
 export const PORTRAIT_SHEET = {
