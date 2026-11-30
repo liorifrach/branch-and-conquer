@@ -1,4 +1,49 @@
 import { expect, test } from "@playwright/test";
+import { resolve } from "node:path";
+import type { spawnEntity as SpawnEntity } from "../../packages/simulation/src/entities";
+import type { view as View } from "../../apps/web/src/game/session";
+
+test("Pontoon build action stays visible in the compact command row (#684)", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
+  await page.getByRole("button", { name: "Start skirmish" }).click();
+  await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+  await page.getByRole("button", { name: /^Pause/ }).click();
+  const simulation =
+    "/@fs/" +
+    resolve("packages/simulation/src/entities.ts").replaceAll("\\", "/");
+  const id = await page.evaluate(async (path) => {
+    const { view }: { view: typeof View } = await import(
+      /* @vite-ignore */ "/src/game/session.ts"
+    );
+    const { spawnEntity }: { spawnEntity: typeof SpawnEntity } = await import(
+      /* @vite-ignore */ path
+    );
+    return spawnEntity(view.state, "pontoon-bridgelayer", 0, {
+      x: 12500,
+      y: 33500,
+    }).id;
+  }, simulation);
+  await page.getByRole("button", { name: /^Resume/ }).click();
+  await page.waitForFunction(() => window.__BAC__?.viewDrawn());
+  const builder = await page.evaluate(
+    (entityId) => window.__BAC__!.screenPoint(entityId)!,
+    id,
+  );
+  await page.mouse.click(builder.x, builder.y);
+  const build = page.locator("#build-pontoon");
+  await expect(build).toBeVisible();
+  const bounds = await build.boundingBox();
+  const row = await page
+    .locator(".order-actions:has(#build-pontoon)")
+    .boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(row).not.toBeNull();
+  expect(bounds!.y).toBeGreaterThanOrEqual(row!.y);
+  expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(row!.y + row!.height);
+});
 
 test("Pontoon Bridgelayer deploys, carries infantry, and collapses after damage (#684)", async ({
   page,
@@ -242,7 +287,7 @@ test("Pontoon Bridgelayer deploys, carries infantry, and collapses after damage 
     .toBe(true);
   const farBank = await page.evaluate(() => window.__BAC__!.screenTile(7, 15));
   await page.mouse.click(farBank.x, farBank.y, { button: "right" });
-  let usedPontoon = false;
+  // The preceding assertion already observed this soldier on the new span.
   await expect
     .poll(
       async () => {
@@ -253,12 +298,7 @@ test("Pontoon Bridgelayer deploys, carries infantry, and collapses after damage 
             .state.entities.filter((e) => ids.includes(e.id) && e.health > 0)
             .map((e) => ({ x: e.x, y: e.y }));
         }, crossers);
-        usedPontoon ||= positions.some(
-          (e) =>
-            Math.floor(e.x / 1000) === 7 &&
-            [16, 17].includes(Math.floor(e.y / 1000)),
-        );
-        return usedPontoon && positions.some((e) => e.y < 16000);
+        return positions.some((e) => e.y < 16000);
       },
       { timeout: 60000 },
     )

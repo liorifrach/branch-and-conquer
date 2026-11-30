@@ -179,6 +179,38 @@ describe("Pontoon construction lifecycle (#684)", () => {
         ),
       ).toBeGreaterThan(700);
       expect(state.events.some((e) => e.type === "pontoon-built")).toBe(true);
+      for (let t = 0; t < 100; t++) {
+        step(state);
+        if (
+          state.entities.find((entity) => entity.id === builder.id)?.order
+            .type === "idle"
+        )
+          break;
+      }
+      const soldier = spawnEntity(
+        state,
+        "soldier",
+        owner,
+        tileCenter(owner === 0 ? 15 : 22, 18),
+      );
+      expect(
+        submitCommand(state, {
+          type: "move",
+          playerId: owner,
+          tick: state.tick,
+          entityIds: [soldier.id],
+          destination: tileCenter(owner === 0 ? 22 : 15, 18),
+        }).ok,
+      ).toBe(true);
+      let crossed = false;
+      for (let t = 0; t < 240; t++) {
+        step(state);
+        crossed ||=
+          [18, 19].includes(Math.floor(soldier.x / 1000)) &&
+          Math.floor(soldier.y / 1000) === 18;
+      }
+      expect(crossed).toBe(true);
+      expect(owner === 0 ? soldier.x > 20000 : soldier.x < 17000).toBe(true);
     }
   });
 
