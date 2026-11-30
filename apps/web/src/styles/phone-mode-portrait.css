@@ -30,6 +30,9 @@
     flex: 0 0 auto;
     overflow: visible;
   }
+  html.phone-mode .selection-hero {
+    position: static;
+  }
   html.phone-mode .order-actions {
     flex: 0 0 auto;
   }
