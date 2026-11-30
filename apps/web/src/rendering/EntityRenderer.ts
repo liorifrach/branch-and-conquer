@@ -211,7 +211,11 @@ export class EntityRenderer {
           .setDepth(state.map.height * TILE_PIXELS + y)
           .setFrame(flight.frame)
           .setRotation(flight.bank);
-      } else if (sheet) sprite.setFrame(sheetFrame(entity.kind, entity.facing));
+      } else if (sheet && entity.kind === "repair-depot")
+        // The door is down while a vehicle is inside (#747). The enemy's
+        // view never carries the vehicle, so it always sees the open door.
+        sprite.setFrame(entity.repairBay ? 1 : 0);
+      else if (sheet) sprite.setFrame(sheetFrame(entity.kind, entity.facing));
       else if (!isBuilding(entity)) orient(sprite, entity.kind, entity.facing);
       if (typeof sprite.setCrop === "function") {
         if (entrenched && sprite.frame) {

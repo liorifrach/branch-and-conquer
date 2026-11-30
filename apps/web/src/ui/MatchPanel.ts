@@ -9,6 +9,7 @@ import {
   countCableCarPassengers,
   countTransportPassengers,
   countGarrisonOccupants,
+  countRepairDepotOccupants,
 } from "@bac/simulation";
 import { crystalIncome } from "../game/crystal-income";
 import { observed, view } from "../game/session";
@@ -26,9 +27,10 @@ import { clearResultAnnouncement } from "./result-announcement";
 import { updateReplayUi } from "./replay-bar";
 import { updateIdleHarvestersButton } from "./idle-harvesters-button";
 import { idleCombatUnits } from "../input/idle-combat-units";
+import { damagedCombatUnits } from "../input/combat-selection";
 import { selectArmyShortcutAllowed } from "../input/action-shortcuts";
 import { disarmRestart } from "./restart-confirmation";
-import { restartBannerSuppressed } from "./restart-flash";
+import { restartBannerSuppressed } from "./restart-effects";
 import { updateSurvivalHud } from "./survival";
 import { updateSandboxPanel } from "./sandbox-panel";
 import { settleSavedGame } from "./saved-game-ui";
@@ -77,6 +79,13 @@ export class MatchPanel {
     $("idle-combat-count").textContent = String(idleCount).padStart(2, "0");
     $<HTMLButtonElement>("select-idle-combat").disabled =
       idleCount === 0 || !selectArmyShortcutAllowed(view);
+    const damagedCount = damagedCombatUnits(state.entities).length;
+    $("damaged-combat-count").textContent = String(damagedCount).padStart(
+      2,
+      "0",
+    );
+    $<HTMLButtonElement>("select-damaged-combat").disabled =
+      damagedCount === 0 || !selectArmyShortcutAllowed(view);
     $("credits").textContent = state.players[0].credits.toLocaleString();
     const income = $("crystal-income");
     const rate = `+${crystalIncome.rate.toLocaleString()}/min`;
@@ -114,7 +123,8 @@ export class MatchPanel {
       units.length +
       countCableCarPassengers(state, 0) +
       countTransportPassengers(state, 0) +
-      countGarrisonOccupants(state, 0);
+      countGarrisonOccupants(state, 0) +
+      countRepairDepotOccupants(state, 0);
     $("population").textContent = `${population} / ${POPULATION_LIMIT}`;
     $("army-count").textContent = String(
       units.filter((e) => DEFINITIONS[e.kind].behavior === "combat").length,
@@ -132,6 +142,8 @@ export class MatchPanel {
     // The tutorial's director lives outside the saved state (#147), and a
     // Sandbox is practice only (#725).
     $("pause-save").hidden = view.practice || state.mode === "sandbox";
+    // A laboratory fight is never saved (#629), so Save is not offered (#722).
+    $("pause-checkpoint").hidden = view.practice || state.mode === "laboratory";
     $("pause").innerHTML = `${paused ? "Resume" : "Pause"} <kbd>SPACE</kbd>`;
     $("message").textContent = view.patrolMode
       ? "Click the far end of the patrol route. Esc cancels."
