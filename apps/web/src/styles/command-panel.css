@@ -313,6 +313,17 @@
   font-size: 11.5px;
   font-weight: 600;
 }
+/* Keep the retreat alongside Attack move and Patrol in the first visible
+   action row, even when the selection card can only show that row. */
+.primary-unit-orders {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(max-content, 1fr));
+  gap: inherit;
+}
+.order-actions .primary-unit-orders button {
+  padding-block: 3px;
+}
 #hold-position.active {
   border-color: #e4b856;
   background: linear-gradient(#4c3e20, #382c16);

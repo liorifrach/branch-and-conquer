@@ -21,6 +21,7 @@ import { toggleAttackMove } from "../input/attack-move";
 import { togglePatrol } from "../input/patrol";
 import { toggleLineDeploy } from "../input/line-deploy";
 import { holdSelected } from "../input/selection";
+import { fallBackSelected } from "../input/fall-back";
 import {
   activeProducer,
   produceUnit,
@@ -70,11 +71,13 @@ import {
   bindRestartConfirmation,
   bindRestartLava,
   bindRestartNuke,
+  bindRestartTsunami,
   disarmRestart,
 } from "./restart-confirmation";
 import { playRestartFlash } from "./restart-flash";
 import { playRestartLava } from "./restart-lava";
 import { playRestartNuke } from "./restart-nuke";
+import { playRestartTsunami } from "./restart-tsunami";
 export function bindControls(battle: BattleScene): void {
   guardStaleFocus(document);
   trackPointerActivation(document);
@@ -125,6 +128,10 @@ export function bindControls(battle: BattleScene): void {
     $("paused-banner").hidden = true;
     playRestartLava(() => battle.restart());
   });
+  bindRestartTsunami(() => {
+    $("paused-banner").hidden = true;
+    playRestartTsunami(() => battle.restart());
+  });
   $("pause").addEventListener("click", togglePause);
   const pauseBanner = $("paused-banner");
   $("pause-resume").addEventListener("click", () => {
@@ -150,6 +157,7 @@ export function bindControls(battle: BattleScene): void {
     holdSelected();
   });
   $("deploy-line").addEventListener("click", toggleLineDeploy);
+  $("fall-back").addEventListener("click", fallBackSelected);
   $("place-mine").addEventListener("click", () => {
     const [sentinelId] = view.selected;
     if (
