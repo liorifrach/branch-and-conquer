@@ -89,7 +89,7 @@ test("researches headquarters efficiency and applies it to both grouped orders",
     started: false,
   });
   const rows = page.locator("#queue .queue-item");
-  await expect(rows.locator("strong")).toHaveText("Sentinel ×2");
+  await expect(rows.locator("strong")).toHaveText("Sentinel X2");
   await expect(rows.locator("small")).toHaveText(
     `${Math.ceil(queue[0]!.remaining / 20)}s`,
   );

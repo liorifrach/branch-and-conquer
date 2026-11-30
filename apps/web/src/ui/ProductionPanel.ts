@@ -243,7 +243,7 @@ export class ProductionPanel {
       const position = String(firstIndex + 1).padStart(2, "0");
       if (row.number.textContent !== position)
         row.number.textContent = position;
-      const quantity = count > 1 ? ` ×${count}` : "";
+      const quantity = count > 1 ? ` X${count}` : "";
       if (row.quantity.textContent !== quantity)
         row.quantity.textContent = quantity;
       if (row.quantity.hidden !== (count === 1))

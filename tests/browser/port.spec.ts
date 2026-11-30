@@ -251,14 +251,14 @@ test("build a Port on a river bank, train a Gunboat there, and it sails on the w
   await gunboat.click();
   const rows = page.locator("#queue .queue-item");
   await expect(rows.locator("strong")).toHaveText(
-    `${DEFINITIONS.gunboat.name} ×3`,
+    `${DEFINITIONS.gunboat.name} X3`,
   );
   await expect(page.locator("#queue-count")).toHaveText("3 / 5");
   await page.keyboard.press("Digit1");
   await expect(rows).toHaveCount(0);
   await page.keyboard.press("Digit2");
   await expect(rows.locator("strong")).toHaveText(
-    `${DEFINITIONS.gunboat.name} ×3`,
+    `${DEFINITIONS.gunboat.name} X3`,
   );
   await page.getByRole("button", { name: /^Pause/ }).click();
   const shipOrders = await page.evaluate(
@@ -275,7 +275,7 @@ test("build a Port on a river bank, train a Gunboat there, and it sails on the w
   await expect(page.locator("#paused-banner")).toBeHidden();
   await rows.locator(".queue-cancel").click();
   await expect(rows.locator("strong")).toHaveText(
-    `${DEFINITIONS.gunboat.name} ×2`,
+    `${DEFINITIONS.gunboat.name} X2`,
   );
   const remainingShipOrders = (await snapshot(page)).entities.find(
     (entity) => entity.id === port.id,

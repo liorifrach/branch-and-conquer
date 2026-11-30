@@ -78,7 +78,7 @@ test("the Harvester button shows the escalating price and a cancel refunds what 
     new RegExp(`\\b${BASE + STEP}\\b`),
   );
   await button.click();
-  await expect(rows.locator("strong")).toHaveText("Harvester ×2");
+  await expect(rows.locator("strong")).toHaveText("Harvester X2");
   await expect(cost).toHaveText(shownCost(BASE + 2 * STEP));
 
   // The row offers the exact refund for the newest order.

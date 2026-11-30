@@ -33,7 +33,7 @@ test("a five-unit batch fills the queue with one row and counts down as units fi
   await sentinel.click();
   const rows = page.locator("#queue .queue-item");
   await expect(page.locator("#queue-count")).toHaveText("5 / 5");
-  await expect(rows.locator("strong")).toHaveText("Sentinel ×5");
+  await expect(rows.locator("strong")).toHaveText("Sentinel X5");
   await expect(sentinel).toBeDisabled();
   await page.getByRole("button", { name: /^Pause/ }).click();
   await rows.scrollIntoViewIfNeeded();
@@ -49,7 +49,7 @@ test("a five-unit batch fills the queue with one row and counts down as units fi
     if (count === 0) await expect(rows).toHaveCount(0);
     else
       await expect(rows.locator("strong")).toHaveText(
-        count === 1 ? "Sentinel" : `Sentinel ×${count}`,
+        count === 1 ? "Sentinel" : `Sentinel X${count}`,
       );
   }
   await expect(page.locator("#queue .empty-queue")).toBeVisible();
@@ -73,7 +73,7 @@ test("mixed orders retain their build order and cancel the newest order of the c
   await tank.click();
 
   const rows = page.locator("#queue .queue-item");
-  await expect(rows.locator("strong")).toHaveText(["Sentinel ×2", "Tank ×2"]);
+  await expect(rows.locator("strong")).toHaveText(["Sentinel X2", "Tank X2"]);
   const original = await headquartersQueue(page);
   expect(original.map(({ kind }) => kind)).toEqual([
     "soldier",
@@ -94,7 +94,7 @@ test("mixed orders retain their build order and cancel the newest order of the c
     });
   const before = await balance();
   await cancelSoldier.press("Enter");
-  await expect(rows.locator("strong")).toHaveText(["Sentinel", "Tank ×2"]);
+  await expect(rows.locator("strong")).toHaveText(["Sentinel", "Tank X2"]);
   const remaining = await headquartersQueue(page);
   expect(remaining.map(({ id }) => id)).toEqual([
     original[0]!.id,
@@ -107,7 +107,7 @@ test("mixed orders retain their build order and cancel the newest order of the c
   await page.getByRole("button", { name: /^Cancel newest Tank/ }).click();
   await infantry.click();
   await soldier.click();
-  await expect(rows.locator("strong")).toHaveText(["Sentinel ×2", "Tank"]);
+  await expect(rows.locator("strong")).toHaveText(["Sentinel X2", "Tank"]);
   await pause.click();
   const queue = await headquartersQueue(page);
   const seconds = (ticks: number) => `${Math.ceil(ticks / TICKS_PER_SECOND)}s`;
