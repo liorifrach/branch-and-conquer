@@ -154,17 +154,19 @@ export function mountLayout(root: HTMLElement): void {
         <div class="order-actions"><div class="primary-unit-orders"><button id="attack-move"${keyShortcuts("E")}>Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="fall-back" type="button" disabled>Fall back</button></div><button id="stop"${keyShortcuts("X")}>Stop <kbd>X</kbd></button><button id="hold-position" aria-pressed="false"${keyShortcuts("Shift+X")} title="Hold position (Shift+X): stay anchored and fire only at enemies in range."><span>⚓ Hold</span> <kbd>⇧X</kbd></button><button id="deploy-line" aria-pressed="false"${keyShortcuts("L")} title="Deploy Line (L) or Right-Drag: spread selected units along a line."><span>⋯ Deploy Line</span> <kbd>L</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="fill-trench" aria-pressed="false" hidden>Fill trench</button>${buildingSelectionButtons()}${stormButton()}${returnCargoButton()}${rearmButton()}${unloadButton()}${clearObstacleButton()}${unitUpgradeButtons()}${sellButton()}${ambushButtons()}<button id="freeze-shot" aria-pressed="false" hidden>Freeze Shot</button></div><p id="ambush-status" class="ambush-status" role="status" hidden></p>
       </section>
       <section class="production-panel">
-        <div class="section-heading"><h2 id="production-title">Base production</h2><div class="production-heading-actions">${tunnelMarkup()}<div class="batch-toggle" role="group" aria-label="Production batch size"><button id="batch-1" type="button" class="batch-choice active" aria-pressed="true" title="Queue 1 unit per click">×1</button><button id="batch-5" type="button" class="batch-choice" aria-pressed="false" title="Queue up to 5 units per click (or Shift+click anytime)">×5</button></div></div></div>
+        <div class="section-heading"><h2 id="production-title">Base production</h2><span id="production-active-tab" class="production-active-tab">Infantry</span><div class="production-heading-actions">${tunnelMarkup()}<div class="batch-toggle" role="group" aria-label="Production batch size"><button id="batch-1" type="button" class="batch-choice active" aria-pressed="true" title="Queue 1 unit per click">×1</button><button id="batch-5" type="button" class="batch-choice" aria-pressed="false" title="Queue up to 5 units per click (or Shift+click anytime)">×5</button></div></div></div>
         ${productionButtons()}
         <div class="queue-heading"><span>PRODUCTION QUEUE</span><span id="queue-count">0 / 5</span></div>
         <div id="queue" class="queue"><p class="empty-queue">Queue a unit to reinforce your base.</p></div>
       </section>
-      <button id="select-army" class="army-button"${keyShortcuts(SELECT_ARMY_SHORTCUT)}>Select combat units <kbd>${SELECT_ARMY_SHORTCUT}</kbd><span id="army-count">03</span></button>
-      <button id="select-idle-combat" class="army-button" type="button"${keyShortcuts(`Shift+${SELECT_ARMY_SHORTCUT}`)} disabled title="Select idle combat units (Shift+G)">Select idle combat units <kbd>SHIFT+G</kbd><span id="idle-combat-count">00</span></button>
-      <details id="quick-select-options">
-        <summary class="army-button">More selection options</summary>
-        <button id="select-damaged-combat" class="army-button" type="button" disabled>Select damaged combat units <span id="damaged-combat-count">00</span></button>
-      </details>
+      <div class="army-actions-row">
+        <button id="select-army" class="army-button"${keyShortcuts(SELECT_ARMY_SHORTCUT)} aria-label="Select combat units" title="Select combat units (${SELECT_ARMY_SHORTCUT})">Combat <kbd>${SELECT_ARMY_SHORTCUT}</kbd><span id="army-count">03</span></button>
+        <button id="select-idle-combat" class="army-button" type="button"${keyShortcuts(`Shift+${SELECT_ARMY_SHORTCUT}`)} disabled aria-label="Select idle combat units" title="Select idle combat units (Shift+G)">Idle combat <kbd>⇧G</kbd><span id="idle-combat-count">00</span></button>
+        <details id="quick-select-options">
+          <summary class="army-button" aria-label="More selection options" title="More selection options"></summary>
+          <button id="select-damaged-combat" class="army-button" type="button" disabled>Select damaged combat units <span id="damaged-combat-count">00</span></button>
+        </details>
+      </div>
       <div class="minimap-panel">${tacticalMarkerMarkup()}<div class="camera-guide">WASD <span>Pan</span> · ALT+DRAG <span>Pan</span> · SCROLL <span>Zoom</span></div><div class="minimap-dock"><canvas id="minimap" class="minimap" role="img" aria-label="Minimap of the battlefield; ground you cannot see is covered, or washed out with live sight. Click or drag to move the camera."></canvas>${cameraControlsMarkup()}</div></div>
     </aside>
     ${sidebarDivider()}
