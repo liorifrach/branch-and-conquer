@@ -32,6 +32,8 @@ import {
   HARVESTER_PRICE_STEP,
   HEALING_CRATE,
   RAIN_SPEED_PERCENT,
+  FOREST_SPEED_PERCENT,
+  MUD_SPEED_PERCENT,
   RAIN_TICKS,
   RECON_COST,
   RECON_ENDURANCE_TICKS,
@@ -48,6 +50,8 @@ import { bugReportUrl } from "../diagnostics";
 import { BUILD_SHORTCUTS } from "../input/action-shortcuts";
 import { $, escapeHtml } from "./dom";
 import { droneCounterNames } from "./drone-counters";
+import { crippledManualEntry, thiefManualEntry } from "./manual-rules";
+import { tacticalFlagsManualEntry } from "./tactical-flags-manual";
 import { countWord } from "./number-words";
 import { openPausingDialog } from "./settings-dialog";
 import { unitRosterHtml } from "./unit-roster";
@@ -97,7 +101,7 @@ export function helpDialog(): string {
       <dt>Garrison a strongpoint</dt><dd>Verdant Divide has two abandoned military bunkers. Select up to ${GARRISON.capacity} Sentinels, click a strongpoint, then choose Garrison selected Sentinels. They fire from its windows and still count toward population. The ${GARRISON.health}-health shell absorbs outside hits, but collapse kills everyone inside. Select your strongpoint and Evacuate Sentinels before it falls; blocked exits keep those troops inside. Select armed troops, click an enemy strongpoint, then Attack strongpoint. Enemy occupant identities remain concealed. Ruins no longer block movement; strongpoints cannot be repaired or rebuilt.</dd>
       <dt>Dig trench</dt><dd>Select one Sentinel to dig a sandbagged trench on its tile or an open tile within 2 tiles for 60 credits (up to 8 per team). Friendly infantry can enter trenches for 35% damage reduction, while enemy units and vehicles are blocked and must route around. Select Fill trench and click an adjacent friendly trench to remove it and recover half its cost. Right click or Escape cancels targeting.</dd>
       <dt>Bulldozer + right click rock / C</dt><dd>Clear a loose rock into open ground over 3 seconds. Copper Spring cliffs are permanent.</dd>
-      <dt>Lakes, forests, and mud</dt><dd>Lakes block ground units and construction, though units can fire across them. Dense forest blocks ground movement. Sparse forests slow ground movement by 30% and mud slows it by 45%. Aircraft fly over these tiles and ships use water and bridges. Buildings require open ground. Ground units can take diagonal steps and may route through slow terrain.</dd>
+      <dt>Lakes, forests, and mud</dt><dd>Lakes block ground units and construction, though units can fire across them. Dense forest blocks ground movement. Sparse forests slow ground movement by ${100 - FOREST_SPEED_PERCENT}% and mud slows it by ${100 - MUD_SPEED_PERCENT}%. Aircraft fly over these tiles and ships use water and bridges. Buildings require open ground. Ground units can take diagonal steps and may route through slow terrain.</dd>
       <dt>Rain and weather</dt><dd>The weather follows a fixed repeating cycle, the same for both sides: clear for ${duration(CLEAR_TICKS)}, then rain for ${duration(RAIN_TICKS)}. While it rains, every ground unit moves at ${RAIN_SPEED_PERCENT}% of its speed (${100 - RAIN_SPEED_PERCENT}% slower); ships and aircraft are not affected. Rain stacks with terrain slowdowns such as mud and forest. The header badge shows the current weather and the countdown to the next change.</dd>
       <dt>High ground &amp; vantage points</dt><dd>Units and defenses on high ground gain +1 tile range and +15% damage against lower targets, while uphill fire deals 20% less damage. Securing a hilltop Vantage Point grants +1 extra tile of range on that hill and lets you build Turrets and Sniper Towers within 3 tiles of the beacon.</dd>
       <dt>Rich crystal fields</dt><dd>Violet crystal fields marked with a diamond emblem on the battlefield and minimap appear on contested mid-map or distant ground. Each rich crystal pays 50% more credits (150 credits per Harvester load, 450 per Heavy Harvester load) than standard home crystals. Value is locked in when mined — including if a destroyed Harvester drops its load as salvage — so switching fields mid-load never reprices earlier crystals.</dd>
@@ -135,6 +139,8 @@ export function helpDialog(): string {
       <dt>Fog of war</dt><dd>Chosen on the main menu before a match, for both sides. <b>Classic</b> (the default): clouds cover the ground your units have not explored yet, and once explored, ground and every enemy on it stay in view. <b>Live sight</b>: the whole battlefield is always shown, but blurred outside the sight of your units and buildings. Enemy units show only where one of yours sees them now, and vanish again once your units leave. Enemy buildings stay faded where you last saw them, without their health, until you look again, and crystal fields show the amount you last saw.</dd>
       <dt>Supply drops</dt><dd>The first supply crate lands between the two bases, on one of two mirrored tiles that alternate from match to match (on Copper Spring, whose middle is a lake, on the northern or southern shelf), ${seconds(SUPPLY_DROP.firstLandTick)} seconds into the match, then another every ${seconds(SUPPLY_DROP.intervalTicks)} seconds somewhere in the middle of the map. Later crates come in mirrored pairs, so each side gets the nearer crate of a pair once; the sites change from match to match. The status above the minimap and a marker on the battlefield and minimap announce it ${seconds(SUPPLY_DROP.noticeTicks)} seconds before it lands. Keep combat units within ${SUPPLY_DROP.radius / TILE} tiles of the crate, with no enemy combat unit there, for ${seconds(SUPPLY_DROP.captureTicks)} seconds to gain ${SUPPLY_DROP.reward} credits; the count restarts when an enemy combat unit enters the ring or all of yours leave it. The status line and the ring show the crate's state: a solid gold ring when it is open, a dashed white ring when both sides are in it, and the holder's arc with a B or R badge, plus the seconds left, while one side holds it. Who holds a crate shows only while your units see its ground (under Classic fog, once they have explored it): otherwise it reads as open, and a computer capture as claimed. Harvesters and buildings neither capture nor block a crate. An unclaimed crate disappears after ${seconds(SUPPLY_DROP.lifetimeTicks)} seconds. The computer contests crates too.</dd>
       <dt>Healing crates</dt><dd>Every second crate, the first one ${seconds(SUPPLY_DROP.firstLandTick + SUPPLY_DROP.intervalTicks)} seconds into the match, is a healing crate: it carries a white cross, a green ring shows how far it heals, and the status line names it. Capturing it pays no credits. Instead each of your combat units within ${HEALING_CRATE.radius / TILE} tiles of the crate gains ${HEALING_CRATE.amount} health once, up to its maximum. Harvesters and buildings are not healed.</dd>
+      ${thiefManualEntry()}
+      ${crippledManualEntry()}
       <dt>Headquarters + R</dt><dd>Queue a Sentinel (same rules as its production button)</dd>
       <dt>Tank crushing</dt><dd>A moving Tank crushes enemy foot soldiers it touches along its path, even through a shield. Move infantry out of its path or keep them in trenches. Friendly units, Attack Dogs and units inside transports, strongpoints, tunnels or cable cars are protected. A stationary Tank does not crush; ordinary movement cannot cross blocked terrain or vehicles.</dd>
       <dt>Headquarters + T</dt><dd>Queue a Tank (same rules as its production button)</dd>
@@ -167,10 +173,12 @@ export function helpDialog(): string {
       <dt>Middle drag / Alt + drag</dt><dd>Drag the battlefield to pan the camera; on a trackpad, hold Alt (Option on a Mac) and drag. It never selects or orders anything</dd>
       <dt>Click / drag minimap</dt><dd>Move the camera across the battlefield. While Attack move or Patrol is armed, a click sets its destination instead</dd>
       <dt>Double-click minimap</dt><dd>Move the camera there and zoom in to a close-up (never zooms out)</dd>
+      ${tacticalFlagsManualEntry()}
       <dt>Right click minimap</dt><dd>Order selected units (or set rally point) without moving the camera</dd>
       <dt>Mouse wheel / trackpad swipe</dt><dd>Scroll up or down to zoom gently around the center of the view. Scroll sideways to pan left or right.</dd>
       <dt>Trackpad pinch</dt><dd>Zoom gradually toward the mouse pointer</dd>
       <dt>H</dt><dd>Select and focus headquarters</dd>
+      <dt>U</dt><dd>Centre the camera on the latest attack or loss from the last 30 seconds, as clicking its event line does (B goes back)</dd>
       <dt>B</dt><dd>Return to the view you left with H or the Headquarters button</dd>
       <dt>Camera controls above the minimap</dt><dd>Use minus and plus to zoom around the center of your view; the percentage shows the current zoom. Fit map shows the whole battlefield and keeps it fitted when you resize, until you move or zoom again. Tab between these buttons and press Enter or Space to use them, including while paused or inspecting the final battlefield.</dd>
       <dt>Space / Escape</dt><dd>Pause / clear selection</dd>
