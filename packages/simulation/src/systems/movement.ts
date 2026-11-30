@@ -330,13 +330,16 @@ function navigate(
     pontoonTag;
   const last = route.path.at(-1);
   // Keep pursuing moving goals, but stagger retries for disconnected areas.
+  // Return "moving", not "unreachable": combat cancels an Attack on
+  // unreachable (#473 / #467), and this soft wait is only "try again on the
+  // replan tick", not a proven no-route (#905).
   if (
     goal.kind === "area" &&
     !last &&
     route.pathGoal === key &&
     (state.tick + entity.id) % REPLAN_TICKS !== 0
   )
-    return "unreachable";
+    return "moving";
 
   if (
     route.pathGoal !== key ||
