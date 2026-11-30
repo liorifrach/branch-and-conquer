@@ -21,6 +21,7 @@ import { toggleAttackMove } from "../input/attack-move";
 import { togglePatrol } from "../input/patrol";
 import { toggleLineDeploy } from "../input/line-deploy";
 import { holdSelected } from "../input/selection";
+import { fallBackSelected } from "../input/fall-back";
 import {
   activeProducer,
   produceUnit,
@@ -150,6 +151,7 @@ export function bindControls(battle: BattleScene): void {
     holdSelected();
   });
   $("deploy-line").addEventListener("click", toggleLineDeploy);
+  $("fall-back").addEventListener("click", fallBackSelected);
   $("place-mine").addEventListener("click", () => {
     const [sentinelId] = view.selected;
     if (
