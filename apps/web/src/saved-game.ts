@@ -109,9 +109,13 @@ export function savedRulesMatch(saved: string, current: string): boolean {
 
 /** Whether a match in this state can be saved at all. */
 export function canSave(state: GameState, practice: boolean): boolean {
-  // A laboratory fight is rerun from its setup, not saved (#629).
+  // A laboratory fight is rerun from its setup, not saved (#629), and a
+  // Sandbox is practice only (#725).
   return (
-    !practice && state.outcome === "playing" && state.mode !== "laboratory"
+    !practice &&
+    state.outcome === "playing" &&
+    state.mode !== "laboratory" &&
+    state.mode !== "sandbox"
   );
 }
 
