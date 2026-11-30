@@ -287,7 +287,7 @@ test("deployment readiness is checked before verification and upload", async (t)
   ]);
 });
 
-test("a live pending gallery does not need deployment control-plane access", async (t) => {
+test("a live pending gallery skips the deployment readiness preflight", async (t) => {
   const f = fixture(t),
     capture = f.io.capture;
   f.io.capture = async () => {
