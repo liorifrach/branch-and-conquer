@@ -4,6 +4,7 @@ import {
   step,
   submitCommand,
   type DamageObserver,
+  sandboxOpponentActive,
 } from "@bac/simulation";
 import {
   LaboratoryPolicy,
@@ -108,11 +109,16 @@ export class MatchLoop {
                 (side) => () =>
                   this.laboratoryPolicy.commands(view.state, side as PlayerId),
               )
-            : view.state.mode === "survival"
-              ? [() => this.survivalOpponent.commands(view.state, 1)]
-              : view.state.mode === "naval"
-                ? [() => this.navalOpponent.commands(view.state, 1)]
-                : [() => this.opponent.commands(view.state, 1)];
+            : view.state.mode === "sandbox"
+              ? // Sandbox (#725): red plans only when its opponent is Active.
+                sandboxOpponentActive(view.state)
+                ? [() => this.opponent.commands(view.state, 1)]
+                : []
+              : view.state.mode === "survival"
+                ? [() => this.survivalOpponent.commands(view.state, 1)]
+                : view.state.mode === "naval"
+                  ? [() => this.navalOpponent.commands(view.state, 1)]
+                  : [() => this.opponent.commands(view.state, 1)];
       for (const decide of deciders)
         for (const command of decide()) {
           if (submitCommand(view.state, command).ok) {
