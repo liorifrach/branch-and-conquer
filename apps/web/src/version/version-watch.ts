@@ -31,7 +31,8 @@ interface Dependencies {
   current: string;
   /** The live revision, or null when it can't be read. Must not throw. */
   fetchRevision: () => Promise<string | null>;
-  onNewVersion: (revision: string) => void;
+  /** The revision to announce (`pending`) changed. */
+  onChange: () => void;
   now?: () => number;
 }
 
@@ -86,15 +87,18 @@ export class VersionWatch {
       this.inFlight = false;
     }
     const current = this.dependencies.current.toLowerCase();
-    if (
-      !live ||
-      live === current ||
-      live === this.announced ||
-      live === this.dismissed
-    )
+    if (!live) return;
+    if (live === current) {
+      // The site went back to this tab's build (a rollback): nothing newer
+      // is live any more, so stop announcing one.
+      if (this.announced === null) return;
+      this.announced = null;
+      this.dependencies.onChange();
       return;
+    }
+    if (live === this.announced || live === this.dismissed) return;
     this.announced = live;
-    this.dependencies.onNewVersion(live);
+    this.dependencies.onChange();
   }
 
   /** Hides the notice until a revision other than this one appears. */

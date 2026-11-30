@@ -14,11 +14,12 @@ const NEWEST = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 function fixture(live: () => Promise<string | null>, current = CURRENT) {
   let now = 1_000_000;
   const fetchRevision = vi.fn(live);
-  const announced: string[] = [];
-  const watch = new VersionWatch({
+  /** What `pending` became at each change. */
+  const announced: (string | null)[] = [];
+  const watch: VersionWatch = new VersionWatch({
     current,
     fetchRevision,
-    onNewVersion: (revision) => announced.push(revision),
+    onChange: () => announced.push(watch.pending),
     now: () => now,
   });
   return {
@@ -139,4 +140,37 @@ test("fetchLiveRevision asks past the cache and turns every failure into null", 
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+test("a dismissed revision stays dismissed even after another one was announced", async () => {
+  let live = NEWER;
+  const f = fixture(async () => live);
+  await f.watch.check();
+  f.watch.dismiss();
+  live = NEWEST;
+  await f.watch.check();
+  expect(f.watch.pending).toBe(NEWEST);
+  // The dismissed build comes back (for example the newest one was pulled).
+  live = NEWER;
+  await f.watch.check();
+  expect(f.announced).toEqual([NEWER, NEWEST]);
+  expect(f.watch.pending).toBe(NEWEST);
+});
+
+test("a rollback to this tab's own build withdraws the notice", async () => {
+  let live = NEWER;
+  const f = fixture(async () => live);
+  await f.watch.check();
+  expect(f.watch.pending).toBe(NEWER);
+
+  live = CURRENT; // The site went back to the build this tab runs.
+  await f.watch.check();
+  expect(f.watch.pending).toBeNull();
+  expect(f.announced).toEqual([NEWER, null]);
+  await f.watch.check(); // No repeated change while nothing is pending.
+  expect(f.announced).toEqual([NEWER, null]);
+
+  live = NEWER; // The same newer build is deployed again.
+  await f.watch.check();
+  expect(f.watch.pending).toBe(NEWER);
 });
