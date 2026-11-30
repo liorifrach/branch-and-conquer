@@ -10,6 +10,7 @@ import { event } from "../events";
 import { findPathTo, walkable } from "../pathfinding";
 import { move, occupiedTiles } from "./movement";
 import { carriedCreditValue } from "./harvesting";
+import { claimedUnloadTiles, tileIndex } from "./harvester-slots";
 
 type HarvestOrder = Extract<Order, { type: "harvest" | "return-cargo" }>;
 type Depot = Entity & { kind: "headquarters" | "refinery" | "port" };
@@ -25,6 +26,9 @@ function canDeliver(point: Point, depot: Depot): boolean {
 /**
  * Search once for the closest unloading tile by path distance. Equal paths
  * follow the navigation neighbor order. If depots share a tile, lowest ID wins.
+ * Friendly Harvester stands and committed delivery destinations are avoided so
+ * several units do not park on one apron tile (#908); when every free goal is
+ * unreachable the search falls back to any unload tile so delivery continues.
  */
 function planDelivery(
   state: GameState,
@@ -51,21 +55,19 @@ function planDelivery(
           goals.set(index, depot);
       }
   }
-  const indexOf = (point: Point) =>
-    Math.floor(point.y / TILE) * width + Math.floor(point.x / TILE);
+  const indexOf = (point: Point) => tileIndex(state, point);
   const isGoal = (point: Point) => goals.has(indexOf(point));
-  const occupied =
+  const reserved = claimedUnloadTiles(state, entity);
+  const traffic =
     route.blockedTicks >= 20 ? occupiedTiles(state, entity) : new Set<number>();
-  const path =
-    occupied.size > 0
-      ? findPathTo(
-          state,
-          entity,
-          (point) => isGoal(point) && !occupied.has(indexOf(point)),
-          occupied,
-        )
-      : [];
-  route.path = path.length > 0 ? path : findPathTo(state, entity, isGoal);
+  const freeGoal = (point: Point) =>
+    isGoal(point) &&
+    !reserved.has(indexOf(point)) &&
+    !traffic.has(indexOf(point));
+  let path = findPathTo(state, entity, freeGoal, traffic);
+  if (!path.length) path = findPathTo(state, entity, isGoal, traffic);
+  if (!path.length) path = findPathTo(state, entity, isGoal);
+  route.path = path;
   route.blockedTicks = 0;
   const destination = route.path.at(-1);
   if (!destination) return;
