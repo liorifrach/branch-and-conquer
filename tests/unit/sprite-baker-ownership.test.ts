@@ -33,6 +33,8 @@ describe("sprite-baker PBR/legacy output ownership", () => {
       "anti-tank-drone",
       "drone",
       "gunboat",
+      "jet-ski",
+      "warship",
       "turret",
       "sniper-tower",
       "port",
