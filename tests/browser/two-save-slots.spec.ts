@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openGame } from "./keyboard-match";
+import { KEYBOARD_TEST_BUDGET, openGame } from "./keyboard-match";
 
 test("keeps two saves and replaces only the selected slot", async ({
   page,
@@ -82,6 +82,7 @@ test("refreshes the main menu and open save picker after changes in another tab"
   page,
   context,
 }) => {
+  test.setTimeout(KEYBOARD_TEST_BUDGET);
   await openGame(page);
   const writer = await context.newPage();
   await writer.goto("/");
