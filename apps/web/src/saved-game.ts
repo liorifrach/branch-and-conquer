@@ -27,6 +27,14 @@ import { commandShapeOk } from "./saved-command-shape";
 export const SAVE_KEY = "bac-saved-game";
 /** Bumped when the envelope or the meaning of its fields changes. */
 export const SAVE_FORMAT = 1;
+/**
+ * Deterministic simulation-behavior compatibility revision for saved matches
+ * and recovery checkpoints (#850). Bump only when an intentional behavior change
+ * makes continuing older saves diverge without changing `SAVE_FORMAT` or
+ * `rulesFingerprint()` content data; keep UI fixes, compatible bug fixes, and
+ * narrow explicit migrations (`savedRulesMatch`, `restore`) compatible.
+ */
+export const SAVE_BEHAVIOR_VERSION = 1;
 /** Longest accepted slot text, in characters (browser quotas are about 5M). */
 export const MAX_SAVE_CHARS = 3_000_000;
 /**
@@ -49,6 +57,8 @@ export type SaveStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 export interface SavedGame {
   format: typeof SAVE_FORMAT;
+  /** Engine behavior revision the match was saved under; see `SAVE_BEHAVIOR_VERSION`. */
+  behaviorVersion: number;
   /** Which rules the snapshot was made under; see `rulesFingerprint`. */
   rules: string;
   battlefield: BattlefieldId;
@@ -84,9 +94,9 @@ let fingerprint: string | undefined;
 /**
  * Identifies the game data a snapshot's outcome depends on: unit and
  * building definitions, the damage table and every battlefield layout, plus
- * the save format. A save survives a release that changes none of them and
- * is refused once balance or maps change. A code-only fix that changes
- * behaviour without touching this data does not invalidate old saves.
+ * the save format. A save survives a release that changes none of them when
+ * `behaviorVersion` also matches `SAVE_BEHAVIOR_VERSION`, and is refused once
+ * balance, maps, or behavior-incompatible engine rules change.
  */
 export function rulesFingerprint(): string {
   fingerprint ??= fnv1a(
@@ -103,6 +113,18 @@ export function rulesFingerprint(): string {
     }),
   );
   return fingerprint;
+}
+
+/**
+ * Checks whether a saved envelope's simulation behavior revision matches `current`
+ * (#850). Unversioned (pre-#850) or prior/future revisions are refused with a
+ * version explanation instead of running under altered simulation rules.
+ */
+export function savedBehaviorMatches(
+  saved: number | undefined,
+  current: number = SAVE_BEHAVIOR_VERSION,
+): boolean {
+  return saved === current;
 }
 
 /**
@@ -146,6 +168,7 @@ export function saveGame(
   if (!parsedGroups.ok) return false;
   const saved: SavedGame = {
     format: SAVE_FORMAT,
+    behaviorVersion: SAVE_BEHAVIOR_VERSION,
     rules: rulesFingerprint(),
     battlefield: state.map.id ?? "verdant-divide",
     mode: state.mode ?? "skirmish",
@@ -399,7 +422,10 @@ function checkBounds(state: GameState): string | null {
  * one (so edited terrain is refused), that the match is still running, and
  * one trial step on a copy.
  */
-export function parseSavedGame(text: string | null): LoadResult {
+export function parseSavedGame(
+  text: string | null,
+  expectedBehaviorVersion: number = SAVE_BEHAVIOR_VERSION,
+): LoadResult {
   if (text === null) return fail("There is no saved game.");
   if (text.length > MAX_SAVE_CHARS) return fail("The saved game is too large.");
   let value: Partial<SavedGame> | null;
@@ -412,6 +438,7 @@ export function parseSavedGame(text: string | null): LoadResult {
     !value ||
     typeof value !== "object" ||
     value.format !== SAVE_FORMAT ||
+    (value.behaviorVersion !== undefined && !isInt(value.behaviorVersion, 0)) ||
     typeof value.rules !== "string" ||
     typeof value.snapshot !== "string" ||
     !isInt(value.tick) ||
@@ -427,6 +454,10 @@ export function parseSavedGame(text: string | null): LoadResult {
     return fail("The saved game is damaged.");
   if (!savedRulesMatch(value.rules, rulesFingerprint()))
     return fail("The saved game was made with different game rules.");
+  if (!savedBehaviorMatches(value.behaviorVersion, expectedBehaviorVersion))
+    return fail(
+      "The saved game was made with a different version of the game engine.",
+    );
   const envelope = value as SavedGame;
   let state: GameState;
   try {
@@ -470,6 +501,7 @@ export function parseSavedGame(text: string | null): LoadResult {
   }
   const saved: SavedGame = {
     format: envelope.format,
+    behaviorVersion: envelope.behaviorVersion ?? expectedBehaviorVersion,
     rules: envelope.rules,
     battlefield: envelope.battlefield,
     mode: envelope.mode,
