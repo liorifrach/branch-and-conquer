@@ -602,11 +602,12 @@ export function restore(snapshot: string): GameState {
         throw new Error("Invalid Flame Trooper burn in snapshot");
     }
     // Only an entity on the field, under its owner's curtain still in force,
-    // can carry an Iron Curtain (#810).
+    // can carry an Iron Curtain (#810): not a rider, nor one underground.
     if (
       Object.hasOwn(entity, "ironCurtain") &&
       (entity.ironCurtain !== true ||
         riders.has(entity) ||
+        entity.tunnel !== undefined ||
         !state.ironCurtains.some(
           (c) => c.owner === entity.owner && ironCurtainActive(state, c),
         ))
