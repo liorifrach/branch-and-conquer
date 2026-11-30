@@ -48,6 +48,15 @@ export {
 } from "./laboratory";
 export type { LaboratoryResult, LaboratorySide } from "./laboratory";
 export {
+  createSandbox,
+  isSandboxOpponentSetting,
+  SANDBOX_CREDITS,
+  SANDBOX_OPPONENT_SETTINGS,
+  sandboxOpponentActive,
+  sandboxOpponentSetting,
+} from "./sandbox";
+export type { SandboxOptions } from "./sandbox";
+export {
   canTarget,
   isAirborne,
   layerOf,

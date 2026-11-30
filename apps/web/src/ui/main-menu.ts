@@ -100,6 +100,8 @@ export function mainMenu(): string {
               <div class="setup-label-row">
                 <span id="difficulty-group-label" class="setup-label">Difficulty</span>
                 <div class="setting-choices" role="group" aria-labelledby="difficulty-group-label">
+                  <button id="sandbox-start-off" type="button" class="difficulty-choice" data-sandbox-start="off" aria-pressed="false" hidden>Off</button>
+                  <button id="sandbox-start-passive" type="button" class="difficulty-choice" data-sandbox-start="passive" aria-pressed="false" hidden>Passive</button>
                   <button id="difficulty-normal" type="button" class="difficulty-choice" data-difficulty="normal" aria-pressed="true">Normal</button>
                   <button id="difficulty-hard" type="button" class="difficulty-choice" data-difficulty="hard" aria-pressed="false">Hard</button>
                 </div>
@@ -168,6 +170,9 @@ export function bindMainMenu(battle: BattleScene): void {
   const mapDialog = $<HTMLDialogElement>("map-select-dialog");
 
   const initialSeed = mapSeedFromUrl() ?? generateRandomMapSeed();
+  const sandboxStartButtons = document.querySelectorAll<HTMLButtonElement>(
+    "button[data-sandbox-start]",
+  );
   const setup = new GameSetupState(view.state.difficulty, initialSeed);
   activeSetup = setup;
   seedInput.value = String(setup.seed);
@@ -180,14 +185,31 @@ export function bindMainMenu(battle: BattleScene): void {
     syncMapPreviewCard(menu, setup);
 
     const diffActive = setup.difficultyApplies();
+    const sandbox = setup.mode === "sandbox";
     difficultySection.classList.toggle("difficulty-locked", !diffActive);
+    $("difficulty-group-label").textContent = sandbox
+      ? "Opponent"
+      : "Difficulty";
     for (const button of difficultyButtons) {
       button.disabled = !diffActive;
       button.setAttribute(
         "aria-pressed",
-        String(button.dataset.difficulty === setup.difficulty),
+        String(
+          sandbox
+            ? button.dataset.difficulty === setup.sandboxOpponent
+            : button.dataset.difficulty === setup.difficulty,
+        ),
       );
     }
+    for (const button of sandboxStartButtons) {
+      button.hidden = !sandbox;
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.sandboxStart === setup.sandboxOpponent),
+      );
+    }
+    $("skirmish-openings").hidden = !setup.openingApplies();
+    $("sight-section").hidden = !setup.sightApplies();
     difficultyHint.textContent = setup.difficultyDescription();
     renderSightChoice(battle);
     setupSummary.textContent = setup.summaryText();
@@ -248,6 +270,16 @@ export function bindMainMenu(battle: BattleScene): void {
       if (isDifficulty(choice)) {
         battle.setDifficulty(choice);
         setup.setDifficulty(view.state.difficulty);
+        if (setup.mode === "sandbox") setup.setSandboxOpponent(choice);
+        syncAll();
+      }
+    });
+  }
+  for (const button of sandboxStartButtons) {
+    button.addEventListener("click", () => {
+      const choice = button.dataset.sandboxStart;
+      if (choice === "off" || choice === "passive") {
+        setup.setSandboxOpponent(choice);
         syncAll();
       }
     });
@@ -259,6 +291,8 @@ export function bindMainMenu(battle: BattleScene): void {
     syncAll();
     modal.close();
     menu.hidden = true;
+    if (setup.mode === "sandbox")
+      battle.setSandboxOpponent(setup.sandboxOpponent);
     if (setup.battlefield === "random") {
       const seed = parseMapSeed(seedInput.value) ?? setup.seed;
       setup.setSeed(seed);

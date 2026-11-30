@@ -590,6 +590,9 @@
   padding: 10px 0 0;
   min-width: 0;
 }
+.skirmish-openings[hidden] {
+  display: none;
+}
 .skirmish-openings legend {
   color: #d5e3c4;
   font-family: var(--font-display);
@@ -747,6 +750,9 @@
   min-width: 0;
 }
 
+.setup-section[hidden] {
+  display: none;
+}
 .setup-section {
   display: flex;
   flex-direction: column;
