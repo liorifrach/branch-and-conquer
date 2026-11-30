@@ -25,6 +25,7 @@ import { availableCredits } from "../../packages/simulation/src/commands/availab
 import { advance } from "../../packages/testing/src/index";
 import {
   MAX_COMMAND_LEAD,
+  MAX_CONTROL_GROUP_MEMBERS,
   MAX_PENDING_COMMANDS,
   MAX_SAVE_CHARS,
   SAVE_FORMAT,
@@ -37,8 +38,10 @@ import {
   rulesFingerprint,
   savedRulesMatch,
   saveGame,
+  saveSlotStore,
   type SaveStore,
 } from "../../apps/web/src/saved-game";
+import { saveCheckpoint } from "../../apps/web/src/save-checkpoint";
 
 function memoryStore(initial?: string): SaveStore & { text: string | null } {
   const store = {
@@ -1181,6 +1184,108 @@ describe("saved recon drone orders (#370)", () => {
       });
       const result = parseSavedGame(text);
       expect(result.ok, name).toBe(false);
+    }
+  });
+});
+
+describe("saved control-group metadata (#852)", () => {
+  function memorySlots(): SaveStore {
+    const map = new Map<string, string>();
+    return {
+      getItem: (key) => map.get(key) ?? null,
+      setItem: (key, value) => {
+        map.set(key, value);
+      },
+      removeItem: (key) => {
+        map.delete(key);
+      },
+    };
+  }
+
+  it("persists control groups independently per save slot without altering GameState", () => {
+    const state = midMatch();
+    const blue = state.entities.filter((e) => e.owner === 0).map((e) => e.id);
+    const [hq, u1, u2] = blue as [number, number, number];
+    const sharedStorage = memorySlots();
+
+    expect(
+      saveGame(state, saveSlotStore(1, sharedStorage), 100, {
+        1: [u1, u1, u2],
+        2: [u1, hq],
+      }),
+    ).toBe(true);
+    expect(
+      saveGame(state, saveSlotStore(2, sharedStorage), 200, {
+        3: [hq],
+      }),
+    ).toBe(true);
+
+    const slot1 = loadSavedGame(saveSlotStore(1, sharedStorage));
+    const slot2 = loadSavedGame(saveSlotStore(2, sharedStorage));
+    if (!slot1.ok) throw new Error(slot1.reason);
+    if (!slot2.ok) throw new Error(slot2.reason);
+
+    expect(slot1.saved.controlGroups).toEqual({
+      1: [u1, u2],
+      2: [u1, hq],
+    });
+    expect(slot2.saved.controlGroups).toEqual({ 3: [hq] });
+    expect(hashState(slot1.state)).toBe(hashState(state));
+    expect(serialize(slot1.state)).toBe(serialize(state));
+
+    const checkpointStore = memorySlots();
+    const checkpoint = saveCheckpoint(state, false, checkpointStore, 300, {
+      4: [u2],
+    });
+    expect(checkpoint.ok).toBe(true);
+    const loadedCheckpoint = loadSavedGame(checkpointStore);
+    if (!loadedCheckpoint.ok) throw new Error(loadedCheckpoint.reason);
+    expect(loadedCheckpoint.saved.controlGroups).toEqual({ 4: [u2] });
+  });
+
+  it("keeps older saves without controlGroups loadable and omits empty metadata", () => {
+    const state = midMatch();
+    const store = memoryStore();
+    expect(saveGame(state, store, 100)).toBe(true);
+    const envelope = JSON.parse(store.text!) as Record<string, unknown>;
+    expect(envelope.controlGroups).toBeUndefined();
+    const loaded = loadSavedGame(store);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.saved.controlGroups).toBeUndefined();
+  });
+
+  it("filters non-positive integers inside slots and rejects malformed or oversized controlGroups", () => {
+    const state = midMatch();
+    const u1 = state.entities.find((e) => e.owner === 0)!.id;
+    const baseStore = memoryStore();
+    expect(saveGame(state, baseStore, 100)).toBe(true);
+    const withGroups = (value: unknown) => {
+      const envelope = JSON.parse(baseStore.text!) as Record<string, unknown>;
+      envelope.controlGroups = value;
+      return JSON.stringify(envelope);
+    };
+
+    // Valid slot envelope with bad numeric/non-int entries drops those entries safely.
+    const filtered = parseSavedGame(
+      withGroups({ 1: [u1, -1, 0, 1.5, "bad", 99999, u1] }),
+    );
+    if (!filtered.ok) throw new Error(filtered.reason);
+    expect(filtered.saved.controlGroups).toEqual({ 1: [u1, 99999] });
+
+    const limit = Math.max(MAX_CONTROL_GROUP_MEMBERS, state.entities.length);
+    const invalidPayloads: [string, unknown][] = [
+      ["string payload", "1"],
+      ["null payload", null],
+      ["array payload", [u1]],
+      ["slot key 0", { 0: [u1] }],
+      ["slot key 10", { 10: [u1] }],
+      ["non-numeric slot key", { extra: [u1] }],
+      ["non-array slot value", { 1: u1 }],
+      ["oversized slot array", { 1: Array(limit + 1).fill(u1) }],
+    ];
+    for (const [label, payload] of invalidPayloads) {
+      const result = parseSavedGame(withGroups(payload));
+      expect(result.ok, label).toBe(false);
     }
   });
 });
