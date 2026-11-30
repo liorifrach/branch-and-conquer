@@ -49,6 +49,7 @@ import { BUILD_SHORTCUTS } from "../input/action-shortcuts";
 import { $, escapeHtml } from "./dom";
 import { droneCounterNames } from "./drone-counters";
 import { crippledManualEntry, thiefManualEntry } from "./manual-rules";
+import { tacticalFlagsManualEntry } from "./tactical-flags-manual";
 import { countWord } from "./number-words";
 import { openPausingDialog } from "./settings-dialog";
 import { unitRosterHtml } from "./unit-roster";
@@ -170,6 +171,7 @@ export function helpDialog(): string {
       <dt>Middle drag / Alt + drag</dt><dd>Drag the battlefield to pan the camera; on a trackpad, hold Alt (Option on a Mac) and drag. It never selects or orders anything</dd>
       <dt>Click / drag minimap</dt><dd>Move the camera across the battlefield. While Attack move or Patrol is armed, a click sets its destination instead</dd>
       <dt>Double-click minimap</dt><dd>Move the camera there and zoom in to a close-up (never zooms out)</dd>
+      ${tacticalFlagsManualEntry()}
       <dt>Right click minimap</dt><dd>Order selected units (or set rally point) without moving the camera</dd>
       <dt>Mouse wheel / trackpad swipe</dt><dd>Scroll up or down to zoom gently around the center of the view. Scroll sideways to pan left or right.</dd>
       <dt>Trackpad pinch</dt><dd>Zoom gradually toward the mouse pointer</dd>
