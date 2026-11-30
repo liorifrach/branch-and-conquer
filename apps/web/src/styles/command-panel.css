@@ -63,6 +63,11 @@
     inset 0 1px 0 #ffffff14,
     0 2px 6px #00000059;
 }
+.selection-panel:has(#build-pontoon:not([hidden])) {
+  /* Keep the first action reachable when the selection card is at its
+     measured minimum height and the remaining actions scroll inside it. */
+  min-height: calc(var(--selection-card-min, 0px) + 56px);
+}
 .selection-panel > :not(.order-actions) {
   flex-shrink: 0;
 }
@@ -259,6 +264,9 @@
 }
 .order-actions:empty {
   margin: 0;
+}
+.order-actions:has(#build-pontoon:not([hidden])) {
+  min-height: 32px;
 }
 .order-actions button,
 #scattered-airstrike-actions button {
