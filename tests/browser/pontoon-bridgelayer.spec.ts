@@ -101,6 +101,23 @@ test("Pontoon Bridgelayer deploys, carries infantry, and collapses after damage 
   await page.keyboard.press("Escape");
   await expect(buildBtn).toHaveAttribute("aria-pressed", "false");
 
+  // Keep the native placement and crossing interactions, but start beside the
+  // canal instead of spending the browser budget on a long map traversal.
+  await page.evaluate(async () => {
+    const session = "/src/game/session.ts";
+    const { view }: { view: typeof View } = await import(
+      /* @vite-ignore */ session
+    );
+    const builder = view.state.entities.find(
+      (entity) => entity.owner === 0 && entity.kind === "pontoon-bridgelayer",
+    )!;
+    builder.x = 7500;
+    builder.y = 19500;
+    for (let y = 14; y <= 20; y++)
+      for (let x = 5; x <= 9; x++)
+        view.state.explored[0]![y * view.state.map.width + x] = 1;
+  });
+
   // The NW canal on Verdant Divide is two tiles wide. Move the engineer to
   // its near bank so the entire crossing is explored before placing it.
   await page.getByRole("button", { name: "Fit map" }).click();
@@ -157,9 +174,6 @@ test("Pontoon Bridgelayer deploys, carries infantry, and collapses after damage 
   await expect
     .poll(() => page.evaluate(() => window.__BAC__!.pontoonAim()?.plan.ok))
     .toBe(true);
-  await page.screenshot({
-    path: `test-results/pontoon-preview-${test.info().project.name}.png`,
-  });
   await page.mouse.click(site.x, site.y);
   await expect(buildBtn).toHaveAttribute("aria-pressed", "false");
   await expect
@@ -186,8 +200,17 @@ test("Pontoon Bridgelayer deploys, carries infantry, and collapses after damage 
       { timeout: 60000 },
     )
     .toBe("active");
-  await page.screenshot({
-    path: `test-results/pontoon-active-${test.info().project.name}.png`,
+
+  await page.evaluate(async () => {
+    const session = "/src/game/session.ts";
+    const { view }: { view: typeof View } = await import(
+      /* @vite-ignore */ session
+    );
+    const soldier = view.state.entities.find(
+      (entity) => entity.owner === 0 && entity.kind === "soldier",
+    )!;
+    soldier.x = 7500;
+    soldier.y = 19500;
   });
 
   // Deployment itself sends the engineer away from the one-tile entrance.
@@ -304,9 +327,6 @@ test("Pontoon Bridgelayer deploys, carries infantry, and collapses after damage 
       { timeout: 60000 },
     )
     .toBe(true);
-  await page.screenshot({
-    path: `test-results/pontoon-crossed-${test.info().project.name}.png`,
-  });
 
   // Return via the actual span, then collapse it while a soldier is on one
   // of its tiles. Read and damage in one browser task so no live tick moves
@@ -363,7 +383,4 @@ test("Pontoon Bridgelayer deploys, carries infantry, and collapses after damage 
     expect(
       collapsed.entities.find((entity) => entity.id === id)?.health,
     ).toBeLessThanOrEqual(0);
-  await page.screenshot({
-    path: `test-results/pontoon-collapsed-${test.info().project.name}.png`,
-  });
 });
