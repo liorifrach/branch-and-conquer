@@ -11,9 +11,10 @@
   }
   .selection-panel {
     margin-top: 8px;
-    padding: 10px;
+    padding: 0 10px 8px;
   }
   .selection-hero {
+    padding: 10px 0 4px;
     grid-template-columns: 84px minmax(0, 1fr);
     gap: 12px;
   }
@@ -29,7 +30,7 @@
     font-size: 23px;
   }
   .order-actions {
-    margin: 8px 0 0;
+    margin: 5px 0 0;
   }
   .order-actions button {
     padding: 7px 10px;
@@ -58,7 +59,7 @@
     margin-top: 10px;
   }
   .queue {
-    flex: 1 100 88px;
+    flex: 1 100 60px;
     min-height: 48px;
     margin-top: 6px;
   }
@@ -120,6 +121,9 @@
 }
 @media (max-height: 730px) {
   .selection-panel {
+    padding-top: 0;
+  }
+  .selection-hero {
     padding-top: 12px;
   }
   .selection-panel #selection-description {
@@ -168,9 +172,10 @@
   }
   .selection-panel {
     margin-top: 3px;
-    padding: 5px 6px;
+    padding: 0 6px 5px;
   }
   .selection-hero {
+    padding: 5px 0 3px;
     grid-template-columns: 56px minmax(0, 1fr);
     gap: 7px;
   }
@@ -197,7 +202,7 @@
     margin-top: 1px;
   }
   .order-actions {
-    margin: 3px 0 0;
+    margin: 1px 0 0;
     gap: 3px;
     max-height: 74px;
   }

@@ -115,3 +115,108 @@ for (const { width, height } of SIZES)
       expect(queueHeight, `${kind}: queue height`).toBeGreaterThanOrEqual(48);
     }
   });
+
+for (const { width, height } of [
+  { width: 1366, height: 768 },
+  { width: 1920, height: 1080 },
+])
+  test(`keeps .selection-hero pinned while scrolling and activating Dig trench at ${width}×${height} (#888)`, async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "desktop", "Sizes are set by the test");
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
+    await page.getByRole("button", { name: /^Start skirmish/ }).click();
+    await page.waitForFunction(
+      () =>
+        window.__BAC__!.viewDrawn() &&
+        window.__BAC__!.snapshot().state.tick > 2,
+    );
+
+    await select(page, "soldier");
+    const digTrench = page.locator("#dig-trench");
+    await expect(digTrench).toBeVisible();
+
+    // Reach Dig trench via focus scrolling, then scroll the card further and click it.
+    await digTrench.focus();
+    await digTrench.click();
+    await expect(digTrench).toHaveAttribute("aria-pressed", "true");
+
+    const minBefore = await page.evaluate(() =>
+      document
+        .querySelector<HTMLElement>(".selection-panel")!
+        .style.getPropertyValue("--selection-card-min"),
+    );
+
+    // Explicitly scroll both the selection card and its action grid to test pinning.
+    await page.evaluate(() => {
+      const card = document.querySelector<HTMLElement>(".selection-panel")!;
+      card.scrollTop = card.scrollHeight;
+      const dig = document.getElementById("dig-trench")!;
+      dig.scrollIntoView({ block: "nearest" });
+    });
+
+    await page.screenshot({
+      path: info.outputPath(`sentinel-dig-trench-${width}x${height}.png`),
+      animations: "disabled",
+    });
+
+    const check = await page.evaluate(() => {
+      const card = document.querySelector<HTMLElement>(".selection-panel")!;
+      const hero = card.querySelector<HTMLElement>(".selection-hero")!;
+      const dig = document.getElementById("dig-trench")!;
+      const sidebar = document.querySelector<HTMLElement>(".sidebar")!;
+      const style = getComputedStyle(card);
+      const box = card.getBoundingClientRect();
+      const inner = {
+        top: box.top + parseFloat(style.borderTopWidth),
+        bottom: box.bottom - parseFloat(style.borderBottomWidth),
+      };
+      const heroRect = hero.getBoundingClientRect();
+      const digRect = dig.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        digRect.left + digRect.width / 2,
+        digRect.top + digRect.height / 2,
+      );
+      const parts = Object.fromEntries(
+        [
+          ".portrait-wrap",
+          "#selection-title",
+          ".health-track",
+          "#selection-description",
+        ].map((selector) => {
+          const r = card.querySelector(selector)!.getBoundingClientRect();
+          return [selector, { top: r.top, bottom: r.bottom }];
+        }),
+      );
+      return {
+        inner,
+        heroTop: heroRect.top,
+        heroBottom: heroRect.bottom,
+        parts,
+        digTop: digRect.top,
+        digBottom: digRect.bottom,
+        digUnobscured: hit !== null && dig.contains(hit),
+        sidebarOverflow: sidebar.scrollHeight - sidebar.clientHeight,
+        minAfter: card.style.getPropertyValue("--selection-card-min"),
+      };
+    });
+
+    for (const [selector, part] of Object.entries(check.parts)) {
+      expect(part.top, `${selector} top`).toBeGreaterThanOrEqual(
+        check.inner.top - 0.5,
+      );
+      expect(part.bottom, `${selector} bottom`).toBeLessThanOrEqual(
+        check.inner.bottom + 0.5,
+      );
+    }
+    expect(check.heroTop).toBeGreaterThanOrEqual(check.inner.top - 0.5);
+    expect(check.heroTop).toBeLessThanOrEqual(check.inner.top + 0.5);
+    expect(check.digTop).toBeGreaterThanOrEqual(check.heroBottom - 0.5);
+    expect(check.digBottom).toBeLessThanOrEqual(check.inner.bottom + 0.5);
+    expect(check.digUnobscured).toBe(true);
+    expect(check.sidebarOverflow).toBeLessThanOrEqual(0);
+    expect(check.minAfter).toBe(minBefore);
+  });

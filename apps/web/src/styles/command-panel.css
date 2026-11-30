@@ -53,9 +53,10 @@
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+  scroll-padding-top: var(--selection-hero-clear, 0px);
   scrollbar-width: thin;
   margin-top: 6px;
-  padding: 8px;
+  padding: 0 8px 8px;
   border: 1px solid #4a5546;
   border-radius: 4px;
   background: linear-gradient(180deg, #232922 0%, #171b16 100%);
@@ -67,6 +68,11 @@
   flex-shrink: 0;
 }
 .selection-hero {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 0 4px;
+  background: linear-gradient(180deg, #232922 0%, #1f251e 100%);
   display: grid;
   grid-template-columns: 76px minmax(0, 1fr);
   gap: 10px;
@@ -227,7 +233,7 @@
   background: #5bc0eb;
 }
 .selection-damage {
-  margin-top: 4px;
+  margin-top: 1px;
 }
 .selection-classes {
   margin-top: 3px;
@@ -238,7 +244,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 5px;
-  margin: 7px 0 0;
+  margin: 4px 0 0;
   max-height: 152px;
   overflow-y: auto;
   scrollbar-width: thin;

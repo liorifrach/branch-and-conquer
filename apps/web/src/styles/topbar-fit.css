@@ -92,6 +92,9 @@
     flex: 0 0 auto;
     overflow: visible;
   }
+  .selection-hero {
+    position: static;
+  }
   .order-actions {
     flex: 0 0 auto;
   }
