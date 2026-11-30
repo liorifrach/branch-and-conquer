@@ -9,12 +9,7 @@ import {
   step,
   submitCommand,
 } from "@bac/simulation";
-import {
-  cargoCapacity,
-  DEFINITIONS,
-  isHarvester,
-  tileCenter,
-} from "@bac/content";
+import { cargoCapacity, isHarvester, tileCenter } from "@bac/content";
 import { TILE, type Entity, type GameState } from "@bac/shared";
 
 /** Baseline gathered credits over 4000 ticks on main before #908 (Blue only). */
@@ -53,7 +48,7 @@ function spawnNearHome(
 ): Entity[] {
   const deposit = homeDeposit(state);
   const [dx, dy] = [Math.floor(deposit.x / TILE), Math.floor(deposit.y / TILE)];
-  const spots = [
+  const spots: [number, number][] = [
     [dx - 3, dy],
     [dx - 3, dy - 1],
     [dx - 3, dy + 1],
