@@ -890,12 +890,22 @@
 .queue-item strong {
   grid-column: 3;
   grid-row: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
   font-weight: 600;
   color: #eef5e8;
+  z-index: 1;
+}
+.queue-item strong > span:first-child {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  z-index: 1;
+}
+.queue-quantity {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .queue-item > div {
   grid-column: 4;
@@ -954,6 +964,13 @@
   color: #6f7f68;
   font-style: italic;
 }
+/* A remembered value (#765) is muted so it does not read as live health. */
+.enemy-hq[data-status="last-seen"] .enemy-hq-row span:last-child {
+  color: #8ea081;
+}
+.enemy-hq[data-status="last-seen"] .enemy-hq-track > span {
+  opacity: 0.55;
+}
 .enemy-hq-track {
   margin-top: 4px;
   height: 3px;
@@ -976,10 +993,11 @@
 }
 .army-actions-row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr)) 28px;
   gap: 5px;
   flex-shrink: 0;
   margin: 4px 0 6px;
+  position: relative;
 }
 .army-button {
   width: 100%;
@@ -999,6 +1017,35 @@
   font-weight: 600;
   color: #d4e0c8;
   white-space: nowrap;
+}
+#quick-select-options > summary {
+  list-style: none;
+  justify-content: center;
+  cursor: pointer;
+}
+#quick-select-options > summary::-webkit-details-marker {
+  display: none;
+}
+#quick-select-options > summary::before {
+  content: "";
+  width: 0;
+  height: 0;
+  flex: 0 0 auto;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 5px solid currentColor;
+}
+#quick-select-options[open] > summary::before {
+  transform: rotate(90deg);
+}
+#quick-select-options > button {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  bottom: calc(100% + 4px);
+  width: max-content;
+  max-width: 100%;
+  box-shadow: 0 4px 12px #000a;
 }
 .army-button > span {
   color: var(--accent);
@@ -1026,7 +1073,8 @@
   object-fit: contain;
   filter: drop-shadow(0 3px 5px #000000cc);
 }
-.sidebar button:focus-visible {
+.sidebar button:focus-visible,
+.sidebar #quick-select-options > summary:focus-visible {
   outline: 3px solid #a9e7ef;
   outline-offset: 2px;
 }
