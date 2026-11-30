@@ -2,6 +2,7 @@ import { BATTLEFIELDS } from "@bac/content";
 import type { Difficulty, GameMode } from "@bac/shared";
 import type { BattleScene } from "../game/BattleScene";
 import { view } from "../game/session";
+import { exportControlGroups } from "../input/control-groups";
 import {
   browserSaveStore,
   canSave,
@@ -207,7 +208,7 @@ export function bindSavedGame(battle: BattleScene, toMenu: () => void): void {
     }
     $("continue-note").textContent = "";
     $("start-screen").hidden = true;
-    battle.loadSaved(result.state);
+    battle.loadSaved(result.state, result.saved.controlGroups);
     loaded = { slot, contents: contents! };
     if (picker.open) picker.close();
     disarmRestart();
@@ -216,7 +217,9 @@ export function bindSavedGame(battle: BattleScene, toMenu: () => void): void {
     view.started && view.paused && canSave(view.state, view.practice);
   const saveAndLeave = (slot: Slot) => {
     // The previous slot stays until the new one is stored.
-    if (saveGame(view.state, slotStore(slot))) {
+    if (
+      saveGame(view.state, slotStore(slot), Date.now(), exportControlGroups())
+    ) {
       toMenu();
       return;
     }
@@ -225,7 +228,13 @@ export function bindSavedGame(battle: BattleScene, toMenu: () => void): void {
   };
 
   const saveAndStay = (slot: Slot) => {
-    const result = saveCheckpoint(view.state, view.practice, slotStore(slot));
+    const result = saveCheckpoint(
+      view.state,
+      view.practice,
+      slotStore(slot),
+      Date.now(),
+      exportControlGroups(),
+    );
     if (result.ok) {
       checkpoint = { state: view.state, slot, contents: result.contents };
       view.message = `Saved to Slot ${slot} at ${formatMatchTime(result.tick)}.`;
