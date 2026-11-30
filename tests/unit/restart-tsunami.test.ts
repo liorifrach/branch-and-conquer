@@ -115,7 +115,7 @@ describe("playRestartTsunami", () => {
     expect(isRestartTsunamiPending()).toBe(true);
     expect(sound).toHaveBeenCalledWith("restart-tsunami");
     expect(clip.animate).toHaveBeenCalled();
-    const firstBand = pairs[0].querySelectorAll().item(0)!;
+    const firstBand = pairs[0]!.querySelectorAll().item(0)!;
     expect(firstBand.style.backgroundImage).toContain("restart-wave-4");
     vi.advanceTimersByTime(5100);
     expect(sound).toHaveBeenCalledWith("restart-blast");

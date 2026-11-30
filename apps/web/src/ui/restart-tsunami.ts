@@ -26,8 +26,7 @@ const FILL_CURVE = [
 const PAIR_WIDTH_PERCENT = 25;
 const PAIR_COUNT = 4;
 const MAX_VISIBLE_PERCENT = 100 + (PAIR_COUNT - 1) * PAIR_WIDTH_PERCENT;
-const WAVE_NUMS = [4, 3, 2, 1] as const;
-type WaveNum = (typeof WAVE_NUMS)[number];
+type WaveNum = 1 | 2 | 3 | 4;
 
 type TsunamiRun = {
   id: number;
@@ -272,6 +271,7 @@ function startPairWaveSync(runId: number, clipAnim: Animation): void {
     }
     pending.waveRaf = requestAnimationFrame(tick);
   };
+  if (!pending || pending.id !== runId) return;
   pending.waveRaf = requestAnimationFrame(tick);
   void clip.getBoundingClientRect();
 }
