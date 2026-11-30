@@ -5,7 +5,13 @@ import { stopFiringSounds } from "../../apps/web/src/soundscape/weapon-player";
 import { stopWorldCombatSounds } from "../../apps/web/src/soundscape/world-combat";
 import { audible } from "../../apps/web/src/audio";
 
-vi.mock("../../apps/web/src/audio", () => ({ audible: vi.fn(() => true) }));
+vi.mock("../../apps/web/src/audio", () => ({
+  audible: vi.fn(() => true),
+  registerSoundSamplePlayer: vi.fn(),
+}));
+vi.mock("../../apps/web/src/soundscape/register-samples", () => ({
+  registerCombatSamples: vi.fn(),
+}));
 vi.mock("../../apps/web/src/music", async (original) => ({
   ...(await original<typeof import("../../apps/web/src/music")>()),
   updateMusic: vi.fn(),
@@ -15,6 +21,10 @@ vi.mock("../../apps/web/src/soundscape/weapon-player", () => ({
 }));
 vi.mock("../../apps/web/src/soundscape/world-combat", () => ({
   stopWorldCombatSounds: vi.fn(),
+}));
+vi.mock("../../apps/web/src/soundscape/sample-bank", () => ({
+  ensureSamplesLoaded: vi.fn(),
+  stopSampleVoices: vi.fn(),
 }));
 afterEach(() => {
   vi.unstubAllGlobals();
