@@ -386,15 +386,25 @@ export function updateBridgelayer(state: GameState, entity: Entity): void {
                     : 0),
               }
             : undefined;
+        const spanDx = nearSpan.tileX - bank.tileX;
+        const spanDy = nearSpan.tileY - bank.tileY;
+        const lateral = [1, -1].map((side) => ({
+          tileX: bank.tileX - side * spanDy * 2,
+          tileY: bank.tileY + side * spanDx * 2,
+        }));
+        const back = {
+          tileX: bank.tileX - spanDx,
+          tileY: bank.tileY - spanDy,
+        };
         const retreat =
-          sideStep && isLegalBank(state, sideStep.tileX, sideStep.tileY)
-            ? sideStep
-            : {
-                tileX: bank.tileX + bank.tileX - nearSpan.tileX,
-                tileY: bank.tileY + bank.tileY - nearSpan.tileY,
-              };
-        const back = tileCenter(retreat.tileX, retreat.tileY);
-        setOrder(entity, { type: "move", destination: back });
+          [sideStep, ...lateral, back].find(
+            (candidate) =>
+              candidate && isLegalBank(state, candidate.tileX, candidate.tileY),
+          ) ?? back;
+        setOrder(entity, {
+          type: "move",
+          destination: tileCenter(retreat.tileX, retreat.tileY),
+        });
       }
       return;
     }
