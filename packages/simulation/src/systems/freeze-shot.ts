@@ -29,6 +29,10 @@ function canFreeze(state: GameState, owner: PlayerId, target: Entity): boolean {
     DEFINITIONS[target.kind].category === "unit" &&
     !target.tunnel &&
     !isAirborne(target) &&
+    // The Iron Curtain keeps a unit moving and fighting (#810), so it also
+    // blocks the freeze, including a shot already in flight when the
+    // curtain lands (#865), like flame burn and capture already do.
+    !target.ironCurtain &&
     (target.freezeImmuneUntil ?? 0) <= state.tick &&
     (target.pinImmuneUntil ?? 0) <= state.tick &&
     canObserve(state, owner, target)
@@ -66,6 +70,9 @@ export function freezeShotCheck(
     !canObserve(state, owner, target)
   )
     return { ok: false, reason: "Select a visible enemy ground unit." };
+  // Curtains are public (#810), so this precise reason reveals nothing.
+  if (target.ironCurtain)
+    return { ok: false, reason: "The Iron Curtain protects it." };
   if (!canFreeze(state, owner, target) || isPinned(state, target))
     return {
       ok: false,
