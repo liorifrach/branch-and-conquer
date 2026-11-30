@@ -113,6 +113,17 @@ export function mountLayout(root: HTMLElement): void {
                 Restart Lava
               </button>
             </div>
+            <div class="pause-tsunami-followup" aria-live="polite">
+              <button
+                id="restart-tsunami"
+                class="pause-card pause-restart-tsunami"
+                type="button"
+                hidden
+                title="Cinematic restart · about 6 seconds (skirmish, armed only)"
+              >
+                Restart Tsunami
+              </button>
+            </div>
           </div>
           <button id="pause-save" class="pause-card" type="button" title="Save this match and return to the main menu">Save and leave</button>
           <button id="pause-checkpoint" class="pause-card" type="button" title="Save this match to a slot and stay in it">Save</button>
@@ -140,7 +151,7 @@ export function mountLayout(root: HTMLElement): void {
         ${damageStat()}
         ${classesStat()}
         <p id="selection-ability" class="selection-ability" hidden></p>
-        <div class="order-actions"><button id="attack-move"${keyShortcuts("E")}>Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="stop"${keyShortcuts("X")}>Stop <kbd>X</kbd></button><button id="hold-position" aria-pressed="false"${keyShortcuts("Shift+X")} title="Hold position (Shift+X): stay anchored and fire only at enemies in range."><span>⚓ Hold</span> <kbd>⇧X</kbd></button><button id="deploy-line" aria-pressed="false"${keyShortcuts("L")} title="Deploy Line (L) or Right-Drag: spread selected units along a line."><span>⋯ Deploy Line</span> <kbd>L</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="fill-trench" aria-pressed="false" hidden>Fill trench</button>${buildingSelectionButtons()}${stormButton()}${returnCargoButton()}${rearmButton()}${unloadButton()}${clearObstacleButton()}${unitUpgradeButtons()}${sellButton()}${ambushButtons()}<button id="freeze-shot" aria-pressed="false" hidden>Freeze Shot</button></div><p id="ambush-status" class="ambush-status" role="status" hidden></p>
+        <div class="order-actions"><div class="primary-unit-orders"><button id="attack-move"${keyShortcuts("E")}>Attack move <kbd>E</kbd></button><button id="patrol" aria-pressed="false">Patrol</button><button id="fall-back" type="button" disabled>Fall back</button></div><button id="stop"${keyShortcuts("X")}>Stop <kbd>X</kbd></button><button id="hold-position" aria-pressed="false"${keyShortcuts("Shift+X")} title="Hold position (Shift+X): stay anchored and fire only at enemies in range."><span>⚓ Hold</span> <kbd>⇧X</kbd></button><button id="deploy-line" aria-pressed="false"${keyShortcuts("L")} title="Deploy Line (L) or Right-Drag: spread selected units along a line."><span>⋯ Deploy Line</span> <kbd>L</kbd></button><button id="place-mine" hidden><span>Place mine</span><span>◆ ${MINE_COST}</span></button>${camouflageButton()}<button id="dig-trench" aria-pressed="false" hidden><span>Dig trench</span><span>◆ ${TRENCH_COST}</span></button><button id="fill-trench" aria-pressed="false" hidden>Fill trench</button>${buildingSelectionButtons()}${stormButton()}${returnCargoButton()}${rearmButton()}${unloadButton()}${clearObstacleButton()}${unitUpgradeButtons()}${sellButton()}${ambushButtons()}<button id="freeze-shot" aria-pressed="false" hidden>Freeze Shot</button></div><p id="ambush-status" class="ambush-status" role="status" hidden></p>
       </section>
       <section class="production-panel">
         <div class="section-heading"><h2 id="production-title">Base production</h2><div class="production-heading-actions">${tunnelMarkup()}<div class="batch-toggle" role="group" aria-label="Production batch size"><button id="batch-1" type="button" class="batch-choice active" aria-pressed="true" title="Queue 1 unit per click">×1</button><button id="batch-5" type="button" class="batch-choice" aria-pressed="false" title="Queue up to 5 units per click (or Shift+click anytime)">×5</button></div></div></div>
@@ -186,6 +197,29 @@ export function mountLayout(root: HTMLElement): void {
   <div id="restart-lava-layer" class="restart-lava-layer restart-lava--hidden" aria-hidden="true">
     <div id="restart-lava-spread" class="restart-lava-spread"></div>
     <div id="restart-lava-wash" class="restart-lava-wash"></div>
+  </div>
+  <div id="restart-tsunami-layer" class="restart-tsunami-layer restart-tsunami--hidden" aria-hidden="true">
+    <div id="restart-tsunami-clip" class="restart-tsunami-clip">
+      <div id="restart-tsunami-stage" class="restart-tsunami-stage" aria-hidden="true">
+        <div class="restart-tsunami-pair" data-cols="1-2">
+          <div class="restart-tsunami-pair-face restart-tsunami-pair-face--a"></div>
+          <div class="restart-tsunami-pair-face restart-tsunami-pair-face--b"></div>
+        </div>
+        <div class="restart-tsunami-pair" data-cols="3-4">
+          <div class="restart-tsunami-pair-face restart-tsunami-pair-face--a"></div>
+          <div class="restart-tsunami-pair-face restart-tsunami-pair-face--b"></div>
+        </div>
+        <div class="restart-tsunami-pair" data-cols="5-6">
+          <div class="restart-tsunami-pair-face restart-tsunami-pair-face--a"></div>
+          <div class="restart-tsunami-pair-face restart-tsunami-pair-face--b"></div>
+        </div>
+        <div class="restart-tsunami-pair" data-cols="7-8">
+          <div class="restart-tsunami-pair-face restart-tsunami-pair-face--a"></div>
+          <div class="restart-tsunami-pair-face restart-tsunami-pair-face--b"></div>
+        </div>
+      </div>
+    </div>
+    <div id="restart-tsunami-wash" class="restart-tsunami-wash"></div>
   </div>
 `;
 }
