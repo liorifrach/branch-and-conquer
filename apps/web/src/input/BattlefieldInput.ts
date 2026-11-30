@@ -62,6 +62,7 @@ import { applyWheel } from "../camera/wheel-zoom";
 import {
   goToHeadquarters,
   jumpToGroup,
+  jumpToLatestAlert,
   returnToPreviousView,
 } from "./view-return";
 import {
@@ -574,6 +575,7 @@ export class BattlefieldInput {
    * The action is resolved from the selection before the press is consumed,
    * because C has two meanings and the guard accepts each press only once
    * (#453). Each calls the same function as its button, once per press.
+   * U centres on the latest alert, as clicking its feed line does (#641).
    */
   private actionShortcutKey(event: KeyboardEvent): void {
     const action = battlefieldShortcut(event, {
@@ -591,7 +593,8 @@ export class BattlefieldInput {
         stimSelected();
     } else if (action.type === "clear-obstacle") {
       if (view.state.outcome === "playing") toggleClearObstacle();
-    } else if (selectArmyShortcutAllowed(view)) {
+    } else if (action.type === "jump-to-alert") jumpToLatestAlert(this.camera);
+    else if (selectArmyShortcutAllowed(view)) {
       if (action.type === "select-idle-combat") selectIdleCombatUnits();
       else selectArmy();
     }

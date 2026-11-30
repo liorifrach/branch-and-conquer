@@ -121,6 +121,7 @@ Harvesters collect crystals and deliver them automatically. Use the command pane
 | Double-click the minimap               | Move the camera there and zoom in to a close-up    |
 | E or Patrol, then click the minimap    | Attack-move or patrol to that point                |
 | H / Escape                             | Select and focus headquarters / clear selection    |
+| U                                      | Centre on the latest attack or loss (last 30 s)    |
 | B                                      | Return to the view left by H or Headquarters       |
 | Space                                  | Pause; restart is available in the pause panel     |
 

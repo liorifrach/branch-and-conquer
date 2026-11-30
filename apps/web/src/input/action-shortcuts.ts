@@ -39,6 +39,9 @@ export const COMBAT_STIM_SHORTCUT = "K";
  */
 export const CLEAR_OBSTACLE_SHORTCUT = "C";
 
+/** Letter that centres the camera on the latest battlefield alert (#641). */
+export const ALERT_SHORTCUT = "U";
+
 export type ShortcutAction =
   | { type: "produce"; kind: UnitKind }
   | { type: "build"; kind: ConstructibleKind }
@@ -46,7 +49,8 @@ export type ShortcutAction =
   | { type: "select-idle-combat" }
   | { type: "camouflage" }
   | { type: "combat-stim" }
-  | { type: "clear-obstacle" };
+  | { type: "clear-obstacle" }
+  | { type: "jump-to-alert" };
 
 const ACTIONS = new Map<string, ShortcutAction>([
   ...Object.entries(PRODUCTION_SHORTCUTS).map(
@@ -64,6 +68,7 @@ const ACTIONS = new Map<string, ShortcutAction>([
   [`Key${SELECT_ARMY_SHORTCUT}`, { type: "select-army" }],
   [`Key${CAMOUFLAGE_SHORTCUT}`, { type: "camouflage" }],
   [`Key${COMBAT_STIM_SHORTCUT}`, { type: "combat-stim" }],
+  [`Key${ALERT_SHORTCUT}`, { type: "jump-to-alert" }],
 ]);
 
 /** Where typing belongs to the page rather than to battlefield shortcuts. */
