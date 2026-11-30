@@ -112,7 +112,7 @@ export class TacticalMarkerControls {
 
     this.list.replaceChildren();
 
-    tacticalMarkers.markers.forEach((marker, index) => {
+    for (const marker of tacticalMarkers.markers) {
       const item = document.createElement("div");
       item.className = "tactical-marker-item";
       item.setAttribute("role", "listitem");
@@ -121,19 +121,22 @@ export class TacticalMarkerControls {
       label.type = "button";
       label.dataset.jumpMarkerId = String(marker.id);
       label.className = "tactical-marker-jump";
-      label.textContent = `Flag ${index + 1}`;
+      label.textContent = `Flag ${marker.slot}`;
       label.title = "Jump to this flag";
 
       const remove = document.createElement("button");
       remove.type = "button";
       remove.dataset.markerId = String(marker.id);
-      remove.setAttribute("aria-label", `Remove tactical marker ${index + 1}`);
-      remove.title = `Remove flag ${index + 1}`;
+      remove.setAttribute(
+        "aria-label",
+        `Remove tactical marker ${marker.slot}`,
+      );
+      remove.title = `Remove flag ${marker.slot}`;
       remove.textContent = "×";
       remove.disabled = !enabled;
 
       item.append(label, remove);
       this.list.append(item);
-    });
+    }
   }
 }
