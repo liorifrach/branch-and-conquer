@@ -14,6 +14,7 @@ import {
   loadSavedGame,
   parseSavedGame,
   rulesFingerprint,
+  SAVE_BEHAVIOR_VERSION,
   SAVE_FORMAT,
   saveGame,
   type SavedGame,
@@ -23,6 +24,7 @@ import {
 function envelope(state: GameState): string {
   const saved: SavedGame = {
     format: SAVE_FORMAT,
+    behaviorVersion: SAVE_BEHAVIOR_VERSION,
     rules: rulesFingerprint(),
     battlefield: "verdant-divide",
     mode: "skirmish",
