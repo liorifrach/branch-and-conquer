@@ -4,7 +4,7 @@ import { KEYBOARD_TEST_BUDGET, openGame } from "./keyboard-match";
 
 test("selected Sniper Tower priority is editable and remembered", async ({
   page,
-}) => {
+}, info) => {
   test.setTimeout(KEYBOARD_TEST_BUDGET);
   const errors = await openGame(page);
   const control = page.locator("#sniper-priority-control");
@@ -48,6 +48,7 @@ test("selected Sniper Tower priority is editable and remembered", async ({
     )
     .toBe("heavy");
   await expect(select).toHaveValue("heavy");
+  await page.screenshot({ path: info.outputPath("sniper-priority-heavy.png") });
   await page.getByRole("button", { name: /^Pause/ }).click();
   await expect(select).toBeDisabled();
   await expect(select).toHaveValue("heavy");

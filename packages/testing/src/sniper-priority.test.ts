@@ -25,18 +25,33 @@ function fixture(owner: 0 | 1 = 0) {
 describe("Sniper Tower target priority", () => {
   test("nearest by default, then prefer matching armor among eligible targets", () => {
     const { state, tower, near, far } = fixture();
-    expect(nearestEnemy(state, tower, DEFINITIONS[tower.kind].range)?.id).toBe(
-      near.id,
-    );
     expect(
-      nearestEnemy(state, tower, DEFINITIONS[tower.kind].range, "heavy")?.id,
+      nearestEnemy(state, tower, DEFINITIONS["sniper-tower"].weapon!.range)?.id,
+    ).toBe(near.id);
+    expect(
+      nearestEnemy(
+        state,
+        tower,
+        DEFINITIONS["sniper-tower"].weapon!.range,
+        "heavy",
+      )?.id,
     ).toBe(far.id);
     expect(
-      nearestEnemy(state, tower, DEFINITIONS[tower.kind].range, "light")?.id,
+      nearestEnemy(
+        state,
+        tower,
+        DEFINITIONS["sniper-tower"].weapon!.range,
+        "light",
+      )?.id,
     ).toBe(near.id);
     far.x += 20000;
     expect(
-      nearestEnemy(state, tower, DEFINITIONS[tower.kind].range, "heavy")?.id,
+      nearestEnemy(
+        state,
+        tower,
+        DEFINITIONS["sniper-tower"].weapon!.range,
+        "heavy",
+      )?.id,
     ).toBe(near.id);
   });
 
@@ -70,10 +85,18 @@ describe("Sniper Tower target priority", () => {
     const { state, tower, near, far } = fixture(1);
     const tile = 20 * state.map.width + 19;
     state.explored[tower.owner][tile] = 0;
-    const range = DEFINITIONS[tower.kind].range;
+    const range = DEFINITIONS["sniper-tower"].weapon!.range;
     expect(nearestEnemy(state, tower, range, "heavy")?.id).toBe(near.id);
     state.explored[tower.owner][tile] = 1;
     expect(nearestEnemy(state, tower, range, "heavy")?.id).toBe(far.id);
+  });
+
+  test("a smoke-screened preferred target cannot displace the visible fallback", () => {
+    const { state, tower, near, far } = fixture();
+    const range = DEFINITIONS["sniper-tower"].weapon!.range;
+    expect(nearestEnemy(state, tower, range, "heavy")?.id).toBe(far.id);
+    state.smokeScreens = [{ owner: 1, tileX: 21, tileY: 20, startTick: 0 }];
+    expect(nearestEnemy(state, tower, range, "heavy")?.id).toBe(near.id);
   });
 
   test("a legacy snapshot with no priority continues with nearest targeting", () => {

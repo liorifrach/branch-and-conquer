@@ -87,7 +87,7 @@ describe("building placement", () => {
     s.map.deposits.push({ id: 99, ...tileCenter(13, 35), amount: 5000 });
     spawnEntity(s, "soldier", 0, tileCenter(13, 39));
     const cases: [number, number, string][] = [
-      [17, 37, "Too far from your headquarters."],
+      [17, 37, "Build on your territory, connected to your headquarters."],
       [14, 37, "Terrain blocks construction there."],
       [10, 37, "Keep the headquarters exits clear."],
       [13, 35, "Crystals are in the way."],
@@ -112,7 +112,7 @@ describe("building placement", () => {
     // Red cannot build in range of the blue headquarters.
     expect(build(s, 13, 37, 1)).toEqual({
       ok: false,
-      reason: "Too far from your headquarters.",
+      reason: "Build on your territory, connected to your headquarters.",
     });
     expect(s.commands).toEqual([]);
   });
@@ -266,9 +266,9 @@ describe("construction", () => {
     expect(enemy.health).toBe(10_000);
     advance(s, 2);
     expect(turret.construction).toBe(0);
-    expect(enemy.health).toBe(10_000 - TURRET.damage);
-    advance(s, TURRET.cooldown);
-    expect(enemy.health).toBe(10_000 - 2 * TURRET.damage);
+    expect(enemy.health).toBe(10_000 - TURRET.weapon!.damage);
+    advance(s, TURRET.weapon!.cooldown);
+    expect(enemy.health).toBe(10_000 - 2 * TURRET.weapon!.damage);
     expect({ x: turret.x, y: turret.y }).toEqual(position);
     expect(
       s.events.some((e) => e.type === "shot" && e.entityId === turret.id),
@@ -359,7 +359,7 @@ describe("buildings in the world", () => {
     expect(findPath(s, from, to)).toHaveLength(2);
   });
 
-  it("clears planned routes that cross a new building", () => {
+  it("clears a valid restored route that crosses a new building", () => {
     const s = emptyGame();
     const unit = spawnEntity(s, "soldier", 0, tileCenter(14, 33));
     submitCommand(s, {
@@ -370,12 +370,29 @@ describe("buildings in the world", () => {
       destination: tileCenter(14, 39),
     });
     step(s);
-    expect(unit.path.some((p) => Math.floor(p.y / TILE) === 37)).toBe(true);
-    build(s, 14, 37);
-    step(s);
-    advance(s, 400);
+    // One straight line down column 14 (#288): it crosses row 37 between
+    // waypoints, without a waypoint there.
+    expect(unit.movement!.path).toHaveLength(1);
+    expect(unit.y).toBeLessThan(37 * TILE);
+    expect(unit.movement!.path[0]!.y).toBeGreaterThan(38 * TILE);
+    const restored = restore(serialize(s));
+    const restoredUnit = restored.entities.find(
+      (entity) => entity.id === unit.id,
+    )!;
+    expect(restoredUnit.movement).toEqual(unit.movement);
+    for (const match of [s, restored]) {
+      expect(build(match, 14, 37).ok).toBe(true);
+      step(match);
+      // The line crosses the new footprint, so it is replanned on the same
+      // tick around the building, rather than walked into.
+      const moved = match.entities.find((entity) => entity.id === unit.id)!;
+      expect(moved.movement!.path.length).toBeGreaterThan(1);
+      advance(match, 400);
+      expect(turrets(match, 0)).toHaveLength(1);
+    }
     expect(Math.floor(unit.y / TILE)).toBe(39);
-    expect(turrets(s, 0)).toHaveLength(1);
+    expect(Math.floor(restoredUnit.y / TILE)).toBe(39);
+    expect(restored).toEqual(s);
   });
 
   it("is not a unit: no orders, no population, does not trigger mines", () => {
