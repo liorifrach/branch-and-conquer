@@ -156,9 +156,15 @@ test("Escape, Space, a press or focus elsewhere, a double-click and a resumed ma
   expect(await focusedTag(page)).toBe("BUTTON");
   await expectUnchanged(page, before);
 
-  // Moving keyboard focus away, with no pointer press, disarms.
+  // Tab stays armed within the restart cluster; leaving it for Save disarms.
   await restart(page).click();
   await expectArmed(page);
+  for (const control of [nuke(page), lava(page), tsunami(page)]) {
+    await page.keyboard.press("Tab");
+    await expect(control).toBeFocused();
+    await expectArmed(page);
+    await expectUnchanged(page, before);
+  }
   await page.keyboard.press("Tab");
   await expect(page.locator("#pause-save")).toBeFocused();
   await expectDisarmed(page);
