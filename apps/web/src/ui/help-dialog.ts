@@ -152,6 +152,7 @@ export function helpDialog(): string {
       <dt>Headquarters + ${BUILD_SHORTCUTS.port}</dt><dd>Start placing a Port; press again to cancel (same rules as its Build button)</dd>
       <dt>Production queue → Cancel</dt><dd>Each row groups orders of the same unit type. Cancel removes the newest order in that row and refunds the part of the price that is not built yet. A finished unit that is still waiting for a free exit refunds its full price, since you never received it.</dd>
       <dt>G</dt><dd>Select all combat units</dd>
+      <dt>N / Shift + N</dt><dd>Switch control to the next / previous single combat unit (keeps the camera steady when on-screen; centers only if off-screen)</dd>
       <dt>Right click ground</dt><dd>Move selected units</dd>
       <dt>Right drag / L (Deploy Line)</dt><dd>Spread selected units evenly along a line with live terrain-aware preview; combines with E (attack-move) and Shift (queue). Left-click or Escape cancels mid-drag.</dd>
       <dt>Shift + right click ground</dt><dd>Queue additional movement or attack-move waypoints</dd>

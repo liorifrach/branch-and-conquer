@@ -77,7 +77,10 @@ import {
   KeyPressGuard,
   battlefieldShortcut,
   selectArmyShortcutAllowed,
+  switchUnitShortcutAllowed,
 } from "./action-shortcuts";
+import { hasActiveTargeting } from "./targeting";
+import { UnitSwitcher, type SwitchDirection } from "./unit-switch";
 import { produceFromShortcut, resetProductionBatch } from "./production";
 import { cancelStorm, handleStormClick, targetingStorm } from "./storm";
 import { cancelSmoke, handleSmokeClick, targetingSmoke } from "./smoke";
@@ -182,6 +185,7 @@ export class BattlefieldInput {
    * must not start a group's double press over (#438).
    */
   private readonly groupPressGuard = new KeyPressGuard();
+  private readonly unitSwitcher = new UnitSwitcher();
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly camera: BattlefieldCamera,
@@ -447,6 +451,7 @@ export class BattlefieldInput {
       // restored" from "never cleared" (for example Escape, then recalling a
       // one-unit control group). Escape ends the gesture explicitly.
       this.lastUnitClick = null;
+      this.unitSwitcher.reset();
     });
     this.scene.input.keyboard!.on("keydown", (event: KeyboardEvent) =>
       this.controlGroupKey(event),
@@ -606,12 +611,12 @@ export class BattlefieldInput {
   /**
    * With the headquarters selected, R/T/C queue units and F/Q/Z start (or
    * cancel) building placement; with other selections C toggles a Bulldozer's
-   * Clear obstacle. G selects combat units, V camouflages selected Sentinels,
-   * and K boosts the selected squad.
-   * The action is resolved from the selection before the press is consumed,
-   * because C has two meanings and the guard accepts each press only once
-   * (#453). Each calls the same function as its button, once per press.
-   * U centres on the latest alert, as clicking its feed line does (#641).
+   * Clear obstacle. G / Shift+G select combat units, V camouflages selected
+   * Sentinels, K boosts the selected squad, U centres on the latest alert
+   * (#641), and N / Shift+N switches to the next / previous single combat
+   * unit (#468). The action is resolved from the selection before the press
+   * is consumed, because C has two meanings and the guard accepts each press
+   * only once (#453).
    */
   private actionShortcutKey(event: KeyboardEvent): void {
     const action = battlefieldShortcut(event, {
@@ -620,20 +625,81 @@ export class BattlefieldInput {
       clearingObstacle: targetingClearObstacle(),
     });
     if (!action || !this.keyGuard.acceptsPress(event)) return;
-    if (action.type === "produce")
-      produceFromShortcut(action.kind, event.shiftKey);
-    else if (action.type === "build") buildFromShortcut(action.kind);
-    else if (action.type === "camouflage") useCamouflage();
-    else if (action.type === "combat-stim") {
-      if (view.started && !view.paused && view.state.outcome === "playing")
-        stimSelected();
-    } else if (action.type === "clear-obstacle") {
-      if (view.state.outcome === "playing") toggleClearObstacle();
-    } else if (action.type === "jump-to-alert") jumpToLatestAlert(this.camera);
-    else if (selectArmyShortcutAllowed(view)) {
-      if (action.type === "select-idle-combat") selectIdleCombatUnits();
-      else selectArmy();
+    switch (action.type) {
+      case "produce":
+        produceFromShortcut(action.kind, event.shiftKey);
+        break;
+      case "build":
+        buildFromShortcut(action.kind);
+        break;
+      case "camouflage":
+        useCamouflage();
+        break;
+      case "combat-stim":
+        if (view.started && !view.paused && view.state.outcome === "playing")
+          stimSelected();
+        break;
+      case "clear-obstacle":
+        if (view.state.outcome === "playing") toggleClearObstacle();
+        break;
+      case "jump-to-alert":
+        jumpToLatestAlert(this.camera);
+        break;
+      case "select-army":
+        if (selectArmyShortcutAllowed(view)) selectArmy();
+        break;
+      case "select-idle-combat":
+        if (selectArmyShortcutAllowed(view)) selectIdleCombatUnits();
+        break;
+      case "switch-unit":
+        if (switchUnitShortcutAllowed(view) && !this.isClickTargetingActive()) {
+          this.switchSingleUnit(action.direction);
+        }
+        break;
     }
+  }
+  private isClickTargetingActive(): boolean {
+    return Boolean(
+      hasActiveTargeting() ||
+      tacticalMarkers.isPlacing ||
+      placingBuilding() ||
+      placingTunnel() ||
+      targetingAirstrike() ||
+      targetingStorm() ||
+      targetingSmoke() ||
+      targetingIronCurtain() ||
+      targetingDrone() ||
+      planningRecon() ||
+      targetingCategoryRally() !== undefined ||
+      targetingTrench() !== undefined ||
+      targetingClearObstacle() ||
+      targetingPontoon() ||
+      targetingLineDeploy() ||
+      draggingLineDeploy() ||
+      targetingAmbush() ||
+      targetingFreezeShot() ||
+      view.patrolMode ||
+      view.attackMode,
+    );
+  }
+  private switchSingleUnit(direction: SwitchDirection): void {
+    const area = this.camera.visibleArea();
+    const viewport = {
+      x: area.x / scale,
+      y: area.y / scale,
+      width: area.width / scale,
+      height: area.height / scale,
+    };
+    const next = this.unitSwitcher.switchUnit(
+      view.state,
+      view.selected,
+      viewport,
+      direction,
+    );
+    if (!next) return;
+    view.selected = [next.entity.id];
+    this.lastUnitClick = null;
+    if (!next.visible) this.camera.centerOnWorld(next.entity);
   }
   /** Shift+1–9 saves the selection as a group; 1–9 selects that group. */
   private controlGroupKey(event: KeyboardEvent): void {
@@ -680,6 +746,7 @@ export class BattlefieldInput {
     this.box = null;
     this.marker = null;
     this.lastUnitClick = null;
+    this.unitSwitcher.reset();
   }
   private twoFingersDown(): boolean {
     const { pointer1, pointer2 } = this.scene.input;
