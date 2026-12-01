@@ -21,6 +21,12 @@ export interface Settings {
   showControlHints: boolean;
   /** Whether skirmishes show the "Next steps" checklist (#607). */
   showNextSteps: boolean;
+  /** Whether the live Events feed appears over the battlefield (#939). */
+  showLiveEvents: boolean;
+  /** Whether the objective line under the title shows the detail sentence (#939). */
+  showDetailedObjectives: boolean;
+  /** Whether selection ability/damage/class copy stays expanded (#939). */
+  showExtendedUnitDetails: boolean;
   teamMarkers: boolean;
   /** Whether the game draws attack range rings (#181). */
   showAttackRangeRings: boolean;
@@ -63,10 +69,31 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   edgeScroll: true,
   gameSpeed: "normal",
   showControlHints: true,
-  showNextSteps: true,
+  showNextSteps: false,
+  showLiveEvents: false,
+  showDetailedObjectives: true,
+  showExtendedUnitDetails: false,
   teamMarkers: false,
   showAttackRangeRings: true,
   phoneMode: false,
+};
+
+/** HUD & interface fields restored by the Settings "Restore default HUD" action (#939). */
+export const HUD_INTERFACE_DEFAULTS: Readonly<
+  Pick<
+    Settings,
+    | "showControlHints"
+    | "showNextSteps"
+    | "showLiveEvents"
+    | "showDetailedObjectives"
+    | "showExtendedUnitDetails"
+  >
+> = {
+  showControlHints: DEFAULT_SETTINGS.showControlHints,
+  showNextSteps: DEFAULT_SETTINGS.showNextSteps,
+  showLiveEvents: DEFAULT_SETTINGS.showLiveEvents,
+  showDetailedObjectives: DEFAULT_SETTINGS.showDetailedObjectives,
+  showExtendedUnitDetails: DEFAULT_SETTINGS.showExtendedUnitDetails,
 };
 
 export const SETTINGS_KEY = "bac-settings";
@@ -111,6 +138,18 @@ export function parseSettings(
     typeof value.showNextSteps === "boolean"
       ? value.showNextSteps
       : DEFAULT_SETTINGS.showNextSteps;
+  const showLiveEvents =
+    typeof value.showLiveEvents === "boolean"
+      ? value.showLiveEvents
+      : DEFAULT_SETTINGS.showLiveEvents;
+  const showDetailedObjectives =
+    typeof value.showDetailedObjectives === "boolean"
+      ? value.showDetailedObjectives
+      : DEFAULT_SETTINGS.showDetailedObjectives;
+  const showExtendedUnitDetails =
+    typeof value.showExtendedUnitDetails === "boolean"
+      ? value.showExtendedUnitDetails
+      : DEFAULT_SETTINGS.showExtendedUnitDetails;
   const teamMarkers = value.teamMarkers === true;
   const showAttackRangeRings =
     typeof value.showAttackRangeRings === "boolean"
@@ -128,6 +167,9 @@ export function parseSettings(
     gameSpeed,
     showControlHints,
     showNextSteps,
+    showLiveEvents,
+    showDetailedObjectives,
+    showExtendedUnitDetails,
     teamMarkers,
     showAttackRangeRings,
     phoneMode,
