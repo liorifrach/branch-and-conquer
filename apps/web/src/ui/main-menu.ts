@@ -65,13 +65,6 @@ export function mainMenu(): string {
       <header class="start-header">
         <div class="start-brand-row">
           ${startScreenBrand()}
-          <div id="phone-mode-control" class="phone-mode-control">
-            <span id="phone-mode-label" class="setup-label" title="Touch controls: tap to select and order, drag to pan, pinch to zoom.">Phone mode</span>
-            <div class="setting-choices" role="group" aria-labelledby="phone-mode-label">
-              <button id="phone-mode-off" type="button" class="difficulty-choice" aria-pressed="true">Off</button>
-              <button id="phone-mode-on" type="button" class="difficulty-choice" aria-pressed="false">On</button>
-            </div>
-          </div>
         </div>
         <div class="start-heading-row">
           <h2 id="start-title">Take the field.</h2>
@@ -81,7 +74,6 @@ export function mainMenu(): string {
         <div class="start-columns">
           <div class="start-battlefield-col">
             ${mapPreviewCardMarkup()}
-            ${skirmishOpenings()}
           </div>
           <div class="start-setup-col">
             ${recoveryMenu()}
@@ -108,7 +100,6 @@ export function mainMenu(): string {
               </div>
               <p id="difficulty-hint" class="setup-hint"></p>
             </div>
-            ${SIGHT_CHOICE_MARKUP}
             <div class="start-cta-block">
               <p id="setup-summary" class="setup-summary" aria-live="polite"></p>
               <button id="start" type="button" class="primary-button" aria-describedby="setup-summary" disabled>
@@ -116,6 +107,20 @@ export function mainMenu(): string {
                 <span class="primary-arrow" aria-hidden="true">↗</span>
               </button>
             </div>
+            <details id="start-advanced" class="start-advanced">
+              <summary>Advanced setup</summary>
+              <div class="start-advanced-body">
+                <div id="phone-mode-control" class="phone-mode-control">
+                  <span id="phone-mode-label" class="setup-label" title="Touch controls: tap to select and order, drag to pan, pinch to zoom.">Phone mode</span>
+                  <div class="setting-choices" role="group" aria-labelledby="phone-mode-label">
+                    <button id="phone-mode-off" type="button" class="difficulty-choice" aria-pressed="true">Off</button>
+                    <button id="phone-mode-on" type="button" class="difficulty-choice" aria-pressed="false">On</button>
+                  </div>
+                </div>
+                ${skirmishOpenings()}
+                ${SIGHT_CHOICE_MARKUP}
+              </div>
+            </details>
           </div>
         </div>
         <div class="menu-utility-bar">

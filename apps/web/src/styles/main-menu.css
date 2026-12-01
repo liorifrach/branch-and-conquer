@@ -575,6 +575,9 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
 }
+.settings-columns > .settings-group:nth-child(3) {
+  grid-column: 1 / -1;
+}
 .settings-group {
   min-width: 0;
   padding: 12px 14px;
@@ -604,6 +607,10 @@
 }
 .settings-group .setting-choices {
   flex-wrap: wrap;
+}
+.settings-group #restore-hud-defaults {
+  margin-top: 8px;
+  width: 100%;
 }
 .settings-group .settings-note {
   margin: 0;
@@ -1493,8 +1500,6 @@
   }
 }
 
-/* Phone mode in the card header, beside the brand: above the fold on short
-   screens, where the setup controls below it are not. */
 .start-brand-row {
   display: flex;
   align-items: center;
@@ -1506,6 +1511,32 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
+}
+.start-advanced {
+  margin-top: 10px;
+  border: 1px solid var(--border-panel, #4a5546);
+  border-radius: 4px;
+  background: var(--surface-recessed, #0c100d);
+  padding: 0 10px 10px;
+}
+.start-advanced > summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 10px 2px;
+  font-family: var(--font-display, "Barlow Condensed", Arial, sans-serif);
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--muted, #9cb092);
+}
+.start-advanced > summary::-webkit-details-marker {
+  display: none;
+}
+.start-advanced-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 /* Short screens (a phone on its side): the card scrolls inside the overlay, so
