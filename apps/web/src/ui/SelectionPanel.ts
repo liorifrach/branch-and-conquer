@@ -389,13 +389,10 @@ export class SelectionPanel {
       selected.length === 1 && first?.kind === "headquarters";
     document.querySelector<HTMLElement>(".order-actions")!.hidden =
       onlyHqSelected;
-    const moreOrders = $("more-orders-panel");
     const moreToggle = $<HTMLButtonElement>("more-orders-toggle");
-    moreToggle.hidden = onlyHqSelected;
-    if (onlyHqSelected) {
-      closeMoreOrders();
-      moreOrders.hidden = true;
-    }
+    moreToggle.hidden = onlyHqSelected || selected.length === 0;
+    // Tray lives outside the selection card, so clear it whenever orders hide.
+    if (onlyHqSelected || selected.length === 0) closeMoreOrders();
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
     const hasCombatUnit = selected.some(

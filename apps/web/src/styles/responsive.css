@@ -37,7 +37,7 @@
   .order-actions {
     margin: 4px 0 0;
   }
-  .order-actions button {
+  .order-actions > button:not(.production-button) {
     padding: 4px 8px;
   }
   .production-panel {
@@ -215,11 +215,15 @@
   .order-actions {
     margin: 1px 0 0;
     gap: 3px;
-    max-height: 74px;
+    max-height: none;
   }
-  .order-actions button {
+  .order-actions > button:not(.production-button) {
     padding: 2px 6px;
     font-size: 10px;
+  }
+  .primary-unit-orders .order-tile,
+  .more-orders-grid .order-tile {
+    height: 52px;
   }
   .production-panel {
     margin-top: 4px;

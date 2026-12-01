@@ -188,7 +188,7 @@ for (const { width, height } of [
   { width: 1366, height: 768 },
   { width: 1920, height: 1080 },
 ])
-  test(`keeps .selection-hero pinned while scrolling and activating Dig trench at ${width}×${height} (#888)`, async ({
+  test(`keeps selection card scroll-free and Dig trench usable from More orders at ${width}×${height} (#888 / #939)`, async ({
     page,
   }, info) => {
     test.skip(info.project.name !== "desktop", "Sizes are set by the test");
@@ -204,27 +204,11 @@ for (const { width, height } of [
     );
 
     await select(page, "soldier");
+    await page.locator("#more-orders-toggle").click();
     const digTrench = page.locator("#dig-trench");
     await expect(digTrench).toBeVisible();
-
-    // Reach Dig trench via focus scrolling, then scroll the card further and click it.
-    await digTrench.focus();
     await digTrench.click();
     await expect(digTrench).toHaveAttribute("aria-pressed", "true");
-
-    const minBefore = await page.evaluate(() =>
-      document
-        .querySelector<HTMLElement>(".selection-panel")!
-        .style.getPropertyValue("--selection-card-min"),
-    );
-
-    // Explicitly scroll both the selection card and its action grid to test pinning.
-    await page.evaluate(() => {
-      const card = document.querySelector<HTMLElement>(".selection-panel")!;
-      card.scrollTop = card.scrollHeight;
-      const dig = document.getElementById("dig-trench")!;
-      dig.scrollIntoView({ block: "nearest" });
-    });
 
     await page.screenshot({
       path: info.outputPath(`sentinel-dig-trench-${width}x${height}.png`),
@@ -233,6 +217,7 @@ for (const { width, height } of [
 
     const check = await page.evaluate(() => {
       const card = document.querySelector<HTMLElement>(".selection-panel")!;
+      const tray = document.querySelector<HTMLElement>("#more-orders-panel")!;
       const hero = card.querySelector<HTMLElement>(".selection-hero")!;
       const dig = document.getElementById("dig-trench")!;
       const sidebar = document.querySelector<HTMLElement>(".sidebar")!;
@@ -254,6 +239,8 @@ for (const { width, height } of [
           "#selection-title",
           ".health-track",
           "#selection-description",
+          "#attack-move",
+          "#more-orders-toggle",
         ].map((selector) => {
           const r = card.querySelector(selector)!.getBoundingClientRect();
           return [selector, { top: r.top, bottom: r.bottom }];
@@ -262,13 +249,12 @@ for (const { width, height } of [
       return {
         inner,
         heroTop: heroRect.top,
-        heroBottom: heroRect.bottom,
         parts,
         digTop: digRect.top,
-        digBottom: digRect.bottom,
         digUnobscured: hit !== null && dig.contains(hit),
+        cardScroll: card.scrollHeight - card.clientHeight,
+        trayOpen: !tray.hidden,
         sidebarOverflow: sidebar.scrollHeight - sidebar.clientHeight,
-        minAfter: card.style.getPropertyValue("--selection-card-min"),
       };
     });
 
@@ -282,9 +268,9 @@ for (const { width, height } of [
     }
     expect(check.heroTop).toBeGreaterThanOrEqual(check.inner.top - 0.5);
     expect(check.heroTop).toBeLessThanOrEqual(check.inner.top + 0.5);
-    expect(check.digTop).toBeGreaterThanOrEqual(check.heroBottom - 0.5);
-    expect(check.digBottom).toBeLessThanOrEqual(check.inner.bottom + 0.5);
+    expect(check.cardScroll).toBeLessThanOrEqual(0);
+    expect(check.trayOpen).toBe(true);
+    expect(check.digTop).toBeGreaterThan(check.inner.bottom - 0.5);
     expect(check.digUnobscured).toBe(true);
     expect(check.sidebarOverflow).toBeLessThanOrEqual(0);
-    expect(check.minAfter).toBe(minBefore);
   });
