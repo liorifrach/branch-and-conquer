@@ -973,11 +973,22 @@
   grid-column: 1 / -1;
 }
 .queue-view-toggle {
-  margin-inline-start: auto;
+  margin-inline: auto 6px;
+  padding: 2px 5px;
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+  color: var(--accent);
   font: inherit;
+  cursor: pointer;
 }
-.queue-view-toggle[aria-pressed="true"] {
-  color: #d3e7b6;
+.queue-view-toggle[aria-pressed="true"],
+.queue-view-toggle:hover {
+  border-color: var(--accent);
+}
+.queue-view-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 .queue-order-actions button {
   min-width: 26px;

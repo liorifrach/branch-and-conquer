@@ -71,7 +71,7 @@ test("queue controls reorder waiting units without touching active production", 
 
 test("a full queue keeps native keyboard focus through repeated moves and a boundary", async ({
   page,
-}) => {
+}, info) => {
   test.setTimeout(KEYBOARD_TEST_BUDGET);
   const errors = await openGame(page);
   await page.getByRole("button", { name: "Start skirmish" }).click();
@@ -124,6 +124,9 @@ test("a full queue keeps native keyboard focus through repeated moves and a boun
   await expect(earlier).toBeDisabled();
   await expect(later).toBeFocused();
   await expect(later).toBeInViewport();
+  await page
+    .locator(".sidebar")
+    .screenshot({ path: info.outputPath("queue-focus-at-minimum.png") });
 
   // A normal click scrolls the last row into view and still reaches its arrow.
   await queue.locator('.queue-up[data-production-id="905"]').click();
