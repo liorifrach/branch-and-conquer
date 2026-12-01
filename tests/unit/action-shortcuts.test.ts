@@ -3,13 +3,18 @@ import { DEFINITIONS } from "../../packages/content/src/index";
 import {
   createGame,
   headquarters,
+  spawnEntity,
   validateCommand,
 } from "../../packages/simulation/src/index";
 import {
+  ALERT_SHORTCUT,
   BUILD_SHORTCUTS,
   CAMOUFLAGE_SHORTCUT,
+  CLEAR_OBSTACLE_SHORTCUT,
+  COMBAT_STIM_SHORTCUT,
   KeyPressGuard,
   PRODUCTION_SHORTCUTS,
+  battlefieldShortcut,
   SELECT_ARMY_SHORTCUT,
   SWITCH_UNIT_SHORTCUT,
   buildShortcutDecision,
@@ -70,6 +75,54 @@ describe("shortcut keys", () => {
     expect(Object.values(BUILD_SHORTCUTS)).not.toContain("V");
     expect(SELECT_ARMY_SHORTCUT).not.toBe("V");
     expect(SWITCH_UNIT_SHORTCUT).not.toBe("V");
+  });
+
+  test("U jumps to the latest alert (#641), with the usual key rules", () => {
+    expect(ALERT_SHORTCUT).toBe("U");
+    expect(shortcutAction(key("KeyU"))).toEqual({ type: "jump-to-alert" });
+    expect(shortcutAction(key("KeyU", { shiftKey: true }))).toEqual({
+      type: "jump-to-alert",
+    });
+    for (const modifier of ["ctrlKey", "metaKey", "altKey"] as const)
+      expect(shortcutAction(key("KeyU", { [modifier]: true }))).toBeNull();
+    expect(shortcutAction(key("KeyU", { insideTextEntry: true }))).toBeNull();
+    // U is not taken by any other shortcut.
+    expect(Object.values(PRODUCTION_SHORTCUTS)).not.toContain("U");
+    expect(Object.values(BUILD_SHORTCUTS)).not.toContain("U");
+    expect([
+      SELECT_ARMY_SHORTCUT,
+      CAMOUFLAGE_SHORTCUT,
+      SWITCH_UNIT_SHORTCUT,
+    ]).not.toContain("U");
+  });
+
+  test("N / Shift+N remain exclusive to switch-unit through battlefieldShortcut (#468)", () => {
+    const { state, hq } = running();
+    expect(Object.values(PRODUCTION_SHORTCUTS)).not.toContain("N");
+    expect(Object.values(BUILD_SHORTCUTS)).not.toContain("N");
+    expect([
+      SELECT_ARMY_SHORTCUT,
+      CAMOUFLAGE_SHORTCUT,
+      COMBAT_STIM_SHORTCUT,
+      CLEAR_OBSTACLE_SHORTCUT,
+      ALERT_SHORTCUT,
+    ]).not.toContain("N");
+    for (const selected of [[], [hq.id]]) {
+      expect(
+        battlefieldShortcut(key("KeyN"), {
+          state,
+          selected,
+          clearingObstacle: false,
+        }),
+      ).toEqual({ type: "switch-unit", direction: "next" });
+      expect(
+        battlefieldShortcut(key("KeyN", { shiftKey: true }), {
+          state,
+          selected,
+          clearingObstacle: true,
+        }),
+      ).toEqual({ type: "switch-unit", direction: "previous" });
+    }
   });
 
   test("production keys and G select army by physical key", () => {
@@ -144,6 +197,15 @@ describe("shortcut keys", () => {
     expect(isTextEntryTarget(null)).toBe(false);
     // The page body and battlefield canvas are not text entry.
     expect(isTextEntryTarget(key("KeyR").target)).toBe(false);
+  });
+
+  test("a focused dropdown keeps its keys, like a text field (#620)", () => {
+    // BattlefieldInput's own letter and group keys use this same rule.
+    const insideSelect = {
+      closest: (selector: string) =>
+        selector.split(",").includes("select") ? {} : null,
+    } as unknown as EventTarget;
+    expect(isTextEntryTarget(insideSelect)).toBe(true);
   });
 });
 
@@ -360,5 +422,117 @@ describe("one press, one command", () => {
   test("held-key repeats are ignored", () => {
     const guard = new KeyPressGuard();
     expect(guard.acceptsPress({ repeat: true })).toBe(false);
+  });
+});
+
+describe("C is shared by Harvester production and Clear obstacle (#453)", () => {
+  const harvester = { type: "produce", kind: "harvester" } as const;
+  const clear = { type: "clear-obstacle" } as const;
+
+  function field() {
+    const { state, hq } = running();
+    const sentinel = state.entities.find(
+      (e) => e.owner === 0 && e.kind === "soldier",
+    )!;
+    const bulldozer = spawnEntity(state, "bulldozer", 0, {
+      x: hq.x + 3000,
+      y: hq.y,
+    });
+    return { state, hq, sentinel, bulldozer };
+  }
+
+  test("both actions are bound to the same physical key", () => {
+    expect(CLEAR_OBSTACLE_SHORTCUT).toBe("C");
+    expect(PRODUCTION_SHORTCUTS.harvester).toBe(CLEAR_OBSTACLE_SHORTCUT);
+  });
+
+  test("the headquarters as the whole selection queues a Harvester", () => {
+    const { state, hq } = field();
+    expect(
+      battlefieldShortcut(key("KeyC"), {
+        state,
+        selected: [hq.id],
+        clearingObstacle: false,
+      }),
+    ).toEqual(harvester);
+  });
+
+  test("any other selection keeps the Clear obstacle toggle", () => {
+    const { state, hq, sentinel, bulldozer } = field();
+    for (const selected of [
+      [bulldozer.id],
+      [bulldozer.id, sentinel.id],
+      [sentinel.id],
+      [hq.id, bulldozer.id],
+      [],
+    ])
+      expect(
+        battlefieldShortcut(key("KeyC"), {
+          state,
+          selected,
+          clearingObstacle: false,
+        }),
+      ).toEqual(clear);
+  });
+
+  test("while Clear obstacle targets, C cancels it instead of producing", () => {
+    // A defensive guard for the pure decision. In the game this state is
+    // normally unreachable: updateClearObstacleButton cancels targeting as
+    // soon as the selection holds no Bulldozer, so with the headquarters
+    // selected `clearingObstacle` is already false and C queues a Harvester
+    // (reported by shiraboodaei1 in the review of #460).
+    const { state, hq } = field();
+    expect(
+      battlefieldShortcut(key("KeyC"), {
+        state,
+        selected: [hq.id],
+        clearingObstacle: true,
+      }),
+    ).toEqual(clear);
+  });
+
+  test("an enemy headquarters selection never produces", () => {
+    const { state } = field();
+    const enemyHq = headquarters(state, 1)!;
+    expect(
+      battlefieldShortcut(key("KeyC"), {
+        state,
+        selected: [enemyHq.id],
+        clearingObstacle: false,
+      }),
+    ).toEqual(clear);
+  });
+
+  test("modifiers and text entry still leave C alone", () => {
+    const { state, hq } = field();
+    for (const selected of [[hq.id], []]) {
+      const context = { state, selected, clearingObstacle: false };
+      for (const modifier of ["ctrlKey", "metaKey", "altKey"] as const)
+        expect(
+          battlefieldShortcut(key("KeyC", { [modifier]: true }), context),
+        ).toBeNull();
+      expect(
+        battlefieldShortcut(key("KeyC", { insideTextEntry: true }), context),
+      ).toBeNull();
+    }
+  });
+
+  test("other keys resolve exactly as the plain key map", () => {
+    const { state, bulldozer } = field();
+    const context = { state, selected: [bulldozer.id], clearingObstacle: true };
+    for (const code of [
+      "KeyR",
+      "KeyT",
+      "KeyF",
+      "KeyQ",
+      "KeyZ",
+      "KeyG",
+      "KeyV",
+      "KeyY",
+      "Digit1",
+    ])
+      expect(battlefieldShortcut(key(code), context)).toEqual(
+        shortcutAction(key(code)),
+      );
   });
 });

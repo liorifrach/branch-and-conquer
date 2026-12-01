@@ -63,11 +63,17 @@ export function settingsDialog(): string {
   ).join("");
   const edgeScroll = `<label class="setting-row"><span>Edge scrolling</span><input id="setting-edge-scroll" type="checkbox"/></label>`;
   const teamMarkers = `<label class="setting-row"><span>High-contrast team markers</span><input id="setting-team-markers" type="checkbox" aria-describedby="team-marker-legend"/></label><p class="settings-note" id="team-marker-legend">Circle for your forces. Diamond for the opponent.</p>`;
-  return `<dialog id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><div class="section-heading"><h2 id="settings-title">Settings</h2><button class="icon-button" aria-label="Close settings">×</button></div><p class="settings-note">Changes apply immediately and are remembered on this device.</p><div class="settings-columns"><section class="settings-group" aria-labelledby="settings-audio-title"><h3 id="settings-audio-title">Audio</h3><label class="setting-row"><span>Sound</span><input id="setting-sound" type="checkbox"/></label>${sliders}</section><section class="settings-group" aria-labelledby="settings-controls-title"><h3 id="settings-controls-title">Controls &amp; display</h3><fieldset class="setting-row setting-pan"><legend>Camera pan speed</legend><div class="setting-choices">${panOptions}</div></fieldset>${edgeScroll}${gameSpeedSetting()}${teamMarkers}</section></div><button class="primary-button" value="done">Done <span>✓</span></button></form></dialog>`;
+  const attackRangeRings = `<label class="setting-row"><span>Show attack range rings</span><input id="setting-attack-range-rings" type="checkbox" aria-describedby="attack-range-rings-legend"/></label><p class="settings-note" id="attack-range-rings-legend">For selected units and the observed enemy under the pointer.</p>`;
+  const phoneMode = `<label class="setting-row"><span>Phone mode</span><input id="setting-phone-mode" type="checkbox" aria-describedby="phone-mode-legend"/></label><p class="settings-note" id="phone-mode-legend">Touch controls: tap to select, tap the ground or an enemy to order, pinch to zoom.</p>`;
+  const nextSteps = `<label class="setting-row"><span>Show next steps in skirmish</span><input id="setting-next-steps" type="checkbox" aria-describedby="next-steps-legend"/></label><p class="settings-note" id="next-steps-legend">A short checklist of what to do next in a match.</p>`;
+  return `<dialog id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><div class="section-heading"><h2 id="settings-title">Settings</h2><button class="icon-button" aria-label="Close settings">×</button></div><p class="settings-note">Changes apply immediately and are remembered on this device.</p><div class="settings-columns"><section class="settings-group" aria-labelledby="settings-audio-title"><h3 id="settings-audio-title">Audio</h3><label class="setting-row"><span>Sound</span><input id="setting-sound" type="checkbox"/></label>${sliders}</section><section class="settings-group" aria-labelledby="settings-controls-title"><h3 id="settings-controls-title">Controls &amp; display</h3><fieldset class="setting-row setting-pan"><legend>Camera pan speed</legend><div class="setting-choices">${panOptions}</div></fieldset>${edgeScroll}${gameSpeedSetting()}${teamMarkers}${attackRangeRings}${nextSteps}${phoneMode}</section></div><button class="primary-button" value="done">Done <span>✓</span></button></form></dialog>`;
 }
 
 /** Opens a modal dialog, pausing the match until it closes. */
-export function openPausingDialog(id: string): void {
+export function openPausingDialog(
+  id: string,
+  returnFocusTo?: HTMLElement,
+): void {
   const dialog = $<HTMLDialogElement>(id);
   if (dialog.open) return;
   const pausedBefore = view.paused;
@@ -85,7 +91,9 @@ export function openPausingDialog(id: string): void {
     if (dialog.open) return;
     observer.disconnect();
     view.paused = pausedBefore;
-    if (releaseOpener && document.activeElement === opener) {
+    if (returnFocusTo?.checkVisibility()) {
+      returnFocusTo.focus();
+    } else if (releaseOpener && document.activeElement === opener) {
       (opener as HTMLElement).blur();
     }
   });
@@ -117,11 +125,23 @@ export function bindSettings(): void {
   const edgeScroll = $<HTMLInputElement>("setting-edge-scroll");
 
   const teamMarkers = $<HTMLInputElement>("setting-team-markers");
+  const rangeRingsToggle = $<HTMLInputElement>("setting-attack-range-rings");
+  const phoneMode = $<HTMLInputElement>("setting-phone-mode");
+  const nextStepsToggle = $<HTMLInputElement>("setting-next-steps");
+  nextStepsToggle.addEventListener("change", () =>
+    updateSettings({ showNextSteps: nextStepsToggle.checked }),
+  );
   edgeScroll.addEventListener("change", () =>
     updateSettings({ edgeScroll: edgeScroll.checked }),
   );
   teamMarkers.addEventListener("change", () =>
     updateSettings({ teamMarkers: teamMarkers.checked }),
+  );
+  rangeRingsToggle.addEventListener("change", () =>
+    updateSettings({ showAttackRangeRings: rangeRingsToggle.checked }),
+  );
+  phoneMode.addEventListener("change", () =>
+    updateSettings({ phoneMode: phoneMode.checked }),
   );
   sound.addEventListener("change", () =>
     updateSettings({ sound: sound.checked }),
@@ -148,6 +168,9 @@ export function bindSettings(): void {
     sound.checked = current.sound;
     edgeScroll.checked = current.edgeScroll;
     teamMarkers.checked = current.teamMarkers;
+    rangeRingsToggle.checked = current.showAttackRangeRings;
+    phoneMode.checked = current.phoneMode;
+    nextStepsToggle.checked = current.showNextSteps;
     for (const { setting, id, apply } of VOLUME_SLIDERS) {
       apply(current[setting]);
       const slider = $<HTMLInputElement>(id);

@@ -1,6 +1,5 @@
 import type { Entity, GameState, Point } from "@bac/shared";
-import { DEFINITIONS } from "@bac/content";
-import { isUnit } from "@bac/simulation";
+import { actionableCombatUnits } from "./combat-selection";
 
 /** Visible battlefield rectangle in simulation-space coordinates. */
 export interface ViewportBounds {
@@ -36,13 +35,7 @@ export function isPointInViewport(
  * the eligibility of Select combat units (`selectArmy`).
  */
 export function eligibleCombatUnits(state: GameState): Entity[] {
-  return state.entities.filter(
-    (e) =>
-      e.owner === 0 &&
-      !e.tunnel &&
-      isUnit(e) &&
-      DEFINITIONS[e.kind].behavior === "combat",
-  );
+  return actionableCombatUnits(state.entities);
 }
 
 function compareByPositionThenId(a: Entity, b: Entity): number {

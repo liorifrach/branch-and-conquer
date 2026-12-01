@@ -6,14 +6,27 @@ import { formatMatchTime } from "./match-summary";
 import { $ } from "./dom";
 
 export function eventFeedSection(): string {
-  return `<section id="event-feed" class="event-feed" aria-labelledby="event-feed-heading" hidden><h2 id="event-feed-heading">EVENTS</h2><ol id="event-feed-list" class="event-feed-list"></ol></section><section id="event-history" class="event-history" aria-label="Event history" hidden><details id="event-history-details"><summary>Event history</summary><label for="event-history-filter">Show</label> <select id="event-history-filter"><option value="all">All</option><option value="combat">Combat</option><option value="economy">Economy</option><option value="production">Production</option></select><p id="event-history-empty" hidden>No events in this category.</p><ol id="event-history-list" class="event-feed-list"></ol></details></section>`;
+  return `<section id="event-feed" class="event-feed" aria-labelledby="event-feed-heading" hidden>
+    <details id="event-feed-details" open>
+      <summary id="event-feed-heading">Events</summary>
+      <ol id="event-feed-list" class="event-feed-list"></ol>
+    </details>
+  </section><section id="event-history" class="event-history" aria-label="Event history" hidden><details id="event-history-details"><summary>Event history</summary><label for="event-history-filter">Show</label> <select id="event-history-filter"><option value="all">All</option><option value="combat">Combat</option><option value="economy">Economy</option><option value="production">Production</option></select><p id="event-history-empty" hidden>No events in this category.</p><ol id="event-history-list" class="event-feed-list"></ol></details></section>`;
+}
+
+export function resetEventFeedDisclosure(): void {
+  $<HTMLDetailsElement>("event-feed-details").open = true;
 }
 
 let shown = "";
 let historyShown = "";
 
+export function resetEventHistoryFilter(): void {
+  $<HTMLSelectElement>("event-history-filter").value = "all";
+}
+
 function category(kind: FeedLine["kind"]): string {
-  if (kind === "delivery") return "economy";
+  if (kind === "delivery" || kind === "crystal-low") return "economy";
   if (
     kind === "building-finished" ||
     kind === "unit-produced" ||
