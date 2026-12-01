@@ -115,6 +115,17 @@ export const ART_CONTRACT = Object.freeze({
     heroRequired: true,
     compliance: "required-pbr",
   },
+  "pontoon-bridgelayer": {
+    bake: "render-studio",
+    battlefieldRequired: true,
+    heroRequired: false,
+    compliance: "required-pbr",
+    exception: {
+      issue: 707,
+      reason:
+        "42° battlefield sheets ship for both teams; dedicated 24° hero still uses the #707 portrait-coverage fallback.",
+    },
+  },
   "rpg-soldier": {
     bake: "render-studio",
     battlefieldRequired: true,
@@ -344,6 +355,7 @@ export const PBR_PROTECTED_SHEETS = Object.freeze([
   "heavy-harvester",
   "artillery",
   "bulldozer",
+  "pontoon-bridgelayer",
   "attack-helicopter",
   "anti-tank-drone",
   "drone",

@@ -21,6 +21,7 @@ export const PBR_OWNED_SHEETS = new Set([
   "heavy-harvester",
   "artillery",
   "bulldozer",
+  "pontoon-bridgelayer",
   "attack-helicopter",
   "anti-tank-drone",
   "drone",

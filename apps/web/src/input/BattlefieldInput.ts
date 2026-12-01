@@ -20,6 +20,12 @@ import {
   toggleClearObstacle,
   updateClearHover,
 } from "./clearing";
+import {
+  cancelPontoonPlacement,
+  handlePontoonClick,
+  targetingPontoon,
+  updatePontoonHover,
+} from "./pontoon";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import {
   cancelTunnelPlacement,
@@ -406,6 +412,11 @@ export class BattlefieldInput {
         view.message = "Clear obstacle cancelled.";
         return;
       }
+      if (targetingPontoon()) {
+        cancelPontoonPlacement();
+        view.message = "Pontoon placement cancelled.";
+        return;
+      }
       if (targetingLineDeploy() || draggingLineDeploy()) {
         cancelLineDeploy();
         this.pointerStart = null;
@@ -659,6 +670,7 @@ export class BattlefieldInput {
     cancelCategoryRally();
     cancelPlacement();
     cancelClearObstacle();
+    cancelPontoonPlacement();
     exitPanMode();
     cancelLineDeploy();
     resetProductionBatch();
@@ -763,10 +775,12 @@ export class BattlefieldInput {
     else this.syncPanCursor();
     const placing = Boolean(placingBuilding());
     const clearing = targetingClearObstacle();
+    const pontoon = targetingPontoon();
     const pickingLine = lineDeployPhase() === "picking-end";
     if (
       !placing &&
       !clearing &&
+      !pontoon &&
       !pickingLine &&
       !placingTunnel() &&
       targetingTrench() === undefined &&
@@ -783,6 +797,7 @@ export class BattlefieldInput {
       updateTunnelHover(undefined);
       if (placing) updatePlacementHover(undefined);
       if (clearing) updateClearHover(undefined);
+      if (pontoon) updatePontoonHover(undefined);
       if (pickingLine) updateLineDeployHover(undefined);
       updateTrenchHover(undefined);
       return;
@@ -808,6 +823,7 @@ export class BattlefieldInput {
     const world = this.roundWorld(matrix.applyInverse(x, y));
     if (placing) updatePlacementHover(world);
     if (clearing) updateClearHover(world);
+    if (pontoon) updatePontoonHover(world);
     if (pickingLine) updateLineDeployHover(world);
     updateAmbushHover(world);
     updateTrenchHover(world);
@@ -881,6 +897,7 @@ export class BattlefieldInput {
       handleCategoryRallyClick(start.button, Boolean(this.box), destination) ||
       handleReconClick(start.button, Boolean(this.box), destination) ||
       handleClearClick(start.button, Boolean(this.box), destination) ||
+      handlePontoonClick(start.button, Boolean(this.box), destination) ||
       handleLineDeployClick(
         start.button,
         Boolean(this.box),

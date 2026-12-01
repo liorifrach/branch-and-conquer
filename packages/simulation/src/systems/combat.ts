@@ -39,6 +39,10 @@ import {
   updateGarrisonAttack,
 } from "../garrisons/combat";
 import { weaponSplash } from "../garrisons/weapon-splash";
+import { attackPontoon, nearestEnemyPontoon } from "./pontoons";
+import { isSetUp } from "./weapon-readiness";
+
+export { isSetUp } from "./weapon-readiness";
 
 /** Distance within which an idle combat unit assists a friendly unit taking fire (#509). */
 export const IDLE_ASSIST_RADIUS = 4 * TILE;
@@ -576,6 +580,14 @@ export function updateCombatUnit(
   ) {
     const shell = nearestEnemyGarrison(state, entity, weapon.range);
     if (shell && attackGarrison(state, entity, shell, observer)) return;
+    if (state.pontoons?.length) {
+      const pontoonTarget = nearestEnemyPontoon(state, entity, weapon.range);
+      if (
+        pontoonTarget &&
+        attackPontoon(state, entity, pontoonTarget, observer)
+      )
+        return;
+    }
   }
   const approach = target && engage(state, entity, target, observer);
   if (target && approach === "unreachable") {
@@ -617,10 +629,3 @@ export function updateCombatUnit(
  * since the unit last moved (#253). Derived from the tick, so both players
  * and every order follow the same rule.
  */
-export function isSetUp(
-  state: Readonly<GameState>,
-  entity: Readonly<Entity>,
-): boolean {
-  const setup = DEFINITIONS[entity.kind].setupTicks;
-  return !setup || state.tick - (entity.movedAt ?? state.tick) >= setup;
-}
