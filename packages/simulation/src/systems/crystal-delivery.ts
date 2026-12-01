@@ -8,9 +8,15 @@ import {
 import { FOOTPRINT, tileCenter } from "@bac/content";
 import { event } from "../events";
 import { findPathTo, walkable } from "../pathfinding";
-import { move, occupiedTiles } from "./movement";
+import { move, moveIntoArea, occupiedTiles } from "./movement";
 import { carriedCreditValue } from "./harvesting";
-import { claimedUnloadTiles, tileIndex } from "./harvester-slots";
+import {
+  claimedParkedTiles,
+  claimedUnloadTiles,
+  harvesterBodiesOverlap,
+  stackedParkedBody,
+  tileIndex,
+} from "./harvester-slots";
 
 type HarvestOrder = Extract<Order, { type: "harvest" | "return-cargo" }>;
 type Depot = Entity & { kind: "headquarters" | "refinery" | "port" };
@@ -21,6 +27,49 @@ function canDeliver(point: Point, depot: Depot): boolean {
   if (depot.kind === "headquarters" && Math.hypot(dx, dy) <= 2600) return true;
   const edge = (FOOTPRINT[depot.kind] + 0.5) * TILE;
   return Math.hypot(Math.max(0, dx - edge), Math.max(0, dy - edge)) <= TILE;
+}
+
+function ownerDepots(state: GameState, owner: Entity["owner"]): Depot[] {
+  return state.entities.filter(
+    (candidate): candidate is Depot =>
+      (candidate.kind === "headquarters" ||
+        candidate.kind === "refinery" ||
+        (state.mode === "naval" && candidate.kind === "port")) &&
+      candidate.owner === owner &&
+      candidate.health > 0 &&
+      candidate.construction === 0,
+  );
+}
+
+/**
+ * After a depleted-field unload, walk the higher-id parked Harvester off a
+ * body-overlapping apron nest onto a free delivery stand (#908). Immediate
+ * credit delivery stays unchanged; when no free stand exists the search stops
+ * without thrashing. Movers still pass through (#226).
+ */
+export function separateParkedUnload(state: GameState, entity: Entity): void {
+  const stacked = stackedParkedBody(state, entity);
+  const route = entity.movement;
+  if (!stacked) {
+    // Nest cleared: drop a leftover separation path so the stand counts as
+    // parked again for later claims.
+    if (route?.pathGoal.startsWith("unload-sep:")) {
+      route.path = [];
+      route.pathGoal = "";
+      route.blockedTicks = 0;
+    }
+    return;
+  }
+  const depots = ownerDepots(state, entity.owner);
+  if (!depots.length) return;
+  const reserved = claimedUnloadTiles(state, entity);
+  const parked = claimedParkedTiles(state, entity);
+  moveIntoArea(state, entity, `unload-sep:${stacked.id}`, (point: Point) => {
+    if (!depots.some((depot) => canDeliver(point, depot))) return false;
+    const index = tileIndex(state, point);
+    if (reserved.has(index) || parked.has(index)) return false;
+    return !harvesterBodiesOverlap({ kind: entity.kind, ...point }, stacked);
+  });
 }
 
 /**
@@ -84,15 +133,7 @@ export function deliverCargo(
 ): boolean {
   const route = entity.movement;
   if (!route) return false;
-  const depots = state.entities.filter(
-    (candidate): candidate is Depot =>
-      (candidate.kind === "headquarters" ||
-        candidate.kind === "refinery" ||
-        (state.mode === "naval" && candidate.kind === "port")) &&
-      candidate.owner === entity.owner &&
-      candidate.health > 0 &&
-      candidate.construction === 0,
-  );
+  const depots = ownerDepots(state, entity.owner);
   let depot = depots.find(
     (candidate) => candidate.id === order.delivery?.buildingId,
   );

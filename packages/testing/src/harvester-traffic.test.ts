@@ -380,6 +380,73 @@ describe("harvester traffic quality (#908)", () => {
     expect(h.health).toBeGreaterThan(0);
   });
 
+  it.each([0, 1] as const)(
+    "separates a regular/Heavy apron nest after depleted unload for player %i",
+    (owner) => {
+      const state = createGame(2026);
+      bareEconomy(state);
+      // No remaining field: unload must finish as harvest(null), not idle.
+      for (const deposit of state.map.deposits) deposit.amount = 0;
+      state.players[1 - owner]!.credits = 0;
+      const hq = headquarters(state, owner)!;
+      // Clear adjacent HQ-apron stands 200 apart (reviewer fixture).
+      const lightSpot = { x: hq.x + 2 * TILE, y: hq.y };
+      const heavySpot = { x: hq.x + 2 * TILE, y: hq.y + 200 };
+      const light = spawnEntity(state, "harvester", owner, lightSpot);
+      const heavy = spawnEntity(state, "heavy-harvester", owner, heavySpot);
+      const reach =
+        DEFINITIONS.harvester.radius + DEFINITIONS["heavy-harvester"].radius;
+      expect(Math.hypot(light.x - heavy.x, light.y - heavy.y)).toBe(200);
+      expect(harvesterBodiesOverlap(light, heavy)).toBe(true);
+      for (const h of [light, heavy]) {
+        h.cargo = 100;
+        h.cargoValue = 100;
+        const result = submitCommand(state, {
+          type: "return-cargo",
+          playerId: owner,
+          tick: state.tick,
+          harvesterId: h.id,
+        });
+        expect(result.ok).toBe(true);
+      }
+
+      for (let t = 0; t < 240; t++) step(state);
+      expect(light.cargo).toBe(0);
+      expect(heavy.cargo).toBe(0);
+      expect(state.players[owner].gathered).toBe(200);
+      expect(light.order.type).toBe("harvest");
+      expect(heavy.order.type).toBe("harvest");
+      if (light.order.type === "harvest")
+        expect(light.order.depositId).toBeNull();
+      if (heavy.order.type === "harvest")
+        expect(heavy.order.depositId).toBeNull();
+
+      // Short nudge window to clear the parked body nest, then hold still.
+      for (let t = 0; t < 400; t++) step(state);
+      expect(
+        Math.hypot(light.x - heavy.x, light.y - heavy.y),
+      ).toBeGreaterThanOrEqual(reach);
+      expect(harvesterBodiesOverlap(light, heavy)).toBe(false);
+      const settled = {
+        lx: light.x,
+        ly: light.y,
+        hx: heavy.x,
+        hy: heavy.y,
+      };
+      for (let t = 0; t < 120; t++) step(state);
+      expect(light.x).toBe(settled.lx);
+      expect(light.y).toBe(settled.ly);
+      expect(heavy.x).toBe(settled.hx);
+      expect(heavy.y).toBe(settled.hy);
+      expect(
+        Math.hypot(light.x - heavy.x, light.y - heavy.y),
+      ).toBeGreaterThanOrEqual(reach);
+      expect(light.movement?.path.length ?? 0).toBe(0);
+      expect(heavy.movement?.path.length ?? 0).toBe(0);
+      expect(state.players[owner].gathered).toBe(200);
+    },
+  );
+
   it("replans when the chosen unload tile is blocked and still delivers once", () => {
     const state = createGame(2026);
     bareEconomy(state);

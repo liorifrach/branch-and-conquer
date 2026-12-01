@@ -31,9 +31,37 @@ export function harvesterBodiesOverlap(
   return Math.hypot(a.x - b.x, a.y - b.y) < reach;
 }
 
-/** Parked mining stand: no active path, so pass-through movers are ignored. */
-function parkedStand(entity: Entity): boolean {
+/** Parked stand: no active path, so pass-through movers are ignored. */
+export function parkedStand(entity: Entity): boolean {
   return !entity.movement?.path.length;
+}
+
+/**
+ * Lower-id parked friendly Harvester whose body overlaps this unit
+ * (#908 depleted unload / apron nest). Only the blocker must be parked so a
+ * yielding mover can keep its separation path; pass-through movers that are
+ * themselves en route still count as non-blocking (#226).
+ */
+export function stackedParkedBody(
+  state: GameState,
+  entity: Entity,
+): Entity | undefined {
+  return friendlyHarvesters(state, entity).find(
+    (e) =>
+      e.id < entity.id && parkedStand(e) && harvesterBodiesOverlap(entity, e),
+  );
+}
+
+/** Tiles held by other parked friendly Harvesters (apron / idle stands). */
+export function claimedParkedTiles(
+  state: GameState,
+  entity: Entity,
+): Set<number> {
+  const claimed = new Set<number>();
+  for (const other of friendlyHarvesters(state, entity)) {
+    if (parkedStand(other)) claimed.add(tileIndex(state, other));
+  }
+  return claimed;
 }
 
 /**

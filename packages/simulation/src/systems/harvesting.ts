@@ -12,7 +12,7 @@ import { headquarters } from "../entities";
 import { event } from "../events";
 import { setOrder } from "../orders";
 import { moveIntoArea } from "./movement";
-import { deliverCargo } from "./crystal-delivery";
+import { deliverCargo, separateParkedUnload } from "./crystal-delivery";
 import { depositKnownOpenTo, depositOpenTo } from "./territory";
 import { canMine, nextHarvestDeposit } from "./harvest-target";
 import {
@@ -81,7 +81,12 @@ export function harvesting(
     deliverCargo(state, entity, order);
     return;
   }
-  if (!deposit) return;
+  // No remaining field: keep the valid harvest(null) order, but clear a
+  // parked apron nest left by immediate in-range unload (#908).
+  if (!deposit) {
+    separateParkedUnload(state, entity);
+    return;
+  }
   const field = deposit;
   // Mine only on an exclusive stand: lower id keeps a shared tile or an
   // overlapping edge body; pass-through still applies while moving (#908 / #226).
