@@ -4,6 +4,8 @@
  */
 export type PanSpeed = "slow" | "normal" | "fast";
 export type GameSpeed = "slow" | "normal" | "fast";
+/** Battlefield territory overlay (#950); never changes simulation ownership. */
+export type TerritoryDisplay = "standard" | "minimal" | "hidden";
 
 export interface Settings {
   sound: boolean;
@@ -32,6 +34,11 @@ export interface Settings {
   teamMarkers: boolean;
   /** Whether the game draws attack range rings (#181). */
   showAttackRangeRings: boolean;
+  /**
+   * How strongly the battlefield draws territory borders (#950). The minimap
+   * always keeps clearer ownership colors. Presentation only.
+   */
+  territoryDisplay: TerritoryDisplay;
   /** Touch controls on the battlefield; off keeps mouse and keyboard play unchanged. */
   phoneMode: boolean;
 }
@@ -49,6 +56,12 @@ export const PAN_SPEED_FACTORS: Record<PanSpeed, number> = {
 };
 
 export const GAME_SPEEDS: readonly GameSpeed[] = ["slow", "normal", "fast"];
+
+export const TERRITORY_DISPLAYS: readonly TerritoryDisplay[] = [
+  "standard",
+  "minimal",
+  "hidden",
+];
 
 /**
  * Game time per real time. Each tick stays the same length of game time;
@@ -78,6 +91,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   showExtendedUnitDetails: false,
   teamMarkers: false,
   showAttackRangeRings: true,
+  territoryDisplay: "standard",
   phoneMode: false,
 };
 
@@ -162,6 +176,11 @@ export function parseSettings(
     typeof value.showAttackRangeRings === "boolean"
       ? value.showAttackRangeRings
       : DEFAULT_SETTINGS.showAttackRangeRings;
+  const territoryDisplay = TERRITORY_DISPLAYS.includes(
+    value.territoryDisplay as TerritoryDisplay,
+  )
+    ? (value.territoryDisplay as TerritoryDisplay)
+    : DEFAULT_SETTINGS.territoryDisplay;
   const phoneMode = value.phoneMode === true;
   return {
     sound,
@@ -180,6 +199,7 @@ export function parseSettings(
     showExtendedUnitDetails,
     teamMarkers,
     showAttackRangeRings,
+    territoryDisplay,
     phoneMode,
   };
 }

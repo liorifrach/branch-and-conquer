@@ -506,6 +506,34 @@
 #settings-dialog .primary-button {
   margin-top: 18px;
 }
+/* Keep Settings scroll-free at 1366×768 after denser Controls & display (#950). */
+@media (max-height: 800px) {
+  #settings-dialog {
+    width: min(780px, calc(100vw - 24px));
+  }
+  #settings-dialog .settings-note {
+    margin-bottom: 10px;
+  }
+  #settings-dialog .settings-columns {
+    gap: 12px;
+  }
+  #settings-dialog .settings-group {
+    padding: 8px 10px;
+  }
+  #settings-dialog .setting-row {
+    padding: 6px 0;
+    gap: 10px;
+  }
+  #settings-dialog .settings-group .setting-row legend {
+    padding-top: 4px;
+  }
+  #settings-dialog .setting-choice span {
+    padding: 4px 8px;
+  }
+  #settings-dialog .primary-button {
+    margin-top: 10px;
+  }
+}
 
 #start-screen {
   overflow: auto;
