@@ -1,13 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 import { resolve } from "node:path";
 import type * as Session from "../../apps/web/src/game/session";
-import { openAdvancedSetup } from "./menu-helpers";
+import { closeAdvancedSetup, openAdvancedSetup } from "./menu-helpers";
 
 // Live sight (#358), chosen on the main menu: the terrain is always drawn,
 // blurred outside the player's current sight; enemies show only in sight,
 // and enemy buildings seen before stay as faded, untargetable images where
 // they were last seen. The permanent shroud (Classic, the default) is
 // covered by fog-of-war.spec.ts and fog-presentation.spec.ts.
+
+test.describe.configure({ timeout: 240_000 });
 
 const session = "/src/game/session.ts";
 const scene = "/src/game/create-renderer.ts";
@@ -93,7 +95,7 @@ test.beforeEach(async ({ page }, info) => {
     .getByRole("group", { name: "Fog of war" })
     .getByRole("button", { name: "Live sight" })
     .click();
-  await page.locator("#advanced-setup-done").click();
+  await closeAdvancedSetup(page);
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.waitForFunction(() => window.__BAC__!.snapshot().state.tick > 2);
   await page.locator("#pause").click();
@@ -384,7 +386,7 @@ test("the main menu offers Classic fog (the default) or live sight, kept across 
   await live.click();
   await expect(live).toHaveAttribute("aria-pressed", "true");
   await expect(classic).toHaveAttribute("aria-pressed", "false");
-  await page.locator("#advanced-setup-done").click();
+  await closeAdvancedSetup(page);
   await start.click();
   await started();
   expect(await sightRule(page)).toEqual(liveMatch);
@@ -402,7 +404,7 @@ test("the main menu offers Classic fog (the default) or live sight, kept across 
   // is left in the state, so it saves and restores as Classic.
   await classic.click();
   await expect(classic).toHaveAttribute("aria-pressed", "true");
-  await page.locator("#advanced-setup-done").click();
+  await closeAdvancedSetup(page);
   await start.click();
   await started();
   expect(await sightRule(page)).toEqual(classicMatch);

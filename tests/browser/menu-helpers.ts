@@ -12,8 +12,18 @@ export async function selectBattlefield(page: Page, id: string): Promise<void> {
 export async function openAdvancedSetup(page: Page): Promise<void> {
   const dialog = page.locator("#advanced-setup-dialog");
   if (await dialog.isVisible()) return;
-  await page.locator("#open-advanced-setup").click();
+  const open = page.locator("#open-advanced-setup");
+  await expect(open).toBeVisible();
+  await open.click();
   await expect(dialog).toBeVisible();
+}
+
+/** Closes the Advanced setup dialog when it is open. */
+export async function closeAdvancedSetup(page: Page): Promise<void> {
+  const dialog = page.locator("#advanced-setup-dialog");
+  if (!(await dialog.isVisible())) return;
+  await page.locator("#advanced-setup-done").click();
+  await expect(dialog).toBeHidden();
 }
 
 /** Opens a Main Menu header popover and clicks one of its items. */

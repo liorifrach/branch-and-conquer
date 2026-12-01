@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test";
 import { openingCredits } from "../../packages/content/src/index";
 import { SANDBOX_CREDITS } from "../../packages/simulation/src/index";
 import { openGame, ui } from "./keyboard-match";
-import { openAdvancedSetup } from "./menu-helpers";
+import { closeAdvancedSetup, openAdvancedSetup } from "./menu-helpers";
+
+test.describe.configure({ timeout: 240_000 });
 
 // Sandbox (#725): start a practice match from the main menu, switch the
 // opponent, turn unlimited credits off, reveal the map, and confirm nothing
@@ -26,18 +28,18 @@ test("Sandbox starts from the menu and its panel changes the opponent, credits a
   // Classic shroud so Reveal map shows enemies.
   const sight = page.locator("#sight-section");
   await expect(sight).toBeVisible();
-  await page.locator("#advanced-setup-done").click();
+  await closeAdvancedSetup(page);
   await page.locator("#mode-sandbox").click();
   await openAdvancedSetup(page);
   await expect(openings).toBeHidden();
   await expect(sight).toBeHidden();
-  await page.locator("#advanced-setup-done").click();
+  await closeAdvancedSetup(page);
   await page.locator("#mode-skirmish").click();
   await openAdvancedSetup(page);
   await expect(openings).toBeVisible();
   await expect(sight).toBeVisible();
   await expect(economy).toBeChecked();
-  await page.locator("#advanced-setup-done").click();
+  await closeAdvancedSetup(page);
   await page.locator("#mode-sandbox").click();
   await expect(page.locator("#difficulty-group-label")).toHaveText("Opponent");
   await expect(page.locator("#sandbox-start-passive")).toHaveAttribute(

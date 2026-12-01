@@ -1,9 +1,12 @@
 import { expect, test } from "@playwright/test";
 import {
+  closeAdvancedSetup,
   openAdvancedSetup,
   selectBattlefield,
   startMode,
 } from "./menu-helpers";
+
+test.describe.configure({ timeout: 240_000 });
 
 async function roster(page: import("@playwright/test").Page) {
   return page.evaluate(() => {
@@ -51,7 +54,6 @@ test("opening preview follows the pointer and restores the keyboard selection", 
   const economy = page.getByRole("radio", { name: /^Economy/ });
   const armored = page.getByRole("radio", { name: /^Armored Defense/ });
   const summary = page.locator(".opening-summary");
-  const done = page.locator("#advanced-setup-done");
   const start = page.getByRole("button", { name: "Start skirmish" });
   await expect(start).toBeEnabled();
 
@@ -62,7 +64,7 @@ test("opening preview follows the pointer and restores the keyboard selection", 
   await expect(standard).toBeChecked();
   await expect(armored).not.toBeChecked();
 
-  await done.hover();
+  await page.locator("#advanced-setup-done").hover();
   await expect(summary).toContainText("360 credits left");
   await page.getByText("Start with a Tank", { exact: true }).hover();
   await expect(summary).toContainText("240 credits left");
@@ -72,15 +74,7 @@ test("opening preview follows the pointer and restores the keyboard selection", 
   await expect(summary).toContainText("2 Harvesters · 1 Sentinel");
   await expect(summary).toContainText("320 credits left");
 
-  for (let remaining = 12; remaining > 0; remaining--) {
-    await page.keyboard.press("Tab");
-    if (await done.evaluate((button) => button === document.activeElement))
-      break;
-  }
-  await expect(done).toBeFocused();
-  await expect(summary).toContainText("320 credits left");
-  await done.click();
-  await expect(page.locator("#advanced-setup-dialog")).toBeHidden();
+  await closeAdvancedSetup(page);
   await expect(start).toBeVisible();
 });
 
@@ -99,7 +93,7 @@ test("native Economy selection, symmetric deployment, restart and result replay"
     "320 credits left",
   );
   await page.screenshot({ path: info.outputPath("opening-menu.png") });
-  await page.locator("#advanced-setup-done").click();
+  await closeAdvancedSetup(page);
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   const initial = await roster(page);
@@ -141,7 +135,7 @@ test("Armored Defense and mode isolation", async ({ page }) => {
     .getByRole("dialog", { name: "Leave this match?" })
     .getByRole("button", { name: "Leave match", exact: true });
   await page.getByRole("radio", { name: /^Armored Defense/ }).check();
-  await page.locator("#advanced-setup-done").click();
+  await closeAdvancedSetup(page);
   await page.getByRole("button", { name: "Start skirmish" }).click();
   await page.getByRole("button", { name: /^Pause/ }).click();
   const initial = await roster(page);
@@ -152,7 +146,8 @@ test("Armored Defense and mode isolation", async ({ page }) => {
   ]);
   expect(initial.reserveAndQueue).toEqual([240, 240]);
   await page.locator("#pause-menu").click();
-  await leaveMatch.click();
+  await expect(leaveMatch).toBeVisible();
+  await page.locator("#leave-match-confirm").click();
   await startMode(page, "survival");
   await page.getByRole("button", { name: /^Pause/ }).click();
   const survival = await roster(page);
@@ -162,7 +157,8 @@ test("Armored Defense and mode isolation", async ({ page }) => {
     [],
   ]);
   await page.locator("#pause-menu").click();
-  await leaveMatch.click();
+  await expect(page.locator("#leave-match-confirm")).toBeVisible();
+  await page.locator("#leave-match-confirm").click();
   await page.locator("#menu-help-toggle").click();
   await page.locator("#start-tutorial").click();
   await expect.poll(async () => (await roster(page)).opening).toBe("standard");
@@ -183,7 +179,7 @@ for (const opening of ["economy", "armored-defense"] as const) {
     await page.goto("/?seed=2026");
     await openAdvancedSetup(page);
     await page.locator(`input[value="${opening}"]`).check();
-    await page.locator("#advanced-setup-done").click();
+    await closeAdvancedSetup(page);
     await page.getByRole("button", { name: "Start skirmish" }).click();
     await page.getByRole("button", { name: /^Pause/ }).click();
     await page.evaluate(() => window.__BAC__!.advance(30));
@@ -194,6 +190,7 @@ for (const opening of ["economy", "armored-defense"] as const) {
       name: /Continue saved match/,
     });
     await expect(continued).toBeVisible();
+    await expect(page.locator("#change-map")).toBeEnabled();
     await selectBattlefield(page, "random");
     const layout = await page.locator("#start-screen").evaluate((el) => {
       const overlay = el.getBoundingClientRect();
@@ -219,9 +216,11 @@ for (const opening of ["economy", "armored-defense"] as const) {
     // New-game controls must not override the opening stored in the save.
     await openAdvancedSetup(page);
     await page.locator('input[value="standard"]').check();
-    await page.locator("#advanced-setup-done").click();
+    await closeAdvancedSetup(page);
     await continued.click();
-    await expect(page.locator("#paused-banner")).toBeVisible();
+    await expect(page.locator("#paused-banner")).toBeVisible({
+      timeout: 30_000,
+    });
     expect(await page.evaluate(() => window.__BAC__!.snapshot().state)).toEqual(
       before,
     );

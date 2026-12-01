@@ -19,7 +19,8 @@ interface Layout {
 async function openMenu(page: Page) {
   await page.goto("/");
   await expect(page.locator("#start-screen .start-card")).toBeVisible();
-  await expect(page.locator("#start")).toBeEnabled();
+  // battle.ready can take longer than the default expect budget under load.
+  await expect(page.locator("#start")).toBeEnabled({ timeout: 60_000 });
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
