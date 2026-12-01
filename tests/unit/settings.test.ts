@@ -31,6 +31,7 @@ test("valid preferences survive saving and a fresh load, with legacy sound migra
   expect(loadSettings(store).sound).toBe(false);
   const value = {
     sound: true,
+    voiceAnnouncer: false,
     volume: 35,
     musicVolume: 20,
     combatVolume: 0,
@@ -130,6 +131,7 @@ test("wrong field types do not override defaults or the legacy sound choice", ()
     parseSettings(
       {
         sound: "yes",
+        voiceAnnouncer: "no",
         volume: "5",
         panSpeed: "turbo",
         showControlHints: 0,
@@ -172,6 +174,15 @@ test.each(["slow", "normal", "fast"] as const)(
     expect(GAME_SPEED_FACTORS[gameSpeed]).toBeGreaterThan(0);
   },
 );
+test("settings saved before the voice announcer keep their choices and enable it", () => {
+  const older = { sound: false, volume: 40, panSpeed: "slow" };
+  expect(parseSettings(older)).toEqual({
+    ...DEFAULT_SETTINGS,
+    ...older,
+    voiceAnnouncer: true,
+  });
+  expect(parseSettings({ voiceAnnouncer: false }).voiceAnnouncer).toBe(false);
+});
 
 // Old style choices are retired; other preferences must survive the transition.
 test.each(["classic", "realistic"])(

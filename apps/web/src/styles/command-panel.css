@@ -330,6 +330,35 @@
   font-size: 11.5px;
   font-weight: 600;
 }
+#sniper-priority-control:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 2px 4px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+}
+#sniper-priority {
+  color-scheme: dark;
+  color: inherit;
+  background: var(--surface-recessed);
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-sm);
+  padding: 4px 6px;
+  font: inherit;
+}
+#sniper-priority:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#sniper-priority:disabled {
+  opacity: 0.55;
+}
 /* Keep the retreat alongside Attack move and Patrol in the first visible
    action row, even when the selection card can only show that row. */
 .primary-unit-orders {
