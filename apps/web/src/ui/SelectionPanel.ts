@@ -39,6 +39,7 @@ import { updateUnloadButton } from "./unload-button";
 import { updateCategoryRallyButtons } from "./category-rally-buttons";
 import { updateCamouflageButton } from "./camouflage-button";
 import { settings } from "../settings";
+import { closeMoreOrders } from "./more-orders";
 import { updateClearObstacleButton } from "./clear-obstacle-button";
 import { updatePontoonButton } from "./pontoon-button";
 import { targetingPontoon } from "../input/pontoon";
@@ -388,6 +389,13 @@ export class SelectionPanel {
       selected.length === 1 && first?.kind === "headquarters";
     document.querySelector<HTMLElement>(".order-actions")!.hidden =
       onlyHqSelected;
+    const moreOrders = $("more-orders-panel");
+    const moreToggle = $<HTMLButtonElement>("more-orders-toggle");
+    moreToggle.hidden = onlyHqSelected;
+    if (onlyHqSelected) {
+      closeMoreOrders();
+      moreOrders.hidden = true;
+    }
     $("portrait").hidden = !first;
     $("portrait-placeholder").hidden = !!first;
     const hasCombatUnit = selected.some(

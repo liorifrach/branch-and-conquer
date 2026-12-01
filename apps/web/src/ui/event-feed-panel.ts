@@ -15,11 +15,14 @@ export function eventFeedSection(): string {
   </section>`;
 }
 
-/** Collapsed match log, docked away from the objective stack (#939). */
+/** Top-bar History popup for the full match log (#939). */
 export function eventHistorySection(): string {
-  return `<section id="event-history" class="event-history" aria-label="Event history" hidden>
-    <details id="event-history-details">
-      <summary>Event history</summary>
+  return `<div id="event-history-popover" class="event-history-popover" hidden>
+    <section id="event-history" class="event-history" aria-label="Event history">
+      <div class="event-history-heading">
+        <h2 id="event-history-title">Event history</h2>
+        <button id="event-history-close" type="button" class="icon-button" aria-label="Close event history">×</button>
+      </div>
       <div class="event-history-body">
         <label class="event-history-filter" for="event-history-filter">Show
           <select id="event-history-filter">
@@ -32,8 +35,8 @@ export function eventHistorySection(): string {
         <p id="event-history-empty" hidden>No events in this category.</p>
         <ol id="event-history-list" class="event-feed-list"></ol>
       </div>
-    </details>
-  </section>`;
+    </section>
+  </div>`;
 }
 
 export function resetEventFeedDisclosure(): void {
@@ -45,6 +48,7 @@ let historyShown = "";
 
 export function resetEventHistoryFilter(): void {
   $<HTMLSelectElement>("event-history-filter").value = "all";
+  closeEventHistory();
 }
 
 function category(kind: FeedLine["kind"]): string {
@@ -58,16 +62,35 @@ function category(kind: FeedLine["kind"]): string {
   return "combat";
 }
 
+function historyOpen(): boolean {
+  return !$("event-history-popover").hidden;
+}
+
+export function closeEventHistory(): void {
+  const popover = $("event-history-popover");
+  const toggle = $<HTMLButtonElement>("event-history-toggle");
+  popover.hidden = true;
+  toggle.setAttribute("aria-expanded", "false");
+}
+
+function openEventHistory(): void {
+  const popover = $("event-history-popover");
+  const toggle = $<HTMLButtonElement>("event-history-toggle");
+  popover.hidden = false;
+  toggle.setAttribute("aria-expanded", "true");
+  historyShown = "";
+  updateHistory();
+}
+
 function updateHistory(): void {
-  const section = $("event-history");
-  section.hidden = !view.started;
-  const details = $<HTMLDetailsElement>("event-history-details");
+  const toggle = $<HTMLButtonElement>("event-history-toggle");
+  toggle.hidden = !view.started;
   if (!view.started) {
-    details.open = false;
+    closeEventHistory();
     historyShown = "";
     return;
   }
-  if (!details.open) return;
+  if (!historyOpen()) return;
   const filter = $<HTMLSelectElement>("event-history-filter").value;
   const lines = eventFeed
     .history()
@@ -133,8 +156,30 @@ function lineItem(line: FeedLine): HTMLLIElement {
 }
 
 export function bindEventFeed(camera: () => BattlefieldCamera): void {
-  $("event-history-details").addEventListener("toggle", updateHistory);
-  $("event-history-filter").addEventListener("change", updateHistory);
+  const toggle = $<HTMLButtonElement>("event-history-toggle");
+  const popover = $("event-history-popover");
+  toggle.addEventListener("click", () => {
+    if (historyOpen()) closeEventHistory();
+    else openEventHistory();
+  });
+  $("event-history-close").addEventListener("click", closeEventHistory);
+  $("event-history-filter").addEventListener("change", () => {
+    historyShown = "";
+    updateHistory();
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (!historyOpen()) return;
+    const target = event.target as Node | null;
+    if (target && (popover.contains(target) || toggle.contains(target as Node)))
+      return;
+    closeEventHistory();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && historyOpen()) {
+      closeEventHistory();
+      event.stopPropagation();
+    }
+  });
   const jump = (event: Event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>(
       "button[data-line]",

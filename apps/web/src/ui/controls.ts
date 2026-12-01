@@ -67,6 +67,7 @@ import {
 import { selectArmyShortcutAllowed } from "../input/action-shortcuts";
 import { bindTunnelControls } from "./tunnel-panel";
 import { bindEventFeed } from "./event-feed-panel";
+import { bindMoreOrders } from "./more-orders";
 import { markBattlefieldPress } from "../input/battlefield-press";
 import {
   bindRestartConfirmation,
@@ -109,6 +110,7 @@ export function bindControls(battle: BattleScene): void {
   bindSandboxPanel();
   bindIdleHarvestersButton(() => battle.camera);
   bindEventFeed(() => battle.camera);
+  bindMoreOrders();
   bindResultInspection();
   bindReplay(battle, () => returnToMenu(battle));
   bindPersonalBests();
