@@ -22,6 +22,7 @@ import {
 } from "./rockets";
 import { drawRocketShot, ROCKET_LAUNCH_HEIGHT } from "./rocket-shot";
 import { drawGrenadeShot } from "./grenade-shot";
+import { drawStimBurst } from "./combat-stim";
 import { drawCrush } from "./crush-effect";
 import { visualUpgradeFor } from "./upgrade-look";
 import {
@@ -278,9 +279,15 @@ export class EffectsRenderer {
         ) {
           if (age < SHOT_LIFETIME) {
             const fade = 1 - age / SHOT_LIFETIME;
-            const reach = DEFINITIONS["flame-trooper"].weapon!.range * scale;
-            const originX = event.from.x * scale;
-            const originY = event.from.y * scale - shooterLift;
+            // The flame leaves the drawn nozzle and still ends where the
+            // weapon's range does.
+            const originX = fromX;
+            const originY = fromY;
+            const lead =
+              (fromX - event.from.x * scale) * Math.cos(aim) +
+              (fromY - event.from.y * scale + shooterLift) * Math.sin(aim);
+            const range = DEFINITIONS["flame-trooper"].weapon!.range * scale;
+            const reach = Math.max(range * 0.5, range - lead);
             for (let tongue = -2; tongue <= 2; tongue++) {
               const heading = aim + (tongue * FLAME_HALF_ANGLE) / 2.5;
               const length =
@@ -536,6 +543,8 @@ export class EffectsRenderer {
           }
         }
       }
+      if (event.type === "combat-stim")
+        drawStimBurst(g, event, x, event.to.y * scale + 6, age, reduced);
       if (event.type === "heal" && age < 10) {
         const fade = (10 - age) / 10;
         g.lineStyle(1.5, 0x8dffb0, fade * 0.8);

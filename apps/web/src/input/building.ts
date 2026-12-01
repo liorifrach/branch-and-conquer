@@ -44,7 +44,11 @@ export function cancelPlacement(): void {
   hover = undefined;
   hoverMessage = undefined;
 }
-registerTargeting("placement", cancelPlacement);
+registerTargeting(
+  "placement",
+  cancelPlacement,
+  () => placingBuilding() !== undefined,
+);
 
 /** Starts or stops choosing a site for `kind`. */
 export function togglePlacement(kind: ConstructibleKind): void {

@@ -1,10 +1,13 @@
+import { refreshFreezeShotButton } from "../input/freeze-shot";
 import { updateAmbushPanel } from "./ambush-panel";
 import { targetingAmbush } from "../input/ambush";
 import { pieceAbilityStat } from "./piece-stats";
 import type Phaser from "phaser";
-import type { Entity } from "@bac/shared";
+import { TICKS_PER_SECOND, TILE, type Entity } from "@bac/shared";
 import {
   DEFINITIONS,
+  IRON_CURTAIN_RADIUS,
+  IRON_CURTAIN_TICKS,
   SCATTERED_AIRSTRIKE_COST,
   domainOf,
   terrainLabel,
@@ -12,6 +15,7 @@ import {
 import {
   airstrikeAvailability,
   smokeAvailability,
+  ironCurtainAvailability,
   canHoldPosition,
   entityElevation,
   hasVantageBonus,
@@ -43,8 +47,9 @@ import {
 } from "../input/airstrike";
 import { targetingTrench, trenchMode } from "../input/trench";
 import { cancelLineDeploy, targetingLineDeploy } from "../input/line-deploy";
+import { fallBackUnavailable } from "../input/fall-back";
 import { observed, view } from "../game/session";
-import { describeOrder, unitName } from "./labels";
+import { crippledNote, describeOrder, unitName } from "./labels";
 import { $ } from "./dom";
 import { drawPortrait } from "../art/portraits";
 import { updateControlHint } from "./control-hint";
@@ -52,6 +57,8 @@ import { updateResearchButton } from "./research-button";
 import { updateStormStatus } from "./storm-status";
 import { smokeStatus } from "./smoke-status";
 import { targetingSmoke } from "../input/smoke";
+import { ironCurtainStatus } from "./iron-curtain-status";
+import { targetingIronCurtain } from "../input/iron-curtain";
 import { updateScanButton } from "./scan-button";
 import { updateDamageStat } from "./selection-damage";
 import { updateClassesStat } from "./selection-classes";
@@ -61,6 +68,9 @@ export class SelectionPanel {
   private statsKind?: Entity["kind"];
   constructor(private readonly scene: Phaser.Scene) {}
   update(selected: Entity[]): void {
+    document
+      .querySelector(".selection-panel")
+      ?.classList.toggle("is-empty", selected.length === 0);
     const team = document.querySelector<HTMLElement>(".portrait-team");
     if (team) team.textContent = "BLUE";
     const first = selected[0];
@@ -108,8 +118,8 @@ export class SelectionPanel {
         : isEntrenched(view.state, first)
           ? `${describeOrder(first, view.state)} · Entrenched (−35% damage)`
           : firstTerrain
-            ? `${describeOrder(first, view.state)} · ${firstTerrain}`
-            : describeOrder(first, view.state)
+            ? `${describeOrder(first, view.state)}${crippledNote(first)} · ${firstTerrain}`
+            : `${describeOrder(first, view.state)}${crippledNote(first)}`
       : "Select a unit on the battlefield, or return to your headquarters.";
     const terrainBadge = $("selection-terrain");
     if (!first) {
@@ -331,6 +341,25 @@ export class SelectionPanel {
       smokeButton.setAttribute("aria-description", smokeButton.title);
       $("smoke-screen-status").textContent = smokeStatus(view.state, 0);
     }
+    // The Iron Curtain (#810), beside the Smoke Screen.
+    const curtainButton = $<HTMLButtonElement>("iron-curtain");
+    curtainButton.hidden = !hq;
+    const shielding = targetingIronCurtain();
+    curtainButton.setAttribute("aria-pressed", String(shielding));
+    curtainButton.classList.toggle("active", shielding);
+    if (hq) {
+      const ready = ironCurtainAvailability(view.state, 0, hq.id);
+      curtainButton.disabled =
+        !view.started ||
+        view.paused ||
+        view.state.outcome !== "playing" ||
+        (!shielding && !ready.ok);
+      curtainButton.title = ready.ok
+        ? `Click explored ground: your units and buildings whose centre is within ${IRON_CURTAIN_RADIUS / TILE} tiles take no damage for ${IRON_CURTAIN_TICKS / TICKS_PER_SECOND} seconds, and still move and fight. A protected building cannot be captured.`
+        : ready.reason;
+      curtainButton.setAttribute("aria-description", curtainButton.title);
+      $("iron-curtain-status").textContent = ironCurtainStatus(view.state, 0);
+    }
     updateBaseBlastButton();
     updateDroneButton();
     updateReconButton(selected);
@@ -363,6 +392,13 @@ export class SelectionPanel {
       !selected.some((e) => !e.tunnel && isUnit(e)) ||
       view.paused ||
       !view.started;
+    const fallBack = $<HTMLButtonElement>("fall-back");
+    const fallBackReason = fallBackUnavailable(selected);
+    fallBack.disabled = fallBackReason !== undefined;
+    fallBack.title =
+      fallBackReason ??
+      "Move selected ground combat units toward your headquarters.";
+    refreshFreezeShotButton(selected);
     const holdButton = $<HTMLButtonElement>("hold-position");
     const holdEligible = selected.filter(canHoldPosition);
     const holdingCombat = holdEligible.filter(

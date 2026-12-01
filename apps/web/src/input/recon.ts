@@ -37,7 +37,7 @@ export function cancelRecon(): void {
   planningHQ = undefined;
   waypoints = [];
 }
-registerTargeting("recon", cancelRecon);
+registerTargeting("recon", cancelRecon, planningRecon);
 
 /** The waypoints placed so far, for the route preview. */
 export function reconWaypoints(): readonly RouteTile[] {

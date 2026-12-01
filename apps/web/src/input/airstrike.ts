@@ -66,7 +66,7 @@ export function cancelAirstrike(): void {
   scattered = false;
   targets = [];
 }
-registerTargeting("airstrike", cancelAirstrike);
+registerTargeting("airstrike", cancelAirstrike, targetingAirstrike);
 
 /**
  * While aiming, the tiles a click at `world` would hit. `world` must be the

@@ -1,12 +1,11 @@
-import Phaser from "phaser";
-import { TILE, type Point } from "@bac/shared";
 import {
-  canAttack,
-  DEFINITIONS,
-  isHarvester,
-  transportAvailableInMode,
-} from "@bac/content";
-import { distance, isBuilding, isClearableTile, isUnit } from "@bac/simulation";
+  cancelFreezeShot,
+  fireFreezeShotAt,
+  targetingFreezeShot,
+} from "./freeze-shot";
+import Phaser from "phaser";
+import type { Point } from "@bac/shared";
+import { isUnit } from "@bac/simulation";
 import {
   buildFromShortcut,
   cancelPlacement,
@@ -28,24 +27,28 @@ import {
   placingTunnel,
   updateTunnelHover,
 } from "./tunnels";
-import { view, issue, observed, togglePause } from "../game/session";
+import { view, observed, togglePause } from "../game/session";
+import { isRestartEffectPending } from "../ui/restart-effects";
 import { tacticalMarkers } from "../game/tactical-markers";
 import { onSilhouette } from "../art/units3d";
 import { altitudeOf } from "../art/presentation";
 import { pickAt } from "./pick";
-import { planEnemyClick } from "./attack-orders";
 import { sound } from "../audio";
 import { WORLD_TO_SCREEN as scale } from "../rendering/metrics";
 import {
   holdSelected,
   selectArmy,
   selectIdleCombatUnits,
-  selectedUnits,
   stopSelected,
 } from "./selection";
 import { toggleSelectedUnit } from "./selection-toggle";
-import { issueGroundOrder } from "./ground-order";
-import { engineersToCapture } from "./capture";
+import { issueContextOrder } from "./context-order";
+import {
+  PinchGesture,
+  handleTouchCameraDrag,
+  phoneTouch,
+  type TouchPress,
+} from "./phone-mode";
 import { focusedControl, isUsable, usesArrowKeys } from "./focused-control";
 import { toggleAttackMove } from "./attack-move";
 import {
@@ -70,8 +73,12 @@ import {
 import { produceFromShortcut, resetProductionBatch } from "./production";
 import { cancelStorm, handleStormClick, targetingStorm } from "./storm";
 import { cancelSmoke, handleSmokeClick, targetingSmoke } from "./smoke";
+import {
+  cancelIronCurtain,
+  handleIronCurtainClick,
+  targetingIronCurtain,
+} from "./iron-curtain";
 import { useCamouflage } from "../ui/camouflage-button";
-import { handleCableCarClick } from "./cable-car";
 import {
   assignControlGroup,
   controlGroupSlot,
@@ -92,7 +99,8 @@ import {
   updateTrenchHover,
 } from "./trench";
 import { cancelDrone, handleDroneClick, targetingDrone } from "./drone";
-import { settings } from "../settings";
+import { closeStimButton, stimButtonHit, stimSelected } from "./combat-stim";
+import { onSettingsChange, settings } from "../settings";
 import {
   beginRightDragLineDeploy,
   cancelLineDeploy,
@@ -132,10 +140,15 @@ export class BattlefieldInput {
     y: number;
     world: Point;
     button: number;
+    onStimButton: boolean;
+    /** A finger press while Phone mode is on; null for the mouse. */
+    touch: TouchPress | null;
   } | null = null;
   box: { x: number; y: number; width: number; height: number } | null = null;
   marker: { x: number; y: number; tick: number } | null = null;
   private lastUnitClick: UnitClick | null = null;
+  private readonly pinch = new PinchGesture();
+  private phoneModeApplied: boolean | undefined;
   private pointerClient: { x: number; y: number } | undefined;
   /**
    * A drag that pans the camera: the middle button, or Alt + the primary
@@ -167,6 +180,12 @@ export class BattlefieldInput {
   }
   private bind(): void {
     const trackPointer = (event: PointerEvent) => {
+      // A touch has no hover position: keeping it out of edge scrolling stops
+      // a resting finger near the edge from panning the camera.
+      if (event.pointerType === "touch") {
+        this.pointerClient = undefined;
+        return;
+      }
       this.pointerClient = { x: event.clientX, y: event.clientY };
     };
     const clearPointer = () => {
@@ -203,7 +222,11 @@ export class BattlefieldInput {
     const endPan = () => this.stopMiddlePan();
     this.scene.game.canvas.addEventListener("pointerleave", endPan);
     this.scene.game.canvas.addEventListener("pointercancel", endPan);
+    const stopPhoneMode = onSettingsChange((current) =>
+      this.applyPhoneMode(current.phoneMode),
+    );
     this.scene.events.once("shutdown", () => {
+      stopPhoneMode();
       this.stopMiddlePan();
       window.removeEventListener("pointerdown", interruptClick, true);
       window.removeEventListener("mousedown", blockMiddleAutoscroll);
@@ -239,6 +262,10 @@ export class BattlefieldInput {
       // count the press as the page's.
       if (control) (event.target as HTMLElement).blur();
       if (event.repeat) return;
+      if (isRestartEffectPending()) {
+        event.preventDefault();
+        return;
+      }
       togglePause();
     });
     // The letter keys below act on the battlefield only. While a dropdown,
@@ -301,6 +328,7 @@ export class BattlefieldInput {
       // A repeated delivery must not clear a group selected just afterwards.
       if (!this.firstDelivery(event) || view.state.outcome !== "playing")
         return;
+      if (cancelFreezeShot()) return;
       if (targetingAmbush()) {
         cancelAmbushTargeting();
         view.message = "Ambush targeting cancelled.";
@@ -324,6 +352,11 @@ export class BattlefieldInput {
       if (targetingSmoke()) {
         cancelSmoke();
         view.message = "Smoke Screen cancelled.";
+        return;
+      }
+      if (targetingIronCurtain()) {
+        cancelIronCurtain();
+        view.message = "Iron Curtain cancelled.";
         return;
       }
       if (targetingTrench() !== undefined) {
@@ -402,6 +435,16 @@ export class BattlefieldInput {
         this.scene.game.canvas.style.cursor = "grabbing";
         return;
       }
+      // Before the paused check, so a pinch while paused starts fresh too.
+      // A second finger starts a pinch: neither finger is a tap or a box. Its
+      // spacing now is the baseline, not wherever the last pinch ended.
+      if (this.twoFingersDown()) {
+        this.pointerStart = null;
+        this.box = null;
+        this.pinch.reset();
+        this.pinch.update(this.scene.input.pointer1, this.scene.input.pointer2);
+        return;
+      }
       if (!view.started || view.paused || view.state.outcome !== "playing")
         return;
       if (draggingLineDeploy() && p.button === 0) {
@@ -411,11 +454,24 @@ export class BattlefieldInput {
         return;
       }
       const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
+      const onStimButton = p.button === 0 && stimButtonHit(world.x, world.y);
+      if (!onStimButton) closeStimButton();
       this.pointerStart = {
         x: p.x,
         y: p.y,
         world: { x: world.x, y: world.y },
         button: p.button,
+        onStimButton,
+        touch: phoneTouch(p)
+          ? {
+              x: p.x,
+              y: p.y,
+              onGround: !this.pickObservedAt(this.roundWorld(world)),
+              dragging: false,
+              lastX: p.x,
+              lastY: p.y,
+            }
+          : null,
       };
     });
     this.scene.input.on("pointermove", (p: Phaser.Input.Pointer) => {
@@ -431,11 +487,18 @@ export class BattlefieldInput {
         this.middlePan = { ...this.middlePan, x: p.x, y: p.y };
         return;
       }
+      if (this.pinchZoom(p)) return;
+      const start = this.pointerStart;
+      // Touch pointers pan the camera and never enter the mouse-only
+      // line-deploy paths below.
+      if (start?.touch) {
+        handleTouchCameraDrag(start.touch, p, this.camera);
+        return;
+      }
       if (lineDeployPhase() === "picking-end") {
         const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
         updateLineDeployHover(this.roundWorld(world));
       }
-      const start = this.pointerStart;
       if (!start) return;
       if (start.button === 2) {
         const blockedByMode =
@@ -450,6 +513,7 @@ export class BattlefieldInput {
           targetingTrench() !== undefined ||
           targetingClearObstacle() ||
           targetingAmbush() ||
+          targetingFreezeShot() ||
           view.patrolMode ||
           targetingLineDeploy();
         if (blockedByMode) return;
@@ -472,6 +536,7 @@ export class BattlefieldInput {
       }
       if (start.button !== 0 || Math.hypot(p.x - start.x, p.y - start.y) < 5)
         return;
+      if (start.onStimButton && !this.box) closeStimButton();
       const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
       this.box = {
         x: Math.min(start.world.x, world.x),
@@ -504,7 +569,8 @@ export class BattlefieldInput {
   /**
    * With the headquarters selected, R/T/C queue units and F/Q/Z start (or
    * cancel) building placement; with other selections C toggles a Bulldozer's
-   * Clear obstacle; G selects combat units; V camouflages selected Sentinels.
+   * Clear obstacle. G selects combat units, V camouflages selected Sentinels,
+   * and K boosts the selected squad.
    * The action is resolved from the selection before the press is consumed,
    * because C has two meanings and the guard accepts each press only once
    * (#453). Each calls the same function as its button, once per press.
@@ -520,7 +586,10 @@ export class BattlefieldInput {
       produceFromShortcut(action.kind, event.shiftKey);
     else if (action.type === "build") buildFromShortcut(action.kind);
     else if (action.type === "camouflage") useCamouflage();
-    else if (action.type === "clear-obstacle") {
+    else if (action.type === "combat-stim") {
+      if (view.started && !view.paused && view.state.outcome === "playing")
+        stimSelected();
+    } else if (action.type === "clear-obstacle") {
       if (view.state.outcome === "playing") toggleClearObstacle();
     } else if (selectArmyShortcutAllowed(view)) {
       if (action.type === "select-idle-combat") selectIdleCombatUnits();
@@ -552,6 +621,7 @@ export class BattlefieldInput {
     }
   }
   reset(): void {
+    cancelFreezeShot();
     cancelAmbushTargeting();
     cancelTunnelPlacement();
     cancelAirstrike();
@@ -568,6 +638,40 @@ export class BattlefieldInput {
     this.box = null;
     this.marker = null;
     this.lastUnitClick = null;
+  }
+  private twoFingersDown(): boolean {
+    const { pointer1, pointer2 } = this.scene.input;
+    return Boolean(
+      settings().phoneMode && pointer1?.isDown && pointer2?.isDown,
+    );
+  }
+  /** Phone mode pinch: zooms toward the midpoint of two fingers. */
+  private pinchZoom(p: Phaser.Input.Pointer): boolean {
+    if (!settings().phoneMode || !p.wasTouch) return false;
+    const pinch = this.pinch.update(
+      this.scene.input.pointer1,
+      this.scene.input.pointer2,
+    );
+    if (!pinch) return this.twoFingersDown();
+    this.pointerStart = null;
+    this.box = null;
+    this.camera.zoomBy(pinch.factor, pinch.center);
+    return true;
+  }
+  /** Phone mode: the canvas keeps touches (no scroll, no double-tap zoom). */
+  private applyPhoneMode(on: boolean): void {
+    const canvas = this.scene.game.canvas;
+    canvas.style.touchAction = on ? "none" : "";
+    // Zoom limits differ in Phone mode: bring the view inside them on a change.
+    if (this.phoneModeApplied !== undefined && this.phoneModeApplied !== on)
+      this.camera.applyZoomLimits();
+    this.phoneModeApplied = on;
+    if (!on) {
+      this.pinch.reset();
+      return;
+    }
+    // Phaser starts with one touch pointer; pinching needs a second.
+    if (!this.scene.input.pointer2) this.scene.input.addPointer(1);
   }
   private stopMiddlePan(): void {
     if (!this.middlePan) return;
@@ -670,6 +774,16 @@ export class BattlefieldInput {
     const previousClick = this.lastUnitClick;
     this.lastUnitClick = null;
     this.pointerStart = null;
+    // The system cancelled this touch (palm, gesture, interruption): no order.
+    if (p.wasCanceled) {
+      this.box = null;
+      return;
+    }
+    // A finger that dragged panned the camera (or began on a unit): not a tap.
+    if (start?.touch?.dragging) {
+      this.box = null;
+      return;
+    }
     if (
       !start ||
       !view.started ||
@@ -680,6 +794,14 @@ export class BattlefieldInput {
       return;
     }
     const world = this.scene.cameras.main.getWorldPoint(p.x, p.y);
+    if (start.onStimButton) {
+      // A press on the chip can still turn into a box-selection drag.
+      if (!this.box && stimButtonHit(world.x, world.y)) {
+        stimSelected();
+        return;
+      }
+      closeStimButton();
+    }
     const destination = this.roundWorld(world);
     if (start.button === 2 && draggingLineDeploy()) {
       if (finishRightDragLineDeploy(destination, p.event.shiftKey))
@@ -707,6 +829,7 @@ export class BattlefieldInput {
       handleTrenchClick(start.button, Boolean(this.box), destination) ||
       handleAirstrikeClick(start.button, Boolean(this.box), destination) ||
       handleSmokeClick(start.button, Boolean(this.box), destination) ||
+      handleIronCurtainClick(start.button, Boolean(this.box), destination) ||
       handleDroneClick(start.button, Boolean(this.box), destination) ||
       handleCategoryRallyClick(start.button, Boolean(this.box), destination) ||
       handleReconClick(start.button, Boolean(this.box), destination) ||
@@ -755,12 +878,23 @@ export class BattlefieldInput {
       return;
     }
     this.box = null;
-    // Unexplored ground hides enemies, so a click there cannot pick one.
+    // Enemies out of sight are not observed, so a click there cannot pick one.
     const target = this.pickObservedAt(destination);
+    // Like other targeting modes, a right-click only cancels an armed shot.
+    if (start.button !== 0 ? cancelFreezeShot() : fireFreezeShotAt(target))
+      return;
     if (start.button === 0 && !view.attackMode && selectGarrisonAt(destination))
       return;
     if (start.button === 0) clearGarrisonSelection();
-    if (start.button === 0 && !view.attackMode) {
+    // Phone mode: a tap on the ground or an enemy, with a selection, is the
+    // touch version of a right-click.
+    const touchOrder =
+      start.touch !== null &&
+      start.button === 0 &&
+      !view.attackMode &&
+      view.selected.length > 0 &&
+      target?.owner !== 0;
+    if (start.button === 0 && !view.attackMode && !touchOrder) {
       if (target?.owner === 0) {
         const now = performance.now();
         const isDoubleClick =
@@ -803,173 +937,15 @@ export class BattlefieldInput {
       }
       return;
     }
-    const units = selectedUnits().filter(
-        (e) => !view.attackMode || DEFINITIONS[e.kind].behavior !== "intercept",
-      ),
-      soldiers = units.filter((e) => canAttack(e.kind)),
-      escorts = soldiers.filter(
-        (e) => DEFINITIONS[e.kind].behavior === "combat",
-      ),
-      harvesters = units.filter(
-        (e) => DEFINITIONS[e.kind].behavior === "harvest",
-      ),
-      bulldozers = units.filter(
-        (e) => DEFINITIONS[e.kind].behavior === "clear",
-      );
-    if (!units.length) {
-      if (issueGroundOrder(destination, p.event.shiftKey))
-        this.marker = { x: world.x, y: world.y, tick: view.state.tick };
-      return;
-    }
-    // Right click on an enemy building sends the selected Engineers to
-    // capture it (#142); armed units still attack it below.
-    const engineers =
-      start.button === 2 && !view.attackMode && !p.event.shiftKey
-        ? engineersToCapture(units, target, 0)
-        : [];
-    if (engineers.length && target) {
-      issue({
-        type: "capture",
-        entityIds: engineers.map((e) => e.id),
-        buildingId: target.id,
-      });
-      if (!soldiers.length) return;
-    }
-    const plan = planEnemyClick(soldiers, target, 0);
     if (
-      start.button === 2 &&
-      !view.attackMode &&
-      target?.kind === "tunnel-entrance"
-    ) {
-      issue({
-        type: "enter-tunnel",
-        entityIds: units.map((e) => e.id),
-        entranceId: target.id,
-      });
-      return;
-    }
-    // Right click on your own Troop Transport sends the selected Sentinels
-    // aboard (#392).
-    if (
-      start.button === 2 &&
-      !view.attackMode &&
-      target?.owner === 0 &&
-      transportAvailableInMode(target.kind, view.state.mode) &&
-      units.some((e) => e.kind === "soldier")
-    ) {
-      issue({
-        type: "board",
-        entityIds: units.filter((e) => e.kind === "soldier").map((e) => e.id),
-        transportId: target.id,
-      });
-      return;
-    }
-    if (
-      start.button === 2 &&
-      !view.attackMode &&
-      !p.event.shiftKey &&
-      target?.owner === 0 &&
-      isHarvester(target.kind) &&
-      escorts.length
-    ) {
-      issue({
-        type: "escort",
-        entityIds: escorts.map((e) => e.id),
-        targetId: target.id,
-      });
-    } else if (!p.event.shiftKey && target && plan.type === "attack") {
-      issue({
-        type: "attack",
-        entityIds: plan.attackers.map((e) => e.id),
-        targetId: target.id,
-      });
-      // Units whose weapon reaches the target's layer but whose target rule
-      // refuses it (an RPG soldier and enemy infantry) walk with the rest: an
-      // attack-move to the target lets them engage only what they may fire at.
-      if (plan.followers.length)
-        issue({
-          type: "attack-move",
-          entityIds: plan.followers.map((e) => e.id),
-          destination: { x: target.x, y: target.y },
-        });
-    } else if (!p.event.shiftKey && plan.type === "refuse") {
-      // Nothing selected can hit that enemy, so issue no order at all. A
-      // Shift-click is a queued waypoint, not an attack, so it is not refused.
-      view.message =
-        plan.reason ??
-        (soldiers.every((e) => DEFINITIONS[e.kind].behavior === "intercept")
-          ? "Choose an enemy Tank or infantry unit for the drone."
-          : "Selected units cannot hit that target.");
-      // Leave attack move like any other click on the battlefield, so the
-      // status line shows the reason instead of the attack-move prompt.
-      view.attackMode = false;
-      return;
-    } else if (
-      start.button !== 2 ||
-      view.attackMode ||
-      p.event.shiftKey ||
-      !handleCableCarClick(destination, units)
-    ) {
-      // The nearest deposit under the click, so a salvage pile lying beside
-      // a crystal field can be chosen.
-      const deposit = observed()
-        .map.deposits.filter(
-          (d) => distance(d, destination) < 1600 && d.amount > 0,
-        )
-        .sort(
-          (a, b) =>
-            distance(a, destination) - distance(b, destination) || a.id - b.id,
-        )[0];
-      const tileX = Math.floor(destination.x / TILE);
-      const tileY = Math.floor(destination.y / TILE);
-      if (
-        bulldozers.length &&
-        !view.attackMode &&
-        !p.event.shiftKey &&
-        isClearableTile(view.state, tileX, tileY)
-      ) {
-        issue({
-          type: "clear-obstacle",
-          entityIds: bulldozers.map((e) => e.id),
-          tileX,
-          tileY,
-        });
-        const others = units.filter(
-          (e) => DEFINITIONS[e.kind].behavior !== "clear",
-        );
-        if (others.length)
-          issue({
-            type: "move",
-            entityIds: others.map((e) => e.id),
-            destination,
-          });
-      } else if (
-        deposit &&
-        harvesters.length &&
-        !view.attackMode &&
-        !p.event.shiftKey
-      ) {
-        issue({
-          type: "harvest",
-          entityIds: harvesters.map((e) => e.id),
-          depositId: deposit.id,
-        });
-        if (soldiers.length)
-          issue({
-            type: "move",
-            entityIds: soldiers.map((e) => e.id),
-            destination,
-          });
-      } else
-        issueGroundOrder(
-          target && isBuilding(target)
-            ? { x: target.x, y: target.y }
-            : destination,
-          p.event.shiftKey,
-        );
-    }
-    this.marker = { x: world.x, y: world.y, tick: view.state.tick };
-    view.attackMode = false;
+      issueContextOrder(
+        target,
+        destination,
+        start.button === 2 || touchOrder,
+        p.event.shiftKey,
+      )
+    )
+      this.marker = { x: world.x, y: world.y, tick: view.state.tick };
   }
 }
 import { selectGarrisonAt, clearGarrisonSelection } from "./garrison";

@@ -43,6 +43,7 @@ test("valid preferences survive saving and a fresh load, with legacy sound migra
     showNextSteps: false,
     teamMarkers: true,
     showAttackRangeRings: false,
+    phoneMode: true,
   };
   saveSettings(value, store);
   expect(loadSettings(store)).toEqual(value);
@@ -224,3 +225,8 @@ test.each(["classic", "realistic"])(
     expect(loadSettings(store)).toEqual(migrated);
   },
 );
+test("phone mode is off unless a stored value is exactly true", () => {
+  expect(parseSettings({}).phoneMode).toBe(false);
+  expect(parseSettings({ phoneMode: "yes" }).phoneMode).toBe(false);
+  expect(parseSettings({ phoneMode: true }).phoneMode).toBe(true);
+});
