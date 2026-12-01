@@ -5,7 +5,13 @@ import {
   type Point,
   type UpgradeKind,
 } from "@bac/shared";
-import { DEFINITIONS, UPGRADES, UPGRADE_KINDS } from "@bac/content";
+import {
+  DEFINITIONS,
+  HARVEST_CAPACITY,
+  UPGRADES,
+  UPGRADE_KINDS,
+  tileCenter,
+} from "@bac/content";
 import { formatMatchTime } from "../ui/match-summary";
 
 /** Lines shown at once, newest first. */
@@ -17,12 +23,22 @@ export const FEED_TTL_TICKS = 30 * TICKS_PER_SECOND;
 /** Harvester deliveries closer together than this share one line (10 s). */
 export const DELIVERY_MERGE_TICKS = 10 * TICKS_PER_SECOND;
 
+/** Give the player up to two standard loads to plan the next route. */
+const LOW_CRYSTAL_AMOUNT = 2 * HARVEST_CAPACITY;
+
 export type FeedKind =
   | "unit-lost"
   | "building-lost"
   | "building-finished"
+  | "building-captured"
+  | "credits-stolen"
+  | "smoke-screen"
+  | "iron-curtain"
+  | "unit-produced"
+  | "under-attack"
   | "research"
   | "delivery"
+  | "crystal-low"
   | "enemy-destroyed";
 
 export interface FeedLine {
@@ -62,15 +78,16 @@ function deliveryText(amount: number, count: number): string {
 /**
  * Keeps the player's event feed. It reads only the observation of player 0
  * (`observe(state, 0)`), once per simulation tick after the step, so an event
- * on ground the player has not explored never reaches it: observe has already
- * removed it, and the kind of an enemy that died is remembered only from
- * earlier observations. Browser presentation state; it never enters the game
- * state, commands or snapshots.
+ * on ground the player does not see at the time never reaches it (#358):
+ * observe has already removed it, and the kind of an enemy that died is
+ * remembered only from earlier observations. Browser presentation state; it
+ * never enters the game state, commands or snapshots.
  */
 export class EventFeed {
   private lines: FeedLine[] = [];
   private known = new Map<number, Known>();
   private researched = new Set<UpgradeKind>();
+  private warnedDeposits = new Set<number>();
   private primed = false;
   private nextId = 1;
 
@@ -83,12 +100,82 @@ export class EventFeed {
       for (const e of state.events) {
         if (e.tick !== tick) continue;
         if (e.type === "destroyed")
-          this.destroyed(e.entityId, e.owner, e.from, tick);
-        else if (e.type === "delivered" && e.owner === 0)
+          this.destroyed(
+            e.entityId,
+            e.owner,
+            e.from,
+            tick,
+            state.events.some(
+              (c) =>
+                c.type === "crushed" &&
+                c.entityId === e.entityId &&
+                c.tick === tick,
+            ),
+          );
+        else if (e.type === "produced" && e.owner === 0) {
+          const unit = state.entities.find(
+            (entity) => entity.id === e.entityId,
+          );
+          this.add("unit-produced", tick, e.from, {
+            text: `${name(unit?.kind, "Unit")} produced`,
+          });
+        } else if (e.type === "delivered" && e.owner === 0)
           this.delivered(e.amount ?? 0, e.from, tick);
+        // A Thief's theft (#830), told to both sides at the Refinery.
+        else if (e.type === "credits-stolen")
+          this.add("credits-stolen", tick, e.to, {
+            text:
+              e.owner === 0
+                ? `Thief stole ${e.amount} credits`
+                : `A Thief stole ${e.amount} credits from your Refinery`,
+          });
+        else if (e.type === "crystal-pickup" && e.owner === 0)
+          this.warnLowCrystal(state, e.to, tick);
       }
+      // A Smoke Screen laid on the tick just stepped (#630): public, so both
+      // sides hear of the other's too.
+      for (const screen of state.smokeScreens)
+        if (screen.startTick === tick)
+          this.add(
+            "smoke-screen",
+            tick,
+            tileCenter(screen.tileX, screen.tileY),
+            {
+              text:
+                screen.owner === 0
+                  ? "Smoke Screen laid"
+                  : "Enemy Smoke Screen laid",
+            },
+          );
+      // Likewise an Iron Curtain cast on the tick just stepped (#810).
+      for (const curtain of state.ironCurtains)
+        if (curtain.startTick === tick)
+          this.add(
+            "iron-curtain",
+            tick,
+            tileCenter(curtain.tileX, curtain.tileY),
+            {
+              text:
+                curtain.owner === 0
+                  ? "Iron Curtain cast"
+                  : "Enemy Iron Curtain cast",
+            },
+          );
       for (const entity of state.entities) {
         const before = this.known.get(entity.id);
+        // Both ends of a capture were observed, so this tells only what the
+        // player saw; a building that left the observation adds no line.
+        if (
+          before &&
+          before.owner !== entity.owner &&
+          isBuildingKind(entity.kind)
+        )
+          this.add("building-captured", tick, entity, {
+            text:
+              entity.owner === 0
+                ? `Enemy ${name(entity.kind, "building")} captured`
+                : `${name(entity.kind, "Building")} captured by the enemy`,
+          });
         if (
           before?.owner === 0 &&
           before.construction > 0 &&
@@ -122,7 +209,31 @@ export class EventFeed {
     this.primed = true;
   }
 
-  private destroyed(id: number, owner: 0 | 1, at: Point, tick: number): void {
+  /** Victim-only damage warning, rate-limited near the same position. */
+  attack(
+    victim: Readonly<Point & { kind: EntityKind; health: number }>,
+    tick: number,
+  ): void {
+    if (victim.health <= 0) return;
+    const recent = this.lines.some(
+      (line) =>
+        line.kind === "under-attack" &&
+        tick - line.tick < DELIVERY_MERGE_TICKS &&
+        Math.hypot(line.at.x - victim.x, line.at.y - victim.y) < 3000,
+    );
+    if (!recent)
+      this.add("under-attack", tick, victim, {
+        text: `${name(victim.kind, "Unit")} under attack`,
+      });
+  }
+
+  private destroyed(
+    id: number,
+    owner: 0 | 1,
+    at: Point,
+    tick: number,
+    crushed = false,
+  ): void {
     const known = this.known.get(id);
     if (owner === 0) {
       if (known?.kind === "headquarters") return;
@@ -132,12 +243,35 @@ export class EventFeed {
         });
       else
         this.add("unit-lost", tick, at, {
-          text: `${name(known?.kind, "Unit")} lost`,
+          text: `${name(known?.kind, "Unit")} ${crushed ? "crushed by a Tank" : "lost"}`,
         });
     } else if (known?.kind !== "headquarters")
       this.add("enemy-destroyed", tick, at, {
-        text: `Enemy ${name(known?.kind, "unit")} destroyed`,
+        text: `Enemy ${name(known?.kind, "unit")} ${crushed ? "crushed by a Tank" : "destroyed"}`,
       });
+  }
+
+  private warnLowCrystal(
+    state: Readonly<GameState>,
+    at: Point,
+    tick: number,
+  ): void {
+    // The pickup target is the deposit center. Only use deposits in the
+    // player's observation, even if the event itself was visible.
+    const deposit = state.map.deposits.find(
+      (deposit) => !deposit.salvage && deposit.x === at.x && deposit.y === at.y,
+    );
+    if (
+      !deposit ||
+      deposit.amount <= 0 ||
+      deposit.amount > LOW_CRYSTAL_AMOUNT ||
+      this.warnedDeposits.has(deposit.id)
+    )
+      return;
+    this.warnedDeposits.add(deposit.id);
+    this.add("crystal-low", tick, deposit, {
+      text: "Crystal patch nearly depleted",
+    });
   }
 
   private delivered(amount: number, at: Point, tick: number): void {
@@ -173,6 +307,11 @@ export class EventFeed {
       this.lines.splice(0, this.lines.length - FEED_KEEP);
   }
 
+  /** Bounded, observed events for the current session, newest first. */
+  history(): FeedLine[] {
+    return this.lines.slice().reverse();
+  }
+
   /** The lines to show at `tick`, newest first. */
   visible(tick: number): FeedLine[] {
     return this.lines
@@ -185,6 +324,7 @@ export class EventFeed {
     this.lines = [];
     this.known.clear();
     this.researched.clear();
+    this.warnedDeposits.clear();
     this.primed = false;
     this.nextId = 1;
   }
