@@ -35,3 +35,9 @@ Do not add generic screenshot tours or run the whole feature diagnostic corpus f
 ### Replay workload reduction
 
 Replay-file tests retain one real completed Live Sight file-to-engine replay and all meaningful parser/refusal boundaries. Two other complete AI recordings and three complete replay passes are removed; a synthetic Survival interval/metadata fixture replaces its natural full-file end-to-end case. The separate multi-mode replay-engine capture stops at1201 rather than1500 ticks, still crossing its second checkpoint and retaining existing assertions. This explicitly reduces repeated full-match/late-horizon coverage; see the testing guide. Required commands, isolation and finite deadlines remain unchanged.
+
+### Receipt-gate checkout
+
+The Actions receipt job uses the existing pinned checkout action with cone-mode sparse checkout of `scripts/maintainer`. Its gate imports `github.mjs`, `receipt.mjs` and `policy.mjs` from that trusted main-branch subtree, plus Node builtins; game source, art and installed packages are not gate inputs. Cone mode also includes parent/root files. The [pinned checkout source](https://github.com/actions/checkout/blob/d23441a48e516b6c34aea4fa41551a30e30af803/src/git-source-provider.ts) selects `blob:none` for sparse checkout. Keep future gate imports within the checked-out boundary or update and review that boundary together.
+
+The action pin, `ref: main`, disabled credential persistence, triggers, conditions, concurrency, runner, permissions, timeout, receipt verification, head/synthetic checks and native approval remain unchanged. Baseline successful jobs spent25s and33s in checkout and4s in the receipt step (runs46602779375 and46599783544). A post-merge metadata dispatch against the completed maintenance PR exercises the new worktree without creating checks on a closed PR. Report its actual step times separately; these are provider observations, not a controlled speedup or seven-minute claim.
