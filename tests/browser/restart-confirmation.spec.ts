@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { writeFile } from "node:fs/promises";
 import {
   clickCounts,
   countClicks,
@@ -318,25 +319,89 @@ test("confirmed restart paints a visible white flash overlay", async ({
   await markMatch(page);
   await restart(page).click();
   await expectArmed(page);
-  await page.getByRole("button", { name: "Confirm restart" }).click();
-  await page.waitForFunction(
-    () => {
-      const flash = document.getElementById("restart-flash");
-      if (!flash || flash.classList.contains("restart-flash--hidden"))
-        return false;
-      if (parseFloat(getComputedStyle(flash).opacity) > 0.1) return true;
-      return flash.getAnimations().some((animation) => {
-        const progress = animation.effect?.getComputedTiming().progress;
-        return typeof progress === "number" && progress > 0.02;
-      });
-    },
-    { timeout: 10_000 },
-  );
-  await page.screenshot({
-    path: info.outputPath("restart-flash-opacity-visible.png"),
+
+  // Arm the raw compositor capture before the native confirmation. Awaiting a
+  // click and only then taking a screenshot can miss this short-lived effect.
+  const cdp = await page.context().newCDPSession(page);
+  let capture: Promise<void> | undefined;
+  await page.exposeFunction("captureRestartFlash", () => {
+    capture ??= cdp
+      .send("Page.captureScreenshot", {
+        format: "png",
+        fromSurface: true,
+        captureBeyondViewport: false,
+      })
+      .then((image) =>
+        writeFile(
+          info.outputPath("restart-flash-opacity-visible.png"),
+          Buffer.from(image.data, "base64"),
+        ),
+      );
+    return capture;
   });
-  await expectRestarted(page);
-  expect(errors).toEqual([]);
+  await page.evaluate(() => {
+    const flash = document.getElementById("restart-flash")!;
+    const samples: { active: boolean; opacity: number }[] = [];
+    const observed = window as unknown as {
+      __restartFlashSamples: typeof samples;
+      captureRestartFlash: () => Promise<void>;
+    };
+    observed.__restartFlashSamples = samples;
+    let running = false;
+    let requested = false;
+    const sample = () => {
+      const style = getComputedStyle(flash);
+      const active =
+        !flash.classList.contains("restart-flash--hidden") &&
+        style.display !== "none";
+      const opacity = Number(style.opacity);
+      samples.push({ active, opacity });
+      if (active && opacity > 0.1 && !requested) {
+        requested = true;
+        void observed.captureRestartFlash();
+      }
+      if (active) requestAnimationFrame(sample);
+      else running = false;
+    };
+    new MutationObserver(() => {
+      if (!running && !flash.classList.contains("restart-flash--hidden")) {
+        running = true;
+        requestAnimationFrame(sample);
+      }
+    }).observe(flash, { attributes: true });
+  });
+
+  try {
+    await page.getByRole("button", { name: "Confirm restart" }).click();
+    // Inspect recorded native opacity; never freeze or restyle the effect.
+    await page.waitForFunction(
+      () =>
+        (
+          window as unknown as {
+            __restartFlashSamples: { active: boolean; opacity: number }[];
+          }
+        ).__restartFlashSamples.some(
+          (sample) => sample.active && sample.opacity > 0.1,
+        ),
+      undefined,
+      { timeout: 10_000 },
+    );
+    expect(capture).toBeDefined();
+    await capture;
+    await expectRestarted(page);
+    const samples = await page.evaluate(
+      () =>
+        (window as unknown as { __restartFlashSamples: unknown })
+          .__restartFlashSamples,
+    );
+    await info.attach("native-restart-flash-opacity", {
+      body: JSON.stringify(samples, null, 2),
+      contentType: "application/json",
+    });
+    expect(errors).toEqual([]);
+  } finally {
+    await cdp.detach();
+  }
 });
 
 test("armed Restart Nuke shows the falling sprite during the effect", async ({
