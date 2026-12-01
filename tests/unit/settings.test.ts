@@ -43,6 +43,7 @@ test("valid preferences survive saving and a fresh load, with legacy sound migra
     showNextSteps: false,
     teamMarkers: true,
     showAttackRangeRings: false,
+    territoryDisplay: "minimal" as const,
     phoneMode: true,
   };
   saveSettings(value, store);
@@ -81,6 +82,16 @@ test("the next-steps checklist (#607) is on unless the player turned it off", ()
   expect(parseSettings({ volume: 35 }).showNextSteps).toBe(true);
   expect(parseSettings({ showNextSteps: false }).showNextSteps).toBe(false);
   expect(parseSettings({ showNextSteps: "no" }).showNextSteps).toBe(true);
+});
+test("territory display (#950) defaults to standard and rejects unknown values", () => {
+  expect(DEFAULT_SETTINGS.territoryDisplay).toBe("standard");
+  expect(parseSettings({ volume: 35 }).territoryDisplay).toBe("standard");
+  expect(parseSettings({ territoryDisplay: "hidden" }).territoryDisplay).toBe(
+    "hidden",
+  );
+  expect(parseSettings({ territoryDisplay: "loud" }).territoryDisplay).toBe(
+    "standard",
+  );
 });
 test.each([
   [NaN, 100],
