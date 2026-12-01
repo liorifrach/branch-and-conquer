@@ -30,14 +30,21 @@ export function bindSelectionCardHeight(): void {
       card.style.setProperty("--selection-hero-clear", "0px");
     });
   };
+  const tray = document.getElementById("more-orders-panel");
   const observer = new ResizeObserver(update);
   observer.observe(hero);
   observer.observe(tunnels);
   observer.observe(orders);
+  if (tray) observer.observe(tray);
   new MutationObserver(update).observe(orders, {
     attributes: true,
     attributeFilter: ["hidden", "style", "class"],
   });
+  if (tray)
+    new MutationObserver(update).observe(tray, {
+      attributes: true,
+      attributeFilter: ["hidden", "class", "style"],
+    });
   new MutationObserver(update).observe(card, {
     attributes: true,
     attributeFilter: ["class", "hidden"],

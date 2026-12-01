@@ -225,19 +225,29 @@ function bindMenuPopovers(): void {
     },
   ];
 
-  const closeAll = (except?: HTMLElement) => {
+  const closeAll = (except?: HTMLElement, restoreFocus = false) => {
+    let restore: HTMLButtonElement | undefined;
     for (const { toggle, panel } of popovers) {
       if (except && panel === except) continue;
+      if (
+        restoreFocus &&
+        !panel.hidden &&
+        document.activeElement instanceof Node &&
+        (panel.contains(document.activeElement) ||
+          document.activeElement === toggle)
+      )
+        restore = toggle;
       panel.hidden = true;
       toggle.setAttribute("aria-expanded", "false");
     }
+    if (restore && !restore.hidden) restore.focus();
   };
 
   for (const { toggle, panel } of popovers) {
     toggle.addEventListener("click", (event) => {
       event.stopPropagation();
       const open = panel.hidden;
-      closeAll();
+      closeAll(undefined, true);
       if (open) {
         panel.hidden = false;
         toggle.setAttribute("aria-expanded", "true");
@@ -245,13 +255,13 @@ function bindMenuPopovers(): void {
     });
     panel.addEventListener("click", () => {
       // Choosing a tool closes the menu; dialogs keep their own focus return.
-      closeAll();
+      closeAll(undefined, true);
     });
   }
 
-  document.addEventListener("click", () => closeAll());
+  document.addEventListener("click", () => closeAll(undefined, true));
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeAll();
+    if (event.key === "Escape") closeAll(undefined, true);
   });
 }
 

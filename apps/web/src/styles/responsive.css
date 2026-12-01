@@ -40,6 +40,9 @@
   .order-actions > button:not(.production-button) {
     padding: 4px 8px;
   }
+  .more-orders-panel {
+    max-height: min(220px, 28vh);
+  }
   .production-panel {
     margin-top: 10px;
     padding-top: 10px;
@@ -224,6 +227,9 @@
   .primary-unit-orders .order-tile,
   .more-orders-grid .order-tile {
     height: 52px;
+  }
+  .more-orders-panel {
+    max-height: min(148px, 22vh);
   }
   .production-panel {
     margin-top: 4px;

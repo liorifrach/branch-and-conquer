@@ -35,16 +35,75 @@ export function setMoreOrdersOpen(open: boolean): void {
   toggle.setAttribute("aria-expanded", String(open));
 }
 
+function focusMoreOrdersToggle(): void {
+  const toggle = $<HTMLButtonElement>("more-orders-toggle");
+  if (toggle.hidden || toggle.disabled) return;
+  if (typeof toggle.checkVisibility === "function" && !toggle.checkVisibility())
+    return;
+  toggle.focus();
+}
+
+function moreOrdersEscapeTarget(): boolean {
+  const panel = $("more-orders-panel");
+  const toggle = $<HTMLButtonElement>("more-orders-toggle");
+  if (panel.hidden) return false;
+  const active = document.activeElement;
+  return (
+    active instanceof Node && (panel.contains(active) || active === toggle)
+  );
+}
+
+/**
+ * Closes the tray. When focus was inside it (or on the opener), return focus
+ * to the opener; unrelated selection-driven closes do not steal focus.
+ */
 export function closeMoreOrders(): void {
+  const panel = $("more-orders-panel");
+  if (panel.hidden) return;
+  const restore = moreOrdersEscapeTarget();
   setMoreOrdersOpen(false);
+  if (restore) focusMoreOrdersToggle();
+}
+
+/** True after a tray Escape until keyup, so Phaser's ESC does not also deselect. */
+let swallowingEscape = false;
+
+/**
+ * Escape while the tray (or its opener) holds focus: close, restore focus, and
+ * tell battlefield Escape not to clear the selection on the same press.
+ */
+export function consumeMoreOrdersEscape(): boolean {
+  if (swallowingEscape) return true;
+  if (!moreOrdersEscapeTarget()) return false;
+  closeMoreOrders();
+  swallowingEscape = true;
+  return true;
 }
 
 export function bindMoreOrders(): void {
   const toggle = $<HTMLButtonElement>("more-orders-toggle");
+  const panel = $("more-orders-panel");
   toggle.addEventListener("click", () => {
-    setMoreOrdersOpen($("more-orders-panel").hidden);
+    setMoreOrdersOpen(panel.hidden);
   });
   $("more-orders-close").addEventListener("click", closeMoreOrders);
+  // Capture phase mirrors sell/restart: claim Escape before it bubbles away.
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key !== "Escape" || !consumeMoreOrdersEscape()) return;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+    true,
+  );
+  document.addEventListener(
+    "keyup",
+    (event) => {
+      if (event.key === "Escape") swallowingEscape = false;
+    },
+    true,
+  );
 }
 
 /** Primary combat orders in the selection card (Attack move / Patrol / Fall back). */

@@ -69,8 +69,13 @@ function historyOpen(): boolean {
 export function closeEventHistory(): void {
   const popover = $("event-history-popover");
   const toggle = $<HTMLButtonElement>("event-history-toggle");
+  if (popover.hidden) return;
+  const active = document.activeElement;
+  const restore =
+    active instanceof Node && (popover.contains(active) || active === toggle);
   popover.hidden = true;
   toggle.setAttribute("aria-expanded", "false");
+  if (restore && !toggle.hidden) toggle.focus();
 }
 
 function openEventHistory(): void {
