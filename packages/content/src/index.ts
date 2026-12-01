@@ -84,6 +84,7 @@ export * from "./drones";
 export * from "./recon";
 export * from "./buildings";
 export * from "./healing";
+export * from "./pontoons";
 export * from "./repair-stations";
 export * from "./tunnels";
 export * from "./targets";

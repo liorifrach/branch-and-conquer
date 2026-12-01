@@ -28,6 +28,7 @@ import { resolveRepairs } from "./buildings/repair";
 import { resolveRepairStations } from "./systems/repair-stations";
 import { resolveRepairDepots } from "./systems/repair-depot";
 import { maintainTunnels, updateTunnelUnit } from "./tunnels/transit";
+import { maintainPontoons } from "./systems/pontoons";
 import { resolveSupplyDrops } from "./systems/supply-drops";
 import { revealVision } from "./systems/vision";
 import { rememberTerritory } from "./systems/sight-memory";
@@ -106,6 +107,7 @@ export function step(
   resolveStorms(state, observer);
   resolveWrecks(state, observer);
   if (state.tunnels.length) maintainTunnels(state);
+  if (state.pontoons?.length) maintainPontoons(state);
   resolveCableCar(state);
   resolveSupplyDrops(state);
   updateCamouflage(state);

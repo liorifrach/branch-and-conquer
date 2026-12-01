@@ -78,6 +78,7 @@ import {
   validateCableCarBoarding,
 } from "../systems/cable-car";
 import { validateClearObstacle } from "../systems/clearing";
+import { validateBuildPontoon } from "../systems/pontoons";
 
 export function validateCommand(
   state: GameState,
@@ -122,6 +123,7 @@ export function validateCommand(
     escort: ["entityIds", "targetId"],
     harvest: ["entityIds", "depositId"],
     "clear-obstacle": ["entityIds", "tileX", "tileY"],
+    "build-pontoon": ["entityIds", "tileX", "tileY"],
     "return-cargo": ["harvesterId"],
     board: ["entityIds", "transportId"],
     "enter-repair-depot": ["entityIds", "depotId"],
@@ -313,6 +315,14 @@ export function validateCommand(
   }
   if (c.type === "clear-obstacle")
     return validateClearObstacle(
+      state,
+      c.playerId,
+      c.entityIds,
+      c.tileX,
+      c.tileY,
+    );
+  if (c.type === "build-pontoon")
+    return validateBuildPontoon(
       state,
       c.playerId,
       c.entityIds,
