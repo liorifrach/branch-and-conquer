@@ -34,6 +34,7 @@ test("selected Sniper Tower priority is editable and remembered", async ({
     return tower.id;
   }, module);
   await expect(control).toBeVisible();
+  await expect(select).toBeInViewport({ ratio: 1 });
   await expect(select).toHaveValue("nearest");
   await select.selectOption("heavy");
   await expect
