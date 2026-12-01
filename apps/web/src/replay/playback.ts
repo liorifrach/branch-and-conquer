@@ -18,8 +18,13 @@ export class ReplayPlayback {
 
   constructor(
     readonly record: ReplayRecord,
-    /** The finished live match shown again when the replay is closed. */
+    /**
+     * The state shown again when the replay is closed: the finished live
+     * match, or the main menu's idle match for a replay opened from a file.
+     */
     readonly live: GameState,
+    /** Where the replay was opened, and so where closing it returns to. */
+    readonly origin: "results" | "file" = "results",
   ) {
     this.replayer = new Replayer(record);
   }
@@ -47,6 +52,9 @@ export class ReplayPlayback {
   /** Relative jumps accumulate even while an earlier seek is rebuilding. */
   skip(seconds: number): void {
     this.seek((this.seekTarget ?? this.tick) + seconds * TICKS_PER_SECOND);
+    // A clamped boundary press (or cancelled pending jump) changes no state.
+    // Do not ask the loop to reset the event feed, alerts and camera for it.
+    if (this.seekTarget === this.tick) this.seekTarget = null;
   }
 
   /** Asks to jump to a tick; the match loop does the work over a few frames. */

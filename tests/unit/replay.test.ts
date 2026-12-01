@@ -48,7 +48,9 @@ vi.mock("../../apps/web/src/diagnostics", () => ({ recordCommand: vi.fn() }));
 const SEED = 2026;
 /** The capture checks itself every 1,200 ticks so a short match has two checks. */
 const CHECK_EVERY = 1200;
-const TICKS = CHECK_EVERY + 300;
+// Cross the second checkpoint, then stop: another 299 AI ticks add no new
+// checkpoint/seek boundary to these replay-engine assertions.
+const TICKS = CHECK_EVERY + 1;
 /** Ticks whose state (after the previous step) the capture remembers. */
 const PROBES = [300, 700, TICKS];
 
@@ -400,6 +402,38 @@ describe("watching a replay through the match loop", () => {
     run(() => !playback.seeking);
     expect(playback.tick).toBe(record.endTick - 200);
     expect(playback.ended).toBe(false);
+  });
+
+  test("boundary skips leave the replay view and verified end untouched", () => {
+    playback.paused = true;
+    const jumped = vi.fn();
+    loop.onReplayJump = jumped;
+    playback.skip(-10);
+    loop.advance(250);
+    expect(playback.tick).toBe(0);
+    expect(jumped).not.toHaveBeenCalled();
+
+    playback.seek(record.endTick);
+    run(() => !playback.seeking);
+    expect(playback.replayer.verified).toBe(true);
+    jumped.mockClear();
+    playback.skip(10);
+    loop.advance(250);
+    expect(playback.tick).toBe(record.endTick);
+    expect(playback.replayer.verified).toBe(true);
+    expect(jumped).not.toHaveBeenCalled();
+  });
+
+  test("opposite pending skips cancel without resetting the current view", () => {
+    playback.paused = true;
+    const jumped = vi.fn();
+    loop.onReplayJump = jumped;
+    playback.skip(10);
+    playback.skip(-10);
+    loop.advance(250);
+    expect(playback.seekTarget).toBeNull();
+    expect(playback.tick).toBe(0);
+    expect(jumped).not.toHaveBeenCalled();
   });
 
   test("skipping a playing replay retains playback speed and resumes normally", () => {
