@@ -69,7 +69,7 @@ describe("territory presence geography (#950)", () => {
       // Same bank still receives presence (may already have flipped).
       expect(
         territoryOwner(state, south.x + 1, south.y) === owner ||
-          state.territory!.progress[at(state, south.x + 1, south.y)] > 0,
+          (state.territory!.progress[at(state, south.x + 1, south.y)] ?? 0) > 0,
       ).toBe(true);
     });
 
@@ -84,7 +84,7 @@ describe("territory presence geography (#950)", () => {
       expect(territoryOwner(state, 24, 21)).toBe(owner);
       expect(
         territoryOwner(state, 24, 22) === owner ||
-          state.territory!.progress[at(state, 24, 22)] > 0,
+          (state.territory!.progress[at(state, 24, 22)] ?? 0) > 0,
       ).toBe(true);
     });
 
@@ -103,7 +103,7 @@ describe("territory presence geography (#950)", () => {
       expect(territoryOwner(state, 24, 21)).toBeNull();
       expect(
         territoryOwner(state, 25, 20) === owner ||
-          state.territory!.progress[at(state, 25, 20)] > 0,
+          (state.territory!.progress[at(state, 25, 20)] ?? 0) > 0,
       ).toBe(true);
     });
   }
@@ -119,7 +119,7 @@ describe("territory presence geography (#950)", () => {
     expect(state.territory!.owner[at(state, 30, 21)]).toBe(-1);
     expect(
       territoryOwner(state, 24, 22) === 0 ||
-        state.territory!.progress[at(state, 24, 22)] > 0,
+        (state.territory!.progress[at(state, 24, 22)] ?? 0) > 0,
     ).toBe(true);
     expect(state.territory!.progress[at(state, 30, 22)]).toBe(0);
     expect(territoryOwner(state, 30, 22)).toBeNull();
