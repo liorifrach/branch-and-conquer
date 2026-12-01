@@ -365,6 +365,21 @@ export class SelectionPanel {
     updateBaseBlastButton();
     updateDroneButton();
     updateReconButton(selected);
+    const priorityControl = $("sniper-priority-control");
+    const prioritySelect = $<HTMLSelectElement>("sniper-priority");
+    const ownTower =
+      selected.length === 1 &&
+      first?.kind === "sniper-tower" &&
+      first.owner === 0 &&
+      first.health > 0;
+    priorityControl.hidden = !ownTower;
+    prioritySelect.disabled =
+      !ownTower ||
+      !view.started ||
+      view.paused ||
+      view.state.outcome !== "playing";
+    if (ownTower && first)
+      prioritySelect.value = first.sniperTargetPriority ?? "nearest";
     updateBuildButtons();
     updateSellButton(selected);
     updateUnitUpgradeButtons(selected);

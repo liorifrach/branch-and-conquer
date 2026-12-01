@@ -11,6 +11,7 @@ import {
   TILE,
   isDifficulty,
   isOpeningKind,
+  isSniperTargetPriority,
   type Entity,
   type GameState,
   type Point,
@@ -334,6 +335,15 @@ export function restore(snapshot: string): GameState {
     !Array.isArray(state.map.deposits)
   )
     throw new Error("Unsupported or invalid snapshot");
+  // A queued target may have disappeared since submission. Check only the
+  // priority here and let command execution handle the current tower state.
+  for (const command of state.commands) {
+    if (
+      command?.type === "sniper-priority" &&
+      !isSniperTargetPriority(command.priority)
+    )
+      throw new Error("Unsupported or invalid snapshot");
+  }
   if (Object.hasOwn(state.map, "id") && !isBattlefieldId(state.map.id))
     throw new Error("Invalid battlefield in snapshot");
   if (
@@ -678,6 +688,12 @@ export function restore(snapshot: string): GameState {
     else if (
       !Number.isSafeInteger(entity.nextHealTick) ||
       entity.nextHealTick < 0
+    )
+      throw new Error("Unsupported or invalid snapshot");
+    // Missing priority retains the legacy nearest-target behavior.
+    if (
+      Object.hasOwn(entity, "sniperTargetPriority") &&
+      !isSniperTargetPriority(entity.sniperTargetPriority)
     )
       throw new Error("Unsupported or invalid snapshot");
     // Combat Stim (#349): absent on units never boosted and in older

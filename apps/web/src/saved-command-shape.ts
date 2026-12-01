@@ -12,6 +12,7 @@ import {
   validScatteredTargets,
 } from "@bac/simulation";
 import {
+  isSniperTargetPriority,
   TILE,
   type GameCommand,
   type GameState,
@@ -45,6 +46,7 @@ type FieldRule =
   | "unitKind"
   | "constructibleKind"
   | "upgrade"
+  | "sniperPriority"
   | "unitUpgrade"
   | "rallyCategory"
   | "optionalRallyCategory";
@@ -122,6 +124,7 @@ const COMMAND_SHAPES: {
   "cancel-build": { buildingId: "id" },
   repair: { buildingId: "id" },
   research: { headquartersId: "id", upgrade: "upgrade" },
+  "sniper-priority": { buildingId: "id", priority: "sniperPriority" },
   "set-rally": {
     headquartersId: "id",
     destination: "point",
@@ -228,6 +231,8 @@ function fieldOk(rule: FieldRule, value: unknown, state: GameState): boolean {
       return isConstructibleKind(value);
     case "upgrade":
       return isUpgradeKind(value);
+    case "sniperPriority":
+      return isSniperTargetPriority(value);
     case "unitUpgrade":
       return isUnitUpgradeKind(value);
   }

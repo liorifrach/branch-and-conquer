@@ -77,6 +77,15 @@ export type RallyCategory = "infantry" | "vehicles";
 export type Layer = "ground" | "air";
 
 /** A damage upgrade bought for individual units (see `UNIT_UPGRADES`). */
+/** Optional player-selected fire priority for Sniper Towers. */
+export type SniperTargetPriority = "nearest" | "light" | "heavy";
+
+export function isSniperTargetPriority(
+  value: unknown,
+): value is SniperTargetPriority {
+  return value === "nearest" || value === "light" || value === "heavy";
+}
+
 export type UnitUpgradeKind = "tank-cannon" | "siege-shells";
 
 /**
@@ -330,6 +339,8 @@ export interface PassageMove {
 }
 
 export interface Entity extends Point {
+  /** Missing means nearest (compatible with old match snapshots). */
+  sniperTargetPriority?: SniperTargetPriority;
   /** The one-time Fortification health increase has been applied. */
   fortificationApplied?: true;
   /** Private one-shot squad trigger. Absent means ordinary combat. */

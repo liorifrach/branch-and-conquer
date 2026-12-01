@@ -12,6 +12,7 @@ import { orderTargetCheck } from "../target-rules";
 import {
   TILE,
   type CommandResult,
+  isSniperTargetPriority,
   type GameCommand,
   type GameState,
   type Point,
@@ -112,6 +113,7 @@ export function validateCommand(
     cancel: ["headquartersId", "productionId"],
     build: ["buildingKind", "tileX", "tileY"],
     "cancel-build": ["buildingId"],
+    "sniper-priority": ["buildingId", "priority"],
     repair: ["buildingId"],
     "set-rally": ["headquartersId", "destination", "category"],
     "clear-rally": ["headquartersId", "category"],
@@ -278,6 +280,21 @@ export function validateCommand(
   if (c.type === "cancel-build")
     return validateCancelBuild(state, c.playerId, c.buildingId);
   if (c.type === "repair") return repairCheck(state, c.playerId, c.buildingId);
+  if (c.type === "place-mine")
+    return validateMine(state, c.playerId, c.sentinelId);
+  if (c.type === "sniper-priority") {
+    const tower = state.entities.find((e) => e.id === c.buildingId);
+    if (
+      !tower ||
+      tower.kind !== "sniper-tower" ||
+      tower.owner !== c.playerId ||
+      tower.health <= 0
+    )
+      return { ok: false, reason: "Select your Sniper Tower." };
+    return isSniperTargetPriority(c.priority)
+      ? { ok: true }
+      : { ok: false, reason: "Invalid Sniper Tower target priority." };
+  }
   if (c.type === "place-mine")
     return validateMine(state, c.playerId, c.sentinelId);
   if (c.type === "combat-stim")
