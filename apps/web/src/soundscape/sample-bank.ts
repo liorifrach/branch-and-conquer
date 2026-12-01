@@ -5,6 +5,7 @@ import { FLAT_MIX, type SpatialMix } from "./spatial";
 type Voice = {
   stop(): void;
   priority: number;
+  category: SoundCategory;
 };
 
 const buffers = new Map<string, AudioBuffer>();
@@ -114,6 +115,7 @@ export function playSample(
 
   const voice: Voice = {
     priority,
+    category,
     stop: () => {
       try {
         source.stop();
@@ -133,9 +135,21 @@ export function playSample(
   return true;
 }
 
-export function stopSampleVoices(): void {
-  for (const voice of [...active]) voice.stop();
-  active.clear();
+/**
+ * Stop active sample voices. Pass a category to clear only that mixer lane
+ * (combat mute/pause); omit it to tear down every sample category.
+ */
+export function stopSampleVoices(category?: SoundCategory): void {
+  if (category === undefined) {
+    for (const voice of [...active]) voice.stop();
+    active.clear();
+    return;
+  }
+  for (const voice of [...active]) {
+    if (voice.category !== category) continue;
+    voice.stop();
+    active.delete(voice);
+  }
 }
 
 export const sampleVoices = (): number => active.size;

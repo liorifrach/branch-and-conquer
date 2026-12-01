@@ -8,7 +8,8 @@ import { stopWorldCombatSounds } from "./world-combat";
 function stopCombatAudio(): void {
   stopFiringSounds();
   stopWorldCombatSounds();
-  stopSampleVoices();
+  // Combat mute/pause must not cut interface order/purchase/alert samples.
+  stopSampleVoices("combat");
 }
 
 /** Presentation lifecycle for the constant recording and observed firing cues. */
@@ -27,11 +28,14 @@ export class MatchAudio {
     updateMusic(musicMode(match));
   }
   suspend(): void {
+    // Pause/settings must keep interface samples (order/purchase) alive.
     stopCombatAudio();
     updateMusic("paused");
   }
   reset(): void {
-    stopCombatAudio();
+    stopFiringSounds();
+    stopWorldCombatSounds();
+    stopSampleVoices();
     updateMusic("stopped");
   }
 }
