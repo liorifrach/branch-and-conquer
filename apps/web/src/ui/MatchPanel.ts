@@ -117,8 +117,10 @@ export class MatchPanel {
       this.weatherPhase = wet;
     }
     const seen = observed();
-    updateEnemyHqStatus(this.enemyHq.next(seen));
-    updateNextStepsPanel(seen);
+    // One remembered HQ status for the header and the checklist (#940).
+    const enemyHq = this.enemyHq.next(seen);
+    updateEnemyHqStatus(enemyHq);
+    updateNextStepsPanel(seen, enemyHq);
     updateSurvivalHud(state);
     // Riders still count against the limit, as production counts them.
     const population =
