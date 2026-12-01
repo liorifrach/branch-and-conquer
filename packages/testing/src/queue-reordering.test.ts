@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { DEFINITIONS, HARVESTER_PRICE_STEP } from "@bac/content";
 import {
   createGame,
   headquarters,
@@ -15,10 +16,34 @@ function fixture() {
   // All staged IDs must be below the next allocation ID for snapshot restore.
   state.nextProductionId = 105;
   hq.queue = [
-    { id: 101, kind: "tank", price: 300, total: 300, remaining: 90 },
-    { id: 102, kind: "soldier", price: 50, total: 100, remaining: 100 },
-    { id: 103, kind: "harvester", price: 200, total: 180, remaining: 180 },
-    { id: 104, kind: "soldier", price: 50, total: 100, remaining: 100 },
+    {
+      id: 101,
+      kind: "tank",
+      price: DEFINITIONS.tank.cost,
+      total: 300,
+      remaining: 90,
+    },
+    {
+      id: 102,
+      kind: "soldier",
+      price: DEFINITIONS.soldier.cost,
+      total: 100,
+      remaining: 100,
+    },
+    {
+      id: 103,
+      kind: "harvester",
+      price: DEFINITIONS.harvester.cost + HARVESTER_PRICE_STEP,
+      total: 180,
+      remaining: 180,
+    },
+    {
+      id: 104,
+      kind: "soldier",
+      price: DEFINITIONS.soldier.cost,
+      total: 100,
+      remaining: 100,
+    },
   ];
   return { state, hq };
 }
@@ -54,7 +79,11 @@ describe("queue reordering", () => {
       ...originalActive,
       remaining: originalActive.remaining - 1,
     });
-    expect(hq.queue[1]).toMatchObject({ id: 103, remaining: 180 });
+    expect(hq.queue[1]).toMatchObject({
+      id: 103,
+      price: DEFINITIONS.harvester.cost + HARVESTER_PRICE_STEP,
+      remaining: 180,
+    });
     expect(hq.queue[2]).toMatchObject({ id: 102, remaining: 100 });
     expect(state.players[0].credits).toBe(oldCredits);
   });
