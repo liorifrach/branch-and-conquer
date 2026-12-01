@@ -93,23 +93,30 @@ test("produces a Grenadier, orders a native attack, lands damage on the throw ti
 
   // Pause and step one tick at a time until the first grenade is thrown.
   await page.getByRole("button", { name: /^Pause/ }).click();
-  let throwTick = -1;
-  let health = new Map<number, number>();
-  for (let tick = 0; tick < 1200 && throwTick < 0; tick++) {
-    health = new Map((await entities(page)).map((e) => [e.id, e.health]));
-    await advance(page, 1);
-    const now = await state(page);
-    const shot = now.events.find(
-      (e) => e.type === "shot" && e.entityId === grenadier.id,
-    );
-    if (shot) throwTick = shot.tick;
-  }
-  expect(throwTick).toBeGreaterThanOrEqual(0);
+  // Observe every tick in the page; transfer state only for the first throw.
+  const firstThrow = await page.evaluate((grenadierId) => {
+    const game = window.__BAC__!;
+    for (let tick = 0; tick < 1200; tick++) {
+      const health = game
+        .snapshot()
+        .state.entities.map((e) => [e.id, e.health] as const);
+      game.advance(1);
+      const now = game.snapshot().state;
+      const shot = now.events.find(
+        (e) => e.type === "shot" && e.entityId === grenadierId,
+      );
+      if (shot) return { throwTick: shot.tick, health, after: now.entities };
+    }
+    return null;
+  }, grenadier.id);
+  expect(firstThrow).not.toBeNull();
+  expect(firstThrow!.throwTick).toBeGreaterThanOrEqual(0);
+  const health = new Map(firstThrow!.health);
 
   // Damage resolved on the throw: the target and no blue unit lost health to
   // it. (Other red fire may hit blue units on the same tick, so only the
   // grenadier's target and red units are compared.)
-  const after = await entities(page);
+  const after = firstThrow!.after as unknown as Entity[];
   const hurt = after.filter(
     (e) => e.owner === 1 && e.health < (health.get(e.id) ?? e.health),
   );
