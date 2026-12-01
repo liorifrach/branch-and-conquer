@@ -289,11 +289,34 @@
 .order-actions {
   flex: 0 1 auto;
   min-height: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 4px 0 0;
+}
+.more-orders {
+  margin: 0;
+}
+.more-orders > summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 4px 8px;
+  border: 1px solid var(--border-subtle, #364334);
+  border-radius: 3px;
+  background: linear-gradient(180deg, #243028, #1a211c);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted, #9cb092);
+}
+.more-orders > summary::-webkit-details-marker {
+  display: none;
+}
+.more-orders-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 5px;
-  margin: 4px 0 0;
-  max-height: 152px;
+  margin-top: 5px;
+  max-height: 120px;
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -318,6 +341,7 @@
   min-height: 32px;
 }
 .order-actions button,
+.more-orders-grid button,
 #scattered-airstrike-actions button {
   display: flex;
   align-items: center;
@@ -333,12 +357,12 @@
 /* Keep the retreat alongside Attack move and Patrol in the first visible
    action row, even when the selection card can only show that row. */
 .primary-unit-orders {
-  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(3, minmax(max-content, 1fr));
-  gap: inherit;
+  gap: 5px;
 }
-.order-actions .primary-unit-orders button {
+.order-actions .primary-unit-orders button,
+.more-orders-grid button {
   padding-block: 3px;
 }
 #hold-position.active {
@@ -359,18 +383,19 @@
   background: linear-gradient(#2d4834, #203426);
   color: #e4f7c8;
 }
-.order-actions #call-storm,
-.order-actions #cancel-build,
-.order-actions #repair,
-.order-actions #return-cargo,
-.order-actions #clear-obstacle,
-.order-actions #build-pontoon,
-.order-actions #sell {
+.more-orders-grid #call-storm,
+.more-orders-grid #cancel-build,
+.more-orders-grid #repair,
+.more-orders-grid #return-cargo,
+.more-orders-grid #clear-obstacle,
+.more-orders-grid #build-pontoon,
+.more-orders-grid #sell {
   grid-column: 1 / -1;
 }
-.order-actions #build-pontoon {
+.more-orders-grid #build-pontoon {
   order: -1;
 }
+.more-orders-grid .unit-upgrade,
 .order-actions .unit-upgrade {
   grid-column: 1 / -1;
   flex-wrap: wrap;
