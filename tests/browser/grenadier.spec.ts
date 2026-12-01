@@ -219,7 +219,7 @@ test("produces a Grenadier, orders a native attack in a controlled duel and capt
   // Hold the throw tick and use the native minimap to place the target above
   // the pause panel. These raw paused captures do not establish natural travel.
   const struck = after.find((e) => e.id === target.id) ?? target;
-  await look(page, { x: struck.x - 9000, y: struck.y + 8000 });
+  await look(page, { x: struck.x - 9000, y: struck.y + 5000 });
   const blast = await screen(page, target.id);
   const game = (await page.locator("#game").boundingBox())!;
   expect(blast.x).toBeGreaterThan(game.x);
