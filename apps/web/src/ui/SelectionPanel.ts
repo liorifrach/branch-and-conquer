@@ -38,6 +38,7 @@ import { updateRearmButton } from "./rearm-button";
 import { updateUnloadButton } from "./unload-button";
 import { updateCategoryRallyButtons } from "./category-rally-buttons";
 import { updateCamouflageButton } from "./camouflage-button";
+import { settings } from "../settings";
 import { updateClearObstacleButton } from "./clear-obstacle-button";
 import { updatePontoonButton } from "./pontoon-button";
 import { targetingPontoon } from "../input/pontoon";
@@ -282,6 +283,13 @@ export class SelectionPanel {
     updateResearchButton();
     updateDamageStat(selected);
     updateClassesStat(selected);
+    const extended = settings().showExtendedUnitDetails;
+    $("selection-description").hidden = !extended;
+    if (!extended) {
+      $("selection-ability").hidden = true;
+      $("selection-damage").hidden = true;
+      $("selection-classes").hidden = true;
+    }
     const scattered = targetingScatteredAirstrike();
     const standard = targeting && !scattered;
     const scatteredButton = $<HTMLButtonElement>("scattered-airstrike");

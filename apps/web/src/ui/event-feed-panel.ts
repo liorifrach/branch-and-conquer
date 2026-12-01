@@ -2,6 +2,7 @@ import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import { eventFeed, feedLabel, type FeedLine } from "../game/event-feed";
 import { view } from "../game/session";
 import { jumpToPoint } from "../input/view-return";
+import { settings } from "../settings";
 import { formatMatchTime } from "./match-summary";
 import { $ } from "./dom";
 
@@ -83,8 +84,10 @@ function updateHistory(): void {
 /** Redraws the list only when a line appears, merges or fades. */
 export function updateEventFeed(): void {
   updateHistory();
-  const lines = view.started ? eventFeed.visible(view.state.tick) : [];
-  const key = lines.map((l) => `${l.id}:${feedLabel(l)}`).join("|");
+  const showLive = settings().showLiveEvents;
+  const lines =
+    view.started && showLive ? eventFeed.visible(view.state.tick) : [];
+  const key = `${showLive}:${lines.map((l) => `${l.id}:${feedLabel(l)}`).join("|")}`;
   if (key === shown) return;
   shown = key;
   const list = $("event-feed-list");
