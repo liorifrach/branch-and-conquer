@@ -42,6 +42,7 @@ test("opening preview follows the pointer and restores the keyboard selection", 
   page,
 }) => {
   await page.goto("/?seed=2026");
+  await page.locator("#start-advanced > summary").click();
   const standard = page.getByRole("radio", { name: /^Standard/ });
   const economy = page.getByRole("radio", { name: /^Economy/ });
   const armored = page.getByRole("radio", { name: /^Armored Defense/ });
@@ -81,6 +82,7 @@ test("native Economy selection, symmetric deployment, restart and result replay"
   page,
 }, info) => {
   await page.goto("/?seed=2026");
+  await page.locator("#start-advanced > summary").click();
   await page.getByRole("radio", { name: /^Standard/ }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("radio", { name: /^Economy/ })).toBeChecked();
@@ -127,6 +129,7 @@ test("native Economy selection, symmetric deployment, restart and result replay"
 
 test("Armored Defense and mode isolation", async ({ page }) => {
   await page.goto("/?seed=2026");
+  await page.locator("#start-advanced > summary").click();
   const leaveMatch = page
     .getByRole("dialog", { name: "Leave this match?" })
     .getByRole("button", { name: "Leave match", exact: true });
@@ -169,6 +172,7 @@ for (const opening of ["economy", "armored-defense"] as const) {
     if (info.project.name === "desktop")
       await page.setViewportSize({ width: 1440, height: 700 });
     await page.goto("/?seed=2026");
+    await page.locator("#start-advanced > summary").click();
     await page.locator(`input[value="${opening}"]`).check();
     await page.getByRole("button", { name: "Start skirmish" }).click();
     await page.getByRole("button", { name: /^Pause/ }).click();

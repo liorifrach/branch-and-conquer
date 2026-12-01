@@ -86,6 +86,7 @@ async function placeScout(page: Page, tileX: number, tileY: number) {
 
 test.beforeEach(async ({ page }, info) => {
   await page.goto("/");
+  await page.locator("#start-advanced > summary").click();
   if (info.title.startsWith("the main menu")) return;
   await page
     .getByRole("group", { name: "Fog of war" })
@@ -366,6 +367,9 @@ test("the main menu offers Classic fog (the default) or live sight, kept across 
     // Leaving a match under way asks first; confirm it.
     await expect(page.locator("#leave-match-dialog")).toBeVisible();
     await page.locator("#leave-match-confirm").click();
+    const advanced = page.locator("#start-advanced");
+    if (!(await advanced.evaluate((el) => (el as HTMLDetailsElement).open)))
+      await advanced.locator("summary").click();
   };
   const liveMatch = {
       live: true,

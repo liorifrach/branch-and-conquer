@@ -24,6 +24,7 @@ const storedRecords = (page: Page) =>
 async function finishedMatch(page: Page): Promise<number> {
   await page.goto("/");
   await page.waitForFunction(() => !!window.__BAC__);
+  await page.locator("#start-advanced > summary").click();
   await page
     .getByRole("group", { name: "Fog of war" })
     .getByRole("button", { name: "Live sight" })

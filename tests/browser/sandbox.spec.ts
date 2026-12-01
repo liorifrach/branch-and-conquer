@@ -13,6 +13,8 @@ test("Sandbox starts from the menu and its panel changes the opponent, credits a
   const errors = await openGame(page);
   // Sandbox always starts from the Standard opening, so the Skirmish opening
   // choice is hidden there and kept for a return to Skirmish.
+  const advanced = page.locator("#start-advanced");
+  await advanced.locator("summary").click();
   const openings = page.locator("#skirmish-openings");
   const economy = page.locator(
     'input[name="skirmish-opening"][value="economy"]',
@@ -28,6 +30,7 @@ test("Sandbox starts from the menu and its panel changes the opponent, credits a
   await expect(openings).toBeHidden();
   await expect(sight).toBeHidden();
   await page.locator("#mode-skirmish").click();
+  await expect(advanced).toHaveJSProperty("open", true);
   await expect(openings).toBeVisible();
   await expect(sight).toBeVisible();
   await expect(economy).toBeChecked();

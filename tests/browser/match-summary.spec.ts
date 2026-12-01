@@ -77,7 +77,14 @@ const tipNumbers = (final: Final, rule: MatchTip["rule"]): string[] => {
  * as `matchTip`, quoting that match's real numbers formatted like the table,
  * or hidden when no rule applies.
  */
+async function openMatchDetails(page: Page): Promise<void> {
+  const details = page.locator("#result-details");
+  if (!(await details.evaluate((el) => (el as HTMLDetailsElement).open)))
+    await details.locator("summary").click();
+}
+
 async function expectTip(page: Page, final: Final) {
+  await openMatchDetails(page);
   const tip = page.locator("#result-tip");
   expect(
     await tip.evaluate((element) => [
@@ -113,6 +120,7 @@ async function expectSummary(page: Page, title: string): Promise<Final> {
     `Match time ${clock(final.tick)}`,
   );
 
+  await openMatchDetails(page);
   const table = result.getByRole("table", { name: "Match summary" });
   await expect(table).toBeVisible();
   await expect(
