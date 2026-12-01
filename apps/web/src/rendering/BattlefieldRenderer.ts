@@ -177,7 +177,7 @@ export class BattlefieldRenderer {
       reduced,
     );
     this.terrain.render(state);
-    this.territory.render(state);
+    this.territory.render(state, !!placingBuilding());
     this.alpine.render(state, interpolation, reduced);
     this.shroud.render(state);
     this.remembered.render(state);

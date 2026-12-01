@@ -278,7 +278,7 @@ export class SelectionPanel {
     const placement = placingBuilding();
     updateControlHint(selected, targeting, placement);
     updateStormStatus(selected);
-    updateScanButton(selected);
+    updateScanButton();
     updateResearchButton();
     updateDamageStat(selected);
     updateClassesStat(selected);
@@ -364,7 +364,7 @@ export class SelectionPanel {
     }
     updateBaseBlastButton();
     updateDroneButton();
-    updateReconButton(selected);
+    updateReconButton();
     const priorityControl = $("sniper-priority-control");
     const prioritySelect = $<HTMLSelectElement>("sniper-priority");
     const ownTower =
