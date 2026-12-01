@@ -380,9 +380,20 @@ export function channel(
   return { context: graph.context, input: graph.channels[category] };
 }
 
+/** Optional CC0 sample override registered by the soundscape (avoids import cycles). */
+type SoundSamplePlayer = (kind: SoundKind) => boolean;
+let soundSamplePlayer: SoundSamplePlayer | undefined;
+
+export function registerSoundSamplePlayer(player: SoundSamplePlayer): void {
+  soundSamplePlayer = player;
+}
+
 export function sound(kind: SoundKind): void {
   const { category, tones } = SOUNDS[kind];
   if (!audible(category)) return;
+  // Prefer CC0 samples for ordinary cues; keep synth for long restart FX
+  // and as a load-time fallback.
+  if (soundSamplePlayer?.(kind)) return;
   const output = channel(category);
   if (!output) return;
   const { context, input } = output;

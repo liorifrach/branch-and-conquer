@@ -11,6 +11,7 @@ import {
   TILE,
   isDifficulty,
   isOpeningKind,
+  isSniperTargetPriority,
   type Entity,
   type GameState,
   type Point,
@@ -58,6 +59,7 @@ import { restoreExtractorClaims } from "./systems/extraction";
 import { restoreBaseBlasts } from "./systems/base-blast";
 import { restoreDrones } from "./systems/drones";
 import { restoreAmbushes } from "./systems/ambush";
+import { restorePontoons } from "./systems/pontoons-snapshot";
 import { restoreScan } from "./scan";
 import { restoreNaval } from "./naval";
 import { restoreRecons } from "./systems/recon";
@@ -333,6 +335,15 @@ export function restore(snapshot: string): GameState {
     !Array.isArray(state.map.deposits)
   )
     throw new Error("Unsupported or invalid snapshot");
+  // A queued target may have disappeared since submission. Check only the
+  // priority here and let command execution handle the current tower state.
+  for (const command of state.commands) {
+    if (
+      command?.type === "sniper-priority" &&
+      !isSniperTargetPriority(command.priority)
+    )
+      throw new Error("Unsupported or invalid snapshot");
+  }
   if (Object.hasOwn(state.map, "id") && !isBattlefieldId(state.map.id))
     throw new Error("Invalid battlefield in snapshot");
   if (
@@ -679,6 +690,12 @@ export function restore(snapshot: string): GameState {
       entity.nextHealTick < 0
     )
       throw new Error("Unsupported or invalid snapshot");
+    // Missing priority retains the legacy nearest-target behavior.
+    if (
+      Object.hasOwn(entity, "sniperTargetPriority") &&
+      !isSniperTargetPriority(entity.sniperTargetPriority)
+    )
+      throw new Error("Unsupported or invalid snapshot");
     // Combat Stim (#349): absent on units never boosted and in older
     // snapshots; a present end tick must be valid.
     if (
@@ -867,6 +884,7 @@ export function restore(snapshot: string): GameState {
   // back in createGame order before hashState serializes the state.
   restoreScan(state);
   restoreAmbushes(state);
+  restorePontoons(state);
   // Last, once everything it reads is restored and checked: sight includes
   // drones (#358), and a snapshot from before them has no drone list until
   // `restoreDrones` adds one.

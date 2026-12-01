@@ -3,6 +3,7 @@ import type { PlayerId, Point, Battlefield } from "./world";
 import type { Entity, EntityKind, UnitKind } from "./entities";
 import type { GameCommand } from "./commands";
 import type { TunnelConnection } from "./tunnels";
+import type { PontoonBridge } from "./pontoons";
 
 /** How a match is played; a skirmish is the default. */
 export type GameMode =
@@ -103,6 +104,9 @@ export type BattleEvent = {
         | "base-blast"
         | "clear-unreachable"
         | "obstacle-cleared"
+        | "pontoon-built"
+        | "pontoon-destroyed"
+        | "pontoon-blocked"
         | "combat-stim";
     }
 );
@@ -389,6 +393,10 @@ export interface GameState {
   survival?: SurvivalState;
   /** Combat laboratory setup (issue #629); present exactly when `mode` is `"laboratory"`. */
   laboratory?: LaboratoryState;
+  /** Floating tactical pontoon bridges (#684); omitted until the first pontoon is started. */
+  pontoons?: PontoonBridge[];
+  /** Monotonic counter incremented when a pontoon completes or collapses (#684). */
+  pontoonVersion?: number;
   /** Sandbox settings (issue #725); present exactly when `mode` is `"sandbox"`. */
   sandbox?: SandboxState;
 }

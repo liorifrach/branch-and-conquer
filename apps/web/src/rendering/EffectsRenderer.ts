@@ -597,8 +597,22 @@ export class EffectsRenderer {
         state.outcome === "playing" &&
         !document.hidden &&
         event.tunnelId === undefined
-      )
-        playObservedEventSound(event, this.kinds);
+      ) {
+        const camera = g.scene?.cameras?.main;
+        const worldView = camera?.worldView;
+        playObservedEventSound(
+          event,
+          this.kinds,
+          worldView
+            ? {
+                x: worldView.centerX,
+                y: worldView.centerY,
+                width: worldView.width,
+                height: worldView.height,
+              }
+            : undefined,
+        );
+      }
     }
     // step() has finished every tick before state.tick when rendering begins.
     this.nextSoundTick = state.tick;

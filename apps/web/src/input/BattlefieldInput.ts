@@ -20,6 +20,12 @@ import {
   toggleClearObstacle,
   updateClearHover,
 } from "./clearing";
+import {
+  cancelPontoonPlacement,
+  handlePontoonClick,
+  targetingPontoon,
+  updatePontoonHover,
+} from "./pontoon";
 import type { BattlefieldCamera } from "../camera/BattlefieldCamera";
 import {
   cancelTunnelPlacement,
@@ -59,9 +65,11 @@ import {
 } from "./ambush";
 import { handlePatrolClick } from "./patrol";
 import { applyWheel } from "../camera/wheel-zoom";
+import { exitPanMode, onPanModeExit, panModeActive } from "./pan-mode";
 import {
   goToHeadquarters,
   jumpToGroup,
+  jumpToLatestAlert,
   returnToPreviousView,
 } from "./view-return";
 import {
@@ -69,7 +77,10 @@ import {
   KeyPressGuard,
   battlefieldShortcut,
   selectArmyShortcutAllowed,
+  switchUnitShortcutAllowed,
 } from "./action-shortcuts";
+import { hasActiveTargeting } from "./targeting";
+import { UnitSwitcher, type SwitchDirection } from "./unit-switch";
 import { produceFromShortcut, resetProductionBatch } from "./production";
 import { cancelStorm, handleStormClick, targetingStorm } from "./storm";
 import { cancelSmoke, handleSmokeClick, targetingSmoke } from "./smoke";
@@ -155,7 +166,12 @@ export class BattlefieldInput {
    * button for trackpads (#557). `buttons` is the held-button mask that
    * keeps it going.
    */
-  private middlePan: { x: number; y: number; buttons: number } | null = null;
+  private middlePan: {
+    x: number;
+    y: number;
+    buttons: number;
+    source: "middle" | "alt" | "pan-mode";
+  } | null = null;
   private readonly placementMatrix =
     new Phaser.GameObjects.Components.TransformMatrix();
   /**
@@ -169,6 +185,7 @@ export class BattlefieldInput {
    * must not start a group's double press over (#438).
    */
   private readonly groupPressGuard = new KeyPressGuard();
+  private readonly unitSwitcher = new UnitSwitcher();
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly camera: BattlefieldCamera,
@@ -179,6 +196,10 @@ export class BattlefieldInput {
     this.bind();
   }
   private bind(): void {
+    const removePanExit = onPanModeExit(() => {
+      if (this.middlePan?.source === "pan-mode") this.stopMiddlePan();
+      else this.syncPanCursor();
+    });
     const trackPointer = (event: PointerEvent) => {
       // A touch has no hover position: keeping it out of edge scrolling stops
       // a resting finger near the edge from panning the camera.
@@ -226,6 +247,7 @@ export class BattlefieldInput {
       this.applyPhoneMode(current.phoneMode),
     );
     this.scene.events.once("shutdown", () => {
+      removePanExit();
       stopPhoneMode();
       this.stopMiddlePan();
       window.removeEventListener("pointerdown", interruptClick, true);
@@ -394,6 +416,11 @@ export class BattlefieldInput {
         view.message = "Clear obstacle cancelled.";
         return;
       }
+      if (targetingPontoon()) {
+        cancelPontoonPlacement();
+        view.message = "Pontoon placement cancelled.";
+        return;
+      }
       if (targetingLineDeploy() || draggingLineDeploy()) {
         cancelLineDeploy();
         this.pointerStart = null;
@@ -412,11 +439,19 @@ export class BattlefieldInput {
         view.message = "Attack move cancelled.";
         return;
       }
+      if (panModeActive()) {
+        exitPanMode();
+        this.stopMiddlePan();
+        this.syncPanCursor();
+        view.message = "Pan mode off.";
+        return;
+      }
       view.selected = [];
       // The selection is compared by content, which cannot tell "cleared and
       // restored" from "never cleared" (for example Escape, then recalling a
       // one-unit control group). Escape ends the gesture explicitly.
       this.lastUnitClick = null;
+      this.unitSwitcher.reset();
     });
     this.scene.input.keyboard!.on("keydown", (event: KeyboardEvent) =>
       this.controlGroupKey(event),
@@ -429,9 +464,16 @@ export class BattlefieldInput {
         view.inspectingResult ||
         (view.started && !view.paused && view.state.outcome === "playing");
       const altDrag = p.button === 0 && (p.event as MouseEvent).altKey;
-      if (p.button === 1 || altDrag) {
+      // In Pan mode (#679) every left press pans, so it never selects or orders.
+      const panDrag = p.button === 0 && panModeActive();
+      if (p.button === 1 || altDrag || panDrag) {
         if (!canPan) return;
-        this.middlePan = { x: p.x, y: p.y, buttons: altDrag ? 1 : 4 };
+        this.middlePan = {
+          x: p.x,
+          y: p.y,
+          buttons: altDrag || panDrag ? 1 : 4,
+          source: panDrag ? "pan-mode" : altDrag ? "alt" : "middle",
+        };
         this.scene.game.canvas.style.cursor = "grabbing";
         return;
       }
@@ -569,11 +611,12 @@ export class BattlefieldInput {
   /**
    * With the headquarters selected, R/T/C queue units and F/Q/Z start (or
    * cancel) building placement; with other selections C toggles a Bulldozer's
-   * Clear obstacle. G selects combat units, V camouflages selected Sentinels,
-   * and K boosts the selected squad.
-   * The action is resolved from the selection before the press is consumed,
-   * because C has two meanings and the guard accepts each press only once
-   * (#453). Each calls the same function as its button, once per press.
+   * Clear obstacle. G / Shift+G select combat units, V camouflages selected
+   * Sentinels, K boosts the selected squad, U centres on the latest alert
+   * (#641), and N / Shift+N switches to the next / previous single combat
+   * unit (#468). The action is resolved from the selection before the press
+   * is consumed, because C has two meanings and the guard accepts each press
+   * only once (#453).
    */
   private actionShortcutKey(event: KeyboardEvent): void {
     const action = battlefieldShortcut(event, {
@@ -582,19 +625,81 @@ export class BattlefieldInput {
       clearingObstacle: targetingClearObstacle(),
     });
     if (!action || !this.keyGuard.acceptsPress(event)) return;
-    if (action.type === "produce")
-      produceFromShortcut(action.kind, event.shiftKey);
-    else if (action.type === "build") buildFromShortcut(action.kind);
-    else if (action.type === "camouflage") useCamouflage();
-    else if (action.type === "combat-stim") {
-      if (view.started && !view.paused && view.state.outcome === "playing")
-        stimSelected();
-    } else if (action.type === "clear-obstacle") {
-      if (view.state.outcome === "playing") toggleClearObstacle();
-    } else if (selectArmyShortcutAllowed(view)) {
-      if (action.type === "select-idle-combat") selectIdleCombatUnits();
-      else selectArmy();
+    switch (action.type) {
+      case "produce":
+        produceFromShortcut(action.kind, event.shiftKey);
+        break;
+      case "build":
+        buildFromShortcut(action.kind);
+        break;
+      case "camouflage":
+        useCamouflage();
+        break;
+      case "combat-stim":
+        if (view.started && !view.paused && view.state.outcome === "playing")
+          stimSelected();
+        break;
+      case "clear-obstacle":
+        if (view.state.outcome === "playing") toggleClearObstacle();
+        break;
+      case "jump-to-alert":
+        jumpToLatestAlert(this.camera);
+        break;
+      case "select-army":
+        if (selectArmyShortcutAllowed(view)) selectArmy();
+        break;
+      case "select-idle-combat":
+        if (selectArmyShortcutAllowed(view)) selectIdleCombatUnits();
+        break;
+      case "switch-unit":
+        if (switchUnitShortcutAllowed(view) && !this.isClickTargetingActive()) {
+          this.switchSingleUnit(action.direction);
+        }
+        break;
     }
+  }
+  private isClickTargetingActive(): boolean {
+    return Boolean(
+      hasActiveTargeting() ||
+      tacticalMarkers.isPlacing ||
+      placingBuilding() ||
+      placingTunnel() ||
+      targetingAirstrike() ||
+      targetingStorm() ||
+      targetingSmoke() ||
+      targetingIronCurtain() ||
+      targetingDrone() ||
+      planningRecon() ||
+      targetingCategoryRally() !== undefined ||
+      targetingTrench() !== undefined ||
+      targetingClearObstacle() ||
+      targetingPontoon() ||
+      targetingLineDeploy() ||
+      draggingLineDeploy() ||
+      targetingAmbush() ||
+      targetingFreezeShot() ||
+      view.patrolMode ||
+      view.attackMode,
+    );
+  }
+  private switchSingleUnit(direction: SwitchDirection): void {
+    const area = this.camera.visibleArea();
+    const viewport = {
+      x: area.x / scale,
+      y: area.y / scale,
+      width: area.width / scale,
+      height: area.height / scale,
+    };
+    const next = this.unitSwitcher.switchUnit(
+      view.state,
+      view.selected,
+      viewport,
+      direction,
+    );
+    if (!next) return;
+    view.selected = [next.entity.id];
+    this.lastUnitClick = null;
+    if (!next.visible) this.camera.centerOnWorld(next.entity);
   }
   /** Shift+1–9 saves the selection as a group; 1–9 selects that group. */
   private controlGroupKey(event: KeyboardEvent): void {
@@ -631,13 +736,17 @@ export class BattlefieldInput {
     cancelCategoryRally();
     cancelPlacement();
     cancelClearObstacle();
+    cancelPontoonPlacement();
+    exitPanMode();
     cancelLineDeploy();
     resetProductionBatch();
     this.stopMiddlePan();
+    this.syncPanCursor();
     this.pointerStart = null;
     this.box = null;
     this.marker = null;
     this.lastUnitClick = null;
+    this.unitSwitcher.reset();
   }
   private twoFingersDown(): boolean {
     const { pointer1, pointer2 } = this.scene.input;
@@ -676,7 +785,19 @@ export class BattlefieldInput {
   private stopMiddlePan(): void {
     if (!this.middlePan) return;
     this.middlePan = null;
-    if (this.scene.game?.canvas) this.scene.game.canvas.style.cursor = "";
+    this.syncPanCursor();
+  }
+  private syncPanCursor(): void {
+    const canvas = this.scene.game?.canvas;
+    if (!canvas) return;
+    if (this.middlePan) {
+      canvas.style.cursor = "grabbing";
+      return;
+    }
+    const canPan =
+      view.inspectingResult ||
+      (view.started && !view.paused && view.state.outcome === "playing");
+    canvas.style.cursor = panModeActive() && canPan ? "grab" : "";
   }
   /** Pan direction (-1..1 per axis) when the pointer rests near a battlefield edge. */
   edgePanVector(): Point {
@@ -714,12 +835,19 @@ export class BattlefieldInput {
   }
   /** Recalculate after camera changes even when the mouse has not moved. */
   updatePlacement(): void {
+    const canPan =
+      view.inspectingResult ||
+      (view.started && !view.paused && view.state.outcome === "playing");
+    if (this.middlePan && !canPan) this.stopMiddlePan();
+    else this.syncPanCursor();
     const placing = Boolean(placingBuilding());
     const clearing = targetingClearObstacle();
+    const pontoon = targetingPontoon();
     const pickingLine = lineDeployPhase() === "picking-end";
     if (
       !placing &&
       !clearing &&
+      !pontoon &&
       !pickingLine &&
       !placingTunnel() &&
       targetingTrench() === undefined &&
@@ -736,6 +864,7 @@ export class BattlefieldInput {
       updateTunnelHover(undefined);
       if (placing) updatePlacementHover(undefined);
       if (clearing) updateClearHover(undefined);
+      if (pontoon) updatePontoonHover(undefined);
       if (pickingLine) updateLineDeployHover(undefined);
       updateTrenchHover(undefined);
       return;
@@ -761,6 +890,7 @@ export class BattlefieldInput {
     const world = this.roundWorld(matrix.applyInverse(x, y));
     if (placing) updatePlacementHover(world);
     if (clearing) updateClearHover(world);
+    if (pontoon) updatePontoonHover(world);
     if (pickingLine) updateLineDeployHover(world);
     updateAmbushHover(world);
     updateTrenchHover(world);
@@ -834,6 +964,7 @@ export class BattlefieldInput {
       handleCategoryRallyClick(start.button, Boolean(this.box), destination) ||
       handleReconClick(start.button, Boolean(this.box), destination) ||
       handleClearClick(start.button, Boolean(this.box), destination) ||
+      handlePontoonClick(start.button, Boolean(this.box), destination) ||
       handleLineDeployClick(
         start.button,
         Boolean(this.box),

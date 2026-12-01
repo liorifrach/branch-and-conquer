@@ -1,4 +1,3 @@
-import { resetEventHistoryFilter } from "../ui/event-feed-panel";
 import Phaser from "phaser";
 import { isDifficulty, type Difficulty, type OpeningKind } from "@bac/shared";
 import {
@@ -45,6 +44,10 @@ import { BUILD_INFO } from "../build-info";
 import { ReplayPlayback } from "../replay/playback";
 import { matchRecorder, type ReplayRecord } from "../replay/record";
 import { WORLD_TO_SCREEN } from "../rendering/metrics";
+import {
+  resetEventFeedDisclosure,
+  resetEventHistoryFilter,
+} from "../ui/event-feed-panel";
 import type { BattlefieldId, Point } from "@bac/shared";
 export class BattleScene extends Phaser.Scene {
   private markReady!: () => void;
@@ -421,6 +424,7 @@ export class BattleScene extends Phaser.Scene {
     view.patrolMode = false;
     this.audio.reset();
     this.loop.reset(this.mode === "tutorial" ? new Tutorial(view.state) : null);
+    resetEventFeedDisclosure();
     resetEventHistoryFilter();
     resetDiagnostics();
     this.controls.reset();

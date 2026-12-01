@@ -2,6 +2,7 @@ import type { PlayerId, Point } from "./world";
 import type {
   ConstructibleKind,
   RallyCategory,
+  SniperTargetPriority,
   UnitKind,
   UnitUpgradeKind,
 } from "./entities";
@@ -124,6 +125,12 @@ export type GameCommand =
       tileX: number;
       tileY: number;
     })
+  | (CommandBase & {
+      type: "build-pontoon";
+      entityIds: number[];
+      tileX: number;
+      tileY: number;
+    })
   | (CommandBase & { type: "return-cargo"; harvesterId: number })
   /** Sends Sentinels to board a Troop Transport (#392). */
   | (CommandBase & {
@@ -168,6 +175,11 @@ export type GameCommand =
       tileY: number;
     })
   | (CommandBase & { type: "cancel-build"; buildingId: number })
+  | (CommandBase & {
+      type: "sniper-priority";
+      buildingId: number;
+      priority: SniperTargetPriority;
+    })
   | (CommandBase & { type: "repair"; buildingId: number })
   | (CommandBase & {
       type: "research";

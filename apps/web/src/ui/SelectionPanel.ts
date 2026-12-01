@@ -39,6 +39,8 @@ import { updateUnloadButton } from "./unload-button";
 import { updateCategoryRallyButtons } from "./category-rally-buttons";
 import { updateCamouflageButton } from "./camouflage-button";
 import { updateClearObstacleButton } from "./clear-obstacle-button";
+import { updatePontoonButton } from "./pontoon-button";
+import { targetingPontoon } from "../input/pontoon";
 import { placingBuilding } from "../input/building";
 import {
   scatteredTargets,
@@ -363,6 +365,21 @@ export class SelectionPanel {
     updateBaseBlastButton();
     updateDroneButton();
     updateReconButton(selected);
+    const priorityControl = $("sniper-priority-control");
+    const prioritySelect = $<HTMLSelectElement>("sniper-priority");
+    const ownTower =
+      selected.length === 1 &&
+      first?.kind === "sniper-tower" &&
+      first.owner === 0 &&
+      first.health > 0;
+    priorityControl.hidden = !ownTower;
+    prioritySelect.disabled =
+      !ownTower ||
+      !view.started ||
+      view.paused ||
+      view.state.outcome !== "playing";
+    if (ownTower && first)
+      prioritySelect.value = first.sniperTargetPriority ?? "nearest";
     updateBuildButtons();
     updateSellButton(selected);
     updateUnitUpgradeButtons(selected);
@@ -372,6 +389,7 @@ export class SelectionPanel {
     updateCategoryRallyButtons(selected);
     updateCamouflageButton(selected);
     updateClearObstacleButton(selected);
+    updatePontoonButton(selected);
     updateAmbushPanel(selected);
     const onlyHqSelected =
       selected.length === 1 && first?.kind === "headquarters";
@@ -453,6 +471,7 @@ export class SelectionPanel {
         view.patrolMode ||
         lineActive ||
         targetingAmbush() ||
+        targetingPontoon() ||
         targeting ||
         !!placement,
     );

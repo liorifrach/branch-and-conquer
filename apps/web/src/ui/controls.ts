@@ -2,6 +2,7 @@ import { toggleFreezeShot } from "../input/freeze-shot";
 import { bindSandboxPanel } from "./sandbox-panel";
 import type { BattleScene } from "../game/BattleScene";
 import { UNIT_KINDS } from "@bac/content";
+import { isSniperTargetPriority } from "@bac/shared";
 import { view, issue, togglePause } from "../game/session";
 import { bindAmbushButtons } from "./ambush-panel";
 import {
@@ -42,6 +43,7 @@ import { bindUnloadButton } from "./unload-button";
 import { bindCategoryRallyButtons } from "./category-rally-buttons";
 import { bindCamouflageButton } from "./camouflage-button";
 import { bindClearObstacleButton } from "./clear-obstacle-button";
+import { bindPontoonButton } from "./pontoon-button";
 import { bindResultInspection } from "./result-screen";
 import { bindReplay } from "./replay-bar";
 import { bindMainMenu, returnToMenu } from "./main-menu";
@@ -152,6 +154,7 @@ export function bindControls(battle: BattleScene): void {
     }
   });
   $("stop").addEventListener("click", () => battle.stopSelected());
+  bindPontoonButton();
   $("freeze-shot").addEventListener("click", toggleFreezeShot);
   $("hold-position").addEventListener("click", () => {
     holdSelected();
@@ -203,6 +206,17 @@ export function bindControls(battle: BattleScene): void {
   bindAmbushButtons();
   $("attack-move").addEventListener("click", toggleAttackMove);
   $("patrol").addEventListener("click", togglePatrol);
+  $("sniper-priority").addEventListener("change", () => {
+    const selected = view.selected;
+    if (selected.length !== 1) return;
+    const tower = view.state.entities.find(
+      (e) => e.id === selected[0] && e.owner === 0 && e.kind === "sniper-tower",
+    );
+    if (!tower) return;
+    const priority = $<HTMLSelectElement>("sniper-priority").value;
+    if (isSniperTargetPriority(priority))
+      issue({ type: "sniper-priority", buildingId: tower.id, priority });
+  });
   bindProductionGroups();
   bindProductionDetail();
   $("batch-1").addEventListener("click", () => setProductionBatchSize(1));

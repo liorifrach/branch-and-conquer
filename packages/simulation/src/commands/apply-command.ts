@@ -108,6 +108,17 @@ export function applyCommand(state: GameState, command: GameCommand): void {
   if (command.type === "build") return placeBuilding(state, command);
   if (command.type === "cancel-build") return cancelBuilding(state, command);
   if (command.type === "repair") return startRepair(state, command);
+  if (command.type === "sniper-priority") {
+    const tower = state.entities.find(
+      (e) =>
+        e.id === command.buildingId &&
+        e.owner === command.playerId &&
+        e.kind === "sniper-tower" &&
+        e.health > 0,
+    );
+    if (tower) tower.sniperTargetPriority = command.priority;
+    return;
+  }
   if (command.type === "sell") return sellEntities(state, command);
   if (command.type === "upgrade-unit") return startUnitUpgrades(state, command);
   if (command.type === "camouflage")
@@ -237,6 +248,14 @@ export function applyCommand(state: GameState, command: GameCommand): void {
         if (DEFINITIONS[entity.kind].behavior === "clear")
           setOrder(entity, {
             type: "clear",
+            tileX: command.tileX,
+            tileY: command.tileY,
+          });
+        break;
+      case "build-pontoon":
+        if (DEFINITIONS[entity.kind].behavior === "bridge")
+          setOrder(entity, {
+            type: "build-pontoon",
             tileX: command.tileX,
             tileY: command.tileY,
           });

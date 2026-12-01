@@ -28,6 +28,7 @@ import {
   MAX_CONTROL_GROUP_MEMBERS,
   MAX_PENDING_COMMANDS,
   MAX_SAVE_CHARS,
+  SAVE_BEHAVIOR_VERSION,
   SAVE_FORMAT,
   SAVE_KEY,
   canSave,
@@ -36,6 +37,7 @@ import {
   parseSavedGame,
   peekSavedGame,
   rulesFingerprint,
+  savedBehaviorMatches,
   savedRulesMatch,
   saveGame,
   saveSlotStore,
@@ -925,8 +927,87 @@ describe("loading refuses what it cannot trust", () => {
   it("accepts the untouched record (control)", () => {
     expect(parseSavedGame(memoryStoreText()).ok).toBe(true);
     expect(SAVE_FORMAT).toBe(1);
+    expect(SAVE_BEHAVIOR_VERSION).toBe(1);
     expect(SAVE_KEY).toBe("bac-saved-game");
   });
+});
+
+describe("behavior versioning (#850)", () => {
+  it("writes SAVE_BEHAVIOR_VERSION and compares revisions explicitly", () => {
+    expect(savedBehaviorMatches(SAVE_BEHAVIOR_VERSION)).toBe(true);
+    expect(savedBehaviorMatches(SAVE_BEHAVIOR_VERSION + 1)).toBe(false);
+    expect(savedBehaviorMatches(0)).toBe(false);
+    expect(savedBehaviorMatches(undefined)).toBe(false);
+
+    const store = memoryStore();
+    expect(saveGame(midMatch(), store, 100)).toBe(true);
+    const parsed = JSON.parse(store.text!) as Record<string, unknown>;
+    expect(parsed.behaviorVersion).toBe(SAVE_BEHAVIOR_VERSION);
+
+    const loaded = loadSavedGame(store);
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.saved.behaviorVersion).toBe(SAVE_BEHAVIOR_VERSION);
+  });
+
+  it("refuses an unversioned prior envelope with a version explanation and retains stored data", () => {
+    const store = memoryStore();
+    expect(saveGame(midMatch(), store, 100)).toBe(true);
+    const prior = JSON.parse(store.text!) as Record<string, unknown>;
+    delete prior.behaviorVersion;
+    const rawPrior = JSON.stringify(prior);
+    store.text = rawPrior;
+
+    const result = loadSavedGame(store);
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error("Expected unversioned prior save refusal");
+    expect(result.reason).toContain("version");
+    expect(result.reason).not.toContain("damaged");
+    expect(result.reason).not.toContain("different game rules");
+    expect(store.text).toBe(rawPrior);
+  });
+
+  it("refuses a behavior-only revision mismatch with a version explanation and retains stored data", () => {
+    const store = memoryStore();
+    expect(saveGame(midMatch(), store, 100)).toBe(true);
+    const original = store.text!;
+
+    // Simulate bumping SAVE_BEHAVIOR_VERSION after a deterministic behavior change.
+    const bumped = parseSavedGame(original, SAVE_BEHAVIOR_VERSION + 1);
+    expect(bumped).toEqual({
+      ok: false,
+      reason: expect.stringContaining("version"),
+    });
+    if (bumped.ok) throw new Error("Expected bumped revision refusal");
+    expect(bumped.reason).not.toContain("damaged");
+
+    for (const version of [0, SAVE_BEHAVIOR_VERSION + 1]) {
+      const envelope = JSON.parse(original) as Record<string, unknown>;
+      envelope.behaviorVersion = version;
+      const text = JSON.stringify(envelope);
+      store.text = text;
+      const loaded = loadSavedGame(store);
+      expect(loaded.ok).toBe(false);
+      if (loaded.ok) throw new Error("Expected revision mismatch refusal");
+      expect(loaded.reason).toContain("version");
+      expect(loaded.reason).not.toContain("damaged");
+      expect(store.text).toBe(text);
+    }
+  });
+
+  it.each(["1", null, -1, 1.5])(
+    "rejects malformed non-integer behaviorVersion %j as damaged",
+    (badVersion) => {
+      const store = memoryStore();
+      expect(saveGame(midMatch(), store, 100)).toBe(true);
+      const envelope = JSON.parse(store.text!) as Record<string, unknown>;
+      envelope.behaviorVersion = badVersion;
+      expect(parseSavedGame(JSON.stringify(envelope))).toEqual({
+        ok: false,
+        reason: "The saved game is damaged.",
+      });
+    },
+  );
 });
 
 describe("saved Ambush commands", () => {

@@ -53,9 +53,10 @@
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+  scroll-padding-top: var(--selection-hero-clear, 0px);
   scrollbar-width: thin;
   margin-top: 6px;
-  padding: 8px;
+  padding: 0 8px 8px;
   border: 1px solid #4a5546;
   border-radius: 4px;
   background: linear-gradient(180deg, #232922 0%, #171b16 100%);
@@ -72,6 +73,9 @@
   padding: 5px 8px;
 }
 .sidebar .selection-panel.is-empty .selection-hero {
+  position: static;
+  padding: 0;
+  background: none;
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
 }
@@ -103,10 +107,20 @@
   letter-spacing: 0.7px;
   color: #8ea386;
 }
+.selection-panel:has(#build-pontoon:not([hidden])) {
+  /* Keep the first action reachable when the selection card is at its
+     measured minimum height and the remaining actions scroll inside it. */
+  min-height: calc(var(--selection-card-min, 0px) + 56px);
+}
 .selection-panel > :not(.order-actions) {
   flex-shrink: 0;
 }
 .selection-hero {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 0 4px;
+  background: linear-gradient(180deg, #232922 0%, #1f251e 100%);
   display: grid;
   grid-template-columns: 76px minmax(0, 1fr);
   gap: 10px;
@@ -267,7 +281,7 @@
   background: #5bc0eb;
 }
 .selection-damage {
-  margin-top: 4px;
+  margin-top: 1px;
 }
 .selection-classes {
   margin-top: 3px;
@@ -278,7 +292,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 5px;
-  margin: 7px 0 0;
+  margin: 4px 0 0;
   max-height: 152px;
   overflow-y: auto;
   scrollbar-width: thin;
@@ -300,6 +314,9 @@
 .order-actions:empty {
   margin: 0;
 }
+.order-actions:has(#build-pontoon:not([hidden])) {
+  min-height: 32px;
+}
 .order-actions button,
 #scattered-airstrike-actions button {
   display: flex;
@@ -312,6 +329,35 @@
   border-radius: 3px;
   font-size: 11.5px;
   font-weight: 600;
+}
+#sniper-priority-control:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 2px 4px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+}
+#sniper-priority {
+  color-scheme: dark;
+  color: inherit;
+  background: var(--surface-recessed);
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-sm);
+  padding: 4px 6px;
+  font: inherit;
+}
+#sniper-priority:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#sniper-priority:disabled {
+  opacity: 0.55;
 }
 /* Keep the retreat alongside Attack move and Patrol in the first visible
    action row, even when the selection card can only show that row. */
@@ -347,8 +393,12 @@
 .order-actions #repair,
 .order-actions #return-cargo,
 .order-actions #clear-obstacle,
+.order-actions #build-pontoon,
 .order-actions #sell {
   grid-column: 1 / -1;
+}
+.order-actions #build-pontoon {
+  order: -1;
 }
 .order-actions .unit-upgrade {
   grid-column: 1 / -1;
