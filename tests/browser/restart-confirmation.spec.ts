@@ -44,8 +44,11 @@ function currentMatch(page: Page) {
   return page.evaluate(async () => {
     const session = "/src/game/session.ts";
     const { view } = await import(/* @vite-ignore */ session);
+    const marked = (window as unknown as { __match: unknown }).__match;
+    if (!marked)
+      throw new Error("Record the original match before comparing it.");
     return {
-      same: (window as unknown as { __match: unknown }).__match === view.state,
+      same: marked === view.state,
       contents: JSON.stringify(window.__BAC__!.snapshot()),
     };
   });
@@ -312,6 +315,7 @@ test("confirmed restart paints a visible white flash overlay", async ({
   test.setTimeout(KEYBOARD_TEST_BUDGET);
   const errors = await startMatch(page);
   await pauseFromButton(page);
+  await markMatch(page);
   await restart(page).click();
   await expectArmed(page);
   await page.getByRole("button", { name: "Confirm restart" }).click();
@@ -341,6 +345,7 @@ test("armed Restart Nuke shows the falling sprite during the effect", async ({
   test.setTimeout(KEYBOARD_TEST_BUDGET + 8000);
   const errors = await startMatch(page);
   await pauseFromButton(page);
+  await markMatch(page);
   await restart(page).click();
   await expectArmed(page);
   await nuke(page).click();
@@ -371,6 +376,7 @@ test("Tab from armed Confirm restart reaches Restart Nuke without disarming", as
   test.setTimeout(KEYBOARD_TEST_BUDGET + 8000);
   const errors = await startMatch(page);
   await pauseFromButton(page);
+  await markMatch(page);
   await restart(page).click();
   await expectArmed(page);
   await expect(nuke(page)).toBeVisible();
@@ -418,6 +424,7 @@ test("armed Restart Lava spreads from center during the effect", async ({
   test.setTimeout(KEYBOARD_TEST_BUDGET + 8000);
   const errors = await startMatch(page);
   await pauseFromButton(page);
+  await markMatch(page);
   await restart(page).click();
   await expectArmed(page);
   await lava(page).click();
@@ -461,6 +468,7 @@ test("armed Restart Tsunami runs the crest sweep over the map", async ({
   test.setTimeout(KEYBOARD_TEST_BUDGET + 8000);
   const errors = await startMatch(page);
   await pauseFromButton(page);
+  await markMatch(page);
   await restart(page).click();
   await expectArmed(page);
   await tsunami(page).click();
