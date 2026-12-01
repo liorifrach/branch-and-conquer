@@ -438,7 +438,7 @@
 }
 
 #settings-dialog {
-  width: min(760px, calc(100vw - 32px));
+  width: min(1080px, calc(100vw - 32px));
 }
 .settings-note {
   margin: 4px 0 18px;
@@ -569,14 +569,19 @@
   outline-offset: 1px;
 }
 
-/* Keep audio and gameplay preferences visible together at desktop sizes. */
+/* Three columns on desktop so HUD prefs sit beside Audio/Controls (#939). */
 .settings-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
-.settings-columns > .settings-group:nth-child(3) {
-  grid-column: 1 / -1;
+@media (max-width: 900px) {
+  .settings-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .settings-columns > .settings-group:nth-child(3) {
+    grid-column: 1 / -1;
+  }
 }
 .settings-group {
   min-width: 0;
@@ -628,6 +633,9 @@
 @media (max-width: 620px) {
   .settings-columns {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-columns > .settings-group:nth-child(3) {
+    grid-column: auto;
   }
 }
 /* Short laptop screens (#404): compact the main menu so every control fits

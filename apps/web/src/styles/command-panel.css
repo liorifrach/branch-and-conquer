@@ -316,9 +316,6 @@
   grid-template-columns: 1fr 1fr;
   gap: 5px;
   margin-top: 5px;
-  max-height: 120px;
-  overflow-y: auto;
-  scrollbar-width: thin;
 }
 #scattered-airstrike-actions {
   grid-column: 1 / -1;

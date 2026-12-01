@@ -63,26 +63,78 @@
   color: #ff8e7a;
 }
 
+.battlefield-history-dock {
+  pointer-events: none;
+  position: absolute;
+  left: 22px;
+  bottom: 54px;
+  z-index: 2;
+  max-width: min(280px, calc(100% - 44px));
+}
 .event-history {
   pointer-events: auto;
-  width: 230px;
-  color: #e2e9df;
-  background: #14251df5;
-  border: 1px solid #d0dec52a;
-  border-radius: 3px;
-  padding: 6px;
+  width: min(260px, 100%);
+  color: var(--text, #e8efe4);
+  background: linear-gradient(180deg, #1d231cf5 0%, #131712f0 100%);
+  border: 1px solid #4a5546;
+  border-radius: 4px;
+  padding: 0;
   font-size: 11px;
+  box-shadow:
+    inset 0 1px 0 #ffffff14,
+    0 8px 24px #00000066;
 }
 .event-history summary {
   cursor: pointer;
+  list-style: none;
+  padding: 8px 10px;
+  font-family: "Barlow Condensed", Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #a5b69a;
+  border-bottom: 1px solid transparent;
+}
+.event-history summary::-webkit-details-marker {
+  display: none;
+}
+.event-history details[open] > summary {
+  border-bottom-color: #3c4738;
+  color: #c1d990;
+}
+.event-history-body {
+  padding: 8px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.event-history-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #9cb092;
 }
 .event-history select {
-  margin: 6px 0;
+  margin: 0;
+  min-width: 0;
+  flex: 1;
+  padding: 4px 6px;
+  border: 1px solid #52604e;
+  border-radius: 3px;
+  background: #0e120e;
+  color: inherit;
+  font: inherit;
 }
 .event-history ol {
-  max-height: min(240px, 35vh);
+  max-height: min(180px, 28vh);
   overflow-y: auto;
+  scrollbar-width: thin;
+  margin: 0;
+  padding: 0;
 }
 .event-history p {
-  margin: 6px 0;
+  margin: 0;
+  color: #9cb092;
 }

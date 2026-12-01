@@ -35,7 +35,7 @@ import { cameraControlsMarkup } from "./camera-controls";
 import { tacticalMarkerMarkup } from "./tactical-marker-controls";
 import { idleHarvestersButton } from "./idle-harvesters-button";
 import { tunnelMarkup } from "./tunnel-panel";
-import { eventFeedSection } from "./event-feed-panel";
+import { eventFeedSection, eventHistorySection } from "./event-feed-panel";
 import { survivalHud } from "./survival";
 import { tutorialCard } from "./tutorial-card";
 import { nextStepsPanel } from "./next-steps-panel";
@@ -66,6 +66,9 @@ export function mountLayout(root: HTMLElement): void {
         ${sandboxPanelMarkup()}
         ${nextStepsPanel()}
         ${eventFeedSection()}
+      </div>
+      <div class="battlefield-history-dock">
+        ${eventHistorySection()}
       </div>
       <div class="battlefield-actions">
         <button id="return-to-results" class="small-button" type="button" title="Return to results (Escape)" hidden>Return to results</button>

@@ -12,7 +12,28 @@ export function eventFeedSection(): string {
       <summary id="event-feed-heading">Events</summary>
       <ol id="event-feed-list" class="event-feed-list"></ol>
     </details>
-  </section><section id="event-history" class="event-history" aria-label="Event history" hidden><details id="event-history-details"><summary>Event history</summary><label for="event-history-filter">Show</label> <select id="event-history-filter"><option value="all">All</option><option value="combat">Combat</option><option value="economy">Economy</option><option value="production">Production</option></select><p id="event-history-empty" hidden>No events in this category.</p><ol id="event-history-list" class="event-feed-list"></ol></details></section>`;
+  </section>`;
+}
+
+/** Collapsed match log, docked away from the objective stack (#939). */
+export function eventHistorySection(): string {
+  return `<section id="event-history" class="event-history" aria-label="Event history" hidden>
+    <details id="event-history-details">
+      <summary>Event history</summary>
+      <div class="event-history-body">
+        <label class="event-history-filter" for="event-history-filter">Show
+          <select id="event-history-filter">
+            <option value="all">All</option>
+            <option value="combat">Combat</option>
+            <option value="economy">Economy</option>
+            <option value="production">Production</option>
+          </select>
+        </label>
+        <p id="event-history-empty" hidden>No events in this category.</p>
+        <ol id="event-history-list" class="event-feed-list"></ol>
+      </div>
+    </details>
+  </section>`;
 }
 
 export function resetEventFeedDisclosure(): void {
