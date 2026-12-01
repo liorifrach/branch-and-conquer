@@ -32,9 +32,13 @@ import { initSettings } from "./settings";
 import { installGlobalCrashHandlers } from "./crash/crash-guard";
 import { bindVersionNotice } from "./ui/version-notice";
 import { bindSidebarResize } from "./ui/sidebar-resize";
+import { registerCombatSamples } from "./soundscape/register-samples";
+import { ensureSamplesLoaded } from "./soundscape/sample-bank";
 installGlobalCrashHandlers(window, () =>
   view.started ? view.state.tick : null,
 );
+registerCombatSamples();
+ensureSamplesLoaded();
 initSettings();
 mountLayout(document.querySelector<HTMLDivElement>("#app")!);
 const game = startRenderer($("game"));
