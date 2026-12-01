@@ -37,42 +37,6 @@ function parkedStand(entity: Entity): boolean {
 }
 
 /**
- * How close both centres must sit to a shared tile boundary before a
- * cross-tile body nest counts as an edge stack (#908). Wide enough for the
- * ±1 edge fixture, narrow enough that ordinary deposit-facing stands on
- * neighbouring sides keep mining without thrashing.
- */
-const EDGE_NEST_BAND = 64;
-
-/**
- * Whether two points sit on orthogonally adjacent tiles and both hug the
- * shared boundary closely enough that body radii can nest across it.
- */
-export function edgeNestOverlap(
-  a: Pick<Entity, "kind" | "x" | "y">,
-  b: Pick<Entity, "kind" | "x" | "y">,
-): boolean {
-  if (!harvesterBodiesOverlap(a, b)) return false;
-  const ax = Math.floor(a.x / TILE);
-  const ay = Math.floor(a.y / TILE);
-  const bx = Math.floor(b.x / TILE);
-  const by = Math.floor(b.y / TILE);
-  if (Math.abs(ax - bx) + Math.abs(ay - by) !== 1) return false;
-  if (ax === bx) {
-    const edge = Math.max(ay, by) * TILE;
-    return (
-      Math.abs(a.y - edge) <= EDGE_NEST_BAND &&
-      Math.abs(b.y - edge) <= EDGE_NEST_BAND
-    );
-  }
-  const edge = Math.max(ax, bx) * TILE;
-  return (
-    Math.abs(a.x - edge) <= EDGE_NEST_BAND &&
-    Math.abs(b.x - edge) <= EDGE_NEST_BAND
-  );
-}
-
-/**
  * Mining sides occupied by other friendly Harvesters that are already on a
  * canMine stand (#908). Only parked/mining stands count — not path ends —
  * so approaching units may still cross (pass-through) and do not over-reserve
@@ -104,9 +68,9 @@ export function miningTileTaken(
 
 /**
  * Lower-id friendly Harvester that owns this mining stand: same tile, or a
- * parked body-overlapping neighbour nested on a shared tile edge (#908).
- * Ordinary neighbouring-side stands (deposit-facing, not both on the edge)
- * keep mining; movers may still pass through a working miner (#226).
+ * parked neighbour whose body overlaps this unit's (pair radii), including
+ * across a tile boundary (#908). Movers may still pass through a working
+ * miner (#226); only parked stands force the yield.
  */
 export function stackedOnMiningTile(
   state: GameState,
@@ -118,7 +82,7 @@ export function stackedOnMiningTile(
   return friendlyHarvesters(state, entity).find((e) => {
     if (e.id >= entity.id || !canMine(e, deposit)) return false;
     if (tileIndex(state, e) === here) return true;
-    return parkedStand(e) && edgeNestOverlap(entity, e);
+    return parkedStand(e) && harvesterBodiesOverlap(entity, e);
   });
 }
 

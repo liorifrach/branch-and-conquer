@@ -133,10 +133,10 @@ export function harvesting(
     const edgeStacked =
       stacked !== undefined &&
       tileIndex(state, stacked) !== tileIndex(state, entity);
-    // Always repath when stacked (including a stuck mid-path edge yield) or
-    // when not yet in range. Cross-tile edge nests refuse goals that still
-    // body-overlap the lower-id blocker; ordinary approach stays tile-claim
-    // only so neighbouring deposit-facing stands keep income (#908 / #226).
+    // Always repath when stacked (including a stuck mid-path body yield) or
+    // when not yet in range. Cross-tile parked body overlap refuses goals that
+    // still overlap the lower-id blocker; ordinary approach stays tile-claim
+    // only so non-overlapping neighbouring stands keep income (#908 / #226).
     const result = moveIntoArea(
       state,
       entity,
