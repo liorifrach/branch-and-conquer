@@ -20,9 +20,9 @@ test("queue controls reorder waiting units without touching active production", 
       (e) => e.owner === 0 && e.kind === "headquarters",
     )!;
     hq.queue = [
-      { id: 901, kind: "tank", total: 300, remaining: 290 },
-      { id: 902, kind: "soldier", total: 100, remaining: 100 },
-      { id: 903, kind: "harvester", total: 180, remaining: 180 },
+      { id: 901, kind: "tank", price: 300, total: 300, remaining: 290 },
+      { id: 902, kind: "soldier", price: 50, total: 100, remaining: 100 },
+      { id: 903, kind: "harvester", price: 200, total: 180, remaining: 180 },
     ];
     view.state.nextProductionId = 904;
   });
@@ -87,11 +87,11 @@ test("a full queue keeps native keyboard focus through repeated moves and a boun
       (e) => e.owner === 0 && e.kind === "headquarters",
     )!;
     hq.queue = [
-      { id: 901, kind: "tank", total: 900, remaining: 890 },
-      { id: 902, kind: "soldier", total: 100, remaining: 100 },
-      { id: 903, kind: "harvester", total: 180, remaining: 180 },
-      { id: 904, kind: "medic", total: 100, remaining: 100 },
-      { id: 905, kind: "grenadier", total: 100, remaining: 100 },
+      { id: 901, kind: "tank", price: 300, total: 900, remaining: 890 },
+      { id: 902, kind: "soldier", price: 50, total: 100, remaining: 100 },
+      { id: 903, kind: "harvester", price: 200, total: 180, remaining: 180 },
+      { id: 904, kind: "medic", price: 120, total: 100, remaining: 100 },
+      { id: 905, kind: "grenadier", price: 140, total: 100, remaining: 100 },
     ];
     view.state.nextProductionId = 906;
     // Exercise the production layout's minimum at both viewport sizes.

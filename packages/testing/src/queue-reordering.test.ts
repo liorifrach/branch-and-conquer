@@ -15,10 +15,10 @@ function fixture() {
   // All staged IDs must be below the next allocation ID for snapshot restore.
   state.nextProductionId = 105;
   hq.queue = [
-    { id: 101, kind: "tank", total: 300, remaining: 90 },
-    { id: 102, kind: "soldier", total: 100, remaining: 100 },
-    { id: 103, kind: "harvester", total: 180, remaining: 180 },
-    { id: 104, kind: "soldier", total: 100, remaining: 100 },
+    { id: 101, kind: "tank", price: 300, total: 300, remaining: 90 },
+    { id: 102, kind: "soldier", price: 50, total: 100, remaining: 100 },
+    { id: 103, kind: "harvester", price: 200, total: 180, remaining: 180 },
+    { id: 104, kind: "soldier", price: 50, total: 100, remaining: 100 },
   ];
   return { state, hq };
 }

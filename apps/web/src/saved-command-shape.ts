@@ -46,6 +46,7 @@ type FieldRule =
   | "constructibleKind"
   | "upgrade"
   | "unitUpgrade"
+  | "reorderDirection"
   | "rallyCategory"
   | "optionalRallyCategory";
 
@@ -118,6 +119,12 @@ const COMMAND_SHAPES: {
   "upgrade-unit": { upgrade: "unitUpgrade", entityIds: "ids" },
   produce: { headquartersId: "id", kind: "unitKind" },
   cancel: { headquartersId: "id", productionId: "optionalId" },
+  "reorder-production": {
+    headquartersId: "id",
+    productionId: "id",
+    adjacentId: "id",
+    direction: "reorderDirection",
+  },
   build: { buildingKind: "constructibleKind", tileX: "tileX", tileY: "tileY" },
   "cancel-build": { buildingId: "id" },
   repair: { buildingId: "id" },
@@ -216,6 +223,8 @@ function fieldOk(rule: FieldRule, value: unknown, state: GameState): boolean {
       );
     case "station":
       return value === 0 || value === 1;
+    case "reorderDirection":
+      return value === "up" || value === "down";
     case "rallyCategory":
       return RALLY_CATEGORIES.includes(value as RallyCategory);
     case "optionalRallyCategory":
