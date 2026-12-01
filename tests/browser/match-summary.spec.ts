@@ -703,6 +703,7 @@ test("a Combat Laboratory result shows no coaching tip and announces none", asyn
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
   await page.waitForFunction(() => !!window.__BAC__);
+  await page.locator("#menu-tools-toggle").click();
   const open = page.locator("#start-laboratory");
   await expect(open).toBeEnabled();
   await open.click();
