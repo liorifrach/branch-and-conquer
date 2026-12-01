@@ -373,5 +373,7 @@ for (const { width, height } of [
     await page.keyboard.press("Escape");
     await expect(page.locator("#more-orders-panel")).toBeHidden();
     await expect(page.locator("#more-orders-toggle")).toBeFocused();
-    await expect(page.locator("#selection-title")).not.toHaveText("Your forces");
+    await expect(page.locator("#selection-title")).not.toHaveText(
+      "Your forces",
+    );
   });
