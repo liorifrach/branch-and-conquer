@@ -29,6 +29,7 @@ import { handlePatrolClick } from "./input/patrol";
 import { observed, view } from "./game/session";
 import { $ } from "./ui/dom";
 import { initSettings } from "./settings";
+import { bindVoiceAnnouncer, updateVoice } from "./voice/voice-announcer";
 import { installGlobalCrashHandlers } from "./crash/crash-guard";
 import { bindVersionNotice } from "./ui/version-notice";
 import { bindSidebarResize } from "./ui/sidebar-resize";
@@ -53,6 +54,7 @@ if (game) {
   });
   $("game").querySelector("canvas")?.setAttribute("aria-label", "Battlefield");
   bindControls(battle);
+  const unbindVoice = bindVoiceAnnouncer();
   // Hold the match and tell the player while the browser resets the GPU (#799).
   bindGraphicsReset(game);
   // Follow a resized Command panel at once; Phaser otherwise only notices a
@@ -68,6 +70,7 @@ if (game) {
     panel.update();
     markerControls.update();
     tutorialCard.update();
+    updateVoice();
   }, 100);
   const minimap = new Minimap(
     $<HTMLCanvasElement>("minimap"),
@@ -124,6 +127,7 @@ if (game) {
     "pagehide",
     () => {
       window.clearInterval(uiTimer);
+      unbindVoice();
       window.cancelAnimationFrame(minimapFrame);
       game.destroy(true);
     },

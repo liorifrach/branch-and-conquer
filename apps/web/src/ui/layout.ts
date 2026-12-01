@@ -137,6 +137,7 @@ export function mountLayout(root: HTMLElement): void {
             <div id="selection-shield" class="selection-health selection-shield" hidden><span id="shield-label">NO SHIELD</span><span id="shield-value">—</span></div>
             <div id="shield-track" class="health-track shield-track" hidden><span id="shield-fill"></span></div>
             <p id="selection-description">Select a unit on the battlefield, or return to your headquarters.</p>
+            <label id="sniper-priority-control" hidden>Target priority <select id="sniper-priority"><option value="nearest">Nearest</option><option value="light">Light armor</option><option value="heavy">Heavy armor</option></select></label>
           </div>
         </div>
         ${damageStat()}
