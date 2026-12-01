@@ -23,6 +23,7 @@ import { eventFeed } from "./event-feed";
 import { supplyDropOutcomes } from "./supply-drop-outcome";
 import { view } from "./session";
 import { recordCommand } from "../diagnostics";
+import { resetVoice, voiceHit, voiceTick } from "../voice/voice-announcer";
 import type { ReplayPlayback } from "../replay/playback";
 import { matchRecorder } from "../replay/record";
 
@@ -53,6 +54,7 @@ export class MatchLoop {
     owner: 0,
     hit: (victim) => {
       attackAlerts.record(victim, view.state.tick);
+      voiceHit(victim);
       eventFeed.attack(victim, view.state.tick);
     },
   };
@@ -143,7 +145,9 @@ export class MatchLoop {
     )
       view.message =
         "The Bulldozer cannot reach this rock. Clear order cancelled.";
-    eventFeed.record(observe(view.state, 0));
+    const seen = observe(view.state, 0);
+    eventFeed.record(seen);
+    voiceTick(seen);
     supplyDropOutcomes.observe(drop, view.state.supplyDrop, view.state.tick);
     this.tutorial?.update(view.state);
     if (this.tutorial?.step === null && !this.completionAcknowledged)
@@ -247,6 +251,7 @@ export class MatchLoop {
     this.previousPositions.clear();
     attackAlerts.reset();
     eventFeed.reset();
+    resetVoice();
     supplyDropOutcomes.reset();
     crystalIncome.reset();
   }
