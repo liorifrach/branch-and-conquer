@@ -1,7 +1,13 @@
 import { ignite } from "./flame-burn";
 import { smokeBlocks } from "./smoke";
 import type { DamageObserver } from "../entities";
-import { TILE, type Entity, type GameState, type Point } from "@bac/shared";
+import {
+  TILE,
+  type Entity,
+  type GameState,
+  type Point,
+  type SniperTargetPriority,
+} from "@bac/shared";
 import { applyDamage, escortTarget } from "../entities";
 import { pinOnHit } from "./pin";
 import {
@@ -147,7 +153,12 @@ export function nearestEnemy(
   state: GameState,
   entity: Entity,
   range: number,
+  priority: SniperTargetPriority = "nearest",
 ): Entity | undefined {
+  const favored = (target: Entity) =>
+    priority !== "nearest" && DEFINITIONS[target.kind].armor === priority
+      ? 0
+      : 1;
   return state.entities
     .filter(
       (e) =>
@@ -157,7 +168,10 @@ export function nearestEnemy(
           spotted(state, entity.owner, e)),
     )
     .sort(
-      (a, b) => distance(a, entity) - distance(b, entity) || a.id - b.id,
+      (a, b) =>
+        favored(a) - favored(b) ||
+        distance(a, entity) - distance(b, entity) ||
+        a.id - b.id,
     )[0];
 }
 
