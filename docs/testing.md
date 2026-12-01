@@ -453,3 +453,9 @@ case took 4.3–4.5 s (2.0 s alone), and the two owner cases took 4.8–4.9 s an
 exit tiles still fails the Survival case, and recomputing a random map's
 catalogue from current terrain still fails both owner cases. These are local
 measurements, not CPU time or a promise about the maintainer image.
+
+## Replay fixture workload reduction (#933)
+
+File verification keeps one genuinely completed Live Sight Skirmish recording, serializes/parses it and replays it to the exact end tick/outcome/hash, including Live Sight after rewind. Parser size/version/rules/settings/command/scheduling and refused/edited-order checks remain. Two additional full AI matches and three duplicate full replay passes are removed. A synthetic Survival fixture directly crosses the recorder checkpoint interval and verifies file metadata and Classic defaults; it is not a real completed Survival replay. Natural Survival full-file end-to-end coverage and the separate Classic full-file play are intentionally dropped.
+
+The separate replay-engine suite retains its existing Hard/Survival/Naval reconstruction, rewind, corrupt-order, playback/seek/pause/dialog assertions; its capture stops one tick after the second checkpoint (1201 instead of1500), dropping299 extra ticks per capture/play. No timeout, worker, retry, runtime or required command changes. Compare exact same-image required-run stage/file wall reports; concurrent file times are not additive CPU time and fewer workloads do not by themselves prove a seven-minute end-to-end delivery.

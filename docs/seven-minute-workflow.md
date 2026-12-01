@@ -31,3 +31,7 @@ Do not add generic screenshot tours or run the whole feature diagnostic corpus f
 ### Check subphase measurements
 
 `pnpm check` still runs typecheck, lint, format:check, tests and build sequentially, stopping at the first failure. Its runner emits one `BAC_CHECK_STAGE` JSON line per attempted stage with command, wall seconds and exit status, alongside unchanged child output. The maintainer stores those lines in the existing exact-revision checks.log. Launch errors and signaled children fail the command. No stage is skipped or run twice. Use these wall times to identify the next measured optimization; concurrent per-file test times are not additive CPU time. The runner uses the same Node/pnpm CLI that launched the package script, without a shell, and is invoked through `pnpm check`. No seven-minute success or speedup follows from instrumentation alone.
+
+### Replay workload reduction
+
+Replay-file tests retain one real completed Live Sight file-to-engine replay and all meaningful parser/refusal boundaries. Two other complete AI recordings and three complete replay passes are removed; a synthetic Survival interval/metadata fixture replaces its natural full-file end-to-end case. The separate multi-mode replay-engine capture stops at1201 rather than1500 ticks, still crossing its second checkpoint and retaining existing assertions. This explicitly reduces repeated full-match/late-horizon coverage; see the testing guide. Required commands, isolation and finite deadlines remain unchanged.
