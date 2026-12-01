@@ -5,7 +5,7 @@ import {
   headquarters,
   validScatteredTargets,
 } from "@bac/simulation";
-import { issue, view } from "../game/session";
+import { issue, refuse, view } from "../game/session";
 import { enterTargeting, registerTargeting } from "./targeting";
 import { airstrikeFootprint, type AimedTile } from "./airstrike-footprint";
 
@@ -104,7 +104,7 @@ export function toggleAirstrike(useScattered = false): void {
     useScattered ? SCATTERED_AIRSTRIKE_COST : undefined,
   );
   if (!result.ok) {
-    view.message = result.reason;
+    refuse(result.reason);
     return;
   }
   enterTargeting("airstrike");

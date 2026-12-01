@@ -7,6 +7,8 @@ export type GameSpeed = "slow" | "normal" | "fast";
 
 export interface Settings {
   sound: boolean;
+  /** Spoken announcements (#337); heard only while `sound` is on. */
+  voiceAnnouncer: boolean;
   /** Master volume from 0 to 100. */
   volume: number;
   /** Background music volume from 0 to 100, relative to the master volume. */
@@ -54,6 +56,7 @@ export const GAME_SPEED_FACTORS: Record<GameSpeed, number> = {
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   sound: true,
+  voiceAnnouncer: true,
   volume: 100,
   // Full source level by default. Saved manual levels are retained.
   musicVolume: 100,
@@ -86,6 +89,10 @@ export function parseSettings(
       : legacySound === "off"
         ? false
         : DEFAULT_SETTINGS.sound;
+  const voiceAnnouncer =
+    typeof value.voiceAnnouncer === "boolean"
+      ? value.voiceAnnouncer
+      : DEFAULT_SETTINGS.voiceAnnouncer;
   // Settings saved before a volume existed get its default.
   const percent = (key: VolumeSetting) => {
     const raw = value[key];
@@ -119,6 +126,7 @@ export function parseSettings(
   const phoneMode = value.phoneMode === true;
   return {
     sound,
+    voiceAnnouncer,
     volume: percent("volume"),
     musicVolume: percent("musicVolume"),
     combatVolume: percent("combatVolume"),

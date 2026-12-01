@@ -1,7 +1,7 @@
 import { TILE, type Entity, type Point, type RouteTile } from "@bac/shared";
 import { RECON_MAX_WAYPOINTS, RECON_MIN_WAYPOINTS } from "@bac/content";
 import { reconAvailability } from "@bac/simulation";
-import { issue, view } from "../game/session";
+import { issue, refuse, view } from "../game/session";
 import { enterTargeting, registerTargeting } from "./targeting";
 
 /**
@@ -69,7 +69,7 @@ export function toggleRecon(): void {
     return;
   const result = reconAvailability(view.state, 0, hq.id);
   if (!result.ok) {
-    view.message = result.reason;
+    refuse(result.reason);
     return;
   }
   enterTargeting("recon");
