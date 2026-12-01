@@ -910,7 +910,10 @@
 .queue-item {
   position: relative;
   display: grid;
-  grid-template-columns: auto 20px minmax(0, 1fr) 56px auto 20px;
+  grid-template-columns: auto 20px minmax(0, 1fr) var(
+      --queue-actions-width,
+      56px
+    ) auto 20px;
   gap: 5px;
   align-items: center;
   padding: 3px 6px;
@@ -965,6 +968,9 @@
   grid-column: 4;
   grid-row: 1;
 }
+.queue-item:has(.queue-order-actions:not([hidden])) {
+  --queue-actions-width: 62px;
+}
 .queue-item:has(.queue-order-actions:not([hidden])) > div {
   position: absolute;
   bottom: 0;
@@ -993,6 +999,7 @@
 .queue-order-actions button {
   min-width: 26px;
   min-height: 24px;
+  padding: 0;
   border: 1px solid #648488;
   background: #17291b;
   color: #c3d78e;

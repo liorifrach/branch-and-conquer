@@ -124,6 +124,16 @@ test("a full queue keeps native keyboard focus through repeated moves and a boun
   await expect(earlier).toBeDisabled();
   await expect(later).toBeFocused();
   await expect(later).toBeInViewport();
+  const clearOfEta = await later.evaluate((button) => {
+    const eta = button.closest(".queue-item")!.querySelector("small")!;
+    const style = getComputedStyle(button);
+    const focusRight =
+      button.getBoundingClientRect().right +
+      parseFloat(style.outlineWidth) +
+      parseFloat(style.outlineOffset);
+    return focusRight <= eta.getBoundingClientRect().left;
+  });
+  expect(clearOfEta).toBe(true);
   await page
     .locator(".sidebar")
     .screenshot({ path: info.outputPath("queue-focus-at-minimum.png") });
