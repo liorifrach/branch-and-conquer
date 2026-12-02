@@ -6,7 +6,7 @@ import { historyPublication, HISTORY_BRANCH } from "./game-history.mjs";
 const [source] = process.argv.slice(2);
 const repository = process.env.GITHUB_REPOSITORY;
 const token = process.env.GH_TOKEN;
-if (!source || repository !== "dk8827/branch-and-conquer" || !token) {
+if (!source || repository !== "oran-h/branch-and-conquer" || !token) {
   throw new Error(
     "Expected capture directory and personal course repository token",
   );

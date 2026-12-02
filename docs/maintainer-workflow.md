@@ -6,7 +6,7 @@ The course uses Codex desktop for periodic maintainer review. Students still run
 
 The instructor's Codex task checks approximately every hour while this Mac and the app are running. It reads new or updated issues, PRs, and feedback; reviews ready contributions; tests the exact merged candidate; requests specific fixes or approves and merges suitable work; then verifies the actual-main build and its explicit test provenance independently from publishing production and updating the gallery. It does not implement students' larger gameplay features or promise a review deadline.
 
-Use only the personal GitHub account `dk8827` for this university repository. Never borrow work-account credentials, organization access, or another identity for reviews. The helper explicitly retrieves and verifies the personal account rather than switching the global GitHub login.
+Use only the personal GitHub account `oran-h` for this university repository. Never borrow work-account credentials, organization access, or another identity for reviews. The helper explicitly retrieves and verifies the personal account rather than switching the global GitHub login.
 
 Codex has delegated authority to handle routine code, configuration, dependency, workflow, and publishing maintenance in the existing project. Sensitive files receive an additional focused control review, not a routine instructor approval request. Ask the instructor only for exceptional decisions: unavailable credentials/MFA or access only they can grant; new spending/accounts; changes to assessment criteria; or an irreversible or ambiguous authority decision that cannot be resolved within the existing project. Request fixes from students when their PR needs work.
 

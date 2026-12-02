@@ -19,7 +19,7 @@ const handoff = {
   kind: "peer",
   actor: "classmate",
   action: "Re-review the repaired PR",
-  url: "https://github.com/dk8827/branch-and-conquer/pull/1#review",
+  url: "https://github.com/oran-h/branch-and-conquer/pull/1#review",
 };
 
 test("old quiet ready PRs remain ahead of newer work and drafts", () => {
@@ -56,7 +56,7 @@ test("a changed head or discussion invalidates a parked handoff", () => {
   ]) {
     const result = planQueue([pr(1, change)], {}, { 1: handoff }, now);
     assert.deepEqual(result.suggested, [1]);
-    assert.equal(result.entries[1].waitingOn.actor, "dk8827");
+    assert.equal(result.entries[1].waitingOn.actor, "oran-h");
   }
 });
 

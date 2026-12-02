@@ -17,7 +17,7 @@ export function planQueue(queue, previous = {}, handoffs = {}, now) {
       /^[a-z\d](?:[a-z\d-]{0,38})$/i.test(handoff.actor ?? "") &&
       typeof handoff.action === "string" &&
       handoff.action.trim() &&
-      /^https:\/\/github\.com\/dk8827\/branch-and-conquer\//.test(
+      /^https:\/\/github\.com\/oran-h\/branch-and-conquer\//.test(
         handoff.url ?? "",
       );
     const waitingOn = pr.draft
@@ -25,7 +25,7 @@ export function planQueue(queue, previous = {}, handoffs = {}, now) {
       : currentHandoff
         ? handoff
         : {
-            actor: "dk8827",
+            actor: "oran-h",
             kind: "maintainer",
             action: "Triage current discussion and review readiness",
           };

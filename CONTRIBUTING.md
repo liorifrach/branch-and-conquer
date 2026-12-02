@@ -16,7 +16,7 @@ At the end of the assignment, submit one `branch-and-conquer.pdf` to Moodle with
 
 ## Report every bug and improvement idea
 
-Whenever you find a bug or have an idea, [create a GitHub issue](https://github.com/dk8827/branch-and-conquer/issues/new/choose), even if you will not implement it. Search first and add evidence or suggestions to an existing issue when it already covers the finding.
+Whenever you find a bug or have an idea, [create a GitHub issue](https://github.com/oran-h/branch-and-conquer/issues/new/choose), even if you will not implement it. Search first and add evidence or suggestions to an existing issue when it already covers the finding.
 
 Use **Bug report** for expected behavior, observed behavior, and reproduction steps. The game's Field manual links to a report with the build identifier filled in and offers a diagnostic JSON download. Review the file before attaching it: it contains game state, recent commands, and browser information. If reproduction is uncertain, explain what you observed and what remains unknown.
 
