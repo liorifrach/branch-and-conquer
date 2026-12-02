@@ -188,7 +188,7 @@ for (const { width, height } of [
   { width: 1366, height: 768 },
   { width: 1920, height: 1080 },
 ])
-  test(`keeps .selection-hero pinned while scrolling and activating Dig trench at ${width}×${height} (#888)`, async ({
+  test(`keeps selection card scroll-free and Dig trench usable from More orders at ${width}×${height} (#888 / #939)`, async ({
     page,
   }, info) => {
     test.skip(info.project.name !== "desktop", "Sizes are set by the test");
@@ -204,27 +204,11 @@ for (const { width, height } of [
     );
 
     await select(page, "soldier");
+    await page.locator("#more-orders-toggle").click();
     const digTrench = page.locator("#dig-trench");
     await expect(digTrench).toBeVisible();
-
-    // Reach Dig trench via focus scrolling, then scroll the card further and click it.
-    await digTrench.focus();
     await digTrench.click();
     await expect(digTrench).toHaveAttribute("aria-pressed", "true");
-
-    const minBefore = await page.evaluate(() =>
-      document
-        .querySelector<HTMLElement>(".selection-panel")!
-        .style.getPropertyValue("--selection-card-min"),
-    );
-
-    // Explicitly scroll both the selection card and its action grid to test pinning.
-    await page.evaluate(() => {
-      const card = document.querySelector<HTMLElement>(".selection-panel")!;
-      card.scrollTop = card.scrollHeight;
-      const dig = document.getElementById("dig-trench")!;
-      dig.scrollIntoView({ block: "nearest" });
-    });
 
     await page.screenshot({
       path: info.outputPath(`sentinel-dig-trench-${width}x${height}.png`),
@@ -233,6 +217,7 @@ for (const { width, height } of [
 
     const check = await page.evaluate(() => {
       const card = document.querySelector<HTMLElement>(".selection-panel")!;
+      const tray = document.querySelector<HTMLElement>("#more-orders-panel")!;
       const hero = card.querySelector<HTMLElement>(".selection-hero")!;
       const dig = document.getElementById("dig-trench")!;
       const sidebar = document.querySelector<HTMLElement>(".sidebar")!;
@@ -254,21 +239,30 @@ for (const { width, height } of [
           "#selection-title",
           ".health-track",
           "#selection-description",
-        ].map((selector) => {
-          const r = card.querySelector(selector)!.getBoundingClientRect();
-          return [selector, { top: r.top, bottom: r.bottom }];
-        }),
+          "#attack-move",
+          "#more-orders-toggle",
+        ]
+          .map((selector) => {
+            const el = card.querySelector<HTMLElement>(selector)!;
+            // Extended-details copy stays hidden unless that setting is on.
+            if (el.hidden || getComputedStyle(el).display === "none")
+              return null;
+            const r = el.getBoundingClientRect();
+            return [selector, { top: r.top, bottom: r.bottom }] as const;
+          })
+          .filter((entry): entry is [string, { top: number; bottom: number }] =>
+            Boolean(entry),
+          ),
       );
       return {
         inner,
         heroTop: heroRect.top,
-        heroBottom: heroRect.bottom,
         parts,
         digTop: digRect.top,
-        digBottom: digRect.bottom,
         digUnobscured: hit !== null && dig.contains(hit),
+        cardScroll: card.scrollHeight - card.clientHeight,
+        trayOpen: !tray.hidden,
         sidebarOverflow: sidebar.scrollHeight - sidebar.clientHeight,
-        minAfter: card.style.getPropertyValue("--selection-card-min"),
       };
     });
 
@@ -282,9 +276,104 @@ for (const { width, height } of [
     }
     expect(check.heroTop).toBeGreaterThanOrEqual(check.inner.top - 0.5);
     expect(check.heroTop).toBeLessThanOrEqual(check.inner.top + 0.5);
-    expect(check.digTop).toBeGreaterThanOrEqual(check.heroBottom - 0.5);
-    expect(check.digBottom).toBeLessThanOrEqual(check.inner.bottom + 0.5);
+    expect(check.cardScroll).toBeLessThanOrEqual(0);
+    expect(check.trayOpen).toBe(true);
+    expect(check.digTop).toBeGreaterThan(check.inner.bottom - 0.5);
     expect(check.digUnobscured).toBe(true);
     expect(check.sidebarOverflow).toBeLessThanOrEqual(0);
-    expect(check.minAfter).toBe(minBefore);
+  });
+
+for (const { width, height } of [
+  { width: 1366, height: 768 },
+  { width: 1920, height: 1080 },
+])
+  test(`keeps a full production row and restores More orders focus at ${width}×${height} (#942)`, async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "desktop", "Sizes are set by the test");
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await page.waitForFunction(() => !!window.__BAC__?.screenPoint(1));
+    await page.getByRole("button", { name: /^Start skirmish/ }).click();
+    await page.waitForFunction(
+      () =>
+        window.__BAC__!.viewDrawn() &&
+        window.__BAC__!.snapshot().state.tick > 2,
+    );
+
+    // Extended details + multi-select is the tight 1366 tray case from review.
+    await page.evaluate(async () => {
+      const module = "/src/settings.ts";
+      const settings = (await import(/* @vite-ignore */ module)) as {
+        updateSettings: (patch: { showExtendedUnitDetails: boolean }) => void;
+      };
+      settings.updateSettings({ showExtendedUnitDetails: true });
+    });
+    await page.locator("#select-army").click();
+    await expect(page.locator("#more-orders-toggle")).toBeVisible();
+    await page.locator("#more-orders-toggle").click();
+    await expect(page.locator("#more-orders-panel")).toBeVisible();
+
+    const openTray = await page.evaluate(() => {
+      const tile = document.getElementById("produce-soldier")!;
+      const rect = tile.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        rect.left + rect.width / 2,
+        rect.top + rect.height / 2,
+      );
+      const sidebar = document.querySelector<HTMLElement>(".sidebar")!;
+      const name = tile.querySelector("strong")?.textContent?.trim() ?? "";
+      const cost = tile.querySelector(".unit-cost")?.textContent?.trim() ?? "";
+      return {
+        height: rect.height,
+        name,
+        cost,
+        unobscured: hit !== null && tile.contains(hit),
+        sidebarOverflow: sidebar.scrollHeight - sidebar.clientHeight,
+      };
+    });
+    await page.screenshot({
+      path: info.outputPath(`more-orders-production-${width}x${height}.png`),
+      animations: "disabled",
+    });
+    expect(openTray.height).toBeGreaterThanOrEqual(72);
+    expect(openTray.name.toLowerCase()).toContain("sentinel");
+    expect(openTray.cost.length).toBeGreaterThan(0);
+    expect(openTray.unobscured).toBe(true);
+    expect(openTray.sidebarOverflow).toBeLessThanOrEqual(0);
+
+    await page.locator("#more-orders-close").focus();
+    await page.locator("#more-orders-close").click();
+    await expect(page.locator("#more-orders-panel")).toBeHidden();
+    await expect(page.locator("#more-orders-toggle")).toBeFocused();
+
+    // Single Sentinel with contextual Dig trench still keeps production usable.
+    await select(page, "soldier");
+    await page.locator("#more-orders-toggle").click();
+    await expect(page.locator("#dig-trench")).toBeVisible();
+    const single = await page.evaluate(() => {
+      const tile = document.getElementById("produce-soldier")!;
+      const rect = tile.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        rect.left + rect.width / 2,
+        rect.top + rect.height / 2,
+      );
+      return {
+        height: rect.height,
+        unobscured: hit !== null && tile.contains(hit),
+      };
+    });
+    expect(single.height).toBeGreaterThanOrEqual(72);
+    expect(single.unobscured).toBe(true);
+
+    // Escape from a focused tray control restores the opener without clearing
+    // the selection (Phaser also listens for ESC).
+    await page.locator("#dig-trench").focus();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#more-orders-panel")).toBeHidden();
+    await expect(page.locator("#more-orders-toggle")).toBeFocused();
+    await expect(page.locator("#selection-title")).not.toHaveText(
+      "Your forces",
+    );
   });
