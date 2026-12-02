@@ -183,7 +183,7 @@ test("two incompatible notices keep each refusal readable in the compact stack (
   // Stage the same foreign-rules envelope as both the manual slot and the
   // recovery checkpoint, so both loaders refuse it and both notices appear.
   await page.evaluate(
-    ([slotKey, recoveryKey]) => {
+    ({ slotKey, recoveryKey }) => {
       const envelope = JSON.parse(localStorage.getItem(slotKey)!);
       envelope.rules = "00000000";
       const text = JSON.stringify(envelope);
@@ -193,7 +193,7 @@ test("two incompatible notices keep each refusal readable in the compact stack (
         JSON.stringify({ match: "Verdant Divide", save: text }),
       );
     },
-    [SLOT, "bac-recovery"],
+    { slotKey: SLOT, recoveryKey: "bac-recovery" },
   );
   const staged = await slot(page);
   await page.reload();

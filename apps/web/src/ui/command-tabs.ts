@@ -34,6 +34,38 @@ export function activateProductionTab(
   }
 }
 
+/** The visible production tab whose body is currently expanded, if any. */
+export function activeProductionToggle(
+  container: HTMLElement,
+): HTMLButtonElement | null {
+  return container.querySelector<HTMLButtonElement>(
+    '.production-group:not([hidden]) > .production-group-toggle[aria-expanded="true"]',
+  );
+}
+
+/**
+ * Collapses every tab body, leaving only the tab strip, and returns the tab
+ * that was open so a caller can restore it later.
+ */
+export function collapseProductionTabs(
+  container: HTMLElement,
+): HTMLButtonElement | null {
+  const previous = activeProductionToggle(container);
+  for (const toggle of container.querySelectorAll<HTMLButtonElement>(
+    ".production-group-toggle",
+  )) {
+    toggle.setAttribute("aria-expanded", "false");
+    const bodyId = toggle.getAttribute("aria-controls");
+    if (bodyId) $(bodyId).hidden = true;
+  }
+  // Same rule as switching tabs: a hidden Buildings tab drops armed placement.
+  if (placingBuilding()) {
+    cancelPlacement();
+    view.message = "Construction cancelled.";
+  }
+  return previous;
+}
+
 /** Reveal an action's tab without taking focus from battlefield input. */
 export function showCommandTab(tab: CommandTabId): void {
   activateProductionTab(
