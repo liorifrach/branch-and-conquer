@@ -3,6 +3,11 @@ import { ambushButtons } from "./ambush-panel";
 import { buildingSelectionButtons } from "./build-buttons";
 import { camouflageButton } from "./camouflage-button";
 import { clearObstacleButton } from "./clear-obstacle-button";
+import {
+  activateProductionTab,
+  activeProductionToggle,
+  collapseProductionTabs,
+} from "./command-tabs";
 import { $ } from "./dom";
 import { keyShortcuts } from "./key-hint";
 import {
@@ -27,12 +32,34 @@ import { stormButton } from "./storm-status";
 import { unitUpgradeButtons } from "./unit-upgrade-button";
 import { unloadButton } from "./unload-button";
 
-/** Opens or closes the secondary-order tray between selection and production. */
+/** Production tab that was open when the tray collapsed the tab bodies. */
+let collapsedTabId: string | null = null;
+
+/**
+ * Opens or closes the secondary-order tray between selection and production.
+ * While it is open the production tab bodies collapse to the tab strip, so
+ * the tray has its full height without an inner scrollbar; closing restores
+ * the tab that was open.
+ */
 export function setMoreOrdersOpen(open: boolean): void {
   const panel = $("more-orders-panel");
   const toggle = $<HTMLButtonElement>("more-orders-toggle");
+  const wasOpen = !panel.hidden;
   panel.hidden = !open;
   toggle.setAttribute("aria-expanded", String(open));
+  const grid = $("production-grid");
+  if (open && !wasOpen) {
+    collapsedTabId = collapseProductionTabs(grid)?.id ?? null;
+  } else if (!open && wasOpen) {
+    const id = collapsedTabId;
+    collapsedTabId = null;
+    // A tab the player picked meanwhile wins over the remembered one.
+    if (!id || activeProductionToggle(grid)) return;
+    const previous = document.getElementById(id) as HTMLButtonElement | null;
+    const visible = previous?.closest<HTMLElement>(".production-group");
+    if (previous && visible && !visible.hidden)
+      activateProductionTab(grid, previous);
+  }
 }
 
 function focusMoreOrdersToggle(): void {
@@ -87,6 +114,16 @@ export function bindMoreOrders(): void {
     setMoreOrdersOpen(panel.hidden);
   });
   $("more-orders-close").addEventListener("click", closeMoreOrders);
+  // Any tab opening while the tray is out (a click, arrow keys, a shortcut)
+  // means the player wants production back, so the tray steps aside.
+  new MutationObserver(() => {
+    if (!panel.hidden && activeProductionToggle($("production-grid")))
+      closeMoreOrders();
+  }).observe($("production-grid"), {
+    attributes: true,
+    attributeFilter: ["aria-expanded"],
+    subtree: true,
+  });
   // Capture phase mirrors sell/restart: claim Escape before it bubbles away.
   document.addEventListener(
     "keydown",

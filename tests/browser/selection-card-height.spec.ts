@@ -287,7 +287,7 @@ for (const { width, height } of [
   { width: 1366, height: 768 },
   { width: 1920, height: 1080 },
 ])
-  test(`keeps a full production row and restores More orders focus at ${width}×${height} (#942)`, async ({
+  test(`collapses production tabs while More orders is open at ${width}×${height} (#942)`, async ({
     page,
   }, info) => {
     test.skip(info.project.name !== "desktop", "Sizes are set by the test");
@@ -302,7 +302,7 @@ for (const { width, height } of [
         window.__BAC__!.snapshot().state.tick > 2,
     );
 
-    // Extended details + multi-select is the tight 1366 tray case from review.
+    // Extended details + multi-select is the tightest tray case.
     await page.evaluate(async () => {
       const module = "/src/settings.ts";
       const settings = (await import(/* @vite-ignore */ module)) as {
@@ -310,69 +310,107 @@ for (const { width, height } of [
       };
       settings.updateSettings({ showExtendedUnitDetails: true });
     });
+    const tray = page.locator("#more-orders-panel");
+    const openToggle = page.locator("#more-orders-toggle");
+    const infantry = page.locator("#production-group-toggle-infantry");
+    const vehicles = page.locator("#production-group-toggle-vehicles");
     await page.locator("#select-army").click();
-    await expect(page.locator("#more-orders-toggle")).toBeVisible();
-    await page.locator("#more-orders-toggle").click();
-    await expect(page.locator("#more-orders-panel")).toBeVisible();
+    await expect(openToggle).toBeVisible();
+    await expect(infantry).toHaveAttribute("aria-expanded", "true");
 
-    const openTray = await page.evaluate(() => {
-      const tile = document.getElementById("produce-soldier")!;
-      const rect = tile.getBoundingClientRect();
-      const hit = document.elementFromPoint(
-        rect.left + rect.width / 2,
-        rect.top + rect.height / 2,
-      );
+    // Opening the tray collapses every tab body; the tab strip stays reachable.
+    await openToggle.click();
+    await expect(tray).toBeVisible();
+    await expect(infantry).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator(".production-group-grid:visible")).toHaveCount(0);
+    await expect(infantry).toBeVisible();
+    await expect(vehicles).toBeVisible();
+
+    const open = await page.evaluate(() => {
+      const panel = document.getElementById("more-orders-panel")!;
+      const grid = panel.querySelector<HTMLElement>(".more-orders-grid")!;
       const sidebar = document.querySelector<HTMLElement>(".sidebar")!;
-      const name = tile.querySelector("strong")?.textContent?.trim() ?? "";
-      const cost = tile.querySelector(".unit-cost")?.textContent?.trim() ?? "";
+      const box = grid.getBoundingClientRect();
+      const tiles = [
+        ...grid.querySelectorAll<HTMLElement>(".order-tile"),
+      ].filter((tile) => tile.offsetParent !== null);
       return {
-        height: rect.height,
-        name,
-        cost,
-        unobscured: hit !== null && tile.contains(hit),
+        tiles: tiles.length,
+        tilesInside: tiles.every((tile) => {
+          const r = tile.getBoundingClientRect();
+          return r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5;
+        }),
+        gridScroll: grid.scrollHeight - grid.clientHeight,
+        trayScroll: panel.scrollHeight - panel.clientHeight,
         sidebarOverflow: sidebar.scrollHeight - sidebar.clientHeight,
       };
     });
     await page.screenshot({
-      path: info.outputPath(`more-orders-production-${width}x${height}.png`),
+      path: info.outputPath(`more-orders-tabs-${width}x${height}.png`),
       animations: "disabled",
     });
-    expect(openTray.height).toBeGreaterThanOrEqual(72);
-    expect(openTray.name.toLowerCase()).toContain("sentinel");
-    expect(openTray.cost.length).toBeGreaterThan(0);
-    expect(openTray.unobscured).toBe(true);
-    expect(openTray.sidebarOverflow).toBeLessThanOrEqual(0);
+    expect(open.tiles).toBeGreaterThan(0);
+    expect(open.tilesInside, "every tray tile is fully visible").toBe(true);
+    expect(open.gridScroll, "tray has no inner scrollbar").toBeLessThanOrEqual(
+      1,
+    );
+    expect(open.trayScroll).toBeLessThanOrEqual(1);
+    expect(open.sidebarOverflow).toBeLessThanOrEqual(0);
 
+    // Closing restores the tab that was open, and focus goes back to the opener.
     await page.locator("#more-orders-close").focus();
     await page.locator("#more-orders-close").click();
-    await expect(page.locator("#more-orders-panel")).toBeHidden();
-    await expect(page.locator("#more-orders-toggle")).toBeFocused();
-
-    // Single Sentinel with contextual Dig trench still keeps production usable.
-    await select(page, "soldier");
-    await page.locator("#more-orders-toggle").click();
-    await expect(page.locator("#dig-trench")).toBeVisible();
-    const single = await page.evaluate(() => {
-      const tile = document.getElementById("produce-soldier")!;
-      const rect = tile.getBoundingClientRect();
+    await expect(tray).toBeHidden();
+    await expect(openToggle).toBeFocused();
+    await expect(infantry).toHaveAttribute("aria-expanded", "true");
+    const tile = await page.evaluate(() => {
+      const el = document.getElementById("produce-soldier")!;
+      const rect = el.getBoundingClientRect();
       const hit = document.elementFromPoint(
         rect.left + rect.width / 2,
         rect.top + rect.height / 2,
       );
-      return {
-        height: rect.height,
-        unobscured: hit !== null && tile.contains(hit),
-      };
+      return { height: rect.height, unobscured: !!hit && el.contains(hit) };
     });
-    expect(single.height).toBeGreaterThanOrEqual(72);
-    expect(single.unobscured).toBe(true);
+    expect(tile.height).toBeGreaterThanOrEqual(72);
+    expect(tile.unobscured).toBe(true);
 
-    // Escape from a focused tray control restores the opener without clearing
-    // the selection (Phaser also listens for ESC).
+    // Picking a production tab while the tray is out closes the tray.
+    await openToggle.click();
+    await expect(tray).toBeVisible();
+    await vehicles.click();
+    await expect(tray).toBeHidden();
+    await expect(vehicles).toHaveAttribute("aria-expanded", "true");
+    await expect(infantry).toHaveAttribute("aria-expanded", "false");
+
+    // Removing the selection closes the tray and brings the tab back.
+    await openToggle.click();
+    await expect(vehicles).toHaveAttribute("aria-expanded", "false");
+    await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#selection-title")).toHaveText("Your forces");
+    await expect(tray).toBeHidden();
+    await expect(vehicles).toHaveAttribute("aria-expanded", "true");
+
+    // A single Sentinel with its contextual Dig trench keeps the same behavior,
+    // and Escape from a tray control returns focus without clearing selection.
+    await select(page, "soldier");
+    await openToggle.click();
+    await expect(page.locator("#dig-trench")).toBeVisible();
+    await expect(page.locator(".production-group-grid:visible")).toHaveCount(0);
+    const single = await page.evaluate(() => {
+      const grid = document.querySelector<HTMLElement>(".more-orders-grid")!;
+      return grid.scrollHeight - grid.clientHeight;
+    });
+    expect(
+      single,
+      "single-unit tray has no inner scrollbar",
+    ).toBeLessThanOrEqual(1);
     await page.locator("#dig-trench").focus();
     await page.keyboard.press("Escape");
-    await expect(page.locator("#more-orders-panel")).toBeHidden();
-    await expect(page.locator("#more-orders-toggle")).toBeFocused();
+    await expect(tray).toBeHidden();
+    await expect(openToggle).toBeFocused();
+    await expect(vehicles).toHaveAttribute("aria-expanded", "true");
     await expect(page.locator("#selection-title")).not.toHaveText(
       "Your forces",
     );
