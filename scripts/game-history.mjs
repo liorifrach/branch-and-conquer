@@ -26,7 +26,7 @@ export function addCapture(entries, capture, image) {
 }
 
 export function galleryFiles(entries, repository) {
-  if (!/^dk8827\/branch-and-conquer$/.test(repository)) {
+  if (!/^oran-h\/branch-and-conquer$/.test(repository)) {
     throw new Error("History belongs to the personal course repository");
   }
   const perPage = 20;
@@ -80,7 +80,7 @@ export async function historyPublication({
   repository,
   readRecordedImage,
 }) {
-  if (repository !== "dk8827/branch-and-conquer")
+  if (repository !== "oran-h/branch-and-conquer")
     throw new Error("History belongs to the personal course repository");
   const updated = addCapture(entries, capture, image);
   const added = updated !== entries;

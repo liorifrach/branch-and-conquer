@@ -441,7 +441,7 @@ async function mainRef() {
 async function checkOwnerReview(pr) {
   const data = await api("/graphql", "POST", {
     query:
-      'query($n:Int!){repository(owner:"dk8827",name:"branch-and-conquer"){pullRequest(number:$n){reviewDecision reviewThreads(first:100){nodes{isResolved} pageInfo{hasNextPage}}}}}',
+      'query($n:Int!){repository(owner:"oran-h",name:"branch-and-conquer"){pullRequest(number:$n){reviewDecision reviewThreads(first:100){nodes{isResolved} pageInfo{hasNextPage}}}}}',
     variables: { n: pr.number },
   });
   const review = data.data?.repository?.pullRequest;
@@ -1146,7 +1146,7 @@ try {
       body,
     });
     await saveReviewed(number);
-    console.log(`Submitted ${event} review on ${head} as dk8827`);
+    console.log(`Submitted ${event} review on ${head} as oran-h`);
   } else if (action === "merge") {
     const recovery = args.includes("--recovery");
     assertMayMerge(
