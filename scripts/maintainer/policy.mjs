@@ -11,7 +11,7 @@ const controlFiles = new Set([
   "AGENTS.md",
   "CONTRIBUTING.md",
   "docs/maintainer-workflow.md",
-  // Platform startup/support only. Gameplay remains student-owned.
+  // Platform startup/support only. Gameplay remains contributor-owned.
   "apps/web/src/main.ts",
   "apps/web/src/game/create-renderer.ts",
   "apps/web/src/game/renderer-support.ts",
@@ -20,9 +20,9 @@ const controlFiles = new Set([
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
   ".prettierignore",
-  // Full-skirmish test harness maintenance; simulation implementation stays student-owned.
+  // Full-skirmish test harness maintenance; simulation implementation stays contributor-owned.
   "packages/testing/src/opponent.test.ts",
-  // Instructor-directed removal of duplicate full-match test workloads.
+  // Maintainer-directed removal of duplicate full-match test workloads.
   "packages/testing/src/supply-drops.test.ts",
   "scripts/capture-production.mjs",
   "scripts/publish-game-history.mjs",

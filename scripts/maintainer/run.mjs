@@ -1040,7 +1040,7 @@ try {
     };
     save(resolve(checked.result.dir, "control-review.json"), proof);
     console.log(
-      "Additional control review recorded for this exact verified candidate; no instructor click is needed for authorized maintenance",
+      "Additional control review recorded for this exact verified candidate; no extra owner approval is needed for authorized maintenance",
     );
   } else if (action === "attest") {
     const checked = await checkedPr();
@@ -1129,7 +1129,7 @@ try {
       throw new Error("Specify a review event and review file");
     if (pr.user.id === MAINTAINER_ID)
       throw new Error(
-        "Do not review instructor-authored maintenance using another identity",
+        "Do not review maintainer-authored maintenance using another identity",
       );
     const body = readFileSync(resolve(file), "utf8").trim();
     if (body.length < 80)
@@ -1359,7 +1359,7 @@ try {
       git(["status", "--porcelain", "--untracked-files=no"], ROOT)
     )
       throw new Error(
-        "Preserve the instructor's active checkout; synchronization needs clean tracked files on main",
+        "Preserve the maintainer's active checkout; synchronization needs clean tracked files on main",
       );
     git(["fetch", "origin", "main"], ROOT, true);
     git(["merge", "--ff-only", "origin/main"], ROOT);

@@ -49,7 +49,7 @@ test("gameplay, new modules, shared contracts, and test/build configuration requ
   for (const filename of [
     "README.md",
     "apps/web/src/styles/header.css",
-    "docs/student-guide.md",
+    "docs/getting-started.md",
   ])
     assert.equal(requirementsFor([{ filename }]).fullMatch, false, filename);
   assert.equal(
@@ -166,7 +166,7 @@ test("the combined required browser budget fails closed on absent, duplicate, in
     );
 });
 
-// The instructor requested test-deadline maintenance, including this explicit case.
+// The maintainer requested test-deadline maintenance, including this explicit case.
 test("named full-skirmish test maintenance needs control review and a complete match", () => {
   for (const path of [
     "packages/testing/src/opponent.test.ts",
