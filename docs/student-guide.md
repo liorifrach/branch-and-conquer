@@ -4,7 +4,7 @@ Your first goal is to run and play the game, understand the relevant systems, an
 
 ## Run your working copy
 
-Clone the [course repository](https://github.com/dk8827/branch-and-conquer) and open it in your AI coding agent or editor. Use Node.js 24 and pnpm 11.25.0. With nvm, `nvm install` and `nvm use` select `.nvmrc`.
+Clone the [course repository](https://github.com/oran-h/branch-and-conquer) and open it in your AI coding agent or editor. Use Node.js 24 and pnpm 11.25.0. With nvm, `nvm install` and `nvm use` select `.nvmrc`.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -17,7 +17,7 @@ Run `pnpm check` to establish a baseline. Read [the architecture](architecture.m
 
 ## Join the shared development
 
-Report every bug or improvement idea through [GitHub issues](https://github.com/dk8827/branch-and-conquer/issues/new/choose); search first to avoid duplicates. You can suggest work without implementing it. Before coding, check ownership, assign yourself to available work, and comment with your scope, completion criteria, and validation plan. Refresh for competing claims. Keep one active implementation at a time; you may claim another once its PR is tested and ready for review, while remaining responsible for earlier feedback. Follow [the contribution workflow](../CONTRIBUTING.md#1-claim-and-coordinate) for shared work, assignment problems, and releasing a claim. No coordinator bot is required.
+Report every bug or improvement idea through [GitHub issues](https://github.com/oran-h/branch-and-conquer/issues/new/choose); search first to avoid duplicates. You can suggest work without implementing it. Before coding, check ownership, assign yourself to available work, and comment with your scope, completion criteria, and validation plan. Refresh for competing claims. Keep one active implementation at a time; you may claim another once its PR is tested and ready for review, while remaining responsible for earlier feedback. Follow [the contribution workflow](../CONTRIBUTING.md#1-claim-and-coordinate) for shared work, assignment problems, and releasing a claim. No coordinator bot is required.
 
 [Development directions](backlog.md) offers ideas, not limits. Use your agent to investigate and implement, then review its output and validate the result. Explain important decisions and how the change interacts with classmates' work.
 

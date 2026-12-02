@@ -10,7 +10,7 @@ Branch & Conquer is the shared development project for **Advanced Systems Develo
 
 The current game is a playable starting point: gather crystals, produce an army, protect your base, and destroy the computer opponent's headquarters. Take it further, coordinate with your classmates, and keep the whole game working as it grows.
 
-[Play the current game](https://branch-and-conquer.david-kalmanson.workers.dev) · [Production screenshot gallery](https://github.com/dk8827/branch-and-conquer/blob/game-history/README.md) · [Private course repository](https://github.com/dk8827/branch-and-conquer)
+[Play the current game](https://branch-and-conquer.david-kalmanson.workers.dev) · [Production screenshot gallery](https://github.com/dk8827/branch-and-conquer/blob/game-history/README.md) · [Private course repository](https://github.com/oran-h/branch-and-conquer)
 
 <table>
   <tr>
@@ -27,7 +27,7 @@ The original stays fixed; the latest image updates automatically after each veri
 
 ## Get the game running
 
-Clone [the course repository](https://github.com/dk8827/branch-and-conquer) and open its folder. You need **Node.js 24** and **pnpm 11.25.0**. If pnpm is not installed, run `npm install --global pnpm@11.25.0` after installing Node.
+Clone [the course repository](https://github.com/oran-h/branch-and-conquer) and open its folder. You need **Node.js 24** and **pnpm 11.25.0**. If pnpm is not installed, run `npm install --global pnpm@11.25.0` after installing Node.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -40,7 +40,7 @@ If you use nvm, `nvm install` and `nvm use` select the version recorded in `.nvm
 
 ## Contributing
 
-**Whenever you find a bug or have an improvement idea, [create a GitHub issue](https://github.com/dk8827/branch-and-conquer/issues/new/choose).** Search first and add to an existing issue when appropriate. You can report something without implementing it.
+**Whenever you find a bug or have an improvement idea, [create a GitHub issue](https://github.com/oran-h/branch-and-conquer/issues/new/choose).** Search first and add to an existing issue when appropriate. You can report something without implementing it.
 
 About 70 students will develop this game using AI coding agents. Follow [CONTRIBUTING](CONTRIBUTING.md) for the working issue-claim process, validation, and PR review. Maintainers review periodically and merge ready contributions or request fixes on the same PR. You are responsible for understanding and validating your agent's work.
 
