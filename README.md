@@ -10,7 +10,18 @@ Gather crystals, produce an army, defend your base, and destroy the computer opp
 
 [Play now](https://branch-and-conquer.vercel.app/) · [Gameplay guide](docs/gameplay.md) · [Architecture](docs/architecture.md) · [Report an issue](https://github.com/oran-h/branch-and-conquer/issues/new/choose)
 
-[![Branch & Conquer battlefield and command panel](docs/images/battlefield.png)](docs/images/battlefield.png)
+<table>
+  <tr>
+    <th>Where it started</th>
+    <th>Where it is now</th>
+  </tr>
+  <tr>
+    <td><a href="docs/images/battlefield.png"><img src="docs/images/battlefield.png" width="420" alt="The original game: a flat battlefield with a minimal command panel"></a></td>
+    <td><a href="docs/images/battlefield-current.png"><img src="docs/images/battlefield-current.png" width="420" alt="The current game: rendered terrain, fog of war, and a tabbed command panel with unit portraits"></a></td>
+  </tr>
+</table>
+
+The original screenshot stays fixed to show how far the game has come. Click either image for the full-size view.
 
 ## Features
 
@@ -18,7 +29,8 @@ Gather crystals, produce an army, defend your base, and destroy the computer opp
 - **Ground, air, and naval units:** infantry such as Sentinels, Medics, Grenadiers, RPG soldiers, and Machine Gunners; vehicles; Attack Helicopters; UAVs; and boats.
 - **Base building:** Turrets, Sniper Towers, and Iron Domes, with repairs, airstrikes, map scans, and upgrades.
 - **Shared tunnels:** build an underground link between two entrances that both players can use.
-- **Two modes:** a standard match against the computer opponent, and **Survival**, where you fight scheduled waves.
+- **Four modes:** **Skirmish** against the computer opponent, **Survival** against scheduled waves, **Naval Warfare**, and **Sandbox**.
+- **Maps and fog of war:** several battlefields, with weather and limited sight.
 - **A fair opponent:** the computer player uses the same commands and rules as you.
 - **Deterministic simulation:** matches use fixed ticks and stable IDs, so they can be replayed and continued from snapshots.
 
@@ -39,7 +51,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open the local URL printed in your terminal. Development needs no API key, database, or cloud setup. See [getting started](docs/student-guide.md) for common setup problems.
+Open the local URL printed in your terminal. Development needs no API key, database, or cloud setup. See [getting started](docs/getting-started.md) for common setup problems.
 
 ## Project layout
 

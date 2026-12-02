@@ -7,9 +7,7 @@ const [source] = process.argv.slice(2);
 const repository = process.env.GITHUB_REPOSITORY;
 const token = process.env.GH_TOKEN;
 if (!source || repository !== "oran-h/branch-and-conquer" || !token) {
-  throw new Error(
-    "Expected capture directory and personal course repository token",
-  );
+  throw new Error("Expected capture directory and project repository token");
 }
 const capture = JSON.parse(
   await readFile(resolve(source, "capture.json"), "utf8"),

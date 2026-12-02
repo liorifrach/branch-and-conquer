@@ -172,7 +172,7 @@ test("corrupt archived alias sources and other repositories are refused", async 
   );
   await assert.rejects(
     historyPublication({ ...options, repository: "another/repository" }),
-    /personal course repository/,
+    /project repository/,
   );
 });
 
