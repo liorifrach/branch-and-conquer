@@ -1221,6 +1221,12 @@
   min-height: 0;
 }
 
+/* Notices keep their content height; overflow scrolls inside the stack rather
+ * than collapsing a refusal to 0px (#909). */
+#start-screen .start-notices > * {
+  flex: 0 0 auto;
+}
+
 #start-screen .continue-note:empty,
 #start-screen #recovery-note:empty {
   display: none;
